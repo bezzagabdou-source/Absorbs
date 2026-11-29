@@ -161,7 +161,7 @@ async function photos(ids) {
 // The new management route has a fixed allowlist; never proxy arbitrary URLs or the bot's unrestricted AI endpoint.
 const VIEWS = new Set(['catalog', 'overview', 'stats', 'requests', 'log', 'users', 'user', 'leaderboard', 'broadcast']);
 const OPERATIONS = new Set(['reward_save', 'reward_delete', 'contest_save', 'contest_delete', 'user_points', 'user_ban', 'request_decide', 'points_config', 'settings_save', 'set_group', 'send_message', 'broadcast', 'broadcast_start', 'broadcast_step', 'broadcast_retry']);
-async function manageView(view, id, { timeout = 15000 } = {}) {
+async function manageView(view, id, { timeout = 28000 } = {}) {
   if (!VIEWS.has(view)) throw new Error('عرض البوت غير مسموح');
   if ((['user', 'leaderboard'].includes(view) || (view === 'broadcast' && id)) && !/^[A-Za-z0-9_-]{1,100}$/.test(String(id || ''))) throw new Error('المعرّف غير صالح');
   const query = new URLSearchParams({ view });
@@ -177,6 +177,19 @@ async function analyzeImage(image, prompt) {
   const result = await json(await call('/api/panel/vision', { body: { image, prompt: String(prompt || '').slice(0, 3000) }, timeout: 24000 }));
   if (typeof result.text !== 'string' || !result.text.trim()) throw new Error('مزوّد الصور لم يرجع وصفاً');
   return { text: result.text.slice(0, 5000), provider: String(result.provider || '') };
+}
+// 👁️ مراقب الذكاء الاصطناعي الخفي: صفحة مخصصة في البوت بمسار ثابت وقائمة عمليات مغلقة.
+const MONITOR_OPS = new Set(['view', 'ban', 'unban', 'dismiss', 'scan_user', 'scan_recent']);
+async function monitorView(limit = 100) {
+  return json(await call('/api/panel/monitor', { body: { action: 'view', limit: Math.min(200, Math.max(1, Number(limit) || 100)) }, timeout: 20000 }), '/api/panel/monitor');
+}
+async function monitorOp(op, input = {}) {
+  if (!MONITOR_OPS.has(op) || !input || typeof input !== 'object' || Array.isArray(input)) throw new Error('عملية المراقب غير مسموحة');
+  const response = await call('/api/panel/monitor', { body: { ...input, action: op }, timeout: 25000 });
+  const data = await response.json().catch(() => ({}));
+  if (response.status === 401 || response.status === 403) throw new Error('ربط البوت مرفوض؛ تحقّق من مفتاح اللوحة (PANEL_PUBLIC_KEY)');
+  if (response.status === 404) throw new Error('البوت المنشور نسخة قديمة: لا يحتوي صفحة المراقب (/api/panel/monitor → 404)');
+  return data;
 }
 // Text-only fallback via the bot's existing Gemini/OpenRouter keys. The bot has
 // a fixed provider allowlist and cannot execute tools on the panel's behalf.
@@ -223,4 +236,4 @@ async function emojiOp(op, input = {}) {
 }
 
 function webhookUrl() { return botOrigin() + '/api/telegram/webhook'; }
-module.exports = { connected, connect, health, migrate, referrals, referralConfig, setReferralConfig, media, uploadImage, photos, validImage, manageView, manageOp, analyzeImage, chatCompletion, agent, webhookUrl, emojiView, emojiOp };
+module.exports = { connected, connect, health, migrate, referrals, referralConfig, setReferralConfig, media, uploadImage, photos, validImage, manageView, manageOp, analyzeImage, chatCompletion, agent, webhookUrl, emojiView, emojiOp, monitorView, monitorOp };

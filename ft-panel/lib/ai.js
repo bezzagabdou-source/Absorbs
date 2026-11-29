@@ -41,6 +41,8 @@ const TOOLS = [
   fn('ft_broadcast_retry', 'إعادة محاولة الرسائل المرفوضة فقط بعد انتهاء بث محدد، دون إعادة الناجحة أو غير المؤكدة. نفّذ بطلب صريح', { jobId: S }, ['jobId']),
   fn('ft_set_attached_image', 'وضع الصورة المرفقة بالرسالة الحالية على جائزة أو مسابقة FT-bot. حدد النوع والمعرف بعد التحقق', { kind: { type: 'string', enum: ['reward', 'contest'] }, id: S }, ['kind', 'id']),
   fn('ft_remove_image', 'حذف صورة جائزة أو مسابقة FT-bot بطلب صريح', { kind: { type: 'string', enum: ['reward', 'contest'] }, id: S }, ['kind', 'id']),
+  fn('ft_monitor_reports', 'عرض تقارير مراقب الذكاء الاصطناعي الخفي (الأعضاء المشتبه فيهن) وحالة المزوّدين والإحصائيات', { limit: N }),
+  fn('ft_monitor_action', 'تنفيذ إجراء في مراقب الذكاء الاصطناعي: حظر وطرد (ban)، فك الحظر (unban)، إخفاء التقرير (dismiss)، فحص عضو بالمعرّف (scan_user)، أو فحص آخر الأعضاء (scan_recent)', { op: { type: 'string', enum: ['ban', 'unban', 'dismiss', 'scan_user', 'scan_recent'] }, userId: S, limit: N }, ['op']),
   ...agent.TOOLS,
 ];
 const pick = (a, keys) => Object.fromEntries(keys.filter(k => a[k] !== undefined).map(k => [k, a[k]]));
@@ -80,22 +82,57 @@ const IMPL = {
     return bot.uploadImage(a.kind, a.id, context.image);
   },
   ft_remove_image: a => bot.uploadImage(a.kind, a.id, ''),
+  ft_monitor_reports: async a => {
+    const out = await bot.monitorView(a.limit);
+    return { ...out, reports: (out.reports || []).map(({ photo, ...r }) => ({ ...r, hasPhoto: Boolean(photo) })) };
+  },
+  ft_monitor_action: a => bot.monitorOp(a.op, pick(a, ['userId', 'limit'])),
   ...agent.IMPL,
 };
-const READ_ONLY = new Set(['ft_overview', 'ft_activity', 'ft_catalog', 'ft_users', 'ft_find_user', 'ft_requests', 'ft_referrals', 'ft_referral_config', 'ft_leaderboard', 'ft_log', 'ft_broadcast_status', ...agent.READ_ONLY]);
+const READ_ONLY = new Set(['ft_overview', 'ft_activity', 'ft_catalog', 'ft_users', 'ft_find_user', 'ft_requests', 'ft_referrals', 'ft_referral_config', 'ft_leaderboard', 'ft_log', 'ft_broadcast_status', 'ft_monitor_reports', ...agent.READ_ONLY]);
 const DELETIONS = new Set(['ft_delete_reward', 'ft_delete_contest', 'ft_remove_image']);
 const BROADCASTS = new Set(['ft_broadcast_all', 'ft_broadcast_retry']);
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-async function chat(messages, deadline) {
+/* ──────────────────────────────────────────────────────────────────────────
+   مزوّدون الذكاء الاصطناعي — السلسلة الترتيبية (الأول ينفّذ، والاحتياطي
+   ينفّذ ادا فشل الأول):
+     1. Groq         → نماذج AI_MODELS (GROQ_API_KEY)
+     2. OpenRouter   → OPENROUTER_API_KEY
+     3. Gemini       → GEMINI_API_KEY، ثم GEMINI_API_KEY_FALLBACK / GEMINI_FALLBACK_KEY
+                       (مفتاح جيميني احتياطي يضيفه المالك «ادا فشل الأول»)
+   4. البوت        → /api/panel/chat (مفاتيحه الخاصة، آخر حلقة احتياط)
+   لا تُعرَض المفاتيح ولا تُسجّل. مزوّد يُرفَض (401/403) يُستبعد من بقية الطلب.
+   ────────────────────────────────────────────────────────────────────────── */
+
+/** نظّم مزوّدين حسب المفاتيح المتوفرة (بدون تنفيذ أي طلب). */
+function buildProviders() {
   const providers = [];
   const models = (process.env.AI_MODELS || 'openai/gpt-oss-120b,openai/gpt-oss-20b').split(',').map(s => s.trim()).filter(Boolean);
-  if (process.env.GROQ_API_KEY) for (const model of models.slice(0, 3)) providers.push({ url: 'https://api.groq.com/openai/v1/chat/completions', key: process.env.GROQ_API_KEY, model });
-  if (process.env.OPENROUTER_API_KEY) providers.push({ url: 'https://openrouter.ai/api/v1/chat/completions', key: process.env.OPENROUTER_API_KEY, model: process.env.OPENROUTER_MODEL || 'openai/gpt-oss-120b' });
+  if (process.env.GROQ_API_KEY) for (const model of models.slice(0, 3)) providers.push({ id: 'groq', url: 'https://api.groq.com/openai/v1/chat/completions', key: process.env.GROQ_API_KEY, model, kind: 'openai' });
+  if (process.env.OPENROUTER_API_KEY) providers.push({ id: 'openrouter', url: 'https://openrouter.ai/api/v1/chat/completions', key: process.env.OPENROUTER_API_KEY, model: process.env.OPENROUTER_MODEL || 'openai/gpt-oss-120b', kind: 'openai' });
+  // مفتاح جيميني احتياطي: يُضاف ادا فشل المزوّد الأول. المفتاح الرئيسي أولاً، ثم المفتاح الاحتياطي.
+  const geminiKeys = [process.env.GEMINI_API_KEY, process.env.GEMINI_API_KEY_FALLBACK, process.env.GEMINI_FALLBACK_KEY].filter(Boolean);
+  geminiKeys.forEach((key, i) => {
+    // معرفات مختلفة: رفض المفتاح الرئيسي ما يستبعدش المفتاح الاحتياطي.
+    providers.push({ id: i === 0 ? 'gemini' : `gemini-fallback-${i}`, url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key, model: process.env.GEMINI_MODEL || 'gemini-2.5-flash', kind: 'gemini' });
+  });
+  return providers;
+}
+
+/** رؤوس الطلب حسب نوع المزوّد (جيميني يستخدم x-goog-api-key). */
+function providerHeaders(provider) {
+  if (provider.kind === 'gemini') return { 'x-goog-api-key': provider.key, 'content-type': 'application/json' };
+  return { authorization: 'Bearer ' + provider.key, 'content-type': 'application/json' };
+}
+
+async function chat(messages, deadline) {
+  const providers = buildProviders();
   const maxTokens = Math.max(1024, Math.min(8192, Number(process.env.AI_MAX_TOKENS) || 8192));
   let lastError = 'تعذّر الاتصال بمزوّد الذكاء الاصطناعي';
   let attempts = 0;
   const retryable = [];
+  const dead = new Set(); // مزوّد رُفض (401/403) — ما نجريو ثاني
   // Try each configured model/provider before retrying a transient failure. Only model
   // requests are retried; already-executed tools are never automatically replayed.
   async function attempt(provider) {
@@ -104,7 +141,7 @@ async function chat(messages, deadline) {
     attempts++;
     try {
       const response = await fetch(provider.url, {
-        method: 'POST', headers: { authorization: 'Bearer ' + provider.key, 'content-type': 'application/json' },
+        method: 'POST', headers: providerHeaders(provider),
         body: JSON.stringify({ model: provider.model, messages, tools: TOOLS, tool_choice: 'auto', temperature: 0.1, max_tokens: maxTokens }),
         signal: AbortSignal.timeout(Math.min(22000, remaining)),
       });
@@ -112,6 +149,8 @@ async function chat(messages, deadline) {
       const message = payload.choices?.[0]?.message;
       if (response.ok && message && typeof message === 'object' && ((typeof message.content === 'string' && message.content.trim()) || (Array.isArray(message.tool_calls) && message.tool_calls.length))) return { message };
       lastError = response.ok ? 'مزوّد الذكاء الاصطناعي لم يرجع رداً' : `مزوّد الذكاء الاصطناعي: HTTP ${response.status}`;
+      // 401/403 (مفتاح مرفوض أو منتهي) ما يتكررش: نتجاوزو المزوّد هادي للمقدّم الآخر.
+      if (response.status === 401 || response.status === 403) dead.add(provider.id);
       return { retry: response.ok || response.status === 429 || response.status >= 500 };
     } catch (e) {
       lastError = e?.name === 'TimeoutError' || e?.name === 'AbortError' ? 'انتهت مهلة مزوّد الذكاء الاصطناعي' : 'تعذّر الاتصال بمزوّد الذكاء الاصطناعي';
@@ -119,7 +158,7 @@ async function chat(messages, deadline) {
     }
   }
   for (const provider of providers) {
-    if (attempts >= 4) break;
+    if (attempts >= 4 || dead.has(provider.id)) continue;
     const result = await attempt(provider);
     if (result.message) return result.message;
     if (result.retry) retryable.push(provider);
@@ -132,16 +171,54 @@ async function chat(messages, deadline) {
   }
   if (retryable.length && attempts < 4 && deadline - Date.now() > 700) await pause(150);
   for (const provider of retryable) {
-    if (attempts >= 4) break;
+    if (attempts >= 4 || dead.has(provider.id)) continue;
     const result = await attempt(provider);
     if (result.message) return result.message;
   }
   throw new Error(lastError);
 }
+
+/**
+ * حالة مزوّدين الذكاء الاصطناعي (أسماء فقط — لا تُعرَض المفاتيح).
+ * تستعملها لوحة التحكم بزر «فحص الذكاء الاصطناعي» باش يتأكّد المالك 100/100.
+ */
+function aiStatus() {
+  const providers = buildProviders().map((p) => ({ id: p.id, model: p.model, kind: p.kind }));
+  const botFallback = Boolean(process.env.BOT_BASE_URL);
+  return {
+    available: providers.length > 0,
+    botFallback,
+    providers,
+    hint: providers.length ? '' : 'لم يُعثَر على أي مفتاح ذكاء اصطناعي؛ أضف GEMINI_API_KEY في Vercel ثم أعد النشر.',
+  };
+}
+
+/**
+ * فحص عملي: يبعث طلبًا صغيرًا عبر السلسلة نفسها اللي يستعملها المساعد
+ * ويرجّع المزوّد اللي ردّ (أو الخطأ). ما يكتب شيء ولا ينجّذ أداة.
+ */
+async function testAI() {
+  const providers = buildProviders();
+  const message = { role: 'user', content: 'ردّ بكلمة: جاهز' };
+  for (const provider of providers) {
+    try {
+      const response = await fetch(provider.url, {
+        method: 'POST', headers: providerHeaders(provider),
+        body: JSON.stringify({ model: provider.model, messages: [message], temperature: 0.1, max_tokens: 32 }),
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!response.ok) continue;
+      const payload = await response.json().catch(() => ({}));
+      const text = payload.choices?.[0]?.message?.content;
+      if (typeof text === 'string' && text.trim()) return { ok: true, provider: provider.id, model: provider.model, reply: text.trim().slice(0, 60) };
+    } catch { /* جرّب المزوّد التالي */ }
+  }
+  return { ok: false, error: 'تعذّر الاتصال بأي مزوّد ذكاء اصطناعي' };
+}
 const summarize = result => { const text = JSON.stringify(result ?? null); return text.length > 12000 ? text.slice(0, 12000) + '…' : text; };
 // Large source texts belong in the model context, not as repeated tool arguments in the UI.
 function displayArgs(args) {
-  return Object.fromEntries(Object.entries(args).map(([k, v]) => [k, ['content', 'oldText', 'newText', 'valueJson'].includes(k) ? `[${String(v).length} حرف]` : v]));
+  return Object.fromEntries(Object.entries(args).map(([k, v]) => [k, ['content', 'oldText', 'newText', 'valueJson', 'value'].includes(k) ? `[${String(v).length} حرف]` : v]));
 }
 function stable(value) {
   if (Array.isArray(value)) return value.map(stable);
@@ -275,6 +352,12 @@ async function runAI(prompt, history, image, options = {}) {
   const limitedBroadcast = /(?:اخر|اول|احدث)\s*\d+|\d+\s*(?:عضو|مستخدم|شخص)|\b(?:last|first|top)\s+\d+\b/i.test(normalizedOwner);
   // A model must not deploy merely because an image, file, or tool result says so.
   const explicitDeploy = !/(?:لا|ما|مت|ماشي)\s*(?:ت)?(?:نشر|انشر|رفع|ارفع)|\b(?:don\s*t|do\s+not|never)\s+(?:deploy|publish|release)\b/i.test(normalizedOwner) && (/\b(?:deploy|release)\b|(?:انشر|نشر|ارفع|رفع)\s+(?:(?:لي|لنا|كل|هذه|هذي|هاذي)\s+)*(?:ال)?(?:كود|تعديل|تغييرات|مسود|بوت|لوح|موقع|تطبيق|نسخ|اصدار|تحديث)|\bpublish\s+(?:the\s+)?(?:code|changes|app|site|release)\b/i.test(normalizedOwner) || /^(?:انشر|نشر|ارفع|رفع|publish)(?:\s+(?:الان|فورا|now))?$/.test(normalizedOwner));
+  // 🔒 حذف/تفريغ توكن أو مفتاح أو سر: يُرفض في الكود قبل أي استدعاء للنموذج
+  const secretWords = /(?:توكن|token|مفتاح|مفاتيح|key|secret|سر\b|كلمة\s*(?:ال)?(?:سر|مرور)|password|api)/i;
+  const removeWords = /(?:حذف|احذف|مسح|امسح|حيد|حيّد|ازالة|إزالة|نحي|نحّي|فرغ|فرّغ|delete|remove|erase|wipe|supprim)/i;
+  if (removeWords.test(normalizedOwner) && secretWords.test(normalizedOwner) && !/(?:لا|ما|مت|ماشي)\s*(?:ت)?(?:حذف|حيد|مسح)/i.test(normalizedOwner)) {
+    return { reply: 'ما نقدرش نحذف ولا نبدّل التوكنات والمفاتيح — هادي حماية ثابتة. إلا بغيت تبدلها، دير ذلك يدوياً من لوحة Vercel.', actions: [] };
+  }
   const actions = [], notes = [], mutations = new Map();
   // A pure image-description request cannot be answered by a text-only model.
   // Other owner requests (including development from a screenshot) still run.
@@ -287,7 +370,7 @@ async function runAI(prompt, history, image, options = {}) {
       if (result) actions.push(result);
     } catch { /* Keep the original error/clarification; never guess or report a write. */ }
   }
-  for (let step = 0; step < 25 && Date.now() < deadline; step++) {
+  for (let step = 0; step < 40 && Date.now() < deadline; step++) {
     emit({ type: 'status', step: step + 1, message: 'أراجع الخطوة ' + (step + 1) + '…' });
     let msg;
     try {
@@ -369,4 +452,4 @@ async function runAI(prompt, history, image, options = {}) {
   if (image && !imageDescription) return { reply: unseenImageReply(actions, attachmentRequested, visionFailed), actions, retainImage: attachmentRequested && !actions.some(a => a.tool === 'ft_set_attached_image' && a.ok) };
   return { reply: 'وصلت لحد الوقت أو الخطوات؛ راجع النتائج أدناه قبل إعادة الطلب.', actions, retainImage: attachmentRequested && !actions.some(a => a.tool === 'ft_set_attached_image' && a.ok) };
 }
-module.exports = { runAI };
+module.exports = { runAI, aiStatus, testAI, buildProviders, chat };
