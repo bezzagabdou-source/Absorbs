@@ -72,7 +72,7 @@ export class Player {
     this.vehicle = null;
     this.cameraYaw = SPAWN.heading + Math.PI;
     this.cameraPitch = 0.12;
-    this.cameraDist = opts.camDist || 5.6;
+    this.cameraDist = opts.camDist || 6.3;
 
     this.aimAngle = 0;
     this.footAccum = 0;
