@@ -146,89 +146,108 @@ export const isWater = (x, z) => z < -126 || x > 252;
 
 /* ============================================================== ground mesh */
 
-/** Build the terrain shell: beach, asphalt, and a far water disc. */
+/** Build the terrain shell: paving, beach, sea. */
 export function buildGround(parent, preset) {
   const group = new THREE.Group();
   group.name = 'ground';
   parent.add(group);
 
-  const SEG = preset.tier === 'ultra' ? 160 : preset.tier === 'high' ? 120 : preset.tier === 'medium' ? 96 : 64;
+  const SEG = preset.tier === 'ultra' ? 150 : preset.tier === 'high' ? 110 : preset.tier === 'medium' ? 90 : 60;
   const SIZE = 700;
   const geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
-  const cAsphalt = new THREE.Color('#8a8b8d');
-  const cStone = new THREE.Color('#cfc4ac');
-  const cSand = new THREE.Color('#d8c4a0');
-  const cGrass = new THREE.Color('#8a9a6a');
-  const cDirt = new THREE.Color('#b29a72');
-  const tmp = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
-    const h = heightAt(x, z);
-    pos.setY(i, h);
-    // vertex tinting: dry grass on the memorial hill, sand at the beach,
-    // stone in the city, dust at the Casbah
+    pos.setY(i, heightAt(x, z));
+    // vertex colour is used as a *modulation* of the paving texture, not as the
+    // base colour: warm stone in the city, dry grass on the memorial hill,
+    // pale sand at the beach.
     const inMaqam = Math.hypot(x + 175, z - 180) < 130;
-    const inCasbah = x > 90 && z < 80;
-    const beach = z < -105 && z > -140;
-    if (inMaqam) tmp.copy(cGrass).lerp(cDirt, 0.35 + Math.sin(x * 0.2) * 0.1);
-    else if (beach) tmp.copy(cSand);
-    else if (inCasbah) tmp.copy(cDirt).lerp(cStone, 0.4);
-    else tmp.copy(cStone).lerp(cAsphalt, 0.25);
-    tmp.offsetHSL(0, 0, (Math.sin(x * 0.9) * Math.cos(z * 0.8)) * 0.02);
-    colors[i * 3] = tmp.r;
-    colors[i * 3 + 1] = tmp.g;
-    colors[i * 3 + 2] = tmp.b;
+    const beach = z < -104 && z > -142;
+    let r = 1.0;
+    let g = 0.98;
+    let b = 0.94;
+    if (inMaqam) {
+      r = 0.74; g = 0.78; b = 0.58; // dry grass / earth
+    } else if (beach) {
+      r = 1.06; g = 1.0; b = 0.86;
+    }
+    const n = Math.sin(x * 0.9) * Math.cos(z * 0.8) * 0.035 + Math.sin(x * 3.1 + z * 1.7) * 0.012;
+    colors[i * 3] = r + n;
+    colors[i * 3 + 1] = g + n;
+    colors[i * 3 + 2] = b + n * 1.4;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
 
   const groundMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.95,
+    roughness: 0.93,
     metalness: 0.0,
-    map: textures.sand(),
+    map: textures.paving(),
+    color: 0x8e8b84,
   });
-  groundMat.map.repeat.set(60, 60);
+  groundMat.map.repeat.set(48, 48);
   const ground = new THREE.Mesh(geo, groundMat);
   ground.receiveShadow = true;
   ground.castShadow = false;
   group.add(ground);
 
+  // paved city plates so the blocks never sit on bare ground
+  const plateMat = new THREE.MeshStandardMaterial({ map: textures.sidewalk(), color: 0xb9b3a6, roughness: 0.92 });
+  plateMat.map.repeat.set(3, 3);
+  for (const [x0, z0, x1, z1] of BLOCKS) {
+    const w = x1 - x0 + 6;
+    const d = z1 - z0 + 6;
+    const cx = (x0 + x1) / 2;
+    const cz = (z0 + z1) / 2;
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(w, d, 4, 4), plateMat);
+    plate.rotation.x = -Math.PI / 2;
+    const pp = plate.geometry.attributes.position;
+    for (let i = 0; i < pp.count; i++) {
+      const lx = pp.getX(i);
+      const lz = pp.getZ(i);
+      pp.setY(i, heightAt(cx + lx, cz - lz) + 0.11);
+    }
+    pp.needsUpdate = true;
+    plate.geometry.computeVertexNormals();
+    plate.position.set(cx, 0, cz);
+    plate.receiveShadow = true;
+    group.add(plate);
+  }
+
   /* ---- the bay */
   const sea = new THREE.Mesh(
-    new THREE.PlaneGeometry(1500, 900, 1, 1),
+    new THREE.PlaneGeometry(1600, 1100, 1, 1),
     new THREE.MeshStandardMaterial({
       map: textures.sea(),
-      roughness: 0.16,
-      metalness: 0.62,
-      color: 0x8fd0e8,
-      transparent: true,
-      opacity: 0.95,
+      roughness: 0.12,
+      metalness: 0.7,
+      color: 0x62b4d6,
     })
   );
   sea.rotation.x = -Math.PI / 2;
-  sea.position.set(80, WORLD.seaLevel, -560);
+  sea.position.set(60, WORLD.seaLevel, -620);
   sea.receiveShadow = false;
   group.add(sea);
 
   // beach strip between the Corniche and the water
-  const beachGeo = new THREE.PlaneGeometry(520, 26, 52, 4);
+  const beachGeo = new THREE.PlaneGeometry(560, 30, 56, 4);
   beachGeo.rotateX(-Math.PI / 2);
   const bp = beachGeo.attributes.position;
   for (let i = 0; i < bp.count; i++) {
     const x = bp.getX(i);
-    const z = bp.getZ(i) - 129;
-    bp.setY(i, Math.max(WORLD.seaLevel - 0.2, heightAt(x, z) - 0.1));
+    const z = bp.getZ(i) - 126;
+    bp.setY(i, Math.max(WORLD.seaLevel - 0.15, heightAt(x, z) - 0.05));
     bp.setZ(i, z);
   }
   beachGeo.computeVertexNormals();
   const beach = new THREE.Mesh(
     beachGeo,
-    new THREE.MeshStandardMaterial({ map: textures.sand(), color: 0xe8d7ae, roughness: 0.98 })
+    new THREE.MeshStandardMaterial({ map: textures.sand(), color: 0xd9c8a4, roughness: 0.98 })
   );
   beach.receiveShadow = true;
   group.add(beach);

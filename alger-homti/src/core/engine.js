@@ -116,8 +116,8 @@ export class Engine {
 
   _buildSky() {
     this.skyUniforms = {
-      uTop: { value: new THREE.Color('#2c6fb5') },
-      uHorizon: { value: new THREE.Color('#f6c98d') },
+      uTop: { value: new THREE.Color('#1d63b8') },
+      uHorizon: { value: new THREE.Color('#e9c79b') },
       uSunColor: { value: new THREE.Color('#ffe1b0') },
       uSunDir: { value: this.sunDir.clone() },
       uStars: { value: 0.0 },
@@ -140,9 +140,9 @@ export class Engine {
     // distant sea haze band so the horizon reads as the Mediterranean
     const horizonGeo = new THREE.CylinderGeometry(1100, 1100, 90, 48, 1, true);
     const horizonMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#e9c39a'),
+      color: new THREE.Color('#bcd4e6'),
       transparent: true,
-      opacity: 0.35,
+      opacity: 0.22,
       side: THREE.BackSide,
       depthWrite: false,
       fog: false,
@@ -155,7 +155,7 @@ export class Engine {
   }
 
   _buildLights() {
-    this.hemi = new THREE.HemisphereLight(0xdfeeff, 0xb08a5c, 0.85);
+    this.hemi = new THREE.HemisphereLight(0xcfe4ff, 0x9c8564, 0.72);
     this.scene.add(this.hemi);
 
     this.sun = new THREE.DirectionalLight(0xffe3b8, 2.5);
@@ -186,7 +186,7 @@ export class Engine {
   }
 
   _buildFog() {
-    this.fog = new THREE.Fog(new THREE.Color('#e6c9a4'), this.preset.fogNear, this.preset.fogFar);
+    this.fog = new THREE.Fog(new THREE.Color('#cfd8d2'), this.preset.fogNear, this.preset.fogFar);
     this.scene.fog = this.fog;
   }
 
@@ -285,17 +285,17 @@ export class Engine {
     this.sunDir.set(Math.cos(azim) * Math.cos(elev * 1.2), elev, Math.sin(azim) * Math.cos(elev * 1.2)).normalize();
     this.skyUniforms.uSunDir.value.copy(this.sunDir);
     const warm = 1 - THREE.MathUtils.clamp(elev * 1.6, 0, 1);
-    const top = new THREE.Color('#2c6fb5').lerp(new THREE.Color('#12234a'), warm * 0.85);
-    const hor = new THREE.Color('#cfe7ff').lerp(new THREE.Color('#f7bf7c'), THREE.MathUtils.clamp(warm * 1.15, 0, 1));
+    const top = new THREE.Color('#1758b4').lerp(new THREE.Color('#0e2350'), warm * 0.8);
+    const hor = new THREE.Color('#bfdcf7').lerp(new THREE.Color('#f6c07c'), THREE.MathUtils.clamp(warm * 1.05, 0, 1));
     this.skyUniforms.uTop.value.copy(top);
     this.skyUniforms.uHorizon.value.copy(hor);
     this.skyUniforms.uSunColor.value.set('#ffe1b0').lerp(new THREE.Color('#ff9d4d'), warm);
     this.skyUniforms.uStars.value = elev < 0.12 ? (0.12 - elev) * 3.2 : 0;
-    this.skyUniforms.uHaze.value = 0.55 + warm * 0.45;
+    this.skyUniforms.uHaze.value = 0.35 + warm * 0.4;
     this.sun.color.set('#ffe9c9').lerp(new THREE.Color('#ffab5e'), warm);
     this.sun.intensity = 2.1 + elev * 1.1;
     this.hemi.intensity = 0.62 + elev * 0.35;
-    this.fog.color.copy(hor).lerp(new THREE.Color('#e6c9a4'), 0.35);
+    this.fog.color.copy(hor).lerp(new THREE.Color('#c8d3cd'), 0.55);
     this.horizon.material.color.copy(hor);
   }
 

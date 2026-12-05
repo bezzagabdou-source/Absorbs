@@ -39,10 +39,23 @@ export class LogoRenderer {
     c.height = h;
     const x = c.getContext('2d');
 
-    const mainSize = Math.min(w * 0.285, h * 0.86);
-    const accentSize = mainSize * 0.96;
-    const gap = mainSize * 0.05;
-    const centerY = h * 0.44;
+    // fit "ALGER" + "HOMTI" into 84% of the canvas width whatever the aspect
+    let mainSize = h * 0.46;
+    let accentSize = mainSize * 0.97;
+    let gap = mainSize * 0.06;
+    const measure = () => {
+      x.font = `400 ${mainSize}px ${FONT_STACK}`;
+      const a = x.measureText(this.letters.join('')).width;
+      x.font = `400 ${accentSize}px ${FONT_STACK}`;
+      const b = x.measureText(this.accent).width;
+      return a + gap + b;
+    };
+    for (let i = 0; i < 24 && measure() > w * 0.84; i++) {
+      mainSize *= 0.93;
+      accentSize = mainSize * 0.97;
+      gap = mainSize * 0.06;
+    }
+    const centerY = h * 0.42;
 
     x.textAlign = 'center';
     x.textBaseline = 'middle';

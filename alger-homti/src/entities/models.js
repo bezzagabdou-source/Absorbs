@@ -14,7 +14,7 @@ import { box, cyl, sphere, plane, M, add, mergeParts } from '../world/kit.js';
 
 /* ===================================================================== HERO */
 
-const LACOSTE_GREEN = 0x0f5c3a;
+const LACOSTE_GREEN = 0x14915a;
 
 function poloTexture() {
   const c = document.createElement('canvas');
@@ -22,11 +22,11 @@ function poloTexture() {
   c.height = 256;
   const x = c.getContext('2d');
   // piqué knit
-  x.fillStyle = '#0f5c3a';
+  x.fillStyle = '#14915a';
   x.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 5000; i++) {
     const v = Math.random() * 40 - 20;
-    x.fillStyle = `rgba(${20 + v},${100 + v},${70 + v},0.35)`;
+    x.fillStyle = `rgba(${18 + v},${150 + v},${96 + v},0.35)`;
     x.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
   }
   // placket
@@ -336,6 +336,7 @@ export function buildHero() {
   bag.rotation.y = 0.2;
   add(torso, bag, { cast: false });
 
+  root.scale.setScalar(0.965);
   root.traverse((o) => {
     if (o.isMesh) {
       o.castShadow = true;

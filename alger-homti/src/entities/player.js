@@ -72,7 +72,7 @@ export class Player {
     this.vehicle = null;
     this.cameraYaw = SPAWN.heading + Math.PI;
     this.cameraPitch = 0.16;
-    this.cameraDist = opts.camDist || 4.6;
+    this.cameraDist = opts.camDist || 5.6;
 
     this.aimAngle = 0;
     this.footAccum = 0;
@@ -468,14 +468,24 @@ export class Player {
       this.cameraPitch = orbit.pitch;
     }
     const target = this.vehicle ? new THREE.Vector3(this.position.x, this.position.y + 1.25, this.position.z) : new THREE.Vector3(this.position.x, this.position.y + 1.5, this.position.z);
-    const dist = this.vehicle ? this.cameraDist * 1.85 : this.cameraDist;
+    const dist = this.vehicle ? this.cameraDist * 1.75 : this.cameraDist;
     const pitch = clamp(this.cameraPitch, -0.5, 1.0);
     const yaw = this.cameraYaw;
-    const off = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch) + 0.18, Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(dist);
+    const off = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch) + 0.34, Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(dist);
     const desired = target.clone().add(off);
-    // keep the camera above terrain
-    const ground = heightAt(desired.x, desired.z) + 0.6;
+    // keep the camera above terrain...
+    const ground = heightAt(desired.x, desired.z) + 0.75;
     if (desired.y < ground) desired.y = ground;
+    // ...and pull it in if a building would swallow it
+    for (const c of this.world.colliders) {
+      if (c.type !== 'AABB') continue;
+      if (desired.x > c.minX - 0.5 && desired.x < c.maxX + 0.5 && desired.z > c.minZ - 0.5 && desired.z < c.maxZ + 0.5 && desired.y < c.height) {
+        const t = new THREE.Vector3().subVectors(target, desired);
+        desired.lerp(target, 0.55);
+        if (Math.abs(desired.x) < 999 && t.length() < dist) desired.y = Math.max(desired.y, target.y + 0.2);
+        break;
+      }
+    }
     camera.position.lerp(desired, 1 - Math.exp(-14 * dt));
     const look = target.clone();
     if (!this.vehicle) look.y += 0.15;

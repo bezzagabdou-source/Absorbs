@@ -242,6 +242,31 @@ export const textures = {
     });
   },
 
+  /** City paving: neutral pale slabs — tinted per-vertex into grass/sand/stone. */
+  paving(seed = 31, repeat = [1, 1]) {
+    return get('paving', () => {
+      const r = rng(seed);
+      const S = 512;
+      const c = canvas(S);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#b9b4aa';
+      ctx.fillRect(0, 0, S, S);
+      const n = 6;
+      const s = S / n;
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+          const v = 196 + r() * 34;
+          ctx.fillStyle = `rgb(${v},${v - 3},${v - 10})`;
+          ctx.fillRect(i * s + 2, j * s + 2, s - 4, s - 4);
+        }
+      }
+      noiseLayer(ctx, S, S, 1, 0.1, [200, 196, 188], r);
+      grime(ctx, S, S, 26, r);
+      cracks(ctx, S, S, 8, r, 'rgba(120,112,100,0.22)');
+      return toTexture(c, repeat[0], repeat[1]);
+    });
+  },
+
   /** Sidewalk: big square slabs with joints. */
   sidewalk(seed = 9, repeat = [6, 6]) {
     const key = 'sidewalk';
