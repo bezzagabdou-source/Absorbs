@@ -28,18 +28,23 @@
 namespace ElBahdja::Android
 {
 
-// Texture slot indices uploaded from Java BitmapFactory (Content/Textures/*.png)
+// Texture slot indices uploaded from Java BitmapFactory (Content/Textures/*)
 enum TextureSlot : int
 {
-    TEX_ASPHALT       = 0,
-    TEX_GRAFFITI_1    = 1,
-    TEX_GRAFFITI_2    = 2,
-    TEX_ZELLIGE       = 3,
-    TEX_CAFE_SHOP     = 4,
-    TEX_PLATE_WHITE   = 5,
-    TEX_PLATE_YELLOW  = 6,
-    TEX_PLATE_TMAX    = 7,
-    TEX_COUNT         = 8
+    TEX_ASPHALT        = 0,
+    TEX_GRAFFITI_1     = 1,
+    TEX_GRAFFITI_2     = 2,
+    TEX_ZELLIGE        = 3,
+    TEX_CAFE_SHOP      = 4,
+    TEX_PLATE_WHITE    = 5,
+    TEX_PLATE_YELLOW   = 6,
+    TEX_PLATE_TMAX     = 7,
+    TEX_TRAVERTINE     = 8,
+    TEX_PLAZA_GRANITE  = 9,
+    TEX_MED_GRASS      = 10,
+    TEX_LIMESTONE      = 11,
+    TEX_MASHRABIYA     = 12,
+    TEX_COUNT          = 13
 };
 
 // Audio & Voice event codes passed up to AlgiersAudioManager.java
@@ -121,6 +126,19 @@ struct GpuDrawBatch
     int texSlot = -1;
     float uvScaleX = 1.0f;
     float uvScaleY = 1.0f;
+    float triplanarFreq = 0.0f; // 0 = mesh UV, >0 = world-space seamless triplanar freq (1/m)
+    float matKind = 0.0f;       // 0=std,1=travertine,2=plaster,3=asphalt,4=glass,5=car,6=foliage
+    float bumpStrength = 0.0f;  // derivative relief bump intensity
+};
+
+struct BarrierCollider
+{
+    float cx = 0.0f;
+    float cz = 0.0f;
+    float cosY = 1.0f;
+    float sinY = 0.0f;
+    float hx = 1.0f;
+    float hz = 0.5f;
 };
 
 struct GpuMesh
@@ -246,7 +264,11 @@ private:
     void RenderShadowPass(const Mat4& lightVP);
     void RenderSkyDome(const Core::Vec3& fwd, const Core::Vec3& right, const Core::Vec3& up,
                        float fovDeg, float aspect);
+    void RenderTerrain(const Mat4& viewProj, const Mat4& lightVP);
     void RenderWater(const Mat4& viewProj);
+    void AddBarrierObb(float cx, float cz, float yawRad, float hx, float hz);
+    bool ResolveCircleBarriers(Core::Vec3& pos, Core::Vec3& vel, float radius, float& outImpactMs) const;
+    void SpawnImpactSparks(const Core::Vec3& pos, int count);
     void RenderPbrMesh(const GpuMesh& mesh, const Mat4& model, const Core::Vec3* paintOverride = nullptr,
                        bool castShadowOnly = false, const Mat4* lightVP = nullptr, float emissiveBoost = 1.0f);
     void RenderBatch(const GpuDrawBatch& b, const Mat4& model, const Core::Vec3* colorTint = nullptr,
@@ -320,13 +342,16 @@ private:
     float vibrance_ = 1.24f;
     float nightFactor_ = 0.0f;
 
-    // Dynamic lights
+    // Dynamic lights (0=flame/muzzle, 1=vehicle LED, 2=police barrage beacon)
     Core::Vec3 pt0Pos_{0, 0, 0}; float pt0Rad_ = 0.0f; Core::Vec3 pt0Col_{0, 0, 0};
     Core::Vec3 pt1Pos_{0, 0, 0}; float pt1Rad_ = 0.0f; Core::Vec3 pt1Col_{0, 0, 0};
+    Core::Vec3 pt2Pos_{0, 0, 0}; float pt2Rad_ = 0.0f; Core::Vec3 pt2Col_{0, 0, 0};
+    float mosqueProx01_ = 0.0f;
 
     // GL shaders
     GLuint progShadow_ = 0;
     GLuint progPbr_ = 0;
+    GLuint progTerrain_ = 0;
     GLuint progSky_ = 0;
     GLuint progWater_ = 0;
     GLuint progParticle_ = 0;
@@ -336,18 +361,30 @@ private:
     {
         GLint uModel = -1, uViewProj = -1, uLightVP = -1, uUVScale = -1;
         GLint uBaseColor = -1, uEmissive = -1, uMetallic = -1, uRoughness = -1, uClearcoat = -1;
-        GLint uHasTex = -1, uUseShadow = -1, uShadowTexel = -1;
+        GLint uHasTex = -1, uTriplanar = -1, uMatKind = -1, uBumpStrength = -1;
+        GLint uUseShadow = -1, uShadowTexel = -1, uNightFactor = -1, uTime = -1;
         GLint uCamPos = -1, uSunDir = -1, uSunColor = -1, uSkyColor = -1, uBounceColor = -1;
         GLint uFogColor = -1, uFogStart = -1, uFogEnd = -1, uExposure = -1, uVibrance = -1;
-        GLint uPt0PosR = -1, uPt0Col = -1, uPt1PosR = -1, uPt1Col = -1;
+        GLint uPt0PosR = -1, uPt0Col = -1, uPt1PosR = -1, uPt1Col = -1, uPt2PosR = -1, uPt2Col = -1;
         GLint uAlbedoTex = -1, uShadowMap = -1;
     } pbrLoc_{};
+
+    struct TerrainLocs
+    {
+        GLint uViewProj = -1, uLightVP = -1;
+        GLint uTexPlaza = -1, uTexGrass = -1, uTexRock = -1, uTexAsphalt = -1, uShadowMap = -1;
+        GLint uUseShadow = -1, uShadowTexel = -1;
+        GLint uCamPos = -1, uSunDir = -1, uSunColor = -1, uSkyColor = -1, uBounceColor = -1;
+        GLint uFogColor = -1, uFogStart = -1, uFogEnd = -1, uExposure = -1, uVibrance = -1;
+        GLint uPt0PosR = -1, uPt0Col = -1, uPt1PosR = -1, uPt1Col = -1, uPt2PosR = -1, uPt2Col = -1;
+    } terrLoc_{};
 
     // Shadow FBO
     GLuint shadowFbo_ = 0;
     GLuint shadowColorTex_ = 0;
     GLuint shadowDepthRb_ = 0;
-    int shadowSize_ = 1024;
+    int shadowSize_ = 1536;
+    float maxAniso_ = 1.0f;
 
     // Fullscreen sky + billboard quad + water grid
     GLuint fsQuadVao_ = 0, fsQuadVbo_ = 0;
@@ -360,6 +397,7 @@ private:
 
     // Uploaded GPU Meshes
     GpuMesh meshTerrain_;
+    GpuMesh meshDistantHills_;
     GpuMesh meshRoads_;
     GpuMesh meshMaqam_;
     GpuMesh meshMosque_;
@@ -370,6 +408,10 @@ private:
     GpuMesh meshCasbah_;
     GpuMesh meshPalm_;
     GpuMesh meshLamp_;
+    GpuMesh meshJersey_;
+    GpuMesh meshGuardrail_;
+    GpuMesh meshBarrage_;
+    GpuMesh meshBollard_;
     GpuMesh meshTmax_;
     std::vector<GpuMesh> meshCars_; // 7 Algerian cars!
     GpuMesh meshKrondari_;
@@ -377,12 +419,17 @@ private:
     GpuDrawBatch batchUnitBox_;
     GpuDrawBatch batchTexQuad_;
 
-    // Static world prop transforms
+    // Static world prop transforms & solid barriers ("حواجز")
     struct PropInst { Core::Vec3 pos; float yaw = 0.0f; float scale = 1.0f; };
     std::vector<PropInst> palms_;
     std::vector<PropInst> lamps_;
     std::vector<PropInst> dumpsters_;
     std::vector<PropInst> signs_;
+    std::vector<PropInst> jerseys_;
+    std::vector<PropInst> guardrails_;
+    std::vector<PropInst> barrages_;
+    std::vector<PropInst> bollards_;
+    std::vector<BarrierCollider> colliders_;
     std::vector<DecalQuad> decals_;
 
     // Active FX

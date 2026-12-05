@@ -55,19 +55,30 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
                 }
                 return;
             }
-            // Upload authentic verified Algiers PBR textures, murals, Zellige & Wilaya 16 plates!
-            uploadAssetTex(NativeBridge.TEX_ASPHALT,      "textures/T_Algiers_Asphalt_D.png", 512);
-            uploadAssetTex(NativeBridge.TEX_GRAFFITI_1,   "textures/T_Algiers_GraffitiMural_D.png", 1024);
-            uploadAssetTex(NativeBridge.TEX_GRAFFITI_2,   "textures/T_Algiers_GraffitiStreet2_D.png", 1024);
-            uploadAssetTex(NativeBridge.TEX_ZELLIGE,      "textures/T_Maghrebi_Zellige_Mosque_D.png", 1024);
-            uploadAssetTex(NativeBridge.TEX_CAFE_SHOP,    "textures/T_Algiers_Shopfront_Cafe_D.png", 1024);
-            uploadAssetTex(NativeBridge.TEX_PLATE_WHITE,  "textures/T_Plate_DZ16_Front_White.png", 1024);
-            uploadAssetTex(NativeBridge.TEX_PLATE_YELLOW, "textures/T_Plate_DZ16_Rear_Yellow.png", 1024);
-            uploadAssetTex(NativeBridge.TEX_PLATE_TMAX,   "textures/T_Plate_TMAX_DZ16_Yellow.png", 512);
+            // Upload ALL 13 photorealistic HD Algiers PBR textures (supports .jpg or .png seamlessly!)
+            uploadAssetTexAny(NativeBridge.TEX_ASPHALT,       new String[]{"textures/T_Algiers_AsphaltReal_D.jpg", "textures/T_Algiers_AsphaltReal_D.png", "textures/T_Algiers_Asphalt_D.png"}, 1024);
+            uploadAssetTexAny(NativeBridge.TEX_GRAFFITI_1,    new String[]{"textures/T_Algiers_GraffitiMural_D.jpg", "textures/T_Algiers_GraffitiMural_D.png"}, 1024);
+            uploadAssetTexAny(NativeBridge.TEX_GRAFFITI_2,    new String[]{"textures/T_Algiers_GraffitiStreet2_D.jpg", "textures/T_Algiers_GraffitiStreet2_D.png"}, 1024);
+            uploadAssetTexAny(NativeBridge.TEX_ZELLIGE,       new String[]{"textures/T_Maghrebi_Zellige_Mosque_D.jpg", "textures/T_Maghrebi_Zellige_Mosque_D.png"}, 1024);
+            uploadAssetTexAny(NativeBridge.TEX_CAFE_SHOP,     new String[]{"textures/T_Algiers_Shopfront_Cafe_D.jpg", "textures/T_Algiers_Shopfront_Cafe_D.png"}, 1024);
+            uploadAssetTexAny(NativeBridge.TEX_PLATE_WHITE,   new String[]{"textures/T_Plate_DZ16_Front_White.png", "textures/T_Plate_DZ16_Front_White.jpg"}, 1024);
+            uploadAssetTexAny(NativeBridge.TEX_PLATE_YELLOW,  new String[]{"textures/T_Plate_DZ16_Rear_Yellow.png", "textures/T_Plate_DZ16_Rear_Yellow.jpg"}, 1024);
+            uploadAssetTexAny(NativeBridge.TEX_PLATE_TMAX,    new String[]{"textures/T_Plate_TMAX_DZ16_Yellow.png", "textures/T_Plate_TMAX_DZ16_Yellow.jpg"}, 512);
+            uploadAssetTexAny(NativeBridge.TEX_TRAVERTINE,    new String[]{"textures/T_Maqam_Travertine_D.jpg", "textures/T_Maqam_Travertine_D.png"}, 1024);
+            uploadAssetTexAny(NativeBridge.TEX_PLAZA_GRANITE, new String[]{"textures/T_Algiers_PlazaGranite_D.jpg", "textures/T_Algiers_PlazaGranite_D.png"}, 1024);
+            uploadAssetTexAny(NativeBridge.TEX_MED_GRASS,     new String[]{"textures/T_Algiers_MedGrass_D.jpg", "textures/T_Algiers_MedGrass_D.png"}, 1024);
+            uploadAssetTexAny(NativeBridge.TEX_LIMESTONE,     new String[]{"textures/T_Algiers_LimestonePlaster_D.jpg", "textures/T_Algiers_LimestonePlaster_D.png"}, 1024);
+            uploadAssetTexAny(NativeBridge.TEX_MASHRABIYA,    new String[]{"textures/T_Algiers_Mashrabiya_D.jpg", "textures/T_Algiers_Mashrabiya_D.png"}, 1024);
             lastTimeNs = SystemClock.elapsedRealtimeNanos();
         }
 
-        private void uploadAssetTex(int slot, String assetPath, int maxDim) {
+        private void uploadAssetTexAny(int slot, String[] candidates, int maxDim) {
+            for (String p : candidates) {
+                if (uploadAssetTex(slot, p, maxDim)) return;
+            }
+        }
+
+        private boolean uploadAssetTex(int slot, String assetPath, int maxDim) {
             try {
                 BitmapFactory.Options bounds = new BitmapFactory.Options();
                 bounds.inJustDecodeBounds = true;
@@ -85,7 +96,7 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
                 try (InputStream is = ctx.getAssets().open(assetPath)) {
                     bmp = BitmapFactory.decodeStream(is, null, opts);
                 }
-                if (bmp == null) return;
+                if (bmp == null) return false;
                 if (bmp.getConfig() != Bitmap.Config.ARGB_8888) {
                     Bitmap conv = bmp.copy(Bitmap.Config.ARGB_8888, false);
                     bmp.recycle();
@@ -97,7 +108,10 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
                 bmp.copyPixelsToBuffer(buf);
                 bmp.recycle();
                 NativeBridge.nativeUploadTexture(slot, w, h, buf.array());
-            } catch (Throwable ignored) {}
+                return true;
+            } catch (Throwable ignored) {
+                return false;
+            }
         }
 
         @Override

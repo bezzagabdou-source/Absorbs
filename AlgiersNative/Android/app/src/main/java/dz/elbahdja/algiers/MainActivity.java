@@ -86,10 +86,14 @@ public final class MainActivity extends Activity implements
 
         ImageView bg = new ImageView(this);
         bg.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        try (InputStream is = getAssets().open("splash/ElBahdja_Splash.png")) {
-            Bitmap bmp = BitmapFactory.decodeStream(is);
-            if (bmp != null) bg.setImageBitmap(bmp);
-        } catch (Throwable ignored) {
+        boolean splashLoaded = false;
+        for (String sp : new String[]{"splash/ElBahdja_Splash.jpg", "splash/ElBahdja_Splash.png"}) {
+            try (InputStream is = getAssets().open(sp)) {
+                Bitmap bmp = BitmapFactory.decodeStream(is);
+                if (bmp != null) { bg.setImageBitmap(bmp); splashLoaded = true; break; }
+            } catch (Throwable ignored) {}
+        }
+        if (!splashLoaded) {
             bg.setBackgroundColor(0xFF082238);
         }
         wrap.addView(bg, new FrameLayout.LayoutParams(
@@ -110,7 +114,7 @@ public final class MainActivity extends Activity implements
         col.setPadding((int)(24 * dp), (int)(18 * dp), (int)(24 * dp), (int)(26 * dp));
 
         TextView badge = new TextView(this);
-        badge.setText("DZ 16 · C++20 NATIVE · OpenGL ES 3.0");
+        badge.setText("DZ 16 · v2.0.0 HD · C++20 NATIVE · OpenGL ES 3.0 · REAL HUMAN AUDIO");
         badge.setTextColor(0xFFFACA16);
         badge.setTextSize(11f);
         badge.setTypeface(Typeface.DEFAULT_BOLD);
@@ -131,7 +135,7 @@ public final class MainActivity extends Activity implements
         col.addView(title, wrapParams(0, 0, 0, (int)(4 * dp)));
 
         TextView sub = new TextView(this);
-        sub.setText("مقام الشهيد · القصبة · كتشاوة · TMAX 560 · 7 سيارات جزائرية · Lacoste · تدخين 3D · كرونداري · 9mm · صوتيات وميمز");
+        sub.setText("مقام الشهيد الواقعي 92م · حواجز وباراج أمني · خرائط PBR فائقة بدون بياض · أصوات وميمز بشرية حقيقية · TMAX 560 · 7 سيارات · تدخين 3D · كرونداري · 9mm");
         sub.setTextColor(0xFFE0F0FA);
         sub.setTextSize(12.5f);
         sub.setGravity(Gravity.CENTER);
@@ -216,9 +220,9 @@ public final class MainActivity extends Activity implements
         hdr.setOrientation(LinearLayout.HORIZONTAL);
         hdr.setGravity(Gravity.CENTER_VERTICAL);
         TextView tv = new TextView(this);
-        tv.setText("😂 لوحة الميمز الجزائرية");
+        tv.setText("🎙️ أصوات وميمز جزائرية حقيقية");
         tv.setTextColor(0xFFFACA16);
-        tv.setTextSize(14f);
+        tv.setTextSize(13.5f);
         tv.setTypeface(Typeface.DEFAULT_BOLD);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         hdr.addView(tv, tlp);
@@ -230,6 +234,29 @@ public final class MainActivity extends Activity implements
         close.setOnClickListener(v -> memeDrawer.setVisibility(View.GONE));
         hdr.addView(close, new LinearLayout.LayoutParams((int)(38 * dp), (int)(36 * dp)));
         panel.addView(hdr);
+
+        // Dedicated real human Algerian Adhan quick toggle button!
+        Button adhanBtn = new Button(this);
+        adhanBtn.setText("🕌 تشغيل الأذان الجزائري (بشري)");
+        adhanBtn.setAllCaps(false);
+        adhanBtn.setTextColor(Color.WHITE);
+        adhanBtn.setTextSize(12.5f);
+        adhanBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        GradientDrawable aBg = new GradientDrawable();
+        aBg.setColor(0xCC006B3B);
+        aBg.setCornerRadius(10 * dp);
+        aBg.setStroke((int)(1.4f * dp), 0xFFFACA16);
+        adhanBtn.setBackground(aBg);
+        adhanBtn.setOnClickListener(v -> {
+            if (audio != null) {
+                boolean on = audio.toggleAdhanNow();
+                adhanBtn.setText(on ? "🕌 إيقاف الأذان الجزائري" : "🕌 تشغيل الأذان الجزائري (بشري)");
+            }
+        });
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, (int)(42 * dp));
+        alp.setMargins(0, (int)(8 * dp), 0, (int)(4 * dp));
+        panel.addView(adhanBtn, alp);
 
         ScrollView sv = new ScrollView(this);
         LinearLayout list = new LinearLayout(this);
@@ -294,7 +321,8 @@ public final class MainActivity extends Activity implements
                     Math.round(telBuf[9]),
                     telBuf[4],
                     telBuf[5],
-                    telBuf[25]);
+                    telBuf[25],
+                    telBuf[31]);
         }
         String plate = NativeBridge.nativeGetActivePlate();
         String vname = NativeBridge.nativeGetActiveVehicleNameAr();

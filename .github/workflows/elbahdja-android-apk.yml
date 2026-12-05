@@ -14,9 +14,9 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build & Sign Native C++20 Android APK (arm64 + armv7)
+    name: Build & Sign Native C++20 Android APK v2.0.0 (arm64 + armv7)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
@@ -28,6 +28,23 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Install ffmpeg for real human audio normalization & HD texture packing
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+
+      - name: Audit zero Google TTS & zero WebView/JS inside AlgiersNative
+        run: |
+          if grep -rnE "TextToSpeech|TTS_SERVICE" AlgiersNative/Android/app/src/main/; then
+            echo "[FAIL] Forbidden Google TextToSpeech reference found!"
+            exit 1
+          fi
+          if find AlgiersNative -type f \( -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.html' \) | grep -q .; then
+            echo "[FAIL] Unexpected web file inside AlgiersNative!"
+            exit 1
+          fi
+          echo "[PASS] Zero Google TTS and zero web files confirmed."
+
       - name: Verify C++20 Core & Run 33 Unit/Physics Tests
         working-directory: AlgiersNative
         run: |
@@ -35,23 +52,51 @@ jobs:
           make CXXFLAGS="-std=c++20 -O2 -Wall -Wextra -Wpedantic -Werror -ISource/ElBahdjaCore/Public" all
           make clean
 
-      - name: Stage native audio, textures, splash & Algerian voice JSON into Android assets
+      - name: Stage 13 HD PBR textures, splash, data & native engine WAVs into Android assets
         run: |
           ASSETS="AlgiersNative/Android/app/src/main/assets"
           rm -rf "$ASSETS"
           mkdir -p "$ASSETS/audio" "$ASSETS/textures" "$ASSETS/splash" "$ASSETS/data"
+
+          # Native C++ AudioSynth engine & mechanical foley loops
           cp AlgiersNative/Content/Audio/*.wav "$ASSETS/audio/"
-          cp AlgiersNative/Content/Textures/T_Algiers_Asphalt_D.png "$ASSETS/textures/"
-          cp AlgiersNative/Content/Textures/T_Algiers_GraffitiMural_D.png "$ASSETS/textures/"
-          cp AlgiersNative/Content/Textures/T_Algiers_GraffitiStreet2_D.png "$ASSETS/textures/"
-          cp AlgiersNative/Content/Textures/T_Maghrebi_Zellige_Mosque_D.png "$ASSETS/textures/"
-          cp AlgiersNative/Content/Textures/T_Algiers_Shopfront_Cafe_D.png "$ASSETS/textures/"
+
+          # Crisp 1024x1024 high-quality JPEG packing for opaque HD diffuse PBR textures (fast GPU upload + sleek APK!)
+          for name in \
+            T_Algiers_AsphaltReal_D \
+            T_Algiers_GraffitiMural_D \
+            T_Algiers_GraffitiStreet2_D \
+            T_Maghrebi_Zellige_Mosque_D \
+            T_Algiers_Shopfront_Cafe_D \
+            T_Maqam_Travertine_D \
+            T_Algiers_PlazaGranite_D \
+            T_Algiers_MedGrass_D \
+            T_Algiers_LimestonePlaster_D \
+            T_Algiers_Mashrabiya_D
+          do
+            SRC="AlgiersNative/Content/Textures/${name}.png"
+            DST="$ASSETS/textures/${name}.jpg"
+            ffmpeg -y -v error -i "$SRC" -vf "scale='min(1024,iw)':'min(1024,ih)':flags=lanczos" -q:v 3 "$DST"
+          done
+
+          # Keep razor-sharp lossless PNGs for Wilaya 16 license plates (tiny files, ultra-crisp digits!)
           cp AlgiersNative/Content/Textures/T_Plate_DZ16_Front_White.png "$ASSETS/textures/"
           cp AlgiersNative/Content/Textures/T_Plate_DZ16_Rear_Yellow.png "$ASSETS/textures/"
           cp AlgiersNative/Content/Textures/T_Plate_TMAX_DZ16_Yellow.png "$ASSETS/textures/"
-          cp AlgiersNative/Content/Splash/ElBahdja_Splash.png "$ASSETS/splash/"
+
+          # Crisp HD splash art
+          ffmpeg -y -v error -i AlgiersNative/Content/Splash/ElBahdja_Splash.png \
+            -vf "scale='min(1600,iw)':-2:flags=lanczos" -q:v 3 "$ASSETS/splash/ElBahdja_Splash.jpg"
+
           cp AlgiersNative/Data/*.json "$ASSETS/data/"
-          du -sh "$ASSETS" "$ASSETS"/*
+          ls -lh "$ASSETS/textures/"
+
+      - name: Fetch, validate & normalize REAL human Algerian voices, memes, Adhan & real SFX
+        run: |
+          ASSETS="AlgiersNative/Android/app/src/main/assets"
+          python3 AlgiersNative/Tools/fetch_real_human_audio.py "$ASSETS/audio"
+          du -sh "$ASSETS" "$ASSETS"/* "$ASSETS/audio/human" "$ASSETS/audio/sfx_real"
+          cat "$ASSETS/audio/human/audio_manifest.json"
 
       - name: Install Android NDK 26 & CMake 3.22.1
         run: |
@@ -87,59 +132,92 @@ jobs:
         run: |
           gradle assembleRelease --no-daemon --stacktrace
 
-      - name: Verify APK signature & contents
+      - name: Verify APK signature, ABIs, 13 HD textures & real human audio bundle
         run: |
           SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
-          OUT_APK="ElBahdja-Algiers-v1.0.0.apk"
+          OUT_APK="ElBahdja-Algiers-v2.0.0.apk"
           cp "$SRC_APK" "$OUT_APK"
           "${ANDROID_HOME}/build-tools/34.0.0/apksigner" verify --print-certs "$OUT_APK"
           ls -lh "$OUT_APK"
-          unzip -l "$OUT_APK" | grep -E "libelbahdja_native\.so|assets/audio/|assets/textures/|assets/splash/" | head -n 40
+
+          # Verify both native C++20 ABIs
+          unzip -l "$OUT_APK" | grep -q "lib/arm64-v8a/libelbahdja_native.so"
+          unzip -l "$OUT_APK" | grep -q "lib/armeabi-v7a/libelbahdja_native.so"
+
+          # Verify all 13 textures & real human voice/Adhan tracks are packed inside the APK
+          TEX_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/textures/.*\.(jpg|png)$")
+          HUM_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/human/voice_.*\.ogg$")
+          unzip -l "$OUT_APK" | grep -q "assets/audio/human/adhan_algiers.ogg"
+          echo "[VERIFY] Textures=$TEX_CNT | RealHumanVoices=$HUM_CNT | Adhan=OK"
+          test "$TEX_CNT" -eq 13
+          test "$HUM_CNT" -ge 12
 
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ElBahdja-Algiers-v1.0.0-APK
-          path: ElBahdja-Algiers-v1.0.0.apk
+          name: ElBahdja-Algiers-v2.0.0-APK
+          path: ElBahdja-Algiers-v2.0.0.apk
           retention-days: 30
 
-      - name: Publish Direct Download GitHub Release (elbahdja-v1.0.0)
+      - name: Publish Direct Download GitHub Release (elbahdja-v2.0.0)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="elbahdja-v1.0.0"
-          APK="ElBahdja-Algiers-v1.0.0.apk"
+          TAG="elbahdja-v2.0.0"
+          APK="ElBahdja-Algiers-v2.0.0.apk"
           SIZE=$(ls -lh "$APK" | awk '{print $5}')
+          BYTES=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | awk '{print $1}')
-          NOTES=$(cat <<EOF
-          ## 🇩🇿 البهجة 16 — El Bahdja: Algiers Native 3D Open-World Game (v1.0.0 APK)
+          HUM_CNT=$(unzip -l "$APK" | grep -cE "assets/audio/human/voice_.*\.ogg$")
+          SFX_CNT=$(unzip -l "$APK" | grep -cE "assets/audio/sfx_real/.*\.wav$")
 
-          لعبة عالم مفتوح ثلاثية الأبعاد **أصلية بالكامل (Native C++20 NDK + OpenGL ES 3.0 + Java/JNI — بدون WebView ولا JavaScript)** في قلب **الجزائر العاصمة (ولاية 16)**!
+          cat <<'EOF' > /tmp/release_notes.md
+          ## 🇩🇿 البهجة 16 — El Bahdja: Algiers Native 3D Open-World Game (`v2.0.0` HD Edition APK)
 
-          ### أبرز المميزات في هذه النسخة الأولى:
-          - 🏛️ **مقام الشهيد (92 م)** مع الشعلة الأبدية وأضواء الليل، **جامع كتشاوة** (23 درجة ومئذنتان)، مسجد مغاربي بالزليج، و**جامع الجزائر الأعظم (265 م)** في الأفق.
-          - 🏘️ **7 أحياء جزائرية**: رياض الفتح، المدنية، غابة الأقواس، بلكور/بلوزداد، حديقة التجارب بالحامة، دروج القصبة (*زناقي ودروج*)، وخليج الجزائر بمياه متحركة.
-          - 🎨 **غرافيتي وجداريات جزائرية حقيقية** + **مقهى البهجة / حانوت** + زليج مغاربي + ممهلات (*dodanes*) + إشارات مرور متحركة + دورة **ظهر / غروب / ليل**.
-          - 🐊 **شخصية البطل بلباس Lacoste** (4 ألوان قابلة للتبديل) مع أنيميشن مشي وجري وصعود الدروج.
-          - 🚬 **التدخين وإشعال السجائر** بشرارة ولهب ولاعة حقيقي + **240 جسيم دخان ثلاثي الأبعاد (Curl-Noise 3D)**.
-          - 🔪🔫 **سكين كرونداري (Okapi)** بـ 3 طقطقات معدنية أصلية + **مسدس 9mm** مع فوارغ نحاسية ثلاثية الأبعاد وإعادة تعبئة.
-          - 🏍️ **Yamaha TMAX 560 Tech MAX** بفيزياء 120 Hz، ميلان سلس حتى **46°**، حركة **Wheelie**، ولوحة صفراء `926 16`.
-          - 🚗 **7 سيارات جزائرية قابلة للقيادة** (Symbol Taxi أصفر، Symbol أبيض، Golf 7 GTI، Clio 4، Peugeot 208، Sandero Stepway، Hyundai Accent) بلوحات **ولاية 16** (أمامية بيضاء / خلفية صفراء) + **24 سيارة مرور AI**.
-          - 🔊 **19 صوت WAV أصلي (44.1 kHz)** + **48 جملة جزائرية واضحة (نطق عربي TTS + ترجمة)** + **لوحة 11 ميم جزائري**!
+          تحديث ضخم شامل للعبة العالم المفتوح ثلاثية الأبعاد **الأصلية بالكامل (`C++20 NDK + OpenGL ES 3.0 + Java/JNI` — بدون WebView ولا JavaScript)** في قلب **الجزائر العاصمة (ولاية 16)**!
 
-          **المعمارية:** \`arm64-v8a\` + \`armeabi-v7a\` (Android 7.0+ / OpenGL ES 3.0)
-          **الحجم:** \`${SIZE}\`
-          **SHA-256:** \`${SHA}\`
+          ### 🔥 أبرز تطويرات `v2.0.0`:
+          - 🏛️ **إعادة بناء مقام الشهيد (92 م) بدقة فوتوغرافية واقعية** (`19,531` نقطة / `11,324` مثلث): 3 أجنحة سعف نخيل مقعّرة مطوية بلون الترافرتين الدافئ (`CCW` مصحّح بالكامل)، بوابات مقوّسة، فواصل خرسانة أفقية، البرج الإسلامي المركزي بالمشربية والشرفة المقوسة والقبة والهوائي الشبكي، 3 تماثيل برونزية للجنود، الشعلة الأبدية النحاسية، أعلام الجزائر، ساحة غرانيت رمادية داكنة ومنحدرات عشبية خضراء و3 سلالم من الغرانيت.
+          - 🎨 **القضاء التام على البياض الساطع والضباب الحليبي** + قفزة كبرى في جودة الرسوم والألوان:
+            - **13 خامة PBR فائقة الدقة** (ترافرتين مقام الشهيد، غرانيت الساحة، عشب متوسطي، جير وحجر جزائري، مشربية، أسفلت واقعي، جداريتا غرافيتي جزائريتان، زليج مغاربي، واجهة مقهى البهجة، ولوحات ولاية 16).
+            - **مظلّل أرضي مخصّص بمزج 4 خامات (Multi-Texture Splatting)** + **إكساء ثلاثي المحاور (`Triplanar`)** + **تبارز سطحي `dFdx/dFdy` (Micro-Bump)** + **ترشيح متباين الخواص (Anisotropic 8x)**.
+            - **ظلال ناعمة 9-Tap Rotated Poisson PCF** بدقة حتى **`2048×2048`** وتباين قوي (`mix(0.08, 1.0, shadow)`).
+            - **تصحيح لوني سينمائي Anti-Whiteout ACES + تشبّع لوني حيوي** + سماء زرقاء متوسطية عميقة + سلسلة جبال بوزريعة والساحل حتى `±1580 م` وخليج الجزائر حتى `±2600 م`.
+            - **مبانٍ مفصّلة من جميع الجهات الأربع** (نوافذ، شرفات حديدية، مصاريع زرقاء، مكيفات، نوافذ مضيئة دافئة ليلاً) + تصحيح مواقع الجداريات ومقهى البهجة وإطارات حديدية مزدوجة الوجه.
+          - 🚧 **حواجز طرقية وباراجات أمنية جزائرية بفيزياء تصادم حقيقية (`OBB + Sliding + Sparks`)**:
+            - **حواجز خرسانية Jersey** صفراء وسوداء عاكسة.
+            - **حواجز حديدية W-Beam Guardrails** على المنحدرات والكورنيش.
+            - **4 نقاط باراج أمني (DGSN)** مع كشك شرطة، أقماع عاكسة، حاجز مخطط (مع ممر وسطي مفتوح للعبور) وأضواء زرقاء وحمراء وامضة حقيقية (`PointLight2`).
+            - **أعمدة حجرية وحديدية (Bollards)** حول ساحة مقام الشهيد + إحكام حدود الخريطة (`±470 م`).
+          - 🎙️ **أصوات وميمز بشرية حقيقية 100% من الإنترنت — إزالة Google TTS نهائياً!**
+            - حذف `android.speech.tts.TextToSpeech` بالكامل من الكود و`AndroidManifest.xml`.
+            - **__HUM_CNT__ مقطع صوت وميم جزائري بشري حقيقي** (نظيف ومعدّل بالـ `ffmpeg loudnorm`).
+            - **أذان جزائري بشري حقيقي** يعمل تلقائياً عند الاقتراب من المساجد (كتشاوة، مساجد الأحياء، جامع الجزائر) + زر تشغيل فوري داخل لوحة الصوتيات.
+            - **صوت شوارع مدينة ساحلية حقيقي** + **__SFX_CNT__ مؤثرات حقيقية مسجلة** (إطلاق نار / انجراف / كلاكسون).
+          - 🏍️🚗 **Yamaha TMAX 560** (120 Hz، ميلان 46°، Wheelie) + **7 سيارات جزائرية** بلوحات ولاية 16 (`926 16`) + **24 سيارة مرور AI** + **Lacoste Hero** + **تدخين ودخان 3D (240 جسيم)** + **كرونداري (3 طقطقات)** + **مسدس 9mm**.
+
+          ---
+          - **المعمارية:** `arm64-v8a` + `armeabi-v7a` (Android 7.0+ / OpenGL ES 3.0)
+          - **الحجم:** `__SIZE__` (`__BYTES__` bytes)
+          - **SHA-256:** `__SHA__`
           EOF
-          )
+
+          sed -i \
+            -e "s/__HUM_CNT__/${HUM_CNT}/g" \
+            -e "s/__SFX_CNT__/${SFX_CNT}/g" \
+            -e "s/__SIZE__/${SIZE}/g" \
+            -e "s/__BYTES__/${BYTES}/g" \
+            -e "s/__SHA__/${SHA}/g" \
+            /tmp/release_notes.md
+
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
-            gh release edit "$TAG" --notes "$NOTES" --latest=false
+            gh release edit "$TAG" --notes-file /tmp/release_notes.md --latest=false
           else
             gh release create "$TAG" "$APK" \
               --target "${GITHUB_SHA}" \
-              --title "البهجة 16 — El Bahdja Native 3D APK (v1.0.0)" \
-              --notes "$NOTES" \
+              --title "البهجة 16 — El Bahdja Native 3D APK (v2.0.0 HD · Real Human Audio)" \
+              --notes-file /tmp/release_notes.md \
               --prerelease \
               --latest=false
           fi
