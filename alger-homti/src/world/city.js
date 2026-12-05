@@ -413,6 +413,10 @@ function buildCityInner(parent, preset) {
   const crowdSpots = [];
 
   sec('blocks');
+  // open plazas kept clear of buildings (café terrace + souk)
+  const CAFE_PLAZA = { x0: -132, z0: 2, x1: -78, z1: 44 };
+  const SOUK_PLAZA = { x0: -54, z0: 2, x1: -2, z1: 44 };
+  const inPlaza = (x, z, p) => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1;
   /* ---------------- Bab El Oued grid ---------------- */
   let seedCounter = 1;
   for (const [x0, z0, x1, z1] of BLOCKS) {
@@ -427,7 +431,7 @@ function buildCityInner(parent, preset) {
         if (bw < 5 || bd < 5) break;
         const bx = sx + bw / 2;
         const bz = sz + bd / 2;
-        if (!insideRoad(bx, bz, 3.5)) {
+        if (!insideRoad(bx, bz, 3.5) && !inPlaza(bx, bz, CAFE_PLAZA) && !inPlaza(bx, bz, SOUK_PLAZA)) {
           const floors = 3 + Math.floor(r1() * 4) + (Math.abs(bz) < 20 ? 1 : 0);
           colliders.push(
             addBuilding(builder, facades, {
