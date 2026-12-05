@@ -1,0 +1,2 @@
+rootProject.name = "AlgerHomti"
+include ':app'

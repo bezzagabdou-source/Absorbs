@@ -1,0 +1,4 @@
+// ALGER HOMTI — root Gradle project (CI path).
+plugins {
+    id 'com.android.application' version '8.5.2' apply false
+}

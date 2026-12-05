@@ -1,0 +1,121 @@
+# ALGER HOMTI — build the installable Android APK
+#
+# Runs the real toolchain (Android SDK + JDK 17 + aapt2/d8/apksigner):
+#   npm ci -> esbuild bundle -> aapt2 -> javac -> d8 -> zipalign -> apksigner
+# then smoke-tests the game in headless Chromium/WebGL and publishes
+# ALGER-HOMTI.apk as a direct-download GitHub release asset.
+name: ALGER HOMTI · Build APK
+
+on:
+  push:
+    branches: [main, "arena/**"]
+    paths:
+      - "alger-homti/**"
+      - ".github/workflows/alger-homti-apk.yml"
+  pull_request:
+    paths:
+      - "alger-homti/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: alger-homti-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Build & verify APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: alger-homti
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: alger-homti/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
+        run: |
+          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+
+      - name: Install npm deps
+        run: npm ci --no-audit --no-fund
+
+      - name: Build web bundle
+        run: npm run build
+
+      - name: Headless WebGL smoke test
+        run: node tools/smoke.mjs
+        continue-on-error: true
+
+      - name: Build signed APK
+        run: node scripts/build-apk.mjs
+
+      - name: Inspect APK
+        run: |
+          ls -lh build/ALGER-HOMTI.apk
+          $ANDROID_HOME/build-tools/34.0.0/aapt2 dump badging build/ALGER-HOMTI.apk | head -20
+          unzip -l build/ALGER-HOMTI.apk | tail -20
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ALGER-HOMTI-apk
+          path: alger-homti/build/ALGER-HOMTI.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Screenshots (menu + gameplay)
+        run: node tools/screenshots.mjs
+        continue-on-error: true
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alger-homti-screenshots
+          path: alger-homti/build/shots/*.png
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Publish release (direct APK download)
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: alger-homti-v1.0.0
+          name: "ALGER HOMTI v1.0.0 — APK"
+          body: |
+            ## 🎮 ALGER HOMTI v1.0.0
+
+            لعبة أصلية ثلاثية الأبعاد (3D Open World) في شوارع **الجزائر العاصمة**:
+            باب الوادي، القصبة، سوق الفلاح، الكورنيش، و**مقام الشهيد**.
+
+            ### 📥 التثبيت
+            1. حمّل `ALGER-HOMTI.apk` من قسم Assets أدناه.
+            2. على الأندرويد: الإعدادات → التطبيقات → تثبيت من مصادر غير معروفة (لهذا الملف فقط).
+            3. افتح الملف → تثبيت → شغّل اللعبة (أفقياً، بلا إنترنت).
+
+            - **الأداء:** محسّن لهواتف 4GB RAM، جودة افتراضية ULTRA مع تعديل فوري للجودة.
+            - **التحكم:** عصا افتراضية + أزرار (دخان، سكين، جري، اركب)؛ لوحة مفاتيح على الحاسوب (WASD / E / F / Q / R).
+            - **مفتوح المصدر:** Three.js (MIT), esbuild (MIT), IBM Plex Sans Arabic + Anton (OFL-1.1).
+          files: |
+            alger-homti/build/ALGER-HOMTI.apk
+            alger-homti/build/shots/*.png
+          fail_on_unmatched_files: false
+          make_latest: true

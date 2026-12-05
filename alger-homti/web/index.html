@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#06120c" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>ALGER HOMTI — الجزائر العاصمة</title>
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="assets/icons/favicon.png" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body class="booting">
+<div id="app">
+  <canvas id="gl" aria-label="ALGER HOMTI 3D"></canvas>
+
+  <!-- ===================== BOOT / LOADING ===================== -->
+  <section id="boot" class="screen boot-screen">
+    <div class="boot-glow"></div>
+    <div class="boot-inner">
+      <div class="boot-mark" id="bootLogo"></div>
+      <div class="boot-bar"><i id="bootBar"></i></div>
+      <div class="boot-rows">
+        <span class="boot-pct" id="bootPct">0%</span>
+        <span class="boot-step" id="bootStep">تجهيز المحرك…</span>
+      </div>
+      <div class="boot-tip" id="bootTip">باب الوادي • القصبة • مقام الشهيد</div>
+    </div>
+    <div class="boot-version">v1.0 · Ultra Quality · Built with Three.js (MIT)</div>
+  </section>
+
+  <!-- ===================== TITLE / MAIN MENU ===================== -->
+  <section id="menu" class="screen title-screen hidden">
+    <div class="menu-vignette"></div>
+    <div class="menu-top">
+      <div class="brand-mini">ALGER<span>HOMTI</span></div>
+      <div class="menu-clock" id="menuClock">18:42</div>
+    </div>
+
+    <div class="title-wrap">
+      <div class="logo-stage">
+        <canvas id="logoCanvas" width="1600" height="620"></canvas>
+        <div class="logo-glow"></div>
+        <div class="logo-sheen"></div>
+      </div>
+      <p class="logo-sub" data-i18n="subtitle">الجزائر العاصمة — قصبة، باب الوادي، ومقام الشهيد</p>
+    </div>
+
+    <nav class="menu-list" id="menuList">
+      <button class="menu-item primary" data-act="play">
+        <span class="mi-index">01</span>
+        <span class="mi-label" data-i18n="play">ابدأ اللعب</span>
+        <span class="mi-hint" data-i18n="playHint">عالم مفتوح</span>
+      </button>
+      <button class="menu-item" data-act="continue">
+        <span class="mi-index">02</span>
+        <span class="mi-label" data-i18n="resume">متابعة الرحلة</span>
+        <span class="mi-hint" data-i18n="resumeHint">آخر موقع محفوظ</span>
+      </button>
+      <button class="menu-item" data-act="settings">
+        <span class="mi-index">03</span>
+        <span class="mi-label" data-i18n="settings">الإعدادات</span>
+        <span class="mi-hint" data-i18n="settingsHint">جودة · صوت · تحكم</span>
+      </button>
+      <button class="menu-item" data-act="about">
+        <span class="mi-index">04</span>
+        <span class="mi-label" data-i18n="about">عن اللعبة</span>
+        <span class="mi-hint" data-i18n="aboutHint">مصادر مفتوحة</span>
+      </button>
+    </nav>
+
+    <footer class="menu-foot">
+      <span id="qualityBadge" class="chip">ULTRA</span>
+      <span class="chip ghost" id="perfChip">—</span>
+      <span class="chip ghost" id="apkChip">APK READY</span>
+    </footer>
+  </section>
+
+  <!-- ===================== SETTINGS (glass, tilted) ===================== -->
+  <section id="settings" class="screen overlay hidden">
+    <div class="panel tilt glass" id="settingsPanel">
+      <header class="panel-head">
+        <h2 data-i18n="settingsTitle">إعدادات اللعبة</h2>
+        <p data-i18n="settingsSub">كل شيء قابل للتعديل — الجودة الافتراضية ULTRA</p>
+        <button class="x" id="settingsClose" aria-label="close">✕</button>
+      </header>
+
+      <div class="panel-body">
+        <div class="field">
+          <div class="field-head">
+            <label data-i18n="quality">مستوى الجودة</label>
+            <span class="value" id="qualityValue">ULTRA</span>
+          </div>
+          <div class="seg" id="qualitySeg">
+            <button data-q="ultra">ULTRA</button>
+            <button data-q="high">HIGH</button>
+            <button data-q="medium">MEDIUM</button>
+            <button data-q="low">LOW</button>
+          </div>
+          <p class="field-note" data-i18n="qualityNote">ULTRA: ظلال ناعمة، انعكاسات، جسيمات كاملة. LOW: أداء أقصى على الهواتف القديمة.</p>
+        </div>
+
+        <div class="grid2">
+          <div class="field">
+            <div class="field-head"><label data-i18n="shadows">الظلال</label><span class="value" id="shadowValue">2048</span></div>
+            <input type="range" id="shadowRange" min="0" max="3" step="1" />
+          </div>
+          <div class="field">
+            <div class="field-head"><label data-i18n="drawDistance">مدى الرؤية</label><span class="value" id="drawValue">—</span></div>
+            <input type="range" id="drawRange" min="0" max="3" step="1" />
+          </div>
+          <div class="field">
+            <div class="field-head"><label data-i18n="bloom">التوهج</label><span class="value" id="bloomValue">ON</span></div>
+            <input type="range" id="bloomRange" min="0" max="2" step="1" />
+          </div>
+          <div class="field">
+            <div class="field-head"><label data-i18n="particles">الجسيمات</label><span class="value" id="particleValue">—</span></div>
+            <input type="range" id="particleRange" min="0" max="3" step="1" />
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-head"><label data-i18n="master">الصوت العام</label><span class="value" id="masterValue">80%</span></div>
+          <input type="range" id="masterRange" min="0" max="100" step="1" />
+        </div>
+        <div class="grid2">
+          <div class="field">
+            <div class="field-head"><label data-i18n="music">الموسيقى</label><span class="value" id="musicValue">55%</span></div>
+            <input type="range" id="musicRange" min="0" max="100" step="1" />
+          </div>
+          <div class="field">
+            <div class="field-head"><label data-i18n="sfx">المؤثرات والأصوات</label><span class="value" id="sfxValue">85%</span></div>
+            <input type="range" id="sfxRange" min="0" max="100" step="1" />
+          </div>
+        </div>
+
+        <div class="grid2">
+          <div class="field">
+            <div class="field-head"><label data-i18n="sens">حساسية النظر</label><span class="value" id="sensValue">1.0</span></div>
+            <input type="range" id="sensRange" min="30" max="220" step="5" value="100" />
+          </div>
+          <div class="field">
+            <div class="field-head"><label data-i18n="lang">اللغة</label><span class="value" id="langValue">العربية</span></div>
+            <div class="seg tiny" id="langSeg">
+              <button data-l="ar">ع</button>
+              <button data-l="fr">FR</button>
+              <button data-l="en">EN</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="field toggles">
+          <label class="switch"><input type="checkbox" id="optVoice" checked /><i></i><span data-i18n="voice">الأصوات الجزائرية (دارجة)</span></label>
+          <label class="switch"><input type="checkbox" id="optMusic" checked /><i></i><span data-i18n="optMusic">موسيقى المدينة</span></label>
+          <label class="switch"><input type="checkbox" id="optFps" /><i></i><span data-i18n="fps">عرض عداد الإطارات</span></label>
+          <label class="switch"><input type="checkbox" id="optLeftHand" /><i></i><span data-i18n="leftHand">أزرار التحكم على اليسار</span></label>
+        </div>
+      </div>
+
+      <footer class="panel-foot">
+        <button class="btn ghost" id="settingsReset" data-i18n="reset">استعادة الافتراضي</button>
+        <button class="btn primary" id="settingsApply" data-i18n="apply">تطبيق</button>
+      </footer>
+    </div>
+  </section>
+
+  <!-- ===================== ABOUT ===================== -->
+  <section id="about" class="screen overlay hidden">
+    <div class="panel tilt glass about-panel">
+      <header class="panel-head">
+        <h2 data-i18n="aboutTitle">ALGER HOMTI</h2>
+        <p data-i18n="aboutSub">لعبة أصلية ثلاثية الأبعاد — الجزائر العاصمة</p>
+        <button class="x" id="aboutClose">✕</button>
+      </header>
+      <div class="panel-body about-body">
+        <div class="about-grid">
+          <div class="about-card">
+            <h3 data-i18n="aboutWorld">العالم</h3>
+            <p data-i18n="aboutWorldTxt">أحياء باب الوادي، زقاق القصبة، درجها الحجري، مقام الشهيد، جامع الكتبية، المقهى الشعبي، وسوق الفلاح — مبني هندسياً بالكامل داخل اللعبة.</p>
+          </div>
+          <div class="about-card">
+            <h3 data-i18n="aboutHero">البطل</h3>
+            <p data-i18n="aboutHeroTxt">بطل جزائري مرتدٍ قميص لاكوست، يدخّن بجسيمات دخان ثلاثية الأبعاد، ويحمل سكين كرونداري وسلاحاً عند الحاجة.</p>
+          </div>
+          <div class="about-card">
+            <h3 data-i18n="aboutOpen">مصادر مفتوحة</h3>
+            <p data-i18n="aboutOpenTxt">Three.js (MIT) للمحرك ثلاثي الأبعاد، esbuild (MIT) للتجميع، WebAudio API للصوت، وكل الخامات والنماذج مولّدة إجرائياً داخل الكود — لا أصول مسروقة.</p>
+          </div>
+          <div class="about-card">
+            <h3 data-i18n="aboutTech">التقنية</h3>
+            <p data-i18n="aboutTechTxt">WebGL2 + Android WebView (تطبيق أصلي)، ظلال PCF ناعمة، إضاءة فيزيائية، ضباب جوي، تدفق جسيمات، وتحسين تلقائي للأداء على هواتف 4GB.</p>
+          </div>
+        </div>
+        <p class="legal" data-i18n="legal">تعمل اللعبة دون إنترنت. جميع النصوص والأصوات والرسومات أصلية ومولّدة لهذا المشروع. أي تشابه مع أشخاص حقيقيين غير مقصود.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== HUD ===================== -->
+  <section id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="minimap-wrap">
+        <canvas id="minimap" width="320" height="320"></canvas>
+        <div class="mm-ring"></div>
+        <div class="mm-label" id="districtName">باب الوادي</div>
+      </div>
+      <div class="hud-stats">
+        <div class="stat-line">
+          <span class="stat-k" data-i18n="health">الصحة</span>
+          <div class="meter health"><i id="hpBar"></i></div>
+        </div>
+        <div class="stat-line">
+          <span class="stat-k" data-i18n="stamina">الطاقة</span>
+          <div class="meter stamina"><i id="stBar"></i></div>
+        </div>
+        <div class="stat-line money">
+          <span id="money">دج 12 500</span>
+          <span class="wanted" id="wanted"></span>
+        </div>
+      </div>
+      <div class="hud-right">
+        <div class="clock" id="clock">18:42</div>
+        <button class="icon-btn" id="pauseBtn" aria-label="pause">❚❚</button>
+      </div>
+    </div>
+
+    <div class="objective" id="objective">
+      <span class="obj-k" data-i18n="mission">المهمة</span>
+      <span class="obj-t" id="objectiveText">توجّه إلى مقهى «الفلاح» في باب الوادي</span>
+    </div>
+
+    <div class="subtitle hidden" id="subtitle">
+      <span class="who" id="subWho">حمّو</span>
+      <span class="line" id="subLine"></span>
+    </div>
+
+    <div class="hud-center">
+      <div class="speedo hidden" id="speedo">
+        <svg viewBox="0 0 120 120"><circle class="sp-track" cx="60" cy="60" r="52"/><circle class="sp-fill" id="spFill" cx="60" cy="60" r="52"/></svg>
+        <div class="sp-num"><b id="spNum">0</b><small>km/h</small></div>
+      </div>
+      <div class="prompt hidden" id="prompt"><kbd>E</kbd><span id="promptText">اركب</span></div>
+      <div class="crosshair hidden" id="crosshair"></div>
+    </div>
+
+    <div class="touch" id="touchPad">
+      <div class="stick" id="stick">
+        <div class="stick-base"></div>
+        <div class="stick-knob" id="stickKnob"></div>
+      </div>
+      <div class="btns">
+        <button class="tbtn act" data-t="action">ركب</button>
+        <button class="tbtn run" data-t="run">جري</button>
+        <button class="tbtn smoke" data-t="smoke">دخان</button>
+        <button class="tbtn knife" data-t="knife">سكين</button>
+        <button class="tbtn jump" data-t="jump">قفز</button>
+      </div>
+      <div class="vehicle-btns hidden" id="vehicleBtns">
+        <button class="tbtn brake" data-t="brake">فرامل</button>
+        <button class="tbtn horn" data-t="horn">بوق</button>
+      </div>
+    </div>
+
+    <div class="look-zone" id="lookZone"></div>
+    <div class="toast" id="toast"></div>
+    <div class="fps hidden" id="fps">—</div>
+  </section>
+
+  <!-- ===================== PAUSE ===================== -->
+  <section id="pause" class="screen overlay hidden">
+    <div class="panel tilt glass pause-panel">
+      <header class="panel-head"><h2 data-i18n="paused">إيقاف مؤقت</h2><button class="x" id="pauseClose">✕</button></header>
+      <div class="panel-body pause-body">
+        <button class="btn primary wide" id="pauseResume" data-i18n="resumePlay">متابعة</button>
+        <button class="btn ghost wide" id="pauseSettings" data-i18n="settings">الإعدادات</button>
+        <button class="btn ghost wide" id="pauseSave" data-i18n="saveGame">حفظ اللعبة</button>
+        <button class="btn danger wide" id="pauseQuit" data-i18n="quitMenu">الخروج للقائمة</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="rotateHint" class="hidden">
+    <div class="rh-icon">⟳</div>
+    <p>أدر الهاتف أفقياً لتجربة أفضل</p>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

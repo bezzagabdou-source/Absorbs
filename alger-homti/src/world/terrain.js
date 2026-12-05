@@ -1,0 +1,351 @@
+/**
+ * ALGER HOMTI — terrain, districts and road graph.
+ *
+ * The world is a hand-authored 640 × 640 m slice of Algiers:
+ *   north  — the Bay of Algiers, the Corniche and the port breakwater
+ *   centre — Bab El Oued's colonial grid (avenues, cafés, souk)
+ *   east   — the Casbah hillside: stairs, blind alleys, the mosque
+ *   south  — the Maqam Echahid hill and its esplanade
+ *
+ * `heightAt()` is analytic and shared by the renderer, the player controller,
+ * the vehicles and the crowd, so nothing floats and nothing sinks.
+ */
+
+import { smoothstep, clamp, rng } from '../core/math.js';
+import * as THREE from 'three';
+import { plane, M, add } from './kit.js';
+import { textures } from './textures.js';
+
+export const WORLD = {
+  half: 320,
+  seaLevel: -1.4,
+  districts: [
+    { id: 'corniche', name: 'الكورنيش', fr: 'Corniche', center: [0, -160], radius: 130, ambience: 'city' },
+    { id: 'beo', name: 'باب الوادي', fr: 'Bab El Oued', center: [-40, 0], radius: 155, ambience: 'city' },
+    { id: 'casbah', name: 'القصبة', fr: 'Casbah', center: [155, -10], radius: 130, ambience: 'casbah' },
+    { id: 'maqam', name: 'مقام الشهيد', fr: 'Maqam Echahid', center: [-175, 180], radius: 130, ambience: 'city' },
+    { id: 'souk', name: 'سوق الفلاح', fr: 'Marché El Fellah', center: [-28, 56], radius: 62, ambience: 'casbah' },
+  ],
+};
+
+/* ------------------------------------------------------------------ hills */
+function hill(x, z, cx, cz, radius, height) {
+  const d = Math.hypot(x - cx, z - cz);
+  return height * (1 - smoothstep(0, radius, d));
+}
+
+function ridge(x, z, cx, cz, w, height) {
+  const d = Math.abs(z - cz) / w;
+  return height * Math.exp(-d * d * 1.7) * (1 - smoothstep(0, 300, Math.abs(x - cx)) * 0.25);
+}
+
+/** Terrain height in metres at world (x,z). */
+export function heightAt(x, z) {
+  let h = 0;
+  // Maqam Echahid hill (south-west) — steep, terraced
+  h += hill(x, z, -175, 180, 165, 34);
+  // Casbah shelf climbing east
+  h += ridge(x, z, 190, -20, 150, 20);
+  h += hill(x, z, 250, 30, 150, 16);
+  // rise to the heights of Algiers in the south
+  h += clamp((z - 70) / 240, 0, 1) * 11;
+  // the ground drops to the port in the north
+  h -= smoothstep(-70, -150, z) * 7;
+  // organic undulation
+  h += Math.sin(x * 0.041) * Math.cos(z * 0.048) * 0.6;
+  h += Math.sin(x * 0.121 + 1.7) * Math.cos(z * 0.104 - 0.4) * 0.24;
+  h += Math.sin((x + z) * 0.021) * 0.8;
+  return h;
+}
+
+export function normalAt(x, z, eps = 0.7) {
+  const hL = heightAt(x - eps, z);
+  const hR = heightAt(x + eps, z);
+  const hD = heightAt(x, z - eps);
+  const hU = heightAt(x, z + eps);
+  const nx = hL - hR;
+  const nz = hD - hU;
+  const ny = 2 * eps;
+  const len = Math.hypot(nx, ny, nz) || 1;
+  return { x: nx / len, y: ny / len, z: nz / len };
+}
+
+/* ------------------------------------------------------------------ roads */
+export const ROADS = [
+  { id: 'corniche', dir: 'x', at: -112, from: -240, to: 240, width: 20, name: 'طريق الكورنيش', fr: 'Corniche' },
+  { id: 'av1', dir: 'z', at: -146, from: -108, to: 120, width: 16, name: 'شارع الحرية', fr: 'Rue de la Liberté' },
+  { id: 'av2', dir: 'z', at: -64, from: -108, to: 120, width: 22, name: 'شارع باب الوادي', fr: 'Bd Bab El Oued' },
+  { id: 'av3', dir: 'z', at: 12, from: -108, to: 120, width: 18, name: 'شارع العربي بن مهيدي', fr: "Rue Larbi Ben M'hidi" },
+  { id: 'av4', dir: 'z', at: 76, from: -108, to: 62, width: 13, name: 'زقاق المشرب', fr: 'Rue du Ruisseau' },
+  { id: 'st1', dir: 'x', at: -68, from: -164, to: 124, width: 18, name: 'شارع حسيبة بن بوعلي', fr: 'Rue Hassiba Ben Bouali' },
+  { id: 'st2', dir: 'x', at: -8, from: -164, to: 124, width: 20, name: 'شارع ديدوش مراد', fr: 'Rue Didouche Mourad' },
+  { id: 'st3', dir: 'x', at: 54, from: -164, to: 134, width: 15, name: 'شارع عبان رمضان', fr: 'Rue Abane Ramdane' },
+  { id: 'st4', dir: 'x', at: 104, from: -204, to: 134, width: 16, name: 'شارع العقيد عميروش', fr: 'Rue Colonel Amirouche' },
+  { id: 'cas1', dir: 'z', at: 120, from: -96, to: 72, width: 11, name: 'سوق القصبة', fr: 'Marché Casbah' },
+  { id: 'cas2', dir: 'z', at: 178, from: -96, to: 72, width: 9, name: 'زقاق القصبة', fr: 'Impasse Casbah' },
+  { id: 'maq1', dir: 'x', at: 156, from: -240, to: -70, width: 14, name: 'طريق المقام', fr: 'Route du Mémorial' },
+  { id: 'maq2', dir: 'z', at: -236, from: -108, to: 226, width: 13, name: 'طريق المقام', fr: 'Route du Mémorial' },
+];
+
+export function insideRoad(x, z, pad = 0) {
+  for (const r of ROADS) {
+    if (r.dir === 'x') {
+      if (x > r.from - pad && x < r.to + pad && Math.abs(z - r.at) < r.width / 2 + pad) return r;
+    } else if (z > r.from - pad && z < r.to + pad && Math.abs(x - r.at) < r.width / 2 + pad) return r;
+  }
+  return null;
+}
+
+export const ROAD_SEGMENTS = ROADS.map((r) =>
+  r.dir === 'x'
+    ? { id: r.id, a: { x: r.from, z: r.at }, b: { x: r.to, z: r.at }, width: r.width }
+    : { id: r.id, a: { x: r.at, z: r.from }, b: { x: r.at, z: r.to }, width: r.width }
+);
+
+export const BLOCKS = [
+  [-140, -60, -74, -16],
+  [-56, -60, 4, -16],
+  [20, -60, 68, -16],
+  [-140, 0, -74, 46],
+  [-56, 0, 4, 46],
+  [20, 0, 68, 46],
+  [-140, 62, -74, 96],
+  [-56, 62, 4, 96],
+  [20, 62, 68, 96],
+  [-58, -104, 4, -78],
+  [20, -104, 68, -78],
+  [-140, -104, -74, -78],
+  [-232, -104, -154, -78],
+  [-232, 0, -154, 46],
+  [-232, 62, -154, 96],
+];
+
+export const ZONES = [
+  { id: 'souk', x0: -54, z0: 4, x1: 2, z1: 44, kind: 'market' },
+  { id: 'plaza', x0: -136, z0: 4, x1: -78, z1: 44, kind: 'cafe-plaza' },
+  { id: 'maqam', x0: -238, z0: 132, x1: -112, z1: 250, kind: 'memorial' },
+  { id: 'casbah', x0: 96, z0: -86, x1: 226, z1: 64, kind: 'casbah' },
+];
+
+export function districtAt(x, z) {
+  let best = null;
+  let bestD = Infinity;
+  for (const d of WORLD.districts) {
+    const dd = Math.hypot(x - d.center[0], z - d.center[1]);
+    if (dd < d.radius && dd < bestD) {
+      bestD = dd;
+      best = d;
+    }
+  }
+  return best || WORLD.districts[1];
+}
+
+export const SPAWN = { x: -64, z: 18, heading: Math.PI * 0.98 };
+
+export const isWater = (x, z) => z < -126 || x > 252;
+
+/* ============================================================== ground mesh */
+
+/** Build the terrain shell: beach, asphalt, and a far water disc. */
+export function buildGround(parent, preset) {
+  const group = new THREE.Group();
+  group.name = 'ground';
+  parent.add(group);
+
+  const SEG = preset.tier === 'ultra' ? 160 : preset.tier === 'high' ? 120 : preset.tier === 'medium' ? 96 : 64;
+  const SIZE = 700;
+  const geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const cAsphalt = new THREE.Color('#8a8b8d');
+  const cStone = new THREE.Color('#cfc4ac');
+  const cSand = new THREE.Color('#d8c4a0');
+  const cGrass = new THREE.Color('#8a9a6a');
+  const cDirt = new THREE.Color('#b29a72');
+  const tmp = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    const h = heightAt(x, z);
+    pos.setY(i, h);
+    // vertex tinting: dry grass on the memorial hill, sand at the beach,
+    // stone in the city, dust at the Casbah
+    const inMaqam = Math.hypot(x + 175, z - 180) < 130;
+    const inCasbah = x > 90 && z < 80;
+    const beach = z < -105 && z > -140;
+    if (inMaqam) tmp.copy(cGrass).lerp(cDirt, 0.35 + Math.sin(x * 0.2) * 0.1);
+    else if (beach) tmp.copy(cSand);
+    else if (inCasbah) tmp.copy(cDirt).lerp(cStone, 0.4);
+    else tmp.copy(cStone).lerp(cAsphalt, 0.25);
+    tmp.offsetHSL(0, 0, (Math.sin(x * 0.9) * Math.cos(z * 0.8)) * 0.02);
+    colors[i * 3] = tmp.r;
+    colors[i * 3 + 1] = tmp.g;
+    colors[i * 3 + 2] = tmp.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+
+  const groundMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.95,
+    metalness: 0.0,
+    map: textures.sand(),
+  });
+  groundMat.map.repeat.set(60, 60);
+  const ground = new THREE.Mesh(geo, groundMat);
+  ground.receiveShadow = true;
+  ground.castShadow = false;
+  group.add(ground);
+
+  /* ---- the bay */
+  const sea = new THREE.Mesh(
+    new THREE.PlaneGeometry(1500, 900, 1, 1),
+    new THREE.MeshStandardMaterial({
+      map: textures.sea(),
+      roughness: 0.16,
+      metalness: 0.62,
+      color: 0x8fd0e8,
+      transparent: true,
+      opacity: 0.95,
+    })
+  );
+  sea.rotation.x = -Math.PI / 2;
+  sea.position.set(80, WORLD.seaLevel, -560);
+  sea.receiveShadow = false;
+  group.add(sea);
+
+  // beach strip between the Corniche and the water
+  const beachGeo = new THREE.PlaneGeometry(520, 26, 52, 4);
+  beachGeo.rotateX(-Math.PI / 2);
+  const bp = beachGeo.attributes.position;
+  for (let i = 0; i < bp.count; i++) {
+    const x = bp.getX(i);
+    const z = bp.getZ(i) - 129;
+    bp.setY(i, Math.max(WORLD.seaLevel - 0.2, heightAt(x, z) - 0.1));
+    bp.setZ(i, z);
+  }
+  beachGeo.computeVertexNormals();
+  const beach = new THREE.Mesh(
+    beachGeo,
+    new THREE.MeshStandardMaterial({ map: textures.sand(), color: 0xe8d7ae, roughness: 0.98 })
+  );
+  beach.receiveShadow = true;
+  group.add(beach);
+
+  return { group, ground, sea, beach };
+}
+
+/* =============================================================== road paint */
+
+/** Build every road as a slightly raised, curved-to-terrain ribbon. */
+export function paintRoads(parent) {
+  const group = new THREE.Group();
+  group.name = 'roads';
+  parent.add(group);
+  const asphaltMat = M.asphalt();
+  asphaltMat.map.repeat.set(4, 26);
+  const walkMat = M.sidewalk();
+
+  for (const r of ROADS) {
+    const len = Math.abs(r.to - r.from);
+    const steps = Math.max(8, Math.floor(len / 6));
+    // road deck
+    const deck = new THREE.PlaneGeometry(r.width, len, 1, steps);
+    deck.rotateX(-Math.PI / 2);
+    const dp = deck.attributes.position;
+    for (let i = 0; i < dp.count; i++) {
+      const lx = dp.getX(i);
+      const lz = dp.getZ(i);
+      const wx = r.dir === 'x' ? (r.from + r.to) / 2 + lx : r.at + lx;
+      const wz = r.dir === 'x' ? r.at + lz : (r.from + r.to) / 2 + lz;
+      dp.setY(i, heightAt(wx, wz) + 0.06);
+    }
+    deck.computeVertexNormals();
+    const m = new THREE.Mesh(deck, asphaltMat);
+    if (r.dir === 'x') {
+      m.position.set((r.from + r.to) / 2, 0, r.at);
+    } else {
+      m.position.set(r.at, 0, (r.from + r.to) / 2);
+      m.rotation.y = Math.PI / 2;
+    }
+    m.receiveShadow = true;
+    m.castShadow = false;
+    group.add(m);
+
+    // pavements (2 ribbons each side, raised 18 cm)
+    [-1, 1].forEach((side) => {
+      const w = 3.2;
+      const pgeo = new THREE.PlaneGeometry(w, len, 1, Math.max(2, steps / 2));
+      pgeo.rotateX(-Math.PI / 2);
+      const pp = pgeo.attributes.position;
+      for (let i = 0; i < pp.count; i++) {
+        const lx = pp.getX(i);
+        const lz = pp.getZ(i);
+        const off = r.width / 2 + w / 2;
+        const wx = r.dir === 'x' ? (r.from + r.to) / 2 + lx : r.at + lx + side * off;
+        const wz = r.dir === 'x' ? r.at + lz + side * off : (r.from + r.to) / 2 + lz;
+        pp.setY(i, heightAt(wx, wz) + 0.18);
+      }
+      pgeo.computeVertexNormals();
+      const pm = new THREE.Mesh(pgeo, walkMat);
+      if (r.dir === 'x') {
+        pm.position.set((r.from + r.to) / 2, 0, r.at + side * (r.width / 2 + w / 2));
+      } else {
+        pm.position.set(r.at + side * (r.width / 2 + w / 2), 0, (r.from + r.to) / 2);
+        pm.rotation.y = Math.PI / 2;
+      }
+      pm.receiveShadow = true;
+      group.add(pm);
+
+      // curb
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, len), M.concrete());
+      if (r.dir === 'x') curb.position.set((r.from + r.to) / 2, 0.12, r.at + side * (r.width / 2 + 0.1));
+      else {
+        curb.position.set(r.at + side * (r.width / 2 + 0.1), 0.12, (r.from + r.to) / 2);
+        curb.rotation.y = Math.PI / 2;
+      }
+      curb.receiveShadow = true;
+      group.add(curb);
+    });
+
+    // centre line + edge lines
+    const lineMat = new THREE.MeshStandardMaterial({ color: 0xf4f0e2, roughness: 0.7, emissive: 0x2a2a26, emissiveIntensity: 0.25 });
+    const dashCount = Math.floor(len / 6);
+    for (let i = 0; i < dashCount; i++) {
+      const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 2.6), lineMat);
+      dash.rotation.x = -Math.PI / 2;
+      const t = (i + 0.5) / dashCount;
+      const wx = r.dir === 'x' ? r.from + t * (r.to - r.from) : r.at;
+      const wz = r.dir === 'x' ? r.at : r.from + t * (r.to - r.from);
+      dash.position.set(wx, heightAt(wx, wz) + 0.09, wz);
+      if (r.dir === 'z') dash.rotation.z = Math.PI / 2;
+      dash.receiveShadow = false;
+      group.add(dash);
+    }
+  }
+
+  // zebra crossings at the main junctions
+  const zebraMat = new THREE.MeshStandardMaterial({ color: 0xf6f3e8, roughness: 0.75 });
+  const junctions = [
+    [-64, -68],
+    [-64, -8],
+    [12, -8],
+    [-146, -8],
+    [12, 54],
+    [-64, 54],
+    [120, -8],
+  ];
+  for (const [x, z] of junctions) {
+    for (let i = -4; i <= 4; i++) {
+      const stripe = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 3.4), zebraMat);
+      stripe.rotation.x = -Math.PI / 2;
+      const wx = x + i * 2.1;
+      stripe.position.set(wx, heightAt(wx, z) + 0.085, z);
+      stripe.receiveShadow = true;
+      group.add(stripe);
+    }
+  }
+
+  return group;
+}

@@ -1,0 +1,9 @@
+node_modules
+build
+dist
+web/assets/fonts
+web/assets/icons
+web/assets/licenses
+web/app.js
+android/alger-homti.keystore
+*.log
