@@ -1,0 +1,733 @@
+package dz.elbahdja.algiers;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.os.SystemClock;
+import android.util.SparseArray;
+import android.view.MotionEvent;
+import android.view.View;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * AAA-style 60 FPS Native Android Canvas RTL Arabic HUD & Multi-Touch Controller.
+ * Supports simultaneous thumbstick/steering + action buttons + free camera orbit drag.
+ */
+public final class AlgiersHudOverlay extends View {
+
+    public interface HudActionListener {
+        void onOpenMemeDrawer();
+        void onQuickMeme();
+        void onToggleMute();
+        void onCycleQuality(int nextQuality);
+    }
+
+    private static final String[] DISTRICT_NAMES_AR = {
+        "رياض الفتح · مقام الشهيد",
+        "أعالي المدنية",
+        "غابة الأقواس",
+        "بلوزداد · بلكور",
+        "حديقة التجارب · الحامة",
+        "دروج القصبة · كتشاوة",
+        "خليج الجزائر"
+    };
+
+    private static final String[] TIME_LABELS = {"☀️ ظهر", "🌅 غروب", "🌙 ليل"};
+    private static final String[] QUAL_LABELS = {"متوسط", "عالي", "4K"};
+
+    private static final class TouchBtn {
+        final String id;
+        final String label;
+        final String sub;
+        final RectF rect = new RectF();
+        final boolean round;
+        final int fillColor;
+        final int strokeColor;
+        final boolean holdable;
+        boolean pressed = false;
+
+        TouchBtn(String id, String label, String sub, boolean round, int fill, int stroke, boolean holdable) {
+            this.id = id;
+            this.label = label;
+            this.sub = sub;
+            this.round = round;
+            this.fillColor = fill;
+            this.strokeColor = stroke;
+            this.holdable = holdable;
+        }
+    }
+
+    private final HudActionListener hudListener;
+    private final float dp;
+
+    // Thread-safe telemetry snapshot mirrored from C++20 GL thread -> read on Android UI thread
+    private final Object telLock = new Object();
+    private final float[] sharedTel = new float[128];
+    private final float[] tel = new float[128];
+    private String sharedPlate = "الجزائر 16";
+    private String sharedVehName = "على الأقدام · Lacoste";
+    private boolean sharedMuted = false;
+    private String plateStr = "الجزائر 16";
+    private String vehNameAr = "على الأقدام · Lacoste";
+    private boolean audioMuted = false;
+
+    // Subtitle banner state
+    private volatile String subAr = "";
+    private volatile String subLat = "";
+    private volatile boolean subIsMeme = false;
+    private volatile long subExpireMs = 0L;
+
+    // Multi-touch state
+    private int joyPointerId = -1;
+    private float joyBaseX, joyBaseY, joyCurX, joyCurY, joyRadius;
+    private int camPointerId = -1;
+    private float camLastX, camLastY;
+    private final SparseArray<TouchBtn> activeBtnPointers = new SparseArray<>();
+    private final List<TouchBtn> buttons = new ArrayList<>();
+    private int lastLayoutMode = -1;
+
+    // Reusable Paints (zero per-frame allocations!)
+    private final Paint pFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint pStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint pText = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint pSub = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF tmpRect = new RectF();
+    private final Path tmpPath = new Path();
+
+    public AlgiersHudOverlay(Context context, HudActionListener listener) {
+        super(context);
+        this.hudListener = listener;
+        this.dp = context.getResources().getDisplayMetrics().density;
+        setClickable(true);
+        setFocusable(false);
+
+        pStroke.setStyle(Paint.Style.STROKE);
+        pText.setTextAlign(Paint.Align.CENTER);
+        pText.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+        pSub.setTextAlign(Paint.Align.CENTER);
+    }
+
+    public void updateTelemetry(float[] snapshot, String plate, String vehName, boolean muted) {
+        synchronized (telLock) {
+            System.arraycopy(snapshot, 0, sharedTel, 0, Math.min(snapshot.length, sharedTel.length));
+            if (plate != null) this.sharedPlate = plate;
+            if (vehName != null) this.sharedVehName = vehName;
+            this.sharedMuted = muted;
+        }
+        postInvalidateOnAnimation();
+    }
+
+    public void showSubtitle(String ar, String lat, boolean isMeme, long durationMs) {
+        this.subAr = ar;
+        this.subLat = lat;
+        this.subIsMeme = isMeme;
+        this.subExpireMs = SystemClock.uptimeMillis() + durationMs;
+        postInvalidateOnAnimation();
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        rebuildButtons(w, h, Math.round(tel[8]));
+    }
+
+    private void rebuildButtons(int w, int h, int mode) {
+        lastLayoutMode = mode;
+        buttons.clear();
+        activeBtnPointers.clear();
+
+        float pad = 12f * dp;
+        float topY = 12f * dp;
+        float pillH = 34f * dp;
+        float pillW = 68f * dp;
+        float gap = 6f * dp;
+
+        // Top-right quick utility bar (right to left)
+        float rx = w - pad;
+        addPill("mute",   audioMuted ? "🔇" : "🔊", "", rx - 40f * dp, topY, 40f * dp, pillH, 0x990A1622, 0xCC7FB8DA, false); rx -= 40f * dp + gap;
+        addPill("meme",   "😂 ميم",  "", rx - pillW, topY, pillW, pillH, 0xBB8A4F00, 0xFFF5BE16, false); rx -= pillW + gap;
+        addPill("time",   TIME_LABELS[Math.round(tel[21]) % 3], "", rx - pillW, topY, pillW, pillH, 0x990A1D33, 0xCC58B8FF, false); rx -= pillW + gap;
+        addPill("qual",   "HD/4K",   "", rx - 58f * dp, topY, 58f * dp, pillH, 0x990A1D33, 0xCC58E89A, false); rx -= 58f * dp + gap;
+        addPill("dist",   "📍 حي",   "", rx - 60f * dp, topY, 60f * dp, pillH, 0x990A2E24, 0xCC3AE892, false); rx -= 60f * dp + gap;
+        addPill("swapv",  "🚗 مركبة","", rx - 70f * dp, topY, 70f * dp, pillH, 0x9911243E, 0xCCF5BE16, false); rx -= 70f * dp + gap;
+        addPill("lacoste","🐊 بدلة", "", rx - 66f * dp, topY, 66f * dp, pillH, 0x99004A28, 0xCC18DC72, false);
+
+        joyRadius = 56f * dp;
+        joyBaseX = pad + 78f * dp;
+        joyBaseY = h - pad - 76f * dp;
+        joyCurX = joyBaseX;
+        joyCurY = joyBaseY;
+
+        if (mode == 0) {
+            // === ON-FOOT ERGONOMIC ACTION CLUSTER ===
+            float bigR = 35f * dp;
+            float medR = 26f * dp;
+            float bx = w - pad - bigR - 10f * dp;
+            float by = h - pad - bigR - 12f * dp;
+
+            addCircle("attack", "⚔️", "هجوم",  bx, by, bigR, 0xBBD11E28, 0xFFFF888E, true);
+            addCircle("smoke",  "🚬", "دخان",  bx - 82f * dp, by + 6f * dp, medR, 0xAA243242, 0xFFFFAE42, false);
+            addCircle("sprint", "⚡", "جري",   bx - 66f * dp, by - 58f * dp, medR, 0xAA0C3A52, 0xFF56D2FF, true);
+            addCircle("jump",   "⬆", "قفز",   bx + 2f * dp,  by - 78f * dp, medR, 0xAA0E4A36, 0xFF42F09B, true);
+            addCircle("reload", "↻", "تعبئة", bx - 134f * dp, by - 26f * dp, 23f * dp, 0xAA1E2B3A, 0xFFF5BE16, false);
+            addCircle("aim",    "🎯", "تصويب", bx - 124f * dp, by - 82f * dp, 23f * dp, 0xAA1E2B3A, 0xFFFF6666, true);
+            addCircle("greet",  "👋", "سلام",  w - pad - 24f * dp, topY + pillH + 34f * dp, 22f * dp, 0x99005832, 0xFF4CF09C, false);
+            addCircle("mount",  "🏍️", "ركوب",  bx - 66f * dp, by - 126f * dp, 27f * dp, 0xCC007E42, 0xFF72FFB2, false);
+
+            // Weapon bar (bottom-center-right): 1 Unarmed / 2 Krondari / 3 Pistol 9mm
+            float ww = 66f * dp, wh = 34f * dp;
+            float wy = h - pad - wh;
+            float wx = w * 0.5f - (ww * 1.5f + gap);
+            addPill("w0", "✊ يد",       "", wx, wy, ww, wh, 0x990C1926, 0xAA88B0C8, false);
+            addPill("w1", "🔪 كرونداري", "", wx + ww + gap, wy, ww + 12f * dp, wh, 0x992C1612, 0xCCF5BE16, false);
+            addPill("w2", "🔫 9mm",      "", wx + (ww + gap) * 2 + 12f * dp, wy, ww, wh, 0x991A222E, 0xCCFF6B6B, false);
+        } else {
+            // === DRIVING (TMAX 560 & 7 ALGERIAN CARS) ===
+            float stW = 68f * dp, stH = 62f * dp;
+            float sy = h - pad - stH - 12f * dp;
+            addPill("left",  "◀", "يسار", pad + 10f * dp, sy, stW, stH, 0xAA0C1D2E, 0xCC6AC6FF, true);
+            addPill("right", "▶", "يمين", pad + 10f * dp + stW + 12f * dp, sy, stW, stH, 0xAA0C1D2E, 0xCC6AC6FF, true);
+
+            float pedW = 64f * dp, pedH = 82f * dp;
+            float py = h - pad - pedH - 10f * dp;
+            addPill("gas",   "▲", "بنزين", w - pad - pedW - 6f * dp, py, pedW, pedH, 0xCC007A3D, 0xFF66FFB2, true);
+            addPill("brake", "▼", "فرامل", w - pad - pedW * 2 - 18f * dp, py + 16f * dp, pedW, pedH - 16f * dp, 0xCCB81D24, 0xFFFF888E, true);
+
+            if (mode == 1) {
+                addCircle("wheelie", "🏍️", "ويلي", w - pad - pedW * 2 - 58f * dp, h - pad - 44f * dp, 28f * dp, 0xCC8A4F00, 0xFFFFD046, true);
+            } else {
+                addCircle("drift",   "💨", "دريفت", w - pad - pedW * 2 - 58f * dp, h - pad - 44f * dp, 28f * dp, 0xCC663200, 0xFFFFB246, true);
+            }
+            addCircle("horn",  "📯", "كلاكسون", w - pad - 34f * dp, py - 38f * dp, 24f * dp, 0xAA16324A, 0xFFF5BE16, false);
+            addCircle("smoke", "🚬", "دخان",    w - pad - 92f * dp, py - 38f * dp, 24f * dp, 0xAA243242, 0xFFFFAE42, false);
+            addCircle("mount", "🚪", "نزول",    pad + 38f * dp, sy - 42f * dp, 26f * dp, 0xCC8A1C24, 0xFFFF9A9E, false);
+        }
+    }
+
+    private void addPill(String id, String label, String sub, float x, float y, float w, float h,
+                         int fill, int stroke, boolean holdable) {
+        TouchBtn b = new TouchBtn(id, label, sub, false, fill, stroke, holdable);
+        b.rect.set(x, y, x + w, y + h);
+        buttons.add(b);
+    }
+
+    private void addCircle(String id, String label, String sub, float cx, float cy, float r,
+                           int fill, int stroke, boolean holdable) {
+        TouchBtn b = new TouchBtn(id, label, sub, true, fill, stroke, holdable);
+        b.rect.set(cx - r, cy - r, cx + r, cy + r);
+        buttons.add(b);
+    }
+
+    private TouchBtn hitTestButton(float x, float y) {
+        float slop = 6f * dp;
+        for (int i = buttons.size() - 1; i >= 0; i--) {
+            TouchBtn b = buttons.get(i);
+            if (b.id.equals("mount") && Math.round(tel[8]) == 0 && tel[11] > 6.6f) continue;
+            if ((b.id.equals("reload") || b.id.equals("aim")) && Math.round(tel[12]) != 2) continue;
+            if (x >= b.rect.left - slop && x <= b.rect.right + slop &&
+                y >= b.rect.top - slop && y <= b.rect.bottom + slop) {
+                return b;
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent ev) {
+        int action = ev.getActionMasked();
+        int idx = ev.getActionIndex();
+        int pid = ev.getPointerId(idx);
+        int mode = Math.round(tel[8]);
+
+        switch (action) {
+            case MotionEvent.ACTION_DOWN:
+            case MotionEvent.ACTION_POINTER_DOWN: {
+                float x = ev.getX(idx);
+                float y = ev.getY(idx);
+                TouchBtn hit = hitTestButton(x, y);
+                if (hit != null) {
+                    hit.pressed = true;
+                    activeBtnPointers.put(pid, hit);
+                    onButtonDown(hit.id);
+                    syncHoldInputs();
+                    invalidate();
+                    return true;
+                }
+                // On-foot left bottom area activates floating analog thumbstick
+                if (mode == 0 && joyPointerId == -1 && x < getWidth() * 0.40f && y > getHeight() * 0.42f) {
+                    joyPointerId = pid;
+                    joyBaseX = x;
+                    joyBaseY = y;
+                    joyCurX = x;
+                    joyCurY = y;
+                    NativeBridge.nativeSetMoveStick(0f, 0f);
+                    invalidate();
+                    return true;
+                }
+                // Anywhere else smoothly orbits the 3D camera!
+                if (camPointerId == -1) {
+                    camPointerId = pid;
+                    camLastX = x;
+                    camLastY = y;
+                    return true;
+                }
+                break;
+            }
+            case MotionEvent.ACTION_MOVE: {
+                for (int i = 0; i < ev.getPointerCount(); i++) {
+                    int id = ev.getPointerId(i);
+                    float x = ev.getX(i);
+                    float y = ev.getY(i);
+                    if (id == joyPointerId) {
+                        float dx = x - joyBaseX;
+                        float dy = y - joyBaseY;
+                        float dist = (float) Math.hypot(dx, dy);
+                        if (dist > joyRadius) {
+                            dx = dx / dist * joyRadius;
+                            dy = dy / dist * joyRadius;
+                        }
+                        joyCurX = joyBaseX + dx;
+                        joyCurY = joyBaseY + dy;
+                        NativeBridge.nativeSetMoveStick(dx / joyRadius, -dy / joyRadius);
+                    } else if (id == camPointerId) {
+                        float dx = x - camLastX;
+                        float dy = y - camLastY;
+                        camLastX = x;
+                        camLastY = y;
+                        NativeBridge.nativeAddCameraDrag(dx, dy);
+                    }
+                }
+                invalidate();
+                break;
+            }
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_POINTER_UP:
+            case MotionEvent.ACTION_CANCEL: {
+                if (action == MotionEvent.ACTION_CANCEL) {
+                    joyPointerId = -1;
+                    camPointerId = -1;
+                    for (TouchBtn b : buttons) b.pressed = false;
+                    activeBtnPointers.clear();
+                    NativeBridge.nativeSetMoveStick(0f, 0f);
+                    syncHoldInputs();
+                    invalidate();
+                    return true;
+                }
+                TouchBtn b = activeBtnPointers.get(pid);
+                if (b != null) {
+                    b.pressed = false;
+                    activeBtnPointers.remove(pid);
+                    syncHoldInputs();
+                }
+                if (pid == joyPointerId) {
+                    joyPointerId = -1;
+                    joyBaseX = 12f * dp + 78f * dp;
+                    joyBaseY = getHeight() - 12f * dp - 76f * dp;
+                    joyCurX = joyBaseX;
+                    joyCurY = joyBaseY;
+                    NativeBridge.nativeSetMoveStick(0f, 0f);
+                }
+                if (pid == camPointerId) {
+                    camPointerId = -1;
+                }
+                invalidate();
+                break;
+            }
+        }
+        return true;
+    }
+
+    private void onButtonDown(String id) {
+        switch (id) {
+            case "mount":   NativeBridge.nativeTriggerAction(NativeBridge.ACT_MOUNT_TOGGLE, 0); break;
+            case "smoke": {
+                int st = Math.round(tel[15]);
+                if (st == 0) NativeBridge.nativeTriggerAction(NativeBridge.ACT_SMOKE_TOGGLE, 0);
+                else NativeBridge.nativeTriggerAction(NativeBridge.ACT_SMOKE_PUFF, 0);
+                break;
+            }
+            case "w0":      NativeBridge.nativeTriggerAction(NativeBridge.ACT_WEAPON_SLOT, 0); break;
+            case "w1":      NativeBridge.nativeTriggerAction(NativeBridge.ACT_WEAPON_SLOT, 1); break;
+            case "w2":      NativeBridge.nativeTriggerAction(NativeBridge.ACT_WEAPON_SLOT, 2); break;
+            case "reload":  NativeBridge.nativeTriggerAction(NativeBridge.ACT_RELOAD, 0); break;
+            case "horn":    NativeBridge.nativeTriggerAction(NativeBridge.ACT_HORN, 0); break;
+            case "greet":   NativeBridge.nativeTriggerAction(NativeBridge.ACT_GREET, 0); break;
+            case "swapv":   NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_VEHICLE, 0); break;
+            case "lacoste": NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_LACOSTE, 0); break;
+            case "time":    NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_TIME, 0); break;
+            case "dist":    NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_DISTRICT, 0); break;
+            case "qual": {
+                int nextQ = (Math.round(tel[22]) + 1) % 3;
+                if (hudListener != null) hudListener.onCycleQuality(nextQ);
+                break;
+            }
+            case "mute":
+                if (hudListener != null) hudListener.onToggleMute();
+                break;
+            case "meme":
+                if (hudListener != null) hudListener.onOpenMemeDrawer();
+                break;
+            default:
+                break;
+        }
+    }
+
+    private boolean isPressed(String id) {
+        for (TouchBtn b : buttons) {
+            if (b.id.equals(id) && b.pressed) return true;
+        }
+        return false;
+    }
+
+    private void syncHoldInputs() {
+        boolean sprint = isPressed("sprint");
+        boolean attack = isPressed("attack");
+        boolean aim = isPressed("aim");
+        boolean jump = isPressed("jump");
+        NativeBridge.nativeSetHoldFlags(sprint, attack, aim, jump);
+
+        float throttle = isPressed("gas") ? 1f : 0f;
+        float brake = isPressed("brake") ? 1f : 0f;
+        float steer = (isPressed("right") ? 1f : 0f) - (isPressed("left") ? 1f : 0f);
+        NativeBridge.nativeSetDrivingControls(throttle, brake, steer, isPressed("drift"), isPressed("wheelie"));
+    }
+
+    @Override
+    protected void onDraw(Canvas c) {
+        super.onDraw(c);
+        int w = getWidth();
+        int h = getHeight();
+        if (w <= 0 || h <= 0) return;
+
+        synchronized (telLock) {
+            System.arraycopy(sharedTel, 0, tel, 0, tel.length);
+            plateStr = sharedPlate;
+            vehNameAr = sharedVehName;
+            audioMuted = sharedMuted;
+        }
+
+        int mode = Math.round(tel[8]);
+        if (mode != lastLayoutMode) {
+            rebuildButtons(w, h, mode);
+        }
+        int weapon = Math.round(tel[12]);
+
+        // 1. Live Algiers Minimap Radar (Top-Left)
+        drawMinimap(c);
+
+        // 2. Crisp Status Bars & FPS Badge beside Minimap
+        drawStatusCluster(c, mode, weapon);
+
+        // 3. Wilaya 16 Plate & Digital Speedometer / Lean Gauge when driving
+        if (mode == 1 || mode == 2) {
+            drawVehicleTelemetry(c, w, h, mode);
+        }
+
+        // 4. Center Crosshair when carrying 9mm pistol
+        if (mode == 0 && weapon == 2) {
+            float cx = w * 0.5f, cy = h * 0.5f;
+            float r = isPressed("aim") ? 6f * dp : 11f * dp;
+            pStroke.setColor(0xEEFFFFFF);
+            pStroke.setStrokeWidth(2f * dp);
+            c.drawLine(cx - r - 5f * dp, cy, cx - r, cy, pStroke);
+            c.drawLine(cx + r, cy, cx + r + 5f * dp, cy, pStroke);
+            c.drawLine(cx, cy - r - 5f * dp, cx, cy - r, pStroke);
+            c.drawLine(cx, cy + r, cx, cy + r + 5f * dp, pStroke);
+            pFill.setColor(0xFFFF3838);
+            c.drawCircle(cx, cy, 2.2f * dp, pFill);
+        }
+
+        // 5. Virtual Analog Thumbstick (On Foot)
+        if (mode == 0) {
+            pFill.setColor(0x44081A28);
+            c.drawCircle(joyBaseX, joyBaseY, joyRadius, pFill);
+            pStroke.setColor(joyPointerId != -1 ? 0xEE3AE892 : 0x8899C4DA);
+            pStroke.setStrokeWidth(2.2f * dp);
+            c.drawCircle(joyBaseX, joyBaseY, joyRadius, pStroke);
+            pFill.setColor(joyPointerId != -1 ? 0xDD00B862 : 0xAAFFFFFF);
+            c.drawCircle(joyCurX, joyCurY, 21f * dp, pFill);
+        }
+
+        // 6. All Interactive Glassmorphic Touch Buttons
+        drawButtons(c, mode, weapon);
+
+        // 7. Animated RTL Arabic + Latin Clear Speech / Meme Subtitle Banner
+        if (SystemClock.uptimeMillis() < subExpireMs && !subAr.isEmpty()) {
+            drawSubtitleBanner(c, w, h, mode);
+        }
+    }
+
+    private void drawMinimap(Canvas c) {
+        float rad = 52f * dp;
+        float cx = 14f * dp + rad;
+        float cy = 14f * dp + rad;
+
+        c.save();
+        tmpPath.reset();
+        tmpPath.addCircle(cx, cy, rad, Path.Direction.CW);
+        c.clipPath(tmpPath);
+
+        // Deep Mediterranean map backdrop
+        pFill.setColor(0xCC0A1C2C);
+        c.drawRect(cx - rad, cy - rad, cx + rad, cy + rad, pFill);
+
+        float px = tel[0], pz = tel[2];
+        float scale = rad / 240f; // 240m radar radius
+
+        // Algiers Bay water line (z < -375)
+        float seaY = cy + (-375f - pz) * scale;
+        pFill.setColor(0xAA0C5CA8);
+        c.drawRect(cx - rad, cy - rad, cx + rad, Math.min(cy + rad, seaY), pFill);
+
+        // Subtle radar range rings
+        pStroke.setColor(0x3376B8DC);
+        pStroke.setStrokeWidth(1f * dp);
+        c.drawCircle(cx, cy, rad * 0.5f, pStroke);
+
+        // Iconic landmarks: Maqam Echahid (0,0 gold star), Ketchaoua (-165,-238 emerald), Djamaa (460,-490 cyan)
+        drawRadarDot(c, cx + (0f - px) * scale, cy + (0f - pz) * scale, 5.2f * dp, 0xFFFFD026);
+        drawRadarDot(c, cx + (-165f - px) * scale, cy + (-238f - pz) * scale, 4.2f * dp, 0xFF1CE07E);
+
+        // 24 AI traffic vehicles
+        int ac = Math.min(24, Math.max(0, Math.round(tel[30])));
+        for (int i = 0; i < ac; i++) {
+            float tx = tel[48 + i * 2], tz = tel[48 + i * 2 + 1];
+            drawRadarDot(c, cx + (tx - px) * scale, cy + (tz - pz) * scale, 2.0f * dp, 0xCC99B8CC);
+        }
+
+        // Parked TMAX (cyan) & 7 drivable Algerian cars (gold-orange)
+        drawRadarDot(c, cx + (tel[32] - px) * scale, cy + (tel[33] - pz) * scale, 3.6f * dp, 0xFF2CE8FF);
+        for (int i = 0; i < 7; i++) {
+            float vx = tel[34 + i * 2], vz = tel[34 + i * 2 + 1];
+            drawRadarDot(c, cx + (vx - px) * scale, cy + (vz - pz) * scale, 2.8f * dp, 0xFFFFAE24);
+        }
+
+        // Player directional arrow (yaw=0 faces North/-Z -> up on radar)
+        c.save();
+        c.translate(cx, cy);
+        c.rotate((float) Math.toDegrees(tel[3]));
+        tmpPath.reset();
+        tmpPath.moveTo(0, -6.5f * dp);
+        tmpPath.lineTo(4.5f * dp, 5.0f * dp);
+        tmpPath.lineTo(0, 2.6f * dp);
+        tmpPath.lineTo(-4.5f * dp, 5.0f * dp);
+        tmpPath.close();
+        pFill.setColor(0xFFFFFFFF);
+        c.drawPath(tmpPath, pFill);
+        c.restore();
+
+        c.restore();
+
+        // Crisp emerald-gold radar bezel ring
+        pStroke.setColor(0xEE18C472);
+        pStroke.setStrokeWidth(2.4f * dp);
+        c.drawCircle(cx, cy, rad, pStroke);
+
+        // District pill beneath radar
+        int dIdx = Math.max(0, Math.min(DISTRICT_NAMES_AR.length - 1, Math.round(tel[18])));
+        tmpRect.set(10f * dp, cy + rad + 4f * dp, cx + rad + 20f * dp, cy + rad + 25f * dp);
+        pFill.setColor(0xBB071622);
+        c.drawRoundRect(tmpRect, 10f * dp, 10f * dp, pFill);
+        pText.setColor(0xFFF6F8FA);
+        pText.setTextSize(9.5f * dp);
+        c.drawText(DISTRICT_NAMES_AR[dIdx], tmpRect.centerX(), tmpRect.centerY() + 3.5f * dp, pText);
+    }
+
+    private void drawRadarDot(Canvas c, float x, float y, float r, int color) {
+        pFill.setColor(color);
+        c.drawCircle(x, y, r, pFill);
+    }
+
+    private void drawStatusCluster(Canvas c, int mode, int weapon) {
+        float x = 130f * dp;
+        float y = 16f * dp;
+        float bw = 112f * dp;
+
+        // Health bar (vivid emerald)
+        drawBar(c, x, y, bw, 8f * dp, tel[19] / 100f, 0xFF16D674);
+        // Stamina bar (azure)
+        drawBar(c, x, y + 12f * dp, bw, 6f * dp, tel[20] / 100f, 0xFF38B8FF);
+
+        // Active cigarette glow bar when smoking!
+        int smSt = Math.round(tel[15]);
+        if (smSt != 0) {
+            drawBar(c, x, y + 22f * dp, bw, 6f * dp, tel[16], 0xFFFF8824);
+            pSub.setTextAlign(Paint.Align.LEFT);
+            pSub.setColor(0xFFFFCA78);
+            pSub.setTextSize(9.5f * dp);
+            c.drawText("🚬 دخان 3D (" + Math.round(tel[28]) + ") · علبة " + Math.round(tel[17]), x, y + 39f * dp, pSub);
+        } else if (mode == 0 && weapon == 2) {
+            pSub.setTextAlign(Paint.Align.LEFT);
+            pSub.setColor(0xFFFFE28A);
+            pSub.setTextSize(10.5f * dp);
+            String ammo = (tel[29] > 0.5f) ? "جاري التعبئة..." : ("🔫 " + Math.round(tel[13]) + " / " + Math.round(tel[14]));
+            c.drawText(ammo, x, y + 34f * dp, pSub);
+        } else {
+            pSub.setTextAlign(Paint.Align.LEFT);
+            pSub.setColor(0xFFD6E6F2);
+            pSub.setTextSize(9.5f * dp);
+            c.drawText(vehNameAr, x, y + 33f * dp, pSub);
+        }
+
+        // Compact FPS pill
+        pSub.setColor(0xBB8BEFB8);
+        pSub.setTextSize(8.5f * dp);
+        c.drawText(Math.round(tel[26]) + " FPS · " + QUAL_LABELS[Math.round(tel[22]) % 3], x, y + 51f * dp, pSub);
+        pSub.setTextAlign(Paint.Align.CENTER);
+    }
+
+    private void drawBar(Canvas c, float x, float y, float w, float h, float frac, int color) {
+        float f = Math.max(0f, Math.min(1f, frac));
+        tmpRect.set(x, y, x + w, y + h);
+        pFill.setColor(0x8808141E);
+        c.drawRoundRect(tmpRect, h * 0.5f, h * 0.5f, pFill);
+        if (f > 0.01f) {
+            tmpRect.set(x, y, x + w * f, y + h);
+            pFill.setColor(color);
+            c.drawRoundRect(tmpRect, h * 0.5f, h * 0.5f, pFill);
+        }
+    }
+
+    private void drawVehicleTelemetry(Canvas c, int w, int h, int mode) {
+        float cardW = 174f * dp;
+        float cardH = 74f * dp;
+        float cx = w * 0.5f;
+        float top = h - cardH - 12f * dp;
+
+        tmpRect.set(cx - cardW * 0.5f, top, cx + cardW * 0.5f, top + cardH);
+        pFill.setColor(0xC6071522);
+        c.drawRoundRect(tmpRect, 14f * dp, 14f * dp, pFill);
+        pStroke.setColor(mode == 1 ? 0xEE2CE8FF : 0xEEF5BE16);
+        pStroke.setStrokeWidth(1.8f * dp);
+        c.drawRoundRect(tmpRect, 14f * dp, 14f * dp, pStroke);
+
+        // Digital speed (km/h)
+        int spd = Math.round(Math.abs(tel[4]));
+        pText.setColor(0xFFFFFFFF);
+        pText.setTextSize(26f * dp);
+        c.drawText(String.format(Locale.US, "%d", spd), cx - 34f * dp, top + 34f * dp, pText);
+        pSub.setColor(0xFF9AC8E2);
+        pSub.setTextSize(9f * dp);
+        c.drawText("KM/H", cx - 34f * dp, top + 45f * dp, pSub);
+
+        // Right metric: TMAX Lean angle (deg) OR Car Gear
+        if (mode == 1) {
+            int lean = Math.round(tel[6]);
+            pText.setColor(Math.abs(lean) > 32 ? 0xFFFFB830 : 0xFF3EF2A2);
+            pText.setTextSize(15f * dp);
+            c.drawText(lean + "°", cx + 38f * dp, top + 27f * dp, pText);
+            pSub.setColor(0xFFB4D4E6);
+            pSub.setTextSize(8.5f * dp);
+            c.drawText(tel[24] > 6f ? "WHEELIE!" : "ميلان TMAX", cx + 38f * dp, top + 39f * dp, pSub);
+        } else {
+            int g = Math.round(tel[7]);
+            String gs = (g < 0) ? "R" : (g == 0 ? "N" : ("G" + g));
+            pText.setColor(0xFFF5BE16);
+            pText.setTextSize(17f * dp);
+            c.drawText(gs, cx + 38f * dp, top + 28f * dp, pText);
+            pSub.setColor(0xFFB4D4E6);
+            pSub.setTextSize(8.5f * dp);
+            c.drawText(Math.round(tel[5]) + " RPM", cx + 38f * dp, top + 40f * dp, pSub);
+        }
+
+        // Authentic Official Algerian Yellow Rear Wilaya 16 Plate Badge at card bottom!
+        float pw = 128f * dp, ph = 19f * dp;
+        float px = cx - pw * 0.5f, py = top + cardH - ph - 6f * dp;
+        tmpRect.set(px, py, px + pw, py + ph);
+        pFill.setColor(0xFFFACA16);
+        c.drawRoundRect(tmpRect, 3f * dp, 3f * dp, pFill);
+        tmpRect.set(px, py, px + 18f * dp, py + ph);
+        pFill.setColor(0xFF00723A);
+        c.drawRoundRect(tmpRect, 3f * dp, 3f * dp, pFill);
+        pText.setColor(0xFFFFFFFF);
+        pText.setTextSize(7.5f * dp);
+        c.drawText("DZ", px + 9f * dp, py + 12.5f * dp, pText);
+        pText.setColor(0xFF111418);
+        pText.setTextSize(10.5f * dp);
+        c.drawText(plateStr, px + 18f * dp + (pw - 18f * dp) * 0.5f, py + 13.5f * dp, pText);
+    }
+
+    private void drawButtons(Canvas c, int mode, int weapon) {
+        int timeIdx = Math.round(tel[21]) % 3;
+        int qualIdx = Math.round(tel[22]) % 3;
+
+        for (TouchBtn b : buttons) {
+            if (b.id.equals("mount") && mode == 0 && tel[11] > 6.6f) continue;
+            if ((b.id.equals("reload") || b.id.equals("aim")) && weapon != 2) continue;
+
+            boolean selected = (b.id.equals("w0") && weapon == 0) ||
+                               (b.id.equals("w1") && weapon == 1) ||
+                               (b.id.equals("w2") && weapon == 2) ||
+                               (b.id.equals("smoke") && Math.round(tel[15]) != 0);
+
+            int fill = b.pressed ? lighten(b.fillColor) : (selected ? 0xDD008848 : b.fillColor);
+            pFill.setColor(fill);
+            pStroke.setColor(selected ? 0xFFFFFFFF : b.strokeColor);
+            pStroke.setStrokeWidth((b.pressed || selected ? 2.6f : 1.5f) * dp);
+
+            if (b.round) {
+                float r = b.rect.width() * 0.5f;
+                c.drawCircle(b.rect.centerX(), b.rect.centerY(), r, pFill);
+                c.drawCircle(b.rect.centerX(), b.rect.centerY(), r, pStroke);
+            } else {
+                c.drawRoundRect(b.rect, 11f * dp, 11f * dp, pFill);
+                c.drawRoundRect(b.rect, 11f * dp, 11f * dp, pStroke);
+            }
+
+            String lbl = b.label;
+            if (b.id.equals("time")) lbl = TIME_LABELS[timeIdx];
+            else if (b.id.equals("qual")) lbl = QUAL_LABELS[qualIdx];
+            else if (b.id.equals("mute")) lbl = audioMuted ? "🔇" : "🔊";
+
+            pText.setColor(0xFFFFFFFF);
+            if (b.sub.isEmpty()) {
+                pText.setTextSize(11f * dp);
+                c.drawText(lbl, b.rect.centerX(), b.rect.centerY() + 4f * dp, pText);
+            } else {
+                pText.setTextSize((b.round && b.rect.width() > 60f * dp ? 19f : 14f) * dp);
+                c.drawText(lbl, b.rect.centerX(), b.rect.centerY() + 1f * dp, pText);
+                pSub.setColor(0xFFEAF4FA);
+                pSub.setTextSize(8.5f * dp);
+                c.drawText(b.sub, b.rect.centerX(), b.rect.centerY() + 14.5f * dp, pSub);
+            }
+        }
+    }
+
+    private void drawSubtitleBanner(Canvas c, int w, int h, int mode) {
+        float bw = Math.min(w * 0.62f, 480f * dp);
+        float bh = 46f * dp;
+        float bx = (w - bw) * 0.5f;
+        float by = (mode == 0) ? (h - 98f * dp) : (h - 138f * dp);
+
+        tmpRect.set(bx, by, bx + bw, by + bh);
+        pFill.setColor(subIsMeme ? 0xDC2A1A00 : 0xD4071722);
+        c.drawRoundRect(tmpRect, 12f * dp, 12f * dp, pFill);
+        pStroke.setColor(subIsMeme ? 0xFFFACA16 : 0xFF1AE080);
+        pStroke.setStrokeWidth(2f * dp);
+        c.drawRoundRect(tmpRect, 12f * dp, 12f * dp, pStroke);
+
+        pText.setColor(subIsMeme ? 0xFFFFE47A : 0xFFFFFFFF);
+        pText.setTextSize(12.2f * dp);
+        c.drawText(subAr, w * 0.5f, by + 21f * dp, pText);
+        if (!subLat.isEmpty()) {
+            pSub.setColor(0xCCBFD8E8);
+            pSub.setTextSize(8.8f * dp);
+            c.drawText(subLat, w * 0.5f, by + 37f * dp, pSub);
+        }
+    }
+
+    private static int lighten(int argb) {
+        int a = Math.min(255, Color.alpha(argb) + 50);
+        int r = Math.min(255, Color.red(argb) + 45);
+        int g = Math.min(255, Color.green(argb) + 45);
+        int b = Math.min(255, Color.blue(argb) + 45);
+        return Color.argb(a, r, g, b);
+    }
+}

@@ -1,0 +1,1 @@
+-keep class dz.elbahdja.algiers.NativeBridge { *; }

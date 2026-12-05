@@ -1,0 +1,557 @@
+#include "AlgiersWorldData.h"
+#include <cstdio>
+
+namespace ElBahdja::Core
+{
+
+AlgiersWorldData::AlgiersWorldData()
+{
+    BuildLandmarks();
+    BuildRoadNetwork();
+    BuildSpeedBumpsAndStairs();
+    BuildNeighborhoods();
+}
+
+float AlgiersWorldData::SampleTerrainHeight(float x, float z) const noexcept
+{
+    // Authentic Algiers topographic profile compressed smoothly into 1.6km x 1.6km core:
+    // - Maqam Echahid / Riadh El Feth plateau at (0, 0): ~42.0 m local (118 m ASL real-world)
+    // - Steep cliff / terraced Belouizdad & Jardin d'Essai descent going North (-Z) toward Algiers Bay (0.0 m)
+    // - Gently rolling El Madania / Diar El Mahcoul ridge going South-West (+Z, -X)
+    // - Casbah stepped hillside to the North-West (-X, -Z)
+    // - Bois des Arcades pine ridge to the East (+X)
+
+    const float distFromCenter = std::sqrt(x * x + z * z);
+
+    // 1. Broad coastal amphitheater drop toward Algiers Bay in the North (-Z)
+    // At z = 0 -> ~38m, at z = -340 -> ~2.0m waterfront, at z < -420 -> bay water (-1.5m)
+    const float coastalFactor = Smoothstep(-360.0f, 90.0f, z);
+    float h = Lerp(1.2f, 40.0f, coastalFactor);
+
+    // 2. El Madania central promontory supporting Maqam Echahid (flat terraced esplanade r <= 68m)
+    const float esplanadeBlend = 1.0f - Smoothstep(58.0f, 165.0f, distFromCenter);
+    const float elMadaniaPlateau = 42.0f;
+    h = Lerp(h, elMadaniaPlateau, esplanadeBlend);
+
+    // 3. Undulating hillside ridges of Telemly / Diar El Mahcoul / Bois des Arcades
+    const float ridgeAmp = (1.0f - esplanadeBlend) * Smoothstep(-320.0f, -60.0f, z);
+    const float ridgeWave =
+        4.2f * std::sin(x * 0.011f + 0.4f) * std::cos(z * 0.009f) +
+        2.1f * std::sin(x * 0.023f - z * 0.019f);
+    h += ridgeWave * ridgeAmp;
+
+    // 4. Casbah hillside shoulder in the North-West (-220, -140)
+    const float dxC = x + 220.0f;
+    const float dzC = z + 140.0f;
+    const float casbahDist = std::sqrt(dxC * dxC + dzC * dzC);
+    h += 9.5f * (1.0f - Smoothstep(40.0f, 180.0f, casbahDist));
+
+    // 5. Lower Ketchaoua flat square at (-165, -230)
+    const float dxK = x + 165.0f;
+    const float dzK = z + 230.0f;
+    const float ketchaouaBlend = 1.0f - Smoothstep(24.0f, 52.0f, std::sqrt(dxK * dxK + dzK * dzK));
+    h = Lerp(h, 11.5f, ketchaouaBlend);
+
+    // 6. Bay of Algiers water basin far north (z < -395)
+    if (z < -370.0f)
+    {
+        const float seaT = Smoothstep(-370.0f, -430.0f, z);
+        h = Lerp(h, -2.5f, seaT);
+    }
+
+    // 7. Add Algiers speedbump ("dodane") micro-elevation
+    h += SampleSpeedBumpOffset(x, z);
+
+    return h;
+}
+
+Vec3 AlgiersWorldData::SampleTerrainNormal(float x, float z) const noexcept
+{
+    constexpr float eps = 0.6f;
+    const float hL = SampleTerrainHeight(x - eps, z);
+    const float hR = SampleTerrainHeight(x + eps, z);
+    const float hD = SampleTerrainHeight(x, z - eps);
+    const float hU = SampleTerrainHeight(x, z + eps);
+    return Vec3{hL - hR, 2.0f * eps, hD - hU}.Normalized();
+}
+
+float AlgiersWorldData::SampleSpeedBumpOffset(float x, float z) const noexcept
+{
+    float maxBump = 0.0f;
+    for (const auto& b : speedBumps_)
+    {
+        const float dx = x - b.center.x;
+        const float dz = z - b.center.z;
+        const float along = dx * b.dirXZ.x + dz * b.dirXZ.y;
+        const float halfL = b.lengthM * 0.5f;
+        if (std::abs(along) > halfL) continue;
+
+        const float perpX = -b.dirXZ.y;
+        const float perpZ =  b.dirXZ.x;
+        const float across = dx * perpX + dz * perpZ;
+        if (std::abs(across) > b.widthM * 0.5f) continue;
+
+        const float u = along / halfL; // [-1..1]
+        const float profile = std::cos(u * kHalfPi);
+        const float lift = b.heightM * profile * profile;
+        if (lift > maxBump) maxBump = lift;
+    }
+    return maxBump;
+}
+
+bool AlgiersWorldData::SampleStaircase(float x, float z, float& outHeight, float& outPitchRad) const noexcept
+{
+    for (const auto& st : staircases_)
+    {
+        const float dx = x - st.bottomCenter.x;
+        const float dz = z - st.bottomCenter.z;
+        const float along = dx * st.forwardXZ.x + dz * st.forwardXZ.y;
+        const float totalRun = static_cast<float>(st.stepCount) * st.stepRunM;
+        if (along < 0.0f || along > totalRun) continue;
+
+        const float perpX = -st.forwardXZ.y;
+        const float perpZ =  st.forwardXZ.x;
+        const float across = dx * perpX + dz * perpZ;
+        if (std::abs(across) > st.widthM * 0.5f) continue;
+
+        const float frac = along / totalRun;
+        outHeight = st.bottomCenter.y + frac * (static_cast<float>(st.stepCount) * st.stepRiseM);
+        outPitchRad = std::atan2(st.stepRiseM, st.stepRunM);
+        return true;
+    }
+    return false;
+}
+
+SurfaceType AlgiersWorldData::SampleSurfaceType(float x, float z) const noexcept
+{
+    if (z < -398.0f) return SurfaceType::BayWater;
+    if (SampleSpeedBumpOffset(x, z) > 0.01f) return SurfaceType::SpeedBumpRubber;
+
+    const float distCenter = std::sqrt(x * x + z * z);
+    if (distCenter <= 56.0f) return SurfaceType::PlazaMarble;
+
+    // Check distance to road splines
+    for (const auto& road : roads_)
+    {
+        const size_t n = road.waypoints.size();
+        const size_t segs = road.closedLoop ? n : (n > 0 ? n - 1 : 0);
+        for (size_t i = 0; i < segs; ++i)
+        {
+            const auto& a = road.waypoints[i];
+            const auto& b = road.waypoints[(i + 1) % n];
+            const Vec2 ab{b.pos.x - a.pos.x, b.pos.z - a.pos.z};
+            const float lenSq = ab.LengthSq();
+            if (lenSq < 1e-4f) continue;
+            const Vec2 ap{x - a.pos.x, z - a.pos.z};
+            const float t = Clamp(ap.Dot(ab) / lenSq, 0.0f, 1.0f);
+            const Vec2 closest = Vec2{a.pos.x, a.pos.z} + ab * t;
+            const float d = (Vec2{x, z} - closest).Length();
+            const float hw = Lerp(a.halfWidthM, b.halfWidthM, t);
+            if (d <= hw) return SurfaceType::Asphalt;
+            if (d <= hw + 2.4f) return SurfaceType::ConcreteSidewalk;
+        }
+    }
+
+    if (QueryDistrict(x, z) == AlgiersDistrict::CasbahLowerStairs)
+        return SurfaceType::CasbahLimestone;
+
+    if (QueryDistrict(x, z) == AlgiersDistrict::BoisDesArcades ||
+        QueryDistrict(x, z) == AlgiersDistrict::ElHammaGarden)
+        return SurfaceType::GardenSoil;
+
+    return SurfaceType::ConcreteSidewalk;
+}
+
+float AlgiersWorldData::GetSurfaceFriction(SurfaceType surface) const noexcept
+{
+    switch (surface)
+    {
+    case SurfaceType::Asphalt:          return 1.08f;
+    case SurfaceType::PlazaMarble:      return 0.88f;
+    case SurfaceType::CasbahLimestone:  return 0.84f;
+    case SurfaceType::ConcreteSidewalk: return 0.98f;
+    case SurfaceType::GardenSoil:       return 0.72f;
+    case SurfaceType::SpeedBumpRubber:  return 1.02f;
+    case SurfaceType::BayWater:         return 0.25f;
+    }
+    return 1.0f;
+}
+
+AlgiersDistrict AlgiersWorldData::QueryDistrict(float x, float z) const noexcept
+{
+    const float r = std::sqrt(x * x + z * z);
+    if (r < 78.0f) return AlgiersDistrict::RiadhElFeth;
+    if (z < -340.0f) return AlgiersDistrict::AlgiersBayHorizon;
+    if (x < -125.0f && z < -60.0f) return AlgiersDistrict::CasbahLowerStairs;
+    if (x > 125.0f && z > -140.0f) return AlgiersDistrict::BoisDesArcades;
+    if (x > -20.0f && z < -135.0f) return AlgiersDistrict::ElHammaGarden;
+    if (z < -70.0f) return AlgiersDistrict::BelouizdadBelcourt;
+    return AlgiersDistrict::ElMadania;
+}
+
+std::string AlgiersWorldData::GetDistrictNameAr(AlgiersDistrict d) const
+{
+    switch (d)
+    {
+    case AlgiersDistrict::RiadhElFeth:        return "ساحة رياض الفتح — مقام الشهيد";
+    case AlgiersDistrict::ElMadania:          return "المدنية — ديار المحصول";
+    case AlgiersDistrict::BoisDesArcades:     return "غابة الأقواس (Bois des Arcades)";
+    case AlgiersDistrict::BelouizdadBelcourt: return "بلوزداد (بلكور)";
+    case AlgiersDistrict::ElHammaGarden:      return "الحامة — حديقة التجارب";
+    case AlgiersDistrict::CasbahLowerStairs:  return "القصبة السفلى — جامع كتشاوة";
+    case AlgiersDistrict::AlgiersBayHorizon:  return "خليج الجزائر — أفق جامع الجزائر";
+    }
+    return "الجزائر العاصمة — ولاية 16";
+}
+
+Vec3 AlgiersWorldData::ResolveStaticCollisionsXZ(const Vec3& pos, float radius, bool& outCollided) const noexcept
+{
+    Vec3 resolved = pos;
+    outCollided = false;
+    // Two solver passes handle sharp inside corners between adjacent Algiers buildings cleanly
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        for (const auto& box : staticColliders_)
+        {
+            if (resolved.y > box.max.y + 0.5f || resolved.y + 1.8f < box.min.y) continue;
+            bool hit = false;
+            const Vec3 push = box.ResolveCircleXZ(resolved, radius, hit);
+            if (hit)
+            {
+                resolved += push;
+                outCollided = true;
+            }
+        }
+    }
+    // Keep within playable Algiers core limits
+    resolved.x = Clamp(resolved.x, -kWorldHalfExtentM + 10.0f, kWorldHalfExtentM - 10.0f);
+    resolved.z = Clamp(resolved.z, -390.0f, kWorldHalfExtentM - 10.0f);
+    return resolved;
+}
+
+AlgerianLicensePlate AlgiersWorldData::GenerateWilayaPlate(DeterministicRng& rng, uint8_t vehicleClass, uint8_t wilaya)
+{
+    AlgerianLicensePlate plate;
+    plate.serial5 = static_cast<uint32_t>(rng.RangeInt(100, 99999));
+    plate.vehicleClass = vehicleClass;
+    // Mix of modern Algerian registration years (14..26)
+    plate.yearTwoDigit = static_cast<uint8_t>(rng.RangeInt(16, 26));
+    plate.wilayaCode = wilaya;
+
+    char buf[32];
+    // Official January 2023 Algerian standard: spaces (no hyphens) between the 3 digit groups
+    std::snprintf(buf, sizeof(buf), "%05u %u%02u %02u",
+                  plate.serial5,
+                  static_cast<unsigned>(plate.vehicleClass),
+                  static_cast<unsigned>(plate.yearTwoDigit),
+                  static_cast<unsigned>(plate.wilayaCode));
+    plate.formatted = buf;
+    return plate;
+}
+
+void AlgiersWorldData::BuildLandmarks()
+{
+    landmarks_ = {
+        {
+            "maqam_echahid", "مقام الشهيد", "Maqam Echahid",
+            AlgiersDistrict::RiadhElFeth,
+            {36.74583, 3.06972, 118.0},
+            {0.0f, 42.0f, 0.0f}, 32.0f, kMaqamTotalHeightM
+        },
+        {
+            "mosque_el_madania", "مسجد النور — المدنية", "Mosquee El Madania",
+            AlgiersDistrict::ElMadania,
+            {36.74390, 3.06680, 115.0},
+            {-88.0f, SampleTerrainHeight(-88.0f, 44.0f), 44.0f}, 22.0f, 34.0f
+        },
+        {
+            "mosque_ketchaoua", "جامع كتشاوة", "Mosquee Ketchaoua",
+            AlgiersDistrict::CasbahLowerStairs,
+            {36.78510, 3.06060, 26.0},
+            {-165.0f, SampleTerrainHeight(-165.0f, -230.0f), -230.0f}, 28.0f, 42.0f
+        },
+        {
+            "cafe_el_bahdja", "مقهى البهجة — بلكور", "Cafe El Bahdja (Belouizdad)",
+            AlgiersDistrict::BelouizdadBelcourt,
+            {36.74950, 3.06720, 74.0},
+            {-54.0f, SampleTerrainHeight(-54.0f, -112.0f), -112.0f}, 14.0f, 15.0f
+        },
+        {
+            "jardin_dessai", "حديقة التجارب الحامة", "Jardin d'Essai du Hamma",
+            AlgiersDistrict::ElHammaGarden,
+            {36.74780, 3.07620, 22.0},
+            {95.0f, SampleTerrainHeight(95.0f, -210.0f), -210.0f}, 65.0f, 18.0f
+        },
+        {
+            "djamaa_el_djazair", "جامع الجزائر الأعظم (أفق الخليج)", "Djamaa el Djazair (Skyline)",
+            AlgiersDistrict::AlgiersBayHorizon,
+            {36.73583, 3.13806, 12.0},
+            {520.0f, 2.0f, -520.0f}, 120.0f, kDjamaaMinaretHeightM
+        }
+    };
+
+    // Add 3 sturdy monument foot plinth colliders (leaving the eternal flame center open to walk inside!)
+    for (int i = 0; i < 3; ++i)
+    {
+        const float angle = DegToRad(static_cast<float>(i) * 120.0f - 90.0f);
+        const float rx = std::cos(angle) * 18.5f;
+        const float rz = std::sin(angle) * 18.5f;
+        staticColliders_.push_back({
+            {rx - 3.2f, 41.0f, rz - 3.2f},
+            {rx + 3.2f, 52.0f, rz + 3.2f}
+        });
+    }
+}
+
+void AlgiersWorldData::BuildRoadNetwork()
+{
+    auto wp = [&](float x, float z, float hw, float limit, bool light = false) -> RoadWaypoint
+    {
+        return {{x, SampleTerrainHeight(x, z), z}, hw, limit, light};
+    };
+
+    // 1. Ring Boulevard around Maqam Echahid / Riadh El Feth (closed loop)
+    RoadSpline ring;
+    ring.id = "boulevard_riadh_el_feth";
+    ring.nameAr = "طريق رياض الفتح الدائري";
+    ring.nameFr = "Boulevard Riadh El Feth";
+    ring.closedLoop = true;
+    constexpr int ringPts = 16;
+    for (int i = 0; i < ringPts; ++i)
+    {
+        const float a = (static_cast<float>(i) / ringPts) * kTwoPi;
+        const float rx = std::cos(a) * 92.0f;
+        const float rz = std::sin(a) * 86.0f;
+        ring.waypoints.push_back(wp(rx, rz, 6.2f, 60.0f, (i % 4 == 0)));
+    }
+    roads_.push_back(std::move(ring));
+
+    // 2. Winding cliffside descent from El Madania to Belouizdad / Mohamed Belouizdad Avenue
+    RoadSpline descent;
+    descent.id = "chemin_el_madania_belcourt";
+    descent.nameAr = "منحدر المدنية — شارع محمد بلوزداد";
+    descent.nameFr = "Rampe El Madania - Rue Mohamed Belouizdad";
+    descent.closedLoop = true;
+    descent.waypoints = {
+        wp(   0.0f,  -86.0f, 6.0f, 55.0f, true),
+        wp( -68.0f, -118.0f, 5.8f, 50.0f, false),
+        wp(-128.0f, -152.0f, 5.6f, 45.0f, false),
+        wp(-108.0f, -215.0f, 6.0f, 55.0f, true),
+        wp( -25.0f, -268.0f, 6.5f, 65.0f, false),
+        wp(  72.0f, -310.0f, 7.2f, 80.0f, true),
+        wp( 185.0f, -280.0f, 6.8f, 75.0f, false),
+        wp( 190.0f, -165.0f, 6.0f, 60.0f, false),
+        wp( 142.0f,  -85.0f, 5.8f, 55.0f, true),
+        wp(  92.0f,    0.0f, 6.2f, 60.0f, false),
+        wp(  65.0f,  -62.0f, 6.0f, 55.0f, false)
+    };
+    roads_.push_back(std::move(descent));
+
+    // 3. Southern Diar El Mahcoul <-> Bois des Arcades Grand Boulevard
+    RoadSpline southLoop;
+    southLoop.id = "avenue_diar_el_mahcoul";
+    southLoop.nameAr = "شارع ديار المحصول — غابة الأقواس";
+    southLoop.nameFr = "Avenue Diar El Mahcoul";
+    southLoop.closedLoop = true;
+    southLoop.waypoints = {
+        wp(-195.0f,   55.0f, 6.0f, 60.0f, true),
+        wp(-120.0f,  155.0f, 6.2f, 65.0f, false),
+        wp(   0.0f,  195.0f, 6.8f, 70.0f, true),
+        wp( 135.0f,  168.0f, 6.4f, 65.0f, false),
+        wp( 215.0f,   65.0f, 6.0f, 60.0f, true),
+        wp( 155.0f,  -10.0f, 5.8f, 55.0f, false),
+        wp(  92.0f,   45.0f, 5.8f, 50.0f, false),
+        wp(   0.0f,   86.0f, 6.2f, 55.0f, true),
+        wp( -92.0f,   40.0f, 5.8f, 50.0f, false)
+    };
+    roads_.push_back(std::move(southLoop));
+}
+
+void AlgiersWorldData::BuildSpeedBumpsAndStairs()
+{
+    auto addBump = [&](float x, float z, float dx, float dz, float width)
+    {
+        const Vec2 dir = Vec2{dx, dz}.Normalized();
+        speedBumps_.push_back({{x, 0.0f, z}, dir, width, 0.90f, 0.085f});
+    };
+
+    // Authentic yellow/black Algerian "dodanes" near Maqam Echahid plaza, mosque & Cafe El Bahdja
+    addBump(  0.0f,  -86.0f,  1.0f,  0.0f, 11.5f);
+    addBump(  0.0f,   86.0f,  1.0f,  0.0f, 11.5f);
+    addBump(-68.0f, -118.0f, -0.8f, -0.6f, 10.5f);
+    addBump(-92.0f,   24.0f,  0.0f,  1.0f, 10.5f);
+    addBump( 92.0f,  -24.0f,  0.0f,  1.0f, 10.5f);
+    addBump( -25.0f, -268.0f, 0.9f, -0.4f, 12.0f);
+
+    // Authentic Algiers stepped staircases (droudj):
+    // 1. Ketchaoua Mosque 23-step monumental entrance staircase (exact Wikipedia count!)
+    {
+        StaircaseDef s;
+        s.bottomCenter = {-165.0f, SampleTerrainHeight(-165.0f, -214.0f), -214.0f};
+        s.forwardXZ = {0.0f, -1.0f};
+        s.widthM = 9.5f;
+        s.stepCount = 23;
+        s.stepRiseM = 0.165f;
+        s.stepRunM = 0.34f;
+        staircases_.push_back(s);
+    }
+    // 2. Casbah stepped narrow alley (Zankat El Bahdja)
+    {
+        StaircaseDef s;
+        s.bottomCenter = {-192.0f, SampleTerrainHeight(-192.0f, -178.0f), -178.0f};
+        s.forwardXZ = Vec2{-0.35f, 0.93f}.Normalized();
+        s.widthM = 3.4f;
+        s.stepCount = 34;
+        s.stepRiseM = 0.17f;
+        s.stepRunM = 0.31f;
+        staircases_.push_back(s);
+    }
+    // 3. Riadh El Feth grand steps approaching Maqam Echahid esplanade from the South
+    {
+        StaircaseDef s;
+        s.bottomCenter = {0.0f, SampleTerrainHeight(0.0f, 64.0f), 64.0f};
+        s.forwardXZ = {0.0f, -1.0f};
+        s.widthM = 18.0f;
+        s.stepCount = 12;
+        s.stepRiseM = 0.15f;
+        s.stepRunM = 0.42f;
+        staircases_.push_back(s);
+    }
+    // 4. Belouizdad shortcut staircase linking upper El Madania down to Cafe El Bahdja
+    {
+        StaircaseDef s;
+        s.bottomCenter = {-42.0f, SampleTerrainHeight(-42.0f, -104.0f), -104.0f};
+        s.forwardXZ = Vec2{0.35f, 0.93f}.Normalized();
+        s.widthM = 3.8f;
+        s.stepCount = 28;
+        s.stepRiseM = 0.165f;
+        s.stepRunM = 0.32f;
+        staircases_.push_back(s);
+    }
+}
+
+void AlgiersWorldData::BuildNeighborhoods()
+{
+    DeterministicRng rng(0x16A16E45ULL, 16ULL);
+
+    const ColorRGBA shutterPalette[] = {
+        ColorRGBA::FromSRGB8(14, 108, 198),  // Iconic Algiers cobalt blue shutters
+        ColorRGBA::FromSRGB8(18, 148, 168),  // Mediterranean turquoise
+        ColorRGBA::FromSRGB8(16, 134, 86),   // Algerian emerald green
+        ColorRGBA::FromSRGB8(28, 76, 152),   // Deep navy balcony iron
+    };
+
+    const ColorRGBA facadePalette[] = {
+        ColorRGBA::FromSRGB8(248, 246, 240), // Sunlit El Bahdja pure whitewash
+        ColorRGBA::FromSRGB8(246, 236, 214), // Warm Algiers cream plaster
+        ColorRGBA::FromSRGB8(242, 224, 192), // Soft sunlit ochre limestone
+        ColorRGBA::FromSRGB8(236, 242, 246), // Crisp coastal white-blue lime
+    };
+
+    auto pushBuilding = [&](const std::string& id, BuildingArchetype arch, float x, float z,
+                            float yaw, Vec3 size, int floors, bool cafe, bool graffiti)
+    {
+        const float y = SampleTerrainHeight(x, z);
+        BuildingPlacement b;
+        b.id = id;
+        b.archetype = arch;
+        b.district = QueryDistrict(x, z);
+        b.position = {x, y, z};
+        b.yawRad = yaw;
+        b.sizeM = size;
+        b.floors = floors;
+        b.acUnitCount = (arch == BuildingArchetype::NeighborhoodMosque || arch == BuildingArchetype::KetchaouaLandmarkMosque)
+                            ? 0 : rng.RangeInt(floors, floors * 3);
+        b.balconyCount = floors * 2;
+        b.hasCafeAwning = cafe;
+        b.hasGraffitiWall = graffiti;
+        b.graffitiVariant = rng.RangeInt(0, 2);
+        b.facadeTint = facadePalette[rng.RangeInt(0, 3)];
+        b.shutterColor = shutterPalette[rng.RangeInt(0, 3)];
+
+        // Conservative rotated AABB on XZ
+        const float c = std::abs(std::cos(yaw));
+        const float s = std::abs(std::sin(yaw));
+        const float hx = 0.5f * (size.x * c + size.z * s);
+        const float hz = 0.5f * (size.x * s + size.z * c);
+        b.bounds = {{x - hx, y - 2.0f, z - hz}, {x + hx, y + size.y, z + hz}};
+        staticColliders_.push_back(b.bounds);
+        buildings_.push_back(std::move(b));
+    };
+
+    // Iconic Mosques
+    pushBuilding("mosque_el_madania_main", BuildingArchetype::NeighborhoodMosque,
+                 -118.0f, 38.0f, DegToRad(15.0f), {22.0f, 16.0f, 20.0f}, 2, false, false);
+    pushBuilding("mosque_ketchaoua_casbah", BuildingArchetype::KetchaouaLandmarkMosque,
+                 -165.0f, -238.0f, 0.0f, {26.0f, 21.0f, 30.0f}, 2, false, false);
+    pushBuilding("mosque_belouizdad_east", BuildingArchetype::NeighborhoodMosque,
+                 128.0f, -155.0f, DegToRad(-28.0f), {20.0f, 15.0f, 18.0f}, 2, false, false);
+
+    // Signature Cafe El Bahdja corner & neighborhood hanout
+    pushBuilding("cafe_el_bahdja_flagship", BuildingArchetype::CafeElBahdjaCorner,
+                 -52.0f, -118.0f, DegToRad(26.0f), {16.0f, 15.5f, 12.5f}, 4, true, true);
+    pushBuilding("hanout_el_madania_01", BuildingArchetype::HanoutGroceryBlock,
+                 -34.0f, 118.0f, DegToRad(4.0f), {15.0f, 16.0f, 12.0f}, 4, true, true);
+    pushBuilding("hanout_belcourt_02", BuildingArchetype::HanoutGroceryBlock,
+                 46.0f, -118.0f, DegToRad(-20.0f), {15.5f, 18.0f, 12.0f}, 5, true, true);
+
+    // Dense Haussmannian / Neo-Moorish Algiers avenue blocks framing Riadh El Feth & El Madania
+    constexpr int numRingBlocks = 14;
+    for (int i = 0; i < numRingBlocks; ++i)
+    {
+        const float a = (static_cast<float>(i) / numRingBlocks) * kTwoPi + 0.14f;
+        const float dist = 128.0f + rng.Range(-8.0f, 18.0f);
+        const float bx = std::cos(a) * dist;
+        const float bz = std::sin(a) * dist;
+        // Skip overlaps near mosques or key roads
+        if (std::hypot(bx + 118.0f, bz - 38.0f) < 34.0f) continue;
+        if (SampleSurfaceType(bx, bz) == SurfaceType::Asphalt) continue;
+
+        const int fl = rng.RangeInt(3, 6);
+        const float w = rng.Range(13.0f, 19.0f);
+        const float d = rng.Range(11.0f, 14.5f);
+        const bool isCafe = (i % 3 == 0);
+        const bool isGraf = (i % 2 == 0);
+        pushBuilding("haussmann_ring_" + std::to_string(i),
+                     isCafe ? BuildingArchetype::CafeElBahdjaCorner : BuildingArchetype::HaussmannApartment,
+                     bx, bz, -a + kHalfPi, {w, fl * 3.55f + 1.8f, d}, fl, isCafe, isGraf);
+    }
+
+    // Authentic stepped Casbah terraced houses flanking Zankat El Bahdja (north-west)
+    for (int row = 0; row < 4; ++row)
+    {
+        for (int side = -1; side <= 1; side += 2)
+        {
+            const float cx = -212.0f + side * 14.5f + row * 4.5f;
+            const float cz = -125.0f - row * 19.0f;
+            if (SampleSurfaceType(cx, cz) == SurfaceType::Asphalt) continue;
+            const int fl = rng.RangeInt(2, 4);
+            pushBuilding("casbah_house_" + std::to_string(row) + "_" + (side < 0 ? "L" : "R"),
+                         BuildingArchetype::CasbahTerracedHouse,
+                         cx, cz, DegToRad(side < 0 ? 18.0f : -162.0f),
+                         {10.5f, fl * 3.1f + 1.2f, 11.0f}, fl, (row == 1), true);
+        }
+    }
+
+    // Belouizdad / Belcourt vibrant commercial strip with murals & cafes
+    for (int i = 0; i < 10; ++i)
+    {
+        const float bx = -135.0f + i * 28.0f;
+        const float bz = -190.0f - (i % 2) * 38.0f;
+        if (std::hypot(bx + 165.0f, bz + 238.0f) < 38.0f) continue;
+        if (SampleSurfaceType(bx, bz) == SurfaceType::Asphalt) continue;
+        const int fl = rng.RangeInt(4, 6);
+        pushBuilding("belcourt_block_" + std::to_string(i),
+                     (i % 2 == 0) ? BuildingArchetype::HanoutGroceryBlock : BuildingArchetype::HaussmannApartment,
+                     bx, bz, DegToRad(rng.Range(-14.0f, 14.0f)),
+                     {14.5f, fl * 3.5f + 1.6f, 12.0f}, fl, (i % 3 == 1), true);
+    }
+
+    // Street Kiosks (tabac/journaux/café express) near plaza
+    pushBuilding("kiosk_riadh_west", BuildingArchetype::KioskNewsstand,
+                 -66.0f, 18.0f, DegToRad(30.0f), {3.8f, 2.9f, 2.8f}, 1, true, false);
+    pushBuilding("kiosk_riadh_east", BuildingArchetype::KioskNewsstand,
+                 68.0f, -14.0f, DegToRad(-40.0f), {3.8f, 2.9f, 2.8f}, 1, true, false);
+}
+
+} // namespace ElBahdja::Core

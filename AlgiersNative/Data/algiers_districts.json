@@ -1,0 +1,49 @@
+{
+  "origin_wgs84": {
+    "landmark": "Maqam Echahid (مقام الشهيد)",
+    "lat": 36.74583,
+    "lon": 3.06972,
+    "elevation_asl_m": 118.0,
+    "wilaya": 16,
+    "city_ar": "الجزائر العاصمة"
+  },
+  "landmarks": [
+    {
+      "id": "maqam_echahid",
+      "name_ar": "مقام الشهيد",
+      "name_fr": "Maqam Echahid",
+      "architect": "Bachir Yellès (sculptures: Marian Konieczny, builder: Lavalin)",
+      "inaugurated": "1982-07-05",
+      "height_m": 92.0,
+      "palm_junction_m": 47.0,
+      "turret_diameter_m": 10.0,
+      "turret_height_m": 7.6,
+      "dome_height_m": 6.0,
+      "led_floodlights": 40,
+      "gps": {"lat": 36.74583, "lon": 3.06972},
+      "local_m": {"x": 0.0, "y": 42.0, "z": 0.0}
+    },
+    {
+      "id": "mosque_ketchaoua",
+      "name_ar": "جامع كتشاوة",
+      "name_fr": "Mosquée Ketchaoua",
+      "style": "Moorish-Byzantine",
+      "entrance_steps": 23,
+      "minarets": 2,
+      "gps": {"lat": 36.78510, "lon": 3.06060},
+      "local_m": {"x": -165.0, "y": 11.5, "z": -238.0}
+    },
+    {
+      "id": "djamaa_el_djazair",
+      "name_ar": "جامع الجزائر الأعظم",
+      "name_fr": "Djamaâ El-Djazaïr",
+      "minaret_height_m": 265.0,
+      "minaret_width_m": 26.8,
+      "dome_diameter_m": 50.0,
+      "dome_apex_m": 70.0,
+      "capacity": 120000,
+      "gps": {"lat": 36.73583, "lon": 3.13806},
+      "local_m": {"x": 520.0, "y": 2.0, "z": -520.0}
+    }
+  ]
+}

@@ -1,0 +1,394 @@
+#pragma once
+
+#include "AlgiersWorldData.h"
+#include "AlgerianAudioBank.h"
+#include "CharacterMechanics.h"
+#include "CoreMath.h"
+#include "GlbWriter.h"
+#include "Mat4.h"
+#include "TrafficSimulation.h"
+#include "VehiclePhysics.h"
+#include "VehicleSpecs.h"
+
+#include <cstdint>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <vector>
+
+#if defined(__ANDROID__)
+#  include <GLES3/gl3.h>
+#  include <android/log.h>
+#elif defined(ELBAHDJA_HOST_SYNTAX_CHECK)
+#  include "MockGLES3.h"
+#else
+#  include <GLES3/gl3.h>
+#endif
+
+namespace ElBahdja::Android
+{
+
+// Texture slot indices uploaded from Java BitmapFactory (Content/Textures/*.png)
+enum TextureSlot : int
+{
+    TEX_ASPHALT       = 0,
+    TEX_GRAFFITI_1    = 1,
+    TEX_GRAFFITI_2    = 2,
+    TEX_ZELLIGE       = 3,
+    TEX_CAFE_SHOP     = 4,
+    TEX_PLATE_WHITE   = 5,
+    TEX_PLATE_YELLOW  = 6,
+    TEX_PLATE_TMAX    = 7,
+    TEX_COUNT         = 8
+};
+
+// Audio & Voice event codes passed up to AlgiersAudioManager.java
+enum AudioEventCode : int
+{
+    AE_NONE             = 0,
+    AE_LIGHTER_FLICK    = 1,
+    AE_SMOKE_INHALE     = 2,
+    AE_SMOKE_EXHALE     = 3,
+    AE_KRONDARI_CLICK   = 4,
+    AE_KRONDARI_SLASH   = 5,
+    AE_PISTOL_SHOT      = 6,
+    AE_PISTOL_RELOAD    = 7,
+    AE_CASING_CLINK     = 8,
+    AE_HORN_DZ          = 9,
+    AE_TMAX_BEEP        = 10,
+    AE_CRASH            = 11,
+    AE_TRAFFIC_HONK     = 12,
+
+    // Contextual clear Algerian voice triggers (mapped to Data/algerian_voice_lines.json)
+    AE_VOICE_START      = 100,
+    AE_VOICE_MAQAM      = 101,
+    AE_VOICE_MOSQUE     = 102,
+    AE_VOICE_CASBAH     = 103,
+    AE_VOICE_CAFE       = 104,
+    AE_VOICE_MOUNT_TMAX = 105,
+    AE_VOICE_WHEELIE    = 106,
+    AE_VOICE_FAST_TMAX  = 107,
+    AE_VOICE_ENTER_CAR  = 108,
+    AE_VOICE_CRASH      = 109,
+    AE_VOICE_SMOKE      = 110,
+    AE_VOICE_EXHALE     = 111,
+    AE_VOICE_KRONDARI   = 112,
+    AE_VOICE_PISTOL     = 113,
+    AE_VOICE_RELOAD     = 114,
+    AE_VOICE_HONK_REACT = 115,
+    AE_VOICE_GREET      = 116,
+    AE_VOICE_HAMMA      = 117,
+    AE_VOICE_MEME       = 118
+};
+
+enum class TimeOfDayPreset : int
+{
+    Midday = 0,
+    GoldenSunset = 1,
+    AlgiersNight = 2
+};
+
+enum class GraphicsQuality : int
+{
+    Medium = 0,
+    High = 1,
+    Ultra4K = 2
+};
+
+struct GpuVertex
+{
+    float px, py, pz;
+    float nx, ny, nz;
+    float u, v;
+    float r, g, b, a;
+};
+
+struct GpuDrawBatch
+{
+    GLuint vao = 0;
+    GLuint vbo = 0;
+    GLuint ebo = 0;
+    GLsizei indexCount = 0;
+    Core::Vec3 baseLinear{1.0f, 1.0f, 1.0f};
+    float alpha = 1.0f;
+    Core::Vec3 emissive{0.0f, 0.0f, 0.0f};
+    float metallic = 0.0f;
+    float roughness = 0.65f;
+    float clearcoat = 0.0f;
+    bool doubleSided = false;
+    bool alphaBlend = false;
+    bool isPaintSlot = false; // allows per-instance tinting for AI traffic cars
+    int texSlot = -1;
+    float uvScaleX = 1.0f;
+    float uvScaleY = 1.0f;
+};
+
+struct GpuMesh
+{
+    std::vector<GpuDrawBatch> batches;
+    void Destroy();
+};
+
+struct FxParticle
+{
+    Core::Vec3 pos;
+    Core::Vec3 vel;
+    Core::Vec3 color{0.9f, 0.92f, 0.95f};
+    float alpha = 0.7f;
+    float size = 0.2f;
+    float grow = 0.4f;
+    float age = 0.0f;
+    float life = 1.0f;
+    float rot = 0.0f;
+    float softness = 1.4f;
+    bool additive = false;
+};
+
+struct BulletTracer
+{
+    Core::Vec3 start;
+    Core::Vec3 end;
+    float age = 0.0f;
+    float life = 0.09f;
+};
+
+struct DecalQuad
+{
+    Mat4 model;
+    int texSlot = -1;
+    float roughness = 0.72f;
+    float metallic = 0.0f;
+    Core::Vec3 emissive{0.0f, 0.0f, 0.0f};
+};
+
+struct TouchInputState
+{
+    float moveX = 0.0f;       // [-1 left .. +1 right]
+    float moveY = 0.0f;       // [-1 back .. +1 forward]
+    float throttle = 0.0f;    // [0..1]
+    float brake = 0.0f;       // [0..1]
+    float steer = 0.0f;       // [-1..+1]
+    bool sprint = false;
+    bool jump = false;
+    bool handbrake = false;
+    bool wheelie = false;
+    bool horn = false;
+    bool attack = false;
+    bool aim = false;
+
+    // One-shot pulse actions (consumed once inside Step)
+    bool pulseMountToggle = false;
+    bool pulseSmokeToggle = false;
+    bool pulseSmokePuff = false;
+    bool pulseReload = false;
+    bool pulseHorn = false;
+    bool pulseGreet = false;
+    bool pulseNextVehicle = false;
+    bool pulseNextLacoste = false;
+    bool pulseNextTime = false;
+    bool pulseNextDistrict = false;
+    int  pendingWeaponSlot = -1;
+
+    float pendingCamDeltaX = 0.0f;
+    float pendingCamDeltaY = 0.0f;
+};
+
+class NativeEngine
+{
+public:
+    NativeEngine();
+    ~NativeEngine();
+
+    bool InitGL();
+    void ShutdownGL();
+    void Resize(int width, int height);
+    void UploadTextureRGBA(int slot, int width, int height, const uint8_t* rgbaPixels);
+    void SetQuality(int qualityLevel);
+    void SetTimeOfDay(int preset);
+    void SetPaused(bool paused);
+
+    // Input setters called from UI thread (synchronized via mutex)
+    void SetMoveStick(float x, float y);
+    void SetDrivingControls(float throttle, float brake, float steer, bool handbrake, bool wheelie);
+    void SetHoldFlags(bool sprint, bool attack, bool aim, bool jump);
+    void AddCameraDrag(float dxPixels, float dyPixels);
+    void TriggerAction(int actionId, int param);
+
+    // Main GL render-thread frame tick
+    void RenderFrame(float dtSec);
+
+    // Snapshot & audio queue for Java HUD / AudioManager
+    int DrainAudioEvents(int* outBuf, int maxCount);
+    int CopyHudTelemetry(float* outBuf, int maxFloats) const;
+    std::string GetActivePlateString() const;
+    std::string GetActiveVehicleNameAr() const;
+    std::string GetLastInitError() const;
+
+private:
+    bool CompileAllShaders();
+    void BuildShadowFBO(int size);
+    void BuildStaticWorldMeshes();
+    void BuildProceduralPropsAndDecals();
+    void BuildCharacterAndVehicleMeshes();
+
+    GpuMesh UploadSceneModel(const AssetForge::SceneModel& model, float clearcoatForPaint = 0.0f);
+    GpuDrawBatch CreateUnitBoxBatch(const Core::Vec3& linearCol, float metallic, float roughness,
+                                    const Core::Vec3& emissive = {0, 0, 0});
+    GpuDrawBatch CreateTexturedQuadBatch();
+
+    void StepSimulation(float dt);
+    void UpdateCamera(float dt);
+    void MountNearestOrExit();
+    void CycleAndMountNextVehicle();
+    void TeleportToDistrict(int idx);
+    void PushAudio(AudioEventCode code);
+
+    void RenderShadowPass(const Mat4& lightVP);
+    void RenderSkyDome(const Core::Vec3& fwd, const Core::Vec3& right, const Core::Vec3& up,
+                       float fovDeg, float aspect);
+    void RenderWater(const Mat4& viewProj);
+    void RenderPbrMesh(const GpuMesh& mesh, const Mat4& model, const Core::Vec3* paintOverride = nullptr,
+                       bool castShadowOnly = false, const Mat4* lightVP = nullptr, float emissiveBoost = 1.0f);
+    void RenderBatch(const GpuDrawBatch& b, const Mat4& model, const Core::Vec3* colorTint = nullptr,
+                     float emissiveBoost = 1.0f);
+    void RenderArticulatedHero(bool seatedOnTmax, const Mat4& seatTransform, bool shadowOnly, const Mat4* lightVP);
+    void RenderParticles(const Mat4& viewProj, const Core::Vec3& camRight, const Core::Vec3& camUp);
+
+    // Core simulation (shared verbatim with Unreal Engine 5 module!)
+    Core::AlgiersWorldData world_;
+    Core::HeroControllerCore hero_;
+    Core::TMAXSimulator tmax_;
+    std::vector<Core::CarSpec> carCatalog_;
+    std::vector<Core::CarSimulator> cars_;
+    Core::AlgiersTrafficSimulation traffic_;
+
+    // Vehicle index: -1 = on foot, 0 = TMAX 560, 1..7 = cars_[0..6]
+    int activeVehicleIdx_ = -1;
+    int nearVehicleIdx_ = -1;
+    float nearVehicleDist_ = 999.0f;
+    int currentLacostePreset_ = 0;
+    int currentDistrictTeleport_ = 0;
+    Core::AlgiersDistrict lastAnnouncedDistrict_ = Core::AlgiersDistrict::RiadhElFeth;
+    float voiceCooldownS_ = 0.0f;
+    float fastTmaxVoiceCooldownS_ = 0.0f;
+    float wheelieVoiceCooldownS_ = 0.0f;
+    bool playedIntroVoice_ = false;
+
+    // Camera state
+    Core::Vec3 camPos_{0.0f, 45.0f, 54.0f};
+    Core::Vec3 camTarget_{0.0f, 44.0f, 42.0f};
+    float camYawRad_ = 0.0f;
+    float camPitchRad_ = 0.24f;
+    float camFovDeg_ = 56.0f;
+    float camDragIdleTimer_ = 0.0f;
+    float camShake_ = 0.0f;
+
+    // Timing & settings
+    int viewW_ = 1280;
+    int viewH_ = 720;
+    float worldTimeS_ = 0.0f;
+    float smoothedFps_ = 60.0f;
+    float driftSmokeAccum_ = 0.0f;
+    float flameSparkAccum_ = 0.0f;
+    bool paused_ = false;
+    bool glReady_ = false;
+    TimeOfDayPreset timePreset_ = TimeOfDayPreset::Midday;
+    GraphicsQuality quality_ = GraphicsQuality::High;
+    std::string lastError_;
+
+    // Input & thread-safe telemetry/audio queues
+    mutable std::mutex inputMtx_;
+    TouchInputState input_;
+    std::vector<int> audioQueue_;
+    mutable std::mutex hudMtx_;
+    std::vector<float> hudSnapshot_;
+    std::string activePlateStr_ = "01656 926 16";
+    std::string activeVehNameAr_ = "على الأقدام";
+
+    // Lighting computed per frame
+    Core::Vec3 sunDir_{0.52f, 0.76f, 0.38f};
+    Core::Vec3 sunColor_{3.1f, 2.92f, 2.52f};
+    Core::Vec3 skyColor_{0.38f, 0.68f, 1.05f};
+    Core::Vec3 bounceColor_{0.46f, 0.39f, 0.29f};
+    Core::Vec3 fogColor_{0.44f, 0.78f, 1.02f};
+    Core::Vec3 skyZenith_{0.03f, 0.28f, 0.88f};
+    Core::Vec3 skyHorizon_{0.45f, 0.82f, 1.02f};
+    Core::Vec3 sunDiscCol_{1.0f, 0.96f, 0.82f};
+    float fogStart_ = 175.0f;
+    float fogEnd_ = 880.0f;
+    float exposure_ = 0.95f;
+    float vibrance_ = 1.24f;
+    float nightFactor_ = 0.0f;
+
+    // Dynamic lights
+    Core::Vec3 pt0Pos_{0, 0, 0}; float pt0Rad_ = 0.0f; Core::Vec3 pt0Col_{0, 0, 0};
+    Core::Vec3 pt1Pos_{0, 0, 0}; float pt1Rad_ = 0.0f; Core::Vec3 pt1Col_{0, 0, 0};
+
+    // GL shaders
+    GLuint progShadow_ = 0;
+    GLuint progPbr_ = 0;
+    GLuint progSky_ = 0;
+    GLuint progWater_ = 0;
+    GLuint progParticle_ = 0;
+
+    // Cached PBR uniform locations
+    struct PbrLocs
+    {
+        GLint uModel = -1, uViewProj = -1, uLightVP = -1, uUVScale = -1;
+        GLint uBaseColor = -1, uEmissive = -1, uMetallic = -1, uRoughness = -1, uClearcoat = -1;
+        GLint uHasTex = -1, uUseShadow = -1, uShadowTexel = -1;
+        GLint uCamPos = -1, uSunDir = -1, uSunColor = -1, uSkyColor = -1, uBounceColor = -1;
+        GLint uFogColor = -1, uFogStart = -1, uFogEnd = -1, uExposure = -1, uVibrance = -1;
+        GLint uPt0PosR = -1, uPt0Col = -1, uPt1PosR = -1, uPt1Col = -1;
+        GLint uAlbedoTex = -1, uShadowMap = -1;
+    } pbrLoc_{};
+
+    // Shadow FBO
+    GLuint shadowFbo_ = 0;
+    GLuint shadowColorTex_ = 0;
+    GLuint shadowDepthRb_ = 0;
+    int shadowSize_ = 1024;
+
+    // Fullscreen sky + billboard quad + water grid
+    GLuint fsQuadVao_ = 0, fsQuadVbo_ = 0;
+    GLuint waterVao_ = 0, waterVbo_ = 0, waterEbo_ = 0;
+    GLsizei waterIdxCount_ = 0;
+
+    // Textures
+    GLuint textures_[TEX_COUNT]{};
+    bool texUploaded_[TEX_COUNT]{};
+
+    // Uploaded GPU Meshes
+    GpuMesh meshTerrain_;
+    GpuMesh meshRoads_;
+    GpuMesh meshMaqam_;
+    GpuMesh meshMosque_;
+    GpuMesh meshKetchaoua_;
+    GpuMesh meshDjamaa_;
+    GpuMesh meshHaussmann_;
+    GpuMesh meshCafe_;
+    GpuMesh meshCasbah_;
+    GpuMesh meshPalm_;
+    GpuMesh meshLamp_;
+    GpuMesh meshTmax_;
+    std::vector<GpuMesh> meshCars_; // 7 Algerian cars!
+    GpuMesh meshKrondari_;
+    GpuMesh meshPistol_;
+    GpuDrawBatch batchUnitBox_;
+    GpuDrawBatch batchTexQuad_;
+
+    // Static world prop transforms
+    struct PropInst { Core::Vec3 pos; float yaw = 0.0f; float scale = 1.0f; };
+    std::vector<PropInst> palms_;
+    std::vector<PropInst> lamps_;
+    std::vector<PropInst> dumpsters_;
+    std::vector<PropInst> signs_;
+    std::vector<DecalQuad> decals_;
+
+    // Active FX
+    std::vector<FxParticle> fxParticles_;
+    std::vector<BulletTracer> tracers_;
+    Core::DeterministicRng fxRng_{0x16A16E16ULL, 13ULL};
+};
+
+} // namespace ElBahdja::Android

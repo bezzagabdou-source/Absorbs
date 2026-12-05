@@ -1,0 +1,53 @@
+name: El Bahdja Native C++20 CI
+
+on:
+  push:
+    paths:
+      - 'AlgiersNative/**'
+      - '.github/workflows/elbahdja-native-ci.yml'
+  pull_request:
+    paths:
+      - 'AlgiersNative/**'
+      - '.github/workflows/elbahdja-native-ci.yml'
+  workflow_dispatch:
+
+jobs:
+  build-test-assets:
+    name: Build C++20 Core, Run 33 Tests & Validate GLB/WAV Pipeline
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: AlgiersNative
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ make python3
+
+      - name: Compile C++20 core & tools with strict warnings-as-errors
+        run: |
+          make clean
+          make CXXFLAGS="-std=c++20 -O2 -Wall -Wextra -Wpedantic -Werror -ISource/ElBahdjaCore/Public" all
+
+      - name: Validate JSON data manifests
+        run: |
+          python3 -m json.tool Data/algiers_districts.json > /dev/null
+          python3 -m json.tool Data/algerian_voice_lines.json > /dev/null
+          python3 -m json.tool Data/algerian_memes_web_manifest.json > /dev/null
+          python3 -m json.tool ElBahdja.uproject > /dev/null
+
+      - name: Run AssetForge (20 GLB), AudioSynth (19 WAV), PreviewRenderer & PBR generator
+        run: |
+          make assets audio renders pbr
+          test "$(ls -1 Content/Models/*.glb | wc -l)" -eq 20
+          test "$(ls -1 Content/Audio/*.wav | wc -l)" -eq 19
+          test "$(ls -1 Content/Renders/*.png | wc -l)" -eq 4
+
+      - name: Upload preview renders artifact (viewable from iPhone/browser)
+        uses: actions/upload-artifact@v4
+        with:
+          name: elbahdja-pbr-renders
+          path: AlgiersNative/Content/Renders/*.png
