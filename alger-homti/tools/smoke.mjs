@@ -52,10 +52,11 @@ async function main() {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.message || e)));
   page.on('console', (m) => {
+    console.log('[page]', m.text());
     if (m.type() === 'error') errors.push(m.text());
   });
 
-  await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'load' });
+  await page.goto(`http://127.0.0.1:${port}/index.html?q=low`, { waitUntil: 'load' });
   await page.waitForFunction('window.__ALGER_READY === true || window.__ALGER_ERROR', { timeout: 300000 });
 
   const bootError = await page.evaluate(() => window.__ALGER_ERROR || null);
@@ -81,6 +82,8 @@ async function main() {
   });
   console.log('renderer:', info);
   if (!info.calls || info.calls < 5) return fail('nothing was drawn');
+  if (info.calls > 900) return fail('draw calls too high for mobile: ' + info.calls);
+  if (info.tris > 3_500_000) return fail('triangle budget blown: ' + info.tris);
 
   // 2. gameplay: start, walk, jump
   await page.evaluate(() => window.__ALGER.startGame(false));
@@ -165,7 +168,7 @@ async function main() {
   // 7. screenshots for the release notes
   const shotDir = path.resolve(here, '..', 'build', 'shots');
   await mkdir(shotDir, { recursive: true });
-  await page.setViewport({ width: 1280, height: 720 });
+  await page.setViewport({ width: 960, height: 540 });
   await page.evaluate(() => {
     const g = window.__ALGER;
     g.player.dismount();

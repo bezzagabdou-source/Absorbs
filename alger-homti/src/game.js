@@ -32,6 +32,13 @@ export class Game {
   constructor() {
     this.canvas = document.getElementById('gl');
     this.settings = loadSettings();
+    // ?q=low|medium|high|ultra overrides the saved tier (CI + low-end previews)
+    const qOverride = new URLSearchParams(location.search).get('q');
+    if (qOverride && ['low', 'medium', 'high', 'ultra'].includes(qOverride)) {
+      this.settings.quality = qOverride;
+      this.settings.shadows = qOverride === 'low' ? 0 : this.settings.shadows;
+      if (qOverride === 'low') this.settings.bloom = 0;
+    }
     this.preset = resolvePreset(this.settings);
     this.state = 'boot';
     this.paused = false;
@@ -59,6 +66,7 @@ export class Game {
       [1.0, 'جاهز'],
     ];
     const step = async (i) => {
+      console.log(`[boot] ${steps[i][0]} ${steps[i][1]}`);
       hud.setBoot(steps[i][0], steps[i][1]);
       await new Promise((r) => setTimeout(r, 16));
     };

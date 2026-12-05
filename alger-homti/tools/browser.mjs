@@ -29,7 +29,8 @@ export async function launch() {
     executablePath,
     args,
     headless: 'shell',
-    defaultViewport: { width: 1280, height: 720, deviceScaleFactor: 1 },
+    protocolTimeout: 900000,
+    defaultViewport: { width: Number(process.env.SHOT_W || 960), height: Number(process.env.SHOT_H || 540), deviceScaleFactor: 1 },
   });
 }
 

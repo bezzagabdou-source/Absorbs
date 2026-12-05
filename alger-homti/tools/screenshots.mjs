@@ -57,11 +57,9 @@ async function main() {
   const port = server.address().port;
   const browser = await launch();
   const page = await browser.newPage();
-  page.on('console', (m) => {
-    if (m.type() === 'error') console.log('[page error]', m.text());
-  });
+  page.on('console', (m) => console.log('[page]', m.text()));
   page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-  await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'load' });
+  await page.goto(`http://127.0.0.1:${port}/index.html?q=low`, { waitUntil: 'load' });
   await page.evaluateOnNewDocument(() => {});
 
   // wait for boot
