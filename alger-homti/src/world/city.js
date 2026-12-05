@@ -33,6 +33,20 @@ import {
 } from '../entities/models.js';
 
 const FACADE_VARIANTS = 6;
+
+/** A deck mesh whose mosaic/cobble tiles keep a real-world scale. */
+function deckMesh(w, d, baseMat, tile) {
+  const m = baseMat.clone();
+  if (m.map) {
+    m.map = m.map.clone();
+    m.map.needsUpdate = true;
+    m.map.repeat.set(Math.max(2, Math.round(w / tile)), Math.max(2, Math.round(d / tile)));
+  }
+  const mesh = new THREE.Mesh(plane(w, d), m);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.receiveShadow = true;
+  return mesh;
+}
 const MURAL_VARIANTS = 6;
 
 /* ============================================================ CityBuilder */
@@ -509,10 +523,9 @@ function buildCityInner(parent, preset) {
   sec('cafe');
   const cafeBase = { x: -104, z: 24 };
   const plazaY = heightAt(cafeBase.x, cafeBase.z);
-  const deck = new THREE.Mesh(plane(46, 34), M.plaza());
-  deck.rotation.x = -Math.PI / 2;
-  deck.position.set(cafeBase.x, plazaY + 0.12, cafeBase.z);
-  deck.receiveShadow = true;
+  // sits clearly above the sidewalk plate (0.11) so it never z-fights
+  const deck = deckMesh(50, 40, M.plaza(), 2.0);
+  deck.position.set(cafeBase.x, plazaY + 0.22, cafeBase.z);
   group.add(deck);
 
   const cr2 = rng(777);
@@ -520,19 +533,19 @@ function buildCityInner(parent, preset) {
     const tx = cafeBase.x + (cr2() - 0.5) * 32;
     const tz = cafeBase.z + (cr2() - 0.5) * 22;
     const table = buildCafeTable(i);
-    table.position.set(tx, heightAt(tx, tz) + 0.12, tz);
+    table.position.set(tx, heightAt(tx, tz) + 0.22, tz);
     group.add(table);
     crowdSpots.push({ x: tx, z: tz, sit: true });
     const nChairs = 2 + Math.floor(cr2() * 2);
     for (let k = 0; k < nChairs; k++) {
       const a = (k / nChairs) * 6.28 + cr2();
       const chair = buildCafeChair(a + Math.PI);
-      chair.position.set(tx + Math.cos(a) * 0.78, heightAt(tx, tz) + 0.12, tz + Math.sin(a) * 0.78);
+      chair.position.set(tx + Math.cos(a) * 0.78, heightAt(tx, tz) + 0.22, tz + Math.sin(a) * 0.78);
       group.add(chair);
     }
     if (i % 3 === 0) {
       const p = buildParasol(i % 2 ? 0xf0e6cf : 0x14503c);
-      p.position.set(tx + 1.2, heightAt(tx, tz) + 0.12, tz + 0.9);
+      p.position.set(tx + 1.2, heightAt(tx, tz) + 0.22, tz + 0.9);
       group.add(p);
     }
   }
@@ -544,16 +557,14 @@ function buildCityInner(parent, preset) {
   /* ---------------- market ---------------- */
   sec('market');
   const marketSpot = { x: -26, z: 24 };
-  const mDeck = new THREE.Mesh(plane(48, 36), M.cobble());
-  mDeck.rotation.x = -Math.PI / 2;
-  mDeck.position.set(marketSpot.x, heightAt(marketSpot.x, marketSpot.z) + 0.1, marketSpot.z);
-  mDeck.receiveShadow = true;
+  const mDeck = deckMesh(50, 40, M.cobble(), 2.2);
+  mDeck.position.set(marketSpot.x, heightAt(marketSpot.x, marketSpot.z) + 0.22, marketSpot.z);
   group.add(mDeck);
   for (let i = 0; i < 8; i++) {
     const sx = marketSpot.x - 14 + (i % 4) * 9 + (cr2() - 0.5) * 1.5;
     const sz = marketSpot.z - 7 + Math.floor(i / 4) * 15 + (cr2() - 0.5) * 2;
     const stall = buildMarketStall(pick(cr2, [0xc0392b, 0x1c6b3f, 0x1c3f6e, 0xb8860b]), 0xf5ead4);
-    stall.position.set(sx, heightAt(sx, sz) + 0.1, sz);
+    stall.position.set(sx, heightAt(sx, sz) + 0.22, sz);
     stall.rotation.y = Math.PI;
     group.add(stall);
     crowdSpots.push({ x: sx, z: sz + 1.6, stand: true });
