@@ -386,7 +386,24 @@ function addMosque(builder, { x, z, scale = 1 }) {
 }
 
 /* ==================================================================== CITY */
+let SECTION = 'init';
+const sec = (name) => {
+  SECTION = name;
+};
+try {
+  // (section marker is read by the caller's catch below)
+} catch {}
+
 export function buildCity(parent, preset) {
+  try {
+    return buildCityInner(parent, preset);
+  } catch (e) {
+    e.message = `[section:${SECTION}] ${e.message}`;
+    throw e;
+  }
+}
+
+function buildCityInner(parent, preset) {
   const group = new THREE.Group();
   group.name = 'city';
   parent.add(group);
@@ -396,6 +413,7 @@ export function buildCity(parent, preset) {
   const interactables = [];
   const crowdSpots = [];
 
+  sec('blocks');
   /* ---------------- Bab El Oued grid ---------------- */
   let seedCounter = 1;
   for (const [x0, z0, x1, z1] of BLOCKS) {
@@ -432,12 +450,14 @@ export function buildCity(parent, preset) {
   }
 
   /* ---------------- shops, murals ---------------- */
+  sec('shops');
   const shopSpots = [
     [-64, -20, Math.PI / 2], [-64, 30, Math.PI / 2], [12, -30, -Math.PI / 2], [12, 20, -Math.PI / 2],
     [-110, -8, 0], [-30, -8, Math.PI], [40, 54, 0], [-120, 54, 0], [-64, 78, Math.PI / 2], [30, -68, 0],
   ];
   shopSpots.forEach(([x, z, rot], i) => addShop(builder, { x, z, rotY: rot, index: i % SIGN_COUNT, width: 4.4 }));
 
+  sec('murals');
   const murals = [];
   for (const [x, z, rot, w, h] of [
     [-40, -6, Math.PI, 14, 7.5],
@@ -451,6 +471,7 @@ export function buildCity(parent, preset) {
   }
 
   /* ---------------- Casbah ---------------- */
+  sec('casbah');
   addStairs(builder, { x: 136, z: 30, rotY: -Math.PI / 2, steps: 22, width: 4.2 });
   addStairs(builder, { x: 162, z: 30, rotY: -Math.PI / 2, steps: 18, width: 3.6 });
   addStairs(builder, { x: 196, z: 10, rotY: -Math.PI / 2, steps: 16, width: 3.2 });
@@ -477,10 +498,12 @@ export function buildCity(parent, preset) {
   }
 
   /* ---------------- mosque ---------------- */
+  sec('mosque');
   colliders.push(...addMosque(builder, { x: 140, z: -12 }));
   interactables.push({ kind: 'mosque', x: 140, z: 6, radius: 12, label: 'جامع المرابطين', prompt: 'ادخل الجامع' });
 
   /* ---------------- café plaza (real props: only 3 shared materials) ---------------- */
+  sec('cafe');
   const cafeBase = { x: -104, z: 24 };
   const plazaY = heightAt(cafeBase.x, cafeBase.z);
   const deck = new THREE.Mesh(plane(46, 34), M.plaza());
@@ -516,6 +539,7 @@ export function buildCity(parent, preset) {
   interactables.push({ kind: 'cafe', x: cafeBase.x, z: cafeBase.z, radius: 14, label: 'مقهى الفلاح', prompt: 'اجلس واشرب قهوة' });
 
   /* ---------------- market ---------------- */
+  sec('market');
   const marketSpot = { x: -26, z: 24 };
   const mDeck = new THREE.Mesh(plane(48, 36), M.cobble());
   mDeck.rotation.x = -Math.PI / 2;
@@ -534,6 +558,7 @@ export function buildCity(parent, preset) {
   interactables.push({ kind: 'market', x: marketSpot.x, z: marketSpot.z, radius: 16, label: 'سوق الفلاح', prompt: 'تسوّق في السوق' });
 
   /* ---------------- lamps (instanced) ---------------- */
+  sec('lamps');
   const lampPositions = [];
   for (const r of ROADS) {
     const len = Math.abs(r.to - r.from);
@@ -558,6 +583,7 @@ export function buildCity(parent, preset) {
   }
 
   /* ---------------- trees & bushes ---------------- */
+  sec('trees');
   const tr = rng(1234);
   const treeGroup = new THREE.Group();
   group.add(treeGroup);
@@ -592,6 +618,7 @@ export function buildCity(parent, preset) {
   }
 
   /* ---------------- benches, bins, traffic lights, plates ---------------- */
+  sec('props');
   for (const [bx, bz, rot] of [[-92, 8, 0], [-70, 40, Math.PI / 2], [-20, 40, 0], [-92, 58, Math.PI], [118, -30, 0]]) {
     const bench = buildBench();
     bench.position.set(bx, heightAt(bx, bz), bz);
@@ -621,6 +648,7 @@ export function buildCity(parent, preset) {
   builder.commit();
 
   /* ---------------- distant skyline (unlit-cheap, no shadows) ---------------- */
+  sec('skyline');
   const skyline = new THREE.Group();
   group.add(skyline);
   const sr = rng(8080);

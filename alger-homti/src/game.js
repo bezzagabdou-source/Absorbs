@@ -81,7 +81,8 @@ export class Game {
         return fn();
       } catch (e) {
         console.error(`[ALGER HOMTI] ${label} failed`, e);
-        this.bootErrors.push(`${label}: ${e && e.message ? e.message : e}`);
+        const stack = (e && e.stack ? e.stack.split('\n').slice(0, 4).join(' | ') : '');
+        this.bootErrors.push(`${label}: ${e && e.message ? e.message : e} ${stack}`);
         return null;
       }
     };
