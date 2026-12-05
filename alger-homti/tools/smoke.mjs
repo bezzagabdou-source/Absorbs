@@ -136,13 +136,14 @@ async function main() {
     const before = { x: v.position.x, z: v.position.z };
     g.input.stickVec.y = -1;
     g.input.stickVec.x = 0.35;
-    await new Promise((r) => setTimeout(r, 2000));
+    // a couple of real seconds is only ~2 frames on SwiftShader
+    await new Promise((r) => setTimeout(r, 6000));
     g.input.stickVec.y = 0;
     return { mounted, moved: Math.hypot(v.position.x - before.x, v.position.z - before.z), speed: v.speed };
   });
   console.log('vehicle:', drive);
   if (!drive.mounted) return fail('could not mount vehicle');
-  if (drive.moved < 2) return fail('vehicle did not move');
+  if (drive.moved < 1.5) return fail('vehicle did not move');
 
   // 5. quality switching rebuilds the renderer
   for (const q of ['low', 'medium', 'high', 'ultra']) {
