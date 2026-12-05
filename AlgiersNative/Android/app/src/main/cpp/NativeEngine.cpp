@@ -378,6 +378,12 @@ bool NativeEngine::InitGL()
         else if (i == TEX_TRAVERTINE)    { px[0] = 186; px[1] = 162; px[2] = 122; }
         else if (i == TEX_MASHRABIYA)    { px[0] = 148; px[1] = 132; px[2] = 104; }
         else if (i == TEX_ZELLIGE)       { px[0] = 24;  px[1] = 132; px[2] = 124; }
+        else if (i == TEX_AD_SODA)       { px[0] = 18;  px[1] = 132; px[2] = 64;  }
+        else if (i == TEX_AD_TELECOM)    { px[0] = 205; px[1] = 28;  px[2] = 36;  }
+        else if (i == TEX_AD_MOBILIS)    { px[0] = 20;  px[1] = 148; px[2] = 74;  }
+        else if (i == TEX_AD_OOREDOO)    { px[0] = 212; px[1] = 24;  px[2] = 32;  }
+        else if (i == TEX_SIGN_ROAD)     { px[0] = 14;  px[1] = 86;  px[2] = 182; }
+        else if (i == TEX_LACOSTE_LOGO)  { px[0] = 12;  px[1] = 34;  px[2] = 68;  }
         texUploaded_[i] = false;
         glBindTexture(GL_TEXTURE_2D, textures_[i]);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
@@ -396,10 +402,11 @@ bool NativeEngine::InitGL()
     BuildStaticWorldMeshes();
     BuildCharacterAndVehicleMeshes();
     BuildProceduralPropsAndDecals();
+    InitAlgerianNpcs();
 
     glReady_ = true;
-    LOGI("El Bahdja v2.0 Native GLES 3.0 Engine ready! (shadow=%d, aniso=%.1fx, barriers=%zu)",
-         shadowSize_, maxAniso_, colliders_.size());
+    LOGI("El Bahdja v3.0 ULTRA REALISM GLES 3.0 Engine ready! (shadow=%d, aniso=%.1fx, colliders=%zu, npcs=%zu, billboards=%zu)",
+         shadowSize_, maxAniso_, colliders_.size(), npcs_.size(), billboards_.size());
     return true;
 }
 
@@ -422,11 +429,24 @@ void NativeEngine::ShutdownGL()
     meshGuardrail_.Destroy();
     meshBarrage_.Destroy();
     meshBollard_.Destroy();
+    meshBillboard_.Destroy();
+    meshGantry_.Destroy();
+    meshBusShelter_.Destroy();
     meshTmax_.Destroy();
     for (auto& cm : meshCars_) cm.Destroy();
     meshCars_.clear();
     meshKrondari_.Destroy();
     meshPistol_.Destroy();
+    meshHumanTorso_.Destroy();
+    meshHumanPelvis_.Destroy();
+    meshHumanUpperArm_.Destroy();
+    meshHumanForearm_.Destroy();
+    meshHumanHand_.Destroy();
+    meshHumanThigh_.Destroy();
+    meshHumanCalf_.Destroy();
+    meshHumanSneaker_.Destroy();
+    for (int h = 0; h < 4; ++h) meshHumanHead_[h].Destroy();
+    meshHumanPhone_.Destroy();
 
     auto delBatch = [](GpuDrawBatch& b)
     {
@@ -568,9 +588,14 @@ void NativeEngine::BuildShadowFBO(int size)
 
     glGenRenderbuffers(1, &shadowDepthRb_);
     glBindRenderbuffer(GL_RENDERBUFFER, shadowDepthRb_);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, size, size);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, size, size);
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, shadowDepthRb_);
 
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+    {
+        // Graceful fallback to 16-bit depth renderbuffer for older mobile GPUs
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, size, size);
+    }
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
     {
         LOGE("Shadow FBO incomplete — falling back cleanly without dynamic shadows");
@@ -591,8 +616,9 @@ void NativeEngine::UploadTextureRGBA(int slot, int width, int height, const uint
     glGenerateMipmap(GL_TEXTURE_2D);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    // Repeat ONLY seamless tileable surface materials; clamp all ads, billboards, signs, plates & Lacoste logo!
     const bool repeat = (slot == TEX_ASPHALT || slot == TEX_ZELLIGE ||
-                         slot >= TEX_TRAVERTINE);
+                         (slot >= TEX_TRAVERTINE && slot <= TEX_MASHRABIYA));
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);
     if (maxAniso_ > 1.01f)
@@ -634,6 +660,11 @@ GpuMesh NativeEngine::UploadSceneModel(const AssetForge::SceneModel& model, floa
         b.alphaBlend = mat.alphaBlend;
 
         const std::string& mn = mat.name;
+        if      (mn == "Human_Primary")   b.humanTintChannel = 1;
+        else if (mn == "Human_Secondary") b.humanTintChannel = 2;
+        else if (mn == "Human_Accent")    b.humanTintChannel = 3;
+        else if (mn == "Human_Skin")      b.humanTintChannel = 4;
+
         const bool isPaint = (mn.find("_Paint") != std::string::npos ||
                               mn.find("TMAX_Fairing") != std::string::npos);
         b.isPaintSlot = isPaint;
@@ -763,7 +794,7 @@ void NativeEngine::BuildStaticWorldMeshes()
     // 1. Rich 1.12 km x 1.12 km Algiers Topographic Terrain (4-channel HD texture splat weights in aColor!)
     //    r = PlazaGranite, g = MedGrass, b = LimestoneRock/Sand, a = AsphaltBed
     {
-        constexpr int N = 132;
+        constexpr int N = 160;
         constexpr float half = 560.0f;
         std::vector<GpuVertex> gv;
         std::vector<uint32_t> idx;
@@ -946,30 +977,42 @@ void NativeEngine::BuildStaticWorldMeshes()
                 AppendQuad(rvAsph, riAsph, aL, aR, bR, bL, {0, 1, 0},
                            {0.0f, v0}, {1.6f, v0}, {1.6f, v1}, {0.0f, v1}, {1.0f, 1.0f, 1.0f});
 
-                // Sidewalk concrete borders on both edges
+                // Sidewalk concrete borders on both edges + solid -0.65m vertical ground skirts (ZERO floating roads!)
                 const float sw = 1.65f;
-                AppendQuad(rvCurb, riCurb,
-                           roadPt(x0 - right.x * (hw0 + sw), z0 - right.y * (hw0 + sw), 0.24f),
-                           roadPt(x0 - right.x * hw0, z0 - right.y * hw0, 0.24f),
-                           roadPt(x1 - right.x * hw1, z1 - right.y * hw1, 0.24f),
-                           roadPt(x1 - right.x * (hw1 + sw), z1 - right.y * (hw1 + sw), 0.24f),
+                const Vec3 lOut0 = roadPt(x0 - right.x * (hw0 + sw), z0 - right.y * (hw0 + sw), 0.25f);
+                const Vec3 lIn0  = roadPt(x0 - right.x * hw0,        z0 - right.y * hw0,        0.25f);
+                const Vec3 lIn1  = roadPt(x1 - right.x * hw1,        z1 - right.y * hw1,        0.25f);
+                const Vec3 lOut1 = roadPt(x1 - right.x * (hw1 + sw), z1 - right.y * (hw1 + sw), 0.25f);
+                const Vec3 rIn0  = roadPt(x0 + right.x * hw0,        z0 + right.y * hw0,        0.25f);
+                const Vec3 rOut0 = roadPt(x0 + right.x * (hw0 + sw), z0 + right.y * (hw0 + sw), 0.25f);
+                const Vec3 rOut1 = roadPt(x1 + right.x * (hw1 + sw), z1 + right.y * (hw1 + sw), 0.25f);
+                const Vec3 rIn1  = roadPt(x1 + right.x * hw1,        z1 + right.y * hw1,        0.25f);
+                // Top walk surfaces
+                AppendQuad(rvCurb, riCurb, lOut0, lIn0, lIn1, lOut1,
                            {0, 1, 0}, {0, 0}, {1, 0}, {1, 1}, {0, 1}, cCurb);
-                AppendQuad(rvCurb, riCurb,
-                           roadPt(x0 + right.x * hw0, z0 + right.y * hw0, 0.24f),
-                           roadPt(x0 + right.x * (hw0 + sw), z0 + right.y * (hw0 + sw), 0.24f),
-                           roadPt(x1 + right.x * (hw1 + sw), z1 + right.y * (hw1 + sw), 0.24f),
-                           roadPt(x1 + right.x * hw1, z1 + right.y * hw1, 0.24f),
+                AppendQuad(rvCurb, riCurb, rIn0, rOut0, rOut1, rIn1,
                            {0, 1, 0}, {0, 0}, {1, 0}, {1, 1}, {0, 1}, cCurb);
+                // Inner curb vertical risers meeting asphalt cleanly
+                const Vec3 cCurbSide = cCurb * 0.78f;
+                AppendQuad(rvCurb, riCurb, lIn0, aL, bL, lIn1,
+                           {right.x, 0, right.y}, {0, 0}, {1, 0}, {1, 1}, {0, 1}, cCurbSide);
+                AppendQuad(rvCurb, riCurb, aR, rIn0, rIn1, bR,
+                           {-right.x, 0, -right.y}, {0, 0}, {1, 0}, {1, 1}, {0, 1}, cCurbSide);
+                // Outer -0.65m concrete retaining skirts anchored solidly into Algiers slopes!
+                AppendQuad(rvCurb, riCurb, lOut0 - Vec3{0, 0.72f, 0}, lOut0, lOut1, lOut1 - Vec3{0, 0.72f, 0},
+                           {-right.x, 0, -right.y}, {0, 0}, {1, 0}, {1, 1}, {0, 1}, cCurbSide);
+                AppendQuad(rvCurb, riCurb, rOut0, rOut0 - Vec3{0, 0.72f, 0}, rOut1 - Vec3{0, 0.72f, 0}, rOut1,
+                           {right.x, 0, right.y}, {0, 0}, {1, 0}, {1, 1}, {0, 1}, cCurbSide);
 
-                // Crisp dashed white centerline
+                // Crisp dashed white centerline (slightly lifted + polygon-offset at draw time = zero Z-fighting!)
                 if ((static_cast<int>(distAccum / 4.2f) & 1) == 0)
                 {
                     const float lw = 0.14f;
                     AppendQuad(rvLines, riLines,
-                               roadPt(x0 - right.x * lw, z0 - right.y * lw, 0.19f),
-                               roadPt(x0 + right.x * lw, z0 + right.y * lw, 0.19f),
-                               roadPt(x1 + right.x * lw, z1 + right.y * lw, 0.19f),
-                               roadPt(x1 - right.x * lw, z1 - right.y * lw, 0.19f),
+                               roadPt(x0 - right.x * lw, z0 - right.y * lw, 0.21f),
+                               roadPt(x0 + right.x * lw, z0 + right.y * lw, 0.21f),
+                               roadPt(x1 + right.x * lw, z1 + right.y * lw, 0.21f),
+                               roadPt(x1 - right.x * lw, z1 - right.y * lw, 0.21f),
                                {0, 1, 0}, {0, 0}, {1, 0}, {1, 1}, {0, 1}, cWhite);
                 }
                 distAccum += segLen / subs;
@@ -1072,21 +1115,39 @@ void NativeEngine::BuildStaticWorldMeshes()
     meshLamp_      = UploadSceneModel(AssetForge::BuildPropLamppost());
     meshJersey_    = UploadSceneModel(AssetForge::BuildJerseyBarrier());
     meshGuardrail_ = UploadSceneModel(AssetForge::BuildSteelGuardrail());
-    meshBarrage_   = UploadSceneModel(AssetForge::BuildPoliceBarrage());
-    meshBollard_   = UploadSceneModel(AssetForge::BuildStoneBollard());
+    meshBarrage_    = UploadSceneModel(AssetForge::BuildPoliceBarrage());
+    meshBollard_    = UploadSceneModel(AssetForge::BuildStoneBollard());
+    meshBillboard_  = UploadSceneModel(AssetForge::BuildBillboardStand(8.4f, 3.8f, 4.2f));
+    meshGantry_     = UploadSceneModel(AssetForge::BuildHighwayGantry(19.6f, 6.2f, 11.4f, 3.2f));
+    meshBusShelter_ = UploadSceneModel(AssetForge::BuildBusStopShelter());
 }
 
 void NativeEngine::BuildCharacterAndVehicleMeshes()
 {
-    meshTmax_ = UploadSceneModel(AssetForge::BuildYamahaTMAX560(), 0.78f);
+    meshTmax_ = UploadSceneModel(AssetForge::BuildYamahaTMAX560(), 0.86f);
     meshCars_.clear();
     meshCars_.reserve(carCatalog_.size());
     for (const auto& spec : carCatalog_)
     {
         meshCars_.push_back(UploadSceneModel(AssetForge::BuildAlgerianCar(spec), 0.92f));
     }
-    meshKrondari_ = UploadSceneModel(AssetForge::BuildWeaponKrondari(), 0.2f);
-    meshPistol_   = UploadSceneModel(AssetForge::BuildWeaponPistol9mm(), 0.1f);
+    meshKrondari_ = UploadSceneModel(AssetForge::BuildWeaponKrondari(), 0.25f);
+    meshPistol_   = UploadSceneModel(AssetForge::BuildWeaponPistol9mm(), 0.15f);
+
+    // Smooth-Shaded Anatomical 3D Human Body-Part Meshes (ZERO Minecraft cubes — Hero & 32 NPC Bots!)
+    meshHumanTorso_    = UploadSceneModel(AssetForge::BuildHumanTorsoPart());
+    meshHumanPelvis_   = UploadSceneModel(AssetForge::BuildHumanPelvisPart());
+    meshHumanUpperArm_ = UploadSceneModel(AssetForge::BuildHumanLimbPart(0.28f, 0.060f, 0.060f, 0.064f, 0.066f, 0.049f, 0.050f, 0.54f, true));
+    meshHumanForearm_  = UploadSceneModel(AssetForge::BuildHumanLimbPart(0.26f, 0.050f, 0.050f, 0.052f, 0.052f, 0.036f, 0.034f, 0.68f, false));
+    meshHumanHand_     = UploadSceneModel(AssetForge::BuildHumanHandPart());
+    meshHumanThigh_    = UploadSceneModel(AssetForge::BuildHumanLimbPart(0.41f, 0.090f, 0.095f, 0.094f, 0.098f, 0.064f, 0.068f, 0.58f, true));
+    meshHumanCalf_     = UploadSceneModel(AssetForge::BuildHumanLimbPart(0.40f, 0.064f, 0.066f, 0.068f, 0.074f, 0.044f, 0.046f, 0.66f, true));
+    meshHumanSneaker_  = UploadSceneModel(AssetForge::BuildHumanSneakerPart());
+    for (int h = 0; h < 4; ++h)
+    {
+        meshHumanHead_[h] = UploadSceneModel(AssetForge::BuildHumanHeadPart(h));
+    }
+    meshHumanPhone_    = UploadSceneModel(AssetForge::BuildSmartphonePart());
 }
 
 void NativeEngine::BuildProceduralPropsAndDecals()
@@ -1099,6 +1160,9 @@ void NativeEngine::BuildProceduralPropsAndDecals()
     guardrails_.clear();
     barrages_.clear();
     bollards_.clear();
+    billboards_.clear();
+    gantries_.clear();
+    busShelters_.clear();
     colliders_.clear();
     decals_.clear();
 
@@ -1310,6 +1374,112 @@ void NativeEngine::BuildProceduralPropsAndDecals()
         addLocal(-4.4f, -1.4f, 1.30f, 0.36f); // Left striped barricade
         addLocal( 4.4f,  1.9f, 1.30f, 0.36f); // Right striped barricade
     }
+
+    // F) UNIVERSAL SOLID OBB COLLIDERS FOR EVERY ALGIERS BUILDING, MOSQUE, KIOSK & TREE TRUNK!
+    //    (Zero wall-phasing for Hero, TMAX, Cars, OR any of the 32 Algerian AI Pedestrian Bots!)
+    for (const auto& bp : world_.GetBuildings())
+    {
+        const float obYaw = -bp.yawRad; // Matches Mat4::TransformModel(..., bp.yawRad)
+        switch (bp.archetype)
+        {
+            case Core::BuildingArchetype::NeighborhoodMosque:
+                // Main stone plinth & prayer hall + square minaret base
+                AddBarrierObb(bp.position.x, bp.position.z, obYaw, 10.6f, 9.6f);
+                break;
+            case Core::BuildingArchetype::CasbahTerracedHouse:
+                AddBarrierObb(bp.position.x, bp.position.z, obYaw, 5.1f, 5.8f);
+                break;
+            case Core::BuildingArchetype::KetchaouaLandmarkMosque:
+                break; // Handled below with exact walkable front grand stairs!
+            case Core::BuildingArchetype::KioskNewsstand:
+                AddBarrierObb(bp.position.x, bp.position.z, obYaw, 2.0f, 1.5f);
+                break;
+            default: // Haussmann apartment block, Cafe El Bahdja, Hanout Grocery (15m x 12m + sidewalk trim)
+                AddBarrierObb(bp.position.x, bp.position.z, obYaw, 7.85f, 6.45f);
+                break;
+        }
+    }
+    // Ketchaoua Mosque main prayer hall solid (front southern staircase remains walkable!)
+    AddBarrierObb(-165.0f, -242.0f, 0.0f, 13.5f, 10.5f);
+    // Solid palm tree trunks, lampposts & dumpsters
+    for (const auto& p : palms_)     AddBarrierObb(p.pos.x, p.pos.z, 0.0f, 0.42f * p.scale, 0.42f * p.scale);
+    for (const auto& l : lamps_)     AddBarrierObb(l.pos.x, l.pos.z, 0.0f, 0.22f, 0.22f);
+    for (const auto& d : dumpsters_) AddBarrierObb(d.pos.x, d.pos.z, d.yaw, 0.72f, 0.50f);
+
+    // G) AUTHENTIC ALGIERS ROADSIDE 3D BILLBOARDS (Hamoud Boualem / Selecto, Djezzy 5G+, Mobilis 4G+, Ooredoo / Ifri!)
+    auto addBillboard = [&](float x, float z, float yawDeg, int texFront, int texBack)
+    {
+        const float y = world_.SampleTerrainHeight(x, z);
+        const float yr = DegToRad(yawDeg);
+        billboards_.push_back({{x, y, z}, yr, 1.0f});
+        const Mat4 bm = Mat4::TransformModel({x, y, z}, yr);
+        const float panelW = 8.3f, panelH = 3.72f, cy = 4.2f + 3.8f * 0.5f;
+        decals_.push_back({bm * Mat4::Translate({0, cy,  0.19f}) * Mat4::Scale({panelW, panelH, 1.0f}),
+                           texFront, 0.34f, 0.02f, {0.04f, 0.04f, 0.04f}, true});
+        decals_.push_back({bm * Mat4::Translate({0, cy, -0.19f}) * Mat4::RotateY(Core::kPi) * Mat4::Scale({panelW, panelH, 1.0f}),
+                           texBack, 0.34f, 0.02f, {0.04f, 0.04f, 0.04f}, true});
+        // Solid concrete monopole footing plinth collider
+        AddBarrierObb(x, z, -yr, 0.90f, 0.90f);
+    };
+    addBillboard(-47.0f,   59.5f,   18.0f, TEX_AD_SODA,    TEX_AD_MOBILIS);  // Riadh El Feth West approach
+    addBillboard( 48.0f,   62.0f,  -22.0f, TEX_AD_TELECOM, TEX_AD_OOREDOO);  // Riadh El Feth East approach
+    addBillboard(-78.0f,   18.0f,   82.0f, TEX_AD_MOBILIS, TEX_AD_SODA);     // Belcourt descent
+    addBillboard( 78.0f,   16.0f,  -80.0f, TEX_AD_OOREDOO, TEX_AD_TELECOM);  // El Madania avenue
+    addBillboard(-20.0f,  112.0f,    6.0f, TEX_AD_TELECOM, TEX_AD_SODA);     // Didouche boulevard
+    addBillboard( 88.0f,  -86.0f,  -45.0f, TEX_AD_SODA,    TEX_AD_OOREDOO);  // El Hamma slope
+    addBillboard(174.0f, -152.0f,  -90.0f, TEX_AD_MOBILIS, TEX_AD_TELECOM);  // Jardin d'Essai promenade
+    addBillboard(-128.0f,-102.0f,   64.0f, TEX_AD_OOREDOO, TEX_AD_MOBILIS);  // Upper Casbah ring
+    addBillboard(-140.0f,-225.0f,   32.0f, TEX_AD_SODA,    TEX_AD_TELECOM);  // Ketchaoua square
+    addBillboard(  0.0f, -334.0f,    0.0f, TEX_AD_MOBILIS, TEX_AD_SODA);     // Algiers Bay Corniche N11!
+    addBillboard(-125.0f,-334.0f,   10.0f, TEX_AD_TELECOM, TEX_AD_OOREDOO);  // Port d'Alger corniche
+    addBillboard( 135.0f,-334.0f,  -12.0f, TEX_AD_OOREDOO, TEX_AD_MOBILIS);  // Bayfront east expressway
+
+    // H) 4 OFFICIAL ALGERIAN N11 BLUE OVERHEAD HIGHWAY SIGN GANTRIES (الجزائر العاصمة / مقام الشهيد / القصبة / الحمة!)
+    auto addGantry = [&](float x, float z, float yawDeg)
+    {
+        const float y = world_.SampleTerrainHeight(x, z);
+        const float yr = DegToRad(yawDeg);
+        gantries_.push_back({{x, y, z}, yr, 1.0f});
+        const Mat4 gm = Mat4::TransformModel({x, y, z}, yr);
+        const float sw = 11.2f, sh = 3.12f, sy = 6.2f + 1.45f;
+        decals_.push_back({gm * Mat4::Translate({0, sy,  0.14f}) * Mat4::Scale({sw, sh, 1.0f}),
+                           TEX_SIGN_ROAD, 0.30f, 0.04f, {0.06f, 0.06f, 0.06f}, true});
+        decals_.push_back({gm * Mat4::Translate({0, sy, -0.14f}) * Mat4::RotateY(Core::kPi) * Mat4::Scale({sw, sh, 1.0f}),
+                           TEX_SIGN_ROAD, 0.30f, 0.04f, {0.06f, 0.06f, 0.06f}, true});
+        // Solid twin outer truss steel pillars only — 18m road span beneath is 100% open & drivable!
+        const float c = std::cos(yr), s = std::sin(yr);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            const float lx = side * 9.8f;
+            AddBarrierObb(x + lx * c, z - lx * s, -yr, 0.72f, 0.80f);
+        }
+    };
+    addGantry(  0.0f,   88.0f,  0.0f);  // Riadh El Feth grand entrance boulevard
+    addGantry( 82.0f,  -46.0f, 90.0f);  // El Madania -> Hamma descent
+    addGantry(-96.0f,  -72.0f, 90.0f);  // Belcourt -> Casbah avenue
+    addGantry(  0.0f, -310.0f, 90.0f);  // N11 Algiers Bay Corniche expressway
+
+    // I) 6 AUTHENTIC ALGIERS ETUSA BUS-STOP SHELTERS WITH GLOWING STREET-SIDE AD LIGHTBOXES!
+    const struct { float x, z, yawDeg; int tex; } busSpots[6] = {
+        { -22.0f,   59.2f,  180.0f, TEX_AD_SODA    },
+        {  24.0f,   59.2f,  180.0f, TEX_AD_TELECOM },
+        { -68.0f,   32.0f,   90.0f, TEX_AD_MOBILIS },
+        {  68.0f,  -12.0f,  -90.0f, TEX_AD_OOREDOO },
+        { 132.0f, -158.0f,   90.0f, TEX_AD_SODA    },
+        { -118.0f,-196.0f,    0.0f, TEX_AD_MOBILIS },
+    };
+    for (const auto& bs : busSpots)
+    {
+        const float y = world_.SampleTerrainHeight(bs.x, bs.z);
+        const float yr = DegToRad(bs.yawDeg);
+        busShelters_.push_back({{bs.x, y, bs.z}, yr, 1.0f});
+        const Mat4 bm = Mat4::TransformModel({bs.x, y, bs.z}, yr);
+        decals_.push_back({bm * Mat4::Translate({2.25f, 1.30f, 0.06f}) * Mat4::RotateY(Core::kHalfPi) * Mat4::Scale({1.28f, 2.15f, 1.0f}),
+                           bs.tex, 0.28f, 0.02f, {0.10f, 0.10f, 0.10f}, true});
+        decals_.push_back({bm * Mat4::Translate({1.99f, 1.30f, 0.06f}) * Mat4::RotateY(-Core::kHalfPi) * Mat4::Scale({1.28f, 2.15f, 1.0f}),
+                           bs.tex, 0.28f, 0.02f, {0.10f, 0.10f, 0.10f}, true});
+        AddBarrierObb(bs.x, bs.z, -yr, 2.25f, 0.85f);
+    }
 }
 
 void NativeEngine::AddBarrierObb(float cx, float cz, float yawRad, float hx, float hz)
@@ -1322,66 +1492,170 @@ bool NativeEngine::ResolveCircleBarriers(Vec3& pos, Vec3& vel, float radius, flo
     bool hitAny = false;
     outImpactMs = 0.0f;
 
-    // 1. World perimeter invisible retaining fence at ±470m (prevents driving off Algiers map!)
+    // 4-iteration depenetration loop guarantees ZERO corner-wedging or wall-tunneling!
+    constexpr int kIters = 4;
     constexpr float kBound = 470.0f;
-    if (pos.x < -kBound) { pos.x = -kBound; if (vel.x < 0) { outImpactMs = std::max(outImpactMs, -vel.x); vel.x *= -0.25f; hitAny = true; } }
-    if (pos.x >  kBound) { pos.x =  kBound; if (vel.x > 0) { outImpactMs = std::max(outImpactMs,  vel.x); vel.x *= -0.25f; hitAny = true; } }
-    if (pos.z >  kBound) { pos.z =  kBound; if (vel.z > 0) { outImpactMs = std::max(outImpactMs,  vel.z); vel.z *= -0.25f; hitAny = true; } }
-    if (pos.z < -348.0f) { pos.z = -348.0f; if (vel.z < 0) { outImpactMs = std::max(outImpactMs, -vel.z); vel.z *= -0.25f; hitAny = true; } }
-
-    // 2. Circle vs Oriented Bounding Box (OBB) resolution with smooth barrier sliding!
-    for (const auto& ob : colliders_)
+    for (int iter = 0; iter < kIters; ++iter)
     {
-        const float dx = pos.x - ob.cx;
-        const float dz = pos.z - ob.cz;
-        const float maxR = ob.hx + ob.hz + radius;
-        if (std::abs(dx) > maxR || std::abs(dz) > maxR) continue;
+        bool hitIter = false;
+        if (pos.x < -kBound) { pos.x = -kBound; if (vel.x < 0) { outImpactMs = std::max(outImpactMs, -vel.x); vel.x *= -0.18f; hitIter = true; } }
+        if (pos.x >  kBound) { pos.x =  kBound; if (vel.x > 0) { outImpactMs = std::max(outImpactMs,  vel.x); vel.x *= -0.18f; hitIter = true; } }
+        if (pos.z >  kBound) { pos.z =  kBound; if (vel.z > 0) { outImpactMs = std::max(outImpactMs,  vel.z); vel.z *= -0.18f; hitIter = true; } }
+        if (pos.z < -346.0f) { pos.z = -346.0f; if (vel.z < 0) { outImpactMs = std::max(outImpactMs, -vel.z); vel.z *= -0.18f; hitIter = true; } }
 
-        // World -> OBB local
-        const float lx =  dx * ob.cosY + dz * ob.sinY;
-        const float lz = -dx * ob.sinY + dz * ob.cosY;
-        const float clx = Clamp(lx, -ob.hx, ob.hx);
-        const float clz = Clamp(lz, -ob.hz, ob.hz);
-        float diffX = lx - clx;
-        float diffZ = lz - clz;
-        const float d2 = diffX * diffX + diffZ * diffZ;
-        if (d2 >= radius * radius) continue;
-
-        float nxL = 0.0f, nzL = 1.0f, pen = 0.0f;
-        if (d2 > 1e-6f)
+        for (const auto& ob : colliders_)
         {
-            const float d = std::sqrt(d2);
-            nxL = diffX / d;
-            nzL = diffZ / d;
-            pen = radius - d;
-        }
-        else
-        {
-            const float px = ob.hx - std::abs(lx);
-            const float pz = ob.hz - std::abs(lz);
-            if (px < pz) { nxL = (lx >= 0) ? 1.0f : -1.0f; nzL = 0.0f; pen = px + radius; }
-            else         { nxL = 0.0f; nzL = (lz >= 0) ? 1.0f : -1.0f; pen = pz + radius; }
-        }
+            const float dx = pos.x - ob.cx;
+            const float dz = pos.z - ob.cz;
+            const float maxR = ob.hx + ob.hz + radius + 0.05f;
+            if (std::abs(dx) > maxR || std::abs(dz) > maxR) continue;
 
-        // OBB local normal -> World
-        const float nwx = nxL * ob.cosY - nzL * ob.sinY;
-        const float nwz = nxL * ob.sinY + nzL * ob.cosY;
-        pos.x += nwx * pen;
-        pos.z += nwz * pen;
+            const float lx =  dx * ob.cosY + dz * ob.sinY;
+            const float lz = -dx * ob.sinY + dz * ob.cosY;
+            const float clx = Clamp(lx, -ob.hx, ob.hx);
+            const float clz = Clamp(lz, -ob.hz, ob.hz);
+            const float diffX = lx - clx;
+            const float diffZ = lz - clz;
+            const float d2 = diffX * diffX + diffZ * diffZ;
+            if (d2 >= radius * radius) continue;
 
-        const float vn = vel.x * nwx + vel.z * nwz;
-        if (vn < 0.0f)
-        {
-            outImpactMs = std::max(outImpactMs, -vn);
-            // Smooth glancing slide + slight metallic bounce + friction damping
-            vel.x -= (1.28f * vn) * nwx;
-            vel.z -= (1.28f * vn) * nwz;
-            vel.x *= 0.88f;
-            vel.z *= 0.88f;
+            float nxL = 0.0f, nzL = 1.0f, pen = 0.0f;
+            if (d2 > 1e-6f)
+            {
+                const float d = std::sqrt(d2);
+                nxL = diffX / d;
+                nzL = diffZ / d;
+                pen = (radius - d) + 0.002f;
+            }
+            else
+            {
+                const float px = ob.hx - std::abs(lx);
+                const float pz = ob.hz - std::abs(lz);
+                if (px < pz) { nxL = (lx >= 0) ? 1.0f : -1.0f; nzL = 0.0f; pen = px + radius + 0.002f; }
+                else         { nxL = 0.0f; nzL = (lz >= 0) ? 1.0f : -1.0f; pen = pz + radius + 0.002f; }
+            }
+
+            const float nwx = nxL * ob.cosY - nzL * ob.sinY;
+            const float nwz = nxL * ob.sinY + nzL * ob.cosY;
+            pos.x += nwx * pen;
+            pos.z += nwz * pen;
+
+            const float vn = vel.x * nwx + vel.z * nwz;
+            if (vn < 0.0f)
+            {
+                outImpactMs = std::max(outImpactMs, -vn);
+                // Smooth low-bounce solid barrier slide (zero jitter!)
+                vel.x -= (1.12f * vn) * nwx;
+                vel.z -= (1.12f * vn) * nwz;
+                vel.x *= 0.90f;
+                vel.z *= 0.90f;
+            }
+            hitIter = true;
         }
-        hitAny = true;
+        if (hitIter) hitAny = true;
+        else break;
     }
     return hitAny;
+}
+
+void NativeEngine::ResolveVehicleToVehicleAndHero()
+{
+    auto pushPair = [](Vec3& pA, Vec3& vA, float rA, bool movableA,
+                       Vec3& pB, Vec3& vB, float rB, bool movableB) -> float
+    {
+        const float dx = pB.x - pA.x;
+        const float dz = pB.z - pA.z;
+        const float minD = rA + rB;
+        const float d2 = dx * dx + dz * dz;
+        if (d2 >= minD * minD || d2 < 1e-6f) return 0.0f;
+        const float d = std::sqrt(d2);
+        const float nx = dx / d, nz = dz / d;
+        const float pen = (minD - d) + 0.003f;
+        if (movableA && movableB)
+        {
+            pA.x -= nx * pen * 0.5f; pA.z -= nz * pen * 0.5f;
+            pB.x += nx * pen * 0.5f; pB.z += nz * pen * 0.5f;
+        }
+        else if (movableA)
+        {
+            pA.x -= nx * pen; pA.z -= nz * pen;
+        }
+        else if (movableB)
+        {
+            pB.x += nx * pen; pB.z += nz * pen;
+        }
+        const float rvx = vB.x - vA.x, rvz = vB.z - vA.z;
+        const float relN = rvx * nx + rvz * nz;
+        if (relN < 0.0f)
+        {
+            const float imp = -relN;
+            if (movableA && movableB)
+            {
+                vA.x += nx * relN * 0.58f; vA.z += nz * relN * 0.58f;
+                vB.x -= nx * relN * 0.58f; vB.z -= nz * relN * 0.58f;
+            }
+            else if (movableA)
+            {
+                vA.x += nx * relN * 1.10f; vA.z += nz * relN * 1.10f;
+            }
+            else if (movableB)
+            {
+                vB.x -= nx * relN * 1.10f; vB.z -= nz * relN * 1.10f;
+            }
+            return imp;
+        }
+        return 0.0f;
+    };
+
+    auto& tms = tmax_.MutableState();
+    // TMAX vs all 7 parked/driven cars
+    for (size_t i = 0; i < cars_.size(); ++i)
+    {
+        auto& cms = cars_[i].MutableState();
+        const float imp = pushPair(tms.position, tms.velocity, 0.90f, activeVehicleIdx_ == 0,
+                                   cms.position, cms.velocity, 1.58f, activeVehicleIdx_ == static_cast<int>(i + 1));
+        if (imp > 4.2f)
+        {
+            SpawnImpactSparks((tms.position + cms.position) * 0.5f, 8);
+            PushAudio(AE_CRASH);
+            camShake_ = std::min(0.45f, imp * 0.03f);
+        }
+    }
+    // Car vs Car solid bumper bumps
+    for (size_t i = 0; i < cars_.size(); ++i)
+    {
+        for (size_t j = i + 1; j < cars_.size(); ++j)
+        {
+            auto& a = cars_[i].MutableState();
+            auto& b = cars_[j].MutableState();
+            const float imp = pushPair(a.position, a.velocity, 1.60f, activeVehicleIdx_ == static_cast<int>(i + 1),
+                                       b.position, b.velocity, 1.60f, activeVehicleIdx_ == static_cast<int>(j + 1));
+            if (imp > 4.0f)
+            {
+                SpawnImpactSparks((a.position + b.position) * 0.5f, 10);
+                PushAudio(AE_CRASH);
+                camShake_ = std::min(0.48f, imp * 0.03f);
+            }
+        }
+    }
+    // On-foot Hero vs TMAX & all 7 cars (never clip through vehicles!)
+    if (activeVehicleIdx_ == -1)
+    {
+        auto& hms = hero_.MutableState();
+        Vec3 dummyV{0, 0, 0};
+        pushPair(hms.position, hms.velocity, 0.44f, true, tms.position, dummyV, 0.82f, false);
+        for (auto& c : cars_)
+        {
+            auto& cs = c.MutableState();
+            pushPair(hms.position, hms.velocity, 0.44f, true, cs.position, dummyV, 1.52f, false);
+        }
+        // Also gently push against AI traffic cars
+        for (const auto& ag : traffic_.GetAgents())
+        {
+            Vec3 ap = ag.position;
+            pushPair(hms.position, hms.velocity, 0.44f, true, ap, dummyV, 1.55f, false);
+        }
+    }
 }
 
 void NativeEngine::SpawnImpactSparks(const Vec3& pos, int count)
@@ -1696,6 +1970,17 @@ void NativeEngine::StepSimulation(float dt)
     if (in.pulseGreet)
     {
         PushAudio(AE_VOICE_GREET);
+        // Nearby Algerian pedestrian bots turn and wave warmly ("السلام عليكم خويا!")
+        const Vec3 hp = hero_.GetState().position;
+        for (auto& npc : npcs_)
+        {
+            const float d = LengthXZ(npc.pos - hp);
+            if (d < 14.0f && npc.behavior != NpcBehavior::PoliceDirecting)
+            {
+                npc.waveTimer = 2.6f;
+                npc.targetYawRad = std::atan2(hp.x - npc.pos.x, -(hp.z - npc.pos.z));
+            }
+        }
     }
 
     // Step Hero Core (handles locomotion, smoking, 3D curl-noise smoke, Krondari 3-click, 9mm ballistics!)
@@ -1717,12 +2002,68 @@ void NativeEngine::StepSimulation(float dt)
     Core::CombatEvents cbEv{};
     hero_.Step(hi, world_, dt, smEv, cbEv);
 
-    // Solid collision against Algiers Jersey barriers, guardrails, police barrages, bollards & map perimeter!
+    // Solid collision against EVERY Algiers building, mosque, Jersey barrier, guardrail, police barrage, bollard & perimeter!
     if (activeVehicleIdx_ == -1)
     {
         float heroImp = 0.0f;
         auto& hms = hero_.MutableState();
         ResolveCircleBarriers(hms.position, hms.velocity, 0.48f, heroImp);
+        // Re-clamp hero height smoothly to terrain after push-out so feet NEVER float or sink!
+        const float gH = world_.SampleTerrainHeight(hms.position.x, hms.position.z);
+        if (hms.position.y < gH) hms.position.y = gH;
+
+        // Smooth biomechanical locomotion signals for natural Idle / Walk / Athletic Sprint animation!
+        const float rawSpd = LengthXZ(hms.velocity);
+        heroSpeedSmooth_ = ExpDecay(heroSpeedSmooth_, rawSpd, 11.0f, dt);
+        const float wantSprint = Smoothstep(3.1f, 5.4f, heroSpeedSmooth_);
+        heroSprintBlend_ = ExpDecay(heroSprintBlend_, wantSprint, 8.5f, dt);
+
+        if (heroSpeedSmooth_ > 0.12f)
+        {
+            // Cadence scales accurately with stride length (no ice-skating foot slide!)
+            const float strideLen = Lerp(0.88f, 1.52f, heroSprintBlend_);
+            const float stepFreq = heroSpeedSmooth_ / std::max(strideLen, 0.5f);
+            heroGaitPhase_ = std::fmod(heroGaitPhase_ + stepFreq * Core::kPi * dt, Core::kTwoPi);
+        }
+        else
+        {
+            // Settle smoothly toward neutral double-support standing pose when stopping
+            heroGaitPhase_ = ExpDecay(heroGaitPhase_, 0.0f, 7.0f, dt);
+        }
+        const float yawRate = WrapAngleDiff(hms.yawRad, prevHeroYaw_) / std::max(dt, 0.004f);
+        prevHeroYaw_ = hms.yawRad;
+        const float wantLean = Clamp(yawRate * 0.045f * Clamp(heroSpeedSmooth_ / 4.5f, 0.0f, 1.0f), -0.22f, 0.22f);
+        heroSteerLean_ = ExpDecay(heroSteerLean_, wantLean, 9.0f, dt);
+
+        // Subtle sunlit Algiers dust puffs behind sneakers during fast sprinting!
+        if (heroSprintBlend_ > 0.42f && hms.grounded && fxParticles_.size() < 220)
+        {
+            stepDustAccum_ += dt * heroSprintBlend_ * 6.5f;
+            if (stepDustAccum_ >= 1.0f)
+            {
+                stepDustAccum_ -= 1.0f;
+                FxParticle dp;
+                dp.pos = {hms.position.x + RandRange(fxRng_, -0.18f, 0.18f),
+                          hms.position.y + 0.06f,
+                          hms.position.z + RandRange(fxRng_, -0.18f, 0.18f)};
+                dp.vel = {-hms.velocity.x * 0.12f + RandRange(fxRng_, -0.25f, 0.25f),
+                          RandRange(fxRng_, 0.22f, 0.55f),
+                          -hms.velocity.z * 0.12f + RandRange(fxRng_, -0.25f, 0.25f)};
+                dp.color = {0.72f, 0.67f, 0.58f};
+                dp.alpha = 0.26f;
+                dp.size = 0.12f;
+                dp.grow = 0.42f;
+                dp.life = 0.48f;
+                dp.softness = 1.6f;
+                fxParticles_.push_back(dp);
+            }
+        }
+    }
+    else
+    {
+        heroSpeedSmooth_ = 0.0f;
+        heroSprintBlend_ = 0.0f;
+        heroSteerLean_ = 0.0f;
     }
 
     if (smEv.lighterSparkTriggered)
@@ -1947,6 +2288,23 @@ void NativeEngine::StepSimulation(float dt)
         consider(0, tmax_.GetState().position);
         for (size_t i = 0; i < cars_.size(); ++i) consider(static_cast<int>(i + 1), cars_[i].GetState().position);
     }
+
+    // Solid vehicle-vs-vehicle & player-vs-vehicle bumper collisions (ZERO ghosting!)
+    ResolveVehicleToVehicleAndHero();
+    // Re-sync hero coordinates if driven vehicle was pushed out by a collision
+    if (activeVehicleIdx_ == 0)
+    {
+        const auto& ts = tmax_.GetState();
+        hero_.MutableState().position = ts.position + Vec3{0, 0.82f, 0};
+    }
+    else if (activeVehicleIdx_ >= 1)
+    {
+        const auto& cs = cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState();
+        hero_.MutableState().position = cs.position + Vec3{0, 0.90f, 0};
+    }
+
+    // Step 32 living Algerian AI pedestrian bots (phone calls, chatting, mosque, cafe, DGSN barrage — ZERO wall phasing!)
+    StepAlgerianNpcs(dt);
 
     // Step 24 live AI Algiers traffic vehicles
     std::vector<int> honks;
@@ -2173,9 +2531,19 @@ void NativeEngine::UpdateCamera(float dt)
     const Vec3 back{-std::sin(camYawRad_) * cp, sp, std::cos(camYawRad_) * cp};
     Vec3 wantPos = focus + back * dist;
 
-    // Keep camera strictly above terrain + generous floor margin
+    // Keep camera strictly clear of solid building walls (spring-arm pull-in) & above terrain floor!
+    {
+        Vec3 probe = wantPos;
+        Vec3 zeroV{0, 0, 0};
+        float dummyImp = 0.0f;
+        if (ResolveCircleBarriers(probe, zeroV, 0.55f, dummyImp))
+        {
+            wantPos.x = Lerp(wantPos.x, probe.x, 0.85f);
+            wantPos.z = Lerp(wantPos.z, probe.z, 0.85f);
+        }
+    }
     const float gH = world_.SampleTerrainHeight(wantPos.x, wantPos.z);
-    if (wantPos.y < gH + 0.9f) wantPos.y = gH + 0.9f;
+    if (wantPos.y < gH + 0.95f) wantPos.y = gH + 0.95f;
 
     if (camShake_ > 0.002f)
     {
@@ -2184,14 +2552,14 @@ void NativeEngine::UpdateCamera(float dt)
     }
 
     camPos_ = {
-        ExpDecay(camPos_.x, wantPos.x, 12.0f, dt),
-        ExpDecay(camPos_.y, wantPos.y, 12.0f, dt),
-        ExpDecay(camPos_.z, wantPos.z, 12.0f, dt)
+        ExpDecay(camPos_.x, wantPos.x, 11.0f, dt),
+        ExpDecay(camPos_.y, wantPos.y, 11.0f, dt),
+        ExpDecay(camPos_.z, wantPos.z, 11.0f, dt)
     };
     camTarget_ = {
-        ExpDecay(camTarget_.x, focus.x, 16.0f, dt),
-        ExpDecay(camTarget_.y, focus.y, 16.0f, dt),
-        ExpDecay(camTarget_.z, focus.z, 16.0f, dt)
+        ExpDecay(camTarget_.x, focus.x, 15.0f, dt),
+        ExpDecay(camTarget_.y, focus.y, 15.0f, dt),
+        ExpDecay(camTarget_.z, focus.z, 15.0f, dt)
     };
     camFovDeg_ = ExpDecay(camFovDeg_, desiredFov, 7.0f, dt);
 }
@@ -2199,12 +2567,26 @@ void NativeEngine::UpdateCamera(float dt)
 void NativeEngine::RenderFrame(float dtSec)
 {
     if (!glReady_) return;
-    const float dt = Clamp(dtSec, 0.001f, 0.05f);
+    const float frameDt = Clamp(dtSec, 0.001f, 0.05f);
     smoothedFps_ = Lerp(smoothedFps_, 1.0f / std::max(dtSec, 0.002f), 0.08f);
 
     if (!paused_)
     {
-        StepSimulation(dt);
+        // Fixed-timestep physics accumulator (60 Hz) eliminates driving jitter & speed-dependent bounce!
+        constexpr float kFixedDt = 1.0f / 60.0f;
+        simAccumS_ = std::min(simAccumS_ + frameDt, kFixedDt * 3.0f);
+        int sub = 0;
+        while (simAccumS_ >= kFixedDt && sub < 3)
+        {
+            StepSimulation(kFixedDt);
+            simAccumS_ -= kFixedDt;
+            ++sub;
+        }
+        if (sub == 0)
+        {
+            // Keep camera ultra-silky on high-refresh 90/120 Hz Android screens between physics ticks
+            UpdateCamera(frameDt);
+        }
     }
 
     // ANTI-WHITEOUT VIVID HIGH-CONTRAST MEDITERRANEAN LIGHTING (Rich saturation, deep shadows, zero white glare!)
@@ -2314,10 +2696,23 @@ void NativeEngine::RenderFrame(float dtSec)
         }
     }
 
-    // Shadow orthographic box snapped smoothly around active player position
+    // Texel-snapped orthographic shadow camera around player (ZERO swimming / shimmering shadow edges!)
     const Vec3 pPos = hs.position;
-    const float shHalf = (quality_ == GraphicsQuality::Ultra4K) ? 105.0f : 80.0f;
-    const Mat4 lightView = Mat4::LookAt(pPos + sunDir_ * 145.0f, pPos, {0, 1, 0});
+    const float shHalf = (quality_ == GraphicsQuality::Ultra4K) ? 102.0f : 78.0f;
+    const Mat4 rawLightView = Mat4::LookAt(sunDir_ * 150.0f, {0, 0, 0}, {0, 1, 0});
+    const float texelWorld = (2.0f * shHalf) / static_cast<float>(std::max(shadowSize_, 256));
+    const float lsX = rawLightView.m[0] * pPos.x + rawLightView.m[4] * pPos.y + rawLightView.m[8]  * pPos.z;
+    const float lsY = rawLightView.m[1] * pPos.x + rawLightView.m[5] * pPos.y + rawLightView.m[9]  * pPos.z;
+    const float lsZ = rawLightView.m[2] * pPos.x + rawLightView.m[6] * pPos.y + rawLightView.m[10] * pPos.z;
+    const float snapX = std::floor(lsX / texelWorld + 0.5f) * texelWorld;
+    const float snapY = std::floor(lsY / texelWorld + 0.5f) * texelWorld;
+    // Transform snapped light-space center back to world space using orthonormal rotation transpose
+    const Vec3 snappedCenter{
+        rawLightView.m[0] * snapX + rawLightView.m[1] * snapY + rawLightView.m[2] * lsZ,
+        rawLightView.m[4] * snapX + rawLightView.m[5] * snapY + rawLightView.m[6] * lsZ,
+        rawLightView.m[8] * snapX + rawLightView.m[9] * snapY + rawLightView.m[10] * lsZ
+    };
+    const Mat4 lightView = Mat4::LookAt(snappedCenter + sunDir_ * 155.0f, snappedCenter, {0, 1, 0});
     const Mat4 lightProj = Mat4::Ortho(-shHalf, shHalf, -shHalf, shHalf, 12.0f, 360.0f);
     const Mat4 lightVP = lightProj * lightView;
 
@@ -2334,7 +2729,8 @@ void NativeEngine::RenderFrame(float dtSec)
 
     const float aspect = static_cast<float>(viewW_) / std::max(viewH_, 1);
     const Mat4 view = Mat4::LookAt(camPos_, camTarget_, {0, 1, 0});
-    const Mat4 proj = Mat4::Perspective(camFovDeg_, aspect, 0.18f, 2800.0f);
+    // Near=0.42 / Far=2100 gives >2.3x higher Z-buffer precision across the entire Algiers skyline (ZERO Z-fighting!)
+    const Mat4 proj = Mat4::Perspective(camFovDeg_, aspect, 0.42f, 2100.0f);
     const Mat4 viewProj = proj * view;
 
     const Vec3 camFwd = (camTarget_ - camPos_).Normalized();
@@ -2381,9 +2777,12 @@ void NativeEngine::RenderFrame(float dtSec)
                             : (quality_ == GraphicsQuality::High)   ? 620.0f : 850.0f;
     const float nightEmissive = 1.0f + nightFactor_ * 2.4f;
 
-    // Distant 360° Bouzareah / Sahel mountain ring + draped HD asphalt roads, curbs, dodanes & stairs
+    // Distant 360° Bouzareah / Sahel mountain ring + draped HD asphalt roads with polygon offset (ZERO Z-fighting!)
     RenderPbrMesh(meshDistantHills_, Mat4::Identity());
+    glEnable(GL_POLYGON_OFFSET_FILL);
+    glPolygonOffset(-1.5f, -2.0f);
     RenderPbrMesh(meshRoads_, Mat4::Identity());
+    glDisable(GL_POLYGON_OFFSET_FILL);
 
     // Iconic Landmarks (always drawn across the skyline!)
     RenderPbrMesh(meshMaqam_, Mat4::Translate({0, world_.SampleTerrainHeight(0, 0), 0}),
@@ -2427,18 +2826,39 @@ void NativeEngine::RenderFrame(float dtSec)
         }
     }
 
-    // Textured Algerian Graffiti Murals, Zellige Panels & Cafe El Bahdja Storefronts!
+    // Authentic Algiers 3D Roadside Billboards, N11 Blue Highway Sign Gantries & ETUSA Bus-Stop Shelters!
+    for (const auto& bb : billboards_)
+    {
+        if (LengthXZ(bb.pos - pPos) > maxDrawDist * 0.85f) continue;
+        RenderPbrMesh(meshBillboard_, Mat4::TransformModel(bb.pos, bb.yaw), nullptr, false, nullptr, nightEmissive);
+    }
+    for (const auto& gn : gantries_)
+    {
+        if (LengthXZ(gn.pos - pPos) > maxDrawDist * 0.90f) continue;
+        RenderPbrMesh(meshGantry_, Mat4::TransformModel(gn.pos, gn.yaw));
+    }
+    for (const auto& bs : busShelters_)
+    {
+        if (LengthXZ(bs.pos - pPos) > maxDrawDist * 0.72f) continue;
+        RenderPbrMesh(meshBusShelter_, Mat4::TransformModel(bs.pos, bs.yaw), nullptr, false, nullptr, nightEmissive);
+    }
+
+    // Textured Algerian Billboards, Road Signs, Graffiti Murals, Zellige Panels & Cafe El Bahdja Storefronts!
+    glEnable(GL_POLYGON_OFFSET_FILL);
+    glPolygonOffset(-1.0f, -1.5f);
     for (const auto& dq : decals_)
     {
         const Vec3 dp{dq.model.m[12], dq.model.m[13], dq.model.m[14]};
-        if (LengthXZ(dp - pPos) > maxDrawDist * 0.75f) continue;
-        // Backing wall panel for standalone esplanade showcase murals
+        if (LengthXZ(dp - pPos) > maxDrawDist * 0.86f) continue;
         batchTexQuad_.texSlot = dq.texSlot;
         batchTexQuad_.roughness = dq.roughness;
         batchTexQuad_.metallic = dq.metallic;
-        batchTexQuad_.emissive = dq.emissive * nightEmissive;
+        batchTexQuad_.matKind = dq.isSign ? 7.0f : 0.0f;
+        batchTexQuad_.emissive = dq.emissive * (dq.isSign ? (1.0f + nightFactor_ * 1.4f) : nightEmissive);
         RenderBatch(batchTexQuad_, dq.model);
     }
+    batchTexQuad_.matKind = 0.0f;
+    glDisable(GL_POLYGON_OFFSET_FILL);
     // Sleek dark wrought-iron & granite-plinth architectural art frames (double-sided textured — ZERO bare white slabs!)
     const Vec3 cFrameIron  = SrgbColorToLin(ColorRGBA::FromSRGB8(32, 38, 46));
     const Vec3 cBaseStone  = SrgbColorToLin(ColorRGBA::FromSRGB8(96, 94, 88));
@@ -2546,14 +2966,16 @@ void NativeEngine::RenderFrame(float dtSec)
         // Crisp textured yellow Algerian TMAX rear plate (01656 / 926 16)
         batchTexQuad_.texSlot = TEX_PLATE_TMAX;
         batchTexQuad_.roughness = 0.28f;
-        batchTexQuad_.emissive = {0.15f, 0.12f, 0.02f};
-        RenderBatch(batchTexQuad_, tm * Mat4::Translate({0.0f, 0.58f, 1.07f}) * Mat4::RotateX(DegToRad(-18.0f)) *
-                                   Mat4::Scale({0.29f, 0.21f, 1.0f}));
+        batchTexQuad_.matKind = 7.0f;
+        batchTexQuad_.emissive = {0.10f, 0.08f, 0.02f};
+        RenderBatch(batchTexQuad_, tm * Mat4::Translate({0.0f, 0.58f, 1.125f}) * Mat4::RotateX(DegToRad(-26.0f)) *
+                                   Mat4::Scale({0.28f, 0.205f, 1.0f}));
+        batchTexQuad_.matKind = 0.0f;
 
-        // Render articulated Lacoste Hero seated on the TMAX leaning right with the bike!
+        // Render smooth anatomical Lacoste Hero seated on the 2026 TMAX leaning right with the bike!
         if (activeVehicleIdx_ == 0)
         {
-            RenderArticulatedHero(true, tm * Mat4::Translate({0.0f, 0.72f, 0.18f}), false, nullptr);
+            RenderArticulatedHero(true, tm * Mat4::Translate({0.0f, 0.78f, 0.14f}), false, nullptr);
         }
     }
 
@@ -2594,7 +3016,10 @@ void NativeEngine::RenderFrame(float dtSec)
         RenderPbrMesh(meshCars_[meshIdx], am, &tint, false, nullptr, ag.braking ? 2.5f : nightEmissive);
     }
 
-    // Articulated Lacoste Hero on foot (with lit cigarette, Krondari knife, or 9mm pistol!)
+    // 32 Living Algerian AI Pedestrian Bots (talking on smartphones, chatting, cafe, mosque, DGSN officers!)
+    RenderAlgerianNpcs(false, nullptr);
+
+    // Smooth Anatomical Lacoste Hero on foot (ZERO Minecraft blocks — lit cigarette, Krondari knife, or 9mm pistol!)
     if (activeVehicleIdx_ == -1)
     {
         RenderArticulatedHero(false, Mat4::Identity(), false, nullptr);
@@ -2681,6 +3106,16 @@ void NativeEngine::RenderShadowPass(const Mat4& lightVP)
         if (LengthXZ(br.pos - pPos) < 105.0f)
             RenderPbrMesh(meshBarrage_, Mat4::TransformModel(br.pos, -br.yaw), nullptr, true, &lightVP);
     }
+    for (const auto& bb : billboards_)
+    {
+        if (LengthXZ(bb.pos - pPos) < 105.0f)
+            RenderPbrMesh(meshBillboard_, Mat4::TransformModel(bb.pos, bb.yaw), nullptr, true, &lightVP);
+    }
+    for (const auto& bs : busShelters_)
+    {
+        if (LengthXZ(bs.pos - pPos) < 85.0f)
+            RenderPbrMesh(meshBusShelter_, Mat4::TransformModel(bs.pos, bs.yaw), nullptr, true, &lightVP);
+    }
 
     // TMAX & nearby cars cast crisp dark contact shadows!
     {
@@ -2689,6 +3124,10 @@ void NativeEngine::RenderShadowPass(const Mat4& lightVP)
         {
             const Mat4 tm = Mat4::TransformWorld(ts.position, ts.yawRad, ts.pitchRad + ts.wheelieAngleRad, ts.leanRad);
             RenderPbrMesh(meshTmax_, tm, nullptr, true, &lightVP);
+            if (activeVehicleIdx_ == 0)
+            {
+                RenderArticulatedHero(true, tm * Mat4::Translate({0.0f, 0.78f, 0.14f}), true, &lightVP);
+            }
         }
     }
     for (size_t i = 0; i < cars_.size(); ++i)
@@ -2704,6 +3143,7 @@ void NativeEngine::RenderShadowPass(const Mat4& lightVP)
     {
         RenderArticulatedHero(false, Mat4::Identity(), true, &lightVP);
     }
+    RenderAlgerianNpcs(true, &lightVP);
 }
 
 void NativeEngine::RenderSkyDome(const Vec3& fwd, const Vec3& right, const Vec3& up, float fovDeg, float aspect)
@@ -2855,182 +3295,884 @@ void NativeEngine::RenderPbrMesh(const GpuMesh& mesh, const Mat4& model, const V
     }
 }
 
+void NativeEngine::RenderHumanMeshTinted(const GpuMesh& mesh, const Mat4& model, const HumanPalette& pal,
+                                         bool pantsPrimary, bool shadowOnly, const Mat4* lightVP)
+{
+    if (shadowOnly && lightVP)
+    {
+        const Mat4 lmvp = (*lightVP) * model;
+        glUniformMatrix4fv(glGetUniformLocation(progShadow_, "uLightMVP"), 1, GL_FALSE, lmvp.m);
+        for (const auto& b : mesh.batches)
+        {
+            glBindVertexArray(b.vao);
+            glDrawElements(GL_TRIANGLES, b.indexCount, GL_UNSIGNED_INT, nullptr);
+        }
+        glBindVertexArray(0);
+        return;
+    }
+    for (const auto& b : mesh.batches)
+    {
+        const Vec3* tint = nullptr;
+        switch (b.humanTintChannel)
+        {
+            case 1: tint = pantsPrimary ? &pal.pants : &pal.primary; break;
+            case 2: tint = &pal.secondary; break;
+            case 3: tint = &pal.accent;    break;
+            case 4: tint = &pal.skin;      break;
+            default: break;
+        }
+        RenderBatch(b, model, tint);
+    }
+}
+
+void NativeEngine::RenderAnatomicalHuman(const Mat4& rootMat, const HumanPalette& pal, const HumanPose& pose,
+                                         bool shadowOnly, const Mat4* lightVP)
+{
+    // Pelvis sits at height pose.pelvisY (~0.90m standing) above ground y=0; forward = -Z!
+    const Mat4 pelvisM = rootMat * Mat4::Translate({0.0f, pose.pelvisY, 0.0f}) * Mat4::RotateY(pose.pelvisYaw);
+    RenderHumanMeshTinted(meshHumanPelvis_, pelvisM, pal, true, shadowOnly, lightVP);
+
+    // Sculpted Left & Right Legs (smooth anatomical thighs + knees + calves + curved AirMax/TN sneakers!)
+    for (int side = -1; side <= 1; side += 2)
+    {
+        const float hipPitch   = (side < 0) ? pose.hipLPitch   : pose.hipRPitch;
+        const float kneePitch  = (side < 0) ? pose.kneeLPitch  : pose.kneeRPitch;
+        const float anklePitch = (side < 0) ? pose.ankleLPitch : pose.ankleRPitch;
+        const float rollOut    = side * pose.hipSpread;
+
+        const Mat4 hipM = pelvisM
+            * Mat4::Translate({side * 0.102f, -0.02f, 0.0f})
+            * Mat4::RotateZ(rollOut)
+            * Mat4::RotateX(hipPitch);
+        RenderHumanMeshTinted(meshHumanThigh_, hipM, pal, true, shadowOnly, lightVP);
+
+        const Mat4 kneeM = hipM
+            * Mat4::Translate({0.0f, -0.40f, 0.0f})
+            * Mat4::RotateX(kneePitch);
+        RenderHumanMeshTinted(meshHumanCalf_, kneeM, pal, true, shadowOnly, lightVP);
+
+        const Mat4 ankleM = kneeM
+            * Mat4::Translate({0.0f, -0.39f, 0.0f})
+            * Mat4::RotateX(anklePitch);
+        RenderHumanMeshTinted(meshHumanSneaker_, ankleM, pal, false, shadowOnly, lightVP);
+    }
+
+    // Contoured Athletic Torso with natural breathing expansion, forward sprint lean & spine counter-twist!
+    const Mat4 torsoM = pelvisM
+        * Mat4::Translate({0.0f, 0.03f, 0.0f})
+        * Mat4::RotateY(pose.torsoTwistY)
+        * Mat4::RotateX(-pose.torsoLeanX)
+        * Mat4::RotateZ(-pose.torsoRollZ);
+    const Mat4 torsoBreathM = torsoM * Mat4::Scale({pose.breathScale, 1.0f, pose.breathScale});
+    RenderHumanMeshTinted(meshHumanTorso_, torsoBreathM, pal, false, shadowOnly, lightVP);
+
+    // Real crisp embroidered LACOSTE green crocodile logo patch on left chest (-Z) & bold back badge (+Z)!
+    if (pal.showLacosteBadge && !shadowOnly)
+    {
+        batchTexQuad_.texSlot = TEX_LACOSTE_LOGO;
+        batchTexQuad_.roughness = 0.58f;
+        batchTexQuad_.metallic = 0.0f;
+        batchTexQuad_.matKind = 7.0f;
+        batchTexQuad_.emissive = {0.02f, 0.03f, 0.02f};
+        // Left chest crocodile badge (visible from front!)
+        RenderBatch(batchTexQuad_, torsoBreathM
+            * Mat4::Translate({0.095f, 0.365f, -0.141f})
+            * Mat4::RotateY(Core::kPi)
+            * Mat4::Scale({0.072f, 0.072f, 1.0f}));
+        // Iconic large embroidered LACOSTE back emblem (crystal-clear in 3rd-person gameplay view!)
+        RenderBatch(batchTexQuad_, torsoBreathM
+            * Mat4::Translate({0.0f, 0.345f, 0.134f})
+            * Mat4::Scale({0.175f, 0.175f, 1.0f}));
+        batchTexQuad_.matKind = 0.0f;
+        batchTexQuad_.emissive = {0, 0, 0};
+    }
+
+    // Anatomical Sculpted Head (neck, oval cranium, jaw, nose, ears, eyes, eyebrows, beard & headgear!)
+    const int hg = Clamp(pal.headGear, 0, 3);
+    const Mat4 headM = torsoM
+        * Mat4::Translate({0.0f, 0.50f, 0.0f})
+        * Mat4::RotateY(pose.headYaw)
+        * Mat4::RotateX(pose.headPitch);
+    RenderHumanMeshTinted(meshHumanHead_[hg], headM, pal, false, shadowOnly, lightVP);
+
+    // Left Arm (Shoulder -> Upper Arm -> Elbow -> Forearm -> Sculpted Hand)
+    const Mat4 lShM = torsoM
+        * Mat4::Translate({-0.232f, 0.435f, 0.0f})
+        * Mat4::RotateZ(-pose.shLRoll)
+        * Mat4::RotateX(pose.shLPitch);
+    RenderHumanMeshTinted(meshHumanUpperArm_, lShM, pal, false, shadowOnly, lightVP);
+    const Mat4 lElbM = lShM
+        * Mat4::Translate({0.0f, -0.27f, 0.0f})
+        * Mat4::RotateX(pose.elbLPitch);
+    RenderHumanMeshTinted(meshHumanForearm_, lElbM, pal, false, shadowOnly, lightVP);
+    const Mat4 lHandM = lElbM * Mat4::Translate({0.0f, -0.25f, 0.0f});
+    RenderHumanMeshTinted(meshHumanHand_, lHandM, pal, false, shadowOnly, lightVP);
+
+    // Right Arm (Shoulder -> Upper Arm -> Elbow -> Forearm -> Sculpted Hand + Props!)
+    const Mat4 rShM = torsoM
+        * Mat4::Translate({0.232f, 0.435f, 0.0f})
+        * Mat4::RotateZ(pose.shRRoll)
+        * Mat4::RotateX(pose.shRPitch);
+    RenderHumanMeshTinted(meshHumanUpperArm_, rShM, pal, false, shadowOnly, lightVP);
+    const Mat4 rElbM = rShM
+        * Mat4::Translate({0.0f, -0.27f, 0.0f})
+        * Mat4::RotateX(pose.elbRPitch);
+    RenderHumanMeshTinted(meshHumanForearm_, rElbM, pal, false, shadowOnly, lightVP);
+    const Mat4 rHandM = rElbM * Mat4::Translate({0.0f, -0.25f, 0.0f});
+    RenderHumanMeshTinted(meshHumanHand_, rHandM, pal, false, shadowOnly, lightVP);
+
+    // Sleek Glowing Smartphone in right hand (NPC talking on phone / checking texts / taking photo of Maqam!)
+    if (pose.showPhoneR && !shadowOnly)
+    {
+        const Mat4 pm = pose.phoneVerticalCam
+            ? (rHandM * Mat4::Translate({-0.02f, -0.05f, -0.03f}) * Mat4::RotateX(DegToRad(-82.0f)))
+            : (rHandM * Mat4::Translate({-0.025f, -0.045f, -0.015f}) * Mat4::RotateY(DegToRad(72.0f)) * Mat4::RotateX(DegToRad(-12.0f)));
+        RenderPbrMesh(meshHumanPhone_, pm, nullptr, false, nullptr, 1.4f + nightFactor_ * 1.8f);
+    }
+
+    // Lit cigarette (Hero or casual smoking NPC outside Cafe El Bahdja)
+    if (pose.showCigaretteR && !shadowOnly)
+    {
+        const Vec3 cCig{0.92f, 0.90f, 0.85f};
+        const Mat4 cm = rHandM * Mat4::Translate({-0.015f, -0.055f, -0.042f}) * Mat4::RotateX(DegToRad(-14.0f));
+        batchUnitBox_.roughness = 0.82f;
+        RenderBatch(batchUnitBox_, cm * Mat4::Scale({0.009f, 0.009f, 0.075f}), &cCig);
+        batchUnitBox_.emissive = {3.6f, 0.95f, 0.08f};
+        const Vec3 cEmb{1.0f, 0.30f, 0.04f};
+        RenderBatch(batchUnitBox_, cm * Mat4::Translate({0, 0, -0.040f}) * Mat4::Scale({0.011f, 0.011f, 0.014f}), &cEmb);
+        batchUnitBox_.emissive = {0, 0, 0};
+    }
+
+    // Hero Weapons (Okapi/Krondari ratchet knife OR 9mm pistol)
+    if (pose.showKrondariR && !shadowOnly)
+    {
+        const auto& hs = hero_.GetState();
+        const Mat4 km = rHandM * Mat4::Translate({0.0f, -0.05f, -0.055f}) *
+                        Mat4::RotateX(DegToRad(-88.0f + (1.0f - hs.arsenal.krondariBladeOpen01) * 145.0f)) *
+                        Mat4::Scale({1.65f, 1.65f, 1.65f});
+        RenderPbrMesh(meshKrondari_, km);
+    }
+    else if (pose.showPistolR && !shadowOnly)
+    {
+        const auto& hs = hero_.GetState();
+        const Mat4 pm = rHandM * Mat4::Translate({0.0f, -0.05f, -0.07f}) *
+                        Mat4::RotateX(DegToRad(-90.0f)) *
+                        Mat4::Scale({1.55f, 1.55f, 1.55f});
+        RenderPbrMesh(meshPistol_, pm);
+        if (hs.arsenal.muzzleFlashTimerS > 0.0f)
+        {
+            const Vec3 cFl{1.0f, 0.85f, 0.35f};
+            batchUnitBox_.emissive = {9.0f, 5.8f, 1.6f};
+            RenderBatch(batchUnitBox_, pm * Mat4::Translate({0, 0.022f, -0.15f}) * Mat4::Scale({0.09f, 0.09f, 0.14f}), &cFl);
+            batchUnitBox_.emissive = {0, 0, 0};
+        }
+    }
+}
+
 void NativeEngine::RenderArticulatedHero(bool seatedOnTmax, const Mat4& seatTransform,
                                          bool shadowOnly, const Mat4* lightVP)
 {
     const auto& hs = hero_.GetState();
-    const auto& o = hs.outfit;
+    const auto& o  = hs.outfit;
 
-    const Vec3 cPri   = SrgbColorToLin(o.jacketPrimary);
-    const Vec3 cSec   = SrgbColorToLin(o.jacketSecondary);
-    const Vec3 cAcc   = SrgbColorToLin(o.stripeAccent);
-    const Vec3 cPants = SrgbColorToLin(o.pantsColor);
-    const Vec3 cShoe  = SrgbColorToLin(o.sneakerColor);
-    const Vec3 cSole  = SrgbColorToLin(ColorRGBA::FromSRGB8(28, 34, 42));
-    const Vec3 cCap   = SrgbColorToLin(o.capColor);
-    const Vec3 cCroc  = SrgbColorToLin(ColorRGBA::FromSRGB8(16, 206, 68));
-    const Vec3 cSkin  = SrgbColorToLin(ColorRGBA::FromSRGB8(212, 166, 130));
-    const Vec3 cHair  = SrgbColorToLin(ColorRGBA::FromSRGB8(22, 18, 16));
-    const Vec3 cCig   = SrgbColorToLin(ColorRGBA::FromSRGB8(250, 248, 242));
+    HumanPalette pal;
+    pal.primary          = SrgbColorToLin(o.jacketPrimary);
+    pal.secondary        = SrgbColorToLin(o.jacketSecondary);
+    pal.accent           = SrgbColorToLin(o.stripeAccent);
+    pal.pants            = SrgbColorToLin(o.pantsColor);
+    pal.skin             = SrgbColorToLin(ColorRGBA::FromSRGB8(208, 160, 124));
+    pal.headGear         = o.wearingCap ? 1 : 0;
+    pal.showLacosteBadge = true;
 
-    auto drawPart = [&](const Mat4& m, const Vec3& col, const Vec3& emis = {0, 0, 0})
+    HumanPose pose{};
+    pose.breathScale = 1.0f + std::sin(worldTimeS_ * 2.2f) * 0.014f;
+
+    if (seatedOnTmax)
     {
-        if (shadowOnly && lightVP)
-        {
-            const Mat4 lmvp = (*lightVP) * m;
-            glUniformMatrix4fv(glGetUniformLocation(progShadow_, "uLightMVP"), 1, GL_FALSE, lmvp.m);
-            glBindVertexArray(batchUnitBox_.vao);
-            glDrawElements(GL_TRIANGLES, batchUnitBox_.indexCount, GL_UNSIGNED_INT, nullptr);
-            glBindVertexArray(0);
-        }
-        else
-        {
-            batchUnitBox_.emissive = emis;
-            batchUnitBox_.roughness = 0.74f;
-            RenderBatch(batchUnitBox_, m, &col);
-            batchUnitBox_.emissive = {0, 0, 0};
-        }
-    };
+        // Natural sporty maxi-scooter Yamaha TMAX 560 riding posture (hands right on grips, feet on floorboards!)
+        const auto& ts = tmax_.GetState();
+        const float steerVis = Clamp(ts.leanRad * 0.72f, -0.45f, 0.45f);
+        pose.pelvisY    = 0.04f;
+        pose.torsoLeanX = DegToRad(16.0f + Clamp(ts.speedKmh / 150.0f, 0.0f, 1.0f) * 11.0f);
+        pose.torsoRollZ = Clamp(ts.leanRad * 0.28f, -0.22f, 0.22f);
+        pose.headPitch  = DegToRad(10.0f); // Keeps gaze level down Algiers boulevard!
+        pose.headYaw    = -steerVis * 0.35f;
+        pose.hipSpread  = DegToRad(16.0f);
+        pose.hipLPitch  = pose.hipRPitch  = DegToRad(74.0f);
+        pose.kneeLPitch = pose.kneeRPitch = DegToRad(-68.0f);
+        pose.ankleLPitch = pose.ankleRPitch = DegToRad(-6.0f);
+        pose.shLPitch   = DegToRad(56.0f) + steerVis * 0.16f;
+        pose.shRPitch   = DegToRad(56.0f) - steerVis * 0.16f;
+        pose.shLRoll    = DegToRad(12.0f);
+        pose.shRRoll    = DegToRad(12.0f);
+        pose.elbLPitch  = DegToRad(26.0f);
+        pose.elbRPitch  = DegToRad(26.0f);
 
-    const float moveAmp = seatedOnTmax ? 0.0f : Clamp(hs.speedMs / 5.5f, 0.0f, 1.0f);
-    const float stride = std::sin(hs.walkCyclePhase) * 0.62f * moveAmp;
-    const float bob = std::abs(std::cos(hs.walkCyclePhase)) * 0.045f * moveAmp;
-
-    const Mat4 root = seatedOnTmax
-        ? seatTransform * Mat4::RotateX(DegToRad(-14.0f)) * Mat4::Translate({0.0f, -0.78f, 0.0f})
-        : Mat4::TransformWorld(hs.position + Vec3{0, bob, 0}, hs.yawRad, hs.stairPitchRad * 0.35f, 0.0f);
-
-    // Legs (with crisp Lacoste side stripes & white street sneakers!)
-    for (int side = -1; side <= 1; side += 2)
-    {
-        const float lx = side * 0.115f;
-        const float hipRot = seatedOnTmax ? DegToRad(68.0f) : (side < 0 ? stride : -stride);
-        const float kneeRot = seatedOnTmax ? DegToRad(-76.0f) : std::max(0.0f, -hipRot * 0.55f);
-        const Mat4 hip = root * Mat4::Translate({lx, 0.88f, 0.0f}) * Mat4::RotateX(hipRot);
-        drawPart(hip * Mat4::Translate({0, -0.21f, 0}) * Mat4::Scale({0.155f, 0.44f, 0.165f}), cPants);
-        drawPart(hip * Mat4::Translate({side * 0.080f, -0.21f, 0}) * Mat4::Scale({0.014f, 0.42f, 0.032f}), cSec);
-
-        const Mat4 knee = hip * Mat4::Translate({0, -0.42f, 0}) * Mat4::RotateX(kneeRot);
-        drawPart(knee * Mat4::Translate({0, -0.20f, 0}) * Mat4::Scale({0.132f, 0.40f, 0.142f}), cPants);
-        drawPart(knee * Mat4::Translate({side * 0.068f, -0.20f, 0}) * Mat4::Scale({0.014f, 0.38f, 0.028f}), cSec);
-        // White sneaker + dark Air sole
-        drawPart(knee * Mat4::Translate({0, -0.40f, -0.04f}) * Mat4::Scale({0.12f, 0.075f, 0.27f}), cShoe);
-        drawPart(knee * Mat4::Translate({0, -0.445f, -0.04f}) * Mat4::Scale({0.126f, 0.036f, 0.28f}), cSole);
+        RenderAnatomicalHuman(seatTransform, pal, pose, shadowOnly, lightVP);
+        return;
     }
 
-    // Tailored Lacoste color-block tracksuit zip jacket torso
-    const Mat4 torso = root * Mat4::Translate({0.0f, 1.19f, 0.0f});
-    drawPart(torso * Mat4::Scale({0.42f, 0.58f, 0.24f}), cPri);
-    // Crisp white chest block panel + navy stripe + front zip + signature green crocodile emblem!
-    drawPart(torso * Mat4::Translate({0.0f, 0.11f, -0.008f}) * Mat4::Scale({0.428f, 0.24f, 0.248f}), cSec);
-    drawPart(torso * Mat4::Translate({0.0f, -0.01f, -0.010f}) * Mat4::Scale({0.432f, 0.055f, 0.252f}), cAcc);
-    drawPart(torso * Mat4::Translate({0.0f, 0.0f, -0.126f}) * Mat4::Scale({0.022f, 0.56f, 0.012f}), cAcc);
-    drawPart(torso * Mat4::Translate({0.115f, 0.14f, -0.134f}) * Mat4::Scale({0.052f, 0.030f, 0.010f}), cCroc);
-    // Stand-up Lacoste tracksuit collar
-    drawPart(torso * Mat4::Translate({0.0f, 0.31f, 0.0f}) * Mat4::Scale({0.19f, 0.09f, 0.19f}), cPri);
+    // 3-PHASE REALISTIC HUMAN BIOMECHANICS: Idle Breathing -> Crisp Walk -> Athletic Forward-Leaning Sprint!
+    const float move01 = Clamp(heroSpeedSmooth_ / 2.3f, 0.0f, 1.0f);
+    const float spr    = heroSprintBlend_;
+    const float ph     = heroGaitPhase_;
+    const float sL     = std::sin(ph);
+    const float sR     = std::sin(ph + Core::kPi);
+    const float cL     = std::cos(ph);
+    const float cR     = std::cos(ph + Core::kPi);
 
-    // Neck, Head, Short Beard & Iconic Black/Green Cap!
-    const Mat4 head = root * Mat4::Translate({0.0f, 1.63f, 0.0f});
-    drawPart(root * Mat4::Translate({0.0f, 1.50f, 0.0f}) * Mat4::Scale({0.11f, 0.10f, 0.11f}), cSkin);
-    drawPart(head * Mat4::Scale({0.21f, 0.23f, 0.22f}), cSkin);
-    drawPart(head * Mat4::Translate({0.0f, -0.07f, -0.02f}) * Mat4::Scale({0.218f, 0.095f, 0.215f}), cHair); // Groomed Algerian fade beard
-    drawPart(head * Mat4::Translate({0.0f, 0.02f, 0.03f}) * Mat4::Scale({0.216f, 0.14f, 0.18f}), cHair);
-    if (o.wearingCap)
+    // Pelvis vertical bounce (lowered slightly during sprint flight/compression for authentic athleticism!)
+    const float walkBob   = std::abs(std::sin(ph)) * 0.028f * move01;
+    const float sprintBob = std::sin(ph * 2.0f - 0.4f) * 0.048f * spr;
+    const float idleShift = std::sin(worldTimeS_ * 1.15f) * 0.006f * (1.0f - move01);
+    pose.pelvisY = 0.89f - spr * 0.045f + Lerp(walkBob, sprintBob, spr) + idleShift;
+
+    // Subtle airborne jump tuck when leaping
+    if (!hs.grounded)
     {
-        drawPart(head * Mat4::Translate({0.0f, 0.09f, 0.0f}) * Mat4::Scale({0.226f, 0.10f, 0.235f}), cCap);
-        drawPart(head * Mat4::Translate({0.0f, 0.055f, -0.155f}) * Mat4::Scale({0.205f, 0.022f, 0.135f}), cCap);
-        drawPart(head * Mat4::Translate({0.0f, 0.095f, -0.122f}) * Mat4::Scale({0.048f, 0.024f, 0.010f}), cCroc);
+        pose.hipLPitch  = DegToRad(34.0f);  pose.kneeLPitch = DegToRad(-52.0f);
+        pose.hipRPitch  = DegToRad(-12.0f); pose.kneeRPitch = DegToRad(-28.0f);
+        pose.shLPitch   = DegToRad(42.0f);  pose.elbLPitch  = DegToRad(56.0f);
+        pose.shRPitch   = DegToRad(-18.0f); pose.elbRPitch  = DegToRad(48.0f);
+        pose.torsoLeanX = DegToRad(10.0f);
+    }
+    else
+    {
+        // Forward leg stride (+X) & realistic anatomical backward knee flexion (-X) during swing & kickback!
+        const float hipFwdMax = Lerp(DegToRad(29.0f), DegToRad(62.0f), spr) * move01;
+        const float hipBakMax = Lerp(DegToRad(24.0f), DegToRad(46.0f), spr) * move01;
+        pose.hipLPitch = (sL >= 0.0f) ? (sL * hipFwdMax) : (sL * hipBakMax);
+        pose.hipRPitch = (sR >= 0.0f) ? (sR * hipFwdMax) : (sR * hipBakMax);
+
+        // Knee folds sharply back ONLY during recovery swing (cL > 0) & light absorption at heel-strike!
+        const float kneeSwingMax = Lerp(DegToRad(44.0f), DegToRad(94.0f), spr) * move01;
+        const float kneeStance   = Lerp(DegToRad(8.0f),  DegToRad(22.0f), spr) * move01;
+        pose.kneeLPitch = -(std::max(0.0f, -cL) * kneeSwingMax + std::max(0.0f, sL) * kneeStance);
+        pose.kneeRPitch = -(std::max(0.0f, -cR) * kneeSwingMax + std::max(0.0f, sR) * kneeStance);
+
+        // Natural heel-strike dorsiflexion & toe-off push!
+        pose.ankleLPitch = Clamp(-pose.hipLPitch * 0.35f - pose.kneeLPitch * 0.20f, -0.35f, 0.35f);
+        pose.ankleRPitch = Clamp(-pose.hipRPitch * 0.35f - pose.kneeRPitch * 0.20f, -0.35f, 0.35f);
+
+        // Pelvis counter-rotation vs opposing thoracic spine twist (hallmark of realistic running!)
+        const float twistAmp = Lerp(DegToRad(5.5f), DegToRad(14.0f), spr) * move01;
+        pose.pelvisYaw   =  sL * twistAmp;
+        pose.torsoTwistY = -sL * twistAmp * 1.45f;
+        pose.torsoLeanX  = Lerp(DegToRad(1.5f), DegToRad(17.5f), spr) * move01 + DegToRad(1.2f);
+        pose.torsoRollZ  = heroSteerLean_ + sL * DegToRad(2.4f) * move01;
+
+        // Subtle head stabilization + gentle casual idle scan
+        pose.headYaw   = (1.0f - move01) * std::sin(worldTimeS_ * 0.65f) * DegToRad(9.0f) - pose.torsoTwistY * 0.55f;
+        pose.headPitch = pose.torsoLeanX * 0.72f;
+
+        // Opposite-phase athletic pumping arms with naturally bent elbows (90° in sprint, relaxed 14° idle!)
+        const float armSwingMax = Lerp(DegToRad(24.0f), DegToRad(58.0f), spr) * move01;
+        pose.shLPitch  = sR * armSwingMax;
+        pose.shRPitch  = sL * armSwingMax;
+        pose.shLRoll   = Lerp(DegToRad(5.5f), DegToRad(9.5f), spr);
+        pose.shRRoll   = Lerp(DegToRad(5.5f), DegToRad(9.5f), spr);
+        pose.elbLPitch = Lerp(DegToRad(12.0f), Lerp(DegToRad(26.0f), DegToRad(92.0f), spr), move01)
+                       + std::max(0.0f, sR) * DegToRad(18.0f) * move01;
+        pose.elbRPitch = Lerp(DegToRad(12.0f), Lerp(DegToRad(26.0f), DegToRad(92.0f), spr), move01)
+                       + std::max(0.0f, sL) * DegToRad(18.0f) * move01;
     }
 
-    // Left Arm (holds lighter when lighting cigarette, or holds TMAX left handlebar!)
-    const bool smokingRaise = (hs.smoking.state == Core::SmokingState::FlickingLighter ||
-                               hs.smoking.state == Core::SmokingState::LightingTip ||
-                               hs.smoking.state == Core::SmokingState::Inhaling);
-    const float lArmPitch = seatedOnTmax ? DegToRad(62.0f)
-                          : (hs.smoking.state == Core::SmokingState::LightingTip ||
-                             hs.smoking.state == Core::SmokingState::FlickingLighter) ? DegToRad(88.0f)
-                          : (stride * 0.85f);
-    const Mat4 lSh = root * Mat4::Translate({-0.27f, 1.41f, 0.0f}) * Mat4::RotateX(lArmPitch);
-    drawPart(lSh * Mat4::Translate({0, -0.16f, 0}) * Mat4::Scale({0.115f, 0.32f, 0.115f}), cPri);
-    drawPart(lSh * Mat4::Translate({0, -0.40f, 0}) * Mat4::Scale({0.100f, 0.24f, 0.100f}), cSec);
-    drawPart(lSh * Mat4::Translate({0, -0.54f, 0}) * Mat4::Scale({0.078f, 0.09f, 0.078f}), cSkin);
+    // Override upper arms seamlessly for Smoking, Okapi/Krondari Knife, or 9mm Pistol!
+    const bool smokingActive = (hs.smoking.state != Core::SmokingState::None &&
+                                hs.smoking.state != Core::SmokingState::FlickingButt);
+    const bool smokingRaise  = (hs.smoking.state == Core::SmokingState::FlickingLighter ||
+                                hs.smoking.state == Core::SmokingState::LightingTip ||
+                                hs.smoking.state == Core::SmokingState::Inhaling);
+    const bool hasPistol     = (hs.arsenal.activeSlot == Core::WeaponSlot::Pistol9mm);
+    const bool hasKnife      = (hs.arsenal.activeSlot == Core::WeaponSlot::KrondariKnife);
 
-    // Right Arm (holds Lit Cigarette, Krondari Knife, 9mm Pistol, or TMAX throttle!)
-    const bool hasPistol = (!seatedOnTmax && hs.arsenal.activeSlot == Core::WeaponSlot::Pistol9mm);
-    const bool hasKnife  = (!seatedOnTmax && hs.arsenal.activeSlot == Core::WeaponSlot::KrondariKnife);
-    float rArmPitch = seatedOnTmax ? DegToRad(62.0f) : (-stride * 0.85f);
-    float rArmYaw = 0.0f;
+    if (smokingActive) pose.showCigaretteR = true;
+    if (hs.smoking.state == Core::SmokingState::LightingTip ||
+        hs.smoking.state == Core::SmokingState::FlickingLighter)
+    {
+        pose.shLPitch  = DegToRad(48.0f);
+        pose.shLRoll   = DegToRad(-12.0f);
+        pose.elbLPitch = DegToRad(74.0f);
+    }
+
     if (hasPistol)
     {
-        rArmPitch = DegToRad(88.0f) + hs.arsenal.recoilPitchRad * 2.5f;
+        pose.showPistolR = true;
+        pose.shRPitch    = DegToRad(86.0f) + hs.arsenal.recoilPitchRad * 2.4f;
+        pose.elbRPitch   = DegToRad(6.0f);
+        if (hs.arsenal.isAimingADS)
+        {
+            pose.shLPitch  = DegToRad(78.0f);
+            pose.shLRoll   = DegToRad(-18.0f);
+            pose.elbLPitch = DegToRad(28.0f);
+        }
     }
     else if (hasKnife)
     {
+        pose.showKrondariR = true;
         const bool slashing = (hs.arsenal.actionState == Core::WeaponActionState::MeleeSlashLight1 ||
                                hs.arsenal.actionState == Core::WeaponActionState::MeleeSlashLight2 ||
                                hs.arsenal.actionState == Core::WeaponActionState::MeleeThrustHeavy);
         if (slashing)
         {
             const float sw = std::sin(hs.arsenal.actionTimerS * 22.0f);
-            rArmPitch = DegToRad(72.0f) + sw * 0.55f;
-            rArmYaw = sw * 0.95f;
+            pose.shRPitch    = DegToRad(68.0f) + sw * 0.55f;
+            pose.elbRPitch   = DegToRad(34.0f);
+            pose.torsoTwistY = sw * 0.45f;
         }
         else
         {
-            rArmPitch = DegToRad(34.0f);
+            pose.shRPitch  = DegToRad(22.0f);
+            pose.elbRPitch = DegToRad(42.0f);
         }
     }
     else if (smokingRaise)
     {
-        rArmPitch = DegToRad(112.0f);
-        rArmYaw = DegToRad(26.0f);
+        pose.shRPitch  = DegToRad(46.0f);
+        pose.shRRoll   = DegToRad(-14.0f);
+        pose.elbRPitch = DegToRad(94.0f);
     }
 
-    const Mat4 rSh = root * Mat4::Translate({0.27f, 1.41f, 0.0f}) * Mat4::RotateY(rArmYaw) * Mat4::RotateX(rArmPitch);
-    drawPart(rSh * Mat4::Translate({0, -0.16f, 0}) * Mat4::Scale({0.115f, 0.32f, 0.115f}), cPri);
-    drawPart(rSh * Mat4::Translate({0, -0.40f, 0}) * Mat4::Scale({0.100f, 0.24f, 0.100f}), cSec);
-    const Mat4 rHand = rSh * Mat4::Translate({0, -0.55f, 0});
-    drawPart(rHand * Mat4::Scale({0.078f, 0.09f, 0.078f}), cSkin);
+    const Mat4 root = Mat4::TransformWorld(hs.position, hs.yawRad, hs.stairPitchRad * 0.30f, 0.0f);
+    RenderAnatomicalHuman(root, pal, pose, shadowOnly, lightVP);
 
-    // Lit cigarette + glowing orange ember tip + flickering lighter flame!
-    if (hs.smoking.state != Core::SmokingState::None && hs.smoking.state != Core::SmokingState::FlickingButt)
+    // Subtle flickering lighter flame when lighting cigarette!
+    if (hs.smoking.lighterFlame01 > 0.08f && !shadowOnly)
     {
-        const float cigLen = 0.045f + 0.055f * hs.smoking.cigaretteRemaining;
-        const Mat4 cm = rHand * Mat4::Translate({-0.02f, -0.02f, -0.055f}) * Mat4::RotateX(DegToRad(-12.0f));
-        drawPart(cm * Mat4::Scale({0.011f, 0.011f, cigLen}), cCig);
-        if (hs.smoking.emberGlow01 > 0.05f)
+        const float fs = 0.026f + 0.020f * hs.smoking.lighterFlame01;
+        const Vec3 cFl{1.0f, 0.72f, 0.14f};
+        batchUnitBox_.emissive = {6.0f, 3.6f, 0.6f};
+        RenderBatch(batchUnitBox_, Mat4::Translate(hs.smoking.tipWorldPos) * Mat4::Scale({fs, fs * 1.9f, fs}), &cFl);
+        batchUnitBox_.emissive = {0, 0, 0};
+    }
+}
+
+// ============================================================================
+// LIVING ALGERIAN AI PEDESTRIAN BOTS (~32 REALISTIC NPCs — ZERO WALL PHASING!)
+// Talking on smartphones, checking messages, chatting in pairs, drinking coffee
+// outside Cafe El Bahdja, visiting mosques in respectful white qamis & chachia,
+// photographing Maqam Echahid, strolling sidewalks & directing traffic at DGSN barrages!
+// ============================================================================
+void NativeEngine::InitAlgerianNpcs()
+{
+    npcs_.clear();
+    npcWaypoints_.clear();
+
+    const Vec3 skinTones[4] = {
+        SrgbColorToLin(ColorRGBA::FromSRGB8(216, 172, 138)),
+        SrgbColorToLin(ColorRGBA::FromSRGB8(202, 154, 118)),
+        SrgbColorToLin(ColorRGBA::FromSRGB8(184, 136, 102)),
+        SrgbColorToLin(ColorRGBA::FromSRGB8(152, 108, 78))
+    };
+    struct Outfit { ColorRGBA pri, sec, acc, pants; bool lacoste; int hat; };
+    const Outfit streetOutfits[8] = {
+        { ColorRGBA::FromSRGB8(0, 122, 68),   ColorRGBA::FromSRGB8(232,236,240), ColorRGBA::FromSRGB8(12,34,74),   ColorRGBA::FromSRGB8(0, 104, 58),  true,  1 }, // Lacoste Emerald
+        { ColorRGBA::FromSRGB8(18, 42, 86),   ColorRGBA::FromSRGB8(228,232,236), ColorRGBA::FromSRGB8(210,32,42),  ColorRGBA::FromSRGB8(18, 28, 48),  true,  0 }, // Lacoste Navy
+        { ColorRGBA::FromSRGB8(32, 36, 44),   ColorRGBA::FromSRGB8(62, 68, 78),  ColorRGBA::FromSRGB8(230,185,32), ColorRGBA::FromSRGB8(28, 32, 38),  false, 0 }, // Algiers charcoal jacket
+        { ColorRGBA::FromSRGB8(148, 36, 42),  ColorRGBA::FromSRGB8(236,236,232), ColorRGBA::FromSRGB8(24,28,34),   ColorRGBA::FromSRGB8(36, 52, 84),  false, 0 }, // Belcourt CRB red + jeans
+        { ColorRGBA::FromSRGB8(18, 92, 54),   ColorRGBA::FromSRGB8(204,34,38),   ColorRGBA::FromSRGB8(238,238,238),ColorRGBA::FromSRGB8(24, 30, 38),  false, 1 }, // MCA green/red casual
+        { ColorRGBA::FromSRGB8(186, 152, 114),ColorRGBA::FromSRGB8(228,220,204), ColorRGBA::FromSRGB8(84,62,42),   ColorRGBA::FromSRGB8(44, 58, 86),  false, 0 }, // Beige overshirt + denim
+        { ColorRGBA::FromSRGB8(42, 84, 142),  ColorRGBA::FromSRGB8(226,232,238), ColorRGBA::FromSRGB8(20,38,72),   ColorRGBA::FromSRGB8(34, 40, 52),  true,  0 }, // Royal blue tracksuit
+        { ColorRGBA::FromSRGB8(226, 224, 218),ColorRGBA::FromSRGB8(216,214,208), ColorRGBA::FromSRGB8(190,170,130),ColorRGBA::FromSRGB8(218,214,206), false, 2 }, // Respectful white qamis + chachia!
+    };
+
+    auto pushSafeNpc = [&](float x, float z, float yawDeg, NpcBehavior beh, int outfitIdx,
+                           int skinIdx, float hScale, bool isPolice = false) -> int
+    {
+        Vec3 p{x, world_.SampleTerrainHeight(x, z), z};
+        Vec3 zv{0, 0, 0};
+        float imp = 0.0f;
+        // Guarantee EVERY NPC spawns strictly outside ALL buildings, mosques & barriers!
+        ResolveCircleBarriers(p, zv, 0.72f, imp);
+        p.y = world_.SampleTerrainHeight(p.x, p.z);
+
+        AlgerianNpc n{};
+        n.pos = p;
+        n.homePos = p;
+        n.walkGoal = p;
+        n.yawRad = DegToRad(yawDeg);
+        n.targetYawRad = n.yawRad;
+        n.walkSpeed = 1.25f + 0.35f * static_cast<float>(npcs_.size() % 3);
+        n.behavior = beh;
+        n.baseBehavior = beh;
+        n.stateTimer = 4.0f + static_cast<float>(npcs_.size() % 7) * 1.9f;
+        n.actionPhase = static_cast<float>(npcs_.size()) * 1.37f;
+        n.heightScale = hScale;
+        n.colSkin = skinTones[skinIdx & 3];
+
+        if (isPolice)
         {
-            const float g = 2.0f + hs.smoking.emberGlow01 * 5.0f;
-            drawPart(cm * Mat4::Translate({0, 0, -cigLen * 0.52f}) * Mat4::Scale({0.013f, 0.013f, 0.016f}),
-                     {1.0f, 0.3f, 0.04f}, {g, g * 0.28f, 0.02f});
+            // Authentic Algerian DGSN Blue Uniform + High-Vis Accent + Peaked Police Cap!
+            n.colPrimary   = SrgbColorToLin(ColorRGBA::FromSRGB8(16, 48, 118));
+            n.colSecondary = SrgbColorToLin(ColorRGBA::FromSRGB8(22, 62, 142));
+            n.colAccent    = SrgbColorToLin(ColorRGBA::FromSRGB8(224, 212, 48));
+            n.colPants     = SrgbColorToLin(ColorRGBA::FromSRGB8(12, 32, 78));
+            n.headGear     = 3;
+            n.wearLacoste  = false;
         }
-        if (hs.smoking.lighterFlame01 > 0.08f && !shadowOnly)
+        else
         {
-            const float fs = 0.028f + 0.022f * hs.smoking.lighterFlame01;
-            drawPart(cm * Mat4::Translate({-0.04f, 0.02f, -cigLen * 0.5f}) * Mat4::Scale({fs, fs * 1.9f, fs}),
-                     {1.0f, 0.72f, 0.14f}, {6.0f, 3.6f, 0.6f});
+            const auto& of = streetOutfits[outfitIdx % 8];
+            n.colPrimary   = SrgbColorToLin(of.pri);
+            n.colSecondary = SrgbColorToLin(of.sec);
+            n.colAccent    = SrgbColorToLin(of.acc);
+            n.colPants     = SrgbColorToLin(of.pants);
+            n.headGear     = of.hat;
+            n.wearLacoste  = of.lacoste;
+        }
+        const int idx = static_cast<int>(npcs_.size());
+        npcs_.push_back(n);
+        return idx;
+    };
+
+    // 1) Visible right around spawn on Riadh El Feth Esplanade (IMMEDIATE living Algiers atmosphere!)
+    pushSafeNpc(-7.2f,  35.5f,  18.0f, NpcBehavior::TalkingOnPhone,   0, 0, 1.00f); // Lacoste guy talking on smartphone!
+    pushSafeNpc( 9.5f,  34.2f, -28.0f, NpcBehavior::TakingPhotoMaqam, 5, 1, 0.97f); // Photographing Maqam Echahid!
+    pushSafeNpc(-15.5f, 38.0f,  75.0f, NpcBehavior::CheckingPhone,    1, 2, 1.02f); // Texting on phone!
+    pushSafeNpc( 16.5f, 36.8f, -110.f, NpcBehavior::SmokingCasual,    2, 1, 1.03f); // Casual smoke near esplanade
+
+    // 2) Chatting Algerian neighbor pairs (facing each other animating lively Darja hand gestures!)
+    {
+        const struct { float x, z, ang; int a, b; } pairs[5] = {
+            { -18.5f,  46.5f,  42.0f, 3, 5 }, // Esplanade west
+            {  20.5f,  47.5f, -35.0f, 0, 4 }, // Esplanade east
+            { -31.0f,  19.0f,  68.0f, 6, 2 }, // Near Cafe showcase board
+            {  31.5f, -12.0f, 120.0f, 1, 5 }, // Mosque terrace
+            { -154.0f,-220.0f, 15.0f, 7, 7 }, // Two elders outside Ketchaoua Mosque in white qamis!
+        };
+        for (const auto& pr : pairs)
+        {
+            const float a = DegToRad(pr.ang);
+            const float dx = std::sin(a) * 0.76f, dz = -std::cos(a) * 0.76f;
+            const int ia = pushSafeNpc(pr.x - dx, pr.z - dz, pr.ang,         NpcBehavior::ChattingPair, pr.a, pr.a & 3, 1.01f);
+            const int ib = pushSafeNpc(pr.x + dx, pr.z + dz, pr.ang + 180.f, NpcBehavior::ChattingPair, pr.b, (pr.b + 1) & 3, 0.96f);
+            npcs_[ia].isPairLeader = true;  npcs_[ia].pairIndex = ib;
+            npcs_[ib].isPairLeader = false; npcs_[ib].pairIndex = ia;
         }
     }
 
-    // Active Weapon in right hand: Okapi/Krondari ratchet folder OR 9mm tactical sidearm!
-    if (hasKnife && !shadowOnly)
+    // 3) 4 Official DGSN Police Officers directing traffic smoothly at the 4 Barrage checkpoints!
+    for (size_t i = 0; i < barrages_.size(); ++i)
     {
-        const Mat4 km = rHand * Mat4::Translate({0.0f, -0.04f, -0.06f}) *
-                        Mat4::RotateX(DegToRad(-88.0f + (1.0f - hs.arsenal.krondariBladeOpen01) * 145.0f)) *
-                        Mat4::Scale({1.65f, 1.65f, 1.65f}); // Slightly heroic scale for sharp 3rd-person visibility
-        RenderPbrMesh(meshKrondari_, km);
+        const auto& br = barrages_[i];
+        const float c = std::cos(br.yaw), s = std::sin(br.yaw);
+        // Stand neatly beside the DGSN booth facing the open center lane!
+        const float ox = br.pos.x + 2.85f * c - (-0.8f) * s;
+        const float oz = br.pos.z + 2.85f * s + (-0.8f) * c;
+        pushSafeNpc(ox, oz, RadToDeg(-br.yaw) - 90.0f, NpcBehavior::PoliceDirecting, 0, static_cast<int>(i) & 3, 1.04f, true);
     }
-    else if (hasPistol && !shadowOnly)
+
+    // 4) Respectful Mosque Visitors in white qamis & chachia + Cafe El Bahdja regulars!
+    for (const auto& bp : world_.GetBuildings())
     {
-        const Mat4 pm = rHand * Mat4::Translate({0.0f, -0.04f, -0.08f}) *
-                        Mat4::RotateX(DegToRad(-90.0f)) *
-                        Mat4::Scale({1.55f, 1.55f, 1.55f});
-        RenderPbrMesh(meshPistol_, pm);
-        if (hs.arsenal.muzzleFlashTimerS > 0.0f)
+        if (npcs_.size() >= 24) break;
+        const float c = std::cos(bp.yawRad), s = std::sin(bp.yawRad);
+        if (bp.archetype == Core::BuildingArchetype::NeighborhoodMosque)
         {
-            drawPart(pm * Mat4::Translate({0, 0.022f, -0.15f}) * Mat4::Scale({0.09f, 0.09f, 0.14f}),
-                     {1.0f, 0.85f, 0.35f}, {9.0f, 5.8f, 1.6f});
+            const float mx = bp.position.x + s * 12.2f;
+            const float mz = bp.position.z + c * 12.2f;
+            pushSafeNpc(mx, mz, RadToDeg(-bp.yawRad) + 180.0f, NpcBehavior::MosqueVisitor, 7, 2, 0.99f);
         }
+        else if (bp.archetype == Core::BuildingArchetype::CafeElBahdjaCorner)
+        {
+            const float cx = bp.position.x + s * 8.4f + c * 2.1f;
+            const float cz = bp.position.z + c * 8.4f - s * 2.1f;
+            pushSafeNpc(cx, cz, RadToDeg(-bp.yawRad), (npcs_.size() & 1) ? NpcBehavior::CafeStanding : NpcBehavior::SmokingCasual,
+                        static_cast<int>(npcs_.size()) % 7, static_cast<int>(npcs_.size()) & 3, 0.98f);
+        }
+    }
+
+    // 5) 10 Active Sidewalk-Walking Algerian Pedestrians (some strolling while talking on phone / switching naturally!)
+    auto addLoopWalker = [&](const std::vector<Vec2>& pts, int startPt, int outfitIdx, bool startsOnPhone)
+    {
+        const int base = static_cast<int>(npcWaypoints_.size());
+        for (const auto& pt : pts) npcWaypoints_.push_back(pt);
+        const Vec2 sp = pts[static_cast<size_t>(startPt) % pts.size()];
+        const int id = pushSafeNpc(sp.x, sp.y, 0.0f,
+                                   startsOnPhone ? NpcBehavior::TalkingOnPhone : NpcBehavior::WalkingSidewalk,
+                                   outfitIdx, (outfitIdx + startPt) & 3, 0.95f + 0.09f * (outfitIdx % 2));
+        auto& n = npcs_[id];
+        n.baseBehavior  = NpcBehavior::WalkingSidewalk;
+        n.waypointBase  = base;
+        n.waypointCount = static_cast<int>(pts.size());
+        n.waypointCur   = (startPt + 1) % n.waypointCount;
+        const Vec2 gp = npcWaypoints_[base + n.waypointCur];
+        n.walkGoal = {gp.x, world_.SampleTerrainHeight(gp.x, gp.y), gp.y};
+        n.holdPhoneEar = startsOnPhone;
+    };
+
+    // Scenic Riadh El Feth esplanade promenade ring (clean open plaza circle R = 37m, zero walls!)
+    std::vector<Vec2> esplanadeRing;
+    for (int k = 0; k < 12; ++k)
+    {
+        const float a = k * (Core::kTwoPi / 12.0f);
+        esplanadeRing.push_back({std::cos(a) * 38.0f, std::sin(a) * 38.0f});
+    }
+    addLoopWalker(esplanadeRing, 2,  0, true);  // Walking & talking on phone right across spawn plaza!
+    addLoopWalker(esplanadeRing, 4,  3, false);
+    addLoopWalker(esplanadeRing, 7,  6, false);
+    addLoopWalker(esplanadeRing, 10, 5, true);
+
+    // Front Riadh El Feth boulevard pedestrian promenade
+    const std::vector<Vec2> southWalk = {{-40, 52.5f}, {-10, 52.5f}, {16, 52.5f}, {38, 52.5f}, {38, 48.0f}, {-40, 48.0f}};
+    addLoopWalker(southWalk, 0, 1, false);
+    addLoopWalker(southWalk, 2, 4, true);
+    addLoopWalker(southWalk, 4, 2, false);
+
+    // Jardin d'Essai palm tree promenade + Ketchaoua lower Casbah square!
+    const std::vector<Vec2> hammaWalk = {{142, -118}, {142, -162}, {154, -162}, {154, -118}};
+    addLoopWalker(hammaWalk, 0, 0, false);
+    addLoopWalker(hammaWalk, 2, 5, true);
+
+    const std::vector<Vec2> casbahWalk = {{-152, -214}, {-176, -214}, {-176, -226}, {-152, -226}};
+    addLoopWalker(casbahWalk, 0, 7, false);
+}
+
+void NativeEngine::StepAlgerianNpcs(float dt)
+{
+    const Vec3 heroPos = hero_.GetState().position;
+    const Vec3 vehPos  = (activeVehicleIdx_ == 0) ? tmax_.GetState().position
+                       : (activeVehicleIdx_ >= 1) ? cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().position
+                       : heroPos;
+    const float vehSpd = (activeVehicleIdx_ == 0) ? tmax_.GetState().speedMs
+                       : (activeVehicleIdx_ >= 1) ? cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().speedMs
+                       : heroSpeedSmooth_;
+
+    for (size_t i = 0; i < npcs_.size(); ++i)
+    {
+        auto& n = npcs_[i];
+        n.actionPhase += dt;
+        if (n.waveTimer > 0.0f) n.waveTimer = std::max(0.0f, n.waveTimer - dt);
+
+        // Save distance to player/vehicle — skip micro-AI physics beyond 220m for buttery 60 FPS!
+        const float dHero = LengthXZ(n.pos - heroPos);
+        if (dHero > 220.0f) continue;
+
+        // 1. Reactive pedestrian dodge if fast TMAX / car / sprinting hero charges straight at them!
+        const Vec3 toNpc{n.pos.x - vehPos.x, 0.0f, n.pos.z - vehPos.z};
+        const float dVeh = LengthXZ(toNpc);
+        if (dVeh < 5.2f && vehSpd > 3.6f && n.behavior != NpcBehavior::PoliceDirecting)
+        {
+            const float inv = 1.0f / std::max(dVeh, 0.05f);
+            n.vel.x = (toNpc.x * inv) * 2.85f;
+            n.vel.z = (toNpc.z * inv) * 2.85f;
+            n.targetYawRad = std::atan2(n.vel.x, -n.vel.z);
+            n.behavior = NpcBehavior::ReactiveDodge;
+            n.stateTimer = 1.1f;
+        }
+        else if (n.behavior == NpcBehavior::ReactiveDodge)
+        {
+            n.stateTimer -= dt;
+            n.vel.x = ExpDecay(n.vel.x, 0.0f, 5.0f, dt);
+            n.vel.z = ExpDecay(n.vel.z, 0.0f, 5.0f, dt);
+            if (n.stateTimer <= 0.0f)
+            {
+                n.behavior = n.baseBehavior;
+                n.stateTimer = 5.0f + static_cast<float>(i % 5) * 1.6f;
+            }
+        }
+        else if (n.waypointCount > 0)
+        {
+            // Autonomous sidewalk walker: alternates organically between strolling, talking on phone while walking,
+            // and pausing briefly to check messages or answer an important call!
+            n.stateTimer -= dt;
+            if (n.stateTimer <= 0.0f)
+            {
+                const int roll = static_cast<int>((worldTimeS_ * 13.0f) + i * 7) % 5;
+                if (roll == 0)
+                {
+                    n.behavior = NpcBehavior::CheckingPhone;
+                    n.holdPhoneLow = true; n.holdPhoneEar = false;
+                    n.stateTimer = 4.2f;
+                }
+                else if (roll == 1 || roll == 2)
+                {
+                    n.behavior = NpcBehavior::WalkingSidewalk;
+                    n.holdPhoneEar = true; n.holdPhoneLow = false; // Walking & talking on phone!
+                    n.stateTimer = 8.5f;
+                }
+                else
+                {
+                    n.behavior = NpcBehavior::WalkingSidewalk;
+                    n.holdPhoneEar = false; n.holdPhoneLow = false;
+                    n.stateTimer = 9.5f;
+                }
+            }
+
+            if (n.behavior == NpcBehavior::WalkingSidewalk && n.waveTimer <= 0.0f)
+            {
+                const Vec2 gp = npcWaypoints_[n.waypointBase + n.waypointCur];
+                const float gx = gp.x - n.pos.x;
+                const float gz = gp.y - n.pos.z;
+                const float gd = std::sqrt(gx * gx + gz * gz);
+                if (gd < 1.65f)
+                {
+                    n.waypointCur = (n.waypointCur + 1) % n.waypointCount;
+                }
+                else
+                {
+                    float dx = gx / gd, dz = gz / gd;
+                    // PREDICTIVE OBSTACLE AVOIDANCE FEELER (1.8m ahead) so bots steer gracefully AROUND walls/barriers!
+                    Vec3 feeler{n.pos.x + dx * 1.8f, n.pos.y, n.pos.z + dz * 1.8f};
+                    Vec3 zv{0, 0, 0};
+                    float fImp = 0.0f;
+                    if (ResolveCircleBarriers(feeler, zv, 0.78f, fImp))
+                    {
+                        // Steer tangentially right along cleared side!
+                        const float sideX = -dz, sideZ = dx;
+                        const float pushDot = (feeler.x - n.pos.x) * sideX + (feeler.z - n.pos.z) * sideZ;
+                        const float sgn = (pushDot >= 0.0f) ? 1.0f : -1.0f;
+                        dx = dx * 0.25f + sideX * sgn * 0.96f;
+                        dz = dz * 0.25f + sideZ * sgn * 0.96f;
+                        const float dl = std::sqrt(dx * dx + dz * dz);
+                        dx /= std::max(dl, 0.01f); dz /= std::max(dl, 0.01f);
+                    }
+                    // Soft social spacing from other pedestrians
+                    for (size_t j = 0; j < npcs_.size(); ++j)
+                    {
+                        if (j == i) continue;
+                        const float sx = n.pos.x - npcs_[j].pos.x;
+                        const float sz = n.pos.z - npcs_[j].pos.z;
+                        const float sd2 = sx * sx + sz * sz;
+                        if (sd2 < 1.44f && sd2 > 1e-4f)
+                        {
+                            const float sd = std::sqrt(sd2);
+                            dx += (sx / sd) * (1.2f - sd) * 0.9f;
+                            dz += (sz / sd) * (1.2f - sd) * 0.9f;
+                        }
+                    }
+                    const float dl = std::sqrt(dx * dx + dz * dz);
+                    dx /= std::max(dl, 0.01f); dz /= std::max(dl, 0.01f);
+
+                    const float spd = n.holdPhoneEar ? (n.walkSpeed * 0.84f) : n.walkSpeed;
+                    n.vel.x = ExpDecay(n.vel.x, dx * spd, 6.0f, dt);
+                    n.vel.z = ExpDecay(n.vel.z, dz * spd, 6.0f, dt);
+                    n.targetYawRad = std::atan2(n.vel.x, -n.vel.z);
+                }
+            }
+            else
+            {
+                n.vel.x = ExpDecay(n.vel.x, 0.0f, 8.0f, dt);
+                n.vel.z = ExpDecay(n.vel.z, 0.0f, 8.0f, dt);
+            }
+        }
+        else
+        {
+            // Stationary lifelike Algiers character (talking on phone, checking phone, chatting pair,
+            // taking photo of Maqam, casual smoking, mosque visitor, cafe regular, DGSN officer)
+            n.vel.x = ExpDecay(n.vel.x, 0.0f, 8.0f, dt);
+            n.vel.z = ExpDecay(n.vel.z, 0.0f, 8.0f, dt);
+
+            if (n.behavior == NpcBehavior::TalkingOnPhone)    { n.holdPhoneEar = true;  n.holdPhoneLow = false; n.holdPhoneCam = false; }
+            else if (n.behavior == NpcBehavior::CheckingPhone){ n.holdPhoneEar = false; n.holdPhoneLow = true;  n.holdPhoneCam = false; }
+            else if (n.behavior == NpcBehavior::TakingPhotoMaqam)
+            {
+                n.holdPhoneCam = true;
+                n.targetYawRad = std::atan2(0.0f - n.pos.x, -(0.0f - n.pos.z)); // Face Maqam Echahid!
+            }
+            else if (n.behavior == NpcBehavior::SmokingCasual && dHero < 48.0f && fxParticles_.size() < 220)
+            {
+                n.smokeTimer += dt;
+                if (n.smokeTimer > 1.85f)
+                {
+                    n.smokeTimer = 0.0f;
+                    FxParticle sp;
+                    sp.pos = n.pos + Vec3{std::sin(n.yawRad) * 0.25f, 1.54f * n.heightScale, -std::cos(n.yawRad) * 0.25f};
+                    sp.vel = {RandRange(fxRng_, -0.10f, 0.14f), 0.42f, RandRange(fxRng_, -0.10f, 0.10f)};
+                    sp.color = {0.82f, 0.86f, 0.90f};
+                    sp.alpha = 0.28f; sp.size = 0.06f; sp.grow = 0.26f;
+                    sp.life = 1.6f; sp.softness = 1.5f;
+                    fxParticles_.push_back(sp);
+                }
+            }
+        }
+
+        // Integrate position + HARD 4-ITERATION OBB WALL/BARRIER COLLISION (ZERO wall phasing EVER!)
+        n.pos.x += n.vel.x * dt;
+        n.pos.z += n.vel.z * dt;
+        float wallImp = 0.0f;
+        if (ResolveCircleBarriers(n.pos, n.vel, 0.52f, wallImp) && n.waypointCount > 0)
+        {
+            // If blocked head-on, advance cleanly to next open sidewalk waypoint!
+            n.waypointCur = (n.waypointCur + 1) % n.waypointCount;
+        }
+        // Keep NPCs from clipping through parked TMAX / player cars / hero!
+        auto avoidCircle = [&](const Vec3& cp, float minR)
+        {
+            const float dx = n.pos.x - cp.x, dz = n.pos.z - cp.z;
+            const float d2 = dx * dx + dz * dz;
+            if (d2 < minR * minR && d2 > 1e-5f)
+            {
+                const float d = std::sqrt(d2);
+                const float push = (minR - d) + 0.01f;
+                n.pos.x += (dx / d) * push;
+                n.pos.z += (dz / d) * push;
+            }
+        };
+        avoidCircle(tmax_.GetState().position, 1.32f);
+        for (const auto& c : cars_) avoidCircle(c.GetState().position, 2.02f);
+        if (activeVehicleIdx_ == -1) avoidCircle(heroPos, 0.88f);
+
+        // Snap feet flush to Algiers terrain elevation (zero floating or sinking bots!)
+        n.pos.y = world_.SampleTerrainHeight(n.pos.x, n.pos.z);
+
+        // Smooth heading interpolation & gait cadence synced strictly to actual ground speed
+        n.yawRad += WrapAngleDiff(n.targetYawRad, n.yawRad) * Clamp(dt * 6.5f, 0.0f, 1.0f);
+        const float spdNow = LengthXZ(n.vel);
+        if (spdNow > 0.12f)
+        {
+            n.gaitPhase = std::fmod(n.gaitPhase + (spdNow / 0.84f) * Core::kPi * dt, Core::kTwoPi);
+        }
+        else
+        {
+            n.gaitPhase = ExpDecay(n.gaitPhase, 0.0f, 6.0f, dt);
+        }
+    }
+}
+
+void NativeEngine::RenderAlgerianNpcs(bool shadowOnly, const Mat4* lightVP)
+{
+    const Vec3 pPos = hero_.GetState().position;
+    const float maxDist = shadowOnly ? 55.0f : ((quality_ == GraphicsQuality::Medium) ? 95.0f : 145.0f);
+
+    for (const auto& n : npcs_)
+    {
+        if (LengthXZ(n.pos - pPos) > maxDist) continue;
+
+        HumanPalette pal;
+        pal.primary          = n.colPrimary;
+        pal.secondary        = n.colSecondary;
+        pal.accent           = n.colAccent;
+        pal.pants            = n.colPants;
+        pal.skin             = n.colSkin;
+        pal.headGear         = n.headGear;
+        pal.showLacosteBadge = n.wearLacoste;
+
+        HumanPose pose{};
+        const float t = n.actionPhase;
+        const float spd = LengthXZ(n.vel);
+        const float move01 = Clamp(spd / 1.45f, 0.0f, 1.0f);
+        const float sL = std::sin(n.gaitPhase);
+        const float sR = std::sin(n.gaitPhase + Core::kPi);
+        const float cL = std::cos(n.gaitPhase);
+        const float cR = std::cos(n.gaitPhase + Core::kPi);
+
+        pose.breathScale = 1.0f + std::sin(t * 2.1f) * 0.012f;
+        pose.pelvisY     = 0.89f + std::abs(sL) * 0.025f * move01;
+        pose.hipLPitch   = sL * DegToRad(26.0f) * move01;
+        pose.hipRPitch   = sR * DegToRad(26.0f) * move01;
+        pose.kneeLPitch  = -std::max(0.0f, -cL) * DegToRad(40.0f) * move01;
+        pose.kneeRPitch  = -std::max(0.0f, -cR) * DegToRad(40.0f) * move01;
+        pose.pelvisYaw   =  sL * DegToRad(4.5f) * move01;
+        pose.torsoTwistY = -sL * DegToRad(6.0f) * move01;
+        pose.torsoLeanX  = DegToRad(2.5f) * move01;
+        pose.shLPitch    = sR * DegToRad(22.0f) * move01;
+        pose.shRPitch    = sL * DegToRad(22.0f) * move01;
+        pose.shLRoll     = DegToRad(5.0f);
+        pose.shRRoll     = DegToRad(5.0f);
+        pose.elbLPitch   = DegToRad(14.0f) + std::max(0.0f, sR) * DegToRad(16.0f) * move01;
+        pose.elbRPitch   = DegToRad(14.0f) + std::max(0.0f, sL) * DegToRad(16.0f) * move01;
+        pose.headYaw     = std::sin(t * 0.72f) * DegToRad(10.0f) * (1.0f - move01);
+
+        // Expressive authentic Algerian lifelike behavior animations!
+        if (n.waveTimer > 0.0f)
+        {
+            // Friendly wave reply ("وعليكم السلام خويا!")
+            pose.shRPitch  = DegToRad(132.0f);
+            pose.shRRoll   = DegToRad(22.0f) + std::sin(t * 11.0f) * DegToRad(14.0f);
+            pose.elbRPitch = DegToRad(24.0f) + std::sin(t * 11.0f) * DegToRad(10.0f);
+            pose.headPitch = DegToRad(-6.0f);
+        }
+        else if (n.holdPhoneEar)
+        {
+            // Talking naturally on smartphone held right against right ear + animated free left hand!
+            pose.showPhoneR = true;
+            pose.shRPitch   = DegToRad(52.0f);
+            pose.shRRoll    = DegToRad(12.0f);
+            pose.elbRPitch  = DegToRad(114.0f);
+            pose.headYaw    = std::sin(t * 1.4f) * DegToRad(8.0f);
+            pose.headPitch  = std::sin(t * 2.9f) * DegToRad(6.5f); // Conversational head nods!
+            if (move01 < 0.25f)
+            {
+                pose.shLPitch  = DegToRad(26.0f) + std::sin(t * 2.6f) * DegToRad(14.0f);
+                pose.elbLPitch = DegToRad(54.0f) + std::cos(t * 3.1f) * DegToRad(16.0f);
+            }
+        }
+        else if (n.holdPhoneLow)
+        {
+            // Checking texts / scrolling on glowing smartphone held comfortably in front of chest!
+            pose.showPhoneR = true;
+            pose.phoneVerticalCam = true;
+            pose.shRPitch   = DegToRad(34.0f);
+            pose.shRRoll    = DegToRad(-12.0f);
+            pose.elbRPitch  = DegToRad(66.0f);
+            pose.shLPitch   = DegToRad(28.0f);
+            pose.shLRoll    = DegToRad(-10.0f);
+            pose.elbLPitch  = DegToRad(58.0f);
+            pose.headPitch  = DegToRad(-24.0f); // Looking down at glowing OLED screen!
+        }
+        else if (n.holdPhoneCam)
+        {
+            // Holding smartphone up photographing monumental Maqam Echahid!
+            pose.showPhoneR = true;
+            pose.phoneVerticalCam = true;
+            pose.shRPitch   = DegToRad(74.0f);
+            pose.shRRoll    = DegToRad(-10.0f);
+            pose.elbRPitch  = DegToRad(48.0f);
+            pose.shLPitch   = DegToRad(70.0f);
+            pose.shLRoll    = DegToRad(-12.0f);
+            pose.elbLPitch  = DegToRad(48.0f);
+            pose.headPitch  = DegToRad(18.0f); // Gazing up at 92m palm leaves!
+        }
+        else if (n.behavior == NpcBehavior::ChattingPair)
+        {
+            // Lively Algerian street conversation (alternating speaker hand gestures + listener nods!)
+            const float speak = std::sin(t * 0.75f + (n.isPairLeader ? 0.0f : Core::kPi));
+            if (speak > 0.0f)
+            {
+                pose.shRPitch  = DegToRad(34.0f) + std::sin(t * 3.8f) * DegToRad(18.0f);
+                pose.elbRPitch = DegToRad(64.0f) + std::cos(t * 4.2f) * DegToRad(16.0f);
+                pose.shLPitch  = DegToRad(24.0f) + std::cos(t * 3.1f) * DegToRad(12.0f);
+                pose.elbLPitch = DegToRad(52.0f);
+                pose.torsoTwistY = std::sin(t * 1.9f) * DegToRad(7.0f);
+            }
+            else
+            {
+                pose.headPitch = std::sin(t * 3.2f) * DegToRad(7.0f); // Nodding attentively!
+                pose.shRPitch  = DegToRad(12.0f); pose.elbRPitch = DegToRad(38.0f);
+                pose.shLPitch  = DegToRad(12.0f); pose.elbLPitch = DegToRad(36.0f);
+            }
+        }
+        else if (n.behavior == NpcBehavior::SmokingCasual)
+        {
+            pose.showCigaretteR = true;
+            const bool puff = (std::fmod(t, 5.2f) < 1.35f);
+            pose.shRPitch  = puff ? DegToRad(46.0f) : DegToRad(18.0f);
+            pose.shRRoll   = puff ? DegToRad(-12.0f) : DegToRad(6.0f);
+            pose.elbRPitch = puff ? DegToRad(94.0f) : DegToRad(44.0f);
+        }
+        else if (n.behavior == NpcBehavior::PoliceDirecting)
+        {
+            // Crisp DGSN Algerian traffic officer waving vehicles forward through open barrage lane!
+            const float wave = std::sin(t * 3.4f);
+            pose.shRPitch  = DegToRad(84.0f) + wave * DegToRad(26.0f);
+            pose.shRRoll   = DegToRad(16.0f);
+            pose.elbRPitch = DegToRad(28.0f) + std::max(0.0f, wave) * DegToRad(36.0f);
+            pose.shLPitch  = DegToRad(14.0f);
+            pose.elbLPitch = DegToRad(28.0f);
+            pose.headYaw   = std::sin(t * 1.1f) * DegToRad(24.0f);
+        }
+        else if (n.behavior == NpcBehavior::MosqueVisitor)
+        {
+            // Calm, serene respectful posture near neighborhood mosque (hands resting gently)
+            pose.shLPitch  = DegToRad(16.0f); pose.elbLPitch = DegToRad(42.0f);
+            pose.shRPitch  = DegToRad(16.0f); pose.elbRPitch = DegToRad(42.0f);
+            pose.headYaw   = std::sin(t * 0.45f) * DegToRad(10.0f);
+        }
+
+        const Mat4 root = Mat4::TransformWorld(n.pos, n.yawRad, 0.0f, 0.0f,
+                                               {n.heightScale, n.heightScale, n.heightScale});
+        RenderAnatomicalHuman(root, pal, pose, shadowOnly, lightVP);
     }
 }
 

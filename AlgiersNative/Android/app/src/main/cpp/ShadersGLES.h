@@ -125,8 +125,8 @@ float unpackDepth(vec2 rg) {
     return rg.x + rg.y / 255.0;
 }
 
-// 9-tap rotated Poisson-disk PCF shadow filter for smooth, crisp Mediterranean shadows
-float calcShadow(vec4 ls, float ndl, vec2 fragXY) {
+// Deterministic 9-tap Gaussian-weighted bilinear PCF shadow filter (ZERO shimmering grain noise!)
+float calcShadow(vec4 ls, float ndl) {
     if (uUseShadow < 0.5) return 1.0;
     vec3 proj = ls.xyz / ls.w;
     proj = proj * 0.5 + 0.5;
@@ -134,33 +134,24 @@ float calcShadow(vec4 ls, float ndl, vec2 fragXY) {
         return 1.0;
     }
     float edgeDist = min(min(proj.x, 1.0 - proj.x), min(proj.y, 1.0 - proj.y));
-    float edgeFade = smoothstep(0.01, 0.10, edgeDist);
+    float edgeFade = smoothstep(0.01, 0.12, edgeDist);
 
-    float bias = max(0.0018 * (1.0 - ndl), 0.00065);
-    float ang = hash12(fragXY) * 6.2831853;
-    float s = sin(ang), c = cos(ang);
-    mat2 rot = mat2(c, -s, s, c);
-
-    const vec2 disk[9] = vec2[9](
-        vec2( 0.000,  0.000),
-        vec2(-0.680, -0.360),
-        vec2( 0.720, -0.280),
-        vec2(-0.180,  0.760),
-        vec2( 0.280, -0.780),
-        vec2(-0.820,  0.420),
-        vec2( 0.840,  0.460),
-        vec2(-0.420, -0.860),
-        vec2( 0.440,  0.860)
-    );
+    // Smooth slope-scaled bias kills shadow acne without peter-panning
+    float bias = clamp(0.0014 * sqrt(max(1.0 - ndl * ndl, 0.0)) / max(ndl, 0.22), 0.00055, 0.0028);
 
     float occ = 0.0;
-    float radius = uShadowTexel * 1.65;
-    for (int i = 0; i < 9; ++i) {
-        vec2 uv = proj.xy + (rot * disk[i]) * radius;
-        float d = unpackDepth(texture(uShadowMap, uv).rg);
-        occ += (proj.z - bias > d) ? 0.0 : 1.0;
+    float r = uShadowTexel * 1.15;
+    // Fixed 3x3 tent kernel [1 2 1; 2 4 2; 1 2 1] / 16 — 100% temporally stable during movement!
+    for (int oy = -1; oy <= 1; ++oy) {
+        float wy = (oy == 0) ? 2.0 : 1.0;
+        for (int ox = -1; ox <= 1; ++ox) {
+            float wx = (ox == 0) ? 2.0 : 1.0;
+            vec2 uv = proj.xy + vec2(float(ox), float(oy)) * r;
+            float d = unpackDepth(texture(uShadowMap, uv).rg);
+            occ += ((proj.z - bias > d) ? 0.0 : 1.0) * (wx * wy);
+        }
     }
-    return mix(1.0, occ / 9.0, edgeFade);
+    return mix(1.0, occ * 0.0625, edgeFade);
 }
 
 // Seamless world-space triplanar texture sample (zero stretched UVs on curved lofts & buildings!)
@@ -253,20 +244,29 @@ void main() {
         rough = 0.08;
         metal = 0.22;
     } else if (uMatKind > 4.5 && uMatKind < 5.5) {
-        // 5: Automotive Metallic Clearcoat (TMAX & Algerian Cars) — subtle micro-flake richness
-        float flake = hash12(floor(vLocalPos.xz * 180.0 + vLocalPos.y * 120.0));
-        albedo *= (0.94 + 0.09 * flake);
+        // 5: Automotive Metallic Clearcoat (TMAX 560 & Algerian Cars) — silky smooth ceramic metallic, ZERO pixel sparkle!
+        rough = clamp(rough * 0.90, 0.08, 0.42);
+    } else if (uMatKind > 6.5) {
+        // 7: Crisp Printed Algerian Billboards, Road Signs, License Plates & Lacoste Logo Patch!
+        // Preserves full sharp photographic clarity & gentle floodlight glow at night
+        emissive += albedo * mix(0.08, 0.62, uNightFactor);
+        rough = 0.34;
     } else {
         // 0 & 6: Subtle non-flat micro-grain so ZERO surface ever looks like flat untextured plastic
-        albedo *= (0.95 + 0.05 * macroN);
+        albedo *= (0.96 + 0.04 * macroN);
     }
 
-    // Clamp max non-emissive diffuse reflectance to prevent unnatural glaring white albedo!
-    albedo = min(albedo, vec3(0.68, 0.66, 0.62));
+    // Clamp max non-emissive stone/wall reflectance to prevent glaring white washout (keep signs/logos vibrant!)
+    if (uMatKind < 6.5) {
+        albedo = min(albedo, vec3(0.70, 0.68, 0.64));
+    }
 
-    // Screen-space derivative bump mapping from texture relief (gives sharp 3D stone/gravel relief!)
+    vec3 V = normalize(uCamPos - vWorldPos);
+    float geomNdv = max(dot(geomN, V), 0.0);
+
+    // Anti-shimmer screen-space derivative bump mapping (clamped & faded at grazing angles / distance!)
     vec3 N = geomN;
-    if (uHasTex > 0.5 && uBumpStrength > 0.001) {
+    if (uHasTex > 0.5 && uBumpStrength > 0.001 && uMatKind < 6.5) {
         vec3 dPdx = dFdx(vWorldPos);
         vec3 dPdy = dFdy(vWorldPos);
         float dHdx = dFdx(microH);
@@ -274,14 +274,18 @@ void main() {
         vec3 r1 = cross(dPdy, geomN);
         vec3 r2 = cross(geomN, dPdx);
         float det = dot(dPdx, r1);
-        if (abs(det) > 1e-6) {
+        float absDet = abs(det);
+        if (absDet > 1e-5) {
             vec3 surfGrad = sign(det) * (dHdx * r1 + dHdy * r2);
-            float distFade = 1.0 - smoothstep(40.0, 220.0, length(uCamPos - vWorldPos));
-            N = normalize(abs(det) * geomN - uBumpStrength * distFade * surfGrad);
+            float gradLen = length(surfGrad);
+            float maxGrad = absDet * 0.85;
+            if (gradLen > maxGrad) surfGrad *= (maxGrad / max(gradLen, 1e-6));
+            float distFade = (1.0 - smoothstep(26.0, 130.0, length(uCamPos - vWorldPos)))
+                           * smoothstep(0.14, 0.48, geomNdv);
+            N = normalize(absDet * geomN - uBumpStrength * distFade * surfGrad);
         }
     }
 
-    vec3 V = normalize(uCamPos - vWorldPos);
     vec3 L = normalize(uSunDir);
     vec3 H = normalize(L + V);
 
@@ -305,14 +309,14 @@ void main() {
     // Dual-lobe crisp clearcoat & Mediterranean horizon reflection band on cars/TMAX/glass!
     vec3 R = reflect(-V, N);
     if (uClearcoat > 0.01) {
-        float ccSpec = pow(ndh, 128.0) * uClearcoat * 0.85;
-        float fresRim = pow(1.0 - ndv, 3.6) * uClearcoat;
-        float horBand = smoothstep(-0.08, 0.04, R.y) * (1.0 - smoothstep(0.04, 0.35, R.y));
-        spec += vec3(ccSpec) + uSkyColor * fresRim * 0.45 + vec3(0.95, 0.88, 0.72) * horBand * fresRim * 0.42;
+        float ccSpec = pow(ndh, 148.0) * uClearcoat * 0.92;
+        float fresRim = pow(1.0 - ndv, 3.4) * uClearcoat;
+        float horBand = smoothstep(-0.08, 0.04, R.y) * (1.0 - smoothstep(0.04, 0.34, R.y));
+        spec += vec3(ccSpec) + uSkyColor * fresRim * 0.48 + vec3(0.98, 0.91, 0.76) * horBand * fresRim * 0.46;
     }
 
     vec3 kD = (vec3(1.0) - F) * (1.0 - metal);
-    float shadow = (ndl > 0.001) ? calcShadow(vLightSpace, ndl, gl_FragCoord.xy) : 0.0;
+    float shadow = (ndl > 0.001) ? calcShadow(vLightSpace, max(dot(geomN, L), 0.0)) : 0.0;
     // Deep crisp Mediterranean shadow contrast (cool ambient fills shadow, never washes out!)
     vec3 direct = (kD * albedo / 3.14159265 + spec) * uSunColor * ndl * mix(0.08, 1.0, shadow);
 
@@ -445,7 +449,7 @@ float unpackDepth(vec2 rg) {
     return rg.x + rg.y / 255.0;
 }
 
-float calcShadow(vec4 ls, float ndl, vec2 fragXY) {
+float calcShadow(vec4 ls, float ndl) {
     if (uUseShadow < 0.5) return 1.0;
     vec3 proj = ls.xyz / ls.w;
     proj = proj * 0.5 + 0.5;
@@ -453,23 +457,19 @@ float calcShadow(vec4 ls, float ndl, vec2 fragXY) {
         return 1.0;
     }
     float edgeDist = min(min(proj.x, 1.0 - proj.x), min(proj.y, 1.0 - proj.y));
-    float edgeFade = smoothstep(0.01, 0.10, edgeDist);
-    float bias = max(0.0018 * (1.0 - ndl), 0.00065);
-    float ang = hash12(fragXY) * 6.2831853;
-    float s = sin(ang), c = cos(ang);
-    mat2 rot = mat2(c, -s, s, c);
-    const vec2 disk[9] = vec2[9](
-        vec2( 0.000,  0.000), vec2(-0.680, -0.360), vec2( 0.720, -0.280),
-        vec2(-0.180,  0.760), vec2( 0.280, -0.780), vec2(-0.820,  0.420),
-        vec2( 0.840,  0.460), vec2(-0.420, -0.860), vec2( 0.440,  0.860)
-    );
+    float edgeFade = smoothstep(0.01, 0.12, edgeDist);
+    float bias = clamp(0.0014 * sqrt(max(1.0 - ndl * ndl, 0.0)) / max(ndl, 0.22), 0.00055, 0.0028);
     float occ = 0.0;
-    float radius = uShadowTexel * 1.65;
-    for (int i = 0; i < 9; ++i) {
-        float d = unpackDepth(texture(uShadowMap, proj.xy + (rot * disk[i]) * radius).rg);
-        occ += (proj.z - bias > d) ? 0.0 : 1.0;
+    float r = uShadowTexel * 1.15;
+    for (int oy = -1; oy <= 1; ++oy) {
+        float wy = (oy == 0) ? 2.0 : 1.0;
+        for (int ox = -1; ox <= 1; ++ox) {
+            float wx = (ox == 0) ? 2.0 : 1.0;
+            float d = unpackDepth(texture(uShadowMap, proj.xy + vec2(float(ox), float(oy)) * r).rg);
+            occ += ((proj.z - bias > d) ? 0.0 : 1.0) * (wx * wy);
+        }
     }
-    return mix(1.0, occ / 9.0, edgeFade);
+    return mix(1.0, occ * 0.0625, edgeFade);
 }
 
 vec3 filmicGrade(vec3 hdr, float exposure, float vibrance) {
@@ -526,27 +526,33 @@ void main() {
     vec3 albedo = min(pow(max(srgbCol, vec3(0.0)), vec3(2.2)), vec3(0.56, 0.55, 0.52));
     float microH = dot(srgbCol, vec3(0.299, 0.587, 0.114));
 
-    // Derivative micro-bump for crisp tile mortar joints, grass clumps & rock strata!
+    vec3 V = normalize(uCamPos - vWorldPos);
+    float geomNdv = max(dot(geomN, V), 0.0);
+
+    // Anti-shimmer derivative micro-bump (clamped & faded at grazing angles / distance!)
     vec3 N = geomN;
     vec3 dPdx = dFdx(vWorldPos);
     vec3 dPdy = dFdy(vWorldPos);
     vec3 r1 = cross(dPdy, geomN);
     vec3 r2 = cross(geomN, dPdx);
     float det = dot(dPdx, r1);
-    if (abs(det) > 1e-6) {
-        float distFade = 1.0 - smoothstep(35.0, 180.0, length(uCamPos - vWorldPos));
+    float absDet = abs(det);
+    if (absDet > 1e-5) {
         vec3 surfGrad = sign(det) * (dFdx(microH) * r1 + dFdy(microH) * r2);
-        N = normalize(abs(det) * geomN - 0.52 * distFade * surfGrad);
+        float gradLen = length(surfGrad);
+        float maxGrad = absDet * 0.72;
+        if (gradLen > maxGrad) surfGrad *= (maxGrad / max(gradLen, 1e-6));
+        float distFade = (1.0 - smoothstep(22.0, 115.0, length(uCamPos - vWorldPos)))
+                       * smoothstep(0.16, 0.50, geomNdv);
+        N = normalize(absDet * geomN - 0.36 * distFade * surfGrad);
     }
 
-    vec3 V = normalize(uCamPos - vWorldPos);
     vec3 L = normalize(uSunDir);
     vec3 H = normalize(L + V);
     float ndl = max(dot(N, L), 0.0);
-    float rough = mix(0.86, 0.62, w.r); // Subtle polished sheen on Riadh El Feth granite tiles!
     float spec = pow(max(dot(N, H), 0.0), mix(14.0, 44.0, w.r)) * mix(0.03, 0.14, w.r);
 
-    float shadow = (ndl > 0.001) ? calcShadow(vLightSpace, ndl, gl_FragCoord.xy) : 0.0;
+    float shadow = (ndl > 0.001) ? calcShadow(vLightSpace, max(dot(geomN, L), 0.0)) : 0.0;
     vec3 direct = (albedo / 3.14159265 + vec3(spec)) * uSunColor * ndl * mix(0.08, 1.0, shadow);
 
     float hemi = N.y * 0.5 + 0.5;
@@ -635,45 +641,76 @@ float fbm(vec2 p) {
 void main() {
     vec3 dir = normalize(uCamFwd + vNDC.x * uAspect * uTanHalfFov * uCamRight + vNDC.y * uTanHalfFov * uCamUp);
     float elev = clamp(dir.y, 0.0, 1.0);
-    // Rich deep cobalt-to-azure vertical atmospheric curve (zero washed white band!)
-    vec3 sky = mix(uHorizonCol, uZenithCol, pow(elev, 0.48));
-
-    // Crisp sun halo & warm golden disk
     vec3 L = normalize(uSunDir);
     float sunCos = max(dot(dir, L), 0.0);
-    sky += uSunDiscCol * (pow(sunCos, 16.0) * 0.18 + pow(sunCos, 120.0) * 0.45);
-    sky += uSunDiscCol * smoothstep(0.9986, 0.9996, sunCos) * 1.85;
+    float sunsetBand = clamp(1.0 - abs(L.y - 0.16) * 3.2, 0.0, 1.0) * (1.0 - uNightFactor * 0.7);
 
-    // Volumetric sculpted Mediterranean cumulus clouds with shaded slate-blue bottoms!
-    if (dir.y > 0.06) {
-        vec2 uv = dir.xz / (dir.y + 0.22) * 1.55 + vec2(uTime * 0.006, -uTime * 0.003);
-        float c = fbm(uv);
-        float cShade = fbm(uv - L.xz * 0.16);
-        float cloudMask = smoothstep(0.56, 0.80, c) * smoothstep(0.06, 0.28, dir.y);
-        vec3 litCloud  = mix(vec3(0.76, 0.80, 0.86), vec3(0.14, 0.20, 0.34), uNightFactor);
-        vec3 darkCloud = mix(vec3(0.28, 0.42, 0.62), vec3(0.05, 0.08, 0.16), uNightFactor);
-        litCloud = mix(litCloud, uSunDiscCol * 0.88, pow(sunCos, 3.0) * 0.42);
-        vec3 cloudCol = mix(darkCloud, litCloud, clamp((c - cShade) * 2.2 + 0.58, 0.0, 1.0));
-        sky = mix(sky, cloudCol, cloudMask * 0.48);
+    // Physical Rayleigh-inspired deep sapphire zenith -> vivid cerulean mid -> warm coastal horizon
+    vec3 midSky = mix(uHorizonCol, uZenithCol, 0.48);
+    vec3 sky = mix(uHorizonCol, midSky, smoothstep(0.0, 0.24, elev));
+    sky = mix(sky, uZenithCol, pow(elev, 0.56));
+    // Golden-violet Mediterranean sunset horizon ribbon
+    vec3 sunsetGlow = mix(vec3(0.95, 0.42, 0.16), vec3(0.46, 0.22, 0.48), smoothstep(0.02, 0.26, elev));
+    sky = mix(sky, sky + sunsetGlow * (0.28 + 0.52 * pow(sunCos, 2.2)), sunsetBand * (1.0 - smoothstep(0.0, 0.42, elev)));
+
+    // Henyey-Greenstein Mie forward sun scattering + razor-sharp golden solar disc
+    float mieG = 0.78;
+    float miePhase = (1.0 - mieG * mieG) / (4.0 * 3.14159 * pow(max(1.0 + mieG * mieG - 2.0 * mieG * sunCos, 0.02), 1.5));
+    sky += uSunDiscCol * (min(miePhase, 3.2) * 0.11 + pow(sunCos, 160.0) * 0.55) * (1.0 - uNightFactor * 0.85);
+    sky += uSunDiscCol * smoothstep(0.9989, 0.9997, sunCos) * 2.10 * (1.0 - uNightFactor);
+
+    // High-altitude silky Mediterranean cirrus wisps (sharp & delicate!)
+    if (dir.y > 0.04) {
+        vec2 cuv = dir.xz / (dir.y + 0.16) * 0.85 + vec2(uTime * 0.0022, uTime * 0.0011);
+        float ci = fbm(cuv * vec2(1.0, 2.4) + vec2(fbm(cuv * 1.4) * 0.8, 0.0));
+        float ciMask = smoothstep(0.60, 0.84, ci) * smoothstep(0.04, 0.22, dir.y) * (1.0 - smoothstep(0.55, 0.96, dir.y));
+        vec3 ciCol = mix(vec3(0.84, 0.89, 0.96), vec3(0.16, 0.22, 0.36), uNightFactor);
+        ciCol = mix(ciCol, uSunDiscCol, sunsetBand * 0.65);
+        sky = mix(sky, ciCol, ciMask * 0.28);
     }
 
-    // Crisp twinkling stars over Algiers Bay at night
-    if (uNightFactor > 0.2 && dir.y > 0.06) {
-        vec2 sg = floor(dir.xz / (dir.y + 0.32) * 165.0);
+    // Dual-lit volumetric Mediterranean cumulus clouds with crisp silver sun-lining!
+    if (dir.y > 0.05) {
+        vec2 uv = dir.xz / (dir.y + 0.21) * 1.45 + vec2(uTime * 0.0052, -uTime * 0.0024);
+        float warp = fbm(uv * 0.65 + 3.1);
+        float c = fbm(uv + vec2(warp * 0.32, -warp * 0.22));
+        float cShade = fbm(uv + vec2(warp * 0.32, -warp * 0.22) - L.xz * 0.14);
+        float cloudMask = smoothstep(0.55, 0.77, c) * smoothstep(0.05, 0.24, dir.y);
+        float rim = smoothstep(0.54, 0.64, c) * (1.0 - smoothstep(0.64, 0.78, c)) * pow(sunCos, 4.0);
+        vec3 litCloud  = mix(vec3(0.86, 0.89, 0.94), vec3(0.13, 0.19, 0.32), uNightFactor);
+        vec3 darkCloud = mix(vec3(0.28, 0.41, 0.60), vec3(0.04, 0.07, 0.15), uNightFactor);
+        litCloud = mix(litCloud, uSunDiscCol * 0.95, clamp(pow(sunCos, 2.5) * 0.45 + sunsetBand * 0.48, 0.0, 0.85));
+        float lightAmt = clamp((c - cShade) * 2.8 + 0.56, 0.0, 1.0);
+        vec3 cloudCol = mix(darkCloud, litCloud, lightAmt) + uSunDiscCol * rim * 0.75 * (1.0 - uNightFactor);
+        sky = mix(sky, cloudCol, cloudMask * 0.58);
+    }
+
+    // Crisp luminous moon + multi-magnitude twinkling stars over Algiers Bay at night!
+    if (uNightFactor > 0.15 && dir.y > 0.03) {
+        vec3 moonDir = normalize(vec3(-0.42, 0.52, -0.74));
+        float moonCos = max(dot(dir, moonDir), 0.0);
+        float moonDisc = smoothstep(0.9990, 0.9995, moonCos);
+        float moonHalo = pow(moonCos, 48.0) * 0.22 + pow(moonCos, 8.0) * 0.04;
+        sky += vec3(0.84, 0.90, 1.0) * (moonDisc * 1.45 + moonHalo) * uNightFactor;
+
+        vec2 sg = floor(dir.xz / (dir.y + 0.28) * 190.0);
         float st = hash21(sg);
-        if (st > 0.993) {
-            float tw = 0.55 + 0.45 * sin(uTime * 3.2 + st * 90.0);
-            sky += vec3(0.88, 0.94, 1.0) * tw * uNightFactor * smoothstep(0.06, 0.32, dir.y);
+        if (st > 0.992) {
+            float tw = 0.60 + 0.40 * sin(uTime * 2.8 + st * 120.0);
+            float mag = mix(0.45, 1.25, fract(st * 137.5));
+            sky += vec3(0.88, 0.94, 1.0) * tw * mag * uNightFactor * smoothstep(0.04, 0.28, dir.y);
         }
     }
 
-    // Below horizon: deep sapphire Mediterranean sea color (NEVER blank white void!)
+    // Below horizon: deep sapphire Mediterranean sea backdrop (NEVER blank white void!)
     if (dir.y < 0.0) {
-        vec3 seaDeep = mix(vec3(0.015, 0.12, 0.32), vec3(0.01, 0.025, 0.08), uNightFactor);
-        sky = mix(uHorizonCol * 0.72, seaDeep, clamp(-dir.y * 6.0, 0.0, 1.0));
+        vec3 seaDeep = mix(vec3(0.012, 0.11, 0.30), vec3(0.008, 0.022, 0.075), uNightFactor);
+        sky = mix(uHorizonCol * 0.74, seaDeep, clamp(-dir.y * 5.8, 0.0, 1.0));
     }
 
-    vec3 outSky = pow(clamp(sky, 0.0, 0.94), vec3(1.0 / 2.2));
+    // Subtle 8-bit dither eliminates concentric sky gradient banding on mobile OLED screens
+    float dither = (hash21(gl_FragCoord.xy) - 0.5) / 255.0;
+    vec3 outSky = clamp(pow(clamp(sky, 0.0, 0.96), vec3(1.0 / 2.2)) + vec3(dither), 0.0, 0.96);
     fragColor = vec4(outSky, 1.0);
 }
 )";

@@ -114,7 +114,7 @@ public final class MainActivity extends Activity implements
         col.setPadding((int)(24 * dp), (int)(18 * dp), (int)(24 * dp), (int)(26 * dp));
 
         TextView badge = new TextView(this);
-        badge.setText("DZ 16 · v2.0.0 HD · C++20 NATIVE · OpenGL ES 3.0 · REAL HUMAN AUDIO");
+        badge.setText("DZ 16 · v3.0.0 ULTRA · C++20 NATIVE · GLES 3.0 · REAL HUMAN AUDIO");
         badge.setTextColor(0xFFFACA16);
         badge.setTextSize(11f);
         badge.setTypeface(Typeface.DEFAULT_BOLD);

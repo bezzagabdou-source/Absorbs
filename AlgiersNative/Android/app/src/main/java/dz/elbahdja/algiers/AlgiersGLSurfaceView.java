@@ -69,6 +69,13 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
             uploadAssetTexAny(NativeBridge.TEX_MED_GRASS,     new String[]{"textures/T_Algiers_MedGrass_D.jpg", "textures/T_Algiers_MedGrass_D.png"}, 1024);
             uploadAssetTexAny(NativeBridge.TEX_LIMESTONE,     new String[]{"textures/T_Algiers_LimestonePlaster_D.jpg", "textures/T_Algiers_LimestonePlaster_D.png"}, 1024);
             uploadAssetTexAny(NativeBridge.TEX_MASHRABIYA,    new String[]{"textures/T_Algiers_Mashrabiya_D.jpg", "textures/T_Algiers_Mashrabiya_D.png"}, 1024);
+            // v3.0.0 Authentic Algerian Street Billboards, N11 Highway Gantry & Embroidered Lacoste Emblem!
+            uploadAssetTexAny(NativeBridge.TEX_AD_SODA,       new String[]{"textures/T_Ad_Algiers_Soda_D.jpg", "textures/T_Ad_Algiers_Soda_D.png"}, 1024);
+            uploadAssetTexAny(NativeBridge.TEX_AD_TELECOM,    new String[]{"textures/T_Ad_Algiers_Telecom_D.jpg", "textures/T_Ad_Algiers_Telecom_D.png"}, 1024);
+            uploadAssetTexAny(NativeBridge.TEX_AD_MOBILIS,    new String[]{"textures/T_Ad_Algiers_Mobilis_D.jpg", "textures/T_Ad_Algiers_Mobilis_D.png"}, 1024);
+            uploadAssetTexAny(NativeBridge.TEX_AD_OOREDOO,    new String[]{"textures/T_Ad_Algiers_Ooredoo_D.jpg", "textures/T_Ad_Algiers_Ooredoo_D.png"}, 1024);
+            uploadAssetTexAny(NativeBridge.TEX_SIGN_ROAD,     new String[]{"textures/T_Sign_Algiers_Road_D.jpg", "textures/T_Sign_Algiers_Road_D.png"}, 1024);
+            uploadAssetTexAny(NativeBridge.TEX_LACOSTE_LOGO,  new String[]{"textures/T_Lacoste_Logo_D.png", "textures/T_Lacoste_Logo_D.jpg"}, 512);
             lastTimeNs = SystemClock.elapsedRealtimeNanos();
         }
 

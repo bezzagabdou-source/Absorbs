@@ -404,6 +404,132 @@ public:
         }
     }
 
+    // Smooth-shaded organic closed loft (averaged vertex normals — zero blocky facets!)
+    // Ring vertex order around +Y or axis should be CCW when viewed from the back of the first ring
+    // (outward normal = (r0[ni]-r0[i]) x (r1[i]-r0[i])).
+    void AddSmoothLoft(int mat, const std::vector<std::vector<Vec3>>& rings, bool capEnds = true, bool flipNormals = false)
+    {
+        if (rings.size() < 2) return;
+        const size_t rc = rings.size();
+        const size_t k = rings[0].size();
+        if (k < 3) return;
+        auto& sm = model_.GetOrCreateSubMesh(mat);
+        const uint32_t base = static_cast<uint32_t>(sm.vertices.size());
+
+        std::vector<Vec3> norms(rc * k, {0, 0, 0});
+        for (size_t r = 0; r < rc; ++r)
+        {
+            for (size_t i = 0; i < k; ++i)
+            {
+                const float u = static_cast<float>(i) / static_cast<float>(k);
+                const float v = static_cast<float>(r) / static_cast<float>(rc - 1);
+                sm.vertices.push_back({rings[r][i], {0, 1, 0}, {u, v}});
+            }
+        }
+        auto addTriN = [&](size_t a, size_t b, size_t c)
+        {
+            if (flipNormals) std::swap(b, c);
+            const Vec3& pa = sm.vertices[base + a].pos;
+            const Vec3& pb = sm.vertices[base + b].pos;
+            const Vec3& pc = sm.vertices[base + c].pos;
+            const Vec3 fn = (pb - pa).Cross(pc - pa);
+            norms[a] += fn; norms[b] += fn; norms[c] += fn;
+            sm.indices.push_back(base + static_cast<uint32_t>(a));
+            sm.indices.push_back(base + static_cast<uint32_t>(b));
+            sm.indices.push_back(base + static_cast<uint32_t>(c));
+        };
+        for (size_t r = 0; r + 1 < rc; ++r)
+        {
+            for (size_t i = 0; i < k; ++i)
+            {
+                const size_t ni = (i + 1) % k;
+                const size_t a = r * k + i;
+                const size_t b = r * k + ni;
+                const size_t c = (r + 1) * k + ni;
+                const size_t d = (r + 1) * k + i;
+                addTriN(a, b, c);
+                addTriN(a, c, d);
+            }
+        }
+        for (size_t idx = 0; idx < norms.size(); ++idx)
+        {
+            const float len = norms[idx].Length();
+            sm.vertices[base + idx].normal = (len > 1e-6f) ? (norms[idx] / len) : Vec3{0, 1, 0};
+        }
+        if (capEnds)
+        {
+            auto cap = [&](const std::vector<Vec3>& ring, bool flip)
+            {
+                Vec3 cen{0, 0, 0};
+                for (const auto& p : ring) cen += p;
+                cen = cen / static_cast<float>(k);
+                for (size_t i = 0; i < k; ++i)
+                {
+                    const size_t ni = (i + 1) % k;
+                    if (flip ^ flipNormals) AddTri(mat, cen, ring[ni], ring[i]);
+                    else                    AddTri(mat, cen, ring[i], ring[ni]);
+                }
+            };
+            cap(rings.front(), true);
+            cap(rings.back(), false);
+        }
+    }
+
+    // Anatomical smooth tapered elliptical limb along Y with rounded hemisphere joint caps (ZERO Minecraft edges!)
+    void AddAnatomicalLimbY(int mat, float yTop, float yBot,
+                            float rxTop, float rzTop,
+                            float rxMid, float rzMid,
+                            float rxBot, float rzBot,
+                            float midBias = 0.45f, int slices = 14)
+    {
+        constexpr int kBodyRings = 7;
+        std::vector<std::vector<Vec3>> rings;
+        rings.reserve(kBodyRings + 4);
+        auto pushRing = [&](float y, float rx, float rz, float zShift)
+        {
+            std::vector<Vec3> rg;
+            rg.reserve(static_cast<size_t>(slices));
+            for (int i = 0; i < slices; ++i)
+            {
+                // Reverse angle sign so going yBot -> yTop yields strict outward CCW normals!
+                const float a = -static_cast<float>(i) / static_cast<float>(slices) * Core::kTwoPi;
+                rg.push_back({std::cos(a) * rx, y, std::sin(a) * rz + zShift});
+            }
+            rings.push_back(std::move(rg));
+        };
+        const float rCapBot = std::max(rxBot, rzBot) * 0.72f;
+        const float rCapTop = std::max(rxTop, rzTop) * 0.72f;
+        // Rounded lower cap
+        pushRing(yBot - rCapBot * 0.92f, rxBot * 0.24f, rzBot * 0.24f, 0.0f);
+        pushRing(yBot - rCapBot * 0.55f, rxBot * 0.74f, rzBot * 0.74f, 0.0f);
+        // Sculpted muscular shaft (yBot -> yTop)
+        for (int s = 0; s < kBodyRings; ++s)
+        {
+            const float u = static_cast<float>(s) / static_cast<float>(kBodyRings - 1); // 0=bot, 1=top
+            const float y = Core::Lerp(yBot, yTop, u);
+            float rx, rz;
+            if (u < midBias)
+            {
+                const float t = std::sin((u / std::max(midBias, 0.01f)) * Core::kHalfPi);
+                rx = Core::Lerp(rxBot, rxMid, t);
+                rz = Core::Lerp(rzBot, rzMid, t);
+            }
+            else
+            {
+                const float t = std::sin(((1.0f - u) / std::max(1.0f - midBias, 0.01f)) * Core::kHalfPi);
+                rx = Core::Lerp(rxTop, rxMid, t);
+                rz = Core::Lerp(rzTop, rzMid, t);
+            }
+            // Subtle natural organic curve along Z
+            const float zOff = std::sin(u * Core::kPi) * (rzMid - rzBot) * 0.22f;
+            pushRing(y, rx, rz, zOff);
+        }
+        // Rounded upper cap
+        pushRing(yTop + rCapTop * 0.55f, rxTop * 0.76f, rzTop * 0.76f, 0.0f);
+        pushRing(yTop + rCapTop * 0.92f, rxTop * 0.24f, rzTop * 0.24f, 0.0f);
+        AddSmoothLoft(mat, rings, true, false);
+    }
+
     // Merge another SceneModel into this one with transform (used to assemble AlgiersDistrictChunk.glb!)
     void AppendModel(const SceneModel& src, const Transform3D& tr)
     {

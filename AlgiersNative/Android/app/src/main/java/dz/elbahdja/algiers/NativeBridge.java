@@ -5,7 +5,7 @@ public final class NativeBridge {
         System.loadLibrary("elbahdja_native");
     }
 
-    // Texture slot constants matching NativeEngine.h (13 HD PBR slots!)
+    // Texture slot constants matching NativeEngine.h (19 HD PBR & real Algerian street slots!)
     public static final int TEX_ASPHALT       = 0;
     public static final int TEX_GRAFFITI_1    = 1;
     public static final int TEX_GRAFFITI_2    = 2;
@@ -19,6 +19,12 @@ public final class NativeBridge {
     public static final int TEX_MED_GRASS     = 10;
     public static final int TEX_LIMESTONE     = 11;
     public static final int TEX_MASHRABIYA    = 12;
+    public static final int TEX_AD_SODA       = 13;
+    public static final int TEX_AD_TELECOM    = 14;
+    public static final int TEX_AD_MOBILIS    = 15;
+    public static final int TEX_AD_OOREDOO    = 16;
+    public static final int TEX_SIGN_ROAD     = 17;
+    public static final int TEX_LACOSTE_LOGO  = 18;
 
     // Action IDs for nativeTriggerAction
     public static final int ACT_MOUNT_TOGGLE  = 1;

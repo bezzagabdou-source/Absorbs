@@ -44,7 +44,13 @@ enum TextureSlot : int
     TEX_MED_GRASS      = 10,
     TEX_LIMESTONE      = 11,
     TEX_MASHRABIYA     = 12,
-    TEX_COUNT          = 13
+    TEX_AD_SODA        = 13,
+    TEX_AD_TELECOM     = 14,
+    TEX_AD_MOBILIS     = 15,
+    TEX_AD_OOREDOO     = 16,
+    TEX_SIGN_ROAD      = 17,
+    TEX_LACOSTE_LOGO   = 18,
+    TEX_COUNT          = 19
 };
 
 // Audio & Voice event codes passed up to AlgiersAudioManager.java
@@ -123,6 +129,7 @@ struct GpuDrawBatch
     bool doubleSided = false;
     bool alphaBlend = false;
     bool isPaintSlot = false; // allows per-instance tinting for AI traffic cars
+    int humanTintChannel = 0; // 0=none, 1=primary, 2=secondary, 3=accent, 4=skin
     int texSlot = -1;
     float uvScaleX = 1.0f;
     float uvScaleY = 1.0f;
@@ -177,6 +184,92 @@ struct DecalQuad
     float roughness = 0.72f;
     float metallic = 0.0f;
     Core::Vec3 emissive{0.0f, 0.0f, 0.0f};
+    bool isSign = false; // crisp billboard/road-sign/logo shader mode (matKind=7)
+};
+
+// Lifelike Algerian Pedestrian AI Bot Behaviors ("بوتات جزائريين واقعيين")
+enum class NpcBehavior : int
+{
+    WalkingSidewalk = 0, // Natural sidewalk stroll with predictive obstacle avoidance
+    TalkingOnPhone  = 1, // Smartphone held to ear, head nods & free hand gesturing!
+    CheckingPhone   = 2, // Looking down reading/texting on glowing smartphone
+    ChattingPair    = 3, // Two neighbors facing each other animating hand gestures
+    SmokingCasual   = 4, // Relaxed smoke near Cafe El Bahdja with rising wisps
+    PoliceDirecting = 5, // DGSN officer at barrage waving traffic through smoothly
+    CafeStanding    = 6, // Relaxed Algerian cafe regular chatting & sipping
+    MosqueVisitor   = 7, // Respectful visitor in white qamis & chachia near mosque
+    TakingPhotoMaqam= 8, // Tourist/local holding phone up photographing Maqam Echahid!
+    ReactiveDodge   = 9  // Stepping aside quickly if player sprints/drives close
+};
+
+struct AlgerianNpc
+{
+    Core::Vec3 pos{0, 0, 0};
+    Core::Vec3 vel{0, 0, 0};
+    Core::Vec3 homePos{0, 0, 0};
+    Core::Vec3 walkGoal{0, 0, 0};
+    float yawRad = 0.0f;
+    float targetYawRad = 0.0f;
+    float walkSpeed = 1.45f;
+    float gaitPhase = 0.0f;
+    float stateTimer = 0.0f;
+    float actionPhase = 0.0f;
+    float waveTimer = 0.0f;
+    float smokeTimer = 0.0f;
+    float heightScale = 1.0f;
+    int headGear = 0;      // 0=fade hair, 1=Lacoste cap, 2=white chachia, 3=DGSN police cap
+    bool wearLacoste = false;
+    bool holdPhoneEar = false;
+    bool holdPhoneLow = false;
+    bool holdPhoneCam = false;
+    bool isPairLeader = false;
+    int pairIndex = -1;
+    int waypointBase = 0;
+    int waypointCount = 0;
+    int waypointCur = 0;
+    NpcBehavior behavior = NpcBehavior::WalkingSidewalk;
+    NpcBehavior baseBehavior = NpcBehavior::WalkingSidewalk;
+    Core::Vec3 colPrimary{0.02f, 0.24f, 0.11f};
+    Core::Vec3 colSecondary{0.78f, 0.80f, 0.82f};
+    Core::Vec3 colAccent{0.04f, 0.10f, 0.26f};
+    Core::Vec3 colPants{0.08f, 0.10f, 0.14f};
+    Core::Vec3 colSkin{0.58f, 0.34f, 0.20f};
+};
+
+struct HumanPalette
+{
+    Core::Vec3 primary{0.02f, 0.24f, 0.11f};
+    Core::Vec3 secondary{0.78f, 0.80f, 0.82f};
+    Core::Vec3 accent{0.04f, 0.10f, 0.26f};
+    Core::Vec3 pants{0.02f, 0.24f, 0.11f};
+    Core::Vec3 skin{0.58f, 0.34f, 0.20f};
+    int headGear = 1;
+    bool showLacosteBadge = true;
+};
+
+struct HumanPose
+{
+    float pelvisY = 0.90f;
+    float pelvisYaw = 0.0f;
+    float torsoLeanX = 0.0f;  // + leans forward
+    float torsoRollZ = 0.0f;
+    float torsoTwistY = 0.0f;
+    float headYaw = 0.0f;
+    float headPitch = 0.0f;
+    float breathScale = 1.0f;
+
+    float hipLPitch = 0.0f, kneeLPitch = 0.0f, ankleLPitch = 0.0f;
+    float hipRPitch = 0.0f, kneeRPitch = 0.0f, ankleRPitch = 0.0f;
+    float hipSpread = 0.0f; // outward splay for seated TMAX pose
+
+    float shLPitch = 0.0f, shLRoll = 0.0f, elbLPitch = 0.0f;
+    float shRPitch = 0.0f, shRRoll = 0.0f, elbRPitch = 0.0f;
+
+    bool showPhoneR = false;
+    bool phoneVerticalCam = false;
+    bool showCigaretteR = false;
+    bool showKrondariR = false;
+    bool showPistolR = false;
 };
 
 struct TouchInputState
@@ -274,6 +367,14 @@ private:
     void RenderBatch(const GpuDrawBatch& b, const Mat4& model, const Core::Vec3* colorTint = nullptr,
                      float emissiveBoost = 1.0f);
     void RenderArticulatedHero(bool seatedOnTmax, const Mat4& seatTransform, bool shadowOnly, const Mat4* lightVP);
+    void RenderAnatomicalHuman(const Mat4& rootMat, const HumanPalette& pal, const HumanPose& pose,
+                               bool shadowOnly, const Mat4* lightVP);
+    void RenderHumanMeshTinted(const GpuMesh& mesh, const Mat4& model, const HumanPalette& pal,
+                               bool pantsPrimary, bool shadowOnly, const Mat4* lightVP);
+    void InitAlgerianNpcs();
+    void StepAlgerianNpcs(float dt);
+    void RenderAlgerianNpcs(bool shadowOnly, const Mat4* lightVP);
+    void ResolveVehicleToVehicleAndHero();
     void RenderParticles(const Mat4& viewProj, const Core::Vec3& camRight, const Core::Vec3& camUp);
 
     // Core simulation (shared verbatim with Unreal Engine 5 module!)
@@ -309,9 +410,16 @@ private:
     int viewW_ = 1280;
     int viewH_ = 720;
     float worldTimeS_ = 0.0f;
+    float simAccumS_ = 0.0f;
     float smoothedFps_ = 60.0f;
     float driftSmokeAccum_ = 0.0f;
     float flameSparkAccum_ = 0.0f;
+    float stepDustAccum_ = 0.0f;
+    float heroGaitPhase_ = 0.0f;
+    float heroSpeedSmooth_ = 0.0f;
+    float heroSprintBlend_ = 0.0f;
+    float heroSteerLean_ = 0.0f;
+    float prevHeroYaw_ = 0.0f;
     bool paused_ = false;
     bool glReady_ = false;
     TimeOfDayPreset timePreset_ = TimeOfDayPreset::Midday;
@@ -412,10 +520,24 @@ private:
     GpuMesh meshGuardrail_;
     GpuMesh meshBarrage_;
     GpuMesh meshBollard_;
+    GpuMesh meshBillboard_;
+    GpuMesh meshGantry_;
+    GpuMesh meshBusShelter_;
     GpuMesh meshTmax_;
     std::vector<GpuMesh> meshCars_; // 7 Algerian cars!
     GpuMesh meshKrondari_;
     GpuMesh meshPistol_;
+    // Smooth anatomical human body-part meshes (ZERO Minecraft blocks — shared by Hero & 32 NPC bots!)
+    GpuMesh meshHumanTorso_;
+    GpuMesh meshHumanPelvis_;
+    GpuMesh meshHumanUpperArm_;
+    GpuMesh meshHumanForearm_;
+    GpuMesh meshHumanHand_;
+    GpuMesh meshHumanThigh_;
+    GpuMesh meshHumanCalf_;
+    GpuMesh meshHumanSneaker_;
+    GpuMesh meshHumanHead_[4]; // 0=fade hair, 1=Lacoste cap, 2=white chachia, 3=DGSN police cap
+    GpuMesh meshHumanPhone_;
     GpuDrawBatch batchUnitBox_;
     GpuDrawBatch batchTexQuad_;
 
@@ -429,8 +551,15 @@ private:
     std::vector<PropInst> guardrails_;
     std::vector<PropInst> barrages_;
     std::vector<PropInst> bollards_;
+    std::vector<PropInst> billboards_;
+    std::vector<PropInst> gantries_;
+    std::vector<PropInst> busShelters_;
     std::vector<BarrierCollider> colliders_;
     std::vector<DecalQuad> decals_;
+
+    // Living Algerian Pedestrian AI Bots (~32 NPCs with zero wall-phasing!)
+    std::vector<AlgerianNpc> npcs_;
+    std::vector<Core::Vec2> npcWaypoints_;
 
     // Active FX
     std::vector<FxParticle> fxParticles_;

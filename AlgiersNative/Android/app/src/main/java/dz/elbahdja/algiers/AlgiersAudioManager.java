@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * El Bahdja v2.0.0 Native Android Real Human Audio Engine.
+ * El Bahdja v3.0.0 Native Android Complete Real Human Audio Engine.
  *
  * STRICTLY ZERO Google TTS — 100% real recorded human Algerian voices,
  * real Algerian meme clips, real human Algerian Adhan (manual + smooth mosque proximity),
@@ -107,6 +107,9 @@ public final class AlgiersAudioManager {
     private MediaPlayer voicePlayer;
 
     private volatile boolean muted = false;
+    private volatile boolean adhanPlayingCall = false;
+    private volatile long adhanLastFinishedMs = 0L;
+    private static final long ADHAN_PAUSE_BETWEEN_CALLS_MS = 28_000L;
     private volatile boolean paused = false;
     private volatile boolean manualAdhanActive = false;
     private int nextMemeIdx = 0;
@@ -286,11 +289,38 @@ public final class AlgiersAudioManager {
                 : "audio/amb_algiers_city.wav";
         ambPlayer = createLoopingPlayer(ambPath, 0.24f);
 
-        // 2. REAL recorded human Algerian Adhan (plays smoothly when near mosques OR via manual button!)
+        // 2. COMPLETE UNTRUNCATED human Algerian Adhan — always begins cleanly at 00:00 ("Allahu Akbar")
+        //    and finishes completely through closing "La ilaha illa Allah" with a respectful pause before replay!
         String adhanPath = availableHuman.contains("adhan_algiers.ogg")
                 ? "audio/human/adhan_algiers.ogg"
                 : "audio/amb_mosque_serenity.wav";
-        adhanPlayer = createLoopingPlayer(adhanPath, 0.0f);
+        adhanPlayer = createAdhanPlayer(adhanPath);
+    }
+
+    private MediaPlayer createAdhanPlayer(String assetPath) {
+        try {
+            AssetFileDescriptor afd = assets.openFd(assetPath);
+            MediaPlayer mp = new MediaPlayer();
+            mp.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build());
+            mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+            afd.close();
+            mp.setLooping(false); // Never abruptly loop mid-silence or back-to-back without pause!
+            mp.setVolume(0f, 0f);
+            mp.setOnCompletionListener(p -> {
+                adhanPlayingCall = false;
+                manualAdhanActive = false;
+                adhanLastFinishedMs = System.currentTimeMillis();
+                try { p.seekTo(0); } catch (Throwable ignored) {}
+            });
+            mp.prepare();
+            return mp;
+        } catch (Throwable t) {
+            Log.w(TAG, "Adhan player init skipped (" + assetPath + "): " + t.getMessage());
+            return null;
+        }
     }
 
     private MediaPlayer createLoopingPlayer(String assetPath, float initVol) {
@@ -396,23 +426,32 @@ public final class AlgiersAudioManager {
         if (manualAdhanActive) {
             if (subListener != null) {
                 subListener.onSubtitle(
-                        "🕌 الله أكبر — الأذان الجزائري (صوت بشري حقيقي)",
-                        "Allahu Akbar — Authentic Algerian Adhan (Live Human Recording)",
-                        false, 5200L);
+                        "🕌 الله أكبر — الأذان الجزائري الكامل (صوت بشري حقيقي)",
+                        "Allahu Akbar — Complete Authentic Algerian Adhan",
+                        false, 5600L);
             }
             if (adhanPlayer != null && !muted && !paused) {
                 try {
-                    adhanPlayer.seekTo(0);
-                    adhanPlayer.setVolume(0.72f, 0.72f);
-                    if (!adhanPlayer.isPlaying()) adhanPlayer.start();
+                    if (!adhanPlayer.isPlaying()) {
+                        adhanPlayer.seekTo(0);
+                        adhanPlayer.start();
+                    }
+                    adhanPlayingCall = true;
+                    adhanPlayer.setVolume(0.76f, 0.76f);
                 } catch (Throwable ignored) {}
             }
         } else {
+            adhanPlayingCall = false;
+            adhanLastFinishedMs = System.currentTimeMillis();
             if (adhanPlayer != null) {
-                try { adhanPlayer.setVolume(0f, 0f); } catch (Throwable ignored) {}
+                try {
+                    if (adhanPlayer.isPlaying()) adhanPlayer.pause();
+                    adhanPlayer.seekTo(0);
+                    adhanPlayer.setVolume(0f, 0f);
+                } catch (Throwable ignored) {}
             }
             if (subListener != null) {
-                subListener.onSubtitle("🕌 تم إيقاف تشغيل الأذان اليدوي", "Adhan muted (auto-plays near mosques)", false, 2000L);
+                subListener.onSubtitle("🕌 تم إيقاف تشغيل الأذان", "Adhan stopped (auto-starts from beginning near mosques)", false, 2200L);
             }
         }
         return manualAdhanActive;
@@ -482,12 +521,28 @@ public final class AlgiersAudioManager {
             return;
         }
 
-        // Duck city ambience subtly when voice or Adhan is prominent
+        // Duck city ambience subtly when voice or Adhan is prominent; ALWAYS begin complete Adhan cleanly at 00:00!
         boolean voiceSpeaking = (voicePlayer != null);
-        float adhanVol = manualAdhanActive ? 0.68f : Math.max(0f, Math.min(0.62f, mosqueProx01 * 0.62f));
-        if (voiceSpeaking) adhanVol *= 0.45f;
         if (adhanPlayer != null) {
-            try { adhanPlayer.setVolume(adhanVol, adhanVol); } catch (Throwable ignored) {}
+            try {
+                boolean nearMosque = (mosqueProx01 > 0.14f);
+                if (!adhanPlayingCall && (manualAdhanActive || nearMosque)) {
+                    long now = System.currentTimeMillis();
+                    if (manualAdhanActive || adhanLastFinishedMs == 0L || (now - adhanLastFinishedMs) >= ADHAN_PAUSE_BETWEEN_CALLS_MS) {
+                        adhanPlayer.seekTo(0);
+                        adhanPlayer.start();
+                        adhanPlayingCall = true;
+                    }
+                }
+                if (adhanPlayingCall) {
+                    float adhanVol = manualAdhanActive ? 0.76f : Math.max(0.08f, Math.min(0.68f, mosqueProx01 * 0.68f));
+                    if (voiceSpeaking) adhanVol *= 0.45f;
+                    adhanPlayer.setVolume(adhanVol, adhanVol);
+                    // Wait for natural end via OnCompletionListener so Adhan is NEVER truncated mid-call!
+                } else {
+                    adhanPlayer.setVolume(0f, 0f);
+                }
+            } catch (Throwable ignored) {}
         }
 
         float ambVol = (mode == 0) ? 0.25f : 0.12f;
@@ -559,7 +614,7 @@ public final class AlgiersAudioManager {
         paused = false;
         soundPool.autoResume();
         if (ambPlayer != null && !muted) try { ambPlayer.start(); } catch (Throwable ignored) {}
-        if (adhanPlayer != null && !muted) try { adhanPlayer.start(); } catch (Throwable ignored) {}
+        if (adhanPlayer != null && !muted && adhanPlayingCall) try { adhanPlayer.start(); } catch (Throwable ignored) {}
         synchronized (playerLock) {
             if (voicePlayer != null && !muted) try { voicePlayer.start(); } catch (Throwable ignored) {}
         }

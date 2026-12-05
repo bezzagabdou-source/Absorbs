@@ -412,14 +412,29 @@ inline SceneModel BuildAlgiersMosque()
         }
     }
 
-    // Grand central octagonal drum & ribbed emerald dome + brass crescent finial
-    b.AddCylinderY(matCream,   {0, 9.6f, -1.0f}, 6.1f, 6.1f, 2.1f, 8);
-    b.AddCylinderY(matZellige, {0, 11.4f, -1.0f}, 6.22f, 6.22f, 0.55f, 8);
-    b.AddRibbedDome(matEmerald,{0, 11.8f, -1.0f}, 5.85f, 5.6f, 16, 12);
-    b.AddCylinderY(matBrass,   {0, 17.3f, -1.0f}, 0.11f, 0.06f, 2.9f, 8);
-    b.AddSphere(matBrass,      {0, 18.2f, -1.0f}, 0.36f, 0.34f, 0.36f, 8, 10);
-    b.AddSphere(matBrass,      {0, 18.9f, -1.0f}, 0.25f, 0.24f, 0.25f, 8, 10);
-    b.AddTorusX(matBrass,      {0, 19.9f, -1.0f}, 0.45f, 0.08f, 14, 6);
+    // Grand central octagonal drum with arched clerestory windows & ribbed emerald dome + 3-sphere brass jamour
+    b.AddCylinderY(matCream,   {0, 9.6f, -1.0f}, 6.1f, 6.1f, 2.15f, 8);
+    b.AddCylinderY(matZellige, {0, 11.45f, -1.0f}, 6.24f, 6.24f, 0.55f, 8);
+    for (int f = 0; f < 8; ++f)
+    {
+        const float fa = f * (Core::kTwoPi / 8.0f);
+        b.AddBox(matRecess, {std::sin(fa) * 5.82f, 10.65f, -1.0f + std::cos(fa) * 5.82f}, {0.95f, 1.15f, 0.28f}, fa);
+        b.AddBox(matCobalt, {std::sin(fa) * 5.86f, 11.30f, -1.0f + std::cos(fa) * 5.86f}, {1.12f, 0.22f, 0.28f}, fa);
+    }
+    b.AddRibbedDome(matEmerald,{0, 11.8f, -1.0f}, 5.85f, 5.6f, 18, 14);
+    b.AddCylinderY(matBrass,   {0, 17.3f, -1.0f}, 0.11f, 0.06f, 3.2f, 10);
+    b.AddSphere(matBrass,      {0, 18.05f,-1.0f}, 0.42f, 0.38f, 0.42f, 8, 12);
+    b.AddSphere(matBrass,      {0, 18.78f,-1.0f}, 0.31f, 0.28f, 0.31f, 8, 12);
+    b.AddSphere(matBrass,      {0, 19.38f,-1.0f}, 0.21f, 0.20f, 0.21f, 8, 10);
+    b.AddTorusX(matBrass,      {0, 20.15f,-1.0f}, 0.48f, 0.085f, 16, 6);
+    // Warm amber courtyard arch lanterns flanking entrance stairs
+    const int matLantern = m.AddMaterial({"Mosque_WarmLantern", ColorRGBA::FromSRGB8(255, 224, 152), 0.0f, 0.14f, {1.1f, 0.82f, 0.38f}});
+    for (int s = -1; s <= 1; s += 2)
+    {
+        b.AddCylinderY(matBrass,   {s * 3.6f, 0.8f, 9.5f}, 0.09f, 0.07f, 2.7f, 8);
+        b.AddSphere(matLantern,    {s * 3.6f, 3.65f, 9.5f}, 0.24f, 0.30f, 0.24f, 8, 10);
+        b.AddCylinderY(matBrass,   {s * 3.6f, 3.95f, 9.5f}, 0.26f, 0.04f, 0.24f, 8);
+    }
 
     // 4 small flanking corner warm-stone domes with turquoise bands
     for (int sx = -1; sx <= 1; sx += 2)
@@ -429,18 +444,27 @@ inline SceneModel BuildAlgiersMosque()
             const Vec3 dc{sx * 7.2f, 9.6f, -1.0f + sz * 5.6f};
             b.AddCylinderY(matCream,   dc, 2.1f, 2.1f, 0.8f, 8);
             b.AddCylinderY(matZellige, dc + Vec3{0, 0.65f, 0}, 2.18f, 2.18f, 0.28f, 8);
-            b.AddRibbedDome(matCream,  dc + Vec3{0, 0.85f, 0}, 2.0f, 1.9f, 10, 8);
+            b.AddRibbedDome(matCream,  dc + Vec3{0, 0.85f, 0}, 2.0f, 1.9f, 12, 10);
             b.AddCylinderY(matBrass,   dc + Vec3{0, 2.75f, 0}, 0.05f, 0.03f, 0.9f, 6);
+            b.AddSphere(matBrass,      dc + Vec3{0, 3.25f, 0}, 0.14f, 0.14f, 0.14f, 6, 8);
         }
     }
 
-    // Iconic tall SQUARE Maghrebi Minaret (33m total height)
+    // Iconic tall SQUARE Maghrebi Minaret (33m total height) + Adhan acoustic speaker horns!
     const Vec3 mPos{8.4f, 0.8f, 6.8f};
     b.AddBox(matWhite,   mPos + Vec3{0, 11.2f, 0}, {4.4f, 22.4f, 4.4f});
     b.AddBox(matCream,   mPos + Vec3{0, 11.0f, 0}, {4.54f, 13.5f, 3.1f});
     b.AddBox(matCream,   mPos + Vec3{0, 11.0f, 0}, {3.1f, 13.5f, 4.54f});
     b.AddBox(matZellige, mPos + Vec3{0, 20.6f, 0}, {4.68f, 2.1f, 4.68f});
     b.AddBox(matCobalt,  mPos + Vec3{0, 21.85f, 0},{4.80f, 0.55f, 4.80f});
+    for (int side = 0; side < 4; ++side)
+    {
+        const float sa = side * Core::kHalfPi;
+        const Vec3 dir{std::sin(sa), 0, std::cos(sa)};
+        // Authentic minaret Adhan speaker horns mounted under balcony cornice
+        b.AddCylinderBetween(matBrass, mPos + dir * 2.25f + Vec3{0, 22.4f, 0},
+                             mPos + dir * 2.78f + Vec3{0, 22.25f, 0}, 0.08f, 0.24f, 8);
+    }
     for (int side = 0; side < 4; ++side)
     {
         const float ang = side * Core::kHalfPi;
@@ -784,12 +808,43 @@ inline SceneModel BuildAlgiersCasbahHouse()
         b.AddCylinderBetween(matCedar, {x, 2.55f, 4.8f}, {x, 3.85f, 6.05f}, 0.09f, 0.08f, 8);
     }
 
-    // Doors & turquoise-shuttered windows on ALL 4 sides!
-    b.AddBox(matDoor, {-1.6f, 1.45f, 4.86f}, {1.65f, 2.55f, 0.18f});
+    // Doors & turquoise-shuttered windows on ALL 4 sides + carved horseshoe surround & lanterns!
+    const int matTerra  = m.AddMaterial({"Casbah_Terracotta", ColorRGBA::FromSRGB8(168, 86, 54),   0.0f, 0.78f});
+    const int matIron   = m.AddMaterial({"Casbah_WroughtIron",ColorRGBA::FromSRGB8(28, 34, 42),    0.84f, 0.36f});
+    const int matDish   = m.AddMaterial({"Casbah_SatDish",    ColorRGBA::FromSRGB8(212, 216, 222), 0.35f, 0.42f});
+    const int matLamp   = m.AddMaterial({"Casbah_WarmLamp",   ColorRGBA::FromSRGB8(255, 222, 148), 0.0f, 0.14f, {1.05f, 0.78f, 0.34f}});
+    const int matAC     = m.AddMaterial({"Casbah_ACUnit",     ColorRGBA::FromSRGB8(204, 206, 204), 0.25f, 0.56f});
+
+    b.AddBox(matTrim, {-1.6f, 1.55f, 4.82f}, {2.25f, 2.95f, 0.24f}); // Carved limestone portal
+    b.AddBox(matDoor, {-1.6f, 1.45f, 4.92f}, {1.65f, 2.55f, 0.18f});
+    b.AddBox(matTerra,{-1.6f, 3.12f, 5.26f}, {2.45f, 0.16f, 0.85f}, 0, Core::DegToRad(22.0f)); // Glazed green/terra door awning
+    b.AddBox(matIron, {-0.38f,2.65f, 5.05f}, {0.16f, 0.08f, 0.38f});
+    b.AddSphere(matLamp,{-0.38f, 2.48f, 5.24f}, 0.13f, 0.18f, 0.13f, 6, 8); // Traditional Casbah street lamp
     b.AddBox(matDark, { 2.0f, 1.85f, 4.85f}, {0.95f, 1.15f, 0.14f});
-    b.AddBox(matDoor, { 2.0f, 5.6f,  6.20f}, {1.05f, 1.35f, 0.14f});
-    b.AddBox(matDoor, {-2.0f, 5.6f,  6.20f}, {1.05f, 1.35f, 0.14f});
-    b.AddBox(matDoor, { 0.0f, 8.7f,  6.80f}, {1.25f, 1.40f, 0.14f});
+    // Wrought-iron security bars on ground window
+    for (int g = -2; g <= 2; ++g)
+        b.AddCylinderY(matIron, {2.0f + g * 0.18f, 1.28f, 4.95f}, 0.02f, 0.02f, 1.15f, 6);
+    // Upper recessed windows with open twin turquoise wooden shutters + wrought-iron flowerbox balcony!
+    for (int s = -1; s <= 1; s += 2)
+    {
+        const float wx = s * 2.0f;
+        b.AddBox(matDark, {wx, 5.6f, 6.18f}, {1.02f, 1.38f, 0.14f});
+        b.AddBox(matDoor, {wx - 0.68f, 5.6f, 6.26f}, {0.42f, 1.38f, 0.08f});
+        b.AddBox(matDoor, {wx + 0.68f, 5.6f, 6.26f}, {0.42f, 1.38f, 0.08f});
+        b.AddBox(matTrim, {wx, 4.86f, 6.38f}, {1.65f, 0.14f, 0.48f});
+        b.AddBox(matIron, {wx, 5.18f, 6.60f}, {1.62f, 0.05f, 0.05f});
+    }
+    b.AddBox(matDark, {0.0f, 8.7f, 6.78f}, {1.28f, 1.44f, 0.14f});
+    b.AddBox(matDoor, {-0.84f, 8.7f, 6.86f}, {0.46f, 1.44f, 0.08f});
+    b.AddBox(matDoor, { 0.84f, 8.7f, 6.86f}, {0.46f, 1.44f, 0.08f});
+    // Authentic Algiers wall split-AC condenser unit & rooftop terracotta parapet cap + satellite dishes (paraboles!)
+    b.AddBox(matAC,   {3.4f, 5.15f, 6.28f}, {0.82f, 0.54f, 0.34f});
+    b.AddBox(matDark, {3.28f,5.15f, 6.46f}, {0.38f, 0.38f, 0.04f});
+    b.AddBox(matTerra,{0.0f, 11.12f, 6.82f},{9.90f, 0.22f, 0.44f});
+    b.AddCylinderY(matIron, {-2.6f, 10.9f, 2.2f}, 0.05f, 0.04f, 1.45f, 6);
+    b.AddSphere(matDish,    {-2.6f, 12.15f, 2.0f}, 0.68f, 0.68f, 0.18f, 8, 12);
+    b.AddCylinderY(matIron, { 2.8f, 10.9f, -1.6f}, 0.05f, 0.04f, 1.25f, 6);
+    b.AddSphere(matDish,    { 2.8f, 11.95f, -1.8f}, 0.56f, 0.56f, 0.15f, 8, 12);
     // Rear (-Z) & Sides (-X, +X)
     for (int w = -1; w <= 1; w += 2)
     {
@@ -817,80 +872,323 @@ inline SceneModel BuildHeroLacoste()
 {
     SceneModel m;
     m.name = "HeroLacoste";
+    // Realistic Smooth-Shaded Anatomical Algerian Hero in Crisp Lacoste Tracksuit (ZERO Minecraft blocks!)
     MeshBuilder b(m);
 
-    const int matSkin    = m.AddMaterial({"Hero_SkinMed",       ColorRGBA::FromSRGB8(212, 166, 132), 0.0f, 0.58f});
-    const int matHair    = m.AddMaterial({"Hero_HairBeard",     ColorRGBA::FromSRGB8(24, 20, 18),    0.0f, 0.78f});
-    const int matLacG    = m.AddMaterial({"Lacoste_Emerald",    ColorRGBA::FromSRGB8(0, 128, 72),    0.0f, 0.74f});
-    const int matLacW    = m.AddMaterial({"Lacoste_CrispWhite", ColorRGBA::FromSRGB8(248, 250, 252), 0.0f, 0.72f});
-    const int matLacNavy = m.AddMaterial({"Lacoste_NavyStripe", ColorRGBA::FromSRGB8(12, 36, 78),    0.0f, 0.74f});
-    const int matCroc    = m.AddMaterial({"Lacoste_CrocBadge",  ColorRGBA::FromSRGB8(14, 188, 62),   0.08f, 0.45f});
-    const int matShoe    = m.AddMaterial({"Sneaker_WhiteAir",   ColorRGBA::FromSRGB8(250, 252, 255), 0.05f, 0.35f});
-    const int matSole    = m.AddMaterial({"Sneaker_AirSole",    ColorRGBA::FromSRGB8(32, 38, 46),    0.1f, 0.45f});
-    const int matCap     = m.AddMaterial({"Hero_CapBlack",      ColorRGBA::FromSRGB8(22, 26, 32),    0.0f, 0.68f});
-    const int matCig     = m.AddMaterial({"Cigarette_Paper",    ColorRGBA::FromSRGB8(248, 246, 240), 0.0f, 0.85f});
-    const int matEmber   = m.AddMaterial({"Cigarette_Ember",    ColorRGBA::FromSRGB8(255, 86, 12),   0.0f, 0.12f, {1.0f, 0.28f, 0.02f}});
-    const int matSmoke   = m.AddMaterial({"Cigarette_Smoke3D",  ColorRGBA::FromSRGB8(220, 232, 244, 145), 0.0f, 0.95f, {0,0,0}, false, true});
+    const int matSkin    = m.AddMaterial({"Hero_SkinMed",       ColorRGBA::FromSRGB8(208, 160, 124), 0.0f, 0.56f});
+    const int matHair    = m.AddMaterial({"Hero_HairBeard",     ColorRGBA::FromSRGB8(22, 18, 16),    0.0f, 0.78f});
+    const int matEyeW    = m.AddMaterial({"Hero_EyeWhite",      ColorRGBA::FromSRGB8(228, 226, 222), 0.0f, 0.18f});
+    const int matLacG    = m.AddMaterial({"Lacoste_Emerald",    ColorRGBA::FromSRGB8(0, 122, 68),    0.0f, 0.68f});
+    const int matLacW    = m.AddMaterial({"Lacoste_CrispWhite", ColorRGBA::FromSRGB8(228, 232, 236), 0.0f, 0.66f});
+    const int matLacNavy = m.AddMaterial({"Lacoste_NavyStripe", ColorRGBA::FromSRGB8(12, 34, 74),    0.0f, 0.70f});
+    const int matCroc    = m.AddMaterial({"Lacoste_CrocBadge",  ColorRGBA::FromSRGB8(12, 192, 66),   0.08f, 0.40f});
+    const int matZip     = m.AddMaterial({"Lacoste_MetalZip",   ColorRGBA::FromSRGB8(192, 198, 206), 0.88f, 0.24f});
+    const int matShoe    = m.AddMaterial({"Sneaker_WhiteAir",   ColorRGBA::FromSRGB8(226, 230, 234), 0.05f, 0.34f});
+    const int matSole    = m.AddMaterial({"Sneaker_AirSole",    ColorRGBA::FromSRGB8(26, 30, 38),    0.10f, 0.46f});
+    const int matCap     = m.AddMaterial({"Hero_CapBlack",      ColorRGBA::FromSRGB8(18, 24, 34),    0.0f, 0.66f});
+    const int matCig     = m.AddMaterial({"Cigarette_Paper",    ColorRGBA::FromSRGB8(232, 228, 218), 0.0f, 0.85f});
+    const int matEmber   = m.AddMaterial({"Cigarette_Ember",    ColorRGBA::FromSRGB8(255, 86, 12),   0.0f, 0.12f, {1.2f, 0.32f, 0.02f}});
+    const int matSmoke   = m.AddMaterial({"Cigarette_Smoke3D",  ColorRGBA::FromSRGB8(214, 224, 236, 140), 0.0f, 0.95f, {0,0,0}, false, true});
 
-    // Crisp white street sneakers
+    // Sculpted athletic AirMax/TN sneakers + smooth anatomical tapered Lacoste jogger legs
     for (int s = -1; s <= 1; s += 2)
     {
-        const float lx = s * 0.115f;
-        b.AddBox(matSole, {lx, 0.025f, -0.03f}, {0.11f, 0.05f, 0.28f});
-        b.AddBox(matShoe, {lx, 0.075f, -0.02f}, {0.105f, 0.07f, 0.26f});
-        // Tapered Lacoste emerald track pants with crisp white side stripe
-        b.AddCylinderBetween(matLacG, {lx, 0.11f, 0.0f}, {lx * 1.04f, 0.49f, -0.01f}, 0.062f, 0.078f, 12);
-        b.AddCylinderBetween(matLacG, {lx * 1.04f, 0.49f, -0.01f}, {lx * 0.92f, 0.91f, 0.0f}, 0.080f, 0.098f, 12);
-        b.AddBox(matLacW, {lx + s * 0.078f, 0.52f, 0.0f}, {0.018f, 0.74f, 0.032f});
+        const float lx = s * 0.105f;
+        // Curved sneaker midsole & toe dome
+        b.AddSphere(matSole, {lx, 0.028f, -0.02f}, 0.056f, 0.028f, 0.142f, 8, 14);
+        b.AddSphere(matShoe, {lx, 0.062f, -0.015f}, 0.053f, 0.044f, 0.132f, 8, 14);
+        b.AddSphere(matShoe, {lx, 0.046f, -0.105f}, 0.046f, 0.028f, 0.048f, 6, 10);
+        b.AddCylinderY(matLacW, {lx, 0.082f, 0.02f}, 0.044f, 0.048f, 0.055f, 12); // Ribbed ankle cuff
+        // Calf & Thigh (smooth muscular contour + crisp white outer stripe)
+        b.AddCylinderBetween(matLacG, {lx, 0.12f, 0.01f}, {lx * 1.03f, 0.36f, 0.025f}, 0.050f, 0.070f, 14);
+        b.AddCylinderBetween(matLacG, {lx * 1.03f, 0.36f, 0.025f}, {lx * 1.02f, 0.50f, -0.005f}, 0.070f, 0.066f, 14);
+        b.AddSphere(matLacG, {lx * 1.02f, 0.50f, -0.005f}, 0.066f, 0.062f, 0.068f, 8, 12); // Rounded knee
+        b.AddCylinderBetween(matLacG, {lx * 1.02f, 0.50f, -0.005f}, {lx * 0.96f, 0.72f, 0.0f}, 0.066f, 0.092f, 14);
+        b.AddCylinderBetween(matLacG, {lx * 0.96f, 0.72f, 0.0f}, {lx * 0.88f, 0.92f, 0.0f}, 0.092f, 0.096f, 14);
+        b.AddCylinderBetween(matLacW, {lx + s * 0.056f, 0.14f, 0.0f}, {lx * 0.92f + s * 0.092f, 0.88f, 0.0f}, 0.012f, 0.014f, 8);
     }
 
-    // Pelvis & tailored Lacoste color-block tracksuit zip jacket
-    b.AddBox(matLacG,    {0, 0.94f, 0}, {0.34f, 0.14f, 0.21f});
-    b.AddFrustumBox(matLacG,    {0, 0.99f, 0}, 0.34f, 0.20f, {0, 1.24f, 0}, 0.40f, 0.23f);
-    b.AddFrustumBox(matLacW,    {0, 1.24f, 0}, 0.40f, 0.235f,{0, 1.44f, 0}, 0.44f, 0.23f); // Signature white chest block!
-    b.AddBox(matLacNavy, {0, 1.24f, -0.121f}, {0.41f, 0.045f, 0.014f});                    // Deep navy horizontal piping
-    b.AddBox(matLacNavy, {0, 1.24f,  0.121f}, {0.41f, 0.045f, 0.014f});
-    b.AddBox(matLacNavy, {0, 1.23f, -0.122f}, {0.018f, 0.44f, 0.012f});                    // Front zipper seam
-    // Signature green crocodile emblem patch on left chest (-Z is forward!)
-    b.AddBox(matCroc,    {0.105f, 1.35f, -0.124f}, {0.052f, 0.028f, 0.010f});
-    // High sporty zip collar
-    b.AddCylinderY(matLacG, {0, 1.44f, 0}, 0.092f, 0.088f, 0.07f, 12);
+    // Smooth sculpted athletic pelvis + torso (zero sharp box edges!)
+    b.AddSphere(matLacG, {0, 0.93f, 0.005f}, 0.178f, 0.105f, 0.118f, 10, 16);
+    {
+        const float ys[7]  = {0.96f, 1.04f, 1.13f, 1.22f, 1.31f, 1.39f, 1.44f};
+        const float rxs[7] = {0.168f,0.162f,0.172f,0.194f,0.214f,0.218f,0.162f};
+        const float rzs[7] = {0.108f,0.104f,0.112f,0.124f,0.128f,0.116f,0.094f};
+        auto makeTorsoRing = [&](float y, float rx, float rz)
+        {
+            std::vector<Vec3> rg;
+            constexpr int S = 18;
+            rg.reserve(S);
+            for (int i = 0; i < S; ++i)
+            {
+                const float a = -static_cast<float>(i) / S * Core::kTwoPi;
+                const float ca = std::cos(a), sa = std::sin(a);
+                // Slightly fuller chest (-Z) & flatter athletic back (+Z)
+                const float chestBump = (sa < 0.0f && y > 1.20f) ? (1.0f + 0.08f * (-sa)) : 1.0f;
+                rg.push_back({ca * rx, y, sa * rz * chestBump});
+            }
+            return rg;
+        };
+        std::vector<std::vector<Vec3>> lowerRings, upperRings;
+        for (int i = 0; i <= 3; ++i) lowerRings.push_back(makeTorsoRing(ys[i], rxs[i], rzs[i]));
+        for (int i = 3; i <= 6; ++i) upperRings.push_back(makeTorsoRing(ys[i], rxs[i], rzs[i]));
+        b.AddSmoothLoft(matLacG, lowerRings, true);
+        b.AddSmoothLoft(matLacW, upperRings, true);
+    }
+    // Navy chevron band, metallic zipper & Lacoste green croc emblem on chest
+    b.AddCylinderY(matLacNavy, {0, 1.205f, 0}, 0.197f, 0.200f, 0.036f, 18);
+    b.AddCylinderBetween(matZip, {0, 0.97f, -0.114f}, {0, 1.44f, -0.118f}, 0.008f, 0.008f, 6);
+    b.AddSphere(matCroc, {0.095f, 1.33f, -0.132f}, 0.028f, 0.016f, 0.008f, 6, 10);
+    b.AddCylinderY(matLacG, {0, 1.435f, 0}, 0.088f, 0.082f, 0.068f, 16); // Ribbed standing zip collar
 
-    // Arms: left relaxed, right raised smoothly holding a lit cigarette!
-    b.AddSphere(matLacG, {-0.245f, 1.39f, 0}, 0.078f, 0.078f, 0.078f, 8, 10);
-    b.AddCylinderBetween(matLacG, {-0.25f, 1.39f, 0}, {-0.29f, 1.11f, -0.02f}, 0.064f, 0.054f, 10);
-    b.AddCylinderBetween(matLacW, {-0.29f, 1.11f, -0.02f}, {-0.28f, 0.87f, -0.08f}, 0.053f, 0.044f, 10);
-    b.AddSphere(matSkin, {-0.28f, 0.84f, -0.09f}, 0.042f, 0.052f, 0.036f, 6, 8);
+    // Smooth sculpted muscular arms & rounded hands
+    b.AddSphere(matLacG, {-0.228f, 1.375f, 0}, 0.074f, 0.072f, 0.072f, 10, 14);
+    b.AddCylinderBetween(matLacG, {-0.23f, 1.375f, 0}, {-0.275f, 1.11f, -0.02f}, 0.064f, 0.052f, 14);
+    b.AddSphere(matLacW, {-0.275f, 1.11f, -0.02f}, 0.052f, 0.052f, 0.052f, 8, 12);
+    b.AddCylinderBetween(matLacW, {-0.275f, 1.11f, -0.02f}, {-0.265f, 0.87f, -0.075f}, 0.051f, 0.039f, 14);
+    b.AddSphere(matSkin, {-0.262f, 0.825f, -0.085f}, 0.036f, 0.054f, 0.028f, 8, 10);
 
-    b.AddSphere(matLacG, { 0.245f, 1.39f, 0}, 0.078f, 0.078f, 0.078f, 8, 10);
-    b.AddCylinderBetween(matLacG, { 0.25f, 1.39f, 0}, { 0.30f, 1.15f, -0.08f}, 0.064f, 0.054f, 10);
-    b.AddCylinderBetween(matLacW, { 0.30f, 1.15f, -0.08f}, { 0.21f, 1.34f, -0.25f}, 0.053f, 0.044f, 10);
-    b.AddSphere(matSkin, { 0.20f, 1.36f, -0.27f}, 0.042f, 0.046f, 0.040f, 6, 8);
+    b.AddSphere(matLacG, { 0.228f, 1.375f, 0}, 0.074f, 0.072f, 0.072f, 10, 14);
+    b.AddCylinderBetween(matLacG, { 0.23f, 1.375f, 0}, { 0.285f, 1.15f, -0.08f}, 0.064f, 0.052f, 14);
+    b.AddSphere(matLacW, { 0.285f, 1.15f, -0.08f}, 0.052f, 0.052f, 0.052f, 8, 12);
+    b.AddCylinderBetween(matLacW, { 0.285f, 1.15f, -0.08f}, { 0.195f, 1.34f, -0.245f}, 0.051f, 0.039f, 14);
+    b.AddSphere(matSkin, { 0.185f, 1.36f, -0.265f}, 0.036f, 0.044f, 0.032f, 8, 10);
 
-    // Lit cigarette + glowing orange ember + rising 3D billowing smoke wisps!
-    b.AddCylinderBetween(matCig,   {0.19f, 1.37f, -0.28f}, {0.17f, 1.39f, -0.36f}, 0.006f, 0.006f, 8);
-    b.AddSphere(matEmber, {0.168f, 1.392f, -0.366f}, 0.008f, 0.008f, 0.008f, 6, 8);
+    // Lit cigarette + glowing orange ember + rising 3D smoke wisps
+    b.AddCylinderBetween(matCig, {0.175f, 1.37f, -0.28f}, {0.155f, 1.39f, -0.36f}, 0.0055f, 0.0055f, 8);
+    b.AddSphere(matEmber, {0.153f, 1.392f, -0.366f}, 0.0075f, 0.0075f, 0.0075f, 6, 8);
     for (int k = 0; k < 6; ++k)
     {
         const float u = static_cast<float>(k) / 5.0f;
-        const Vec3 sp{0.17f + std::sin(u * 4.5f) * 0.045f + u * 0.08f, 1.43f + u * 0.36f, -0.37f - u * 0.06f};
+        const Vec3 sp{0.21f + std::sin(u * 4.5f) * 0.045f + u * 0.14f, 1.43f + u * 0.36f, -0.37f - u * 0.06f};
         const float r = 0.018f + u * 0.048f;
         b.AddSphere(matSmoke, sp, r, r * 1.1f, r, 6, 8);
     }
 
-    // Neck, sculpted head, trimmed Algerian beard & sporty cap
-    b.AddCylinderY(matSkin, {0, 1.48f, 0}, 0.058f, 0.055f, 0.08f, 10);
-    b.AddSphere(matSkin, {0, 1.64f, -0.01f}, 0.098f, 0.118f, 0.105f, 10, 14);
-    b.AddSphere(matHair, {0, 1.585f, -0.035f}, 0.089f, 0.055f, 0.082f, 6, 10); // Clean short beard
-    b.AddSphere(matCap,  {0, 1.69f, -0.005f}, 0.106f, 0.072f, 0.112f, 8, 12);
-    b.AddBox(matCap,     {0, 1.685f, -0.125f}, {0.165f, 0.016f, 0.095f}, 0, Core::DegToRad(8.0f));
-    b.AddBox(matCroc,    {0, 1.718f, -0.112f}, {0.036f, 0.018f, 0.008f}); // Small cap logo
+    // Anatomical neck, oval head, jaw, nose, ears, eyes, beard & Lacoste baseball cap
+    b.AddCylinderY(matSkin, {0, 1.47f, 0}, 0.058f, 0.053f, 0.095f, 14);
+    b.AddSphere(matSkin, {0, 1.645f, -0.005f}, 0.094f, 0.118f, 0.104f, 14, 18); // Cranium
+    b.AddSphere(matSkin, {0, 1.575f, -0.025f}, 0.072f, 0.058f, 0.078f, 10, 14); // Jaw/chin
+    b.AddSphere(matSkin, {0, 1.630f, -0.106f}, 0.016f, 0.024f, 0.022f, 6, 8);   // Nose
+    b.AddSphere(matSkin, {-0.092f, 1.635f, 0.002f}, 0.014f, 0.028f, 0.018f, 6, 8); // Left ear
+    b.AddSphere(matSkin, { 0.092f, 1.635f, 0.002f}, 0.014f, 0.028f, 0.018f, 6, 8); // Right ear
+    b.AddSphere(matEyeW, {-0.034f, 1.652f, -0.092f}, 0.014f, 0.009f, 0.010f, 6, 8);
+    b.AddSphere(matEyeW, { 0.034f, 1.652f, -0.092f}, 0.014f, 0.009f, 0.010f, 6, 8);
+    b.AddSphere(matHair, {-0.034f, 1.652f, -0.100f}, 0.006f, 0.006f, 0.005f, 6, 8);
+    b.AddSphere(matHair, { 0.034f, 1.652f, -0.100f}, 0.006f, 0.006f, 0.005f, 6, 8);
+    b.AddSphere(matHair, {0, 1.572f, -0.032f}, 0.076f, 0.048f, 0.078f, 10, 14); // Neat trimmed beard
+    b.AddSphere(matCap,  {0, 1.698f, -0.002f}, 0.100f, 0.068f, 0.108f, 10, 16);
+    b.AddSphere(matCap,  {0, 1.686f, -0.108f}, 0.088f, 0.012f, 0.068f, 6, 12);  // Curved cap visor
+    b.AddSphere(matCroc, {0, 1.716f, -0.106f}, 0.018f, 0.010f, 0.006f, 6, 8);
 
     return m;
 }
 
 // ============================================================================
-// 8. YAMAHA TMAX 560 TECH MAX (ياماها تيماكس 560 بدقة شديدة — طول 2.195 م)
+// 7B. MODULAR SMOOTH ANATOMICAL 3D HUMAN RIG PARTS (Shared by Hero & 32 NPC Bots!)
+//     STRICTLY ZERO MINECRAFT BLOCKS — organic sculpted musculature & smooth normals!
+// ============================================================================
+inline SceneModel BuildHumanTorsoPart()
+{
+    SceneModel m;
+    m.name = "HumanPart_Torso";
+    MeshBuilder b(m);
+    const int matPri = m.AddMaterial({"Human_Primary",   ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.68f});
+    const int matSec = m.AddMaterial({"Human_Secondary", ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.66f});
+    const int matAcc = m.AddMaterial({"Human_Accent",    ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.68f});
+    const int matZip = m.AddMaterial({"Human_MetalZip",  ColorRGBA::FromSRGB8(204, 210, 218), 0.88f, 0.22f});
+
+    // Local origin y=0 at waist/hips -> y=+0.52m at base of neck (facing -Z!)
+    const float ys[9]  = {0.00f, 0.06f, 0.14f, 0.22f, 0.29f, 0.36f, 0.43f, 0.48f, 0.52f};
+    const float rxs[9] = {0.164f,0.160f,0.168f,0.184f,0.204f,0.220f,0.224f,0.188f,0.118f};
+    const float rzs[9] = {0.106f,0.102f,0.108f,0.118f,0.128f,0.130f,0.118f,0.102f,0.088f};
+    auto ring = [&](float y, float rx, float rz)
+    {
+        std::vector<Vec3> rg;
+        constexpr int S = 18;
+        rg.reserve(S);
+        for (int i = 0; i < S; ++i)
+        {
+            const float a = -static_cast<float>(i) / S * Core::kTwoPi;
+            const float ca = std::cos(a), sa = std::sin(a);
+            // Natural pectoral curve (-Z front) & subtle scapular back curve (+Z back)
+            float zScale = 1.0f;
+            if (sa < 0.0f && y >= 0.24f && y <= 0.44f) zScale = 1.08f;
+            if (sa > 0.0f && y >= 0.04f && y <= 0.18f) zScale = 0.94f; // natural lumbar hollow
+            rg.push_back({ca * rx, y, sa * rz * zScale});
+        }
+        return rg;
+    };
+    std::vector<std::vector<Vec3>> lowerR, upperR;
+    for (int i = 0; i <= 4; ++i) lowerR.push_back(ring(ys[i], rxs[i], rzs[i]));
+    for (int i = 4; i <= 8; ++i) upperR.push_back(ring(ys[i], rxs[i], rzs[i]));
+    b.AddSmoothLoft(matPri, lowerR, true);
+    b.AddSmoothLoft(matSec, upperR, true);
+    // Athletic ribbed hem waistband + contrast chest stripe + high sporty Lacoste zip collar
+    b.AddSmoothLoft(matAcc, {ring(0.275f, 0.205f, 0.131f), ring(0.305f, 0.211f, 0.134f)}, false);
+    b.AddCylinderY(matPri, {0, 0.485f, 0}, 0.086f, 0.080f, 0.068f, 16);
+    b.AddCylinderBetween(matZip, {0, 0.01f, -0.109f}, {0, 0.30f, -0.137f}, 0.007f, 0.007f, 6);
+    b.AddCylinderBetween(matZip, {0, 0.30f, -0.137f}, {0, 0.49f, -0.108f}, 0.007f, 0.007f, 6);
+    // Soft deltoid shoulder caps
+    b.AddSphere(matPri, {-0.215f, 0.42f, 0.0f}, 0.078f, 0.074f, 0.076f, 8, 12);
+    b.AddSphere(matPri, { 0.215f, 0.42f, 0.0f}, 0.078f, 0.074f, 0.076f, 8, 12);
+    return m;
+}
+
+inline SceneModel BuildHumanPelvisPart()
+{
+    SceneModel m;
+    m.name = "HumanPart_Pelvis";
+    MeshBuilder b(m);
+    const int matPri = m.AddMaterial({"Human_Primary", ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.72f});
+    const int matAcc = m.AddMaterial({"Human_Accent",  ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.68f});
+    b.AddSphere(matPri, {0, -0.02f, 0.005f}, 0.172f, 0.115f, 0.116f, 10, 16);
+    b.AddCylinderY(matAcc, {0, 0.03f, 0.0f}, 0.168f, 0.166f, 0.034f, 16);
+    return m;
+}
+
+inline SceneModel BuildHumanLimbPart(float len, float rxTop, float rzTop,
+                                     float rxMid, float rzMid,
+                                     float rxBot, float rzBot,
+                                     float midBias, bool outerStripe)
+{
+    SceneModel m;
+    m.name = "HumanPart_Limb";
+    MeshBuilder b(m);
+    const int matPri = m.AddMaterial({"Human_Primary",   ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.70f});
+    const int matStr = m.AddMaterial({"Human_Secondary", ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.66f});
+    // Joint pivot sits at y = 0, limb extends straight DOWN to y = -len!
+    b.AddAnatomicalLimbY(matPri, -0.01f, -len + 0.01f, rxTop, rzTop, rxMid, rzMid, rxBot, rzBot, midBias, 14);
+    if (outerStripe)
+    {
+        // Dual symmetrical thin sporty tracksuit stripe ribbons visible on outer seam
+        for (int s = -1; s <= 1; s += 2)
+        {
+            b.AddCylinderBetween(matStr,
+                {s * (rxTop * 0.94f), -0.04f, 0.0f},
+                {s * (rxMid * 0.98f), -len * (1.0f - midBias), 0.0f}, 0.009f, 0.010f, 6);
+            b.AddCylinderBetween(matStr,
+                {s * (rxMid * 0.98f), -len * (1.0f - midBias), 0.0f},
+                {s * (rxBot * 0.95f), -len + 0.04f, 0.0f}, 0.010f, 0.008f, 6);
+        }
+    }
+    return m;
+}
+
+inline SceneModel BuildHumanHandPart()
+{
+    SceneModel m;
+    m.name = "HumanPart_Hand";
+    MeshBuilder b(m);
+    const int matSkin = m.AddMaterial({"Human_Skin", ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.58f});
+    // Smooth oval palm + relaxed fingers + thumb
+    b.AddSphere(matSkin, {0.0f, -0.045f, -0.005f}, 0.036f, 0.048f, 0.022f, 8, 12);
+    b.AddSphere(matSkin, {0.0f, -0.088f, -0.012f}, 0.031f, 0.026f, 0.018f, 6, 10);
+    b.AddSphere(matSkin, {-0.028f, -0.048f, -0.024f}, 0.013f, 0.024f, 0.013f, 6, 8);
+    return m;
+}
+
+inline SceneModel BuildHumanSneakerPart()
+{
+    SceneModel m;
+    m.name = "HumanPart_Sneaker";
+    MeshBuilder b(m);
+    const int matUpper = m.AddMaterial({"Human_ShoeUpper", ColorRGBA::FromSRGB8(224, 228, 232), 0.05f, 0.36f});
+    const int matSole  = m.AddMaterial({"Human_ShoeSole",  ColorRGBA::FromSRGB8(26, 30, 38),    0.10f, 0.48f});
+    const int matAir   = m.AddMaterial({"Human_Accent",    ColorRGBA::FromSRGB8(255, 255, 255), 0.15f, 0.25f});
+    // Origin at ankle y = 0; sole rests at y = -0.095m; toes point -Z!
+    b.AddSphere(matSole,  {0, -0.074f, -0.042f}, 0.056f, 0.024f, 0.145f, 8, 14);
+    b.AddSphere(matUpper, {0, -0.044f, -0.038f}, 0.052f, 0.042f, 0.132f, 8, 14);
+    b.AddSphere(matUpper, {0, -0.058f, -0.125f}, 0.044f, 0.026f, 0.046f, 6, 10); // Sculpted toe cap
+    b.AddSphere(matAir,   {0, -0.070f,  0.045f}, 0.054f, 0.014f, 0.044f, 6, 10); // Air bubble heel accent
+    b.AddCylinderY(matUpper, {0, -0.03f, 0.012f}, 0.044f, 0.048f, 0.046f, 12);   // Padded collar
+    return m;
+}
+
+inline SceneModel BuildHumanHeadPart(int headGearStyle)
+{
+    // headGearStyle: 0 = sleek Algerian fade haircut, 1 = Lacoste baseball cap, 2 = white chachia, 3 = DGSN police cap
+    SceneModel m;
+    m.name = "HumanPart_Head";
+    MeshBuilder b(m);
+    const int matSkin = m.AddMaterial({"Human_Skin",     ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.56f});
+    const int matHair = m.AddMaterial({"Human_Hair",     ColorRGBA::FromSRGB8(24, 20, 18),    0.0f, 0.78f});
+    const int matEyeW = m.AddMaterial({"Human_EyeWhite", ColorRGBA::FromSRGB8(226, 224, 220), 0.0f, 0.18f});
+    const int matLips = m.AddMaterial({"Human_Lips",     ColorRGBA::FromSRGB8(162, 106, 92),  0.0f, 0.52f});
+    const int matHat  = m.AddMaterial({"Human_Hat",      headGearStyle == 2 ? ColorRGBA::FromSRGB8(218, 214, 204)
+                                                       : headGearStyle == 3 ? ColorRGBA::FromSRGB8(14, 48, 122)
+                                                       : ColorRGBA::FromSRGB8(20, 26, 36), 0.05f, 0.62f});
+    const int matCroc = m.AddMaterial({"Human_HatBadge", headGearStyle == 3 ? ColorRGBA::FromSRGB8(226, 186, 48)
+                                                       : ColorRGBA::FromSRGB8(14, 196, 68), 0.25f, 0.34f});
+
+    // Origin at neck base y=0 -> top of head ~y=0.29m, facing -Z!
+    b.AddCylinderY(matSkin, {0, 0.00f, 0.005f}, 0.056f, 0.051f, 0.095f, 14); // Anatomical neck
+    // Smooth oval cranium + cheekbones + sculpted jawline + chin
+    b.AddSphere(matSkin, {0, 0.178f,  0.000f}, 0.092f, 0.114f, 0.104f, 14, 18);
+    b.AddSphere(matSkin, {0, 0.106f, -0.024f}, 0.068f, 0.056f, 0.074f, 10, 14);
+    b.AddSphere(matSkin, {0, 0.078f, -0.052f}, 0.036f, 0.026f, 0.042f, 6, 10);
+    // Nose bridge + nostrils, brow ridge, left & right ears
+    b.AddCylinderBetween(matSkin, {0, 0.184f, -0.092f}, {0, 0.146f, -0.112f}, 0.012f, 0.016f, 8);
+    b.AddSphere(matSkin, {-0.090f, 0.165f, 0.006f}, 0.013f, 0.028f, 0.018f, 6, 8);
+    b.AddSphere(matSkin, { 0.090f, 0.165f, 0.006f}, 0.013f, 0.028f, 0.018f, 6, 8);
+    // Eyes, dark pupils, expressive eyebrows & natural lips
+    for (int s = -1; s <= 1; s += 2)
+    {
+        b.AddSphere(matEyeW, {s * 0.033f, 0.180f, -0.091f}, 0.014f, 0.009f, 0.009f, 6, 8);
+        b.AddSphere(matHair, {s * 0.033f, 0.180f, -0.099f}, 0.0065f,0.0065f,0.004f, 6, 8);
+        b.AddBox(matHair,    {s * 0.034f, 0.198f, -0.096f}, {0.032f, 0.007f, 0.008f}, 0, 0, s * -0.08f);
+    }
+    b.AddSphere(matLips, {0, 0.116f, -0.092f}, 0.024f, 0.008f, 0.010f, 6, 8);
+    // Clean short Algerian trimmed beard & mustache contour
+    b.AddSphere(matHair, {0, 0.102f, -0.030f}, 0.072f, 0.046f, 0.074f, 10, 14);
+    b.AddBox(matHair,    {0, 0.128f, -0.094f}, {0.046f, 0.008f, 0.010f});
+    // Taper-fade back/side hair
+    b.AddSphere(matHair, {0, 0.214f, 0.012f}, 0.094f, 0.078f, 0.102f, 10, 14);
+
+    if (headGearStyle == 0)
+    {
+        // Sculpted modern textured top haircut
+        b.AddSphere(matHair, {0, 0.258f, -0.012f}, 0.086f, 0.046f, 0.096f, 8, 12);
+    }
+    else if (headGearStyle == 1)
+    {
+        // Sporty Lacoste baseball cap with curved visor + green croc emblem!
+        b.AddSphere(matHat,  {0, 0.228f, 0.000f}, 0.100f, 0.068f, 0.108f, 10, 16);
+        b.AddSphere(matHat,  {0, 0.212f, -0.112f}, 0.086f, 0.011f, 0.068f, 6, 12);
+        b.AddSphere(matCroc, {0, 0.244f, -0.104f}, 0.019f, 0.010f, 0.006f, 6, 8);
+    }
+    else if (headGearStyle == 2)
+    {
+        // Traditional respectful Maghrebi white mosque chachia/kufi cap
+        b.AddCylinderY(matHat, {0, 0.228f, 0.002f}, 0.096f, 0.092f, 0.052f, 16);
+        b.AddSphere(matHat,    {0, 0.278f, 0.002f}, 0.092f, 0.022f, 0.094f, 6, 14);
+    }
+    else
+    {
+        // Algerian DGSN Police peaked cap with gold badge!
+        b.AddCylinderY(matHat, {0, 0.224f, 0.002f}, 0.098f, 0.112f, 0.056f, 16);
+        b.AddSphere(matHat,    {0, 0.276f, 0.002f}, 0.112f, 0.024f, 0.116f, 6, 14);
+        b.AddSphere(matHair,   {0, 0.218f, -0.108f}, 0.084f, 0.010f, 0.058f, 6, 12);
+        b.AddSphere(matCroc,   {0, 0.252f, -0.106f}, 0.018f, 0.018f, 0.008f, 6, 8);
+    }
+    return m;
+}
+
+inline SceneModel BuildSmartphonePart()
+{
+    SceneModel m;
+    m.name = "HumanPart_Phone";
+    MeshBuilder b(m);
+    const int matBody = m.AddMaterial({"Phone_Titanium", ColorRGBA::FromSRGB8(32, 36, 44),    0.85f, 0.25f});
+    const int matScr  = m.AddMaterial({"Phone_OLED",     ColorRGBA::FromSRGB8(135, 208, 255), 0.05f, 0.08f, {0.42f, 0.72f, 1.15f}});
+    b.AddBox(matBody, {0, 0, 0}, {0.074f, 0.152f, 0.009f});
+    b.AddBox(matScr,  {0, 0, 0.005f}, {0.068f, 0.144f, 0.002f});
+    return m;
+}
+
+// ============================================================================
+// 8. ULTRA-REALISTIC YAMAHA TMAX 560 TECH MAX 2026 (ياماها تيماكس 560 واقعي جدا!)
+//    Modeled directly from 2026 TMAX 560 Tech MAX side profile (length 2.195 m, wb 1.575 m)
 // ============================================================================
 inline SceneModel BuildYamahaTMAX560()
 {
@@ -898,82 +1196,211 @@ inline SceneModel BuildYamahaTMAX560()
     m.name = "YamahaTMAX560";
     MeshBuilder b(m);
 
-    const int matBody    = m.AddMaterial({"TMAX_DarkMagmaGrey", ColorRGBA::FromSRGB8(68, 76, 88),   0.68f, 0.22f});
-    const int matBoomer  = m.AddMaterial({"TMAX_SilverBoomer",  ColorRGBA::FromSRGB8(184, 192, 202),0.82f, 0.26f});
-    const int matBlack   = m.AddMaterial({"TMAX_MatteCarbon",   ColorRGBA::FromSRGB8(24, 27, 32),   0.18f, 0.58f});
-    const int matSeat    = m.AddMaterial({"TMAX_LeatherSeat",   ColorRGBA::FromSRGB8(34, 36, 40),   0.04f, 0.68f});
-    const int matGold    = m.AddMaterial({"TMAX_KYBGoldFork",   ColorRGBA::FromSRGB8(218, 174, 42), 0.92f, 0.20f});
-    const int matTire    = m.AddMaterial({"TMAX_RadialTire",    ColorRGBA::FromSRGB8(22, 24, 28),   0.0f, 0.84f});
-    const int matRim     = m.AddMaterial({"TMAX_MachinedRim",   ColorRGBA::FromSRGB8(46, 52, 62),   0.85f, 0.24f});
-    const int matDisc    = m.AddMaterial({"TMAX_BrakeDisc",     ColorRGBA::FromSRGB8(192, 198, 204),0.90f, 0.28f});
-    const int matGlass   = m.AddMaterial({"TMAX_SmokedScreen",  ColorRGBA::FromSRGB8(24, 36, 52, 165), 0.1f, 0.06f, {0,0,0}, true, true});
-    const int matLED     = m.AddMaterial({"TMAX_HeadlightLED",  ColorRGBA::FromSRGB8(235, 248, 255),0.0f, 0.05f, {0.85f, 0.94f, 1.0f}});
-    const int matTail    = m.AddMaterial({"TMAX_TaillightT",    ColorRGBA::FromSRGB8(248, 22, 26),  0.0f, 0.08f, {0.95f, 0.08f, 0.08f}});
-    const int matTitanium= m.AddMaterial({"TMAX_AkrapovicTi",   ColorRGBA::FromSRGB8(168, 162, 152),0.88f, 0.26f});
-    const int matTFT     = m.AddMaterial({"TMAX_TFTDash",       ColorRGBA::FromSRGB8(24, 156, 245), 0.0f, 0.10f, {0.12f, 0.58f, 0.95f}});
-    const int matPlateY  = m.AddMaterial({"DZ_RearPlateYellow", ColorRGBA::FromSRGB8(250, 204, 20), 0.10f, 0.32f});
+    // Authentic 2026 Tech MAX Ceramic/Dark Slate Grey metallic + Stealth Matte Black + KYB Gold Forks!
+    const int matBody    = m.AddMaterial({"TMAX_FairingGrey",   ColorRGBA::FromSRGB8(146, 160, 170), 0.62f, 0.20f});
+    const int matDarkGr  = m.AddMaterial({"TMAX_GraphiteTrim",  ColorRGBA::FromSRGB8(58, 64, 72),    0.52f, 0.34f});
+    const int matBlack   = m.AddMaterial({"TMAX_MatteCarbon",   ColorRGBA::FromSRGB8(22, 24, 29),    0.16f, 0.56f});
+    const int matGlossBk = m.AddMaterial({"TMAX_GlossBlack",    ColorRGBA::FromSRGB8(16, 18, 22),    0.35f, 0.16f});
+    const int matSeat    = m.AddMaterial({"TMAX_LeatherSeat",   ColorRGBA::FromSRGB8(30, 32, 36),    0.04f, 0.64f});
+    const int matGold    = m.AddMaterial({"TMAX_KYBGoldFork",   ColorRGBA::FromSRGB8(216, 166, 28),  0.94f, 0.18f});
+    const int matTire    = m.AddMaterial({"TMAX_RadialTire",    ColorRGBA::FromSRGB8(20, 22, 26),    0.0f, 0.84f});
+    const int matRimLip  = m.AddMaterial({"TMAX_MachinedLip",   ColorRGBA::FromSRGB8(208, 214, 220), 0.94f, 0.16f});
+    const int matRimSpk  = m.AddMaterial({"TMAX_ForgedSpoke",   ColorRGBA::FromSRGB8(28, 32, 38),    0.84f, 0.24f});
+    const int matDisc    = m.AddMaterial({"TMAX_BrakeDisc",     ColorRGBA::FromSRGB8(196, 202, 208), 0.92f, 0.24f});
+    const int matChrome  = m.AddMaterial({"TMAX_ChromeRing",    ColorRGBA::FromSRGB8(216, 222, 228), 0.96f, 0.14f});
+    const int matReflect = m.AddMaterial({"TMAX_AmberRefl",     ColorRGBA::FromSRGB8(244, 112, 16),  0.15f, 0.18f, {0.42f, 0.14f, 0.02f}});
+    const int matGlass   = m.AddMaterial({"TMAX_Windscreen",    ColorRGBA::FromSRGB8(186, 208, 224, 115), 0.12f, 0.04f, {0,0,0}, true, true});
+    const int matLED     = m.AddMaterial({"TMAX_HeadlightLED",  ColorRGBA::FromSRGB8(236, 248, 255), 0.0f, 0.04f, {1.45f, 1.62f, 1.85f}});
+    const int matTail    = m.AddMaterial({"TMAX_TaillightT",    ColorRGBA::FromSRGB8(252, 22, 26),   0.0f, 0.06f, {1.55f, 0.10f, 0.08f}});
+    const int matTFT     = m.AddMaterial({"TMAX_TFTDash",       ColorRGBA::FromSRGB8(24, 164, 248),  0.0f, 0.08f, {0.22f, 0.78f, 1.25f}});
+    const int matPlateY  = m.AddMaterial({"DZ_RearPlateYellow", ColorRGBA::FromSRGB8(244, 194, 18),  0.08f, 0.32f});
 
-    // Verified wheelbase = 1.575 m (-Z = front at -0.788, +Z = rear at +0.788)
-    b.AddWheelAssembly(matTire, matRim, matDisc, matGold, {0, 0.274f, -0.788f}, 0.274f, 0.125f, true);  // 120/70R15
-    b.AddWheelAssembly(matTire, matRim, matDisc, matGold, {0, 0.286f,  0.788f}, 0.286f, 0.165f, false); // 160/60R15
+    // Helper: Spin-Forged 10-Spoke TMAX 15-inch Wheel with Machined Silver Rim Lip, Twin Drilled Discs & Gold Radial Calipers!
+    auto buildTmaxWheel = [&](const Vec3& c, float outerR, float tireW, bool isFront)
+    {
+        const float rimR = outerR * 0.68f;
+        const float minorR = (outerR - rimR) * 0.56f;
+        const float majorR = outerR - minorR;
+        // Plump realistic rounded Bridgestone Battlax radial tire profile (28-seg smooth!)
+        b.AddTorusX(matTire, c, majorR, std::min(minorR, tireW * 0.50f), 28, 12);
+        b.AddCylinderX(matTire, c, outerR * 0.992f, tireW * 0.62f, 28);
+        // Gleaming CNC-machined bright silver outer rim lip rings (iconic 2026 Tech MAX feature!)
+        b.AddTorusX(matRimLip, c + Vec3{ tireW * 0.33f, 0, 0}, rimR * 0.97f, 0.015f, 24, 8);
+        b.AddTorusX(matRimLip, c + Vec3{-tireW * 0.33f, 0, 0}, rimR * 0.97f, 0.015f, 24, 8);
+        b.AddCylinderX(matRimSpk, c, rimR * 0.92f, tireW * 0.58f, 24);
+        b.AddCylinderX(matRimSpk, c, rimR * 0.24f, tireW * 0.88f, 14);
+        b.AddCylinderX(matChrome, c, rimR * 0.11f, tireW * 1.02f, 12); // Axle bolt
+        // 5 Y-split (10 spoke) forged dark alloy spokes!
+        for (int s = 0; s < 5; ++s)
+        {
+            const float a0 = (static_cast<float>(s) / 5.0f) * Core::kTwoPi;
+            for (int v = -1; v <= 1; v += 2)
+            {
+                const float a1 = a0 + v * 0.24f;
+                const Vec3 pIn {0, std::cos(a0) * rimR * 0.24f, std::sin(a0) * rimR * 0.24f};
+                const Vec3 pOut{0, std::cos(a1) * rimR * 0.94f, std::sin(a1) * rimR * 0.94f};
+                for (int sx = -1; sx <= 1; sx += 2)
+                {
+                    b.AddCylinderBetween(matRimSpk, c + Vec3{sx * tireW * 0.28f, 0, 0} + pIn,
+                                         c + Vec3{sx * tireW * 0.30f, 0, 0} + pOut, 0.012f, 0.009f, 6);
+                }
+            }
+        }
+        // Large dual front (267mm) / single rear (282mm) stainless brake rotors + gold dual-piston radial calipers!
+        if (isFront)
+        {
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                b.AddCylinderX(matDisc,   c + Vec3{sx * (tireW * 0.50f), 0, 0}, rimR * 0.78f, 0.009f, 22);
+                b.AddCylinderX(matRimSpk, c + Vec3{sx * (tireW * 0.51f), 0, 0}, rimR * 0.48f, 0.010f, 16);
+                b.AddBox(matGold, c + Vec3{sx * (tireW * 0.54f), 0.02f, rimR * 0.58f}, {0.044f, 0.095f, 0.062f}, 0, Core::DegToRad(-18.0f));
+                b.AddCylinderX(matChrome, c + Vec3{sx * (tireW * 0.565f), 0.045f, rimR * 0.58f}, 0.014f, 0.010f, 8);
+                b.AddCylinderX(matChrome, c + Vec3{sx * (tireW * 0.565f), -0.005f, rimR * 0.58f}, 0.014f, 0.010f, 8);
+            }
+        }
+        else
+        {
+            b.AddCylinderX(matDisc, c + Vec3{ tireW * 0.46f, 0, 0}, rimR * 0.76f, 0.010f, 22);
+            b.AddBox(matBlack,      c + Vec3{ tireW * 0.50f, rimR * 0.56f, 0.03f}, {0.045f, 0.068f, 0.085f});
+        }
+    };
 
-    // Inverted KYB 41mm gold telescopic front forks (raked 26 deg)
+    // Wheelbase = 1.575 m (-Z = front, +Z = rear)
+    buildTmaxWheel({0, 0.285f, -0.788f}, 0.285f, 0.132f, true);
+    buildTmaxWheel({0, 0.296f,  0.788f}, 0.296f, 0.172f, false);
+
+    // Inverted 41mm KYB Gold USD Front Forks + Black Lower Sliders + Amber Side Reflectors!
     for (int s = -1; s <= 1; s += 2)
     {
-        b.AddCylinderBetween(matGold,  {s * 0.105f, 0.274f, -0.788f}, {s * 0.105f, 0.92f, -0.49f}, 0.024f, 0.028f, 10);
-        b.AddCylinderBetween(matBlack, {s * 0.105f, 0.274f, -0.788f}, {s * 0.105f, 0.44f, -0.71f}, 0.022f, 0.022f, 8);
+        const float fx = s * 0.108f;
+        b.AddCylinderBetween(matGold,   {fx, 0.50f, -0.675f}, {fx, 0.90f, -0.485f}, 0.026f, 0.027f, 14); // Gold upper USD tube!
+        b.AddCylinderBetween(matChrome, {fx, 0.285f,-0.788f}, {fx, 0.52f, -0.665f}, 0.020f, 0.020f, 12); // Inner chrome stanchion
+        b.AddBox(matBlack, {fx, 0.41f, -0.715f}, {0.046f, 0.22f, 0.088f}, 0, Core::DegToRad(-26.0f));    // Fork guard leg
+        b.AddCylinderX(matReflect, {fx + s * 0.026f, 0.455f, -0.71f}, 0.021f, 0.008f, 12);              // Amber reflector disc!
     }
-    // Front fender
-    b.AddBox(matBody, {0, 0.56f, -0.78f}, {0.18f, 0.07f, 0.48f}, 0, Core::DegToRad(-12.0f));
+    // Triple clamp & sculpted curved metallic-grey front fender hugging tire arc!
+    for (int k = 0; k < 5; ++k)
+    {
+        const float ang = Core::DegToRad(-42.0f + k * 21.0f);
+        const Vec3 fp{0, 0.285f + std::cos(ang) * 0.318f, -0.788f + std::sin(ang) * 0.318f};
+        b.AddBox(k == 4 ? matBlack : matBody, fp, {0.165f, 0.026f, 0.135f}, 0, -ang);
+    }
 
-    // Aggressive sharp twin-eye front cowl fairing
-    b.AddFrustumBox(matBody, {0, 0.56f, -0.68f}, 0.54f, 0.58f, {0, 1.06f, -0.48f}, 0.58f, 0.44f);
-    b.AddBox(matBlack, {0, 0.80f, -0.96f}, {0.42f, 0.16f, 0.10f}, 0, Core::DegToRad(22.0f));
-    // Twin sharp LED eyes
-    b.AddBox(matLED, {-0.145f, 0.85f, -0.95f}, {0.16f, 0.055f, 0.06f}, Core::DegToRad(16.0f), Core::DegToRad(16.0f));
-    b.AddBox(matLED, { 0.145f, 0.85f, -0.95f}, {0.16f, 0.055f, 0.06f}, Core::DegToRad(-16.0f), Core::DegToRad(16.0f));
-
-    // Electrically adjustable tinted smoked windscreen (1415-1525 mm)
-    b.AddBox(matGlass, {0, 1.24f, -0.48f}, {0.44f, 0.44f, 0.022f}, 0, Core::DegToRad(-38.0f));
-
-    // Handlebars, grips, mirrors & 7-inch illuminated TFT screen
-    b.AddCylinderBetween(matBlack, {-0.38f, 1.04f, -0.34f}, {0.38f, 1.04f, -0.34f}, 0.018f, 0.018f, 10);
-    b.AddCylinderX(matBlack, {-0.34f, 1.04f, -0.34f}, 0.025f, 0.13f, 10);
-    b.AddCylinderX(matBlack, { 0.34f, 1.04f, -0.34f}, 0.025f, 0.13f, 10);
-    b.AddBox(matTFT, {0, 1.06f, -0.46f}, {0.19f, 0.11f, 0.025f}, 0, Core::DegToRad(-42.0f));
+    // SMOOTH-LOFTED SCULPTED 2026 TMAX FRONT NOSE COWL (sweeping wide angular shoulders!)
+    {
+        auto cowlRing = [](float z, float yBot, float yTop, float wBot, float wMid, float wTop)
+        {
+            const float yMid = Core::Lerp(yBot, yTop, 0.58f);
+            return std::vector<Vec3>{
+                { 0.0f,  yBot, z + 0.02f},
+                { wBot,  Core::Lerp(yBot, yMid, 0.45f), z + 0.04f},
+                { wMid,  yMid, z},
+                { wTop,  Core::Lerp(yMid, yTop, 0.72f), z + 0.03f},
+                { 0.0f,  yTop, z - 0.02f},
+                {-wTop,  Core::Lerp(yMid, yTop, 0.72f), z + 0.03f},
+                {-wMid,  yMid, z},
+                {-wBot,  Core::Lerp(yBot, yMid, 0.45f), z + 0.04f},
+            };
+        };
+        std::vector<std::vector<Vec3>> cowl = {
+            cowlRing(-1.05f, 0.70f, 0.81f, 0.06f, 0.14f, 0.08f),
+            cowlRing(-0.92f, 0.64f, 0.94f, 0.16f, 0.28f, 0.20f),
+            cowlRing(-0.74f, 0.56f, 1.07f, 0.22f, 0.33f, 0.26f),
+            cowlRing(-0.54f, 0.48f, 1.13f, 0.23f, 0.31f, 0.24f),
+            cowlRing(-0.36f, 0.42f, 1.06f, 0.21f, 0.25f, 0.18f),
+        };
+        b.AddSmoothLoft(matBody, cowl, true, false);
+    }
+    // Gloss-black recessed twin aggressive nose intake mask + Yamaha round side badge emblem!
+    b.AddBox(matGlossBk, {0, 0.79f, -0.97f}, {0.42f, 0.15f, 0.14f}, 0, Core::DegToRad(24.0f));
+    b.AddBox(matBlack,   {0, 0.66f, -0.84f}, {0.34f, 0.16f, 0.26f}, 0, Core::DegToRad(18.0f)); // Under-nose radiator cowl
     for (int s = -1; s <= 1; s += 2)
     {
-        b.AddCylinderBetween(matBlack, {s * 0.24f, 1.08f, -0.58f}, {s * 0.39f, 1.26f, -0.68f}, 0.012f, 0.010f, 6);
-        b.AddBox(matBlack, {s * 0.41f, 1.27f, -0.69f}, {0.14f, 0.075f, 0.04f}, Core::DegToRad(s * -14.0f));
+        // Razor-sharp twin boomerang LED headlights + crisp upper white DRL eyebrow strips (proud of mask!)
+        b.AddBox(matLED, {s * 0.145f, 0.810f, -1.035f}, {0.165f, 0.046f, 0.036f}, Core::DegToRad(-s * 18.0f), Core::DegToRad(18.0f));
+        b.AddBox(matLED, {s * 0.155f, 0.858f, -1.010f}, {0.178f, 0.020f, 0.036f}, Core::DegToRad(-s * 22.0f), Core::DegToRad(14.0f));
+        // Iconic silver round Yamaha tuning-fork badge on upper front side cowl!
+        b.AddCylinderX(matChrome, {s * 0.315f, 0.985f, -0.62f}, 0.028f, 0.010f, 14);
+        b.AddCylinderX(matBlack,  {s * 0.320f, 0.985f, -0.62f}, 0.022f, 0.008f, 14);
+        // Diagonal stealth-black boomerang V-inlay framing the front cowl lower cheek
+        b.AddBox(matBlack, {s * 0.265f, 0.60f, -0.52f}, {0.065f, 0.42f, 0.22f}, 0, Core::DegToRad(-38.0f));
     }
 
-    // Lower floorboard tunnel, engine belly pan & iconic TMAX brushed silver "boomerang" side panels!
-    b.AddBox(matBlack, {0, 0.34f, 0.0f}, {0.42f, 0.28f, 1.18f});
-    b.AddBox(matBody,  {0, 0.56f, -0.04f}, {0.26f, 0.24f, 0.78f}); // Central fuel spine (15L)
+    // Tall Sculpted Curved Electric Aerodynamic Windscreen + Black Center V-Mask (seamless overlap!)
+    b.AddBox(matGlossBk, {0, 1.07f, -0.64f}, {0.28f, 0.24f, 0.04f}, 0, Core::DegToRad(-46.0f));
+    for (int w = 0; w < 3; ++w)
+    {
+        const float x = (w - 1) * 0.125f;
+        const float yaw = (w - 1) * Core::DegToRad(-12.0f);
+        b.AddBox(matGlass, {x, 1.29f, -0.49f + std::abs(w - 1) * 0.018f},
+                 {0.175f, 0.48f, 0.016f}, yaw, Core::DegToRad(-42.0f));
+    }
+
+    // Cockpit: 7-inch Full-Color TFT Dash, Sculpted Aluminum Handlebars, Grips, Brake Levers & Swept Mirrors!
+    b.AddBox(matBlack, {0, 1.06f, -0.50f}, {0.26f, 0.14f, 0.05f}, 0, Core::DegToRad(-38.0f));
+    b.AddBox(matTFT,   {0, 1.07f, -0.48f}, {0.20f, 0.105f,0.018f},0, Core::DegToRad(-38.0f));
+    b.AddCylinderBetween(matDarkGr, {-0.38f, 1.03f, -0.28f}, {0.38f, 1.03f, -0.28f}, 0.018f, 0.018f, 12);
     for (int s = -1; s <= 1; s += 2)
     {
-        b.AddBox(matBlack,  {s * 0.27f, 0.30f, -0.05f}, {0.15f, 0.05f, 0.92f}); // Footboards
-        b.AddBox(matBoomer, {s * 0.26f, 0.68f,  0.18f}, {0.065f, 0.24f, 0.78f}, 0, Core::DegToRad(-18.0f));
-        b.AddBox(matBody,   {s * 0.24f, 0.78f,  0.56f}, {0.09f, 0.26f, 0.86f}, 0, Core::DegToRad(-14.0f));
+        b.AddCylinderX(matBlack,  {s * 0.34f, 1.03f, -0.28f}, 0.024f, 0.135f, 12); // Rubber grips
+        b.AddCylinderX(matChrome, {s * 0.42f, 1.03f, -0.28f}, 0.019f, 0.025f, 10); // Bar-end weights
+        b.AddCylinderBetween(matChrome, {s * 0.24f, 1.02f, -0.33f}, {s * 0.37f, 1.015f, -0.35f}, 0.007f, 0.005f, 6); // Brake levers
+        // Forward-swept iconic TMAX fairing mirrors on angled stalks
+        b.AddCylinderBetween(matBlack, {s * 0.21f, 1.08f, -0.64f}, {s * 0.32f, 1.24f, -0.74f}, 0.012f, 0.010f, 8);
+        b.AddCylinderBetween(matBlack, {s * 0.32f, 1.24f, -0.74f}, {s * 0.38f, 1.29f, -0.72f}, 0.010f, 0.009f, 8);
+        b.AddSphere(matBlack, {s * 0.41f, 1.30f, -0.71f}, 0.072f, 0.042f, 0.028f, 8, 12);
     }
 
-    // Two-tier luxury heated rider + pillion seat (800 mm rider seat height!) with lumbar bolster
-    b.AddBox(matSeat, {0, 0.77f, 0.08f}, {0.38f, 0.11f, 0.54f});
-    b.AddBox(matSeat, {0, 0.85f, 0.33f}, {0.36f, 0.14f, 0.12f}, 0, Core::DegToRad(24.0f)); // Lumbar bolster
-    b.AddBox(matSeat, {0, 0.89f, 0.62f}, {0.36f, 0.11f, 0.50f}, 0, Core::DegToRad(-8.0f));
+    // Center Matte-Black Boomerang Chassis Tunnel, Stepped Floorboards, Lower Ceramic-Grey Chin Blade & CVT Clutch Case!
+    b.AddBox(matBlack,  {0, 0.36f, -0.04f}, {0.44f, 0.30f, 1.12f});
+    b.AddBox(matBlack,  {0, 0.58f, -0.10f}, {0.30f, 0.24f, 0.72f}); // Sculpted high central fuel tunnel
+    b.AddBox(matDarkGr, {0, 0.69f, -0.14f}, {0.20f, 0.05f, 0.48f}, 0, Core::DegToRad(8.0f));
+    for (int s = -1; s <= 1; s += 2)
+    {
+        // Angled lower metallic-grey Tech MAX belly spoiler blade (exact match to 2026 photo!)
+        b.AddBox(matBody,  {s * 0.225f, 0.25f, -0.16f}, {0.042f, 0.088f, 0.78f}, 0, Core::DegToRad(14.0f));
+        // Wide ergonomic footboards + angled cruiser forward footpads
+        b.AddBox(matBlack, {s * 0.255f, 0.33f, -0.05f}, {0.14f, 0.045f, 0.88f});
+        b.AddBox(matBlack, {s * 0.245f, 0.45f, -0.46f}, {0.13f, 0.045f, 0.32f}, 0, Core::DegToRad(42.0f));
+        // Sculpted stealth matte-black boomerang mid-panel
+        b.AddBox(matBlack, {s * 0.238f, 0.56f,  0.14f}, {0.068f, 0.30f, 0.84f}, 0, Core::DegToRad(-12.0f));
+        // Circular TMAX CVT belt drive clutch housing with machined chrome accent ring!
+        b.AddCylinderX(matBlack,  {s * 0.245f, 0.39f, 0.36f}, 0.102f, 0.06f, 18);
+        b.AddTorusX(matChrome,    {s * 0.275f, 0.39f, 0.36f}, 0.076f, 0.011f, 18, 8);
+        b.AddCylinderX(matDarkGr, {s * 0.278f, 0.39f, 0.36f}, 0.060f, 0.018f, 14);
+        // Folding machined silver pillion footpeg
+        b.AddCylinderBetween(matChrome, {s * 0.235f, 0.47f, 0.48f}, {s * 0.285f, 0.54f, 0.56f}, 0.013f, 0.011f, 8);
+    }
 
-    // Aluminum rear swingarm + iconic signature upturned Akrapovic-style right-side exhaust!
-    b.AddBox(matRim, {-0.14f, 0.32f, 0.52f}, {0.06f, 0.10f, 0.64f});
-    b.AddCylinderBetween(matTitanium, {0.19f, 0.30f, 0.14f}, {0.26f, 0.64f, 0.92f}, 0.048f, 0.072f, 12);
-    b.AddCylinderBetween(matBlack,    {0.26f, 0.64f, 0.92f}, {0.27f, 0.69f, 1.03f}, 0.072f, 0.052f, 12);
+    // Swept Dual Ceramic-Grey Tail Side Fairings + Two-Tier Luxury Leather Seat + Rider Lumbar Bolster + Grab Rails!
+    for (int s = -1; s <= 1; s += 2)
+    {
+        b.AddBox(matBody, {s * 0.215f, 0.76f, 0.62f}, {0.088f, 0.21f, 0.78f}, Core::DegToRad(s * 6.0f), Core::DegToRad(-17.0f));
+        b.AddBox(matBody, {s * 0.165f, 0.89f, 0.90f}, {0.072f, 0.12f, 0.38f}, Core::DegToRad(s * 12.0f), Core::DegToRad(-20.0f));
+        // Swept sculpted passenger grab rails
+        b.AddCylinderBetween(matBody, {s * 0.185f, 0.88f, 0.58f}, {s * 0.145f, 0.985f, 0.98f}, 0.018f, 0.015f, 10);
+    }
+    b.AddSphere(matSeat, {0, 0.755f, 0.12f}, 0.195f, 0.072f, 0.30f, 10, 16); // Plush rider saddle
+    b.AddSphere(matSeat, {0, 0.850f, 0.36f}, 0.145f, 0.075f, 0.14f, 8, 14);  // Iconic adjustable TMAX lumbar backrest pad!
+    b.AddSphere(matSeat, {0, 0.895f, 0.66f}, 0.180f, 0.068f, 0.28f, 10, 16); // Elevated pillion saddle
 
-    // Sharp tail cowl, iconic "T-shaped" LED taillight, rear mudguard & yellow Algerian Wilaya 16 plate!
-    b.AddFrustumBox(matBody, {0, 0.82f, 0.86f}, 0.40f, 0.44f, {0, 0.97f, 0.94f}, 0.26f, 0.28f);
-    b.AddBox(matTail,   {0, 0.90f, 1.09f}, {0.28f, 0.055f, 0.04f});
-    b.AddBox(matTail,   {0, 0.84f, 1.09f}, {0.055f, 0.12f, 0.04f}); // Vertical bar of signature T-light
-    b.AddBox(matBlack,  {0, 0.64f, 1.06f}, {0.14f, 0.34f, 0.04f}, 0, Core::DegToRad(28.0f));
-    // Official Algerian 2-line motorcycle rear plate (275 x 200 mm, yellow!)
-    b.AddBox(matPlateY, {0, 0.58f, 1.13f}, {0.275f, 0.200f, 0.016f}, 0, Core::DegToRad(28.0f));
+    // Cast Aluminum Swingarm + Signature High-Swept 38° Right-Side Gloss-Black/Titanium TMAX Exhaust Muffler!
+    b.AddBox(matBlack, {-0.145f, 0.32f, 0.54f}, {0.062f, 0.095f, 0.64f});
+    b.AddBox(matBlack, { 0.145f, 0.32f, 0.54f}, {0.056f, 0.088f, 0.62f});
+    // Header pipe -> sculpted hexagonal high-mounted muffler + chrome bolts + beveled end cap!
+    b.AddCylinderBetween(matDarkGr,  {0.18f, 0.28f, 0.14f}, {0.235f, 0.42f, 0.56f}, 0.032f, 0.038f, 12);
+    b.AddCylinderBetween(matGlossBk, {0.235f,0.44f, 0.55f}, {0.265f, 0.73f, 0.98f}, 0.068f, 0.084f, 6);
+    b.AddBox(matBlack,   {0.295f, 0.585f, 0.76f}, {0.028f, 0.145f, 0.44f}, 0, Core::DegToRad(-35.0f)); // Heat shield plate
+    b.AddCylinderX(matChrome, {0.312f, 0.52f, 0.67f}, 0.009f, 0.008f, 8);
+    b.AddCylinderX(matChrome, {0.312f, 0.65f, 0.85f}, 0.009f, 0.008f, 8);
+    b.AddCylinderBetween(matDarkGr,  {0.265f,0.73f, 0.98f}, {0.275f, 0.79f, 1.06f}, 0.082f, 0.054f, 6);
+
+    // Sharp T-Shaped Glowing LED Taillight, Rear Mudguard & Yellow Wilaya 16 Plate Bracket!
+    b.AddBox(matGlossBk, {0, 0.89f, 1.03f}, {0.30f, 0.14f, 0.14f}, 0, Core::DegToRad(-14.0f));
+    b.AddBox(matTail,    {0, 0.925f, 1.105f}, {0.27f, 0.038f, 0.03f});
+    b.AddBox(matTail,    {0, 0.865f, 1.105f}, {0.044f, 0.115f, 0.03f}); // Signature TMAX T-light vertical stem
+    b.AddBox(matBlack,   {0, 0.65f, 1.05f}, {0.13f, 0.36f, 0.036f}, 0, Core::DegToRad(26.0f));
+    b.AddBox(matPlateY,  {0, 0.58f, 1.11f}, {0.275f, 0.200f, 0.016f}, 0, Core::DegToRad(26.0f));
 
     return m;
 }
@@ -1391,6 +1818,95 @@ inline SceneModel BuildStoneBollard()
     b.AddCylinderY(matIron,  {0, 0.22f, 0}, 0.12f, 0.10f, 0.68f, 10);
     b.AddCylinderY(matBrass, {0, 0.80f, 0}, 0.125f, 0.125f, 0.07f, 10);
     b.AddSphere(matIron,     {0, 0.94f, 0}, 0.13f, 0.12f, 0.13f, 6, 10);
+    return m;
+}
+
+// ============================================================================
+// 12B. AUTHENTIC ALGIERS 4x3m & 8x3m ROADSIDE BILLBOARD MONOPOLE + HIGHWAY GANTRY + BUS SHELTER
+// ============================================================================
+inline SceneModel BuildBillboardStand(float panelW = 8.4f, float panelH = 3.8f, float poleH = 4.2f)
+{
+    SceneModel m;
+    m.name = "Prop_AlgiersBillboard";
+    MeshBuilder b(m);
+    const int matSteel = m.AddMaterial({"Billboard_GalvSteel", ColorRGBA::FromSRGB8(92, 98, 106),   0.82f, 0.38f});
+    const int matFrame = m.AddMaterial({"Billboard_DarkFrame", ColorRGBA::FromSRGB8(28, 32, 38),    0.65f, 0.40f});
+    const int matConc  = m.AddMaterial({"Billboard_Plinth",    ColorRGBA::FromSRGB8(138, 134, 126), 0.0f,  0.86f});
+    const int matLamp  = m.AddMaterial({"Billboard_FloodLED",  ColorRGBA::FromSRGB8(248, 246, 232), 0.0f,  0.12f, {1.1f, 1.05f, 0.92f}});
+
+    // Reinforced concrete footing plinth + sturdy central steel monopole column
+    b.AddBox(matConc, {0, 0.35f, 0}, {1.6f, 0.70f, 1.6f});
+    b.AddCylinderY(matSteel, {0, 0.65f, 0}, 0.36f, 0.30f, poleH + panelH * 0.45f, 14);
+    b.AddBox(matFrame, {0, poleH + panelH * 0.5f, 0}, {panelW + 0.42f, panelH + 0.42f, 0.34f});
+    // Maintenance catwalk bar + 3 overhead billboard floodlights front & back
+    b.AddBox(matSteel, {0, poleH - 0.18f, 0.58f},  {panelW * 0.92f, 0.08f, 0.52f});
+    b.AddBox(matSteel, {0, poleH - 0.18f, -0.58f}, {panelW * 0.92f, 0.08f, 0.52f});
+    for (int l = -1; l <= 1; ++l)
+    {
+        const float lx = l * (panelW * 0.30f);
+        for (int s = -1; s <= 1; s += 2)
+        {
+            b.AddCylinderBetween(matSteel, {lx, poleH + panelH + 0.16f, s * 0.18f},
+                                           {lx, poleH + panelH + 0.42f, s * 1.15f}, 0.03f, 0.025f, 6);
+            b.AddBox(matFrame, {lx, poleH + panelH + 0.38f, s * 1.20f}, {0.38f, 0.14f, 0.24f});
+            b.AddBox(matLamp,  {lx, poleH + panelH + 0.30f, s * 1.16f}, {0.32f, 0.04f, 0.18f});
+        }
+    }
+    return m;
+}
+
+inline SceneModel BuildHighwayGantry(float spanW = 19.6f, float clearH = 6.2f, float signW = 11.4f, float signH = 3.2f)
+{
+    SceneModel m;
+    m.name = "Prop_AlgiersHighwayGantry";
+    MeshBuilder b(m);
+    const int matSteel = m.AddMaterial({"Gantry_GalvSteel", ColorRGBA::FromSRGB8(132, 138, 146), 0.86f, 0.34f});
+    const int matConc  = m.AddMaterial({"Gantry_FootConc",  ColorRGBA::FromSRGB8(142, 138, 130), 0.0f,  0.86f});
+    const int matBack  = m.AddMaterial({"Gantry_SignBack",  ColorRGBA::FromSRGB8(52, 58, 66),    0.65f, 0.42f});
+
+    const float hx = spanW * 0.5f;
+    for (int s = -1; s <= 1; s += 2)
+    {
+        b.AddBox(matConc, {s * hx, 0.55f, 0}, {1.25f, 1.10f, 1.45f});
+        b.AddCylinderY(matSteel, {s * hx, 1.0f, -0.35f}, 0.22f, 0.20f, clearH + 1.8f, 12);
+        b.AddCylinderY(matSteel, {s * hx, 1.0f,  0.35f}, 0.22f, 0.20f, clearH + 1.8f, 12);
+        for (int k = 0; k < 5; ++k)
+            b.AddBox(matSteel, {s * hx, 1.8f + k * 1.35f, 0}, {0.14f, 0.14f, 0.72f});
+    }
+    // Dual truss beam spanning across boulevard (zero vehicle clearance hazard at 6.2m!)
+    b.AddCylinderBetween(matSteel, {-hx, clearH + 0.6f, -0.35f}, {hx, clearH + 0.6f, -0.35f}, 0.14f, 0.14f, 10);
+    b.AddCylinderBetween(matSteel, {-hx, clearH + 0.6f,  0.35f}, {hx, clearH + 0.6f,  0.35f}, 0.14f, 0.14f, 10);
+    b.AddCylinderBetween(matSteel, {-hx, clearH + 2.2f, -0.35f}, {hx, clearH + 2.2f, -0.35f}, 0.14f, 0.14f, 10);
+    b.AddCylinderBetween(matSteel, {-hx, clearH + 2.2f,  0.35f}, {hx, clearH + 2.2f,  0.35f}, 0.14f, 0.14f, 10);
+    for (int t = -6; t <= 6; ++t)
+    {
+        const float tx = t * (spanW / 13.0f);
+        b.AddBox(matSteel, {tx, clearH + 1.4f, 0}, {0.10f, 1.6f, 0.72f});
+    }
+    b.AddBox(matBack, {0, clearH + 1.45f, 0}, {signW + 0.28f, signH + 0.28f, 0.22f});
+    return m;
+}
+
+inline SceneModel BuildBusStopShelter()
+{
+    SceneModel m;
+    m.name = "Prop_AlgiersBusShelter";
+    MeshBuilder b(m);
+    const int matMetal = m.AddMaterial({"ETUSA_Frame", ColorRGBA::FromSRGB8(24, 62, 114), 0.72f, 0.34f});
+    const int matGlass = m.AddMaterial({"ETUSA_Glass", ColorRGBA::FromSRGB8(180, 212, 232, 110), 0.1f, 0.06f, {0,0,0}, true, true});
+    const int matWood  = m.AddMaterial({"ETUSA_Bench", ColorRGBA::FromSRGB8(122, 74, 34), 0.0f, 0.72f});
+    const int matLight = m.AddMaterial({"ETUSA_LED",   ColorRGBA::FromSRGB8(246, 248, 255), 0.0f, 0.1f, {0.9f, 0.96f, 1.1f}});
+    // Roof canopy + rear steel pillars + curved glass + wooden waiting bench + side ad lightbox
+    b.AddBox(matMetal, {0, 2.55f, 0.12f}, {4.4f, 0.16f, 1.65f});
+    b.AddBox(matLight, {0, 2.45f, 0.12f}, {3.6f, 0.04f, 0.25f});
+    for (int p = -1; p <= 1; ++p)
+        b.AddBox(matMetal, {p * 1.95f, 1.25f, -0.58f}, {0.11f, 2.5f, 0.11f});
+    b.AddBox(matGlass, {0, 1.35f, -0.58f}, {3.8f, 1.95f, 0.04f});
+    b.AddBox(matWood,  {-0.45f, 0.48f, -0.18f}, {2.4f, 0.08f, 0.46f});
+    b.AddBox(matMetal, {-1.35f, 0.24f, -0.18f}, {0.08f, 0.48f, 0.38f});
+    b.AddBox(matMetal, { 0.45f, 0.24f, -0.18f}, {0.08f, 0.48f, 0.38f});
+    // Vertical glowing street-side ad cabinet (MUPI lightbox) on right end (+X)
+    b.AddBox(matMetal, {2.12f, 1.30f, 0.06f}, {0.22f, 2.35f, 1.38f});
     return m;
 }
 

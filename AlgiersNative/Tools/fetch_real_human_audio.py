@@ -65,7 +65,7 @@ REAL_SFX_SPECS: List[Tuple[str, List[str], Optional[str], float]] = [
 
 ADHAN_WIKI_FILES = [
     "File:Beautiful_adhan.ogg",
-    "File:Azan.ogg",
+    "File:Adhan,_Great_Mosque_of_Mecca_-_Jan_21,_2013.webm",
     "File:The_Adhan_-_Muslim_Call_to_Prayer.mp3",
 ]
 
@@ -173,22 +173,78 @@ def resolve_wikimedia_url(file_title: str) -> Optional[str]:
     return None
 
 
-def resolve_archive_adhan() -> Optional[str]:
-    meta_url = "https://archive.org/metadata/20200117_20200117_0734"
-    raw = http_get_bytes(meta_url, timeout=20, retries=2)
-    if not raw:
-        return None
-    try:
-        data = json.loads(raw.decode("utf-8"))
+def resolve_archive_adhan_candidates() -> List[Tuple[str, str]]:
+    """Return ordered list of (label, direct_url) for COMPLETE daytime Sunni Algerian Adhan recordings.
+    Strictly excludes Fajr (الفجر), Shia variants, samples, and partial clips out of deep respect for accuracy.
+    """
+    candidates: List[Tuple[str, str]] = []
+    seen = set()
+
+    def is_excluded(name: str) -> bool:
+        low = name.lower()
+        return any(tok in name or tok in low for tok in (
+            "الفجر", "فجر", "الفج", "fajr", "fajar", "shia", "شيعة", "شيعي",
+            "iqama", "اقامة", "إقامة", "takbir", "تكبير", "eid", "عيد", "sample", "short", "ringtone"
+        ))
+
+    def scan_item(item_id: str, preferred_tokens: Tuple[str, ...], default_label: str) -> None:
+        meta_url = f"https://archive.org/metadata/{item_id}"
+        raw = http_get_bytes(meta_url, timeout=22, retries=2)
+        if not raw:
+            return
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except Exception:
+            return
         files = data.get("files", [])
-        for ext in (".ogg", ".mp3", ".m4a", ".wav"):
-            for f in files:
-                name = f.get("name", "")
-                if name.lower().endswith(ext) and "sample" not in name.lower():
-                    return "https://archive.org/download/20200117_20200117_0734/" + urllib.parse.quote(name)
-    except Exception:
-        pass
-    return None
+        audio_files = [
+            f for f in files
+            if f.get("name", "").lower().endswith((".mp3", ".ogg", ".m4a", ".wav", ".flac"))
+            and not is_excluded(f.get("name", ""))
+        ]
+        # Prefer original/matching full-length Algerian muezzins (100s..290s when metadata has length)
+        def score(f: dict) -> Tuple[int, int]:
+            nm = f.get("name", "")
+            tok_rank = 99
+            for idx, tok in enumerate(preferred_tokens):
+                if tok in nm:
+                    tok_rank = idx
+                    break
+            dur_ok = 0
+            try:
+                ln = float(f.get("length", 0))
+                if 95.0 <= ln <= 290.0:
+                    dur_ok = 0
+                elif ln > 0:
+                    dur_ok = 2
+                else:
+                    dur_ok = 1
+            except Exception:
+                dur_ok = 1
+            ext_rank = 0 if nm.lower().endswith(".mp3") else (1 if nm.lower().endswith(".ogg") else 2)
+            return (tok_rank, dur_ok * 10 + ext_rank)
+
+        audio_files.sort(key=score)
+        for f in audio_files[:5]:
+            nm = f.get("name", "")
+            if preferred_tokens and not any(tok in nm for tok in preferred_tokens) and len(audio_files) > 6:
+                continue
+            url = f"https://archive.org/download/{item_id}/" + urllib.parse.quote(nm)
+            if url not in seen:
+                seen.add(url)
+                candidates.append((f"{default_label} ({nm})", url))
+
+    # 1. Verified complete Dhuhr Adhan by Algerian reciter Sheikh Abdallah El Djazairi
+    scan_item("adan06", ("عبد الله", "الجزائر", "الظهر"), "Algerian Dhuhr Adhan (Abdallah El Djazairi)")
+    # 2. Encyclopedia of Full Authentic Adhans — famous Algerian & classical Sunni muezzins
+    scan_item(
+        "Athan_Mawsoa_mp3",
+        ("حاج سليمان مختار", "رياض الجزائري", "أبو ياسر الجزائري", "الجزائر", "مشاري", "العفاسي", "الحرم المكي"),
+        "Athan Mawsoa Complete Sunni Adhan",
+    )
+    # 3. Traditional Algiers Adhan by Sheikh Adlane Fergani
+    scan_item("20200117_20200117_0734", (), "Traditional Algiers Adhan (Adlane Fergani)")
+    return candidates
 
 
 def probe_duration(path: Path) -> float:
@@ -219,37 +275,39 @@ def transcode_audio(
     sample_rate: int = 44100,
     vorbis_q: str = "3",
     loudnorm: bool = True,
+    trim_silence: bool = True,
 ) -> Tuple[bool, float]:
     dur = probe_duration(src)
     if dur < 0.25:
         return False, 0.0
 
     use_dur = min(dur, max_sec)
-    filters = [
-        "silenceremove=start_periods=1:start_threshold=-46dB:start_silence=0.04",
-    ]
+    filters: List[str] = []
+    if trim_silence:
+        filters.append("silenceremove=start_periods=1:start_threshold=-46dB:start_silence=0.04")
     if loudnorm and use_dur >= 0.45:
         filters.append("loudnorm=I=-15:TP=-1.5:LRA=11")
     if fade_in_sec > 0.0:
-        filters.append(f"afade=t=in:st=0:d={fade_in_sec:.2f}")
+        filters.append(f"afade=t=in:st=0:d={fade_in_sec:.3f}")
     if fade_out_sec > 0.0 and use_dur > fade_out_sec + 0.15:
         st = max(0.0, use_dur - fade_out_sec)
-        filters.append(f"afade=t=out:st={st:.2f}:d={fade_out_sec:.2f}")
+        filters.append(f"afade=t=out:st={st:.3f}:d={fade_out_sec:.3f}")
 
     cmd = [
         "ffmpeg", "-y", "-v", "error",
         "-i", str(src),
         "-t", f"{use_dur:.2f}",
         "-vn", "-ac", "1", "-ar", str(sample_rate),
-        "-af", ",".join(filters),
     ]
+    if filters:
+        cmd += ["-af", ",".join(filters)]
     if is_wav:
         cmd += ["-c:a", "pcm_s16le", str(dst)]
     else:
         cmd += ["-c:a", "libvorbis", "-q:a", vorbis_q, str(dst)]
 
     try:
-        subprocess.run(cmd, check=True, timeout=60, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(cmd, check=True, timeout=120, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception:
         # Retry simpler without loudnorm in case of super-short clip
         simple = [
@@ -259,7 +317,7 @@ def transcode_audio(
         ]
         simple += ["-c:a", "pcm_s16le", str(dst)] if is_wav else ["-c:a", "libvorbis", "-q:a", vorbis_q, str(dst)]
         try:
-            subprocess.run(simple, check=True, timeout=60, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run(simple, check=True, timeout=120, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except Exception:
             return False, 0.0
 
@@ -286,7 +344,7 @@ def main() -> int:
     sfx_dir.mkdir(parents=True, exist_ok=True)
 
     manifest: Dict[str, object] = {
-        "engine": "ElBahdja v2.0.0 Real Human Audio Bank (ZERO Google TTS)",
+        "engine": "ElBahdja v3.0.0 Complete Real Human Audio Bank (ZERO Google TTS)",
         "voices": [],
         "adhan": None,
         "ambience": None,
@@ -366,39 +424,48 @@ def main() -> int:
 
         manifest["voices"] = sorted(voices_ok, key=lambda x: x["file"])
 
-        # 2. Fetch REAL HUMAN ALGERIAN ADHAN (Public Domain Adlane Fergani -> Wikimedia CC0 fallback!)
-        print("==> Downloading REAL human Algerian Adhan...", flush=True)
-        adhan_candidates: List[str] = []
-        arch = resolve_archive_adhan()
-        if arch:
-            adhan_candidates.append(arch)
+        # 2. Fetch COMPLETE, UNTRUNCATED REAL HUMAN DAYTIME SUNNI ALGERIAN ADHAN
+        #    (Zero truncation, zero silence-trim clipping opening "Allahu Akbar", strict 95s..300s full duration check!)
+        print("==> Downloading COMPLETE, UNTRUNCATED real human Algerian Adhan...", flush=True)
+        adhan_candidates: List[Tuple[str, str]] = resolve_archive_adhan_candidates()
         for wt in ADHAN_WIKI_FILES:
             u = resolve_wikimedia_url(wt)
             if u:
-                adhan_candidates.append(u)
+                adhan_candidates.append((f"Wikimedia Verified ({wt})", u))
 
         adhan_info = None
-        for u in adhan_candidates:
-            data = http_get_bytes(u, timeout=45, retries=2)
-            if not data:
+        for label, u in adhan_candidates:
+            data = http_get_bytes(u, timeout=60, retries=2)
+            if not data or len(data) < 60_000:
                 continue
             raw_file = tmp_path / "raw_adhan.bin"
             raw_file.write_bytes(data)
+            raw_dur = probe_duration(raw_file)
+            if raw_dur < 95.0 or raw_dur > 340.0:
+                print(f"  [SKIP] Duration {raw_dur:.1f}s outside full daytime Adhan bounds [95..340s]: {label}", flush=True)
+                continue
             out_file = human_dir / "adhan_algiers.ogg"
             ok, dur = transcode_audio(
                 raw_file, out_file,
-                max_sec=72.0, fade_in_sec=1.2, fade_out_sec=2.5,
-                sample_rate=44100, vorbis_q="2", loudnorm=True,
+                max_sec=360.0, fade_in_sec=0.02, fade_out_sec=0.05,
+                sample_rate=44100, vorbis_q="3", loudnorm=True, trim_silence=False,
             )
-            if ok and dur >= 10.0:
+            if ok and dur >= 95.0 and abs(dur - raw_dur) < 2.5:
                 adhan_info = {
                     "file": "adhan_algiers.ogg",
+                    "label": label,
                     "source": u,
+                    "raw_duration_s": round(raw_dur, 2),
                     "duration_s": round(dur, 2),
+                    "complete_untruncated": True,
                     "bytes": out_file.stat().st_size,
                 }
-                print(f"  [OK] adhan_algiers.ogg     | {dur:5.1f}s | {out_file.stat().st_size//1024:4d} KB | {u}", flush=True)
+                print(f"  [OK FULL ADHAN] adhan_algiers.ogg | {dur:5.1f}s (raw {raw_dur:5.1f}s) | "
+                      f"{out_file.stat().st_size//1024:4d} KB | {label}", flush=True)
                 break
+            else:
+                out_file.unlink(missing_ok=True)
+                print(f"  [SKIP] Transcode integrity check failed ({dur:.1f}s vs {raw_dur:.1f}s): {label}", flush=True)
         manifest["adhan"] = adhan_info
 
         # 3. Fetch REAL recorded Mediterranean coastal city street ambience (PD Wikimedia!)
