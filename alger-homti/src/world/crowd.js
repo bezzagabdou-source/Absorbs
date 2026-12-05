@@ -28,7 +28,7 @@ export class Crowd {
     this.group.name = 'crowd';
     scene.add(this.group);
     this.people = [];
-    const count = Math.max(4, Math.round(34 * (preset.pedestrians || 0.6)));
+    const count = Math.max(4, Math.round(16 * (preset.pedestrians || 0.6)));
     const r = rng(9182);
     const totalW = ZONES.reduce((a, z) => a + z.w, 0);
 

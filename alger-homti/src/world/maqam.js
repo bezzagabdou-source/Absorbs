@@ -10,7 +10,7 @@
 
 import * as THREE from 'three';
 import { heightAt } from './terrain.js';
-import { box, cyl, sphere, M, add, mat } from './kit.js';
+import { box, cyl, sphere, M, add, mat, mergeParts } from './kit.js';
 import { buildPalm, buildBush } from '../entities/models.js';
 
 /* ------------------------------------------------------------------ fronds */
@@ -317,15 +317,18 @@ export function buildMaqam(parent, preset) {
     m.receiveShadow = true;
     pivot.add(m);
 
-    // ribbed underside detail: a row of thin gold ribs
-    for (let k = 1; k < 12; k++) {
-      const t = k / 12;
-      const rib = new THREE.Mesh(box(fd.w * 1.3, 0.09, 0.3), new THREE.MeshStandardMaterial({ color: 0xb9b3a4, roughness: 0.6 }));
+    // ribbed underside detail: thin ribs merged into one mesh
+    const ribs = [];
+    for (let k = 1; k < 10; k++) {
+      const t = k / 10;
       const y = t * fd.len * Math.cos(fd.tilt);
       const z = t * fd.len * Math.sin(fd.tilt) + Math.pow(t, 1.9) * fd.len * 0.2 * 0.55;
-      rib.position.set(0, y - 0.55, z);
-      pivot.add(rib);
+      ribs.push({ geometry: box(fd.w * 1.25, 0.08, 0.28), matrix: new THREE.Matrix4().makeTranslation(0, y - 0.55, z) });
     }
+    const ribGeo = mergeParts(ribs);
+    const ribMesh = new THREE.Mesh(ribGeo, new THREE.MeshStandardMaterial({ color: 0xb9b3a4, roughness: 0.6 }));
+    ribMesh.castShadow = true;
+    pivot.add(ribMesh);
     // gold tip band
     const tip = new THREE.Mesh(box(fd.w * 0.35, 1.2, 0.4), goldMat);
     tip.position.set(0, Math.cos(fd.tilt) * fd.len - 0.6, Math.sin(fd.tilt) * fd.len + Math.pow(1, 1.9) * fd.len * 0.11);
@@ -374,8 +377,8 @@ export function buildMaqam(parent, preset) {
   g.add(poolRim);
 
   // flag plinths around the esplanade
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + 0.39;
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.39;
     const fx = Math.cos(a) * 48;
     const fz = Math.sin(a) * 48;
     const post = new THREE.Mesh(cyl(0.13, 0.15, 12, 8), M.steel());
@@ -390,8 +393,8 @@ export function buildMaqam(parent, preset) {
 
   // gardens: palms and hedges around the plaza edge
   const gr = Math.random;
-  for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * Math.PI * 2;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
     const r = 66 + gr() * 10;
     const px = Math.cos(a) * r;
     const pz = Math.sin(a) * r;
@@ -399,7 +402,7 @@ export function buildMaqam(parent, preset) {
     palm.position.set(px, 0, pz);
     g.add(palm);
   }
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 10; i++) {
     const a = gr() * Math.PI * 2;
     const r = 60 + gr() * 14;
     const b = buildBush(i, 0x2b6b3a);

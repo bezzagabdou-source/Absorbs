@@ -10,7 +10,7 @@
  */
 
 import * as THREE from 'three';
-import { box, cyl, sphere, plane, M, add } from '../world/kit.js';
+import { box, cyl, sphere, plane, M, add, mergeParts } from '../world/kit.js';
 
 /* ===================================================================== HERO */
 
@@ -534,7 +534,7 @@ export function buildTMAX(color = 0x1b2a4a) {
   add(g, key, { cast: false });
 
   g.userData.wheels = [wheelF, wheelR];
-  return g;
+  return squashVehicle(g);
 }
 
 /* ===================================================================== CARS */
@@ -678,7 +678,7 @@ export function buildSedan(color = 0x8a1f2b, opts = {}) {
   }
 
   g.userData.wheels = wheels;
-  return g;
+  return squashVehicle(g);
 }
 
 /** Small Algerian hatchback / delivery van. */
@@ -720,7 +720,7 @@ export function buildVan(color = 0xe8e6de) {
   mkWheel(0.9, -1.35);
   mkWheel(-0.9, -1.35);
   g.userData.wheels = wheels;
-  return g;
+  return squashVehicle(g);
 }
 
 /* ================================================================ VEGETATION */
@@ -1100,18 +1100,66 @@ export function streetPlate(nameAr, nameFr) {
   return m;
 }
 
+/* ====================================================== vehicle draw-call squash */
+
+/**
+ * Collapses every static mesh of a vehicle into one mesh per material.
+ * Wheels (and their groups) are preserved so they can still spin and steer.
+ * A taxi goes from ~30 meshes to ~6.
+ */
+export function squashVehicle(group) {
+  const keep = new Set(group.userData.wheels || []);
+  const byMat = new Map();
+  const victims = [];
+  const mat4 = new THREE.Matrix4();
+  const walk = (obj, parentMatrix) => {
+    obj.children.slice().forEach((child) => {
+      if (keep.has(child)) return;
+      const m = new THREE.Matrix4().multiplyMatrices(parentMatrix, new THREE.Matrix4().compose(
+        child.position, child.quaternion, child.scale));
+      if (child.isMesh && !child.isInstancedMesh) {
+        const key = child.material.uuid;
+        if (!byMat.has(key)) byMat.set(key, { material: child.material, parts: [] });
+        byMat.get(key).parts.push({ geometry: child.geometry, matrix: m });
+        victims.push(child);
+      } else if (child.children.length) {
+        walk(child, m);
+      }
+    });
+  };
+  walk(group, new THREE.Matrix4());
+  for (const v of victims) v.parent && v.parent.remove(v);
+  for (const [, b] of byMat) {
+    const merged = mergeParts(b.parts);
+    const mesh = new THREE.Mesh(merged, b.material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  return group;
+}
+
 /* ================================================================ CASBAH CROWD */
+
+const PED_MATS = new Map();
+function sharedPedMat(kind, color, roughness) {
+  const key = `${kind}:${color}`;
+  if (!PED_MATS.has(key)) {
+    PED_MATS.set(key, new THREE.MeshStandardMaterial({ color, roughness }));
+  }
+  return PED_MATS.get(key);
+}
 
 /** Low-poly pedestrian used for the crowd, with swappable outfit colours. */
 export function buildPedestrian(seed = 1) {
   const g = new THREE.Group();
   const palette = [0x2f4f6b, 0x6b2f2f, 0x3f5c3a, 0x4a4a52, 0x7a5c3a, 0x2b2b33, 0x8a8f96, 0xb0b6bd];
   const skinCols = [0x8a5a38, 0xa06a44, 0xb57a52, 0x6f4528];
-  const pick = (arr, s) => arr[Math.floor(((Math.sin(seed * 7.3 + s) * 43758.5453) % 1 + 1) % 1 * arr.length)];
-  const shirt = new THREE.MeshStandardMaterial({ color: pick(palette, 1), roughness: 0.9 });
-  const pants = new THREE.MeshStandardMaterial({ color: pick(palette, 2), roughness: 0.92 });
-  const skin = new THREE.MeshStandardMaterial({ color: pick(skinCols, 3), roughness: 0.75 });
-  const hairM = new THREE.MeshStandardMaterial({ color: 0x18130f, roughness: 0.9 });
+  const pick = (arr, s) => arr[Math.floor((((Math.sin(seed * 7.3 + s) * 43758.5453) % 1) + 1) % 1 * arr.length)];
+  const shirt = sharedPedMat('shirt', pick(palette, 1), 0.9);
+  const pants = sharedPedMat('pants', pick(palette, 2), 0.92);
+  const skin = sharedPedMat('skin', pick(skinCols, 3), 0.75);
+  const hairM = sharedPedMat('hair', 0x18130f, 0.9);
 
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.3, 4, 10), shirt);
   torso.position.y = 1.16;
