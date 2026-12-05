@@ -47,7 +47,7 @@ const CAMS = [
   { name: '02-street', kind: 'play', x: -96, z: -8, yaw: Math.PI * 1.5, pitch: 0.13 },
   { name: '03-casbah', kind: 'play', x: 88, z: -2, yaw: -Math.PI * 0.5, pitch: 0.16 },
   { name: '04-maqam', kind: 'play', x: -176, z: 120, yaw: Math.PI, pitch: 0.14,
-    eye: [-176, 42, 108], look: [-176, 48, 182], fov: 55 },
+    eye: [-176, 8, 124], look: [-176, 38, 182], fov: 72 },
   { name: '05-cafe', kind: 'play', x: -118, z: 42, yaw: -0.72, pitch: 0.16,
     eye: [-126, 6.5, 56], look: [-104, 2.5, 20], fov: 62 },
   { name: '06-souk', kind: 'play', x: -26, z: 54, yaw: 0.0, pitch: 0.19,
