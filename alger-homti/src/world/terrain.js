@@ -185,14 +185,16 @@ export function buildGround(parent, preset) {
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
 
+  // keep the city floor warm and bright: the vertex colour modulates this, so
+  // a grey base colour here turns the whole map into wet asphalt.
   const groundMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.93,
+    roughness: 0.9,
     metalness: 0.0,
     map: textures.paving(),
-    color: 0x8e8b84,
+    color: 0xd9d2c4,
   });
-  groundMat.map.repeat.set(48, 48);
+  groundMat.map.repeat.set(56, 56);
   const ground = new THREE.Mesh(geo, groundMat);
   ground.receiveShadow = true;
   ground.castShadow = false;
@@ -200,8 +202,8 @@ export function buildGround(parent, preset) {
 
   // paved city plates so the blocks never sit on bare ground — one merged mesh
   // (15 separate plates used to cost 15 draw calls for a bit of asphalt)
-  const plateMat = new THREE.MeshStandardMaterial({ map: textures.sidewalk(), color: 0xb9b3a6, roughness: 0.92 });
-  plateMat.map.repeat.set(3, 3);
+  const plateMat = new THREE.MeshStandardMaterial({ map: textures.sidewalk(), color: 0xd6cebc, roughness: 0.9 });
+  plateMat.map.repeat.set(1, 1);
   const plateParts = [];
   for (const [x0, z0, x1, z1] of BLOCKS) {
     const w = x1 - x0 + 6;
@@ -214,6 +216,9 @@ export function buildGround(parent, preset) {
     for (let i = 0; i < pp.count; i++) {
       pp.setY(i, heightAt(cx + pp.getX(i), cz + pp.getZ(i)) + 0.11);
     }
+    // real-world slab scale (≈3.5 m per texture tile) instead of one huge tile
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (w / 3.5), uv.getY(i) * (d / 3.5));
     pp.needsUpdate = true;
     g.computeVertexNormals();
     g.translate(cx, 0, cz);
