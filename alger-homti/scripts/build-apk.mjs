@@ -38,17 +38,23 @@ const PLATFORM = process.env.ANDROID_PLATFORM || pickPlatform();
 const buildTools = path.join(SDK, 'build-tools', BT);
 const androidJar = path.join(SDK, 'platforms', PLATFORM, 'android.jar');
 
+const MIN_BT = 34;
 function pickBuildTools() {
   const dir = path.join(SDK, 'build-tools');
-  const v = readdirSafe(dir).sort((a, b) => cmpVer(b, a));
-  return v[0];
+  const v = readdirSafe(dir)
+    .filter((d) => parseInt(d, 10) >= MIN_BT)
+    .sort((a, b) => cmpVer(a, b)); // lowest supported, newest minor
+  return v[0] || readdirSafe(dir).sort((a, b) => cmpVer(b, a))[0];
 }
 function pickPlatform() {
   const dir = path.join(SDK, 'platforms');
   const v = readdirSafe(dir)
-    .filter((d) => d.startsWith('android-'))
-    .sort((a, b) => cmpVer(b, a));
-  return v[0];
+    .filter((d) => /^android-\d+$/.test(d))
+    .map((d) => ({ d, n: parseInt(d.replace('android-', ''), 10) }))
+    .filter((x) => x.n >= 34)
+    .sort((a, b) => a.n - b.n)
+    .map((x) => x.d);
+  return v[0] || readdirSafe(dir)[0];
 }
 function readdirSafe(dir) {
   try {

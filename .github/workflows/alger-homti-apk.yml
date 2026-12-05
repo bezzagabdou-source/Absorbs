@@ -66,6 +66,8 @@ jobs:
           fi
           ls "$SDK/build-tools" || true
           ls "$SDK/platforms" || true
+          echo "BUILD_TOOLS_VERSION=34.0.0" >> $GITHUB_ENV
+          echo "ANDROID_PLATFORM=android-34" >> $GITHUB_ENV
           echo "ANDROID_HOME=$SDK" >> $GITHUB_ENV
           echo "ANDROID_SDK_ROOT=$SDK" >> $GITHUB_ENV
 
