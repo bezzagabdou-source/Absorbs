@@ -73,26 +73,58 @@ export class Game {
     this.scene = this.engine.scene;
     this.camera = this.engine.camera;
 
+    // each subsystem builds inside a guard so a single failure reports fully
+    // instead of hiding every later error behind the first throw
+    this.bootErrors = [];
+    const safe = (label, fn) => {
+      try {
+        return fn();
+      } catch (e) {
+        console.error(`[ALGER HOMTI] ${label} failed`, e);
+        this.bootErrors.push(`${label}: ${e && e.message ? e.message : e}`);
+        return null;
+      }
+    };
+
     await step(2);
-    const ground = buildGround(this.scene, this.preset);
+    const ground = safe('ground', () => buildGround(this.scene, this.preset));
     this.groundRefs = ground;
-    paintRoads(this.scene);
+    safe('roads', () => paintRoads(this.scene));
 
     await step(3);
-    this.world = buildCity(this.scene, this.preset);
+    this.world = safe('city', () => buildCity(this.scene, this.preset)) || {
+      colliders: [],
+      interactables: [],
+      crowdSpots: [],
+      cafeSpot: { x: -104, z: 24 },
+      marketSpot: { x: -26, z: 24 },
+      mosqueSpot: { x: 140, z: -12 },
+    };
 
     await step(4);
     // (already inside buildCity; kept as a distinct progress beat)
 
     await step(5);
-    this.maqam = buildMaqam(this.scene, this.preset);
+    this.maqam = safe('maqam', () => buildMaqam(this.scene, this.preset)) || {
+      group: null,
+      update: () => {},
+      centre: { x: -176, z: 182 },
+      viewTarget: new THREE.Vector3(-176, 40, 182),
+      interactables: [],
+      colliders: [],
+    };
+    if (this.maqam.colliders?.length) this.world.colliders.push(...this.maqam.colliders);
 
     await step(6);
-    this.particles = new WorldParticles(this.scene, this.preset);
+    this.particles = safe('particles', () => new WorldParticles(this.scene, this.preset)) || {
+      update: () => {},
+      puffDust: () => {},
+      puffTyre: () => {},
+    };
 
     await step(7);
-    this.traffic = buildTraffic(this.scene, this.world, this.preset);
-    this.crowd = new Crowd(this.scene, this.world, this.preset);
+    this.traffic = safe('traffic', () => buildTraffic(this.scene, this.world, this.preset)) || { vehicles: [], update: () => {} };
+    this.crowd = safe('crowd', () => new Crowd(this.scene, this.world, this.preset)) || { people: [], update: () => {} };
 
     await step(8);
     this.input = new Input(this.canvas);
@@ -110,6 +142,10 @@ export class Game {
     await step(10);
     this.missions = new Missions(this);
     this.missions.init();
+
+    if (this.bootErrors.length) {
+      throw new Error('world build failed:\n  ' + this.bootErrors.join('\n  '));
+    }
 
     hud.hideBoot();
     hud.showMenu();

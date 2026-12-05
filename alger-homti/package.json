@@ -5,7 +5,7 @@
   "description": "ALGER HOMTI — open-world 3D mobile game set in Algiers (Bab El Oued, Casbah, Maqam Echahid)",
   "license": "MIT",
   "scripts": {
-    "build": "node scripts/build.mjs",
+    "build": "node tools/check-symbols.mjs && node scripts/build.mjs",
     "watch": "node scripts/build.mjs --watch",
     "serve": "node scripts/serve.mjs",
     "test:smoke": "node tools/smoke.mjs",
