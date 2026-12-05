@@ -87,24 +87,25 @@ async function main() {
   /* ------------------------------------------------- 2. aapt2 compile/link */
   const resDir = path.join(androidDir, 'app/src/main/res');
   const genDir = path.join(work, 'gen');
-  const compiled = path.join(work, 'res.zip');
   await mkdir(genDir, { recursive: true });
 
-  const resEntries = [];
-  const walk = async (d, prefix = '') => {
-    for (const e of await readdir(d, { withFileTypes: true })) {
-      const p = path.join(d, e.name);
-      if (e.isDirectory()) await walk(p, path.join(prefix, e.name));
-      else resEntries.push(p);
-    }
-  };
-  await walk(resDir);
-
-  for (const f of resEntries) {
-    run(path.join(buildTools, 'aapt2'), ['compile', '-o', work, f]);
-  }
-  const flat = (await readdir(work)).filter((f) => f.endsWith('.flat')).map((f) => path.join(work, f));
-  run(path.join(buildTools, 'aapt2'), ['link', '-o', path.join(work, 'base.apk'), '-I', androidJar, '--manifest', path.join(androidDir, 'app/src/main/AndroidManifest.xml'), '--java', genDir, '--min-sdk-version', '26', '--target-sdk-version', '34', '--version-code', '1', '--version-name', '1.0.0', '--auto-add-overlay', ...flat]);
+  // compile the whole res tree at once (per-file compiles of values/*.xml would
+  // overwrite each other's values.arsc.flat)
+  const resZip = path.join(work, 'res.zip');
+  run(path.join(buildTools, 'aapt2'), ['compile', '--dir', resDir, '-o', resZip]);
+  run(path.join(buildTools, 'aapt2'), [
+    'link',
+    '-o', path.join(work, 'base.apk'),
+    '-I', androidJar,
+    '--manifest', path.join(androidDir, 'app/src/main/AndroidManifest.xml'),
+    '--java', genDir,
+    '--min-sdk-version', '26',
+    '--target-sdk-version', '34',
+    '--version-code', '1',
+    '--version-name', '1.0.0',
+    '--auto-add-overlay',
+    resZip,
+  ]);
 
   /* ------------------------------------------------------ 3. dex the classes */
   const javaFiles = [];
@@ -121,8 +122,13 @@ async function main() {
   const classesDir = path.join(work, 'classes');
   await mkdir(classesDir, { recursive: true });
   const javac = process.env.JAVAC || 'javac';
-  run(javac, ['-source', '17', '-target', '17', '-bootclasspath', androidJar, '-classpath', androidJar, '-encoding', 'UTF-8', '-d', classesDir, ...javaFiles]);
-  run(path.join(buildTools, 'd8'), ['--min-api', '26', '--output', work, ...(await walkClassFiles(classesDir))]);
+  run(javac, ['--release', '11', '-classpath', androidJar, '-encoding', 'UTF-8', '-d', classesDir, ...javaFiles]);
+  run(path.join(buildTools, 'd8'), [
+    '--min-api', '26',
+    '--lib', androidJar,
+    '--output', work,
+    ...(await walkClassFiles(classesDir)),
+  ]);
   const dex = path.join(work, 'classes.dex');
   if (!existsSync(dex)) throw new Error('d8 produced no classes.dex');
 
