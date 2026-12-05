@@ -208,7 +208,10 @@ export class Instancer {
 /** Merge a list of {geometry, matrix} into one BufferGeometry (manual, no deps). */
 export function mergeParts(parts) {
   let totalVerts = 0;
-  const prepared = parts.map(({ geometry, matrix }) => {
+  const prepared = parts.map(({ geometry, matrix }, idx) => {
+    if (!geometry || !geometry.isBufferGeometry) {
+      throw new Error(`mergeParts: part #${idx} is not a BufferGeometry (got ${geometry && geometry.type})`);
+    }
     const g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
     if (matrix) g.applyMatrix4(matrix);
     totalVerts += g.attributes.position.count;

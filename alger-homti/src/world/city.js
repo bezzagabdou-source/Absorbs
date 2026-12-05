@@ -233,8 +233,7 @@ function addShop(builder, { x, z, rotY = 0, index = 0, width = 4.4 }) {
   builder.part('shopFrame', M.wood(0x2a2118), box(width, 3.0, 0.22), trs(fx, y + 1.5, fz, rotY));
 
   // lit interior card
-  const glow = new THREE.Mesh(plane(width - 0.5, 2.1), M.interior());
-  builder.part('shopGlow', M.interior(), glow, trs(fx + sin * 0.13, y + 1.25, fz + cos * 0.13, rotY));
+  builder.part('shopGlow', M.interior(), plane(width - 0.5, 2.1), trs(fx + sin * 0.13, y + 1.25, fz + cos * 0.13, rotY));
 
   // fascia sign
   const signMat = new THREE.MeshStandardMaterial({
