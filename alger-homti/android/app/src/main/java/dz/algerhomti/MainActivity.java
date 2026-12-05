@@ -17,17 +17,12 @@ import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
-import android.webkit.WebResourceRequest;
-import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
-import androidx.webkit.WebViewAssetLoader;
-
-import java.io.ByteArrayInputStream;
 
 /**
  * ALGER HOMTI — native Android host.
@@ -43,7 +38,7 @@ import java.io.ByteArrayInputStream;
 public class MainActivity extends android.app.Activity {
 
     private static final String TAG = "AlgerHomti";
-    private static final String START_URL = "https://appassets.androidplatform.net/assets/index.html";
+    private static final String START_URL = "file:///android_asset/index.html";
 
     private WebView webView;
 
@@ -80,7 +75,11 @@ public class MainActivity extends android.app.Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(false);
-        s.setAllowFileAccess(false);
+        // the whole game is bundled under assets/ and served from file:// —
+        // no network, no AndroidX dependency, works offline forever
+        s.setAllowFileAccess(true);
+        s.setAllowFileAccessFromFileURLs(true);
+        s.setAllowUniversalAccessFromFileURLs(true);
         s.setAllowContentAccess(false);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setLoadWithOverviewMode(true);
@@ -94,16 +93,7 @@ public class MainActivity extends android.app.Activity {
         // keep the canvas crisp on high-DPI phones
         s.setLayoutAlgorithm(WebSettings.LayoutAlgorithm.NORMAL);
 
-        final WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
-                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
-                .build();
-
         webView.setWebViewClient(new WebViewClient() {
-            @Override
-            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                return assetLoader.shouldInterceptRequest(request.getUrl());
-            }
-
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 Log.e(TAG, "renderer gone, restarting game surface");
