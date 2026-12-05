@@ -141,7 +141,7 @@ jobs:
             tail -c 6000 shots.log 2>/dev/null || echo none
             echo '```'
             echo "### screenshots (thumbnail previews)"
-            node tools/thumb.mjs build/shots/01-title.png build/shots/02-street.png build/shots/03-casbah.png build/shots/04-maqam.png 2>/dev/null || echo "no thumbs"
+            npm run build:thumbs 2>/dev/null || echo "no thumbs"
           } > /tmp/comment.md
           gh api -X POST repos/${{ github.repository }}/commits/${{ github.sha }}/comments \
             -f body="$(cat /tmp/comment.md)" || true

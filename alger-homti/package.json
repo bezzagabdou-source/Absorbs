@@ -9,7 +9,8 @@
     "watch": "node scripts/build.mjs --watch",
     "serve": "node scripts/serve.mjs",
     "test:smoke": "node tools/smoke.mjs",
-    "android:prepare": "node scripts/prepare-android.mjs"
+    "android:prepare": "node scripts/prepare-android.mjs",
+    "build:thumbs": "node tools/thumbs-all.mjs"
   },
   "dependencies": {
     "three": "0.187.0"
