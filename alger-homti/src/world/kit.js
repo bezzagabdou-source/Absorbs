@@ -208,7 +208,10 @@ export class Instancer {
 /** Merge a list of {geometry, matrix} into one BufferGeometry (manual, no deps). */
 export function mergeParts(parts) {
   let totalVerts = 0;
-  const prepared = parts.map(({ geometry, matrix }, idx) => {
+  const prepared = parts.map((part, idx) => {
+    // accept both { geometry, matrix } entries and bare BufferGeometries
+    const geometry = part && part.isBufferGeometry ? part : part && part.geometry;
+    const matrix = part && part.isBufferGeometry ? null : part && part.matrix;
     if (!geometry || !geometry.isBufferGeometry) {
       throw new Error(`mergeParts: part #${idx} is not a BufferGeometry (got ${geometry && geometry.type})`);
     }
