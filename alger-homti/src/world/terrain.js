@@ -196,28 +196,30 @@ export function buildGround(parent, preset) {
   ground.castShadow = false;
   group.add(ground);
 
-  // paved city plates so the blocks never sit on bare ground
+  // paved city plates so the blocks never sit on bare ground — one merged mesh
+  // (15 separate plates used to cost 15 draw calls for a bit of asphalt)
   const plateMat = new THREE.MeshStandardMaterial({ map: textures.sidewalk(), color: 0xb9b3a6, roughness: 0.92 });
   plateMat.map.repeat.set(3, 3);
+  const plateParts = [];
   for (const [x0, z0, x1, z1] of BLOCKS) {
     const w = x1 - x0 + 6;
     const d = z1 - z0 + 6;
     const cx = (x0 + x1) / 2;
     const cz = (z0 + z1) / 2;
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(w, d, 4, 4), plateMat);
-    plate.rotation.x = -Math.PI / 2;
-    const pp = plate.geometry.attributes.position;
+    const g = new THREE.PlaneGeometry(w, d, 4, 4);
+    g.rotateX(-Math.PI / 2);
+    const pp = g.attributes.position;
     for (let i = 0; i < pp.count; i++) {
-      const lx = pp.getX(i);
-      const lz = pp.getZ(i);
-      pp.setY(i, heightAt(cx + lx, cz - lz) + 0.11);
+      pp.setY(i, heightAt(cx + pp.getX(i), cz + pp.getZ(i)) + 0.11);
     }
     pp.needsUpdate = true;
-    plate.geometry.computeVertexNormals();
-    plate.position.set(cx, 0, cz);
-    plate.receiveShadow = true;
-    group.add(plate);
+    g.computeVertexNormals();
+    g.translate(cx, 0, cz);
+    plateParts.push(g);
   }
+  const plates = mergedMesh(plateParts, plateMat);
+  plates.receiveShadow = true;
+  group.add(plates);
 
   /* ---- the bay */
   const sea = new THREE.Mesh(

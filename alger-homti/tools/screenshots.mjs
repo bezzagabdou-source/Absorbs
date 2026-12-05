@@ -40,13 +40,15 @@ function serve() {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
+// Stand in the middle of the cross streets (never inside a block) so every
+// shot looks down an avenue instead of through a wall.
 const CAMS = [
   { name: '01-title', kind: 'menu' },
-  { name: '02-street', kind: 'play', x: -64, z: 20, yaw: 2.4, pitch: 0.12 },
-  { name: '03-casbah', kind: 'play', x: 140, z: 30, yaw: 4.2, pitch: 0.18 },
+  { name: '02-street', kind: 'play', x: -8, z: 23, yaw: Math.PI * 0.5, pitch: 0.14 },
+  { name: '03-casbah', kind: 'play', x: 88, z: -2, yaw: -Math.PI * 0.5, pitch: 0.16 },
   { name: '04-maqam', kind: 'play', x: -150, z: 150, yaw: 2.2, pitch: 0.05 },
-  { name: '05-cafe', kind: 'play', x: -104, z: 34, yaw: 0.6, pitch: 0.1 },
-  { name: '06-souk', kind: 'play', x: -26, z: 34, yaw: 3.4, pitch: 0.1 },
+  { name: '05-cafe', kind: 'play', x: -112, z: 15, yaw: 0.35, pitch: 0.2 },
+  { name: '06-souk', kind: 'play', x: -30, z: 15, yaw: Math.PI * 0.72, pitch: 0.16 },
   { name: '07-drive', kind: 'drive', x: -64, z: 40 },
   { name: '08-settings', kind: 'settings' },
 ];
