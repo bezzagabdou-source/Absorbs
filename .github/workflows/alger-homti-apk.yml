@@ -101,8 +101,8 @@ jobs:
             tail -c 5000 shots.log 2>/dev/null || echo none
             echo '```'
           } > /tmp/comment.md
-          python3 tools/comment-shots.py >> /tmp/comment.md 2>/dev/null || true
           gh api -X POST repos/${{ github.repository }}/commits/${{ github.sha }}/comments -F body=@/tmp/comment.md || true
+          python3 tools/post-report.py || true
 
       - name: Build signed APK
         id: apk

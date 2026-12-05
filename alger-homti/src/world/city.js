@@ -618,7 +618,8 @@ function buildCityInner(parent, preset) {
 
   /* ---------------- benches, bins, traffic lights, plates ---------------- */
   sec('props');
-  for (const [bx, bz, rot] of [[-92, 8, 0], [-70, 40, Math.PI / 2], [-20, 40, 0], [-92, 58, Math.PI], [118, -30, 0]]) {
+  const BENCHES = [[-92, -2, 0], [-70, 44, Math.PI / 2], [-20, 44, 0], [-92, 58, Math.PI], [118, -30, 0]];
+  for (const [bx, bz, rot] of BENCHES) {
     const bench = buildBench();
     bench.position.set(bx, heightAt(bx, bz), bz);
     bench.rotation.y = rot;
