@@ -125,6 +125,19 @@ export class SmokeSystem {
     this.mat.uniforms.uTime.value = time;
   }
 
+  /** Jump every particle in the pool to a new world position (fast travel). */
+  relocate(x, y, z) {
+    for (let i = 0; i < this.count; i++) {
+      // keep the pool spread around the new origin so old puffs never linger
+      this.pos[i * 3] = x + (Math.random() - 0.5) * 0.4;
+      this.pos[i * 3 + 1] = y + Math.random() * 0.3;
+      this.pos[i * 3 + 2] = z + (Math.random() - 0.5) * 0.4;
+      this.life[i] = -this.mat.uniforms.uTime.value * 0.1 - Math.random();
+    }
+    this.geo.attributes.position.needsUpdate = true;
+    this.geo.attributes.aLife.needsUpdate = true;
+  }
+
   setScale(s) {
     this.mat.uniforms.uScale.value = s;
   }

@@ -140,7 +140,7 @@ export function districtAt(x, z) {
   return best || WORLD.districts[1];
 }
 
-export const SPAWN = { x: -64, z: 18, heading: Math.PI * 0.98 };
+export const SPAWN = { x: -48, z: 26, heading: -Math.PI * 0.55 };
 
 export const isWater = (x, z) => z < -126 || x > 252;
 

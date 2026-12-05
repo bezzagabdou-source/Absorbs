@@ -110,7 +110,8 @@ async function main() {
       if (c.x !== undefined) g.player.teleport(c.x, c.z, c.yaw ?? 0);
       g.player.cameraYaw = c.yaw ?? 2.4;
       g.player.cameraPitch = c.pitch ?? 0.12;
-      g.player.applyCamera(g.camera, 1);
+      // snap the follow-cam (otherwise the lerp leaves it at the old spot)
+      for (let i = 0; i < 6; i++) g.player.applyCamera(g.camera, 1);
     }, cam);
     await new Promise((r) => setTimeout(r, 2600));
     await page.evaluate((c) => {

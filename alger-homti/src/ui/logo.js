@@ -127,14 +127,19 @@ export class LogoRenderer {
     ctx.fillText(text, x, y);
     ctx.shadowBlur = 0;
 
-    // deep extrusion
-    for (let i = 12; i > 0; i--) {
-      ctx.fillStyle = `rgba(4,18,12,${0.055 * (13 - i)})`;
-      ctx.fillText(text, x + i * 0.9, y + i * 1.35);
+    // soft slab extrusion (kept inside the glyph silhouette)
+    for (let i = 7; i > 0; i--) {
+      ctx.fillStyle = `rgba(6,32,20,${0.10 * (1 - i / 9)})`;
+      ctx.fillText(text, x + i * 0.35, y + i * 1.05);
     }
     // contact shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    ctx.fillText(text, x + 3, y + 22);
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = size * 0.12;
+    ctx.shadowOffsetY = size * 0.05;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillText(text, x, y);
+    ctx.restore();
 
     // stroke
     ctx.lineWidth = size * 0.052;

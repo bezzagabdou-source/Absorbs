@@ -85,16 +85,18 @@ async function main() {
   if (info.calls > 900) return fail('draw calls too high for mobile: ' + info.calls);
   if (info.tris > 3_500_000) return fail('triangle budget blown: ' + info.tris);
 
-  // 2. gameplay: start, walk, jump
+  // 2. gameplay: start, settle, then walk
   await page.evaluate(() => window.__ALGER.startGame(false));
   await page.waitForFunction('window.__ALGER.state === "playing"', { timeout: 20000 });
+  // software GL runs at a few fps: let the simulation settle before measuring
+  await new Promise((r) => setTimeout(r, 4000));
   const start = await page.evaluate(() => ({ x: window.__ALGER.player.position.x, z: window.__ALGER.player.position.z }));
   await page.evaluate(() => {
     const g = window.__ALGER;
     g.input.keys.add('w');
     g.input.keys.add('shift');
   });
-  await new Promise((r) => setTimeout(r, 2500));
+  await new Promise((r) => setTimeout(r, 6000));
   const moved = await page.evaluate(() => ({ x: window.__ALGER.player.position.x, z: window.__ALGER.player.position.z }));
   const dist = Math.hypot(moved.x - start.x, moved.z - start.z);
   console.log('walked', dist.toFixed(2), 'm');
@@ -173,9 +175,10 @@ async function main() {
     const g = window.__ALGER;
     g.player.dismount();
     g.setQuality('high');
-    g.player.teleport(-64, 20, 2.4);
-    g.player.cameraYaw = 2.4;
-    g.player.applyCamera(g.camera, 1);
+    g.player.teleport(-48, 26, -Math.PI * 0.55);
+    g.player.cameraYaw = -Math.PI * 0.55 + Math.PI;
+    g.player.cameraPitch = 0.14;
+    for (let i = 0; i < 6; i++) g.player.applyCamera(g.camera, 1);
     g.hud.showHUD();
   });
   await new Promise((r) => setTimeout(r, 1800));

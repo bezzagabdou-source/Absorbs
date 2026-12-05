@@ -35,7 +35,7 @@ export class Player {
     this.model = built.root;
     this.parts = built.parts;
     this.props = built.props;
-    this.model.position.set(SPAWN.x, heightAt(SPAWN.x, SPAWN.z), SPAWN.z);
+    this.model.position.set(SPAWN.x, heightAt(SPAWN.x, SPAWN.z) + 0.02, SPAWN.z);
     this.model.rotation.y = SPAWN.heading;
     scene.add(this.model);
 
@@ -71,7 +71,7 @@ export class Player {
 
     this.vehicle = null;
     this.cameraYaw = SPAWN.heading + Math.PI;
-    this.cameraPitch = 0.16;
+    this.cameraPitch = 0.12;
     this.cameraDist = opts.camDist || 5.6;
 
     this.aimAngle = 0;
@@ -497,11 +497,18 @@ export class Player {
   }
 
   teleport(x, z, heading = this.heading) {
-    this.position.set(x, heightAt(x, z), z);
+    this.position.set(x, heightAt(x, z) + 0.02, z);
     this.heading = heading;
     this.cameraYaw = heading + Math.PI;
     this.velocity.set(0, 0, 0);
     this.vy = 0;
+    this.onGround = true;
+    this.speed = 0;
+    this.moveAmount = 0;
+    this.groundY = heightAt(x, z);
+    this.headWorld = new THREE.Vector3(x, this.position.y + 1.58, z);
+    // smoke must follow the hero, otherwise the old puffs hang in mid-air
+    this.smoke?.sys?.relocate(x, this.position.y + 1.55, z);
   }
 
   serialize() {
