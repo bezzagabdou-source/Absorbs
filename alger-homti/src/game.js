@@ -255,6 +255,10 @@ export class Game {
   /* -------------------------------------------------------------- gameplay */
   _playTick(dt) {
     const input = this.input.update(!!this.player.vehicle, this.settings.sens);
+    if (input.jump && !this.player.vehicle) {
+      input.jump = false;
+      this.input.state.jump = false;
+    }
     const look = this.input.consumeLook();
     const sens = 0.0022 * this.settings.sens;
 
