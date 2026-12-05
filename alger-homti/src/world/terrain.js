@@ -13,7 +13,7 @@
 
 import { smoothstep, clamp, rng } from '../core/math.js';
 import * as THREE from 'three';
-import { plane, M, add } from './kit.js';
+import { plane, M, add, mergedMesh } from './kit.js';
 import { textures } from './textures.js';
 
 export const WORLD = {
@@ -238,114 +238,137 @@ export function buildGround(parent, preset) {
 
 /* =============================================================== road paint */
 
-/** Build every road as a slightly raised, curved-to-terrain ribbon. */
+/**
+ * Roads are batched: one merged asphalt mesh, one merged sidewalk mesh, one
+ * merged curb mesh and a single InstancedMesh for every painted dash and
+ * zebra stripe. 13 roads previously cost ~1000 draw calls; now they cost 5.
+ */
 export function paintRoads(parent) {
   const group = new THREE.Group();
   group.name = 'roads';
   parent.add(group);
+
   const asphaltMat = M.asphalt();
-  asphaltMat.map.repeat.set(4, 26);
+  asphaltMat.map.repeat.set(3, 20);
   const walkMat = M.sidewalk();
+  const curbMat = M.concrete();
+  const paintMat = new THREE.MeshStandardMaterial({
+    color: 0xf6f3e8,
+    roughness: 0.72,
+    emissive: 0x2a2a26,
+    emissiveIntensity: 0.22,
+  });
+
+  const asphaltParts = [];
+  const walkParts = [];
+  const curbParts = [];
+  const paintMats = [];
+
+  const deckGeo = (w, len, steps) => {
+    const g = new THREE.PlaneGeometry(w, len, 1, steps);
+    g.rotateX(-Math.PI / 2);
+    return g;
+  };
 
   for (const r of ROADS) {
     const len = Math.abs(r.to - r.from);
-    const steps = Math.max(8, Math.floor(len / 6));
-    // road deck
-    const deck = new THREE.PlaneGeometry(r.width, len, 1, steps);
-    deck.rotateX(-Math.PI / 2);
+    const steps = Math.max(4, Math.floor(len / 14));
+    const mid = (r.from + r.to) / 2;
+    const vertical = r.dir === 'z';
+
+    // --- asphalt deck, draped to the terrain
+    const deck = deckGeo(r.width, len, steps);
     const dp = deck.attributes.position;
     for (let i = 0; i < dp.count; i++) {
       const lx = dp.getX(i);
       const lz = dp.getZ(i);
-      const wx = r.dir === 'x' ? (r.from + r.to) / 2 + lx : r.at + lx;
-      const wz = r.dir === 'x' ? r.at + lz : (r.from + r.to) / 2 + lz;
-      dp.setY(i, heightAt(wx, wz) + 0.06);
+      const wx = vertical ? r.at + lx : mid + lx;
+      const wz = vertical ? mid + lz : r.at + lz;
+      dp.setY(i, heightAt(wx, wz) + 0.07);
     }
     deck.computeVertexNormals();
-    const m = new THREE.Mesh(deck, asphaltMat);
-    if (r.dir === 'x') {
-      m.position.set((r.from + r.to) / 2, 0, r.at);
-    } else {
-      m.position.set(r.at, 0, (r.from + r.to) / 2);
-      m.rotation.y = Math.PI / 2;
-    }
-    m.receiveShadow = true;
-    m.castShadow = false;
-    group.add(m);
+    const m = new THREE.Matrix4().makeRotationY(vertical ? Math.PI / 2 : 0);
+    m.setPosition(vertical ? r.at : mid, 0, vertical ? mid : r.at);
+    asphaltParts.push({ geometry: deck, matrix: m });
 
-    // pavements (2 ribbons each side, raised 18 cm)
+    // --- pavements + curbs on both sides
     [-1, 1].forEach((side) => {
       const w = 3.2;
-      const pgeo = new THREE.PlaneGeometry(w, len, 1, Math.max(2, steps / 2));
-      pgeo.rotateX(-Math.PI / 2);
-      const pp = pgeo.attributes.position;
+      const off = r.width / 2 + w / 2;
+      const pg = deckGeo(w, len, Math.max(2, steps));
+      const pp = pg.attributes.position;
       for (let i = 0; i < pp.count; i++) {
         const lx = pp.getX(i);
         const lz = pp.getZ(i);
-        const off = r.width / 2 + w / 2;
-        const wx = r.dir === 'x' ? (r.from + r.to) / 2 + lx : r.at + lx + side * off;
-        const wz = r.dir === 'x' ? r.at + lz + side * off : (r.from + r.to) / 2 + lz;
-        pp.setY(i, heightAt(wx, wz) + 0.18);
+        const wx = vertical ? r.at + side * off + lx : mid + lx;
+        const wz = vertical ? mid + lz : r.at + side * off + lz;
+        pp.setY(i, heightAt(wx, wz) + 0.19);
       }
-      pgeo.computeVertexNormals();
-      const pm = new THREE.Mesh(pgeo, walkMat);
-      if (r.dir === 'x') {
-        pm.position.set((r.from + r.to) / 2, 0, r.at + side * (r.width / 2 + w / 2));
-      } else {
-        pm.position.set(r.at + side * (r.width / 2 + w / 2), 0, (r.from + r.to) / 2);
-        pm.rotation.y = Math.PI / 2;
-      }
-      pm.receiveShadow = true;
-      group.add(pm);
+      pg.computeVertexNormals();
+      const pm = new THREE.Matrix4().makeRotationY(vertical ? Math.PI / 2 : 0);
+      pm.setPosition(vertical ? r.at + side * off : mid, 0, vertical ? mid : r.at + side * off);
+      walkParts.push({ geometry: pg, matrix: pm });
 
-      // curb
-      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, len), M.concrete());
-      if (r.dir === 'x') curb.position.set((r.from + r.to) / 2, 0.12, r.at + side * (r.width / 2 + 0.1));
-      else {
-        curb.position.set(r.at + side * (r.width / 2 + 0.1), 0.12, (r.from + r.to) / 2);
-        curb.rotation.y = Math.PI / 2;
-      }
-      curb.receiveShadow = true;
-      group.add(curb);
+      const cg = new THREE.BoxGeometry(0.24, 0.24, len);
+      const cm = new THREE.Matrix4().makeRotationY(vertical ? Math.PI / 2 : 0);
+      cm.setPosition(vertical ? r.at + side * (r.width / 2 + 0.1) : mid, 0.13, vertical ? mid : r.at + side * (r.width / 2 + 0.1));
+      curbParts.push({ geometry: cg, matrix: cm });
     });
 
-    // centre line + edge lines
-    const lineMat = new THREE.MeshStandardMaterial({ color: 0xf4f0e2, roughness: 0.7, emissive: 0x2a2a26, emissiveIntensity: 0.25 });
-    const dashCount = Math.floor(len / 6);
-    for (let i = 0; i < dashCount; i++) {
-      const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 2.6), lineMat);
-      dash.rotation.x = -Math.PI / 2;
-      const t = (i + 0.5) / dashCount;
-      const wx = r.dir === 'x' ? r.from + t * (r.to - r.from) : r.at;
-      const wz = r.dir === 'x' ? r.at : r.from + t * (r.to - r.from);
-      dash.position.set(wx, heightAt(wx, wz) + 0.09, wz);
-      if (r.dir === 'z') dash.rotation.z = Math.PI / 2;
-      dash.receiveShadow = false;
-      group.add(dash);
+    // --- dashes (instanced)
+    const dashLen = 2.6;
+    const gap = 3.4;
+    const count = Math.floor(len / (dashLen + gap));
+    for (let i = 0; i < count; i++) {
+      const t = (i + 0.5) / count;
+      const wx = vertical ? r.at : r.from + t * (r.to - r.from);
+      const wz = vertical ? r.from + t * (r.to - r.from) : r.at;
+      const mm = new THREE.Matrix4().makeRotationY(vertical ? Math.PI / 2 : 0);
+      mm.setPosition(wx, heightAt(wx, wz) + 0.1, wz);
+      paintMats.push(mm);
     }
   }
 
   // zebra crossings at the main junctions
-  const zebraMat = new THREE.MeshStandardMaterial({ color: 0xf6f3e8, roughness: 0.75 });
-  const junctions = [
-    [-64, -68],
-    [-64, -8],
-    [12, -8],
-    [-146, -8],
-    [12, 54],
-    [-64, 54],
-    [120, -8],
-  ];
-  for (const [x, z] of junctions) {
+  const stripes = [];
+  for (const [x, z] of [[-64, -68], [-64, -8], [12, -8], [-146, -8], [12, 54], [-64, 54], [120, -8]]) {
     for (let i = -4; i <= 4; i++) {
-      const stripe = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 3.4), zebraMat);
-      stripe.rotation.x = -Math.PI / 2;
       const wx = x + i * 2.1;
-      stripe.position.set(wx, heightAt(wx, z) + 0.085, z);
-      stripe.receiveShadow = true;
-      group.add(stripe);
+      stripes.push({ pos: [wx, heightAt(wx, z) + 0.095, z], rot: 0, size: [1.0, 3.4] });
     }
   }
+
+  const asphalt = mergedMesh(asphaltParts, asphaltMat, group);
+  asphalt.receiveShadow = true;
+  asphalt.castShadow = false;
+  const walks = mergedMesh(walkParts, walkMat, group);
+  walks.receiveShadow = true;
+  const curbs = mergedMesh(curbParts, curbMat, group);
+  curbs.receiveShadow = true;
+
+  const dashGeo = new THREE.PlaneGeometry(0.16, 2.6);
+  dashGeo.rotateX(-Math.PI / 2);
+  const dashes = new THREE.InstancedMesh(dashGeo, paintMat, paintMats.length);
+  paintMats.forEach((m, i) => dashes.setMatrixAt(i, m));
+  dashes.instanceMatrix.needsUpdate = true;
+  dashes.receiveShadow = false;
+  dashes.castShadow = false;
+  group.add(dashes);
+
+  const zebraGeo = new THREE.PlaneGeometry(1.0, 3.4);
+  zebraGeo.rotateX(-Math.PI / 2);
+  const zebra = new THREE.InstancedMesh(zebraGeo, paintMat, stripes.length);
+  const dmy = new THREE.Object3D();
+  stripes.forEach((st, i) => {
+    dmy.position.set(...st.pos);
+    dmy.rotation.set(0, st.rot, 0);
+    dmy.scale.set(1, 1, 1);
+    dmy.updateMatrix();
+    zebra.setMatrixAt(i, dmy.matrix);
+  });
+  zebra.instanceMatrix.needsUpdate = true;
+  zebra.receiveShadow = true;
+  group.add(zebra);
 
   return group;
 }
