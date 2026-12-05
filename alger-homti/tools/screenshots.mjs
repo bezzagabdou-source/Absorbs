@@ -46,9 +46,12 @@ const CAMS = [
   { name: '01-title', kind: 'menu' },
   { name: '02-street', kind: 'play', x: -96, z: -8, yaw: Math.PI * 1.5, pitch: 0.13 },
   { name: '03-casbah', kind: 'play', x: 88, z: -2, yaw: -Math.PI * 0.5, pitch: 0.16 },
-  { name: '04-maqam', kind: 'play', x: -176, z: 112, yaw: Math.PI, pitch: 0.14 },
-  { name: '05-cafe', kind: 'play', x: -118, z: 42, yaw: -0.72, pitch: 0.16 },
-  { name: '06-souk', kind: 'play', x: -26, z: 54, yaw: 0.0, pitch: 0.19 },
+  { name: '04-maqam', kind: 'play', x: -176, z: 120, yaw: Math.PI, pitch: 0.14,
+    eye: [-176, 26, 60], look: [-176, 30, 182], fov: 52 },
+  { name: '05-cafe', kind: 'play', x: -118, z: 42, yaw: -0.72, pitch: 0.16,
+    eye: [-126, 6.5, 56], look: [-104, 2.5, 20], fov: 62 },
+  { name: '06-souk', kind: 'play', x: -26, z: 54, yaw: 0.0, pitch: 0.19,
+    eye: [-26, 5.5, 54], look: [-26, 2.0, 16], fov: 64 },
   { name: '07-drive', kind: 'drive', x: -64, z: 40 },
   { name: '08-settings', kind: 'settings' },
 ];
@@ -113,9 +116,21 @@ async function main() {
       g.player.cameraYaw = c.yaw ?? 2.4;
       g.player.cameraPitch = c.pitch ?? 0.12;
       // snap the follow-cam (otherwise the lerp leaves it at the old spot)
-      for (let i = 0; i < 6; i++) g.player.applyCamera(g.camera, 1);
+      if (!c.eye) for (let i = 0; i < 6; i++) g.player.applyCamera(g.camera, 1);
     }, cam);
     await new Promise((r) => setTimeout(r, 2600));
+    // optional free camera for landmark shots (the follow cam can't frame a
+    // 46 m monument from street level)
+    if (cam.eye) {
+      await page.evaluate((c) => {
+        const g = window.__ALGER;
+        g.camera.position.set(c.eye[0], c.eye[1], c.eye[2]);
+        g.camera.lookAt(c.look[0], c.look[1], c.look[2]);
+        g.camera.fov = c.fov || 60;
+        g.camera.updateProjectionMatrix();
+        g.paused = true;
+      }, cam);
+    }
     await page.evaluate((c) => {
       const g = window.__ALGER;
       if (c.kind === 'settings') g.hud.openSettings();

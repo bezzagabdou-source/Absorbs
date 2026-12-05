@@ -173,7 +173,7 @@ export function buildGround(parent, preset) {
     let g = 0.98;
     let b = 0.94;
     if (inMaqam) {
-      r = 0.74; g = 0.78; b = 0.58; // dry grass / earth
+      r = 0.62; g = 0.72; b = 0.5; // dry grass / earth
     } else if (beach) {
       r = 1.06; g = 1.0; b = 0.86;
     }
