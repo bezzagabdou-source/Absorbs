@@ -1163,6 +1163,9 @@ export function plazaMosaic() {
   });
 }
 
+/* Late binding: kit.js accesses these through the `textures` object. */
+Object.assign(textures, { railing, hedge, cafeInterior, plazaMosaic });
+
 export function disposeTextures() {
   for (const t of cache.values()) t.dispose();
   cache.clear();

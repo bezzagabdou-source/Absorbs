@@ -74,13 +74,6 @@ export const M = {
     mat(`emis:${hex}:${intensity}`, () =>
       std({ color: hex, emissive: new THREE.Color(hex), emissiveIntensity: intensity, roughness: 0.4 })
     ),
-  sign: (i) => {
-    const t = textures.shopSign ? null : null;
-    return mat(`sign:${i}`, () => {
-      const tex = requireSign(i);
-      return std({ map: tex, roughness: 0.6, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.28 });
-    });
-  },
   leaf: () =>
     mat('leaf', () =>
       std({
@@ -119,15 +112,6 @@ export const M = {
       std({ map: textures.cafeInterior(), emissive: 0xffffff, emissiveMap: textures.cafeInterior(), emissiveIntensity: 0.55, roughness: 0.9 })
     ),
 };
-
-// small indirection so M.sign can lazily pull from the texture module
-let _signFn = null;
-export function registerSignProvider(fn) {
-  _signFn = fn;
-}
-function requireSign(i) {
-  return _signFn ? _signFn(i) : null;
-}
 
 /* ---------------------------------------------------------------- helpers */
 /** Add a mesh with shadow flags in one call. */
