@@ -140,7 +140,9 @@ export function districtAt(x, z) {
   return best || WORLD.districts[1];
 }
 
-export const SPAWN = { x: -48, z: 26, heading: -Math.PI * 0.55 };
+// spawn on the middle of Rue Didouche Mourad, looking east down the avenue
+// (must stay on a road: blocks are full of buildings and colliders)
+export const SPAWN = { x: -96, z: -8, heading: Math.PI * 0.5 };
 
 export const isWater = (x, z) => z < -126 || x > 252;
 

@@ -44,7 +44,7 @@ function serve() {
 // shot looks down an avenue instead of through a wall.
 const CAMS = [
   { name: '01-title', kind: 'menu' },
-  { name: '02-street', kind: 'play', x: -8, z: 23, yaw: Math.PI * 0.5, pitch: 0.14 },
+  { name: '02-street', kind: 'play', x: -96, z: -8, yaw: Math.PI * 1.5, pitch: 0.13 },
   { name: '03-casbah', kind: 'play', x: 88, z: -2, yaw: -Math.PI * 0.5, pitch: 0.16 },
   { name: '04-maqam', kind: 'play', x: -150, z: 150, yaw: 2.2, pitch: 0.05 },
   { name: '05-cafe', kind: 'play', x: -112, z: 15, yaw: 0.35, pitch: 0.2 },

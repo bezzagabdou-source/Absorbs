@@ -90,6 +90,13 @@ async function main() {
   await page.waitForFunction('window.__ALGER.state === "playing"', { timeout: 20000 });
   // software GL runs at a few fps: let the simulation settle before measuring
   await new Promise((r) => setTimeout(r, 4000));
+  // walk from a known-clear spot on the avenue (spawn is covered by their own
+  // assertions, the walk test should not depend on where the player starts)
+  await page.evaluate(() => {
+    const g = window.__ALGER;
+    g.player.teleport(-96, -8, Math.PI * 0.5);
+    g.player.cameraYaw = Math.PI * 1.5;
+  });
   const start = await page.evaluate(() => ({ x: window.__ALGER.player.position.x, z: window.__ALGER.player.position.z }));
   await page.evaluate(() => {
     const g = window.__ALGER;
@@ -177,8 +184,8 @@ async function main() {
     const g = window.__ALGER;
     g.player.dismount();
     g.setQuality('high');
-    g.player.teleport(-48, 26, -Math.PI * 0.55);
-    g.player.cameraYaw = -Math.PI * 0.55 + Math.PI;
+    g.player.teleport(-96, -8, Math.PI * 0.5);
+    g.player.cameraYaw = Math.PI * 1.5;
     g.player.cameraPitch = 0.14;
     for (let i = 0; i < 6; i++) g.player.applyCamera(g.camera, 1);
     g.hud.showHUD();
