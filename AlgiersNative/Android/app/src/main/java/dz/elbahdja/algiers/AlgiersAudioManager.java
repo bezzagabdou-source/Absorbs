@@ -8,12 +8,17 @@ import android.media.MediaPlayer;
 import android.media.SoundPool;
 import android.util.Log;
 
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /**
  * El Bahdja v3.0.0 Native Android Complete Real Human Audio Engine.
@@ -113,15 +118,43 @@ public final class AlgiersAudioManager {
     private volatile float volVoice    = 0.95f;
     private volatile float volAdhan    = 0.92f;
     private volatile float volAmbience = 0.70f;
+    private volatile float volCafeChaabi = 0.78f;
 
-    public void setMasterVolume(float v)   { volMaster   = Math.max(0f, Math.min(1f, v)); }
-    public void setEngineVolume(float v)   { volEngine   = Math.max(0f, Math.min(1f, v)); }
-    public void setVoiceVolume(float v)    { volVoice    = Math.max(0f, Math.min(1f, v)); }
-    public void setAdhanVolume(float v)    { volAdhan    = Math.max(0f, Math.min(1f, v)); }
-    public void setAmbienceVolume(float v) { volAmbience = Math.max(0f, Math.min(1f, v)); }
+    // ---- Real CC0/PD Algerian Chaabi Cafe Radio Player (Grand Cafe El Bahdja) ----
+    private static final class ChaabiTrack {
+        final String assetPath;
+        final String titleAr;
+        final String artistAr;
+        ChaabiTrack(String p, String t, String a) { this.assetPath = p; this.titleAr = t; this.artistAr = a; }
+    }
+    private final List<ChaabiTrack> chaabiTracks = new ArrayList<>();
+    private MediaPlayer chaabiPlayer;
+    private int chaabiIndex = 0;
+    private volatile boolean chaabiUserPaused = false;
+    private volatile boolean chaabiPlayingNow = false;
+    private volatile float lastCafeProx01 = 0f;
+
+    public void setMasterVolume(float v)   { volMaster     = Math.max(0f, Math.min(1f, v)); }
+    public void setEngineVolume(float v)   { volEngine     = Math.max(0f, Math.min(1f, v)); }
+    public void setVoiceVolume(float v)    { volVoice      = Math.max(0f, Math.min(1f, v)); }
+    public void setAdhanVolume(float v)    { volAdhan      = Math.max(0f, Math.min(1f, v)); }
+    public void setAmbienceVolume(float v) { volAmbience   = Math.max(0f, Math.min(1f, v)); }
+    public void setCafeVolume(float v)     { volCafeChaabi = Math.max(0f, Math.min(1f, v)); }
+    public float getCafeVolume()           { return volCafeChaabi; }
+    public boolean isCafePlaying()         { return chaabiPlayingNow && !chaabiUserPaused && !adhanPlayingCall; }
+    public int getCafeTrackCount()         { return chaabiTracks.size(); }
+    public String getCafeTrackTitleAr() {
+        if (chaabiTracks.isEmpty()) return "مقهى البهجة الشعبي (جاري التحضير)";
+        return chaabiTracks.get(chaabiIndex % chaabiTracks.size()).titleAr
+                + "  (" + ((chaabiIndex % chaabiTracks.size()) + 1) + "/" + chaabiTracks.size() + ")";
+    }
+    public String getCafeTrackArtistAr() {
+        if (chaabiTracks.isEmpty()) return "التراث الشعبي الجزائري الأصيل";
+        return chaabiTracks.get(chaabiIndex % chaabiTracks.size()).artistAr;
+    }
     public boolean isAdhanPlaying()        { return adhanPlayingCall; }
 
-    /** Strict religious respect: immediately silence ALL voices, memes, singing & city ambience while Adhan plays! */
+    /** Strict religious respect: immediately silence ALL voices, memes, Chaabi singing & city ambience while Adhan plays! */
     private void enforceHardAdhanSilence() {
         synchronized (playerLock) {
             releaseVoicePlayerLocked();
@@ -130,6 +163,13 @@ public final class AlgiersAudioManager {
             try {
                 ambPlayer.setVolume(0f, 0f);
                 if (ambPlayer.isPlaying()) ambPlayer.pause();
+            } catch (Throwable ignored) {}
+        }
+        if (chaabiPlayer != null) {
+            try {
+                chaabiPlayer.setVolume(0f, 0f);
+                if (chaabiPlayer.isPlaying()) chaabiPlayer.pause();
+                chaabiPlayingNow = false;
             } catch (Throwable ignored) {}
         }
     }
@@ -156,9 +196,156 @@ public final class AlgiersAudioManager {
                 .build();
 
         scanBundledRealAudio();
+        loadChaabiPlaylist();
         initVoiceMappings();
         loadSfxBank();
         initAmbientAndAdhanPlayers();
+    }
+
+    private void loadChaabiPlaylist() {
+        chaabiTracks.clear();
+        try (InputStream is = assets.open("audio/human/chaabi_playlist.json")) {
+            byte[] buf = new byte[Math.max(1024, is.available())];
+            int n = 0, r;
+            while ((r = is.read(buf, n, buf.length - n)) > 0) {
+                n += r;
+                if (n == buf.length) {
+                    byte[] nb = new byte[buf.length * 2];
+                    System.arraycopy(buf, 0, nb, 0, n);
+                    buf = nb;
+                }
+            }
+            String rawJson = new String(buf, 0, n, StandardCharsets.UTF_8).trim();
+            JSONArray arr = rawJson.startsWith("[")
+                    ? new JSONArray(rawJson)
+                    : new JSONObject(rawJson).optJSONArray("tracks");
+            if (arr != null) {
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.optJSONObject(i);
+                    if (o == null) continue;
+                    String file = o.optString("file", "");
+                    if (file.isEmpty()) continue;
+                    String p = file.startsWith("audio/") ? file : ("audio/human/" + file);
+                    String tAr = o.optString("title_ar", o.optString("titleAr", o.optString("title", "أغنية شعبية جزائرية")));
+                    String aAr = o.optString("artist_ar", o.optString("artistAr", o.optString("artist", "التراث الشعبي الجزائري · BnF 1929")));
+                    chaabiTracks.add(new ChaabiTrack(p, tAr, aAr));
+                }
+            }
+        } catch (Throwable ignored) {}
+        // Fallback scan for chaabi_01..05.ogg directly if playlist JSON absent
+        if (chaabiTracks.isEmpty()) {
+            String[] fallbacks = {"chaabi_01.ogg", "chaabi_02.ogg", "chaabi_03.ogg", "chaabi_04.ogg", "chaabi_05.ogg"};
+            String[] titles = {"سلّي همومك", "نيران شاعلة في كناني", "راني بين أفراح", "هاجو الأفكار", "حوزي تلمساني"};
+            for (int i = 0; i < fallbacks.length; i++) {
+                if (availableHuman.contains(fallbacks[i])) {
+                    chaabiTracks.add(new ChaabiTrack("audio/human/" + fallbacks[i], titles[i], "التراث الجزائري الأصيل 1929 · CC0"));
+                }
+            }
+        }
+        Log.i(TAG, "Chaabi Cafe playlist ready: " + chaabiTracks.size() + " real CC0/PD tracks");
+    }
+
+    private void releaseChaabiPlayer() {
+        chaabiPlayingNow = false;
+        if (chaabiPlayer != null) {
+            try { chaabiPlayer.stop(); } catch (Throwable ignored) {}
+            try { chaabiPlayer.release(); } catch (Throwable ignored) {}
+            chaabiPlayer = null;
+        }
+    }
+
+    private void startChaabiTrack(int index) {
+        if (chaabiTracks.isEmpty() || adhanPlayingCall || muted || paused) return;
+        chaabiIndex = ((index % chaabiTracks.size()) + chaabiTracks.size()) % chaabiTracks.size();
+        releaseChaabiPlayer();
+        ChaabiTrack tr = chaabiTracks.get(chaabiIndex);
+        try (AssetFileDescriptor afd = assets.openFd(tr.assetPath)) {
+            MediaPlayer mp = new MediaPlayer();
+            mp.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build());
+            mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+            mp.setLooping(chaabiTracks.size() == 1);
+            mp.setOnCompletionListener(m -> {
+                if (!chaabiUserPaused && !adhanPlayingCall && lastCafeProx01 > 0.05f) {
+                    startChaabiTrack(chaabiIndex + 1);
+                } else {
+                    chaabiPlayingNow = false;
+                }
+            });
+            mp.prepare();
+            float v = Math.max(0f, Math.min(1f, lastCafeProx01 * 0.88f * volCafeChaabi * volMaster));
+            mp.setVolume(v, v);
+            mp.start();
+            chaabiPlayer = mp;
+            chaabiPlayingNow = true;
+        } catch (Throwable t) {
+            Log.w(TAG, "Chaabi track failed (" + tr.assetPath + "): " + t.getMessage());
+            releaseChaabiPlayer();
+        }
+    }
+
+    public void toggleCafePlayPause() {
+        if (adhanPlayingCall) return;
+        if (chaabiUserPaused) {
+            chaabiUserPaused = false;
+            if (chaabiPlayer != null) {
+                try { chaabiPlayer.start(); chaabiPlayingNow = true; } catch (Throwable e) { startChaabiTrack(chaabiIndex); }
+            } else {
+                startChaabiTrack(chaabiIndex);
+            }
+        } else {
+            chaabiUserPaused = true;
+            if (chaabiPlayer != null) {
+                try { if (chaabiPlayer.isPlaying()) chaabiPlayer.pause(); } catch (Throwable ignored) {}
+            }
+            chaabiPlayingNow = false;
+        }
+    }
+
+    public void nextCafeTrack() {
+        if (chaabiTracks.isEmpty() || adhanPlayingCall) return;
+        chaabiUserPaused = false;
+        lastCafeProx01 = Math.max(lastCafeProx01, 0.85f);
+        startChaabiTrack(chaabiIndex + 1);
+    }
+
+    public void prevCafeTrack() {
+        if (chaabiTracks.isEmpty() || adhanPlayingCall) return;
+        chaabiUserPaused = false;
+        lastCafeProx01 = Math.max(lastCafeProx01, 0.85f);
+        startChaabiTrack(chaabiIndex - 1);
+    }
+
+    /** Smooth spatial distance attenuation around Grand Walkable Chaabi Cafe (-54, y, 52), auto-muted during Adhan! */
+    public void updateCafeChaabiAudio(float cafeProx01) {
+        lastCafeProx01 = Math.max(0f, Math.min(1f, cafeProx01));
+        if (chaabiTracks.isEmpty()) return;
+        if (muted || paused || adhanPlayingCall || chaabiUserPaused || lastCafeProx01 < 0.04f) {
+            if (chaabiPlayer != null) {
+                try {
+                    chaabiPlayer.setVolume(0f, 0f);
+                    if (chaabiPlayer.isPlaying()) chaabiPlayer.pause();
+                } catch (Throwable ignored) {}
+            }
+            chaabiPlayingNow = false;
+            return;
+        }
+        if (chaabiPlayer == null) {
+            startChaabiTrack(chaabiIndex);
+            return;
+        }
+        try {
+            if (!chaabiPlayer.isPlaying()) chaabiPlayer.start();
+            // Smooth quadratic falloff outside, rich warm acoustics inside!
+            float gain = lastCafeProx01 * (0.45f + 0.55f * lastCafeProx01);
+            float v = Math.max(0f, Math.min(1f, gain * 0.86f * volCafeChaabi * volMaster));
+            chaabiPlayer.setVolume(v, v);
+            chaabiPlayingNow = true;
+        } catch (Throwable ignored) {
+            releaseChaabiPlayer();
+        }
     }
 
     private void scanBundledRealAudio() {
@@ -652,6 +839,7 @@ public final class AlgiersAudioManager {
             synchronized (playerLock) { releaseVoicePlayerLocked(); }
             if (ambPlayer != null) try { ambPlayer.setVolume(0f, 0f); } catch (Throwable ignored) {}
             if (adhanPlayer != null) try { adhanPlayer.setVolume(0f, 0f); } catch (Throwable ignored) {}
+            if (chaabiPlayer != null) try { chaabiPlayer.setVolume(0f, 0f); if (chaabiPlayer.isPlaying()) chaabiPlayer.pause(); chaabiPlayingNow = false; } catch (Throwable ignored) {}
         }
         return muted;
     }
@@ -665,6 +853,7 @@ public final class AlgiersAudioManager {
         soundPool.autoPause();
         if (ambPlayer != null) try { if (ambPlayer.isPlaying()) ambPlayer.pause(); } catch (Throwable ignored) {}
         if (adhanPlayer != null) try { if (adhanPlayer.isPlaying()) adhanPlayer.pause(); } catch (Throwable ignored) {}
+        if (chaabiPlayer != null) try { if (chaabiPlayer.isPlaying()) chaabiPlayer.pause(); chaabiPlayingNow = false; } catch (Throwable ignored) {}
         synchronized (playerLock) {
             if (voicePlayer != null) try { if (voicePlayer.isPlaying()) voicePlayer.pause(); } catch (Throwable ignored) {}
         }
@@ -682,6 +871,7 @@ public final class AlgiersAudioManager {
 
     public void release() {
         synchronized (playerLock) { releaseVoicePlayerLocked(); }
+        releaseChaabiPlayer();
         if (ambPlayer != null) {
             try { ambPlayer.stop(); } catch (Throwable ignored) {}
             try { ambPlayer.release(); } catch (Throwable ignored) {}

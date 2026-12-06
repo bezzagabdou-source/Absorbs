@@ -14,9 +14,9 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build & Sign ALGER HOMTI Native C++20 APK v4.0.0 ULTRA (>150 MB, arm64 + armv7)
+    name: Build & Sign ALGER HOMTI Native C++20 APK v5.0.0 ULTRA (>150 MB, arm64 + armv7)
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
@@ -45,14 +45,15 @@ jobs:
           fi
           echo "[PASS] Zero Google TTS and zero web files confirmed."
 
-      - name: Verify C++20 Core & Run 33 Unit/Physics Tests
+      - name: Verify C++20 Core & Run 42 Unit/Physics/Salat Tests
         working-directory: AlgiersNative
         run: |
           make clean
           make CXXFLAGS="-std=c++20 -O2 -Wall -Wextra -Wpedantic -Werror -ISource/ElBahdjaCore/Public" all
+          ./build/test_core
           make clean
 
-      - name: Stage 32 2K HD Textures, Poly Haven PBR & 72 Realistic CC0 GLB Models (~135 MB)
+      - name: Stage 42 2K HD Textures, Maqam Splash, Poly Haven PBR & 96 Realistic CC0 GLB Models (~183 MB)
         run: |
           ASSETS="AlgiersNative/Android/app/src/main/assets"
           rm -rf "$ASSETS"
@@ -61,16 +62,21 @@ jobs:
           # Native C++ AudioSynth engine & mechanical foley loops
           cp AlgiersNative/Content/Audio/*.wav "$ASSETS/audio/"
 
-          # Stage 32 2K HD textures + alpha-keyed ALGER HOMTI logo + launcher icons + Poly Haven PBR + 72 CC0 GLBs
+          # Stage 42 2K HD textures (with clean framing crops) + Maqam splash drawable + logo + launcher icons + 96 CC0 GLBs
           python3 AlgiersNative/Tools/fetch_ultra_assets.py "$ASSETS"
 
-          # Crisp HD fallback splash art
-          ffmpeg -y -v error -i AlgiersNative/Content/Splash/ElBahdja_Splash.png \
-            -vf "scale='min(1920,iw)':-2:flags=lanczos" -q:v 2 "$ASSETS/splash/ElBahdja_Splash.jpg"
+          # Authentic golden-hour Maqam Echahid HD fallback splash art
+          if [ -f AlgiersNative/Content/Textures/T_Maqam_Splash_HD.jpg ]; then
+            ffmpeg -y -v error -i AlgiersNative/Content/Textures/T_Maqam_Splash_HD.jpg \
+              -vf "scale='min(1920,iw)':-2:flags=lanczos" -q:v 2 "$ASSETS/splash/ElBahdja_Splash.jpg"
+          else
+            ffmpeg -y -v error -i AlgiersNative/Content/Splash/ElBahdja_Splash.png \
+              -vf "scale='min(1920,iw)':-2:flags=lanczos" -q:v 2 "$ASSETS/splash/ElBahdja_Splash.jpg"
+          fi
 
           cp AlgiersNative/Data/*.json "$ASSETS/data/"
           du -sh "$ASSETS" "$ASSETS/textures" "$ASSETS/models_hd"
-          ls -lh "$ASSETS/textures/" | head -n 45
+          ls -lh "$ASSETS/textures/" | head -n 55
 
       - name: Build Fullscreen 1080p Cinematic MP4 Launch Intro Video (intro_alger_homti.mp4)
         run: |
@@ -79,7 +85,7 @@ jobs:
           ls -lh "$ASSETS/video/intro_alger_homti.mp4"
           ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 "$ASSETS/video/intro_alger_homti.mp4"
 
-      - name: Fetch, validate & normalize COMPLETE real human Algerian Adhan, voices, memes & SFX
+      - name: Fetch, validate & normalize COMPLETE real human Algerian Adhan, Chaabi cafe singing, voices, memes & SFX
         run: |
           ASSETS="AlgiersNative/Android/app/src/main/assets"
           python3 AlgiersNative/Tools/fetch_real_human_audio.py "$ASSETS/audio"
@@ -87,8 +93,11 @@ jobs:
           ADHAN_DUR=$(ffprobe -v error -select_streams a:0 -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$ADHAN_FILE")
           echo "[ADHAN CHECK] Full duration = ${ADHAN_DUR}s"
           python3 -c "d=float('${ADHAN_DUR}'); assert 95.0 <= d <= 340.0, f'Truncated/invalid Adhan duration: {d}s'"
+          CHAABI_CNT=$(ls -1 "$ASSETS/audio/human"/chaabi_*.ogg 2>/dev/null | wc -l || true)
+          echo "[CHAABI CHECK] Real CC0/PD Chaabi tracks bundled = ${CHAABI_CNT}"
           du -sh "$ASSETS" "$ASSETS"/* "$ASSETS/audio/human" "$ASSETS/audio/sfx_real"
           cat "$ASSETS/audio/human/audio_manifest.json"
+          test -f "$ASSETS/audio/human/chaabi_playlist.json" && cat "$ASSETS/audio/human/chaabi_playlist.json" || true
 
       - name: Install Android NDK 26 & CMake 3.22.1
         run: |
@@ -124,10 +133,10 @@ jobs:
         run: |
           gradle assembleRelease --no-daemon --stacktrace
 
-      - name: Verify APK signature, ABIs, >150 MB payload, 32 HD textures, 72 GLBs, MP4 intro & complete Adhan
+      - name: Verify APK signature, ABIs, >150 MB payload, 42 HD textures, 96 GLBs, Chaabi singing, MP4 intro & complete Adhan
         run: |
           SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
-          OUT_APK="Alger-Homti-v4.0.0-ULTRA.apk"
+          OUT_APK="Alger-Homti-v5.0.0-ULTRA.apk"
           cp "$SRC_APK" "$OUT_APK"
           ls -lh "$OUT_APK"
           BYTES=$(stat -c%s "$OUT_APK")
@@ -141,61 +150,65 @@ jobs:
           unzip -l "$OUT_APK" | grep -q "assets/video/intro_alger_homti.mp4"
           unzip -l "$OUT_APK" | grep -q "assets/models_hd/manifest.json"
           unzip -l "$OUT_APK" | grep -q "assets/audio/human/adhan_algiers.ogg"
+          unzip -l "$OUT_APK" | grep -q "assets/audio/human/chaabi_playlist.json"
 
           CORE_TEX=$(unzip -l "$OUT_APK" | grep -cE "assets/textures/[^/]+\.(jpg|png)$")
           GLB_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/models_hd/.*\.glb$")
           HUM_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/human/voice_.*\.ogg$")
-          echo "[VERIFY] CoreTextures=$CORE_TEX | RealGLBs=$GLB_CNT | RealHumanVoices=$HUM_CNT | IntroMP4=OK | CompleteAdhan=OK"
-          test "$CORE_TEX" -ge 32
-          test "$GLB_CNT" -ge 55
+          CHAABI_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/human/chaabi_.*\.ogg$" || true)
+          echo "[VERIFY] CoreTextures=$CORE_TEX | RealGLBs=$GLB_CNT | RealHumanVoices=$HUM_CNT | ChaabiTracks=$CHAABI_CNT | IntroMP4=OK | CompleteAdhan=OK"
+          test "$CORE_TEX" -ge 42
+          test "$GLB_CNT" -ge 70
           test "$HUM_CNT" -ge 12
+          test "$CHAABI_CNT" -ge 1
 
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Alger-Homti-v4.0.0-ULTRA-APK
-          path: Alger-Homti-v4.0.0-ULTRA.apk
+          name: Alger-Homti-v5.0.0-ULTRA-APK
+          path: Alger-Homti-v5.0.0-ULTRA.apk
           retention-days: 30
 
-      - name: Publish Direct Download GitHub Release (elbahdja-v4.0.0)
+      - name: Publish Direct Download GitHub Release (elbahdja-v5.0.0)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="elbahdja-v4.0.0"
-          APK="Alger-Homti-v4.0.0-ULTRA.apk"
+          TAG="elbahdja-v5.0.0"
+          APK="Alger-Homti-v5.0.0-ULTRA.apk"
           SIZE=$(ls -lh "$APK" | awk '{print $5}')
           BYTES=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | awk '{print $1}')
           GLB_CNT=$(unzip -l "$APK" | grep -cE "assets/models_hd/.*\.glb$")
           CORE_TEX=$(unzip -l "$APK" | grep -cE "assets/textures/[^/]+\.(jpg|png)$")
           HUM_CNT=$(unzip -l "$APK" | grep -cE "assets/audio/human/voice_.*\.ogg$")
+          CHAABI_CNT=$(unzip -l "$APK" | grep -cE "assets/audio/human/chaabi_.*\.ogg$" || true)
           VID_MB=$(python3 -c "import os; print(f\"{os.path.getsize('AlgiersNative/Android/app/src/main/assets/video/intro_alger_homti.mp4')/1048576:.1f} MB\")")
           ADHAN_INFO=$(python3 -c "import json; m=json.load(open('AlgiersNative/Android/app/src/main/assets/audio/human/audio_manifest.json')); a=m['adhan']; print(f\"{a['duration_s']}s\")")
           TRIS=$(python3 -c "import json; m=json.load(open('AlgiersNative/Android/app/src/main/assets/models_hd/manifest.json')); print(f\"{m.get('totalTriangles',0):,}\")")
 
           cat <<'EOF' > /tmp/release_notes.md
-          ## 🇩🇿 ALGER HOMTI · الجزائر حومتي 16 (`v4.0.0 ULTRA` — Native 3D Open-World APK)
+          ## 🇩🇿 ALGER HOMTI · الجزائر حومتي 16 (`v5.0.0 ULTRA` — Full Algiers Native 3D APK)
 
-          القفزة العملاقة والهوية الجديدة الكاملة **`ALGER HOMTI`** — بحجم **`__SIZE__`** محمّل بأصول واقعية أصلية 100% (`__GLB_CNT__` مجسم ثلاثي الأبعاد CC0 بمجموع **`__TRIS__`** مثلث + **`__CORE_TEX__`** خامة 2K PBR + فيديو بداية **`MP4 1080p`** + أذان بشري كامل بدون أي موسيقى)! محرك أصلي نقي **`C++20 NDK + OpenGL ES 3.0 + Java/JNI`** (صفر WebView، صفر JS، صفر Google TTS).
+          التحديث الشامل والأكبر للعبة **`ALGER HOMTI`** — بحجم **`__SIZE__`**، محرك أصلي نقي **`C++20 NDK + OpenGL ES 3.0 + Java/JNI`** (صفر WebView، صفر JS، صفر Google TTS)، محمّل بـ **`__GLB_CNT__` مجسم CC0 واقعي** (**`__TRIS__`** مثلث)، **`__CORE_TEX__` خامة 2K PBR**، **`__CHAABI_CNT__` مقاطع غناء شعبي جزائري حقيقي (CC0/PD)**، فيديو بداية **`MP4 1080p`** وشاشة تحميل **مقام الشهيد الذهبية**، وأذان بشري جزائري كامل (**`__ADHAN_INFO__`**)!
 
-          ### 🔥 أبرز تطويرات `v4.0.0 ULTRA`:
-          - 🎬 **الهوية الجديدة `ALGER HOMTI` + فيديو بداية `MP4` حقيقي (`__VID_MB__`) + شعار أسطوري شفاف:**
-            - فيديو افتتاحي حقيقي **1080p MP4** يعمل فور فتح اللعبة مع شعار **ALGER HOMTI** الذهبي-الأخضر الشفاف، عدّاد تحميل حي لـ `__GLB_CNT__` مجسم 3D، وأزرار زجاجية (**ابدأ اللعب / المرآب / الإعدادات / تخطي الفيديو**).
-          - ⚙️ **قائمة إعدادات ضخمة، عصرية وشفافة (`Glassmorphism` — 6 تبويبات):**
-            - الرسوميات والأداء (4 مستويات + Draw Distance + Shadow Map + FOV + Exposure + Vibrance + كثافة المرور والمواطنين + بحر فائق) · الصوت والأذان (5 أشرطة صوت مستقلة) · التحكم وحساسية الكاميرا · العالم والطقس (ظهر/غروب/ليل/فجر + صافي/ضباب/غائم/ممطر + 8 نقاط انتقال فوري منها **داخل المسجد مباشرة!**) · المرآب الكامل (26 مركبة + 6 بدلات لاكوست) · اللغة والتشخيص وإعادة الفيديو.
-          - 🧍🐊 **بشر واقعيون 100% (صفر مظهر روبوت!) + بدلات Lacoste حقيقية واضحة:**
-            - تظليل بشرة واقعي (`Subsurface Scattering`) ونسيج قطن Piqué (`uMatKind=8/9`) مع خامات وجه جزائري طبيعي وبدلة **Lacoste** مطرزة (`T_Lacoste_Tracksuit_D` + `T_Human_Face_Algerian_D`)، مفاصل متصلة بالكامل بدون أي فراغات، و**12 مجسم إنسان CC0 (~20K مثلث لكل شخص)** لمواطني العاصمة (شباب، نساء محجبات، شرطة DGSN، نادل مقهى، شيوخ).
-          - 🕌 **مساجد واقعية مفتوحة بالكامل من الداخل (ادخل وصلِّ وتجوّل!):**
-            - **دخول حقيقي إلى قاعة الصلاة** في المسجد الرئيسي و**جامع كتشاوة التاريخي** (23 درجة + 4 أعمدة رخام + مئذنتان مثمّنتان): سجاد صلاة أخضر وذهبي (`T_Mosque_Carpet_D`)، محراب، منبر، خط عربي مذهّب، زجاج معشّق مضيء، ثريا ذهبية دافئة، مصلّون في **قيام وركوع وجلوس**، و**إخفاء تلقائي للسلاح احتراماً لبيت الله** مع لافتة إشعار لطيفة!
-          - 🔇🕌 **صمت تام للموسيقى والأصوات والأغاني أثناء الأذان الكامل (`__ADHAN_INFO__`):**
-            - أذان بشري جزائري حقيقي كامل بدون أي قطع أو خطأ، مع **إيقاف وكتم فوري وإجباري** لجميع الميمز والأصوات والأغاني وضوضاء الشارع والمنبهات طوال فترة الأذان احتراماً للدين، وخفض صوت المحرك تلقائياً.
-          - 🏎️🏍️ **Yamaha TMAX 560 Tech MAX 2026 محدثة + 22 سيارة حقيقية + 3 دراجات إضافية:**
-            - **TMAX 560 2026** بشاشة **TFT 7 بوصات حقيقية** ومصابيح LED حادة ومجسم ناعم، إضافة إلى **22 سيارة واقعية محمّلة من الإنترنت** (طاكسي صفراء، سيدان، هاتشباك، غولف، كليو، 208، سانديرو، **شرطة DGSN وBRI**، مرسيدس، BMW، أودي، داستر، هايلكس، كانغو، كوبيه، سيفيك، كورولا، SUV، **حافلة ETUSA**، **إسعاف**).
-          - 🏛️🏢☕ **إصلاح جذري للأرضية، العمارة، البحر، السماء، المقهى والغرافيتي:**
-            - شبكة تضاريس فائقة النعومة **`240×240`** بخفض دقيق تحت الطرق والمباني لإزالة غليتشات الأرضية نهائياً.
-            - **منازل جزائرية مطوّرة** مع **نوافذ 3D غائرة واقعية** (هوسمانية، قصبة، عصرية) + مباني CC0 واقعية + **مركز شرطة DGSN 1548 رسمي** + **ترقية كبرى لمقام الشهيد وجامع الجزائر** + **5 سفن في خليج الجزائر**.
-            - **بحر متوسطي بـ 4 أمواج Gerstner** ولمعان شمسي + **سماء فائقة الوضوح** بـ 4 أوقات منها **الفجر**.
-            - **مقاهي جزائرية واقعية** (7 جلسات مع طاولات وكراسي وفناجين قهوة، **زبائن جالسون بشكل صحيح تماماً** وبخار قهوة ودخان واقعي) + **نخيل واقعي** + **10 جداريات غرافيتي جزائرية واضحة**.
+          ### 🔥 أبرز تطويرات `v5.0.0 ULTRA`:
+          - ✨ **ثورة رسومية وإصلاح جذري للأرضية والظلال والإضاءة (4K ULTRA افتراضياً للجميع!):**
+            - حزم ظلال **24-bit RGB** بدقة **`2048×2048`** مع `slope-scaled bias` وإزاحة عمودية لإنهاء خطوط الأرضية السوداء المائلة (`shadow acne`) و`Z-fighting` في مقام الشهيد نهائياً.
+            - إزالة التوهّج السماوي المبالغ فيه على البلاط وحماية الأسطح البيضاء (`anti-whiteout clamp`) وألوان فوتوغرافية مشبعة دافئة ("Brigida").
+            - استبدال العشب الفسفوري بعشب متوسطي غني + نباتات 3D حول مقام الشهيد + خامات **الياجور الأحمر (`ياجور`)** و**القرمود الجزائري (`قرمود`)** وواجهات غنية + مقر أمن وطني **DGSN** رسمي متكامل.
+          - 🏛️ **شاشة تحميل مقام الشهيد + خريطة كاملة للجزائر العاصمة (12 حيًا، 6 طرق كبرى، 74 مبنى):**
+            - مقام الشهيد · أعالي المدنية · غابة الأقواس · بلوزداد · الحامة · القصبة وكتشاوة · الميناء والخليج · **باب الوادي وساحة الكتاني** · **ديدوش مراد والبريد المركزي** · **حيدرة والأبيار** · **بن عكنون** · **كورنيش الصابلات**.
+          - 🕌 **دخول المسجد + ارتداء القميص تلقائيًا + نظام الصلاة الفقهي الكامل (صفر أخطاء!):**
+            - عند دخول أي مسجد (الجامع الرئيسي، جامع كتشاوة، جامع باب الوادي) يتم **ارتداء القميص الجزائري الأبيض المطرّز والشاشية تلقائيًا** بسلاسة مع إخفاء السلاح تلقائيًا واحترام حرمة المسجد.
+            - دعم **الصلوات الخمس الكاملة بالترتيب الدقيق** (**الفجر 2، الظهر 4، العصر 4، المغرب 3، العشاء 4**): النية واستقبال القبلة ← تكبيرة الإحرام ← القيام والقراءة (الفاتحة + سورة في الرّكعتين 1 و2، والفاتحة فقط في 3 و4) ← الركوع ← الاعتدال ← السجود الأول ← الجلوس بين السجدتين ← السجود الثاني ← التشهد الأول والأخير والإبراهيمية ← التسليم يمينًا ويسارًا، مع **شريط الطمأنينة** ومنع تخطي أو عكس أي ركن + وضع تلقائي/يدوي.
+          - ☕🎵 **مقهى البهجة الشعبي الكبير (مفتوح بالكامل + رسومات فنية + غناء شعبي حقيقي):**
+            - قاعة داخلية واسعة (`22×16×5.4m`) بالزليج، جلسات، بار قهوة وأتاي، مصابيح معلّقة دافئة، و**لوحات وجداريات فنية جزائرية مؤطرة** داخل المقهى.
+            - **`__CHAABI_CNT__` أغانٍ جزائرية تراثية حقيقية** مرخّصة `CC0 / Public Domain` (أرشيف BnF 1929 — Wikimedia Commons) مع صوت مكاني تلقائي عند الاقتراب/الدخول، مشغّل مصغّر (تشغيل/إيقاف/التالي/السابق/مستوى الصوت)، وزر **الجلوس وشرب الأتاي**، مع **كتم تلقائي وإجباري أثناء الأذان!**
+          - 🧍🏍️🏎️ **بطل بشري واقعي + 220 مواطن بشري + 34 مركبة بعجلات 3D دوّارة وموجّهة + فيزياء محسّنة:**
+            - بطل 3D واقعي (`Lacoste` في الخارج و`قميص` داخل المسجد) مع 4 أنماط في الإعدادات + **220 مواطنًا بشريًا واقعيًا** (صفر روبوتات!).
+            - **Yamaha TMAX 560 2026** مطورة + **30 سيارة CC0 حقيقية** (8 سيارات جديدة في v5!) + 3 دراجات إضافية، **عجلات 3D حقيقية تدور وتتجه يمينًا ويسارًا مع المقود**، نيترو 🔥، أضواء أمامية 💡، سيران شرطة 🚨، 4 كاميرات 📷، نجوم مطاردة ★، رصيد دينار (`DA`)، ورادارات سرعة 📸!
+          - 📱 **واجهة HUD عصرية متكيفة بالكامل (6 أوضاع — صفر تداخل أزرار!)**:
+            - إظهار وإخفاء صارم للأزرار حسب الوضع (مشي / قيادة / داخل المسجد / أثناء الصلاة / داخل المقهى / جلوس) + إصلاح شارة الجودة (`4K فائق` مطابقة 100%).
 
           ---
           - **المعمارية:** `arm64-v8a` + `armeabi-v7a` (Android 7.0+ / OpenGL ES 3.0)
@@ -207,6 +220,7 @@ jobs:
             -e "s/__GLB_CNT__/${GLB_CNT}/g" \
             -e "s/__CORE_TEX__/${CORE_TEX}/g" \
             -e "s/__HUM_CNT__/${HUM_CNT}/g" \
+            -e "s/__CHAABI_CNT__/${CHAABI_CNT}/g" \
             -e "s/__VID_MB__/${VID_MB}/g" \
             -e "s/__TRIS__/${TRIS}/g" \
             -e "s/__ADHAN_INFO__/${ADHAN_INFO}/g" \
@@ -221,7 +235,7 @@ jobs:
           else
             gh release create "$TAG" "$APK" \
               --target "${GITHUB_SHA}" \
-              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v4.0.0 ULTRA)" \
+              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v5.0.0 ULTRA)" \
               --notes-file /tmp/release_notes.md \
               --prerelease \
               --latest=false

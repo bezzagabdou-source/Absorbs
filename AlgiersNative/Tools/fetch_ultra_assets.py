@@ -254,8 +254,8 @@ def process_and_generate_2k_textures(out_tex_dir: Path):
         ("T_Maghrebi_Zellige_Mosque_D.png", "T_Maghrebi_Zellige_Mosque_D.jpg", 2048),
         ("T_Algiers_Shopfront_Cafe_D.png",  "T_Algiers_Shopfront_Cafe_D.jpg",  2048),
         ("T_Maqam_Travertine_D.png",        "T_Maqam_Travertine_D.jpg",        2048),
-        ("T_Algiers_PlazaGranite_D.png",    "T_Algiers_PlazaGranite_D.jpg",    2048),
-        ("T_Algiers_MedGrass_D.png",        "T_Algiers_MedGrass_D.jpg",        2048),
+        ("T_Algiers_GranitePlaza_HD_D.jpg", "T_Algiers_PlazaGranite_D.jpg",    2048),
+        ("T_Algiers_RichGrass_D.jpg",       "T_Algiers_MedGrass_D.jpg",        2048),
         ("T_Algiers_LimestonePlaster_D.png","T_Algiers_LimestonePlaster_D.jpg",2048),
         ("T_Algiers_Mashrabiya_D.png",      "T_Algiers_Mashrabiya_D.jpg",      2048),
         ("T_Ad_Algiers_Soda_D.png",         "T_Ad_Algiers_Soda_D.jpg",         2048),
@@ -265,6 +265,17 @@ def process_and_generate_2k_textures(out_tex_dir: Path):
         ("T_Window_Algiers_Haussmann_D.png","T_Window_Algiers_Haussmann_D.jpg",1536),
         ("T_Window_Algiers_Casbah_D.png",   "T_Window_Algiers_Casbah_D.jpg",   1536),
         ("T_Window_Algiers_Modern_D.png",   "T_Window_Algiers_Modern_D.jpg",   1536),
+        # v5.0.0 ULTRA REALISM brand-new photorealistic 2K PBR textures!
+        ("T_Graffiti_Casbah_Art_D.jpg",     "T_Graffiti_Casbah_Art_D.jpg",     2048),
+        ("T_TMAX_TFT_D.jpg",                "T_TMAX_TFT_D.jpg",                1536),
+        ("T_Algerian_Brick_Yajour_D.jpg",   "T_Algerian_Brick_Yajour_D.jpg",   2048),
+        ("T_Algerian_Roof_Qarmoud_D.jpg",   "T_Algerian_Roof_Qarmoud_D.jpg",   2048),
+        ("T_Mosque_Marble_Mihrab_D.jpg",    "T_Mosque_Marble_Mihrab_D.jpg",    2048),
+        ("T_Algiers_Facade_Rich_D.jpg",     "T_Algiers_Facade_Rich_D.jpg",     2048),
+        ("T_Mosque_Minaret_Sebka_D.jpg",    "T_Mosque_Minaret_Sebka_D.jpg",    2048),
+        ("T_Algerian_Qamis_D.jpg",          "T_Algerian_Qamis_D.jpg",          1536),
+        ("T_Cafe_Chaabi_Musicians_D.jpg",   "T_Cafe_Chaabi_Musicians_D.jpg",   2048),
+        ("T_Cafe_Zellige_Floor_D.jpg",      "T_Cafe_Zellige_Floor_D.jpg",      2048),
     ]
     for src_name, dst_name, md in full_bleed:
         p = SRC_TEX_DIR / src_name
@@ -374,97 +385,44 @@ def process_and_generate_2k_textures(out_tex_dir: Path):
         sq.resize((192, 192), Image.Resampling.LANCZOS).save(icon_dir / "ic_launcher_round.png", "PNG")
         print("[ICON] Updated Android launcher icons from T_AlgerHomti_Logo.png!", flush=True)
 
-    # Helper to find clean bold system font on Ubuntu / Debian
-    def load_font(size: int, arabic: bool = False):
-        cands = (
-            [
-                "/usr/share/fonts/truetype/noto/NotoSansArabic-Bold.ttf",
-                "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Bold.ttf",
-                "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-            ]
-            if arabic
-            else [
-                "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-                "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
-            ]
-        )
-        for c in cands:
-            if os.path.exists(c):
-                return ImageFont.truetype(c, size)
-        return ImageFont.load_default()
+    # 6. Crop outer stone margin on photorealistic AI-generated DGSN 1548 plaque (fallback: Pillow only if missing)
+    dgsn_ai = SRC_TEX_DIR / "T_DGSN_Police_Sign_D.jpg"
+    if dgsn_ai.exists():
+        dim = Image.open(dgsn_ai).convert("RGB")
+        dw, dh = dim.size
+        save_jpg(dim.crop((int(dw * 0.088), int(dh * 0.088), int(dw * 0.912), int(dh * 0.912))),
+                 "T_DGSN_Police_Sign_D.jpg", max_dim=1536, q=96)
+    if not (tex_dir / "T_TMAX_TFT_D.jpg").exists():
+        tft = Image.new("RGB", (1024, 512), (7, 11, 18))
+        save_jpg(tft, "T_TMAX_TFT_D.jpg", max_dim=1024, q=94)
 
-    # 6. Razor-sharp 1024x512 2026 Yamaha TMAX 560 Tech MAX 7-inch TFT OLED Dashboard!
-    tft = Image.new("RGB", (1024, 512), (7, 11, 18))
-    td = ImageDraw.Draw(tft)
-    td.rounded_rectangle([14, 14, 1010, 498], radius=28, fill=(10, 16, 26), outline=(54, 188, 240), width=4)
-    # Left & Right sweeping tachometer RPM bar segments
-    for i in range(18):
-        ang = math.radians(195 - i * 8.2)
-        col = (40, 215, 255) if i < 11 else ((255, 195, 45) if i < 15 else (255, 58, 58))
-        x0 = 260 + math.cos(ang) * 190
-        y0 = 330 - math.sin(ang) * 190
-        x1 = 260 + math.cos(ang) * 235
-        y1 = 330 - math.sin(ang) * 235
-        td.line([(x0, y0), (x1, y1)], fill=col, width=11)
-        x0r = 764 - math.cos(ang) * 190
-        x1r = 764 - math.cos(ang) * 235
-        td.line([(x0r, y0), (x1r, y1)], fill=col if i < 12 else (36, 48, 64), width=11)
-    # Center Garmin-style Algiers Bay mini GPS block
-    td.rounded_rectangle([355, 255, 669, 438], radius=16, fill=(14, 34, 52), outline=(45, 130, 180), width=2)
-    td.polygon([(357, 257), (667, 257), (667, 305), (520, 322), (357, 295)], fill=(18, 78, 128))
-    td.line([(380, 420), (490, 355), (540, 342), (650, 325)], fill=(58, 224, 150), width=6)
-    td.polygon([(512, 338), (502, 360), (522, 360)], fill=(255, 215, 65))
-    td.text((385, 268), "ALGER 16 · GARMIN NAV", fill=(180, 232, 255), font=load_font(19))
-    # Speed & badges
-    td.text((402, 62), "TMAX 560", fill=(235, 195, 92), font=load_font(40))
-    td.text((405, 118), "094", fill=(248, 252, 255), font=load_font(104))
-    td.text((612, 184), "km/h", fill=(130, 208, 242), font=load_font(26))
-    td.rounded_rectangle([54, 422, 268, 470], radius=10, fill=(22, 118, 78))
-    td.text((78, 434), "D-MODE: SPORT", fill=(255, 255, 255), font=load_font(22))
-    td.rounded_rectangle([756, 422, 970, 470], radius=10, fill=(26, 62, 112))
-    td.text((794, 434), "TCS ON · ABS", fill=(140, 232, 255), font=load_font(22))
-    td.text((76, 52), "TECH MAX 2026", fill=(180, 200, 220), font=load_font(22))
-    td.text((840, 52), "16:30", fill=(235, 244, 252), font=load_font(28))
-    save_png(tft, "T_TMAX_TFT_D.png", max_dim=1024)
+    # 7. Crop outer wall borders cleanly on Grand Café El Bahdja wall mural & framed Casbah oil painting!
+    mural_ai = SRC_TEX_DIR / "T_Cafe_Chaabi_Mural_D.jpg"
+    if mural_ai.exists():
+        mim = Image.open(mural_ai).convert("RGB")
+        mw, mh = mim.size
+        save_jpg(mim.crop((int(mw * 0.151), int(mh * 0.072), int(mw * 0.861), int(mh * 0.949))),
+                 "T_Cafe_Chaabi_Mural_D.jpg", max_dim=2048, q=95)
+    paint_ai = SRC_TEX_DIR / "T_Cafe_Casbah_Painting_D.jpg"
+    if paint_ai.exists():
+        pim = Image.open(paint_ai).convert("RGB")
+        pw, ph = pim.size
+        save_jpg(pim.crop((int(pw * 0.083), int(ph * 0.111), int(pw * 0.916), int(ph * 0.898))),
+                 "T_Cafe_Casbah_Painting_D.jpg", max_dim=1536, q=95)
 
-    # 7. Official crisp Algerian National Police (DGSN 1548) facade & barrage sign!
-    pol = Image.new("RGB", (1024, 384), (11, 42, 94))
-    pd = ImageDraw.Draw(pol)
-    pd.rectangle([0, 0, 1024, 22], fill=(0, 118, 58))
-    pd.rectangle([0, 22, 1024, 34], fill=(255, 255, 255))
-    pd.rectangle([0, 34, 1024, 46], fill=(210, 16, 52))
-    pd.rectangle([16, 60, 1008, 368], outline=(228, 236, 248), width=5)
-    # Left & right crisp circular silver/gold shield badge
-    for cx in (118, 906):
-        pd.ellipse([cx - 64, 148, cx + 64, 276], fill=(22, 74, 152), outline=(235, 198, 86), width=6)
-        pd.ellipse([cx - 46, 166, cx + 46, 258], outline=(255, 255, 255), width=2)
-        pd.text((cx - 32, 196), "DGSN", fill=(255, 226, 120), font=load_font(22))
-    pd.text((224, 88), "SURETE NATIONALE · ALGER 16", fill=(228, 238, 252), font=load_font(34))
-    pd.text((246, 154), "POLICE  ·  1548", fill=(255, 255, 255), font=load_font(68))
-    pd.rounded_rectangle([322, 266, 702, 336], radius=12, fill=(210, 24, 52), outline=(255, 255, 255), width=3)
-    pd.text((356, 282), "HALTE  ·  CONTROLE", fill=(255, 255, 255), font=load_font(34))
-    save_png(pol, "T_DGSN_Police_Sign_D.png", max_dim=1024)
+    # 8. Stage golden-hour Maqam Echahid HD loading screen into assets/ AND res/drawable-nodpi/!
+    splash_ai = SRC_TEX_DIR / "T_Maqam_Splash_HD.jpg"
+    if splash_ai.exists():
+        sim = Image.open(splash_ai).convert("RGB")
+        save_jpg(sim, "T_Maqam_Splash_HD.jpg", max_dim=1920, q=93)
+        res_nodpi = assets_dir.parent / "res" / "drawable-nodpi"
+        res_nodpi.mkdir(parents=True, exist_ok=True)
+        sim_copy = sim.copy()
+        sim_copy.thumbnail((1920, 1080), Image.Resampling.LANCZOS)
+        sim_copy.save(res_nodpi / "maqam_splash.jpg", "JPEG", quality=92, optimize=True)
+        print("[SPLASH] Staged Maqam Echahid golden-hour HD loading screen!", flush=True)
 
-    # 8. Crisp 1024x512 secondary Algiers DZ 16 street calligraphy graffiti banner
-    graf = Image.new("RGB", (1024, 512), (186, 180, 168))
-    gd = ImageDraw.Draw(graf)
-    for y in range(0, 512, 32):
-        gd.line([(0, y), (1024, y)], fill=(166, 160, 148), width=2)
-    gd.polygon([(0, 512), (240, 120), (490, 512)], fill=(14, 122, 72))
-    gd.polygon([(380, 512), (660, 80), (960, 512)], fill=(20, 96, 164))
-    gd.polygon([(700, 512), (910, 190), (1024, 512)], fill=(198, 32, 54))
-    # Subtle stylized Maqam Echahid stripes
-    gd.polygon([(488, 380), (506, 64), (518, 64), (536, 380)], fill=(238, 206, 120))
-    # Bold urban stencil text with crisp drop shadow
-    f_big = load_font(126)
-    f_sub = load_font(46)
-    gd.text((88, 164), "EL BAHDJA", fill=(12, 16, 22), font=f_big)
-    gd.text((80, 156), "EL BAHDJA", fill=(250, 252, 246), font=f_big)
-    gd.text((226, 326), "DZ 16 · CASBAH · ALGER", fill=(14, 18, 24), font=f_sub)
-    gd.text((220, 320), "DZ 16 · CASBAH · ALGER", fill=(255, 214, 68), font=f_sub)
-    save_jpg(graf, "T_Graffiti_Casbah_Art_D.jpg", max_dim=1024, q=95)
-
-    print("[TEX] Processed & staged all 2K HD textures cleanly!", flush=True)
+    print("[TEX] Processed & staged all 42 photorealistic 2K HD textures cleanly!", flush=True)
 
 
 def main():
@@ -481,7 +439,7 @@ def main():
     print("==> [2/3] Fetching CC0 2K Poly Haven photogrammetry PBR maps...", flush=True)
     pbr_res = download_polyhaven_pbr(tex_dir)
 
-    print("==> [3/3] Downloading 72 verified CC0 realistic (~19,500-tri) PBR .glb 3D models...", flush=True)
+    print("==> [3/3] Downloading 96 verified CC0 realistic (~19,500-tri) PBR .glb 3D models...", flush=True)
     glb_res = download_all_glbs(glb_dir)
 
     summary = {

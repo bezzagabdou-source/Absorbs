@@ -1,6 +1,7 @@
 #include "AlgiersWorldData.h"
 #include "AlgerianAudioBank.h"
 #include "CharacterMechanics.h"
+#include "SalatSystem.h"
 #include "TrafficSimulation.h"
 #include "VehiclePhysics.h"
 #include <cmath>
@@ -202,6 +203,70 @@ int main()
     Check(bank.GetCuesByCategory(AudioCueCategory::MemeSoundboardDZ).size() >= 10, "Verified Algerian meme web soundboard catalog populated");
     const auto acTmax = AlgerianAudioBank::ComputeTMAXAcoustics(5250.0f, 0.9f, 110.0f, false);
     Check(acTmax.isTwinCylinder && acTmax.primaryFreqHz > 80.0f, "TMAX 360-deg parallel-twin acoustic synthesizer frequency verified");
+
+    // 7. Full Algiers Capital Expansion + Strict Fiqh-Accurate Islamic Prayer (Salat) State Machine
+    std::cout << "\n[7/7] Testing Full Algiers Districts & Strict Salat Prayer State Machine...\n";
+    Check(world.GetRoads().size() >= 6 && world.GetBuildings().size() >= 60,
+          "Full Algiers city map expanded: " + std::to_string(world.GetRoads().size()) + " arteries, " +
+          std::to_string(world.GetBuildings().size()) + " buildings");
+    Check(world.QueryDistrict(-315.0f, -210.0f) == AlgiersDistrict::BabElOued &&
+          world.QueryDistrict(-225.0f, 55.0f) == AlgiersDistrict::DidoucheMourad &&
+          world.QueryDistrict(0.0f, 265.0f) == AlgiersDistrict::HydraElBiar &&
+          world.QueryDistrict(295.0f, -255.0f) == AlgiersDistrict::PortSablettes,
+          "Bab El Oued, Didouche Mourad, Hydra & Sablettes districts routed cleanly");
+
+    SalatController salat;
+    Check(!salat.StartPrayer(PrayerType::Fajr, false, {0, 0, 0}, 0.0f),
+          "Salat strictly forbidden outside mosque");
+    for (int i = 0; i < 120; ++i) salat.Update(1.0f / 60.0f, true);
+    Check(salat.IsWearingQamis() && salat.GetQamisBlend01() > 0.99f,
+          "Automatic Qamis smoothly equipped to 100% upon entering mosque");
+
+    auto verifyPrayerExact = [&](PrayerType pt, int expectRakaat, bool expectFirstTashahhud, const char* name)
+    {
+        SalatController sc;
+        sc.SetAutoAdvance(false);
+        bool started = sc.StartPrayer(pt, true, {0, 0.625f, 0}, 0.625f, 0.0f);
+        // Must block immediate skipping before minimum stillness (طمأنينة)!
+        bool blockedSkip = !sc.AdvanceManual();
+        int takbirCount = 0, rukuCount = 0, sujud1Count = 0, sujud2Count = 0;
+        int tash1Count = 0, tashFinalCount = 0, taslimR = 0, taslimL = 0;
+        int shortSurahRakaat = 0;
+        bool orderOk = true;
+        SalatStep prev = SalatStep::Idle;
+        int guard = 0;
+        while (sc.GetSnapshot().step != SalatStep::Completed && guard++ < 80)
+        {
+            const auto sn = sc.GetSnapshot();
+            if (sn.step == SalatStep::TakbiratIhram) { ++takbirCount; if (prev != SalatStep::PrepNiyyah) orderOk = false; }
+            if (sn.step == SalatStep::QiyamQiraah && sn.hasShortSurah) ++shortSurahRakaat;
+            if (sn.step == SalatStep::Rukuu) { ++rukuCount; if (prev != SalatStep::QiyamQiraah) orderOk = false; }
+            if (sn.step == SalatStep::Itidal && prev != SalatStep::Rukuu) orderOk = false;
+            if (sn.step == SalatStep::Sujud1) { ++sujud1Count; if (prev != SalatStep::Itidal) orderOk = false; }
+            if (sn.step == SalatStep::JulusBayn && prev != SalatStep::Sujud1) orderOk = false;
+            if (sn.step == SalatStep::Sujud2) { ++sujud2Count; if (prev != SalatStep::JulusBayn) orderOk = false; }
+            if (sn.step == SalatStep::TashahhudFirst) { ++tash1Count; if (sn.currentRakah != 2 || prev != SalatStep::Sujud2) orderOk = false; }
+            if (sn.step == SalatStep::TashahhudFinal) { ++tashFinalCount; if (sn.currentRakah != expectRakaat || prev != SalatStep::Sujud2) orderOk = false; }
+            if (sn.step == SalatStep::TaslimRight) { ++taslimR; if (prev != SalatStep::TashahhudFinal) orderOk = false; }
+            if (sn.step == SalatStep::TaslimLeft) { ++taslimL; if (prev != SalatStep::TaslimRight) orderOk = false; }
+            prev = sn.step;
+            for (int t = 0; t < 40; ++t) sc.Update(0.08f, true); // satisfy stillness
+            if (!sc.AdvanceManual()) { orderOk = false; break; }
+        }
+        const bool ok = started && blockedSkip && orderOk &&
+                        takbirCount == 1 && rukuCount == expectRakaat &&
+                        sujud1Count == expectRakaat && sujud2Count == expectRakaat &&
+                        tash1Count == (expectFirstTashahhud ? 1 : 0) &&
+                        tashFinalCount == 1 && taslimR == 1 && taslimL == 1 &&
+                        shortSurahRakaat == 2 &&
+                        sc.GetSnapshot().completedCount == 1;
+        Check(ok, std::string("Salat exact fiqh sequence verified: ") + name + " (" + std::to_string(expectRakaat) + " rakaat)");
+    };
+    verifyPrayerExact(PrayerType::Fajr,    2, false, "Fajr");
+    verifyPrayerExact(PrayerType::Dhuhr,   4, true,  "Dhuhr");
+    verifyPrayerExact(PrayerType::Asr,     4, true,  "Asr");
+    verifyPrayerExact(PrayerType::Maghrib, 3, true,  "Maghrib");
+    verifyPrayerExact(PrayerType::Isha,    4, true,  "Isha");
 
     std::cout << "\n==============================================================\n";
     std::cout << "TOTAL: " << gPassed << " PASSED, " << gFailed << " FAILED\n";

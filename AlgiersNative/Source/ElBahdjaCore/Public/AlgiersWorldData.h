@@ -16,7 +16,12 @@ enum class AlgiersDistrict : uint8_t
     BelouizdadBelcourt,  // Vibrant terraced commercial/cafe slope north-west
     ElHammaGarden,       // Jardin d'Essai palm promenade descending toward Algiers Bay
     CasbahLowerStairs,   // Authentic stepped whitewashed alleys (zankat / droudj) + Ketchaoua-style mosque
-    AlgiersBayHorizon    // Waterfront boulevard & distant Djamaa el Djazair 265m minaret vista
+    AlgiersBayHorizon,   // Waterfront boulevard & distant Djamaa el Djazair 265m minaret vista
+    DidoucheMourad,      // Grand central Haussmann avenue, Place Audin & Grande Poste
+    BabElOued,           // Iconic lively northern popular quarter & seafront promenade
+    HydraElBiar,         // Elevated southern hillside diplomatic villas & avenues
+    KoubaHusseinDey,     // Eastern terraced neighborhood connecting to Mohammadia
+    PortSablettes        // Coastal expressway RN11, Algiers Harbor & Promenade des Sablettes
 };
 
 enum class SurfaceType : uint8_t

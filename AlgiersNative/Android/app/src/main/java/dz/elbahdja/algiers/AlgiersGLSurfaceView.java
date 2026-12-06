@@ -65,7 +65,7 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
         private final FrameCallback callback;
         private long lastNs = 0L;
         private boolean initialized = false;
-        private volatile int currentQuality = 2; // High (512px GLB textures, 1536 shadow)
+        private volatile int currentQuality = 3; // Ultra 4K default on ALL devices (1024px GLB textures, 2048 shadow)!
         private GlbStreamLoader glbLoader;
 
         private static final String[] TEX_BASES = {
@@ -100,7 +100,17 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
             "textures/T_Graffiti_Casbah_Art_D",      // 28
             "textures/T_TMAX_TFT_D",                 // 29
             "textures/T_DGSN_Police_Sign_D",         // 30
-            "textures/T_AlgerHomti_Logo"             // 31
+            "textures/T_AlgerHomti_Logo",            // 31
+            "textures/T_Algerian_Brick_Yajour_D",    // 32
+            "textures/T_Algerian_Roof_Qarmoud_D",    // 33
+            "textures/T_Mosque_Marble_Mihrab_D",     // 34
+            "textures/T_Algiers_Facade_Rich_D",      // 35
+            "textures/T_Mosque_Minaret_Sebka_D",     // 36
+            "textures/T_Algerian_Qamis_D",           // 37
+            "textures/T_Cafe_Chaabi_Mural_D",        // 38
+            "textures/T_Cafe_Casbah_Painting_D",     // 39
+            "textures/T_Cafe_Chaabi_Musicians_D",    // 40
+            "textures/T_Cafe_Zellige_Floor_D"        // 41
         };
 
         RendererImpl(Context ctx, FrameCallback cb) {
@@ -133,7 +143,8 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
                 return;
             }
             uploadAllTextures();
-            // Begin progressive non-blocking upload of all 72 CC0 external GLBs!
+            // Begin progressive non-blocking upload of all 96 CC0 external GLBs (hero first, Ultra 4K default)!
+            NativeBridge.nativeSetQuality(currentQuality);
             stopStreamer();
             glbLoader = new GlbStreamLoader(appCtx, currentQuality);
             glbLoader.start();

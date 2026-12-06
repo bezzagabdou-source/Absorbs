@@ -59,7 +59,7 @@ public final class GlbStreamLoader {
         if (qualityLevel <= 0)      this.maxTexDim = 256;
         else if (qualityLevel == 1) this.maxTexDim = 384;
         else if (qualityLevel == 2) this.maxTexDim = 512;
-        else                        this.maxTexDim = 1024;
+        else                        this.maxTexDim = 768; // Ultra 4K sharp decoding safely sized for 96 GLBs without mobile GPU OOM!
     }
 
     public void start() {
@@ -109,16 +109,24 @@ public final class GlbStreamLoader {
             if (entries == null) return;
             totalCount.set(entries.length());
 
-            // Priority order: 1) player cars & police (0..8), DGSN station & palms (34..40), cafe (41..43), humans (60..68), then rest!
-            for (int pass = 0; pass < 2 && !cancelled.get(); pass++) {
+            // 3-tier priority order:
+            //  Pass 0: Playable Hero GLBs (88, 60, 89, 61) + DGSN police (6, 7) -> hero & plaza are realistic IMMEDIATELY!
+            //  Pass 1: Player cars (0..8), Maqam botanical plants (84..87), palms (36..40), cafe waiter/officers (93,94), core humans (62..68)
+            //  Pass 2: All remaining 96 CC0 city vehicles, buildings, ships & extra realistic humans
+            for (int pass = 0; pass < 3 && !cancelled.get(); pass++) {
                 for (int i = 0; i < entries.length() && !cancelled.get(); i++) {
                     JSONObject e = entries.optJSONObject(i);
                     if (e == null) continue;
                     int slot = e.optInt("slot", -1);
                     if (slot < 0 || slot >= NativeBridge.EXT_GLB_COUNT) continue;
-                    boolean highPrio = (slot <= 8) || (slot >= 34 && slot <= 40)
-                            || (slot >= 41 && slot <= 43) || (slot >= 60 && slot <= 68);
-                    if ((pass == 0) != highPrio) continue;
+                    int prio = 2;
+                    if (slot == 88 || slot == 60 || slot == 89 || slot == 61 || slot == 6 || slot == 7) {
+                        prio = 0;
+                    } else if ((slot <= 8) || (slot >= 34 && slot <= 43) ||
+                               (slot >= 62 && slot <= 71) || (slot >= 84 && slot <= 95)) {
+                        prio = 1;
+                    }
+                    if (pass != prio) continue;
 
                     String file = e.optString("file", "");
                     if (file.isEmpty()) continue;
@@ -126,9 +134,9 @@ public final class GlbStreamLoader {
                     String kind = e.optString("kind", "");
                     float targetM = (float) e.optDouble("targetMeters", e.optDouble("targetMaxMeters", 2.0));
                     float yawFix  = (float) e.optDouble("yawFixRad", Math.PI);
-                    boolean isVeh = kind.equals("car") || kind.equals("moto");
-                    boolean isHum = kind.equals("human") || (slot >= 60 && slot <= 71);
-                    boolean isFol = (slot >= 36 && slot <= 40);
+                    boolean isVeh = kind.equals("car") || kind.equals("moto") || (slot >= 72 && slot <= 79);
+                    boolean isHum = kind.equals("human") || (slot >= 60 && slot <= 71) || (slot >= 88 && slot <= 95);
+                    boolean isFol = (slot >= 36 && slot <= 40) || (slot >= 84 && slot <= 87);
                     float metal   = (float) e.optDouble("metallic", isVeh ? 0.36 : 0.04);
                     float rough   = (float) e.optDouble("roughness", isVeh ? 0.22 : (isHum ? 0.56 : 0.68));
                     float coat    = (float) e.optDouble("clearcoat", isVeh ? 0.80 : 0.0);

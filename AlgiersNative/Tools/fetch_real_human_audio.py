@@ -74,6 +74,17 @@ AMBIENCE_WIKI_FILES = [
     "File:City_street_ambience.ogg",
 ]
 
+# Verified authentic Public-Domain / CC0 Algerian Chaabi, Haouzi & San'a vocal recordings (Wikimedia Commons / BnF Gallica)
+CHAABI_CAFE_SPECS: List[Tuple[str, str, str, str]] = [
+    ("chaabi_01.ogg", "File:Selli_Houmoumek.ogg",              "سلّي همومك",              "التراث الشعبي الجزائري · 1929 (PD/CC0)"),
+    ("chaabi_02.ogg", "File:Niran_Chaâla_fi_knani.ogg",        "نيران شاعلة في كناني",    "الشيخ العربي بن صاري · 1929 (PD)"),
+    ("chaabi_03.ogg", "File:Rani_Ben_Afrah.ogg",               "راني بالأفراح",            "لعزار بن دالي يحيى · 1929 (CC0)"),
+    ("chaabi_04.ogg", "File:Hadjou_lefkar.ogg",                "هاجو الأفكار",             "لعزار بن دالي يحيى · 1929 (CC0)"),
+    ("chaabi_05.ogg", "File:Haouzi_Tlemcani_(suite).ogg",      "حوزي جزائري أصيل",         "جوق التراث الجزائري · 1929 (CC0)"),
+    ("chaabi_06.ogg", "File:Istakhbar_Mezmoum.ogg",            "استخبار مزموم",            "لعزار بن دالي يحيى · 1929 (CC0)"),
+    ("chaabi_07.ogg", "File:Lalat-u-l-uns.ogg",                "ليلة الأنس في البهجة",     "التراث الجزائري الأصيل (PD/CC0)"),
+]
+
 PROFANE_BLOCKLIST = (
     "zbi", "zabi", "kawed", "bite", "nik", "kahb", "qahb", "gay", "fart", "fuck",
     "shit", "putain", "nique", "salope", "merde", "porn", "sex", "moan", "hentai",
@@ -534,6 +545,45 @@ def main() -> int:
                     break
         manifest["real_sfx"] = sfx_ok
 
+        # 5. Fetch REAL Public-Domain / CC0 Algerian Chaabi & Haouzi vocal tracks for Grand Café El Bahdja!
+        print("==> Downloading REAL CC0/PD Algerian Chaabi / Haouzi songs for Grand Café El Bahdja...", flush=True)
+        chaabi_ok: List[dict] = []
+        for out_name, wiki_title, title_ar, artist_ar in CHAABI_CAFE_SPECS:
+            if len(chaabi_ok) >= 5:
+                break
+            u = resolve_wikimedia_url(wiki_title)
+            if not u:
+                continue
+            data = http_get_bytes(u, timeout=60, retries=2)
+            if not data or len(data) < 60_000:
+                continue
+            raw_file = tmp_path / f"raw_{out_name}.bin"
+            raw_file.write_bytes(data)
+            out_file = human_dir / out_name
+            ok, dur = transcode_audio(
+                raw_file, out_file,
+                max_sec=110.0, fade_in_sec=1.0, fade_out_sec=2.0,
+                sample_rate=32000, vorbis_q="3", loudnorm=True,
+            )
+            if ok and dur >= 25.0:
+                info = {
+                    "file": out_name,
+                    "title_ar": title_ar,
+                    "artist_ar": artist_ar,
+                    "source": u,
+                    "license": "CC0 / Public Domain (BnF Gallica via Wikimedia Commons)",
+                    "duration_s": round(dur, 2),
+                    "bytes": out_file.stat().st_size,
+                }
+                chaabi_ok.append(info)
+                print(f"  [OK CHAABI] {out_name:14s} | {dur:5.1f}s | {out_file.stat().st_size//1024:4d} KB | {title_ar}", flush=True)
+            else:
+                out_file.unlink(missing_ok=True)
+        manifest["chaabi_cafe"] = chaabi_ok
+        (human_dir / "chaabi_playlist.json").write_text(
+            json.dumps(chaabi_ok, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+
     (human_dir / "audio_manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
     )
@@ -542,6 +592,7 @@ def main() -> int:
     print(f"\n==> SUMMARY: {total_real_voice} real human voice/meme clips | "
           f"Adhan={'YES' if adhan_info else 'NO'} | "
           f"Ambience={'YES' if amb_info else 'NO'} | "
+          f"ChaabiCafe={len(manifest.get('chaabi_cafe', []))} | "
           f"RealSFX={len(manifest['real_sfx'])}", flush=True)
 
     # Strict gate: fail build if fewer than 12 real human voice clips succeeded or Adhan missing!

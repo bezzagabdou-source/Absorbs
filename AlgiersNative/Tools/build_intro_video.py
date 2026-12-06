@@ -115,7 +115,7 @@ def main():
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
 
     fallbacks = {
-        "maqam":     REPO_ROOT / "Content" / "Splash" / "ElBahdja_Splash.png",
+        "maqam":     (REPO_ROOT / "Content" / "Textures" / "T_Maqam_Splash_HD.jpg") if (REPO_ROOT / "Content" / "Textures" / "T_Maqam_Splash_HD.jpg").exists() else (REPO_ROOT / "Content" / "Splash" / "ElBahdja_Splash.png"),
         "ketchaoua": REPO_ROOT / "Content" / "Textures" / "T_Window_Algiers_Casbah_D.png",
         "djamaa":    REPO_ROOT / "Content" / "Textures" / "T_Mosque_Calligraphy_D.png",
         "bay":       REPO_ROOT / "Content" / "Textures" / "T_Graffiti_Alger_Homti_D.png",

@@ -43,8 +43,18 @@ public final class NativeBridge {
     public static final int TEX_TMAX_TFT        = 29;
     public static final int TEX_DGSN_SIGN       = 30;
     public static final int TEX_LOGO_HOMTI      = 31;
+    public static final int TEX_BRICK_YAJOUR    = 32;
+    public static final int TEX_ROOF_QARMOUD    = 33;
+    public static final int TEX_MOSQUE_MIHRAB   = 34;
+    public static final int TEX_FACADE_RICH     = 35;
+    public static final int TEX_MINARET_SEBKA   = 36;
+    public static final int TEX_ALGERIAN_QAMIS  = 37;
+    public static final int TEX_CAFE_MURAL      = 38;
+    public static final int TEX_CAFE_PAINTING   = 39;
+    public static final int TEX_CAFE_MUSICIANS  = 40;
+    public static final int TEX_CAFE_FLOOR      = 41;
 
-    public static final int EXT_GLB_COUNT       = 72;
+    public static final int EXT_GLB_COUNT       = 96;
 
     // One-shot action IDs matching JniBridge / NativeEngine::TriggerAction
     public static final int ACT_MOUNT_TOGGLE  = 1;
@@ -77,6 +87,15 @@ public final class NativeBridge {
     public static final int SET_TELEPORT_SPOT   = 14;
     public static final int SET_WATER_ULTRA     = 15;
     public static final int SET_USE_EXT_HUMANS  = 16;
+    public static final int SET_HERO_STYLE      = 17;
+    public static final int SET_NITRO_TRIGGER   = 18;
+    public static final int SET_HEADLIGHTS      = 19;
+    public static final int SET_POLICE_SIREN    = 20;
+    public static final int SET_CAM_VIEW_MODE   = 21;
+    public static final int SET_SALAT_SELECT    = 22;
+    public static final int SET_SALAT_ACTION    = 23;
+    public static final int SET_SALAT_AUTO      = 24;
+    public static final int SET_CAFE_SIT        = 25;
 
     // Audio event codes
     public static final int AE_LIGHTER_FLICK    = 1;

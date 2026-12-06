@@ -6,6 +6,7 @@
 #include "CoreMath.h"
 #include "GlbWriter.h"
 #include "Mat4.h"
+#include "SalatSystem.h"
 #include "TrafficSimulation.h"
 #include "VehiclePhysics.h"
 #include "VehicleSpecs.h"
@@ -63,10 +64,20 @@ enum TextureSlot : int
     TEX_TMAX_TFT       = 29,
     TEX_DGSN_SIGN      = 30,
     TEX_LOGO_HOMTI     = 31,
-    TEX_COUNT          = 32
+    TEX_BRICK_YAJOUR   = 32,
+    TEX_ROOF_QARMOUD   = 33,
+    TEX_MOSQUE_MIHRAB  = 34,
+    TEX_FACADE_RICH    = 35,
+    TEX_MINARET_SEBKA  = 36,
+    TEX_ALGERIAN_QAMIS = 37,
+    TEX_CAFE_MURAL     = 38,
+    TEX_CAFE_PAINTING  = 39,
+    TEX_CAFE_MUSICIANS = 40,
+    TEX_CAFE_FLOOR     = 41,
+    TEX_COUNT          = 42
 };
 
-inline constexpr int EXT_GLB_COUNT = 72;
+inline constexpr int EXT_GLB_COUNT = 96;
 
 // Settings keys controlled live by the transparent glassmorphic AlgiersSettingsOverlay!
 enum SettingKey : int
@@ -80,14 +91,23 @@ enum SettingKey : int
     SET_VIBRANCE        = 6,  // 0.85..1.55
     SET_TIME_PRESET     = 7,  // 0=Midday, 1=GoldenSunset, 2=AlgiersNight, 3=FajrDawn
     SET_WEATHER         = 8,  // 0=Clear, 1=CoastalMist, 2=Overcast, 3=Rain
-    SET_TRAFFIC_DENSITY = 9,  // 0..22
-    SET_NPC_DENSITY     = 10, // 0..40
+    SET_TRAFFIC_DENSITY = 9,  // 0..24
+    SET_NPC_DENSITY     = 10, // 0..220 (draws closest crisp humans!)
     SET_AUTO_CAM        = 11, // 0/1
     SET_LACOSTE_PRESET  = 12, // 0..5
-    SET_GARAGE_VEHICLE  = 13, // 0=TMAX560, 1..22=Cars(GLB 0..21), 23..25=Bonus Motos(GLB 22..24)
+    SET_GARAGE_VEHICLE  = 13, // 0=TMAX560, 1..30=Cars(GLB 0..21 & 72..79), 31..33=Bonus Motos(GLB 22..24)
     SET_TELEPORT_SPOT   = 14, // 0..7 landmarks incl. inside walkable Mosque!
     SET_WATER_ULTRA     = 15, // 0/1
-    SET_USE_EXT_HUMANS  = 16  // 0/1 toggle realistic downloaded 20k-tri CC0 human GLBs on NPCs
+    SET_USE_EXT_HUMANS  = 16, // 0/1 (always realistic downloaded 20k-tri CC0 humans!)
+    SET_HERO_STYLE      = 17, // 0=Athletic Tracksuit(88), 1=Young Man(60), 2=Street Youth(89), 3=Casual(61)
+    SET_NITRO_TRIGGER   = 18, // 0/1 hold turbo nitro boost
+    SET_HEADLIGHTS      = 19, // 0/1 or -1 toggle vehicle headlights
+    SET_POLICE_SIREN    = 20, // 0/1 or -1 toggle DGSN police siren/strobe
+    SET_CAM_VIEW_MODE   = 21, // 0=3rd, 1=close, 2=hood, -1=cycle
+    SET_SALAT_SELECT    = 22, // 0=Fajr, 1=Dhuhr, 2=Asr, 3=Maghrib, 4=Isha
+    SET_SALAT_ACTION    = 23, // 1=Start, 2=NextRukn, 3=Cancel
+    SET_SALAT_AUTO      = 24, // 0=Manual, 1=Auto-guided
+    SET_CAFE_SIT        = 25  // -1=toggle, 0=stand, 1=sit & drink mint tea in Grand Café
 };
 
 struct ExternalGlbSlot
@@ -498,7 +518,7 @@ private:
     bool paused_ = false;
     bool glReady_ = false;
     TimeOfDayPreset timePreset_ = TimeOfDayPreset::Midday;
-    GraphicsQuality quality_ = GraphicsQuality::High;
+    GraphicsQuality quality_ = GraphicsQuality::Ultra4K;
     std::string lastError_;
 
     // Input & thread-safe telemetry/audio queues
@@ -566,7 +586,7 @@ private:
     GLuint shadowFbo_ = 0;
     GLuint shadowColorTex_ = 0;
     GLuint shadowDepthRb_ = 0;
-    int shadowSize_ = 1536;
+    int shadowSize_ = 2048;
     float maxAniso_ = 1.0f;
 
     // Fullscreen sky + billboard quad + water grid
@@ -598,6 +618,10 @@ private:
     GpuMesh meshBillboard_;
     GpuMesh meshGantry_;
     GpuMesh meshBusShelter_;
+    GpuMesh meshDgsnStation_;
+    GpuMesh meshGrandCafe_;
+    GpuMesh meshWheel3d_;
+    GpuMesh meshQamisPart_[4]; // 0=torso, 1=skirt, 2=sleeve, 3=thigh-drape
     GpuMesh meshTmax_;
     std::vector<GpuMesh> meshCars_; // 7 Algerian cars!
     GpuMesh meshKrondari_;
@@ -644,25 +668,63 @@ private:
     float SampleWalkableFloorY(float x, float z, bool& outInsideMosque) const;
     void BuildCafeTerraceAndHarbor();
 
-    // Dynamic v4.0.0 settings & streaming assets
+    // Dynamic v5.0.0 ULTRA REALISM settings & streaming assets (MAX quality enabled by default!)
     ExternalGlbSlot extGlbs_[EXT_GLB_COUNT]{};
     int extGlbLoadedCount_ = 0;
-    float drawDistanceM_ = 225.0f;
+    float drawDistanceM_ = 360.0f;
     float camSensitivity_ = 1.0f;
-    float userExposureMul_ = 1.0f;
-    float userVibranceMul_ = 1.0f;
+    float userExposureMul_ = 0.96f;
+    float userVibranceMul_ = 1.18f;
     float userFovDeg_ = 56.0f;
     int weatherMode_ = 0;       // 0=Clear, 1=Mist, 2=Overcast, 3=Rain
-    int maxTrafficDraw_ = 22;
-    int maxNpcDraw_ = 40;
+    int maxTrafficDraw_ = 24;
+    int maxNpcDraw_ = 56;       // 220 simulated realistic human citizens across city, closest 56 rendered in HD!
     bool autoCamFollow_ = true;
     bool waterUltra_ = true;
     bool useExtHumans_ = true;
     bool insideMosque_ = false;
     int activeMotoGlbSlot_ = -1; // -1 = signature 2026 Yamaha TMAX 560, 22..24 = bonus Mint motos
-    int customCarGlbOverride_ = -1; // 0..21 when picked directly in Garage
+    int customCarGlbOverride_ = -1; // 0..21 or 72..79 when picked directly in Garage
+    int heroGlbStyle_ = 0;       // 0=slot88(tracksuit), 1=slot60(young man), 2=slot89(street), 3=slot61(casual)
     Core::Vec3 camFwdCache_{0, 0, -1};
     float camCosHalfCone_ = 0.25f;
+
+    // v5.0.0 Gameplay features: Wanted Stars, Dinar/Radar Traps, Turbo Nitro, Headlights, Sirens, 3D Wheels, Combat FX!
+    int wantedStars_ = 0;
+    float wantedDecayTimer_ = 0.0f;
+    int dinarScore_ = 25000;
+    float nitro01_ = 1.0f;
+    float nitroBurstT_ = 0.0f;
+    bool headlightsOn_ = false;
+    bool sirenOn_ = false;
+    int camViewMode_ = 0;        // 0=3rd person, 1=Close cinematic, 2=Hood/1st person
+    float mountAnimT_ = 0.0f;
+    float muzzleFlashT_ = 0.0f;
+    Core::Vec3 muzzleFlashPos_{0, 0, 0};
+    float camRecoilPitch_ = 0.0f;
+    float steerSmoothRad_ = 0.0f;
+    float wheelSpinRad_ = 0.0f;
+    float heroTiltFwd_ = 0.0f;
+    float heroTiltBank_ = 0.0f;
+    float speedTrapFlashT_ = 0.0f;
+    float speedTrapCooldown_ = 0.0f;
+
+    struct GardenPropInst { Core::Vec3 pos; float yaw = 0.0f; int slot = 84; float scale = 1.0f; };
+    std::vector<GardenPropInst> gardenProps_;
+    struct ParkedCruiserInst { Core::Vec3 pos; float yaw = 0.0f; int slot = 6; };
+    std::vector<ParkedCruiserInst> parkedCruisers_;
+    // Walkable Grand Chaabi Café (مقهى البهجة الشعبي الكبير) + Exact Salat System & Automatic Qamis!
+    Core::Vec3 grandCafePos_{-54.0f, 42.0f, 52.0f};
+    bool insideGrandCafe_ = false;
+    bool sittingInCafe_ = false;
+    float cafeProx01_ = 0.0f;
+    bool nitroHeld_ = false;
+    Core::SalatController salat_;
+    void RenderDrivenCarWheels(const Core::Vec3& pos, float yawRad, float pitchRad, float rollRad,
+                               float halfTrack, float frontZ, float rearZ, float wheelRad,
+                               float steerRad, float spinRad, bool shadowOnly, const Mat4* lightVP);
+    void RenderQamisSalatHero(const Core::Vec3& basePos, float yawRad, float walkPhase, float speedMs,
+                              bool shadowOnly, const Mat4* lightVP);
 
     struct WalkableMosqueZone
     {

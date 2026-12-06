@@ -51,19 +51,20 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
     private int langMode = 0; // 0=AR, 1=FR, 2=EN
     private TextView diagText;
 
-    // Mirrored state for responsive UI controls
-    private int curQuality = 2;
-    private int curDrawDist = 250;
-    private int curShadow = 1536;
+    // Mirrored state for responsive UI controls (defaults = Ultra 4K on ALL devices!)
+    private int curQuality = 3;
+    private int curDrawDist = 380;
+    private int curShadow = 2048;
     private int curFov = 56;
     private int curExposure = 100;
-    private int curVibrance = 100;
+    private int curVibrance = 108;
     private int curSens = 100;
-    private int curTraffic = 22;
-    private int curNpcs = 40;
+    private int curTraffic = 29;
+    private int curNpcs = 220;
     private int curTime = 0;
     private int curWeather = 0;
     private int curLacoste = 0;
+    private int curHeroStyle = 0;
     private int curGarageVeh = 0;
     private boolean curWaterUltra = true;
     private boolean curExtHumans = true;
@@ -94,9 +95,17 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         "🚌 20. حافلة إيتوزا · ETUSA City Bus",
         "🚑 21. سيارة إسعاف · Ambulance Protection Civile",
         "🏎️ 22. فاست باك · Luxury CLA Fastback",
-        "🏍️ 23. دراجة رياضية زرقاء (إضافية)",
-        "🏍️ 24. دراجة الأمن الوطني DGSN (إضافية)",
-        "🛵 25. سكوتر مديني أسود (إضافي)"
+        "🏎️ 23. كوبيه حمراء فاخرة · v5 GT Red Coupe",
+        "🏎️ 24. هايبركار زرقاء · v5 El Bahdja Hypercar",
+        "🚗 25. هاتشباك GT سوداء · v5 Hot Hatch Turbo",
+        "🚘 26. سيارة فارهة فضية · v5 Luxury Grand Tourer",
+        "🚙 27. رباعية رياضية بيضاء · v5 Sport SUV",
+        "🏎️ 28. سيارة كلاسيكية عتيقة · v5 Algiers Classic",
+        "🛡️ 29. رباعية مدرعة · v5 BRI Armored 4x4",
+        "🚕 30. طاكسي كلاسيكية · v5 Vintage Taxi DZ",
+        "🏍️ 31. دراجة رياضية زرقاء (إضافية)",
+        "🏍️ 32. دراجة الأمن الوطني DGSN (إضافية)",
+        "🛵 33. سكوتر مديني أسود (إضافي)"
     };
 
     private static final String[] LACOSTE_NAMES = {
@@ -109,14 +118,18 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
     };
 
     private static final String[] TELEPORT_NAMES = {
-        "🏛️ مقام الشهيد · رياض الفتح",
-        "🕌 داخل المسجد مباشرة (سجاد ومحراب وثريا!)",
-        "☕ مقهى البهجة (طاولات، كراسي، قهوة وبخار)",
-        "🕌 جامع كتشاوة التاريخي (23 درجة + داخل مفتوح)",
-        "🚓 مركز الأمن الوطني DGSN والباراج",
-        "⚓ ميناء وخليج الجزائر (السفن والبحر)",
-        "🏙️ شارع بلوزداد · بلكور",
-        "🌴 حديقة التجارب · الحامة"
+        "🏛️ 1. مقام الشهيد · رياض الفتح",
+        "🕌 2. داخل المسجد مباشرة (قميص تلقائي + صلاة كاملة!)",
+        "☕ 3. داخل مقهى البهجة الشعبي الكبير (رسومات + غناء شعبي!)",
+        "🕌 4. جامع كتشاوة التاريخي (القصبة + داخل مفتوح)",
+        "🚓 5. مقر الأمن الوطني DGSN الرئيسي",
+        "⚓ 6. ميناء وخليج الجزائر (السفن والبحر)",
+        "🏙️ 7. شارع بلوزداد · بلكور",
+        "🌴 8. حديقة التجارب · الحامة",
+        "🕌 9. باب الوادي · ساحة الكتاني والجامع",
+        "🏛️ 10. ديدوش مراد · البريد المركزي",
+        "🏘️ 11. حيدرة · أعالي الأبيار",
+        "🛣️ 12. بن عكنون · الصابلات كورنيش العاصمة"
     };
 
     public AlgiersSettingsOverlay(Context ctx, Callback cb) {
@@ -165,7 +178,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         header.addView(title, tlp);
 
         TextView ver = new TextView(ctx);
-        ver.setText("v4.0.0 ULTRA · 72 GLB");
+        ver.setText("v5.0.0 ULTRA · 96 GLB");
         ver.setTextColor(0xFF5AF2A2);
         ver.setTextSize(10.5f);
         ver.setTypeface(Typeface.DEFAULT_BOLD);
@@ -266,7 +279,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         if (diagText != null && getVisibility() == VISIBLE) {
             diagText.setText(String.format(Locale.US,
                     "FPS: %.0f  |  المجسمات الواقعية المحمّلة: %d / %d  |  الأذان: %s  |  GLES 3.0 C++20",
-                    cb.getFps(), cb.getLoadedGlbCount(), Math.max(cb.getTotalGlbCount(), 72),
+                    cb.getFps(), cb.getLoadedGlbCount(), Math.max(cb.getTotalGlbCount(), 96),
                     cb.isAdhanPlaying() ? "يعمل الآن (صمت تلقائي مفعل)" : "جاهز"));
         }
     }
@@ -286,8 +299,8 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
 
     private void buildGraphicsTab() {
         addSectionTitle("🎨  جودة الرسوميات والأداء (فوري بدون إعادة تشغيل)");
-        addChoiceRow("مستوى الجودة العام",
-                new String[]{"منخفض", "متوسط", "عالي ✓", "4K فائق"},
+        addChoiceRow("مستوى الجودة العام (الافتراضي: 4K فائق)",
+                new String[]{"منخفض", "متوسط", "عالي", "4K فائق ✓"},
                 curQuality, idx -> {
                     curQuality = idx;
                     curDrawDist = idx == 0 ? 135 : idx == 1 ? 185 : idx == 2 ? 250 : 380;
@@ -322,14 +335,21 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
             curVibrance = v;
             cb.onSettingChanged(NativeBridge.SET_VIBRANCE, v / 100f);
         });
-        addSlider("كثافة سيارات المرور (22 نوع حقيقي)", 0, 24, curTraffic, " سيارة", v -> {
+        addSlider("كثافة سيارات المرور (30 نوع حقيقي)", 0, 29, curTraffic, " سيارة", v -> {
             curTraffic = v;
             cb.onSettingChanged(NativeBridge.SET_TRAFFIC_DENSITY, v);
         });
-        addSlider("كثافة المواطنين والبوتات", 0, 56, curNpcs, " شخص", v -> {
+        addSlider("كثافة المواطنين البشريين الواقعيين", 0, 220, curNpcs, " مواطن", v -> {
             curNpcs = v;
             cb.onSettingChanged(NativeBridge.SET_NPC_DENSITY, v);
         });
+        addChoiceRow("مظهر البطل الواقعي (3D)",
+                new String[]{"عدّاء عصري 🐊", "شاب كاجوال", "رياضي", "جاكيت جلدي"},
+                curHeroStyle, idx -> {
+                    curHeroStyle = idx;
+                    cb.onSettingChanged(NativeBridge.SET_HERO_STYLE, idx);
+                    rebuildTabContent();
+                });
         addToggle("بحر متوسطي فائق الواقعية (Gerstner + Caustics)", curWaterUltra, on -> {
             curWaterUltra = on;
             cb.onSettingChanged(NativeBridge.SET_WATER_ULTRA, on ? 1f : 0f);
@@ -501,7 +521,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         reset.setOnClickListener(v -> {
             curQuality = 2; curDrawDist = 250; curShadow = 1536; curFov = 56;
             curExposure = 100; curVibrance = 100; curSens = 100;
-            curTraffic = 22; curNpcs = 40; curTime = 0; curWeather = 0;
+            curTraffic = 29; curNpcs = 220; curTime = 0; curWeather = 0; curQuality = 3; curDrawDist = 380; curShadow = 2048;
             curWaterUltra = true; curExtHumans = true; curAutoCam = true;
             cb.onQualityPresetChanged(2);
             cb.onSettingChanged(NativeBridge.SET_FOV_DEG, 56);
@@ -516,7 +536,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         contentCol.addView(row);
 
         TextView credits = new TextView(getContext());
-        credits.setText("\nALGER HOMTI · الجزائر حومتي 16 (v4.0.0 ULTRA)\nمحرك أصلي نقي C++20 NDK + OpenGL ES 3.0 · 72 مجسم CC0 واقعي · خرائط 2K PBR · مساجد مفتوحة من الداخل · أذان بشري حقيقي كامل بدون أي موسيقى.");
+        credits.setText("\nALGER HOMTI · الجزائر حومتي 16 (v5.0.0 ULTRA)\nمحرك أصلي نقي C++20 NDK + OpenGL ES 3.0 · 96 مجسم CC0 واقعي · 42 خريطة 2K PBR · خريطة كاملة للجزائر العاصمة (12 حيًا) · مساجد مفتوحة + قميص تلقائي + نظام صلاة فقهي دقيق (الصلوات الخمس) · مقهى شعبي كبير بلوحات فنية وغناء شعبي حقيقي (CC0/PD) · 220 مواطن بشري واقعي · أذان بشري كامل بصمت تلقائي.");
         credits.setTextColor(0xFFAECAE0);
         credits.setTextSize(11f);
         contentCol.addView(credits);

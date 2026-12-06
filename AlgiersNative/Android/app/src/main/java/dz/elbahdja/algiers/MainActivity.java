@@ -48,6 +48,7 @@ public final class MainActivity extends Activity {
 
     private AlgiersGLSurfaceView glView;
     private AlgiersHudOverlay hudView;
+    private AlgiersContextPanels contextPanels;
     private AlgiersAudioManager audio;
     private AlgiersSettingsOverlay settingsOverlay;
     private FrameLayout splashOverlay;
@@ -55,6 +56,8 @@ public final class MainActivity extends Activity {
     private MediaPlayer introMediaPlayer;
     private Surface introVideoSurface;
     private TextView splashLoadText;
+    private View splashProgressFill;
+    private int splashProgressMaxPx = 1;
     private View memeDrawer;
 
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
@@ -75,6 +78,9 @@ public final class MainActivity extends Activity {
                     String vehName = NativeBridge.nativeGetActiveVehicleNameAr();
                     boolean mutedNow = (audio != null && audio.isMuted());
                     hudView.updateTelemetry(hudTelemetry, plate, vehName, mutedNow);
+                    if (contextPanels != null) {
+                        contextPanels.updateState(hudTelemetry, audio);
+                    }
                     int nEv = NativeBridge.nativeDrainAudioEvents(audioEventBuf);
                     for (int i = 0; i < nEv; i++) {
                         if (audio != null) audio.handleEvent(audioEventBuf[i]);
@@ -84,18 +90,25 @@ public final class MainActivity extends Activity {
                         int vehIdx = Math.round(hudTelemetry[9]);
                         audio.updateEngineAudio(mode, vehIdx,
                                 hudTelemetry[4], hudTelemetry[5], hudTelemetry[25], hudTelemetry[31]);
+                        audio.updateCafeChaabiAudio(hudTelemetry[112]);
                     }
                     if (settingsOverlay != null && settingsOverlay.getVisibility() == View.VISIBLE) {
                         settingsOverlay.refreshDiagnostics();
                     }
                 } else if (splashLoadText != null) {
                     int loaded = glView.getLoadedGlbCount();
-                    int total = Math.max(glView.getTotalGlbCount(), 72);
+                    int total = Math.max(glView.getTotalGlbCount(), NativeBridge.EXT_GLB_COUNT);
+                    float pct = Math.max(0.08f, Math.min(1f, loaded / (float) Math.max(1, total)));
+                    if (splashProgressFill != null) {
+                        ViewGroup.LayoutParams lp = splashProgressFill.getLayoutParams();
+                        int wantW = Math.max(8, Math.round(splashProgressMaxPx * pct));
+                        if (lp.width != wantW) { lp.width = wantW; splashProgressFill.setLayoutParams(lp); }
+                    }
                     splashLoadText.setText(String.format(Locale.US,
                             loaded >= total && total > 0
-                                    ? "✅  تم تحميل جميع المجسمات الواقعية (%d / %d GLB) · جاهز للانطلاق!"
-                                    : "⚡  جارٍ تجهيز مدينة الجزائر الواقعية: %d / %d مجسم 3D (2K PBR)...",
-                            loaded, total));
+                                    ? "✅  مقام الشهيد · الجزائر العاصمة جاهزة (%d / %d GLB · 4K ULTRA)"
+                                    : "🏛️  جارٍ تحميل الجزائر العاصمة (مقام الشهيد): %d / %d مجسم (%d%%)...",
+                            loaded, total, Math.round(pct * 100f)));
                 }
             }
             uiHandler.postDelayed(this, started ? 25L : 180L);
@@ -189,10 +202,48 @@ public final class MainActivity extends Activity {
             @Override public boolean isMuted()         { return audio != null && audio.isMuted(); }
             @Override public boolean isAdhanPlaying()  { return audio != null && audio.isAdhanPlaying(); }
             @Override public int getLoadedGlbCount()   { return glView != null ? glView.getLoadedGlbCount() : 0; }
-            @Override public int getTotalGlbCount()    { return glView != null ? glView.getTotalGlbCount() : 72; }
+            @Override public int getTotalGlbCount()    { return glView != null ? glView.getTotalGlbCount() : NativeBridge.EXT_GLB_COUNT; }
             @Override public float getFps()            { return hudTelemetry[26]; }
         });
         settingsOverlay.setVisibility(View.GONE);
+
+        // 5b. Context-Aware Mosque Auto-Qamis + Ordered Salat Guidance + Grand Chaabi Cafe Panels (zero overlap!)
+        contextPanels = new AlgiersContextPanels(this, new AlgiersContextPanels.Callbacks() {
+            @Override public void onSelectPrayer(int prayerIdx) {
+                if (glView != null) glView.setSetting(NativeBridge.SET_SALAT_SELECT, prayerIdx);
+            }
+            @Override public void onStartPrayer() {
+                if (glView != null) glView.setSetting(NativeBridge.SET_SALAT_ACTION, 1f);
+            }
+            @Override public void onNextSalatRukn() {
+                if (glView != null) glView.setSetting(NativeBridge.SET_SALAT_ACTION, 2f);
+            }
+            @Override public void onCancelPrayer() {
+                if (glView != null) glView.setSetting(NativeBridge.SET_SALAT_ACTION, 3f);
+            }
+            @Override public void onToggleSalatAuto(boolean auto) {
+                if (glView != null) glView.setSetting(NativeBridge.SET_SALAT_AUTO, auto ? 1f : 0f);
+            }
+            @Override public void onCafePlayPause() {
+                if (audio != null) audio.toggleCafePlayPause();
+            }
+            @Override public void onCafePrev() {
+                if (audio != null) audio.prevCafeTrack();
+            }
+            @Override public void onCafeNext() {
+                if (audio != null) audio.nextCafeTrack();
+            }
+            @Override public void onCafeVolume(float vol01) {
+                if (audio != null) audio.setCafeVolume(vol01);
+            }
+            @Override public void onCafeToggleSit() {
+                if (glView != null) glView.setSetting(NativeBridge.SET_CAFE_SIT, -1f);
+            }
+        });
+        contextPanels.setVisibility(View.GONE);
+        root.addView(contextPanels, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
         root.addView(settingsOverlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -212,11 +263,17 @@ public final class MainActivity extends Activity {
         FrameLayout box = new FrameLayout(this);
         box.setBackgroundColor(0xFF04101C);
 
-        // Fallback high-res splash art underneath the MP4 TextureView
+        // Iconic Maqam Echahid (مقام الشهيد) golden-hour HD splash art underneath the MP4 TextureView
         ImageView fallbackImg = new ImageView(this);
         fallbackImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        Bitmap splashBmp = loadAssetBitmap("splash/ElBahdja_Splash.jpg");
-        if (splashBmp != null) fallbackImg.setImageBitmap(splashBmp);
+        Bitmap splashBmp = loadAssetBitmap("textures/T_Maqam_Splash_HD.jpg");
+        if (splashBmp == null) splashBmp = loadAssetBitmap("splash/ElBahdja_Splash.jpg");
+        if (splashBmp != null) {
+            fallbackImg.setImageBitmap(splashBmp);
+        } else {
+            int resId = getResources().getIdentifier("maqam_splash", "drawable", getPackageName());
+            if (resId != 0) fallbackImg.setImageResource(resId);
+        }
         box.addView(fallbackImg, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -255,9 +312,9 @@ public final class MainActivity extends Activity {
         skLp.setMargins(0, (int)(16 * dp), (int)(20 * dp), 0);
         box.addView(skipBtn, skLp);
 
-        // Top-left Version ULTRA pill
+        // Top-left Version ULTRA pill + Maqam Echahid identity
         TextView badge = new TextView(this);
-        badge.setText("🇩🇿  v4.0.0 ULTRA · WILAYA 16 · C++20 NATIVE 3D");
+        badge.setText("🏛️  مقام الشهيد · ALGER HOMTI v5.0.0 ULTRA · 4K NATIVE");
         badge.setTextColor(0xFF9DF8C8);
         badge.setTextSize(10.5f);
         badge.setTypeface(Typeface.DEFAULT_BOLD);
@@ -299,47 +356,80 @@ public final class MainActivity extends Activity {
         }
 
         TextView sub = new TextView(this);
-        sub.setText("الجزائر حومتي 16  ·  TMAX 560 2026  ·  22 سيارة واقعية  ·  مساجد مفتوحة  ·  أذان كامل بلا موسيقى");
+        sub.setText("الجزائر حومتي 16  ·  12 حيًا كاملاً  ·  34 مركبة  ·  مساجد (قميص وصلاة صحيحة)  ·  مقهى شعبي أصيل");
         sub.setTextColor(0xFFF3F9FD);
-        sub.setTextSize(12.2f);
+        sub.setTextSize(11.8f);
         sub.setTypeface(Typeface.DEFAULT_BOLD);
         sub.setShadowLayer(8f, 0f, 2f, 0xEE000000);
         sub.setGravity(Gravity.CENTER);
         col.addView(sub, wrapParams(0, 0, 0, (int)(6 * dp)));
 
-        // Live 72-GLB progressive streaming status bar
+        // Smooth Maqam Echahid Emerald-Gold Asset Loading Progress Bar (96 GLB + 42 PBR)
+        splashProgressMaxPx = (int)(320 * dp);
+        FrameLayout progTrack = new FrameLayout(this);
+        GradientDrawable ptBg = new GradientDrawable();
+        ptBg.setColor(0xAA04141F);
+        ptBg.setCornerRadius(8 * dp);
+        ptBg.setStroke((int)(1 * dp), 0xAAE8C24E);
+        progTrack.setBackground(ptBg);
+        splashProgressFill = new View(this);
+        GradientDrawable pfBg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xFF0E9F57, 0xFF3AE892, 0xFFFACA16});
+        pfBg.setCornerRadius(8 * dp);
+        splashProgressFill.setBackground(pfBg);
+        progTrack.addView(splashProgressFill, new FrameLayout.LayoutParams((int)(28 * dp), ViewGroup.LayoutParams.MATCH_PARENT));
+        col.addView(progTrack, new LinearLayout.LayoutParams(splashProgressMaxPx, (int)(7 * dp)));
+
+        // Live 96-GLB progressive streaming status text
         splashLoadText = new TextView(this);
-        splashLoadText.setText("⚡  جارٍ تجهيز مدينة الجزائر الواقعية (72 مجسم 3D · 2K PBR)...");
-        splashLoadText.setTextColor(0xFF8BF5BE);
-        splashLoadText.setTextSize(10.8f);
+        splashLoadText.setText("🏛️  جارٍ تحميل الجزائر العاصمة (مقام الشهيد): 96 مجسم 3D · 42 خريطة 2K PBR...");
+        splashLoadText.setTextColor(0xFF9DF8C8);
+        splashLoadText.setTextSize(10.5f);
         splashLoadText.setTypeface(Typeface.DEFAULT_BOLD);
         splashLoadText.setPadding((int)(14 * dp), (int)(4 * dp), (int)(14 * dp), (int)(4 * dp));
         GradientDrawable lbg = new GradientDrawable();
-        lbg.setColor(0x88051926);
+        lbg.setColor(0x99051926);
         lbg.setCornerRadius(14 * dp);
-        lbg.setStroke((int)(1 * dp), 0x7738E290);
+        lbg.setStroke((int)(1 * dp), 0x8838E290);
         splashLoadText.setBackground(lbg);
-        col.addView(splashLoadText, wrapParams(0, 0, 0, (int)(12 * dp)));
+        col.addView(splashLoadText, wrapParams(0, (int)(4 * dp), 0, (int)(10 * dp)));
 
-        // Glassmorphic action row: PLAY | GARAGE | SETTINGS
+        // Glassmorphic action row: PLAY | MOSQUE | CHAABI CAFE | GARAGE (34) | SETTINGS
         LinearLayout btnRow = new LinearLayout(this);
         btnRow.setOrientation(LinearLayout.HORIZONTAL);
         btnRow.setGravity(Gravity.CENTER);
 
-        Button playBtn = makeIntroBtn("▶   ابدأ اللعب الآن", 0xE6008E48, 0xFFFACA16, Color.WHITE, 16.5f, dp);
-        playBtn.setPadding((int)(34 * dp), (int)(10 * dp), (int)(34 * dp), (int)(10 * dp));
+        Button playBtn = makeIntroBtn("▶  ابدأ اللعب", 0xEE008E48, 0xFFFACA16, Color.WHITE, 14.5f, dp);
+        playBtn.setPadding((int)(22 * dp), (int)(9 * dp), (int)(22 * dp), (int)(9 * dp));
         playBtn.setOnClickListener(v -> enterGame(false, 0));
-        btnRow.addView(playBtn, wrapParams((int)(5 * dp), 0, (int)(5 * dp), 0));
+        btnRow.addView(playBtn, wrapParams((int)(4 * dp), 0, (int)(4 * dp), 0));
 
-        Button garageBtn = makeIntroBtn("🏎️  المرآب (26)", 0xBB0C3658, 0xFF66C8FF, Color.WHITE, 13.5f, dp);
-        garageBtn.setPadding((int)(20 * dp), (int)(10 * dp), (int)(20 * dp), (int)(10 * dp));
+        Button mosqueBtn = makeIntroBtn("🕌 المسجد", 0xCC065432, 0xFFE8C24E, 0xFFFDF7DC, 12.2f, dp);
+        mosqueBtn.setPadding((int)(14 * dp), (int)(9 * dp), (int)(14 * dp), (int)(9 * dp));
+        mosqueBtn.setOnClickListener(v -> {
+            enterGame(false, 0);
+            if (glView != null) glView.setSetting(NativeBridge.SET_TELEPORT_SPOT, 1f);
+        });
+        btnRow.addView(mosqueBtn, wrapParams((int)(3 * dp), 0, (int)(3 * dp), 0));
+
+        Button cafeBtn = makeIntroBtn("☕ مقهى الشعبي", 0xCC5E3712, 0xFFF2BE4B, 0xFFFFF2D4, 12.2f, dp);
+        cafeBtn.setPadding((int)(14 * dp), (int)(9 * dp), (int)(14 * dp), (int)(9 * dp));
+        cafeBtn.setOnClickListener(v -> {
+            enterGame(false, 0);
+            if (glView != null) glView.setSetting(NativeBridge.SET_TELEPORT_SPOT, 2f);
+        });
+        btnRow.addView(cafeBtn, wrapParams((int)(3 * dp), 0, (int)(3 * dp), 0));
+
+        Button garageBtn = makeIntroBtn("🏎️ المرآب (34)", 0xBB0C3658, 0xFF66C8FF, Color.WHITE, 12.2f, dp);
+        garageBtn.setPadding((int)(14 * dp), (int)(9 * dp), (int)(14 * dp), (int)(9 * dp));
         garageBtn.setOnClickListener(v -> enterGame(true, 4));
-        btnRow.addView(garageBtn, wrapParams((int)(5 * dp), 0, (int)(5 * dp), 0));
+        btnRow.addView(garageBtn, wrapParams((int)(3 * dp), 0, (int)(3 * dp), 0));
 
-        Button setBtn = makeIntroBtn("⚙️  الإعدادات", 0xBB10263A, 0xFFFACA16, 0xFFFDF4D2, 13.5f, dp);
-        setBtn.setPadding((int)(20 * dp), (int)(10 * dp), (int)(20 * dp), (int)(10 * dp));
+        Button setBtn = makeIntroBtn("⚙️ الإعدادات", 0xBB10263A, 0xFFFACA16, 0xFFFDF4D2, 12.2f, dp);
+        setBtn.setPadding((int)(14 * dp), (int)(9 * dp), (int)(14 * dp), (int)(9 * dp));
         setBtn.setOnClickListener(v -> enterGame(true, 0));
-        btnRow.addView(setBtn, wrapParams((int)(5 * dp), 0, (int)(5 * dp), 0));
+        btnRow.addView(setBtn, wrapParams((int)(3 * dp), 0, (int)(3 * dp), 0));
 
         col.addView(btnRow);
 
@@ -404,6 +494,7 @@ public final class MainActivity extends Activity {
         started = false;
         NativeBridge.nativeSetPaused(true);
         hudView.setVisibility(View.GONE);
+        if (contextPanels != null) contextPanels.setVisibility(View.GONE);
         if (memeDrawer != null) memeDrawer.setVisibility(View.GONE);
         splashOverlay.setVisibility(View.VISIBLE);
         if (introVideoView != null && introVideoView.isAvailable()) {
@@ -416,14 +507,15 @@ public final class MainActivity extends Activity {
         releaseIntroVideo();
         splashOverlay.setVisibility(View.GONE);
         hudView.setVisibility(View.VISIBLE);
+        if (contextPanels != null) contextPanels.setVisibility(View.VISIBLE);
         NativeBridge.nativeSetPaused(false);
         if (openSettings) {
             openSettingsPanel(initialTab);
         } else {
             hudView.showSubtitle(
-                    "🇩🇿 مرحباً بك في ALGER HOMTI · الجزائر حومتي 16 — جرب دخول المسجد والمرآب (26 مركبة)!",
-                    "Welcome to ALGER HOMTI v4.0.0 ULTRA · Walkable mosques & 72 HD models",
-                    false, 4600L);
+                    "🇩🇿 مرحباً بك في ALGER HOMTI v5.0.0 ULTRA — المساجد بالقميص والصلاة الصحيحة + مقهى الشعبي الكبير + 34 مركبة!",
+                    "Welcome to ALGER HOMTI v5.0.0 ULTRA · 12 Algiers districts, auto-Qamis Salat & Chaabi Cafe",
+                    false, 4800L);
         }
     }
 

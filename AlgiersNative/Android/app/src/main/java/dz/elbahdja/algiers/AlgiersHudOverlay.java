@@ -36,12 +36,18 @@ public final class AlgiersHudOverlay extends View {
         "غابة الأقواس",
         "بلوزداد · بلكور",
         "حديقة التجارب · الحامة",
-        "دروج القصبة · كتشاوة",
-        "خليج الجزائر"
+        "القصبة · جامع كتشاوة",
+        "ميناء وخليج الجزائر",
+        "باب الوادي · ساحة الكتاني",
+        "ديدوش مراد · البريد المركزي",
+        "حيدرة · الأبيار",
+        "بن عكنون · الطريق السريع",
+        "الصابلات · كورنيش العاصمة"
     };
 
     private static final String[] TIME_LABELS = {"☀️ ظهر", "🌅 غروب", "🌙 ليل", "🌄 فجر"};
-    private static final String[] QUAL_LABELS = {"منخفض", "متوسط", "عالي", "4K"};
+    private static final String[] QUAL_LABELS = {"منخفض", "متوسط", "عالي", "4K فائق"};
+    private static final String[] CAM_LABELS  = {"📷 متابعة", "📷 قريبة", "📷 مقصورة", "📷 سينما"};
 
     private static final class TouchBtn {
         final String id;
@@ -136,30 +142,63 @@ public final class AlgiersHudOverlay extends View {
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
-        rebuildButtons(w, h, Math.round(tel[8]));
+        rebuildButtons(w, h, computeHudContextKey());
     }
 
-    private void rebuildButtons(int w, int h, int mode) {
-        lastLayoutMode = mode;
+    /** Strict 6-mode context-aware HUD key (prevents lingering or overlapping buttons across transitions). */
+    private int computeHudContextKey() {
+        int m = Math.round(tel[8]);
+        if (m == 1) return 10; // TMAX 560 driving
+        if (m == 2) return 20; // Car driving
+        boolean inMosque = (tel.length > 96 && tel[96] > 0.5f);
+        boolean praying  = (inMosque && tel.length > 116 && Math.round(tel[116]) >= 1);
+        if (praying) return 4; // Active step-by-step Salat (clean serene view!)
+        if (inMosque) return 3; // Inside mosque w/ auto-Qamis (zero weapons/combat/smoke!)
+        boolean inCafe   = (tel.length > 110 && tel[110] > 0.5f);
+        boolean sitting  = (tel.length > 111 && tel[111] > 0.5f);
+        if (inCafe && sitting) return 6; // Seated inside Grand Chaabi Cafe
+        if (inCafe) return 5;            // Walking inside Grand Chaabi Cafe
+        return 0;                        // Outdoors on foot
+    }
+
+    private void rebuildButtons(int w, int h, int ctxKey) {
+        lastLayoutMode = ctxKey;
         buttons.clear();
         activeBtnPointers.clear();
+
+        // Active Prayer Mode (ctxKey == 4): HIDE ALL gameplay HUD controls so Salat guidance panel has zero clutter!
+        if (ctxKey == 4) {
+            NativeBridge.nativeSetMoveStick(0f, 0f);
+            NativeBridge.nativeSetHoldFlags(false, false, false, false);
+            return;
+        }
 
         float pad = 12f * dp;
         float topY = 12f * dp;
         float pillH = 34f * dp;
-        float pillW = 68f * dp;
-        float gap = 6f * dp;
+        float gap = 5.5f * dp;
+        int curQ = Math.max(0, Math.min(3, Math.round(tel.length > 125 ? tel[125] : tel[22])));
 
-        // Top-right quick utility glass bar (right to left) — includes huge transparent Settings ⚙️!
+        // Top-right quick utility glass bar (strictly adapted to current context!)
         float rx = w - pad;
-        addPill("settings", "⚙️",     "", rx - 40f * dp, topY, 40f * dp, pillH, 0xCC006B38, 0xFFFACA16, false); rx -= 40f * dp + gap;
-        addPill("mute",   audioMuted ? "🔇" : "🔊", "", rx - 38f * dp, topY, 38f * dp, pillH, 0x990A1622, 0xCC7FB8DA, false); rx -= 38f * dp + gap;
-        addPill("meme",   "😂 ميم",  "", rx - 60f * dp, topY, 60f * dp, pillH, 0xBB8A4F00, 0xFFF5BE16, false); rx -= 60f * dp + gap;
-        addPill("time",   TIME_LABELS[Math.max(0, Math.round(tel[21])) % 4], "", rx - 62f * dp, topY, 62f * dp, pillH, 0x990A1D33, 0xCC58B8FF, false); rx -= 62f * dp + gap;
-        addPill("qual",   "HD/4K",   "", rx - 54f * dp, topY, 54f * dp, pillH, 0x990A1D33, 0xCC58E89A, false); rx -= 54f * dp + gap;
-        addPill("dist",   "📍 حي",   "", rx - 54f * dp, topY, 54f * dp, pillH, 0x990A2E24, 0xCC3AE892, false); rx -= 54f * dp + gap;
-        addPill("swapv",  "🚗 مركبة","", rx - 64f * dp, topY, 64f * dp, pillH, 0x9911243E, 0xCCF5BE16, false); rx -= 64f * dp + gap;
-        addPill("lacoste","🐊 بدلة", "", rx - 60f * dp, topY, 60f * dp, pillH, 0x99004A28, 0xCC18DC72, false);
+        addPill("settings", "⚙️", "", rx - 38f * dp, topY, 38f * dp, pillH, 0xCC006B38, 0xFFFACA16, false); rx -= 38f * dp + gap;
+        addPill("mute",   audioMuted ? "🔇" : "🔊", "", rx - 36f * dp, topY, 36f * dp, pillH, 0x990A1622, 0xCC7FB8DA, false); rx -= 36f * dp + gap;
+        if (ctxKey != 3) {
+            // Respectful sanctuary: hide meme pill inside mosques
+            addPill("meme", "😂 ميم", "", rx - 56f * dp, topY, 56f * dp, pillH, 0xBB8A4F00, 0xFFF5BE16, false); rx -= 56f * dp + gap;
+        }
+        addPill("time",   TIME_LABELS[Math.max(0, Math.round(tel[21])) % 4], "", rx - 58f * dp, topY, 58f * dp, pillH, 0x990A1D33, 0xCC58B8FF, false); rx -= 58f * dp + gap;
+        addPill("qual",   QUAL_LABELS[curQ], "", rx - 58f * dp, topY, 58f * dp, pillH, 0x990A1D33, 0xCC58E89A, false); rx -= 58f * dp + gap;
+        addPill("dist",   "📍 حي", "", rx - 50f * dp, topY, 50f * dp, pillH, 0x990A2E24, 0xCC3AE892, false); rx -= 50f * dp + gap;
+        if (ctxKey == 0 || ctxKey == 10 || ctxKey == 20) {
+            addPill("swapv", "🚗 مركبة", "", rx - 60f * dp, topY, 60f * dp, pillH, 0x9911243E, 0xCCF5BE16, false); rx -= 60f * dp + gap;
+        }
+        if (ctxKey == 0 || ctxKey == 5) {
+            addPill("lacoste", "🐊 بدلة", "", rx - 56f * dp, topY, 56f * dp, pillH, 0x99004A28, 0xCC18DC72, false);
+        } else if (ctxKey == 10 || ctxKey == 20) {
+            int camM = Math.max(0, Math.min(3, Math.round(tel.length > 109 ? tel[109] : 0)));
+            addPill("cam", CAM_LABELS[camM], "", rx - 62f * dp, topY, 62f * dp, pillH, 0x99102A42, 0xCC74D4FF, false);
+        }
 
         joyRadius = 56f * dp;
         joyBaseX = pad + 78f * dp;
@@ -167,49 +206,61 @@ public final class AlgiersHudOverlay extends View {
         joyCurX = joyBaseX;
         joyCurY = joyBaseY;
 
-        if (mode == 0) {
-            // === ON-FOOT ERGONOMIC ACTION CLUSTER ===
-            float bigR = 35f * dp;
-            float medR = 26f * dp;
+        if (ctxKey == 0) {
+            // === OUTDOORS ON-FOOT ACTION CLUSTER ===
+            float bigR = 34f * dp;
+            float medR = 25f * dp;
             float bx = w - pad - bigR - 10f * dp;
             float by = h - pad - bigR - 12f * dp;
 
             addCircle("attack", "⚔️", "هجوم",  bx, by, bigR, 0xBBD11E28, 0xFFFF888E, true);
-            addCircle("smoke",  "🚬", "دخان",  bx - 82f * dp, by + 6f * dp, medR, 0xAA243242, 0xFFFFAE42, false);
-            addCircle("sprint", "⚡", "جري",   bx - 66f * dp, by - 58f * dp, medR, 0xAA0C3A52, 0xFF56D2FF, true);
-            addCircle("jump",   "⬆", "قفز",   bx + 2f * dp,  by - 78f * dp, medR, 0xAA0E4A36, 0xFF42F09B, true);
-            addCircle("reload", "↻", "تعبئة", bx - 134f * dp, by - 26f * dp, 23f * dp, 0xAA1E2B3A, 0xFFF5BE16, false);
-            addCircle("aim",    "🎯", "تصويب", bx - 124f * dp, by - 82f * dp, 23f * dp, 0xAA1E2B3A, 0xFFFF6666, true);
+            addCircle("smoke",  "🚬", "دخان",  bx - 80f * dp, by + 6f * dp, medR, 0xAA243242, 0xFFFFAE42, false);
+            addCircle("sprint", "⚡", "جري",   bx - 64f * dp, by - 56f * dp, medR, 0xAA0C3A52, 0xFF56D2FF, true);
+            addCircle("jump",   "⬆", "قفز",   bx + 2f * dp,  by - 76f * dp, medR, 0xAA0E4A36, 0xFF42F09B, true);
+            addCircle("reload", "↻", "تعبئة", bx - 130f * dp, by - 24f * dp, 22f * dp, 0xAA1E2B3A, 0xFFF5BE16, false);
+            addCircle("aim",    "🎯", "تصويب", bx - 120f * dp, by - 78f * dp, 22f * dp, 0xAA1E2B3A, 0xFFFF6666, true);
             addCircle("greet",  "👋", "سلام",  w - pad - 24f * dp, topY + pillH + 34f * dp, 22f * dp, 0x99005832, 0xFF4CF09C, false);
-            addCircle("mount",  "🏍️", "ركوب",  bx - 66f * dp, by - 126f * dp, 27f * dp, 0xCC007E42, 0xFF72FFB2, false);
+            addCircle("mount",  "🏍️", "ركوب",  bx - 64f * dp, by - 122f * dp, 26f * dp, 0xCC007E42, 0xFF72FFB2, false);
 
-            // Weapon bar (bottom-center-right): 1 Unarmed / 2 Krondari / 3 Pistol 9mm
-            float ww = 66f * dp, wh = 34f * dp;
+            // Weapon bar (bottom-center): 1 Unarmed / 2 Krondari / 3 Pistol 9mm
+            float ww = 64f * dp, wh = 33f * dp;
             float wy = h - pad - wh;
-            float wx = w * 0.5f - (ww * 1.5f + gap);
+            float wx = w * 0.5f - (ww * 1.5f + gap + 6f * dp);
             addPill("w0", "✊ يد",       "", wx, wy, ww, wh, 0x990C1926, 0xAA88B0C8, false);
             addPill("w1", "🔪 كرونداري", "", wx + ww + gap, wy, ww + 12f * dp, wh, 0x992C1612, 0xCCF5BE16, false);
             addPill("w2", "🔫 9mm",      "", wx + (ww + gap) * 2 + 12f * dp, wy, ww, wh, 0x991A222E, 0xCCFF6B6B, false);
+        } else if (ctxKey == 3) {
+            // === INSIDE MOSQUE (Auto-Qamis!) — Respectful minimal UI, ZERO weapon/combat/smoke/driving! ===
+            addCircle("greet", "🕌", "سلام", w - pad - 24f * dp, topY + pillH + 34f * dp, 22f * dp, 0xCC005832, 0xFFFACA16, false);
+        } else if (ctxKey == 5) {
+            // === WALKING INSIDE GRAND CHAABI CAFE — Peaceful lounge UI (ZERO weapons/combat, mini-player has center-bottom) ===
+            addCircle("greet", "👋", "سلام", w - pad - 24f * dp, topY + pillH + 34f * dp, 22f * dp, 0xCC6B4214, 0xFFFACA16, false);
+        } else if (ctxKey == 6) {
+            // === SEATED INSIDE GRAND CHAABI CAFE — Relaxed camera orbit + Chaabi mini-player only! ===
+            NativeBridge.nativeSetMoveStick(0f, 0f);
+            NativeBridge.nativeSetHoldFlags(false, false, false, false);
         } else {
-            // === DRIVING (TMAX 560 & 7 ALGERIAN CARS) ===
-            float stW = 68f * dp, stH = 62f * dp;
+            // === DRIVING (ctxKey 10 = TMAX 560, ctxKey 20 = 30 CC0 Algerian Cars) ===
+            float stW = 66f * dp, stH = 60f * dp;
             float sy = h - pad - stH - 12f * dp;
             addPill("left",  "◀", "يسار", pad + 10f * dp, sy, stW, stH, 0xAA0C1D2E, 0xCC6AC6FF, true);
             addPill("right", "▶", "يمين", pad + 10f * dp + stW + 12f * dp, sy, stW, stH, 0xAA0C1D2E, 0xCC6AC6FF, true);
 
-            float pedW = 64f * dp, pedH = 82f * dp;
+            float pedW = 62f * dp, pedH = 80f * dp;
             float py = h - pad - pedH - 10f * dp;
             addPill("gas",   "▲", "بنزين", w - pad - pedW - 6f * dp, py, pedW, pedH, 0xCC007A3D, 0xFF66FFB2, true);
-            addPill("brake", "▼", "فرامل", w - pad - pedW * 2 - 18f * dp, py + 16f * dp, pedW, pedH - 16f * dp, 0xCCB81D24, 0xFFFF888E, true);
+            addPill("brake", "▼", "فرامل", w - pad - pedW * 2 - 16f * dp, py + 16f * dp, pedW, pedH - 16f * dp, 0xCCB81D24, 0xFFFF888E, true);
 
-            if (mode == 1) {
-                addCircle("wheelie", "🏍️", "ويلي", w - pad - pedW * 2 - 58f * dp, h - pad - 44f * dp, 28f * dp, 0xCC8A4F00, 0xFFFFD046, true);
+            if (ctxKey == 10) {
+                addCircle("wheelie", "🏍️", "ويلي", w - pad - pedW * 2 - 54f * dp, h - pad - 42f * dp, 26f * dp, 0xCC8A4F00, 0xFFFFD046, true);
             } else {
-                addCircle("drift",   "💨", "دريفت", w - pad - pedW * 2 - 58f * dp, h - pad - 44f * dp, 28f * dp, 0xCC663200, 0xFFFFB246, true);
+                addCircle("drift",   "💨", "دريفت", w - pad - pedW * 2 - 54f * dp, h - pad - 42f * dp, 26f * dp, 0xCC663200, 0xFFFFB246, true);
             }
-            addCircle("horn",  "📯", "كلاكسون", w - pad - 34f * dp, py - 38f * dp, 24f * dp, 0xAA16324A, 0xFFF5BE16, false);
-            addCircle("smoke", "🚬", "دخان",    w - pad - 92f * dp, py - 38f * dp, 24f * dp, 0xAA243242, 0xFFFFAE42, false);
-            addCircle("mount", "🚪", "نزول",    pad + 38f * dp, sy - 42f * dp, 26f * dp, 0xCC8A1C24, 0xFFFF9A9E, false);
+            addCircle("nitro",  "🔥", "نيترو",  w - pad - pedW * 2 - 54f * dp, h - pad - 102f * dp, 24f * dp, 0xCC0B4A9E, 0xFF42D8FF, true);
+            addCircle("horn",   "📯", "كلاكس",  w - pad - 32f * dp, py - 34f * dp, 22f * dp, 0xAA16324A, 0xFFF5BE16, false);
+            addCircle("lights", "💡", "أضواء",  w - pad - 84f * dp, py - 34f * dp, 22f * dp, 0xAA26384A, 0xFFFFEA70, false);
+            addCircle("siren",  "🚨", "سيران",  pad + 96f * dp, sy - 38f * dp, 22f * dp, 0xAA1B2A52, 0xFF66B2FF, false);
+            addCircle("mount",  "🚪", "نزول",   pad + 36f * dp, sy - 38f * dp, 25f * dp, 0xCC8A1C24, 0xFFFF9A9E, false);
         }
     }
 
@@ -247,13 +298,15 @@ public final class AlgiersHudOverlay extends View {
         int idx = ev.getActionIndex();
         int pid = ev.getPointerId(idx);
         int mode = Math.round(tel[8]);
+        int ctxKey = computeHudContextKey();
+        boolean allowStick = (ctxKey == 0 || ctxKey == 3 || ctxKey == 5);
 
         switch (action) {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN: {
                 float x = ev.getX(idx);
                 float y = ev.getY(idx);
-                TouchBtn hit = hitTestButton(x, y);
+                TouchBtn hit = (ctxKey == 4) ? null : hitTestButton(x, y);
                 if (hit != null) {
                     hit.pressed = true;
                     activeBtnPointers.put(pid, hit);
@@ -262,8 +315,8 @@ public final class AlgiersHudOverlay extends View {
                     invalidate();
                     return true;
                 }
-                // On-foot left bottom area activates floating analog thumbstick
-                if (mode == 0 && joyPointerId == -1 && x < getWidth() * 0.40f && y > getHeight() * 0.42f) {
+                // On-foot left bottom area activates floating analog thumbstick (disabled while praying/sitting!)
+                if (allowStick && mode == 0 && joyPointerId == -1 && x < getWidth() * 0.40f && y > getHeight() * 0.42f) {
                     joyPointerId = pid;
                     joyBaseX = x;
                     joyBaseY = y;
@@ -365,8 +418,12 @@ public final class AlgiersHudOverlay extends View {
             case "lacoste": NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_LACOSTE, 0); break;
             case "time":    NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_TIME, 0); break;
             case "dist":    NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_DISTRICT, 0); break;
+            case "lights":  NativeBridge.nativeSetSetting(NativeBridge.SET_HEADLIGHTS, -1f); break;
+            case "siren":   NativeBridge.nativeSetSetting(NativeBridge.SET_POLICE_SIREN, -1f); break;
+            case "cam":     NativeBridge.nativeSetSetting(NativeBridge.SET_CAM_VIEW_MODE, -1f); break;
             case "qual": {
-                int nextQ = (Math.max(0, Math.round(tel[22])) + 1) % 4;
+                int curQ = Math.max(0, Math.min(3, Math.round(tel.length > 125 ? tel[125] : tel[22])));
+                int nextQ = (curQ + 1) % 4;
                 if (hudListener != null) hudListener.onCycleQuality(nextQ);
                 break;
             }
@@ -402,6 +459,7 @@ public final class AlgiersHudOverlay extends View {
         float brake = isPressed("brake") ? 1f : 0f;
         float steer = (isPressed("right") ? 1f : 0f) - (isPressed("left") ? 1f : 0f);
         NativeBridge.nativeSetDrivingControls(throttle, brake, steer, isPressed("drift"), isPressed("wheelie"));
+        NativeBridge.nativeSetSetting(NativeBridge.SET_NITRO_TRIGGER, isPressed("nitro") ? 1f : 0f);
     }
 
     @Override
@@ -419,24 +477,30 @@ public final class AlgiersHudOverlay extends View {
         }
 
         int mode = Math.round(tel[8]);
-        if (mode != lastLayoutMode) {
-            rebuildButtons(w, h, mode);
+        int ctxKey = computeHudContextKey();
+        if (ctxKey != lastLayoutMode) {
+            rebuildButtons(w, h, ctxKey);
         }
         int weapon = Math.round(tel[12]);
+
+        // Active Salat Prayer mode: draw ONLY subtle ambient serene view (AlgiersContextPanels handles clean guidance UI!)
+        if (ctxKey == 4) {
+            return;
+        }
 
         // 1. Live Algiers Minimap Radar (Top-Left)
         drawMinimap(c);
 
-        // 2. Crisp Status Bars & FPS Badge beside Minimap
+        // 2. Crisp Status Bars, Dinar Balance, Wanted Stars & Synced Quality Badge beside Minimap
         drawStatusCluster(c, mode, weapon);
 
-        // 3. Wilaya 16 Plate & Digital Speedometer / Lean Gauge when driving
+        // 3. Wilaya 16 Plate, Digital Speedometer, Gear & Nitro Bar when driving
         if (mode == 1 || mode == 2) {
             drawVehicleTelemetry(c, w, h, mode);
         }
 
-        // 4. Center Crosshair when carrying 9mm pistol
-        if (mode == 0 && weapon == 2) {
+        // 4. Center Crosshair ONLY when outdoors on foot carrying 9mm pistol!
+        if (ctxKey == 0 && weapon == 2) {
             float cx = w * 0.5f, cy = h * 0.5f;
             float r = isPressed("aim") ? 6f * dp : 11f * dp;
             pStroke.setColor(0xEEFFFFFF);
@@ -449,8 +513,8 @@ public final class AlgiersHudOverlay extends View {
             c.drawCircle(cx, cy, 2.2f * dp, pFill);
         }
 
-        // 5. Virtual Analog Thumbstick (On Foot)
-        if (mode == 0) {
+        // 5. Virtual Analog Thumbstick (On Foot when walking — hidden while sitting or praying!)
+        if (ctxKey == 0 || ctxKey == 3 || ctxKey == 5) {
             pFill.setColor(0x44081A28);
             c.drawCircle(joyBaseX, joyBaseY, joyRadius, pFill);
             pStroke.setColor(joyPointerId != -1 ? 0xEE3AE892 : 0x8899C4DA);
@@ -460,22 +524,25 @@ public final class AlgiersHudOverlay extends View {
             c.drawCircle(joyCurX, joyCurY, 21f * dp, pFill);
         }
 
-        // 6. All Interactive Glassmorphic Touch Buttons
+        // 6. All Context-Filtered Glassmorphic Touch Buttons
         drawButtons(c, mode, weapon);
 
-        // 6b. Respectful Mosque Interior Banner when player walks inside the prayer hall!
-        if (tel.length > 96 && tel[96] > 0.5f) {
-            float bw = Math.min(w * 0.58f, 340f * dp), bh = 30f * dp;
-            float bx = (w - bw) * 0.5f, by = 52f * dp;
+        // 6b. Speed-trap radar flash banner when blasting past an Algiers speed camera!
+        if (tel.length > 127 && tel[127] > 0.05f) {
+            float alpha = Math.min(1f, tel[127] * 0.5f);
+            pFill.setColor(((int)(alpha * 110) << 24) | 0x00FFFFFF);
+            c.drawRect(0, 0, w, h, pFill);
+            float bw = Math.min(w * 0.54f, 300f * dp), bh = 32f * dp;
+            float bx = (w - bw) * 0.5f, by = 54f * dp;
             tmpRect.set(bx, by, bx + bw, by + bh);
-            pFill.setColor(0xCC004D29);
+            pFill.setColor(0xDD9E1C1C);
             c.drawRoundRect(tmpRect, 14f * dp, 14f * dp, pFill);
             pStroke.setColor(0xFFFACA16);
-            pStroke.setStrokeWidth(1.5f * dp);
+            pStroke.setStrokeWidth(1.6f * dp);
             c.drawRoundRect(tmpRect, 14f * dp, 14f * dp, pStroke);
-            pText.setColor(0xFFFDF8E0);
-            pText.setTextSize(11.5f * dp);
-            c.drawText("🕌 داخل المسجد — تم إخفاء السلاح احتراماً لبيت الله", w * 0.5f, by + 19.5f * dp, pText);
+            pText.setColor(Color.WHITE);
+            pText.setTextSize(11.6f * dp);
+            c.drawText("📸 رادار سرعة!  +2,500 دج مكافأة سرعة", w * 0.5f, by + 20.5f * dp, pText);
         }
 
         // 7. Animated RTL Arabic + Latin Clear Speech / Meme Subtitle Banner
@@ -596,10 +663,26 @@ public final class AlgiersHudOverlay extends View {
             c.drawText(vehNameAr, x, y + 33f * dp, pSub);
         }
 
-        // Compact FPS pill
-        pSub.setColor(0xBB8BEFB8);
-        pSub.setTextSize(8.5f * dp);
-        c.drawText(Math.round(tel[26]) + " FPS · " + QUAL_LABELS[Math.round(tel[22]) % 3], x, y + 51f * dp, pSub);
+        // Compact FPS & synced Quality pill (FIX: never % 3, reads exact 0..3 Ultra4K state!)
+        int qIdx = Math.max(0, Math.min(3, Math.round(tel.length > 125 ? tel[125] : tel[22])));
+        pSub.setColor(0xEE8BEFB8);
+        pSub.setTextSize(8.8f * dp);
+        c.drawText(Math.round(tel[26]) + " FPS · " + QUAL_LABELS[qIdx], x, y + 50f * dp, pSub);
+
+        // Dinar balance + Wanted stars
+        if (tel.length > 105) {
+            long dzd = Math.round(tel[105]);
+            int stars = Math.max(0, Math.min(5, Math.round(tel[104])));
+            pSub.setColor(0xFFF6D96B);
+            pSub.setTextSize(9.2f * dp);
+            StringBuilder sb = new StringBuilder();
+            sb.append(String.format(Locale.US, "%,d DA", dzd));
+            if (stars > 0) {
+                sb.append("  ");
+                for (int s = 0; s < stars; s++) sb.append("★");
+            }
+            c.drawText(sb.toString(), x, y + 64f * dp, pSub);
+        }
         pSub.setTextAlign(Paint.Align.CENTER);
     }
 
@@ -647,7 +730,7 @@ public final class AlgiersHudOverlay extends View {
             pSub.setTextSize(8.5f * dp);
             c.drawText(tel[24] > 6f ? "WHEELIE!" : "ميلان TMAX", cx + 38f * dp, top + 39f * dp, pSub);
         } else {
-            int g = Math.round(tel[7]);
+            int g = Math.round(tel.length > 126 && tel[126] != 0f ? tel[126] : tel[7]);
             String gs = (g < 0) ? "R" : (g == 0 ? "N" : ("G" + g));
             pText.setColor(0xFFF5BE16);
             pText.setTextSize(17f * dp);
@@ -655,6 +738,11 @@ public final class AlgiersHudOverlay extends View {
             pSub.setColor(0xFFB4D4E6);
             pSub.setTextSize(8.5f * dp);
             c.drawText(Math.round(tel[5]) + " RPM", cx + 38f * dp, top + 40f * dp, pSub);
+        }
+
+        // Sleek cyan-blue Nitro boost gauge right above the Wilaya 16 plate!
+        if (tel.length > 106) {
+            drawBar(c, cx - cardW * 0.42f, top + cardH - 29f * dp, cardW * 0.84f, 4.5f * dp, tel[106], 0xFF2ED8FF);
         }
 
         // Authentic Official Algerian Yellow Rear Wilaya 16 Plate Badge at card bottom!
@@ -676,7 +764,10 @@ public final class AlgiersHudOverlay extends View {
 
     private void drawButtons(Canvas c, int mode, int weapon) {
         int timeIdx = Math.max(0, Math.round(tel[21])) % 4;
-        int qualIdx = Math.max(0, Math.round(tel[22])) % 4;
+        int qualIdx = Math.max(0, Math.min(3, Math.round(tel.length > 125 ? tel[125] : tel[22])));
+        int camIdx  = Math.max(0, Math.min(3, Math.round(tel.length > 109 ? tel[109] : 0)));
+        boolean hlOn = (tel.length > 107 && tel[107] > 0.5f);
+        boolean srOn = (tel.length > 108 && tel[108] > 0.5f);
 
         for (TouchBtn b : buttons) {
             if (b.id.equals("mount") && mode == 0 && tel[11] > 6.6f) continue;
@@ -685,7 +776,9 @@ public final class AlgiersHudOverlay extends View {
             boolean selected = (b.id.equals("w0") && weapon == 0) ||
                                (b.id.equals("w1") && weapon == 1) ||
                                (b.id.equals("w2") && weapon == 2) ||
-                               (b.id.equals("smoke") && Math.round(tel[15]) != 0);
+                               (b.id.equals("smoke") && Math.round(tel[15]) != 0) ||
+                               (b.id.equals("lights") && hlOn) ||
+                               (b.id.equals("siren") && srOn);
 
             int fill = b.pressed ? lighten(b.fillColor) : (selected ? 0xDD008848 : b.fillColor);
             pFill.setColor(fill);
@@ -704,6 +797,7 @@ public final class AlgiersHudOverlay extends View {
             String lbl = b.label;
             if (b.id.equals("time")) lbl = TIME_LABELS[timeIdx];
             else if (b.id.equals("qual")) lbl = QUAL_LABELS[qualIdx];
+            else if (b.id.equals("cam")) lbl = CAM_LABELS[camIdx];
             else if (b.id.equals("mute")) lbl = audioMuted ? "🔇" : "🔊";
 
             pText.setColor(0xFFFFFFFF);

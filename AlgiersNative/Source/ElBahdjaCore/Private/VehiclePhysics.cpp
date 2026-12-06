@@ -409,9 +409,11 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
     float vLat = state_.velocity.Dot(right);
     const float speedAbs = std::hypot(vFwd, vLat);
 
-    // Speed-sensitive steering smoothing (natural gamepad/keyboard feel)
-    const float speedSteerScale = Lerp(1.0f, 0.36f, Smoothstep(10.0f, 48.0f, speedAbs));
-    state_.steerInputSmoothed = ExpDecay(state_.steerInputSmoothed, rawSteer * speedSteerScale, 10.5f, h);
+    // Crisp speed-sensitive steering smoothing: snappy low-speed city turns, rock-steady high-speed highway stability!
+    const float speedSteerScale = Lerp(1.08f, 0.34f, Smoothstep(9.0f, 46.0f, speedAbs));
+    const float returnRate = (std::abs(rawSteer) < 0.04f) ? 14.5f : 11.8f;
+    state_.steerInputSmoothed = Clamp(
+        ExpDecay(state_.steerInputSmoothed, rawSteer * speedSteerScale, returnRate, h), -1.0f, 1.0f);
 
     // Ackermann inner/outer front wheel steering angles
     const float centerSteer = state_.steerInputSmoothed * DegToRad(spec_.maxSteerDeg);
@@ -430,17 +432,17 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
         state_.wheels[1].steerRad = 0.0f;
     }
 
-    // Automatic transmission shifting & reverse logic
+    // Automatic transmission shifting & crisp responsive reverse gear transition
     state_.shiftCooldownS = std::max(0.0f, state_.shiftCooldownS - h);
-    if (state_.gear >= 1 && vFwd < 0.35f && brake > 0.45f && throttle < 0.05f)
+    if (state_.gear >= 1 && vFwd < 0.65f && brake > 0.32f && throttle < 0.05f)
     {
         state_.gear = -1;
-        state_.shiftCooldownS = 0.25f;
+        state_.shiftCooldownS = 0.20f;
     }
-    else if (state_.gear == -1 && throttle > 0.1f && vFwd > -0.5f)
+    else if (state_.gear == -1 && throttle > 0.08f && vFwd > -0.95f)
     {
         state_.gear = 1;
-        state_.shiftCooldownS = 0.25f;
+        state_.shiftCooldownS = 0.20f;
     }
 
     const float activeRatio = (state_.gear == -1)

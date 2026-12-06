@@ -23,10 +23,14 @@ precision highp float;
 in float vDepth;
 out vec4 fragColor;
 void main() {
-    float d = clamp(vDepth, 0.0, 1.0);
-    float hi = floor(d * 255.0) / 255.0;
-    float lo = fract(d * 255.0);
-    fragColor = vec4(hi, lo, 0.0, 1.0);
+    // True 24-bit RGB depth packing (16,777,216 discrete levels -> ZERO shadow zebra/black banding!)
+    float d = clamp(vDepth, 0.0, 0.999999);
+    float s = d * 255.0;
+    float r = floor(s);
+    float s2 = (s - r) * 255.0;
+    float g = floor(s2);
+    float b = floor((s2 - g) * 255.0);
+    fragColor = vec4(r, g, b, 255.0) / 255.0;
 }
 )";
 
@@ -62,7 +66,7 @@ void main() {
     vWorldNormal = normalize(nmat * aNormal);
     vUV = aUV * uUVScale;
     vColor = aColor;
-    vLightSpace = uLightVP * wp;
+    vLightSpace = uLightVP * vec4(wp.xyz + vWorldNormal * 0.14, 1.0);
     gl_Position = uViewProj * wp;
 }
 )";
@@ -121,33 +125,33 @@ float hash12(vec2 p) {
     return fract((p3.x + p3.y) * p3.z);
 }
 
-float unpackDepth(vec2 rg) {
-    return rg.x + rg.y / 255.0;
+float unpackDepth(vec3 rgb) {
+    return rgb.r + rgb.g * (1.0 / 255.0) + rgb.b * (1.0 / 65025.0);
 }
 
-// Deterministic 9-tap Gaussian-weighted bilinear PCF shadow filter (ZERO shimmering grain noise!)
+// Deterministic 9-tap Gaussian PCF with 24-bit depth + receiver normal-offset bias (ZERO black ground streaks!)
 float calcShadow(vec4 ls, float ndl) {
     if (uUseShadow < 0.5) return 1.0;
     vec3 proj = ls.xyz / ls.w;
     proj = proj * 0.5 + 0.5;
-    if (proj.x <= 0.01 || proj.x >= 0.99 || proj.y <= 0.01 || proj.y >= 0.99 || proj.z >= 0.995) {
+    if (proj.x <= 0.015 || proj.x >= 0.985 || proj.y <= 0.015 || proj.y >= 0.985 || proj.z <= 0.0 || proj.z >= 0.992) {
         return 1.0;
     }
     float edgeDist = min(min(proj.x, 1.0 - proj.x), min(proj.y, 1.0 - proj.y));
-    float edgeFade = smoothstep(0.01, 0.12, edgeDist);
+    float edgeFade = smoothstep(0.015, 0.14, edgeDist);
 
-    // Smooth slope-scaled bias kills shadow acne without peter-panning
-    float bias = clamp(0.0014 * sqrt(max(1.0 - ndl * ndl, 0.0)) / max(ndl, 0.22), 0.00055, 0.0028);
+    // Generous slope-scaled bias prevents ANY self-shadow acne on Adreno/Mali mobile GPUs!
+    float slope = sqrt(max(1.0 - ndl * ndl, 0.0)) / max(ndl, 0.25);
+    float bias = clamp(0.0022 + 0.0026 * slope, 0.0022, 0.0085);
 
     float occ = 0.0;
-    float r = uShadowTexel * 1.15;
-    // Fixed 3x3 tent kernel [1 2 1; 2 4 2; 1 2 1] / 16 — 100% temporally stable during movement!
+    float r = uShadowTexel * 1.25;
     for (int oy = -1; oy <= 1; ++oy) {
         float wy = (oy == 0) ? 2.0 : 1.0;
         for (int ox = -1; ox <= 1; ++ox) {
             float wx = (ox == 0) ? 2.0 : 1.0;
             vec2 uv = proj.xy + vec2(float(ox), float(oy)) * r;
-            float d = unpackDepth(texture(uShadowMap, uv).rg);
+            float d = unpackDepth(texture(uShadowMap, uv).rgb);
             occ += ((proj.z - bias > d) ? 0.0 : 1.0) * (wx * wy);
         }
     }
@@ -265,9 +269,15 @@ void main() {
         albedo *= (0.96 + 0.04 * macroN);
     }
 
-    // Clamp max non-emissive stone/wall reflectance to prevent glaring white washout (keep signs/humans/cloth true!)
-    if (uMatKind < 6.5) {
-        albedo = min(albedo, vec3(0.70, 0.68, 0.64));
+    // Strictly warm-saturated anti-whiteout clamp on walls/columns/cars (NEVER blows out to flat white or neon!)
+    if (uMatKind < 4.5) {
+        albedo = min(albedo, vec3(0.56, 0.53, 0.48));
+        // Subtle warm sandstone patina on overly bright/chalky surfaces
+        float lumW = dot(albedo, vec3(0.3, 0.59, 0.11));
+        albedo = mix(albedo, albedo * vec3(0.96, 0.92, 0.85), smoothstep(0.38, 0.56, lumW));
+    } else if (uMatKind < 6.5) {
+        // Cars & paint: rich deep enamel saturation, prevents white cars turning bright radioactive blue!
+        albedo = min(albedo, vec3(0.64, 0.63, 0.61));
     }
 
     vec3 V = normalize(uCamPos - vWorldPos);
@@ -315,19 +325,24 @@ void main() {
     float G = (ndv / (ndv * (1.0 - k) + k)) * (ndl / (ndl * (1.0 - k) + k));
     vec3 spec = (D * F * G) / (4.0 * ndv * ndl + 0.001);
 
-    // Dual-lobe crisp clearcoat & Mediterranean horizon reflection band on cars/TMAX/glass!
+    // Balanced automotive clearcoat reflection (neutral pale sunlit sky — ZERO neon electric-blue blowout on white cars!)
     vec3 R = reflect(-V, N);
+    vec3 clearcoatEnv = vec3(0.0);
     if (uClearcoat > 0.01) {
-        float ccSpec = pow(ndh, 148.0) * uClearcoat * 0.92;
-        float fresRim = pow(1.0 - ndv, 3.4) * uClearcoat;
-        float horBand = smoothstep(-0.08, 0.04, R.y) * (1.0 - smoothstep(0.04, 0.34, R.y));
-        spec += vec3(ccSpec) + uSkyColor * fresRim * 0.48 + vec3(0.98, 0.91, 0.76) * horBand * fresRim * 0.46;
+        float ccSpec = pow(ndh, 196.0) * uClearcoat * 0.62;
+        spec += vec3(ccSpec);
+        float fresRim = pow(1.0 - ndv, 4.2) * uClearcoat;
+        float skyBand = smoothstep(0.0, 0.55, R.y);
+        vec3 reflNeutral = mix(vec3(0.24, 0.22, 0.20), vec3(0.68, 0.78, 0.90), skyBand);
+        float horGlint = smoothstep(-0.04, 0.03, R.y) * (1.0 - smoothstep(0.03, 0.20, R.y));
+        clearcoatEnv = (reflNeutral * 0.24 + vec3(0.95, 0.90, 0.80) * horGlint * 0.22) * fresRim * mix(1.0, 0.28, uNightFactor);
     }
+    spec = min(spec, vec3(1.65));
 
     vec3 kD = (vec3(1.0) - F) * (1.0 - metal);
     float shadow = (ndl > 0.001) ? calcShadow(vLightSpace, max(dot(geomN, L), 0.0)) : 0.0;
-    // Deep crisp Mediterranean shadow contrast (cool ambient fills shadow, never washes out!)
-    vec3 direct = (kD * albedo / 3.14159265 + spec) * uSunColor * ndl * mix(0.08, 1.0, shadow);
+    // Rich deep photographic Brigida/Mediterranean shadow contrast!
+    vec3 direct = (kD * albedo / 3.14159265 + spec) * uSunColor * ndl * mix(0.16, 1.0, shadow);
 
     // Backlit palm foliage translucency / Human skin SSS wrap / Woven cloth velvet grazing sheen!
     if (uMatKind > 5.5 && uMatKind < 6.5) {
@@ -353,10 +368,11 @@ void main() {
     vec3 envDiff = mix(uBounceColor, uSkyColor, hemi) * cavityAO * shadowTint;
     vec3 ambient = albedo * envDiff * (1.0 - metal * 0.58);
 
-    // Metallic / glass sharp environment reflection
-    float skyRef = smoothstep(-0.15, 0.65, R.y);
-    vec3 envSpecCol = mix(uBounceColor * 0.75, uSkyColor * 1.65, skyRef);
-    ambient += envSpecCol * F0 * (1.0 - rough * 0.80) * (0.68 + uClearcoat * 0.35);
+    // Neutral-balanced metallic/glass reflection + clearcoat rim (never floods white cars blue!)
+    float skyRef = smoothstep(-0.12, 0.65, R.y);
+    vec3 neutralSky = mix(vec3(dot(uSkyColor, vec3(0.3,0.59,0.11))), uSkyColor, 0.42);
+    vec3 envSpecCol = mix(uBounceColor * 0.70, neutralSky * 1.15, skyRef);
+    ambient += envSpecCol * F0 * (1.0 - rough * 0.82) * 0.55 + clearcoatEnv;
 
     // Dynamic point lights: 0 = flame/muzzle, 1 = vehicle LEDs, 2 = flashing police barrage beacon!
     vec3 ptLight = vec3(0.0);
@@ -419,7 +435,7 @@ void main() {
     vWorldPos = aPos;
     vWorldNormal = normalize(aNormal);
     vSplat = aSplat;
-    vLightSpace = uLightVP * vec4(aPos, 1.0);
+    vLightSpace = uLightVP * vec4(aPos + vWorldNormal * 0.16, 1.0);
     gl_Position = uViewProj * vec4(aPos, 1.0);
 }
 )";
@@ -465,27 +481,28 @@ float hash12(vec2 p) {
     return fract((p3.x + p3.y) * p3.z);
 }
 
-float unpackDepth(vec2 rg) {
-    return rg.x + rg.y / 255.0;
+float unpackDepth(vec3 rgb) {
+    return rgb.r + rgb.g * (1.0 / 255.0) + rgb.b * (1.0 / 65025.0);
 }
 
 float calcShadow(vec4 ls, float ndl) {
     if (uUseShadow < 0.5) return 1.0;
     vec3 proj = ls.xyz / ls.w;
     proj = proj * 0.5 + 0.5;
-    if (proj.x <= 0.01 || proj.x >= 0.99 || proj.y <= 0.01 || proj.y >= 0.99 || proj.z >= 0.995) {
+    if (proj.x <= 0.015 || proj.x >= 0.985 || proj.y <= 0.015 || proj.y >= 0.985 || proj.z <= 0.0 || proj.z >= 0.992) {
         return 1.0;
     }
     float edgeDist = min(min(proj.x, 1.0 - proj.x), min(proj.y, 1.0 - proj.y));
-    float edgeFade = smoothstep(0.01, 0.12, edgeDist);
-    float bias = clamp(0.0014 * sqrt(max(1.0 - ndl * ndl, 0.0)) / max(ndl, 0.22), 0.00055, 0.0028);
+    float edgeFade = smoothstep(0.015, 0.14, edgeDist);
+    float slope = sqrt(max(1.0 - ndl * ndl, 0.0)) / max(ndl, 0.25);
+    float bias = clamp(0.0024 + 0.0028 * slope, 0.0024, 0.0092);
     float occ = 0.0;
-    float r = uShadowTexel * 1.15;
+    float r = uShadowTexel * 1.25;
     for (int oy = -1; oy <= 1; ++oy) {
         float wy = (oy == 0) ? 2.0 : 1.0;
         for (int ox = -1; ox <= 1; ++ox) {
             float wx = (ox == 0) ? 2.0 : 1.0;
-            float d = unpackDepth(texture(uShadowMap, proj.xy + vec2(float(ox), float(oy)) * r).rg);
+            float d = unpackDepth(texture(uShadowMap, proj.xy + vec2(float(ox), float(oy)) * r).rgb);
             occ += ((proj.z - bias > d) ? 0.0 : 1.0) * (wx * wy);
         }
     }
@@ -519,11 +536,11 @@ void main() {
     vec3 tRock  = mix(texture(uTexRock,  wp * 0.11).rgb, texture(uTexRock,  wp * 0.028 + 0.19).rgb, 0.35);
     vec3 tAsph  = texture(uTexAsphalt, wp * 0.20).rgb;
 
-    // Rich tint balance (deep dark-emerald grass, warm slate-granite plaza, warm sandstone coastal cliffs!)
-    tPlaza *= vec3(0.86, 0.85, 0.83);
-    tGrass *= vec3(0.76, 1.08, 0.68);
-    tRock  *= vec3(0.76, 0.68, 0.54);
-    tAsph  *= vec3(0.74, 0.76, 0.80);
+    // Rich natural photographic tint balance (ZERO flat neon green, ZERO bright glowing stone floor!)
+    tPlaza *= vec3(0.84, 0.81, 0.77);
+    tGrass *= vec3(0.96, 0.97, 0.90);
+    tRock  *= vec3(0.78, 0.68, 0.52);
+    tAsph  *= vec3(0.68, 0.70, 0.74);
 
     // Steep Algiers hillside cliffs automatically reveal warm Mediterranean limestone rock!
     float slope = clamp((0.86 - geomN.y) * 4.5, 0.0, 1.0);
@@ -570,10 +587,11 @@ void main() {
     vec3 L = normalize(uSunDir);
     vec3 H = normalize(L + V);
     float ndl = max(dot(N, L), 0.0);
-    float spec = pow(max(dot(N, H), 0.0), mix(14.0, 44.0, w.r)) * mix(0.03, 0.14, w.r);
+    // Matte grounded stone/grass — strictly ZERO unexplained floor glow or shiny plastic tiles!
+    float spec = pow(max(dot(N, H), 0.0), 34.0) * mix(0.012, 0.036, w.r);
 
     float shadow = (ndl > 0.001) ? calcShadow(vLightSpace, max(dot(geomN, L), 0.0)) : 0.0;
-    vec3 direct = (albedo / 3.14159265 + vec3(spec)) * uSunColor * ndl * mix(0.08, 1.0, shadow);
+    vec3 direct = (albedo / 3.14159265 + vec3(spec)) * uSunColor * ndl * mix(0.18, 1.0, shadow);
 
     float hemi = N.y * 0.5 + 0.5;
     float cavity = mix(0.70, 1.0, clamp(microH * 0.65 + 0.35, 0.0, 1.0));

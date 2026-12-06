@@ -182,7 +182,12 @@ AlgiersDistrict AlgiersWorldData::QueryDistrict(float x, float z) const noexcept
     const float r = std::sqrt(x * x + z * z);
     if (r < 78.0f) return AlgiersDistrict::RiadhElFeth;
     if (z < -340.0f) return AlgiersDistrict::AlgiersBayHorizon;
+    if (x < -255.0f && z < -90.0f) return AlgiersDistrict::BabElOued;
     if (x < -125.0f && z < -60.0f) return AlgiersDistrict::CasbahLowerStairs;
+    if (x > 205.0f && z < -180.0f) return AlgiersDistrict::PortSablettes;
+    if (x > 215.0f && z >= -180.0f) return AlgiersDistrict::KoubaHusseinDey;
+    if (x < -145.0f && z >= -60.0f && z <= 190.0f) return AlgiersDistrict::DidoucheMourad;
+    if (z > 195.0f) return AlgiersDistrict::HydraElBiar;
     if (x > 125.0f && z > -140.0f) return AlgiersDistrict::BoisDesArcades;
     if (x > -20.0f && z < -135.0f) return AlgiersDistrict::ElHammaGarden;
     if (z < -70.0f) return AlgiersDistrict::BelouizdadBelcourt;
@@ -193,13 +198,18 @@ std::string AlgiersWorldData::GetDistrictNameAr(AlgiersDistrict d) const
 {
     switch (d)
     {
-    case AlgiersDistrict::RiadhElFeth:        return "ساحة رياض الفتح — مقام الشهيد";
+    case AlgiersDistrict::RiadhElFeth:        return "رياض الفتح — مقام الشهيد";
     case AlgiersDistrict::ElMadania:          return "المدنية — ديار المحصول";
     case AlgiersDistrict::BoisDesArcades:     return "غابة الأقواس (Bois des Arcades)";
-    case AlgiersDistrict::BelouizdadBelcourt: return "بلوزداد (بلكور)";
+    case AlgiersDistrict::BelouizdadBelcourt: return "بلوزداد — بلكور الشعبي";
     case AlgiersDistrict::ElHammaGarden:      return "الحامة — حديقة التجارب";
     case AlgiersDistrict::CasbahLowerStairs:  return "القصبة السفلى — جامع كتشاوة";
-    case AlgiersDistrict::AlgiersBayHorizon:  return "خليج الجزائر — أفق جامع الجزائر";
+    case AlgiersDistrict::AlgiersBayHorizon:  return "خليج الجزائر — جامع الجزائر";
+    case AlgiersDistrict::DidoucheMourad:     return "ديدوش مراد — ساحة أودان";
+    case AlgiersDistrict::BabElOued:          return "باب الوادي — الكورنيش";
+    case AlgiersDistrict::HydraElBiar:        return "حيدرة — الأبيار";
+    case AlgiersDistrict::KoubaHusseinDey:    return "القبة — حسين داي";
+    case AlgiersDistrict::PortSablettes:      return "ميناء الجزائر — الصابلات";
     }
     return "الجزائر العاصمة — ولاية 16";
 }
@@ -283,10 +293,46 @@ void AlgiersWorldData::BuildLandmarks()
             {95.0f, SampleTerrainHeight(95.0f, -210.0f), -210.0f}, 65.0f, 18.0f
         },
         {
-            "djamaa_el_djazair", "جامع الجزائر الأعظم (أفق الخليج)", "Djamaa el Djazair (Skyline)",
+            "djamaa_el_djazair", "جامع الجزائر الأعظم (المحمدية)", "Djamaa el Djazair (Mohammadia)",
             AlgiersDistrict::AlgiersBayHorizon,
             {36.73583, 3.13806, 12.0},
             {520.0f, 2.0f, -520.0f}, 120.0f, kDjamaaMinaretHeightM
+        },
+        {
+            "grand_cafe_chaabi", "مقهى البهجة الشعبي الكبير", "Grand Cafe Chaabi El Bahdja",
+            AlgiersDistrict::RiadhElFeth,
+            {36.74620, 3.07090, 118.0},
+            {-54.0f, SampleTerrainHeight(-54.0f, 52.0f), 52.0f}, 18.0f, 7.5f
+        },
+        {
+            "didouche_audin", "شارع ديدوش مراد — ساحة أودان", "Rue Didouche Mourad & Grande Poste",
+            AlgiersDistrict::DidoucheMourad,
+            {36.77120, 3.05890, 62.0},
+            {-225.0f, SampleTerrainHeight(-225.0f, 55.0f), 55.0f}, 42.0f, 24.0f
+        },
+        {
+            "bab_el_oued", "ساحة باب الوادي — الكورنيش", "Bab El Oued & Kitani Promenade",
+            AlgiersDistrict::BabElOued,
+            {36.79110, 3.04980, 18.0},
+            {-315.0f, SampleTerrainHeight(-315.0f, -210.0f), -210.0f}, 48.0f, 22.0f
+        },
+        {
+            "hydra_el_biar", "حيدرة — الأبيار", "Hydra - El Biar Heights",
+            AlgiersDistrict::HydraElBiar,
+            {36.74450, 3.04320, 142.0},
+            {-15.0f, SampleTerrainHeight(-15.0f, 265.0f), 265.0f}, 50.0f, 18.0f
+        },
+        {
+            "port_sablettes", "ميناء الجزائر — منتزه الصابلات", "Port d'Alger & Sablettes",
+            AlgiersDistrict::PortSablettes,
+            {36.74180, 3.09620, 6.0},
+            {295.0f, SampleTerrainHeight(295.0f, -255.0f), -255.0f}, 60.0f, 16.0f
+        },
+        {
+            "kouba_hussein_dey", "القبة — حسين داي", "Kouba - Hussein Dey",
+            AlgiersDistrict::KoubaHusseinDey,
+            {36.72790, 3.08850, 95.0},
+            {285.0f, SampleTerrainHeight(285.0f, 45.0f), 45.0f}, 55.0f, 22.0f
         }
     };
 
@@ -365,6 +411,60 @@ void AlgiersWorldData::BuildRoadNetwork()
         wp( -92.0f,   40.0f, 5.8f, 50.0f, false)
     };
     roads_.push_back(std::move(southLoop));
+
+    // 4. Rue Didouche Mourad -> Place des Martyrs -> Bab El Oued Western Grand Artery
+    RoadSpline westArtery;
+    westArtery.id = "boulevard_didouche_bab_el_oued";
+    westArtery.nameAr = "شارع ديدوش مراد — باب الوادي";
+    westArtery.nameFr = "Rue Didouche Mourad - Bab El Oued";
+    westArtery.closedLoop = true;
+    westArtery.waypoints = {
+        wp(-195.0f,   55.0f, 6.5f, 65.0f, true),
+        wp(-248.0f,   12.0f, 6.4f, 60.0f, false),
+        wp(-288.0f,  -85.0f, 6.4f, 60.0f, true),
+        wp(-332.0f, -195.0f, 6.8f, 70.0f, true),
+        wp(-275.0f, -278.0f, 7.0f, 80.0f, false),
+        wp(-165.0f, -292.0f, 7.2f, 80.0f, true),
+        wp(-108.0f, -215.0f, 6.0f, 55.0f, false),
+        wp(-128.0f, -152.0f, 5.8f, 50.0f, false),
+        wp(-165.0f,  -45.0f, 6.0f, 55.0f, true)
+    };
+    roads_.push_back(std::move(westArtery));
+
+    // 5. RN11 Coastal Corniche -> Port d'Alger -> Sablettes -> Kouba/Hussein Dey Eastern Ring
+    RoadSpline eastCorniche;
+    eastCorniche.id = "rn11_sablettes_kouba";
+    eastCorniche.nameAr = "الطريق الساحلي RN11 — الصابلات — القبة";
+    eastCorniche.nameFr = "Rocade Nord - Sablettes - Kouba";
+    eastCorniche.closedLoop = true;
+    eastCorniche.waypoints = {
+        wp(  72.0f, -310.0f, 7.6f, 95.0f, true),
+        wp( 195.0f, -305.0f, 7.8f, 100.0f, false),
+        wp( 335.0f, -268.0f, 7.8f, 100.0f, true),
+        wp( 365.0f, -135.0f, 7.2f, 85.0f, false),
+        wp( 335.0f,   15.0f, 6.8f, 75.0f, true),
+        wp( 275.0f,  155.0f, 6.6f, 70.0f, false),
+        wp( 195.0f,  195.0f, 6.5f, 70.0f, true),
+        wp( 215.0f,   65.0f, 6.2f, 60.0f, false),
+        wp( 190.0f, -165.0f, 6.2f, 65.0f, false)
+    };
+    roads_.push_back(std::move(eastCorniche));
+
+    // 6. Grand Southern Rocade: Hydra <-> El Biar <-> Kouba connector ring!
+    RoadSpline hydraRing;
+    hydraRing.id = "rocade_hydra_el_biar";
+    hydraRing.nameAr = "الطريق الدائري الجنوبي — حيدرة والأبيار";
+    hydraRing.nameFr = "Boulevard Hydra - El Biar";
+    hydraRing.closedLoop = false;
+    hydraRing.waypoints = {
+        wp(-248.0f,   12.0f, 6.4f, 65.0f, false),
+        wp(-265.0f,  175.0f, 6.8f, 75.0f, true),
+        wp(-145.0f,  282.0f, 7.2f, 85.0f, false),
+        wp(   0.0f,  308.0f, 7.4f, 90.0f, true),
+        wp( 148.0f,  278.0f, 7.2f, 85.0f, false),
+        wp( 275.0f,  155.0f, 6.8f, 75.0f, true)
+    };
+    roads_.push_back(std::move(hydraRing));
 }
 
 void AlgiersWorldData::BuildSpeedBumpsAndStairs()
@@ -557,6 +657,62 @@ void AlgiersWorldData::BuildNeighborhoods()
                  -66.0f, 18.0f, DegToRad(30.0f), {3.8f, 2.9f, 2.8f}, 1, true, false);
     pushBuilding("kiosk_riadh_east", BuildingArchetype::KioskNewsstand,
                  68.0f, -14.0f, DegToRad(-40.0f), {3.8f, 2.9f, 2.8f}, 1, true, false);
+
+    // =========================================================================
+    // FULL ALGIERS CAPITAL CITY EXPANSION: Didouche Mourad, Bab El Oued, Hydra, Kouba & Sablettes!
+    // =========================================================================
+    // Didouche Mourad & Place Audin Haussmann boulevard
+    for (int i = 0; i < 8; ++i)
+    {
+        const float side = (i % 2 == 0) ? -1.0f : 1.0f;
+        const float bx = -222.0f + side * 24.0f - (i / 2) * 10.0f;
+        const float bz =  105.0f - (i / 2) * 44.0f;
+        if (SampleSurfaceType(bx, bz) == SurfaceType::Asphalt) continue;
+        const int fl = rng.RangeInt(4, 6);
+        pushBuilding("didouche_" + std::to_string(i),
+                     (i % 3 == 0) ? BuildingArchetype::CafeElBahdjaCorner : BuildingArchetype::HaussmannApartment,
+                     bx, bz, DegToRad(side < 0 ? 78.0f : -102.0f),
+                     {16.0f, fl * 3.6f + 2.0f, 12.5f}, fl, (i % 3 == 0), (i % 2 == 1));
+    }
+    // Bab El Oued popular coastal quarter + 4th walkable neighborhood mosque!
+    pushBuilding("mosque_bab_el_oued", BuildingArchetype::NeighborhoodMosque,
+                 -302.0f, -215.0f, DegToRad(12.0f), {21.0f, 16.0f, 19.0f}, 2, false, false);
+    for (int i = 0; i < 10; ++i)
+    {
+        const float bx = -362.0f + (i % 5) * 32.0f;
+        const float bz = -152.0f - (i / 5) * 98.0f;
+        if (std::hypot(bx + 302.0f, bz + 215.0f) < 34.0f) continue;
+        if (SampleSurfaceType(bx, bz) == SurfaceType::Asphalt) continue;
+        const int fl = rng.RangeInt(3, 5);
+        pushBuilding("babeloued_" + std::to_string(i),
+                     (i % 3 == 0) ? BuildingArchetype::CasbahTerracedHouse : BuildingArchetype::HanoutGroceryBlock,
+                     bx, bz, DegToRad(rng.Range(-15.0f, 15.0f)),
+                     {13.5f, fl * 3.4f + 1.5f, 11.5f}, fl, (i % 2 == 0), true);
+    }
+    // Hydra & El Biar elevated southern residential avenue blocks
+    for (int i = 0; i < 10; ++i)
+    {
+        const float bx = -195.0f + i * 44.0f;
+        const float bz =  242.0f + ((i % 2 == 0) ? -14.0f : 28.0f);
+        if (SampleSurfaceType(bx, bz) == SurfaceType::Asphalt) continue;
+        const int fl = rng.RangeInt(3, 5);
+        pushBuilding("hydra_elbiar_" + std::to_string(i),
+                     (i % 2 == 0) ? BuildingArchetype::HaussmannApartment : BuildingArchetype::CafeElBahdjaCorner,
+                     bx, bz, DegToRad(rng.Range(-12.0f, 12.0f)),
+                     {15.5f, fl * 3.5f + 1.8f, 12.5f}, fl, (i % 4 == 0), false);
+    }
+    // Kouba, Hussein Dey & Sablettes eastern waterfront quarter
+    for (int i = 0; i < 10; ++i)
+    {
+        const float bx = 252.0f + (i % 2) * 56.0f;
+        const float bz = 115.0f - (i / 2) * 82.0f;
+        if (SampleSurfaceType(bx, bz) == SurfaceType::Asphalt) continue;
+        const int fl = rng.RangeInt(4, 6);
+        pushBuilding("kouba_sablettes_" + std::to_string(i),
+                     (i % 3 == 0) ? BuildingArchetype::HanoutGroceryBlock : BuildingArchetype::HaussmannApartment,
+                     bx, bz, DegToRad(i % 2 == 0 ? -85.0f : 95.0f),
+                     {15.8f, fl * 3.55f + 1.8f, 12.2f}, fl, (i % 3 == 1), (i % 2 == 0));
+    }
 }
 
 } // namespace ElBahdja::Core

@@ -1,7 +1,7 @@
 {
-  "version": "4.0.0",
+  "version": "5.0.0",
   "source": "mint.gg CC0 1.0 Public Domain",
-  "count": 72,
+  "count": 96,
   "models": [
     {
       "slot": 0,
@@ -120,20 +120,20 @@
     {
       "slot": 6,
       "key": "car_police_dgsn",
-      "slug": "european-police-car",
-      "glbUrl": "https://cdn.mint.gg/owned-artifacts/7f34ca5d4e37738f1d5d108d6bb72d17f032575296d97ab1c26e5fbd5b9c3cb5",
-      "glbBytes": 1979328,
-      "triangles": 18858,
+      "slug": "black-and-white-police-car",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/4ca9977517ee4cd3c8c1a12a44be9796942fc34b1e3f9334f9b6e0ca58af716c",
+      "glbBytes": 1727360,
+      "triangles": 19778,
       "dimensionsMeters": [
-        0.9339,
-        0.745,
-        1.9001
+        0.786,
+        0.6246,
+        1.8916
       ],
-      "targetMeters": 4.52,
+      "targetMeters": 4.65,
       "fitAxis": "z",
       "kind": "car",
-      "labelAr": "سيارة الشرطة الجزائرية DGSN 1548",
-      "labelEn": "Police DGSN Patrol",
+      "labelAr": "سيارة الأمن الوطني · DGSN Sedan",
+      "labelEn": "DGSN Police Sedan",
       "license": "CC0-1.0"
     },
     {
@@ -1370,6 +1370,464 @@
       "labelAr": "موظف بالبدلة",
       "labelEn": "Suit Man",
       "license": "CC0-1.0"
+    },
+    {
+      "slot": 72,
+      "key": "car_v5_red_gt",
+      "slug": "red-sports-car",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/a48562173ee793d79703636cb0ccc623ae9b75bd3299837797fbad45f7dc6946",
+      "glbBytes": 1853660,
+      "triangles": 19408,
+      "dimensionsMeters": [
+        0.8932,
+        0.5373,
+        1.9006
+      ],
+      "targetMeters": 4.55,
+      "fitAxis": "z",
+      "kind": "car",
+      "labelAr": "كوبيه حمراء GT",
+      "labelEn": "Red GT Sports Car",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": 73,
+      "key": "car_v5_blue_hyper",
+      "slug": "blue-sports-car",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/ae7f89e79ee0f1ac526fe373eaf9c452a6e4840aebdeeca741fa8aac7dd50947",
+      "glbBytes": 1820884,
+      "triangles": 19092,
+      "dimensionsMeters": [
+        1.1439,
+        0.5663,
+        1.9014
+      ],
+      "targetMeters": 4.6,
+      "fitAxis": "z",
+      "kind": "car",
+      "labelAr": "رياضية زرقاء البهجة",
+      "labelEn": "Blue Sports Car",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": 74,
+      "key": "car_v5_hot_hatch",
+      "slug": "1980s-hot-hatch",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/43aabef6ccf01461c3db19be3755b221fa3490bddc8eddeb88d27226aa845ed3",
+      "glbBytes": 1905688,
+      "triangles": 19094,
+      "dimensionsMeters": [
+        0.9169,
+        0.7153,
+        1.9013
+      ],
+      "targetMeters": 4.15,
+      "fitAxis": "z",
+      "kind": "car",
+      "labelAr": "هاتشباك GT توربو",
+      "labelEn": "Classic Hot Hatch",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": 75,
+      "key": "car_v5_lux_coupe",
+      "slug": "luxury-coupe",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/c665791164f4b7b81b4c485e5de782cd38c9076b7baf2d38b72b241da8a9bcfc",
+      "glbBytes": 1947396,
+      "triangles": 19348,
+      "dimensionsMeters": [
+        0.7898,
+        0.5596,
+        1.8986
+      ],
+      "targetMeters": 4.75,
+      "fitAxis": "z",
+      "kind": "car",
+      "labelAr": "كوبيه فارهة",
+      "labelEn": "Luxury Coupe",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": 76,
+      "key": "car_v5_white_suv",
+      "slug": "white-suv",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/953070d7bb140e72c4f77a5edc794a370a6604342e0a4fe9a0c2abdc1c83315f",
+      "glbBytes": 2178376,
+      "triangles": 19136,
+      "dimensionsMeters": [
+        0.9063,
+        0.7982,
+        1.8917
+      ],
+      "targetMeters": 4.8,
+      "fitAxis": "z",
+      "kind": "car",
+      "labelAr": "رباعية بيضاء رياضية",
+      "labelEn": "White Sport SUV",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": 77,
+      "key": "car_v5_classic_sed",
+      "slug": "1960s-luxury-sedan",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/29a3839456a00c7251b973d28f2510d9e6357cd6bbb61d3a90e9095e702e5074",
+      "glbBytes": 1878100,
+      "triangles": 19578,
+      "dimensionsMeters": [
+        0.685,
+        0.5027,
+        1.9072
+      ],
+      "targetMeters": 4.7,
+      "fitAxis": "z",
+      "kind": "car",
+      "labelAr": "كلاسيكية عتيقة",
+      "labelEn": "Classic Luxury Sedan",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": 78,
+      "key": "car_v5_armored_suv",
+      "slug": "armored-black-suv",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/62f8efed89461b538b2b5b2d9343de7fe55a382ecb182c8783883408e3fec59a",
+      "glbBytes": 2117932,
+      "triangles": 19086,
+      "dimensionsMeters": [
+        1.0796,
+        0.9366,
+        1.9002
+      ],
+      "targetMeters": 5.05,
+      "fitAxis": "z",
+      "kind": "car",
+      "labelAr": "رباعية مدرعة BRI",
+      "labelEn": "Armored Black SUV",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": 79,
+      "key": "car_v5_taxi_van",
+      "slug": "yellow-taxi-van",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/a39f68026f666a03216181bf42196238ec7949e3db6b2d17e5d78650990c49bf",
+      "glbBytes": 1829016,
+      "triangles": 19984,
+      "dimensionsMeters": [
+        0.9086,
+        0.8069,
+        1.8997
+      ],
+      "targetMeters": 4.85,
+      "fitAxis": "z",
+      "kind": "car",
+      "labelAr": "طاكسي فان الجزائر",
+      "labelEn": "Yellow Taxi Van DZ",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": 80,
+      "key": "bld_v5_casbah_riad",
+      "slug": "moroccan-riad-house",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/5ccb540f4e8bc53580785f9b5cb347a69e05de56c83a36123bc953efa2f52a81",
+      "glbBytes": 2362056,
+      "triangles": 18668,
+      "dimensionsMeters": [
+        1.6951,
+        1.8317,
+        1.6333
+      ],
+      "targetMeters": 13.0,
+      "fitAxis": "y",
+      "kind": "building",
+      "labelAr": "دار رياض مغاربي",
+      "labelEn": "Maghrebi Riad House",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": 81,
+      "key": "bld_v5_brick_apt",
+      "slug": "brick-apartment-building",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/35536cb38fec89f572411ad234812675a5af7ce3b8b6b0b5d7a3993dc7bb48bd",
+      "glbBytes": 3497704,
+      "triangles": 18970,
+      "dimensionsMeters": [
+        1.4963,
+        1.8934,
+        1.1531
+      ],
+      "targetMeters": 18.5,
+      "fitAxis": "y",
+      "kind": "building",
+      "labelAr": "عمارة ياجور أحمر",
+      "labelEn": "Red Brick Apartment",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": 82,
+      "key": "bld_v5_storefront",
+      "slug": "downtown-storefront-row",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/c50a50e3a3df5ddd1d2ea5a95c7147283b17b88644f43d9045376b93600f5e8f",
+      "glbBytes": 2331128,
+      "triangles": 19120,
+      "dimensionsMeters": [
+        1.9012,
+        0.9692,
+        1.8844
+      ],
+      "targetMeters": 12.5,
+      "fitAxis": "y",
+      "kind": "building",
+      "labelAr": "محلات ديدوش مراد",
+      "labelEn": "Downtown Storefront Row",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": 83,
+      "key": "bld_v5_grand_hotel",
+      "slug": "hotel-building",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/3c23c3e7b524492964a6dc6908b386bbd5702182c69782342ed1e5bb7361c9e0",
+      "glbBytes": 3529196,
+      "triangles": 19330,
+      "dimensionsMeters": [
+        1.4017,
+        1.9057,
+        1.2091
+      ],
+      "targetMeters": 22.0,
+      "fitAxis": "y",
+      "kind": "building",
+      "labelAr": "فندق العاصمة الكبير",
+      "labelEn": "Algiers Grand Hotel",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": 84,
+      "key": "plt_v5_bougain",
+      "slug": "magenta-bougainvillea-plant",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/d58ca11e91526095b5950b85b2e0953cea233be7507aae2bbdef47df67b0eece",
+      "glbBytes": 3558680,
+      "triangles": 19308,
+      "dimensionsMeters": [
+        1.8655,
+        1.724,
+        1.8619
+      ],
+      "targetMeters": 2.4,
+      "fitAxis": "y",
+      "kind": "plant",
+      "labelAr": "جهنمية متوسطية",
+      "labelEn": "Bougainvillea Shrub",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": 85,
+      "key": "plt_v5_agave",
+      "slug": "agave-plant",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/e8ed36c61e73e5284f1c2e69e4e26d07dea27fdba5f8fa9f8f801342287e4c33",
+      "glbBytes": 1930816,
+      "triangles": 19778,
+      "dimensionsMeters": [
+        1.7338,
+        1.4142,
+        1.87
+      ],
+      "targetMeters": 1.45,
+      "fitAxis": "y",
+      "kind": "plant",
+      "labelAr": "صبار أغاف ساحلي",
+      "labelEn": "Mediterranean Agave",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": 86,
+      "key": "plt_v5_hedge",
+      "slug": "boxwood-hedge-section",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/f92b2d5f4bee98fb60e931f6eee40c4620174baebafabfec0942d9f30ee35cbd",
+      "glbBytes": 2832168,
+      "triangles": 19430,
+      "dimensionsMeters": [
+        1.8997,
+        0.8604,
+        0.6359
+      ],
+      "targetMeters": 1.15,
+      "fitAxis": "y",
+      "kind": "plant",
+      "labelAr": "سياج حديقة مقام الشهيد",
+      "labelEn": "Trimmed Boxwood Hedge",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": 87,
+      "key": "plt_v5_rose_bush",
+      "slug": "flowering-rose-bush",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/3cfc9043a81698ef1b3109f73a6ae5e78690712cf1d6d59660cba3895b2bf072",
+      "glbBytes": 2684712,
+      "triangles": 19922,
+      "dimensionsMeters": [
+        1.862,
+        1.5844,
+        1.7492
+      ],
+      "targetMeters": 1.35,
+      "fitAxis": "y",
+      "kind": "plant",
+      "labelAr": "شجيرة ورد طبيعي",
+      "labelEn": "Flowering Rose Bush",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": 88,
+      "key": "hum_v5_hero_runner",
+      "slug": "runner-athlete-character",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/fc319f1700ebd4e8bf8d25154f8d651fd16bc20a615964a217c376ae9f853790",
+      "glbBytes": 1323876,
+      "triangles": 19480,
+      "dimensionsMeters": [
+        0.8543,
+        1.9026,
+        1.3367
+      ],
+      "targetMeters": 1.8,
+      "fitAxis": "y",
+      "kind": "human",
+      "labelAr": "البطل · بدلة رياضية",
+      "labelEn": "Hero Athlete Tracksuit",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": 89,
+      "key": "hum_v5_walk_man",
+      "slug": "walking-pedestrian-man",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/2c43441b5f006e9135f6d543a525de9a526974ab46730abe3f29d250473092ed",
+      "glbBytes": 1459244,
+      "triangles": 19204,
+      "dimensionsMeters": [
+        0.7163,
+        1.9022,
+        0.8559
+      ],
+      "targetMeters": 1.8,
+      "fitAxis": "y",
+      "kind": "human",
+      "labelAr": "مواطن جزائري شاب",
+      "labelEn": "Walking Algiers Man",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": 90,
+      "key": "hum_v5_young_woman",
+      "slug": "realistic-young-woman",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/bddd6f2d7dbc16a7fd2e19e8fbdeb456c0c666470278e7b3e60e7a77c4dff277",
+      "glbBytes": 1329952,
+      "triangles": 19840,
+      "dimensionsMeters": [
+        0.5697,
+        1.9042,
+        0.3207
+      ],
+      "targetMeters": 1.68,
+      "fitAxis": "y",
+      "kind": "human",
+      "labelAr": "مواطنة جزائرية شابة",
+      "labelEn": "Realistic Young Woman",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": 91,
+      "key": "hum_v5_walk_woman",
+      "slug": "walking-pedestrian-woman",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/a3feb85281c00c422ec063e03556708ad5c68b558be514005316b6f8568d4cff",
+      "glbBytes": 1469000,
+      "triangles": 18878,
+      "dimensionsMeters": [
+        0.8229,
+        1.8978,
+        0.5885
+      ],
+      "targetMeters": 1.68,
+      "fitAxis": "y",
+      "kind": "human",
+      "labelAr": "مواطنة عابرة",
+      "labelEn": "Walking Woman",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": 92,
+      "key": "hum_v5_shopper",
+      "slug": "woman-with-shopping-bags",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/d483b53edca4b52ab4d5d04d0d6b634aa0e57d9b89a99829c0ad4a91332923fb",
+      "glbBytes": 1664480,
+      "triangles": 18822,
+      "dimensionsMeters": [
+        0.9079,
+        1.9116,
+        0.3496
+      ],
+      "targetMeters": 1.68,
+      "fitAxis": "y",
+      "kind": "human",
+      "labelAr": "متسوقة بديدوش مراد",
+      "labelEn": "Didouche Shopper",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": 93,
+      "key": "hum_v5_police_fem",
+      "slug": "female-police-officer",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/e72cd86f15b85a0dcbb53dff1d01efadd9b061857da324838792e13b22bbccb1",
+      "glbBytes": 1239380,
+      "triangles": 19864,
+      "dimensionsMeters": [
+        0.7865,
+        1.9082,
+        0.3481
+      ],
+      "targetMeters": 1.72,
+      "fitAxis": "y",
+      "kind": "human",
+      "labelAr": "شرطية الأمن الوطني DGSN",
+      "labelEn": "DGSN Female Officer",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": 94,
+      "key": "hum_v5_cafe_waiter",
+      "slug": "restaurant-waiter-character",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/d98fe8786935c023af75caa9b7f37fbc277f5ce0a0089cdfe0ade312bc72c7cb",
+      "glbBytes": 1238660,
+      "triangles": 18676,
+      "dimensionsMeters": [
+        0.9716,
+        1.9143,
+        0.6215
+      ],
+      "targetMeters": 1.78,
+      "fitAxis": "y",
+      "kind": "human",
+      "labelAr": "نادل مقهى البهجة الشعبي",
+      "labelEn": "Cafe El Bahdja Waiter",
+      "license": "CC0-1.0"
+    },
+    {
+      "slot": 95,
+      "key": "hum_v5_elder_woman",
+      "slug": "elderly-woman-character",
+      "glbUrl": "https://cdn.mint.gg/owned-artifacts/ec8b3909e43c8007e3ce601f6942b1f0266f3065bc75c09bc4ee0dcf37ee42bf",
+      "glbBytes": 1966388,
+      "triangles": 18820,
+      "dimensionsMeters": [
+        0.6308,
+        1.8916,
+        0.5288
+      ],
+      "targetMeters": 1.62,
+      "fitAxis": "y",
+      "kind": "human",
+      "labelAr": "حاجة جزائرية",
+      "labelEn": "Elderly Algiers Woman",
+      "license": "CC0-1.0"
     }
-  ]
+  ],
+  "totalBytes": 191304896,
+  "totalTriangles": 1855618
 }

@@ -34,7 +34,7 @@ inline SceneModel BuildMaqamEchahid()
     const int matTravSeam     = m.AddMaterial({"Maqam_ConcreteFlute",    ColorRGBA::FromSRGB8(116, 98, 72),   0.0f, 0.88f});
     const int matGraniteDark  = m.AddMaterial({"Plaza_SlateGranite",     ColorRGBA::FromSRGB8(102, 104, 102), 0.0f, 0.68f});
     const int matGraniteWarm  = m.AddMaterial({"Plaza_OchreGranite",     ColorRGBA::FromSRGB8(138, 124, 102), 0.0f, 0.64f});
-    const int matLawn         = m.AddMaterial({"Maqam_TerraceLawn",      ColorRGBA::FromSRGB8(38, 108, 44),   0.0f, 0.90f});
+    const int matLawn         = m.AddMaterial({"Maqam_TerraceLawn",      ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.90f});
     const int matTurretStone  = m.AddMaterial({"Turret_CarvedLimestone", ColorRGBA::FromSRGB8(212, 190, 150), 0.0f, 0.64f});
     const int matMashrabiya   = m.AddMaterial({"Turret_Mashrabiya",      ColorRGBA::FromSRGB8(192, 166, 122), 0.0f, 0.72f});
     const int matZelligeTurq  = m.AddMaterial({"Turret_ZelligeTeal",     ColorRGBA::FromSRGB8(12, 118, 124),  0.12f, 0.28f});
@@ -49,12 +49,24 @@ inline SceneModel BuildMaqamEchahid()
     const int matFlagRed      = m.AddMaterial({"DZ_FlagRed",             ColorRGBA::FromSRGB8(204, 18, 36),   0.0f, 0.65f, {0,0,0}, true});
     const int matUplight      = m.AddMaterial({"Maqam_UplightLED",       ColorRGBA::FromSRGB8(255, 224, 152), 0.0f, 0.15f, {0.9f, 0.72f, 0.32f}});
 
-    // 1. Multi-tiered grand dark-granite & terraced green lawn esplanade podium (matches real Riadh El Feth!)
-    b.AddCylinderY(matGraniteDark, {0, -1.2f, 0}, 43.0f, 42.2f, 1.2f, 24);
-    b.AddCylinderY(matGraniteWarm, {0,  0.0f, 0}, 39.2f, 38.6f, 0.55f, 24);
-    b.AddCylinderY(matLawn,        {0,  0.55f,0}, 36.8f, 31.8f, 2.05f, 24); // Sloped green lawn embankment!
-    b.AddCylinderY(matGraniteWarm, {0,  2.45f,0}, 31.6f, 31.0f, 0.45f, 24);
-    b.AddCylinderY(matGraniteDark, {0,  2.90f,0}, 28.8f, 28.5f, 0.35f, 24); // Main dark basalt sanctuary deck!
+    // 1. Multi-tiered grand dark-granite & textured terraced lawn esplanade podium
+    // FIX v5.0.0: NO coplanar y=0.000 top face overlapping RenderTerrain plaza (eliminates black diagonal Z-fighting streaks!)
+    b.AddCylinderY(matGraniteDark, {0, -1.45f, 0}, 43.2f, 42.6f, 1.22f, 32); // Underground anchor skirt (-1.45..-0.23m)
+    b.AddCylinderY(matGraniteDark, {0, -0.06f, 0}, 41.0f, 40.4f, 0.28f, 32); // Clean raised outer bevel curb (+0.22m)
+    b.AddCylinderY(matGraniteWarm, {0,  0.22f, 0}, 39.2f, 38.6f, 0.36f, 32); // Warm granite ring step (+0.58m)
+    b.AddCylinderY(matLawn,        {0,  0.58f, 0}, 37.0f, 31.8f, 1.98f, 32); // Rich photorealistic grass embankment!
+    b.AddCylinderY(matGraniteWarm, {0,  2.52f, 0}, 31.6f, 31.0f, 0.44f, 32);
+    b.AddCylinderY(matGraniteDark, {0,  2.96f, 0}, 28.8f, 28.5f, 0.35f, 32); // Main dark basalt sanctuary deck!
+    // 12 sculpted travertine pedestals & glowing bronze garden lanterns ringing the Maqam lawn
+    for (int lp = 0; lp < 12; ++lp)
+    {
+        const float la = lp * (Core::kTwoPi / 12.0f) + 0.13f;
+        const float lx = std::sin(la) * 39.8f;
+        const float lz = std::cos(la) * 39.8f;
+        b.AddBox(matTravOuter, {lx, 0.56f, lz}, {0.92f, 0.78f, 0.92f}, la);
+        b.AddCylinderY(matBronze, {lx, 0.95f, lz}, 0.20f, 0.12f, 0.85f, 8);
+        b.AddSphere(matUplight, {lx, 1.88f, lz}, 0.17f, 0.22f, 0.17f, 6, 8);
+    }
 
     // Radial decorative ochre granite sunburst bands on sanctuary deck
     for (int r = 0; r < 12; ++r)
@@ -389,6 +401,8 @@ inline SceneModel BuildAlgiersMosque()
     const int matWater   = m.AddMaterial({"Mosque_WuduWater",    ColorRGBA::FromSRGB8(24, 152, 178),  0.22f, 0.06f});
     const int matPage    = m.AddMaterial({"Mosque_MushafPage",   ColorRGBA::FromSRGB8(246, 238, 212), 0.0f, 0.80f});
     const int matLantern = m.AddMaterial({"Mosque_WarmLantern",  ColorRGBA::FromSRGB8(255, 228, 156), 0.0f, 0.12f, {1.45f, 1.08f, 0.48f}});
+    const int matMihrab  = m.AddMaterial({"Mosque_MihrabWall",   ColorRGBA::FromSRGB8(255, 255, 255), 0.10f, 0.28f, {0.08f, 0.07f, 0.05f}});
+    const int matSebka   = m.AddMaterial({"Mosque_MinaretSebka", ColorRGBA::FromSRGB8(255, 255, 255), 0.06f, 0.56f});
 
     // Gentle marble plinth & 3 low wide walkable front entrance steps (floor = y +0.60m inside!)
     b.AddBox(matMarble, {0, 0.30f, 0.0f}, {22.4f, 0.60f, 20.6f});
@@ -663,32 +677,79 @@ inline SceneModel BuildAlgiersMosque()
         }
     }
 
-    // Iconic tall SQUARE Maghrebi Minaret (34m total height) + Adhan bronze acoustic speaker horns!
-    const Vec3 mPos{8.85f, 0.60f, 7.15f};
-    b.AddBox(matWhite,   mPos + Vec3{0, 11.4f, 0}, {4.45f, 22.8f, 4.45f});
-    b.AddBox(matCream,   mPos + Vec3{0, 11.2f, 0}, {4.58f, 13.8f, 3.15f});
-    b.AddBox(matCream,   mPos + Vec3{0, 11.2f, 0}, {3.15f, 13.8f, 4.58f});
-    b.AddBox(matZellige, mPos + Vec3{0, 20.9f, 0}, {4.72f, 2.25f, 4.72f});
-    b.AddBox(matCobalt,  mPos + Vec3{0, 22.15f, 0},{4.84f, 0.56f, 4.84f});
+    // Grand palace-grade Qibla Mihrab altar panel (T_Mosque_Marble_Mihrab_D.jpg) + glowing interior lanterns!
+    b.AddQuad(matMihrab, {-2.35f, 0.64f, -8.30f}, {2.35f, 0.64f, -8.30f}, {2.35f, 7.60f, -8.30f}, {-2.35f, 7.60f, -8.30f},
+              {0,1}, {1,1}, {1,0}, {0,0});
+    for (int side = -1; side <= 1; side += 2)
+    {
+        for (int lz = -2; lz <= 1; ++lz)
+        {
+            const float lx = side * 9.02f;
+            const float pz = lz * 3.6f;
+            b.AddCylinderY(matBrass, {lx, 4.95f, pz}, 0.04f, 0.04f, 1.15f, 6);
+            b.AddSphere(matLantern, {lx, 4.78f, pz}, 0.22f, 0.30f, 0.22f, 8, 10);
+        }
+        b.AddQuad(matMihrab, {side * 5.2f - 1.35f, 0.92f, -8.38f}, {side * 5.2f + 1.35f, 0.92f, -8.38f},
+                  {side * 5.2f + 1.35f, 5.45f, -8.38f}, {side * 5.2f - 1.35f, 5.45f, -8.38f},
+                  {0.08f,0.92f}, {0.92f,0.92f}, {0.92f,0.08f}, {0.08f,0.08f});
+    }
+
+    // TOWERING 47m ALGERIAN MAGHREBI SQUARE MINARET (مئذنة أندلسية مغاربية شاهقة ومنقوشة!)
+    const Vec3 mPos{9.45f, 0.60f, 7.25f};
+    const float mw = 4.75f;
+    const float mh = mw * 0.5f + 0.04f;
+    b.AddBox(matCream,   mPos + Vec3{0,  2.1f, 0}, {mw + 0.55f, 4.2f, mw + 0.55f});
+    b.AddBox(matEmerald, mPos + Vec3{0,  4.3f, 0}, {mw + 0.68f, 0.44f, mw + 0.68f});
+    b.AddBox(matWhite,   mPos + Vec3{0, 19.8f, 0}, {mw, 31.0f, mw});
+    // Carved diamond Sebka & horseshoe-arch relief panels on ALL 4 faces x 3 tiers!
+    for (int tier = 0; tier < 3; ++tier)
+    {
+        const float y0 = 4.8f + tier * 9.8f;
+        const float y1 = y0 + 9.2f;
+        b.AddQuad(matSebka, mPos+Vec3{-mh+0.28f,y0, mh}, mPos+Vec3{ mh-0.28f,y0, mh}, mPos+Vec3{ mh-0.28f,y1, mh}, mPos+Vec3{-mh+0.28f,y1, mh}, {0,1},{1,1},{1,0},{0,0});
+        b.AddQuad(matSebka, mPos+Vec3{ mh-0.28f,y0,-mh}, mPos+Vec3{-mh+0.28f,y0,-mh}, mPos+Vec3{-mh+0.28f,y1,-mh}, mPos+Vec3{ mh-0.28f,y1,-mh}, {0,1},{1,1},{1,0},{0,0});
+        b.AddQuad(matSebka, mPos+Vec3{ mh,y0, mh-0.28f}, mPos+Vec3{ mh,y0,-mh+0.28f}, mPos+Vec3{ mh,y1,-mh+0.28f}, mPos+Vec3{ mh,y1, mh-0.28f}, {0,1},{1,1},{1,0},{0,0});
+        b.AddQuad(matSebka, mPos+Vec3{-mh,y0,-mh+0.28f}, mPos+Vec3{-mh,y0, mh-0.28f}, mPos+Vec3{-mh,y1, mh-0.28f}, mPos+Vec3{-mh,y1,-mh+0.28f}, {0,1},{1,1},{1,0},{0,0});
+    }
+    for (int sx = -1; sx <= 1; sx += 2)
+    {
+        for (int sz = -1; sz <= 1; sz += 2)
+        {
+            b.AddBox(matCream, mPos + Vec3{sx * (mw * 0.5f - 0.04f), 19.9f, sz * (mw * 0.5f - 0.04f)}, {0.56f, 31.2f, 0.56f});
+        }
+    }
+    // Mid-gallery zellige frieze + upper muqarnas Muezzin balcony (y=35.4m) + merlon battlements + 4 brass Adhan horns
+    b.AddBox(matZellige, mPos + Vec3{0, 22.8f, 0}, {mw + 0.36f, 0.90f, mw + 0.36f});
+    b.AddBox(matCream,   mPos + Vec3{0, 23.5f, 0}, {mw + 1.05f, 0.55f, mw + 1.05f});
+    b.AddBox(matZellige, mPos + Vec3{0, 32.6f, 0}, {mw + 0.32f, 1.85f, mw + 0.32f});
+    b.AddBox(matCobalt,  mPos + Vec3{0, 33.85f,0}, {mw + 0.44f, 0.62f, mw + 0.44f});
+    b.AddBox(matBrass,   mPos + Vec3{0, 34.35f,0}, {mw + 0.52f, 0.22f, mw + 0.52f});
+    b.AddBox(matCream,   mPos + Vec3{0, 35.05f,0}, {mw + 1.15f, 0.65f, mw + 1.15f});
+    b.AddBox(matCream,   mPos + Vec3{0, 35.75f,0}, {mw + 1.82f, 0.78f, mw + 1.82f});
+    b.AddBox(matWhite,   mPos + Vec3{0, 36.60f,0}, {mw + 1.56f, 1.02f, mw + 1.56f});
     for (int side = 0; side < 4; ++side)
     {
         const float sa = side * Core::kHalfPi;
         const Vec3 dir{std::sin(sa), 0, std::cos(sa)};
         const Vec3 tan{std::cos(sa), 0, -std::sin(sa)};
-        b.AddCylinderBetween(matBrass, mPos + dir * 2.28f + Vec3{0, 22.7f, 0},
-                             mPos + dir * 2.84f + Vec3{0, 22.55f, 0}, 0.08f, 0.26f, 10);
-        b.AddBox(matGlass, mPos + Vec3{0, 14.8f, 0} + dir * 2.31f - tan * 0.56f, {0.66f, 2.1f, 0.16f}, sa);
-        b.AddBox(matGlass, mPos + Vec3{0, 14.8f, 0} + dir * 2.31f + tan * 0.56f, {0.66f, 2.1f, 0.16f}, sa);
-        b.AddBox(matGlass, mPos + Vec3{0, 8.8f,  0} + dir * 2.31f, {0.74f, 1.9f, 0.16f}, sa);
+        b.AddCylinderBetween(matBrass, mPos + dir * 2.95f + Vec3{0, 36.6f, 0},
+                             mPos + dir * 3.55f + Vec3{0, 36.45f, 0}, 0.09f, 0.28f, 10);
+        for (int k = -2; k <= 2; ++k)
+        {
+            b.AddBox(matWhite, mPos + dir * 3.02f + tan * (k * 1.14f) + Vec3{0, 37.38f, 0}, {0.42f, 0.62f, 0.42f});
+        }
+        b.AddBox(matGlass, mPos + Vec3{0, 15.6f, 0} + dir * (mh + 0.04f) - tan * 0.58f, {0.62f, 2.2f, 0.14f}, sa);
+        b.AddBox(matGlass, mPos + Vec3{0, 15.6f, 0} + dir * (mh + 0.04f) + tan * 0.58f, {0.62f, 2.2f, 0.14f}, sa);
+        b.AddBox(matLantern, mPos + Vec3{0, 39.4f, 0} + dir * 1.48f, {0.72f, 2.15f, 0.14f}, sa);
     }
-    b.AddBox(matCream,   mPos + Vec3{0, 23.2f, 0}, {5.2f, 1.35f, 5.2f});
-    b.AddBox(matWhite,   mPos + Vec3{0, 26.2f, 0}, {2.68f, 4.8f, 2.68f});
-    b.AddBox(matZellige, mPos + Vec3{0, 28.0f, 0}, {2.82f, 0.90f, 2.82f});
-    b.AddRibbedDome(matEmerald, mPos + Vec3{0, 28.5f, 0}, 1.50f, 2.15f, 14, 10);
-    b.AddCylinderY(matBrass, mPos + Vec3{0, 30.5f, 0}, 0.08f, 0.04f, 3.2f, 8);
-    b.AddSphere(matBrass, mPos + Vec3{0, 31.4f, 0}, 0.36f, 0.34f, 0.36f, 8, 10);
-    b.AddSphere(matBrass, mPos + Vec3{0, 32.15f,0}, 0.26f, 0.25f, 0.26f, 8, 10);
-    b.AddSphere(matBrass, mPos + Vec3{0, 32.72f,0}, 0.19f, 0.18f, 0.19f, 8, 10);
+    // Upper lantern pavilion + ribbed emerald cupola + gleaming 3-sphere brass Jamour finial (total ~47.4m!)
+    b.AddBox(matWhite,   mPos + Vec3{0, 39.3f, 0}, {2.88f, 5.2f, 2.88f});
+    b.AddBox(matZellige, mPos + Vec3{0, 41.45f,0}, {3.04f, 0.92f, 3.04f});
+    b.AddRibbedDome(matEmerald, mPos + Vec3{0, 41.95f, 0}, 1.62f, 2.45f, 14, 10);
+    b.AddCylinderY(matBrass, mPos + Vec3{0, 44.30f, 0}, 0.11f, 0.04f, 3.6f, 8);
+    b.AddSphere(matBrass, mPos + Vec3{0, 45.05f, 0}, 0.42f, 0.40f, 0.42f, 8, 10);
+    b.AddSphere(matBrass, mPos + Vec3{0, 45.92f, 0}, 0.30f, 0.28f, 0.30f, 8, 10);
+    b.AddSphere(matBrass, mPos + Vec3{0, 46.62f, 0}, 0.22f, 0.20f, 0.22f, 8, 10);
 
     return m;
 }
@@ -796,17 +857,26 @@ inline SceneModel BuildKetchaouaMosque()
         b.AddBox(matDark, {a * 3.8f, 6.4f, 9.55f}, {1.6f, 4.6f, 0.28f});
     }
 
+    const int matSebkaK  = m.AddMaterial({"Mosque_MinaretSebka", ColorRGBA::FromSRGB8(255, 255, 255), 0.06f, 0.56f});
+    const int matMihrabK = m.AddMaterial({"Mosque_MihrabWall",   ColorRGBA::FromSRGB8(255, 255, 255), 0.10f, 0.28f, {0.08f, 0.07f, 0.05f}});
+    b.AddQuad(matMihrabK, {-2.5f, 3.86f, -11.45f}, {2.5f, 3.86f, -11.45f}, {2.5f, 11.4f, -11.45f}, {-2.5f, 11.4f, -11.45f},
+              {0,1},{1,1},{1,0},{0,0});
+
+    // Towering 48m twin Ketchaoua Ottoman-Maghrebi octagonal minarets with carved Sebka masonry!
     for (int side = -1; side <= 1; side += 2)
     {
-        const Vec3 mp{side * 8.4f, 3.8f, 9.2f};
-        b.AddBox(matStone, mp + Vec3{0, 6.5f, 0}, {5.0f, 13.0f, 5.0f});
-        b.AddCylinderY(matWhite, mp + Vec3{0, 13.0f, 0}, 2.45f, 2.35f, 11.0f, 8);
-        b.AddCylinderY(matTile,  mp + Vec3{0, 22.8f, 0}, 2.58f, 2.58f, 1.1f, 8);
-        b.AddCylinderY(matStone, mp + Vec3{0, 24.0f, 0}, 2.95f, 2.95f, 1.0f, 8);
-        b.AddCylinderY(matWhite, mp + Vec3{0, 25.0f, 0}, 1.75f, 1.65f, 5.2f, 8);
-        b.AddRibbedDome(matStone, mp + Vec3{0, 30.2f, 0}, 1.70f, 2.9f, 8, 8);
-        b.AddCylinderY(matBrass, mp + Vec3{0, 33.1f, 0}, 0.09f, 0.04f, 3.4f, 8);
-        b.AddSphere(matBrass, mp + Vec3{0, 34.4f, 0}, 0.34f, 0.34f, 0.34f, 6, 8);
+        const Vec3 mp{side * 8.6f, 3.8f, 9.2f};
+        b.AddBox(matStone, mp + Vec3{0, 7.5f, 0}, {5.2f, 15.0f, 5.2f});
+        b.AddQuad(matSebkaK, mp+Vec3{-2.2f,2.0f,2.63f}, mp+Vec3{2.2f,2.0f,2.63f}, mp+Vec3{2.2f,14.2f,2.63f}, mp+Vec3{-2.2f,14.2f,2.63f}, {0,1},{1,1},{1,0},{0,0});
+        b.AddCylinderY(matSebkaK, mp + Vec3{0, 15.0f, 0}, 2.55f, 2.40f, 15.5f, 8);
+        b.AddCylinderY(matTile,   mp + Vec3{0, 29.8f, 0}, 2.70f, 2.70f, 1.25f, 8);
+        b.AddCylinderY(matStone,  mp + Vec3{0, 31.1f, 0}, 3.25f, 3.25f, 1.15f, 8);
+        b.AddCylinderY(matWhite,  mp + Vec3{0, 32.25f, 0}, 1.95f, 1.82f, 6.8f, 8);
+        b.AddCylinderY(matTile,   mp + Vec3{0, 38.6f, 0}, 2.08f, 2.08f, 0.72f, 8);
+        b.AddRibbedDome(matStone, mp + Vec3{0, 39.2f, 0}, 1.90f, 3.6f, 10, 8);
+        b.AddCylinderY(matBrass,  mp + Vec3{0, 42.8f, 0}, 0.11f, 0.04f, 4.2f, 8);
+        b.AddSphere(matBrass,     mp + Vec3{0, 43.9f, 0}, 0.42f, 0.42f, 0.42f, 6, 8);
+        b.AddSphere(matBrass,     mp + Vec3{0, 44.8f, 0}, 0.28f, 0.28f, 0.28f, 6, 8);
     }
 
     b.AddCylinderY(matStone, {0, 16.6f, -2.5f}, 6.8f, 6.8f, 3.2f, 8);
@@ -1034,14 +1104,27 @@ inline SceneModel BuildAlgiersHaussmannBuilding(bool withCafeGround = false)
         }
     }
 
+    // Authentic Algerian pitched terracotta roof tiles (قرمود) + red clay hollow brick (ياجور) parapet & chimneys!
+    const int matQarmoud = m.AddMaterial({"Algiers_RoofQarmoud", ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.78f});
+    const int matYajour  = m.AddMaterial({"Algiers_BrickYajour", ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.86f});
+    // Sloped mansard/Mediterranean qarmoud roof overhangs on front & rear
+    b.AddBox(matQarmoud, {0.0f, totalH + 1.55f,  D * 0.25f + 0.15f}, {W + 0.85f, 0.28f, D * 0.56f}, 0.0f,  Core::DegToRad(22.0f));
+    b.AddBox(matQarmoud, {0.0f, totalH + 1.55f, -D * 0.25f - 0.15f}, {W + 0.85f, 0.28f, D * 0.56f}, 0.0f, -Core::DegToRad(22.0f));
+    b.AddBox(matQarmoud, {0.0f, totalH + 2.42f, 0.0f},               {W + 0.92f, 0.42f, 0.65f});
+    // Red clay Algerian brick (ياجور) rooftop staircase penthouse, side wall band & twin chimneys
+    b.AddBox(matYajour,  {-W * 0.30f, totalH + 1.85f, -1.6f}, {3.6f, 2.2f, 3.2f});
+    b.AddBox(matYajour,  { W * 0.36f, totalH + 2.65f,  1.2f}, {1.05f, 1.65f, 1.05f});
+    b.AddBox(matYajour,  {-W * 0.48f - 0.04f, totalH * 0.50f, 0.0f}, {0.14f, totalH * 0.94f, D * 0.94f});
+    b.AddBox(matYajour,  { W * 0.48f + 0.04f, totalH * 0.50f, 0.0f}, {0.14f, totalH * 0.94f, D * 0.94f});
+
     // Rooftop Algerian satellite dishes ("paraboles") & blue water cistern tank
     for (int d = 0; d < 3; ++d)
     {
-        const Vec3 dp{-4.2f + d * 4.0f, totalH + 1.1f, 2.4f - (d % 2) * 3.2f};
+        const Vec3 dp{-4.2f + d * 4.0f, totalH + 2.55f, 2.4f - (d % 2) * 3.2f};
         b.AddCylinderY(matIron, dp, 0.06f, 0.05f, 1.15f, 6);
         b.AddSphere(matACBody, dp + Vec3{0.0f, 1.25f, 0.18f}, 0.62f, 0.56f, 0.16f, 6, 12);
     }
-    b.AddCylinderY(matBlueShut, {4.6f, totalH + 1.0f, -3.4f}, 1.05f, 1.05f, 1.75f, 12);
+    b.AddCylinderY(matBlueShut, {4.6f, totalH + 2.15f, -3.4f}, 1.05f, 1.05f, 1.75f, 12);
 
     return m;
 }
@@ -1126,6 +1209,17 @@ inline SceneModel BuildAlgiersCasbahHouse()
         b.AddBox(matDoor, {w * 4.84f, 8.7f, -1.6f}, {0.14f, 1.35f, 1.05f});
     }
     b.AddBox(matCedar, {0.0f, 1.55f, -4.86f}, {1.45f, 2.45f, 0.16f});
+
+    // Authentic Algerian red clay brick (ياجور) lower wall & rooftop pitched terracotta tiles (قرمود)!
+    const int matYajourC  = m.AddMaterial({"Algiers_BrickYajour", ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.86f});
+    const int matQarmoudC = m.AddMaterial({"Algiers_RoofQarmoud", ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.78f});
+    b.AddBox(matYajourC,  { 0.0f, 11.45f, 6.72f}, {9.85f, 0.92f, 0.36f});
+    b.AddBox(matYajourC,  {-4.82f, 5.45f, 0.9f},  {0.20f, 10.6f, 10.8f});
+    b.AddBox(matYajourC,  { 0.0f, 12.1f, -2.2f},  {4.4f, 2.2f, 3.8f});
+    b.AddBox(matQarmoudC, { 0.0f, 13.45f, -1.25f},{4.85f, 0.24f, 2.45f}, 0.0f,  Core::DegToRad(24.0f));
+    b.AddBox(matQarmoudC, { 0.0f, 13.45f, -3.15f},{4.85f, 0.24f, 2.45f}, 0.0f, -Core::DegToRad(24.0f));
+    b.AddBox(matQarmoudC, { 0.0f, 11.25f, 6.95f}, {10.2f, 0.22f, 1.35f}, 0.0f,  Core::DegToRad(22.0f));
+    b.AddBox(matQarmoudC, { 0.0f,  3.82f, 6.22f}, {3.6f,  0.18f, 1.15f}, 0.0f,  Core::DegToRad(20.0f));
 
     // Adjacent stepped limestone Casbah alley steps (droudj)
     for (int s = 0; s < 10; ++s)
@@ -2369,6 +2463,391 @@ inline SceneModel BuildAlgiersDistrictShowcase()
     }
 
     return scene;
+}
+
+// ============================================================================
+// 28. OFFICIAL DGSN 1548 ALGERIAN POLICE STATION (مفوضية الشرطة البلدية · الجزائر 16)
+// ============================================================================
+inline SceneModel BuildDgsnPoliceStation()
+{
+    SceneModel m;
+    m.name = "DgsnPoliceStation";
+    MeshBuilder b(m);
+
+    const int matYajour = m.AddMaterial({"Algiers_BrickYajour",   ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.84f});
+    const int matStone  = m.AddMaterial({"Algiers_FacadeRich",    ColorRGBA::FromSRGB8(226, 218, 204), 0.0f, 0.66f});
+    const int matNavy   = m.AddMaterial({"DGSN_NavySteel",        ColorRGBA::FromSRGB8(14, 46, 98),    0.35f, 0.36f});
+    const int matGlass  = m.AddMaterial({"DGSN_DarkGlass",        ColorRGBA::FromSRGB8(18, 36, 56),    0.20f, 0.12f, {0.06f, 0.12f, 0.18f}});
+    const int matSign   = m.AddMaterial({"DGSN_PlaqueSign",       ColorRGBA::FromSRGB8(255, 255, 255), 0.08f, 0.24f, {0.26f, 0.30f, 0.38f}});
+    const int matRoof   = m.AddMaterial({"Algiers_RoofQarmoud",   ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.78f});
+    const int matBlueLED= m.AddMaterial({"DGSN_StrobeBlue",       ColorRGBA::FromSRGB8(40, 140, 255),  0.0f, 0.10f, {1.8f, 2.8f, 5.2f}});
+    const int matRedLED = m.AddMaterial({"DGSN_StrobeRed",        ColorRGBA::FromSRGB8(255, 45, 55),   0.0f, 0.10f, {4.5f, 0.6f, 0.5f}});
+    const int matGran   = m.AddMaterial({"Plaza_SlateGranite",    ColorRGBA::FromSRGB8(122, 124, 128), 0.04f, 0.72f});
+    const int matChrome = m.AddMaterial({"Steel_Mast",            ColorRGBA::FromSRGB8(196, 202, 210), 0.88f, 0.22f});
+    const int matGreen  = m.AddMaterial({"DZ_FlagGreen",          ColorRGBA::FromSRGB8(0, 118, 58),    0.0f, 0.72f, {0,0,0}, true});
+    const int matWhite  = m.AddMaterial({"DZ_FlagWhite",          ColorRGBA::FromSRGB8(230, 230, 224), 0.0f, 0.72f, {0,0,0}, true});
+    const int matRed    = m.AddMaterial({"DZ_FlagRed",            ColorRGBA::FromSRGB8(204, 18, 36),   0.0f, 0.65f, {0,0,0}, true});
+
+    // Raised granite podium & 3 wide entrance steps
+    b.AddBox(matGran, {0, 0.28f, 0.0f}, {20.4f, 0.56f, 13.6f});
+    for (int s = 0; s < 3; ++s)
+    {
+        b.AddBox(matGran, {0, 0.09f + s * 0.18f, 7.25f - s * 0.38f}, {6.6f, 0.18f, 0.44f});
+    }
+    // Lower red clay brick (ياجور) security dado + two upper dressed sandstone floors
+    b.AddBox(matYajour, {0, 1.95f, 0.0f}, {19.2f, 2.80f, 12.2f});
+    b.AddBox(matStone,  {0, 6.20f, 0.0f}, {19.0f, 5.75f, 12.0f});
+    // Horizontal official Algerian flag tricolor + DGSN navy cornice fascia
+    b.AddBox(matNavy,   {0, 9.25f, 0.0f}, {19.8f, 0.86f, 12.8f});
+    b.AddBox(matGreen,  {0, 9.78f, 6.42f},{19.8f, 0.18f, 0.12f});
+    b.AddBox(matWhite,  {0, 9.96f, 6.42f},{19.8f, 0.18f, 0.12f});
+    b.AddBox(matRed,    {0, 10.14f,6.42f},{19.8f, 0.18f, 0.12f});
+    // Pitched qarmoud perimeter roof crown & central radio comms tower
+    b.AddBox(matRoof,   {0, 10.55f,  3.2f}, {19.8f, 0.26f, 6.8f}, 0.0f,  Core::DegToRad(14.0f));
+    b.AddBox(matRoof,   {0, 10.55f, -3.2f}, {19.8f, 0.26f, 6.8f}, 0.0f, -Core::DegToRad(14.0f));
+    b.AddCylinderY(matChrome, {6.4f, 10.4f, -2.0f}, 0.12f, 0.05f, 6.8f, 8);
+    b.AddSphere(matRedLED,    {6.4f, 17.3f, -2.0f}, 0.18f, 0.18f, 0.18f, 6, 8);
+    // Columned entrance portico + HUGE razor-sharp glowing DGSN 1548 facade sign!
+    b.AddBox(matNavy, {0, 4.35f, 7.15f}, {7.8f, 1.85f, 2.55f});
+    for (int cx = -1; cx <= 1; cx += 2)
+    {
+        b.AddBox(matStone, {cx * 3.35f, 2.05f, 8.05f}, {0.74f, 3.05f, 0.74f});
+        b.AddBox(matNavy,  {cx * 3.35f, 0.72f, 8.05f}, {0.92f, 0.42f, 0.92f});
+    }
+    b.AddQuad(matSign, {-3.55f, 3.55f, 8.46f}, {3.55f, 3.55f, 8.46f}, {3.55f, 5.18f, 8.46f}, {-3.55f, 5.18f, 8.46f},
+              {0,1},{1,1},{1,0},{0,0});
+    // Dual rooftop flashing LED police light beacons on portico + dark recessed glass entrance doors
+    b.AddBox(matBlueLED, {-2.2f, 5.42f, 8.15f}, {1.65f, 0.26f, 0.36f});
+    b.AddBox(matRedLED,  { 2.2f, 5.42f, 8.15f}, {1.65f, 0.26f, 0.36f});
+    b.AddBox(matGlass,   { 0.0f, 2.05f, 6.14f}, {3.4f, 2.85f, 0.18f});
+    b.AddBox(matNavy,    { 0.0f, 2.05f, 6.24f}, {0.14f, 2.85f, 0.12f});
+    // Crisp recessed blue-framed architectural windows across front, back & sides (2 floors)
+    for (int col = -3; col <= 3; ++col)
+    {
+        if (col == 0) continue;
+        const float wx = col * 2.55f;
+        for (int fl = 0; fl < 2; ++fl)
+        {
+            const float wy = (fl == 0) ? 2.15f : 6.75f;
+            if (fl == 0 && std::abs(col) <= 1) continue;
+            b.AddBox(matNavy,  {wx, wy,  6.08f}, {1.62f, 1.92f, 0.22f});
+            b.AddBox(matGlass, {wx, wy,  6.17f}, {1.38f, 1.66f, 0.08f});
+            b.AddBox(matNavy,  {wx, wy, -6.08f}, {1.62f, 1.92f, 0.22f});
+            b.AddBox(matGlass, {wx, wy, -6.17f}, {1.38f, 1.66f, 0.08f});
+        }
+    }
+    // Security guard booth & Algerian flag mast on front plaza corner
+    b.AddBox(matNavy,   {-8.2f, 1.45f, 7.65f}, {1.85f, 2.55f, 1.85f});
+    b.AddBox(matGlass,  {-8.2f, 1.95f, 7.65f}, {1.92f, 1.12f, 1.45f});
+    b.AddCylinderY(matChrome, {8.4f, 0.56f, 7.8f}, 0.09f, 0.05f, 8.8f, 8);
+    b.AddBox(matGreen,  {9.25f, 8.55f, 7.8f}, {1.70f, 1.35f, 0.06f});
+    b.AddBox(matWhite,  {10.95f,8.55f, 7.8f}, {1.70f, 1.35f, 0.06f});
+    b.AddSphere(matRed, {10.10f,8.55f, 7.8f}, 0.34f, 0.34f, 0.08f, 6, 8);
+    // Steel security bollards across entrance front
+    for (int bp = -4; bp <= 4; ++bp)
+    {
+        if (std::abs(bp) <= 1) continue;
+        b.AddCylinderY(matNavy, {bp * 2.1f, 0.0f, 9.25f}, 0.14f, 0.14f, 0.92f, 8);
+        b.AddCylinderY(matChrome, {bp * 2.1f, 0.78f, 9.25f}, 0.145f, 0.145f, 0.10f, 8);
+    }
+    return m;
+}
+
+// ============================================================================
+// 29. GRAND WALKABLE ALGERIAN CHAABI CAFÉ (مقهى البهجة الشعبي الكبير · 22m x 16m!)
+//     Full open-door interior w/ mosaic zellige floor, marble espresso/tea bar,
+//     8 bistro tables + dominoes, acoustic Chaabi stage + speakers, warm brass
+//     pendant lanterns, AND 4 LARGE FRAMED ARTISTIC WALL MURALS & PAINTINGS!
+// ============================================================================
+inline SceneModel BuildGrandChaabiCafe()
+{
+    SceneModel m;
+    m.name = "GrandChaabiCafe";
+    MeshBuilder b(m);
+
+    const int matFloor   = m.AddMaterial({"Cafe_ZelligeFloor",    ColorRGBA::FromSRGB8(255, 255, 255), 0.08f, 0.28f});
+    const int matWallIn  = m.AddMaterial({"Cafe_WarmPlaster",     ColorRGBA::FromSRGB8(226, 208, 176), 0.0f, 0.72f});
+    const int matWallOut = m.AddMaterial({"Algiers_FacadeRich",   ColorRGBA::FromSRGB8(218, 198, 166), 0.0f, 0.70f});
+    const int matYajour  = m.AddMaterial({"Algiers_BrickYajour",  ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.84f});
+    const int matQarmoud = m.AddMaterial({"Algiers_RoofQarmoud",  ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.78f});
+    const int matDado    = m.AddMaterial({"Mosque_ZelligeTeal",   ColorRGBA::FromSRGB8(255, 255, 255), 0.12f, 0.24f});
+    const int matCedar   = m.AddMaterial({"Cafe_CarvedCedar",     ColorRGBA::FromSRGB8(92, 52, 26),    0.06f, 0.50f});
+    const int matGold    = m.AddMaterial({"Cafe_BrassGold",       ColorRGBA::FromSRGB8(222, 176, 56),  0.90f, 0.20f});
+    const int matMarble  = m.AddMaterial({"Cafe_CounterMarble",   ColorRGBA::FromSRGB8(228, 222, 212), 0.10f, 0.22f});
+    const int matEmerald = m.AddMaterial({"Cafe_EmeraldVelvet",   ColorRGBA::FromSRGB8(12, 114, 68),   0.04f, 0.76f});
+    const int matCream   = m.AddMaterial({"Cafe_AwningCream",     ColorRGBA::FromSRGB8(236, 224, 196), 0.0f, 0.78f});
+    const int matIron    = m.AddMaterial({"Cafe_WroughtIron",     ColorRGBA::FromSRGB8(32, 36, 40),    0.80f, 0.36f});
+    const int matGlass   = m.AddMaterial({"Cafe_WarmWindow",      ColorRGBA::FromSRGB8(190, 216, 224), 0.14f, 0.10f, {0.14f, 0.11f, 0.06f}});
+    const int matLamp    = m.AddMaterial({"Cafe_LanternGlow",     ColorRGBA::FromSRGB8(255, 218, 128), 0.0f, 0.10f, {2.1f, 1.45f, 0.55f}});
+    const int matSign    = m.AddMaterial({"Cafe_FlagshipSign",    ColorRGBA::FromSRGB8(255, 255, 255), 0.06f, 0.26f, {0.32f, 0.26f, 0.14f}});
+    const int matMural   = m.AddMaterial({"Cafe_ChaabiMural",     ColorRGBA::FromSRGB8(255, 255, 255), 0.04f, 0.42f, {0.12f, 0.10f, 0.07f}});
+    const int matMusic   = m.AddMaterial({"Cafe_ChaabiMusicians", ColorRGBA::FromSRGB8(255, 255, 255), 0.04f, 0.42f, {0.12f, 0.10f, 0.07f}});
+    const int matPaint   = m.AddMaterial({"Cafe_CasbahPainting",  ColorRGBA::FromSRGB8(255, 255, 255), 0.04f, 0.42f, {0.10f, 0.09f, 0.06f}});
+    const int matGraf    = m.AddMaterial({"Cafe_CasbahGraffiti",  ColorRGBA::FromSRGB8(255, 255, 255), 0.04f, 0.45f, {0.10f, 0.09f, 0.06f}});
+    const int matRed     = m.AddMaterial({"Cafe_MintTeaAmber",    ColorRGBA::FromSRGB8(186, 86, 22),   0.18f, 0.16f});
+
+    // Dimensions: W=22m (-11..+11), D=16m (-8..+8), ceiling H=5.4m, floor top y=+0.24m (gentle walkable ramp!)
+    // Tiled mosaic floor (4x3 tiled quads for razor-sharp pattern scale!)
+    b.AddBox(matMarble, {0, 0.11f, 0.0f}, {22.8f, 0.22f, 16.8f});
+    for (int tx = -2; tx < 2; ++tx)
+    {
+        for (int tz = -2; tz < 2; ++tz)
+        {
+            const float x0 = tx * 5.4f, x1 = x0 + 5.4f;
+            const float z0 = tz * 3.9f, z1 = z0 + 3.9f;
+            b.AddQuad(matFloor, {x0, 0.245f, z1}, {x1, 0.245f, z1}, {x1, 0.245f, z0}, {x0, 0.245f, z0},
+                      {0,0}, {2,0}, {2,1.5f}, {0,1.5f});
+        }
+    }
+    // Gentle wide walk-in entrance threshold ramp at z = +8.0..+9.4m
+    b.AddBox(matMarble, {0, 0.11f, 8.65f}, {6.4f, 0.16f, 1.45f}, 0.0f, Core::DegToRad(8.5f));
+
+    // HOLLOW 4-WALL SHELL WITH WIDE OPEN DOUBLE ARCHWAY DOORWAY (x in [-2.85..+2.85], z = +8.0m)
+    const float H = 5.40f;
+    // Rear wall (-Z = -8.0m)
+    b.AddBox(matWallIn,  {0.0f, H * 0.5f, -7.85f}, {22.0f, H, 0.48f});
+    b.AddBox(matDado,    {0.0f, 0.92f,    -7.56f}, {21.2f, 1.36f, 0.08f});
+    // Left wall (-X = -11.0m) & Right wall (+X = +11.0m)
+    b.AddBox(matWallIn,  {-10.85f, H * 0.5f, 0.0f}, {0.48f, H, 16.0f});
+    b.AddBox(matDado,    {-10.56f, 0.92f,    0.0f}, {0.08f, 1.36f, 15.2f});
+    b.AddBox(matWallIn,  { 10.85f, H * 0.5f, 0.0f}, {0.48f, H, 16.0f});
+    b.AddBox(matDado,    { 10.56f, 0.92f,    0.0f}, {0.08f, 1.36f, 15.2f});
+    // Exterior brick (ياجور) corner pilasters & lower dado trim
+    for (int sx = -1; sx <= 1; sx += 2)
+    {
+        for (int sz = -1; sz <= 1; sz += 2)
+        {
+            b.AddBox(matYajour, {sx * 11.05f, H * 0.5f, sz * 8.02f}, {0.95f, H + 0.4f, 0.95f});
+        }
+        // Front wall wings leaving wide 5.7m open double entrance portal at center!
+        b.AddBox(matWallOut, {sx * 6.95f, H * 0.5f, 7.85f}, {8.2f, H, 0.48f});
+        b.AddBox(matYajour,  {sx * 6.95f, 0.85f,    8.12f}, {8.0f, 1.28f, 0.14f});
+        // Panoramic storefront glass windows with carved cedar mullions
+        b.AddBox(matCedar,   {sx * 6.95f, 2.75f, 8.10f}, {5.6f, 2.45f, 0.18f});
+        b.AddBox(matGlass,   {sx * 6.95f, 2.75f, 8.14f}, {5.15f, 2.05f, 0.08f});
+        b.AddBox(matCedar,   {sx * 6.95f, 2.75f, 8.19f}, {0.14f, 2.15f, 0.10f});
+        // Open carved cedar entrance double doors swung invitingly inward
+        b.AddBox(matCedar,   {sx * 3.05f, 2.12f, 7.15f}, {0.14f, 3.65f, 1.35f});
+    }
+    // High lintel above open doorway + carved cedar arch trim
+    b.AddBox(matWallOut, {0.0f, 4.72f, 7.85f}, {6.1f, 1.38f, 0.52f});
+    b.AddBox(matCedar,   {0.0f, 4.02f, 7.92f}, {6.15f, 0.26f, 0.62f});
+
+    // Illuminated GRAND CAFÉ EL BAHDJA exterior signboard + striped green/cream Algiers awning!
+    b.AddBox(matCedar, {0.0f, 5.25f, 8.48f}, {11.4f, 1.62f, 0.36f});
+    b.AddQuad(matSign, {-5.35f, 4.58f, 8.69f}, {5.35f, 4.58f, 8.69f}, {5.35f, 5.92f, 8.69f}, {-5.35f, 5.92f, 8.69f},
+              {0,1},{1,1},{1,0},{0,0});
+    for (int st = 0; st < 18; ++st)
+    {
+        const float sx = -9.35f + st * 1.10f;
+        b.AddBox((st % 2 == 0) ? matEmerald : matCream,
+                 {sx, 3.92f, 9.65f}, {1.08f, 0.08f, 2.95f}, 0.0f, Core::DegToRad(16.0f));
+    }
+
+    // Coffered cedar ceiling & pitched Algerian terracotta roof (قرمود!)
+    b.AddBox(matWallOut, {0.0f, H + 0.22f, 0.0f}, {22.6f, 0.44f, 16.6f});
+    b.AddBox(matQarmoud, {0.0f, H + 1.48f,  4.3f}, {23.4f, 0.28f, 9.2f}, 0.0f,  Core::DegToRad(18.0f));
+    b.AddBox(matQarmoud, {0.0f, H + 1.48f, -4.3f}, {23.4f, 0.28f, 9.2f}, 0.0f, -Core::DegToRad(18.0f));
+    b.AddBox(matQarmoud, {0.0f, H + 2.75f,  0.0f}, {23.5f, 0.42f, 0.68f});
+    for (int bx = -4; bx <= 4; ++bx)
+    {
+        b.AddBox(matCedar, {bx * 2.45f, H - 0.14f, 0.0f}, {0.26f, 0.30f, 15.6f});
+    }
+
+    // Warm hanging Maghrebi brass pendant lanterns illuminating the whole interior!
+    for (int lx = -2; lx <= 2; ++lx)
+    {
+        for (int lz = -1; lz <= 1; ++lz)
+        {
+            const float px = lx * 4.1f;
+            const float pz = lz * 4.4f;
+            b.AddCylinderY(matGold, {px, H - 1.15f, pz}, 0.03f, 0.03f, 1.05f, 6);
+            b.AddCylinderY(matGold, {px, H - 1.25f, pz}, 0.24f, 0.10f, 0.18f, 8);
+            b.AddSphere(matLamp,    {px, H - 1.46f, pz}, 0.24f, 0.30f, 0.24f, 8, 10);
+        }
+    }
+
+    // =========================================================================
+    // 4 MASSIVE FRAMED ARTISTIC WALL MURALS & PAINTINGS (رسومات فنية داخل المقهى!)
+    // =========================================================================
+    // 1. Center-Right Rear Wall: GRAND CHAABI MUSICIANS OIL PAINTING (5.6m x 3.1m!)
+    b.AddBox(matCedar, { 3.2f, 3.25f, -7.54f}, {6.05f, 3.45f, 0.14f});
+    b.AddBox(matGold,  { 3.2f, 3.25f, -7.48f}, {5.82f, 3.24f, 0.06f});
+    b.AddQuad(matMusic, {0.38f, 1.72f, -7.43f}, {6.02f, 1.72f, -7.43f}, {6.02f, 4.78f, -7.43f}, {0.38f, 4.78f, -7.43f},
+              {0,1},{1,1},{1,0},{0,0});
+
+    // 2. Left Wall (-X): GRAND ZELLIGE-BORDERED MANDOLE & MINT TEA MURAL (6.2m x 3.2m!)
+    b.AddBox(matCedar, {-10.54f, 3.25f, -0.4f}, {0.14f, 3.55f, 6.65f});
+    b.AddBox(matGold,  {-10.48f, 3.25f, -0.4f}, {0.06f, 3.34f, 6.42f});
+    b.AddQuad(matMural, {-10.43f, 1.66f, 2.72f}, {-10.43f, 1.66f, -3.52f}, {-10.43f, 4.84f, -3.52f}, {-10.43f, 4.84f, 2.72f},
+              {0,1},{1,1},{1,0},{0,0});
+
+    // 3. Right Wall (+X): FRAMED HISTORIC CASBAH OIL PAINTING (two balanced frames!)
+    for (int pf = 0; pf < 2; ++pf)
+    {
+        const float pz = (pf == 0) ? -2.8f : 2.6f;
+        b.AddBox(matCedar, {10.54f, 3.25f, pz}, {0.14f, 3.35f, 2.75f});
+        b.AddQuad((pf == 0) ? matPaint : matMural,
+                  {10.44f, 1.68f, pz - 1.24f}, {10.44f, 1.68f, pz + 1.24f},
+                  {10.44f, 4.82f, pz + 1.24f}, {10.44f, 4.82f, pz - 1.24f},
+                  {0,1},{1,1},{1,0},{0,0});
+    }
+
+    // 4. Left Rear Wall (above espresso counter): VIBRANT EL BAHDJA CASBAH ART MURAL!
+    b.AddBox(matCedar, {-5.5f, 3.45f, -7.54f}, {5.45f, 2.65f, 0.14f});
+    b.AddQuad(matGraf, {-8.08f, 2.24f, -7.44f}, {-2.92f, 2.24f, -7.44f}, {-2.92f, 4.66f, -7.44f}, {-8.08f, 4.66f, -7.44f},
+              {0,1},{1,1},{1,0},{0,0});
+
+    // LONG MARBLE & CEDAR ESPRESSO / MINT-TEA COUNTER BAR (rear-left)
+    b.AddBox(matCedar,  {-5.5f, 0.78f, -4.85f}, {8.2f, 1.08f, 0.92f});
+    b.AddBox(matDado,   {-5.5f, 0.78f, -4.36f}, {7.8f, 0.88f, 0.08f});
+    b.AddBox(matMarble, {-5.5f, 1.36f, -4.82f}, {8.55f, 0.12f, 1.16f});
+    // Back shelf sideboard + brass espresso machine + copper teapots + pastry glass case!
+    b.AddBox(matCedar,  {-5.5f, 0.82f, -6.95f}, {7.8f, 1.14f, 0.76f});
+    b.AddBox(matMarble, {-5.5f, 1.42f, -6.95f}, {7.9f, 0.08f, 0.82f});
+    b.AddBox(matGold,   {-7.2f, 1.78f, -4.82f}, {1.25f, 0.74f, 0.62f}); // Brass La Pavoni espresso machine!
+    b.AddBox(matIron,   {-7.2f, 1.56f, -4.54f}, {1.15f, 0.18f, 0.24f});
+    b.AddBox(matGlass,  {-3.1f, 1.72f, -4.82f}, {2.15f, 0.64f, 0.74f}); // Qalb El Louz & Makrout pastry case!
+    b.AddBox(matRed,    {-3.1f, 1.52f, -4.82f}, {1.85f, 0.14f, 0.56f});
+    for (int tp = 0; tp < 3; ++tp)
+    {
+        const float tx = -5.4f + tp * 0.62f;
+        b.AddCylinderY(matGold, {tx, 1.42f, -4.82f}, 0.13f, 0.07f, 0.28f, 10);
+        b.AddSphere(matGold,    {tx, 1.72f, -4.82f}, 0.05f, 0.06f, 0.05f, 6, 8);
+    }
+
+    // RAISED ACOUSTIC CHAABI STAGE NOOK (rear-right, under the grand Chaabi Musicians painting!)
+    b.AddBox(matCedar,   {5.6f, 0.44f, -5.2f}, {5.6f, 0.40f, 3.6f});
+    b.AddBox(matEmerald, {5.6f, 0.65f, -5.2f}, {5.1f, 0.05f, 3.1f}); // Velvet stage rug!
+    // Vintage wall-mounted acoustic stereo speakers + antique Chaabi radio box
+    for (int sp = -1; sp <= 1; sp += 2)
+    {
+        b.AddBox(matIron,  {5.6f + sp * 2.55f, 3.85f, -7.25f}, {0.58f, 0.92f, 0.46f});
+        b.AddCylinderY(matGold, {5.6f + sp * 2.55f, 3.72f, -6.99f}, 0.18f, 0.18f, 0.05f, 10);
+    }
+    b.AddBox(matCedar, {5.6f, 1.05f, -6.45f}, {1.25f, 0.78f, 0.52f});
+    b.AddBox(matGold,  {5.6f, 1.08f, -6.17f}, {0.92f, 0.42f, 0.06f});
+    // Sculpted display mandole & derbouka drum resting on the Chaabi stage!
+    b.AddCylinderY(matGold,  {4.35f, 0.68f, -5.05f}, 0.16f, 0.22f, 0.56f, 12);
+    b.AddSphere(matCedar,    {6.85f, 1.02f, -5.25f}, 0.34f, 0.24f, 0.14f, 8, 12);
+    b.AddCylinderBetween(matCedar, {6.85f, 1.18f, -5.25f}, {7.35f, 1.72f, -5.35f}, 0.05f, 0.04f, 8);
+
+    // 8 COZY INTERIOR MARBLE BISTRO TABLES, VELVET CHAIRS, DOMINOES & MINT TEA TRAYS!
+    const float tablePos[][2] = {
+        {-7.6f,  0.4f}, {-7.6f,  4.2f}, {-3.8f,  0.8f}, {-3.8f,  4.4f},
+        { 3.8f,  0.8f}, { 3.8f,  4.4f}, { 7.6f,  0.4f}, { 7.6f,  4.2f},
+    };
+    for (const auto& tp : tablePos)
+    {
+        const float tx = tp[0], tz = tp[1];
+        b.AddCylinderY(matIron,   {tx, 0.24f, tz}, 0.28f, 0.06f, 0.76f, 10);
+        b.AddCylinderY(matMarble, {tx, 1.00f, tz}, 0.62f, 0.62f, 0.06f, 14);
+        b.AddCylinderY(matGold,   {tx, 1.06f, tz}, 0.24f, 0.24f, 0.02f, 12); // Copper tea tray!
+        b.AddCylinderY(matRed,    {tx - 0.09f, 1.08f, tz}, 0.04f, 0.045f, 0.11f, 8);
+        b.AddCylinderY(matRed,    {tx + 0.09f, 1.08f, tz}, 0.04f, 0.045f, 0.11f, 8);
+        b.AddBox(matCream,        {tx, 1.075f, tz + 0.30f}, {0.26f, 0.02f, 0.14f}); // Domino tiles!
+        for (int ch = -1; ch <= 1; ch += 2)
+        {
+            const float cx = tx + ch * 0.94f;
+            b.AddBox(matEmerald, {cx, 0.70f, tz}, {0.48f, 0.08f, 0.48f});
+            b.AddBox(matIron,    {cx + ch * 0.22f, 1.04f, tz}, {0.06f, 0.62f, 0.46f});
+            b.AddCylinderY(matIron, {cx, 0.24f, tz}, 0.05f, 0.05f, 0.46f, 6);
+        }
+    }
+    // 4 outdoor sidewalk terrace tables flanking the open entrance
+    for (int ox = -1; ox <= 1; ox += 2)
+    {
+        for (int k = 0; k < 2; ++k)
+        {
+            const float tx = ox * (5.2f + k * 3.1f);
+            const float tz = 10.15f;
+            b.AddCylinderY(matIron,   {tx, 0.0f,  tz}, 0.24f, 0.05f, 0.75f, 8);
+            b.AddCylinderY(matMarble, {tx, 0.75f, tz}, 0.52f, 0.52f, 0.05f, 12);
+            b.AddBox(matEmerald,      {tx - 0.78f, 0.46f, tz}, {0.42f, 0.06f, 0.42f});
+            b.AddBox(matEmerald,      {tx + 0.78f, 0.46f, tz}, {0.42f, 0.06f, 0.42f});
+        }
+    }
+    // Emerald tufted velvet bench sofas along left & right walls
+    for (int sx = -1; sx <= 1; sx += 2)
+    {
+        b.AddBox(matEmerald, {sx * 9.95f, 0.68f, 2.2f}, {0.95f, 0.48f, 6.8f});
+        b.AddBox(matEmerald, {sx * 10.34f, 1.18f, 2.2f}, {0.22f, 0.62f, 6.8f});
+    }
+    return m;
+}
+
+// ============================================================================
+// 30. HIGH-DETAIL 3D SPINNING & STEERING AUTOMOTIVE WHEEL ASSEMBLY
+// ============================================================================
+inline SceneModel BuildWheel3D()
+{
+    SceneModel m;
+    m.name = "CarWheel3D";
+    MeshBuilder b(m);
+
+    const int matTire    = m.AddMaterial({"Wheel_RubberTire",   ColorRGBA::FromSRGB8(24, 26, 28),    0.02f, 0.86f});
+    const int matRim     = m.AddMaterial({"Wheel_MachinedRim",  ColorRGBA::FromSRGB8(198, 204, 212), 0.90f, 0.20f});
+    const int matDisc    = m.AddMaterial({"Wheel_BrakeRotor",   ColorRGBA::FromSRGB8(142, 146, 152), 0.86f, 0.34f});
+    const int matCaliper = m.AddMaterial({"Wheel_SportCaliper", ColorRGBA::FromSRGB8(204, 24, 34),   0.35f, 0.26f});
+
+    b.AddWheelAssembly(matTire, matRim, matDisc, matCaliper, {0, 0, 0}, 0.34f, 0.23f, 20);
+    // Extra 5-spoke dark sport detail ring so wheel rotation is unmistakably crisp in motion!
+    for (int sp = 0; sp < 5; ++sp)
+    {
+        const float a = sp * (Core::kTwoPi / 5.0f);
+        const Vec3 tip{0.105f, std::sin(a) * 0.20f, std::cos(a) * 0.20f};
+        b.AddCylinderBetween(matRim, {0.112f, 0, 0}, tip, 0.028f, 0.020f, 6);
+        b.AddCylinderBetween(matRim, {-0.112f, 0, 0}, {-tip.x, tip.y, tip.z}, 0.028f, 0.020f, 6);
+    }
+    return m;
+}
+
+// ============================================================================
+// 31. SMOOTH ORGANIC ALGERIAN QAMIS (قميص جزائري مطرّز) GARMENT MESHES
+//     Textured with T_Algerian_Qamis_D.jpg (ivory cotton + gold Sfifa strip!)
+//     Used automatically upon entering any mosque & throughout every Salat pose!
+// ============================================================================
+inline SceneModel BuildQamisGarmentPart(int partIdx)
+{
+    SceneModel m;
+    MeshBuilder b(m);
+    const int matQamis = m.AddMaterial({"Hero_QamisFabric", ColorRGBA::FromSRGB8(255, 255, 255), 0.02f, 0.78f});
+    const int matGold  = m.AddMaterial({"Hero_QamisSfifa",  ColorRGBA::FromSRGB8(218, 192, 134), 0.16f, 0.48f});
+
+    if (partIdx == 0)
+    {
+        // Upper embroidered Qamis chest/torso (base pivot at pelvis y=0 -> shoulders y=0.58m!)
+        m.name = "QamisTorso";
+        b.AddAnatomicalLimbY(matQamis, 0.56f, 0.0f, 0.205f, 0.132f, 0.195f, 0.130f, 0.185f, 0.125f, 18);
+        // Sculpted smooth rounded shoulders + traditional stand-up Maghrebi mandarin collar
+        b.AddSphere(matQamis, {-0.195f, 0.51f, 0.0f}, 0.088f, 0.082f, 0.095f, 8, 12);
+        b.AddSphere(matQamis, { 0.195f, 0.51f, 0.0f}, 0.088f, 0.082f, 0.095f, 8, 12);
+        b.AddCylinderY(matQamis, {0.0f, 0.54f, 0.0f}, 0.088f, 0.080f, 0.068f, 16);
+        b.AddCylinderY(matGold,  {0.0f, 0.592f, 0.0f}, 0.083f, 0.082f, 0.018f, 16);
+        // Front vertical gold-ivory sfifa chest placket stripe (-Z is front!)
+        b.AddBox(matGold, {0.0f, 0.39f, -0.132f}, {0.048f, 0.31f, 0.014f});
+    }
+    else if (partIdx == 1)
+    {
+        // Flowing ankle-length draped Qamis lower robe skirt (base pivot at pelvis y=0 -> hem y=-0.78m!)
+        m.name = "QamisSkirt";
+        b.AddAnatomicalLimbY(matQamis, 0.05f, -0.78f, 0.198f, 0.135f, 0.235f, 0.168f, 0.285f, 0.215f, 20);
+        b.AddCylinderY(matGold, {0.0f, -0.785f, 0.0f}, 0.286f, 0.283f, 0.022f, 20);
+    }
+    else if (partIdx == 2)
+    {
+        // Smooth flowing long sleeve segment (pivot at top joint y=0 -> y=-0.29m)
+        m.name = "QamisSleeve";
+        b.AddAnatomicalLimbY(matQamis, 0.02f, -0.29f, 0.072f, 0.072f, 0.064f, 0.064f, 0.056f, 0.056f, 14);
+        b.AddCylinderY(matGold, {0.0f, -0.292f, 0.0f}, 0.058f, 0.057f, 0.016f, 14);
+    }
+    else
+    {
+        // Kneeling/folded draped lower Qamis thigh-lap segment (pivot at hip y=0 -> knee y=-0.43m)
+        m.name = "QamisThigh";
+        b.AddAnatomicalLimbY(matQamis, 0.04f, -0.43f, 0.115f, 0.112f, 0.098f, 0.095f, 0.082f, 0.080f, 14);
+    }
+    return m;
 }
 
 } // namespace ElBahdja::AssetForge
