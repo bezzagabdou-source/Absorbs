@@ -133,7 +133,9 @@ async function main() {
         const g = window.__ALGER;
         // eye height is given as "metres above the terrain at that spot"
         g.player.teleport(c.eye[0], c.eye[2], g.player.heading);
-        const ey = g.player.position.y + c.eye[1];
+        // eye[1] is metres above the terrain unless the shot asks for an
+        // absolute altitude (c.abs)
+        const ey = c.abs ? c.eye[1] : g.player.position.y + c.eye[1];
         g.camera.position.set(c.eye[0], ey, c.eye[2]);
         g.camera.lookAt(c.look[0], c.look[1], c.look[2]);
         g.camera.fov = c.fov || 60;
