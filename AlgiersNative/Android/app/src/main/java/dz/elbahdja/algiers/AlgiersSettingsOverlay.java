@@ -130,18 +130,57 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
     };
 
     private static final String[] TELEPORT_NAMES = {
-        "🏛️ 1. مقام الشهيد · رياض الفتح",
-        "🕌 2. داخل المسجد مباشرة (قميص تلقائي + صلاة كاملة!)",
-        "☕ 3. داخل مقهى البهجة الشعبي الكبير (رسومات + غناء شعبي!)",
-        "🕌 4. جامع كتشاوة التاريخي (القصبة + داخل مفتوح)",
-        "🚓 5. مقر الأمن الوطني DGSN الرئيسي",
-        "⚓ 6. ميناء وخليج الجزائر (السفن والبحر)",
+        "🏛️ 1. مقام الشهيد الملكي · رياض الفتح",
+        "🧱 2. زنقة أولاد جون موفي (حي ضيق واقعي!)",
+        "☕ 3. مقهى البهجة الشعبي الكبير (شعبي أصيل)",
+        "🏘️ 4. ساحة القصبة السفلى والأزقة",
+        "🚓 5. مقر أمن الولاية DGSN 1548",
+        "⚓ 6. كورنيش وخليج الجزائر",
         "🏙️ 7. شارع بلوزداد · بلكور",
         "🌴 8. حديقة التجارب · الحامة",
-        "🕌 9. باب الوادي · ساحة الكتاني والجامع",
-        "🏛️ 10. ديدوش مراد · البريد المركزي",
-        "🏘️ 11. حيدرة · أعالي الأبيار",
-        "🛣️ 12. بن عكنون · الصابلات كورنيش العاصمة"
+        "🏛️ 9. ديدوش مراد · ساحة أودان",
+        "🌊 10. باب الوادي الساحلي",
+        "🏡 11. حيدرة · أعالي الأبيار",
+        "🚢 12. ميناء الجزائر · الصابلات",
+        "🧱 13. كليما دو فرانس (200 عمود · حي ضيق!)",
+        "🧱 14. القصبة العليا الضيقة (أزقة تاريخية!)",
+        "🏪 15. الحراش · السوق الكبير",
+        "🏭 16. حسين داي · الشارع الرئيسي",
+        "🚆 17. رويسو · العناصر",
+        "🏔️ 18. شارع تيليملي البانورامي",
+        "🛣️ 19. بئر مراد رايس · المحول",
+        "🌆 20. بئر خادم الجنوبي",
+        "🔭 21. بوزريعة · مرتفعات المرصد",
+        "🛍️ 22. الشراقة · الحي التجاري",
+        "🏘️ 23. أولاد فايت",
+        "🏞️ 24. المدنية · مرتفعات القبة"
+    };
+
+    private static final String[] LAMA_MISSION_NAMES = {
+        "1. اجمع 4000 دج · بداية LAMA",
+        "2. لقاء زنقة أولاد جون موفي",
+        "3. حقيبة بلكور السرية",
+        "4. تحصيل الأتاوة · كليما دو فرانس",
+        "5. سباق TMAX · كورنيش الخليج",
+        "6. قمة القصبة العليا الضيقة",
+        "7. شحنة ميناء الصابلات الليلية",
+        "8. كمين سوق الحراش",
+        "9. توصيل سريع · ديدوش مراد",
+        "10. صفقة مقهى البهجة الشعبي",
+        "11. إنقاذ الرفيق · حسين داي",
+        "12. فك الحصار · رويسو العناصر",
+        "13. مطاردة شارع تيليملي",
+        "14. تهريب قطع غيار · بئر مراد رايس",
+        "15. مفاوضات بئر خادم",
+        "16. سرقة السيارة الفاخرة · حيدرة",
+        "17. كمين مرصد بوزريعة",
+        "18. تطهير حي الشراقة",
+        "19. قافلة أولاد فايت",
+        "20. جولة الحامة الخاطفة",
+        "21. عاصفة باب الوادي",
+        "22. عملية المدنية · القبة",
+        "23. كسر مطاردة DGSN الكبرى",
+        "24. السطو الأخير · ملك العاصمة 16"
     };
 
     public AlgiersSettingsOverlay(Context ctx, Callback cb) {
@@ -190,7 +229,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         header.addView(title, tlp);
 
         TextView ver = new TextView(ctx);
-        ver.setText("v6.0.0 ULTRA · 96 GLB");
+        ver.setText("v7.0.0 ULTRA · LAMA");
         ver.setTextColor(0xFF5AF2A2);
         ver.setTextSize(10.5f);
         ver.setTypeface(Typeface.DEFAULT_BOLD);
@@ -355,8 +394,8 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
             curNpcs = v;
             cb.onSettingChanged(NativeBridge.SET_NPC_DENSITY, v);
         });
-        addChoiceRow("مظهر البطل الواقعي (3D)",
-                new String[]{"عدّاء عصري 🐊", "شاب كاجوال", "رياضي", "جاكيت جلدي"},
+        addChoiceRow("مظهر البطل LAMA الواقعي (بشري 100% — بدلة لاكوست)",
+                new String[]{"LAMA 🐊", "كاجوال", "ستريت", "كلاسيك"},
                 curHeroStyle, idx -> {
                     curHeroStyle = idx;
                     cb.onSettingChanged(NativeBridge.SET_HERO_STYLE, idx);
@@ -365,10 +404,6 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         addToggle("بحر متوسطي فائق الواقعية (Gerstner + Caustics)", curWaterUltra, on -> {
             curWaterUltra = on;
             cb.onSettingChanged(NativeBridge.SET_WATER_ULTRA, on ? 1f : 0f);
-        });
-        addToggle("مجسمات بشرية واقعية محمّلة (~20K مثلث لكل شخص)", curExtHumans, on -> {
-            curExtHumans = on;
-            cb.onSettingChanged(NativeBridge.SET_USE_EXT_HUMANS, on ? 1f : 0f);
         });
         addSlider("سرعة حركة المرور الذكية (IDM Pace)", 60, 140, curTrafficPace, "%", v -> {
             curTrafficPace = v;
@@ -468,19 +503,51 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
                     cb.onSettingChanged(NativeBridge.SET_WEATHER, idx);
                 });
 
-        addSectionTitle("📍  انتقال فوري إلى أبرز المعالم");
+        addSectionTitle("🔥  حملة عصابات LAMA — 24 مهمة (صوت AI عربي + ترجمة مزدوجة)");
+        LinearLayout mActRow = new LinearLayout(getContext());
+        mActRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button skipBtn = makeGlassPill("⏭ تخطي الحوار الحالي", 0x99322608, 0xFFE8C050, 0xFFFFF0B8);
+        skipBtn.setOnClickListener(v -> {
+            cb.onSettingChanged(NativeBridge.SET_MISSION_SKIP_PARLEY, 1f);
+            cb.onCloseSettings();
+        });
+        Button clearWBtn = makeGlassPill("🚓 تصفير نجوم المطاردة", 0x991A2240, 0xFF5CA8FF, Color.WHITE);
+        clearWBtn.setOnClickListener(v -> {
+            cb.onSettingChanged(NativeBridge.SET_CLEAR_WANTED, 1f);
+            cb.onCloseSettings();
+        });
+        mActRow.addView(skipBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        View gapW = new View(getContext());
+        mActRow.addView(gapW, new LinearLayout.LayoutParams((int)(8 * dp), 1));
+        mActRow.addView(clearWBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        contentCol.addView(mActRow, matchWrapLp(0, 0, 0, (int)(8 * dp)));
+
+        for (int mi = 0; mi < LAMA_MISSION_NAMES.length; mi++) {
+            final int missionId = mi;
+            Button mb = makeGlassPill("★  " + LAMA_MISSION_NAMES[mi],
+                    0x881A140A, 0xAAD4AF47, 0xFFFFF2C6);
+            mb.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            mb.setOnClickListener(v -> {
+                cb.onSettingChanged(NativeBridge.SET_MISSION_SELECT, missionId);
+                cb.onCloseSettings();
+            });
+            contentCol.addView(mb, matchWrapLp(0, 0, 0, (int)(4 * dp)));
+        }
+
+        addSectionTitle("📍  GPS · انتقال فوري إلى 24 حيًا جزائريًا (تشمل الأحياء الضيقة)");
         for (int i = 0; i < TELEPORT_NAMES.length; i++) {
             final int ti = i;
+            boolean isAlley = (i == 1 || i == 3 || i == 12 || i == 13);
             Button b = makeGlassPill(TELEPORT_NAMES[i],
-                    i == 1 ? 0xBB006E3A : 0x880D273D,
-                    i == 1 ? 0xFFFACA16 : 0x885AB2E0,
+                    isAlley ? 0xAA2D1F0C : 0x880D2030,
+                    isAlley ? 0xFFE6B645 : 0x885AB2E0,
                     Color.WHITE);
             b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
             b.setOnClickListener(v -> {
                 cb.onSettingChanged(NativeBridge.SET_TELEPORT_SPOT, ti);
                 cb.onCloseSettings();
             });
-            contentCol.addView(b, matchWrapLp(0, 0, 0, (int)(6 * dp)));
+            contentCol.addView(b, matchWrapLp(0, 0, 0, (int)(5 * dp)));
         }
     }
 
@@ -630,7 +697,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         contentCol.addView(aiRow, matchWrapLp(0, 0, 0, (int)(10 * dp)));
 
         TextView credits = new TextView(getContext());
-        credits.setText("\nALGER HOMTI · الجزائر حومتي 16 (v6.0.0 ULTRA · Dzair Overhaul)\nمحرك أصلي نقي C++20 NDK + OpenGL ES 3.0 · هيكل عظمي 13 عظمة على GPU للبطل و220 مواطنًا (ORCA/RVO + A*) · 28 سيارة مرور ذكية (IDM + كبح المنعطفات) · صفر حواجز طرقية · 96 مجسم CC0 واقعي · 46 خريطة PBR (كارلاج، أرصفة أحمر/أبيض، لافتات بلدية وقف) · مهمة اجمع 4000 دج + متجر تطويرات + حفظ تلقائي · مساجد مفتوحة (قميص تلقائي + 5 صلوات دقيقة) · مقهى شعبي كبير + أذان كامل بصمت تلقائي.");
+        credits.setText("\nALGER HOMTI · الجزائر حومتي 16 (v7.0.0 ULTRA · LAMA Overhaul)\nمحرك أصلي نقي C++20 NDK + OpenGL ES 3.0 · إزالة الروبوت نهائياً · البطل LAMA بشري 100% بهيكل عظمي 14 عظمة LBS وبدلة Lacoste المطابقة · 24 حيًا جزائريًا (تشمل الأحياء الضيقة: أولاد جون موفي، كليما دو فرانس، القصبة العليا) · 24 مهمة عصابات GTA بـ 48 صوتًا عربيًا/جزائريًا فصيحًا بدون تقطيع + ترجمة فصحى وإنجليزية · نظام شرطة DGSN مسلّح ومطاردات 1★-5★ · عجلات دوارة ومنعطفة فعليًا · مقام الشهيد الملكي + TMAX 560 2026 · 96 مجسم CC0 · 47 خامة PBR 2K · المساجد مغلقة ومخفية تمامًا.");
         credits.setTextColor(0xFFAECAE0);
         credits.setTextSize(11f);
         contentCol.addView(credits);

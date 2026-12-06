@@ -10,18 +10,43 @@ namespace ElBahdja::Core
 
 enum class AlgiersDistrict : uint8_t
 {
-    RiadhElFeth = 0,     // Maqam Echahid plaza & amphitheater (elevation ~118m ASL)
-    ElMadania,           // Diar El Mahcoul & cliffside avenues
-    BoisDesArcades,      // Pine & palm wooded park east of the memorial
-    BelouizdadBelcourt,  // Vibrant terraced commercial/cafe slope north-west
-    ElHammaGarden,       // Jardin d'Essai palm promenade descending toward Algiers Bay
-    CasbahLowerStairs,   // Authentic stepped whitewashed alleys (zankat / droudj) + Ketchaoua-style mosque
-    AlgiersBayHorizon,   // Waterfront boulevard & distant Djamaa el Djazair 265m minaret vista
-    DidoucheMourad,      // Grand central Haussmann avenue, Place Audin & Grande Poste
-    BabElOued,           // Iconic lively northern popular quarter & seafront promenade
-    HydraElBiar,         // Elevated southern hillside diplomatic villas & avenues
-    KoubaHusseinDey,     // Eastern terraced neighborhood connecting to Mohammadia
-    PortSablettes        // Coastal expressway RN11, Algiers Harbor & Promenade des Sablettes
+    RiadhElFeth = 0,     // 0: Maqam Echahid plaza & amphitheater (elevation ~118m ASL)
+    ElMadania,           // 1: Diar El Mahcoul & cliffside avenues
+    BoisDesArcades,      // 2: Pine & palm wooded park east of the memorial
+    BelouizdadBelcourt,  // 3: Vibrant terraced commercial/cafe slope north-west
+    ElHammaGarden,       // 4: Jardin d'Essai palm promenade descending toward Algiers Bay
+    CasbahLowerStairs,   // 5: Authentic stepped whitewashed alleys (zankat / droudj)
+    AlgiersBayHorizon,   // 6: Waterfront boulevard & Algiers Bay panorama
+    DidoucheMourad,      // 7: Grand central Haussmann avenue, Place Audin & Grande Poste
+    BabElOued,           // 8: Iconic lively northern popular quarter & seafront promenade
+    HydraElBiar,         // 9: Elevated southern hillside villas & embassies
+    KoubaHusseinDey,     // 10: Eastern terraced neighborhood (Kouba upper boulevard)
+    PortSablettes,       // 11: Coastal expressway RN11, Algiers Harbor & Promenade des Sablettes
+    // --- 12 NEW v7.0.0 Drivable Algiers Districts (incl. ultra-realistic narrow alley quarters!) ---
+    OuledGensMauvais,    // 12: أولاد عباد عيانين — iconic sunlit narrow street from Dzair refs!
+    ClimatDeFrance,      // 13: كليما دو فرانس — narrow stepped colonnade quarter above Bab El Oued
+    CasbahHaute,         // 14: القصبة العليا — tight shaded historic alleys & terraced rooftops
+    ElHarrach,           // 15: الحراش — vibrant dense eastern industrial & market quarter
+    HusseinDey,          // 16: حسين داي — lively eastern railway & boulevard avenue
+    Ruisseau,            // 17: رويسو — hillside commercial hub below Kouba & Riadh El Feth
+    Telemly,             // 18: تيليملي — dramatic cliffside panoramic avenue & tight curves
+    BirMouradRais,       // 19: بئر مراد رايس — bustling southern interchange & cafes
+    Birkhadem,           // 20: بئر خادم — leafy southern suburban market & tight lanes
+    Bouzareah,           // 21: بوزريعة — high western mountain crest & pine hairpin roads
+    Cheraga,             // 22: الشراقة — western vibrant avenues & night hangout strip
+    OuledFayet,          // 23: أولاد فايت — south-western modern district & student cafes
+    Count
+};
+
+struct DistrictSpawnInfo
+{
+    AlgiersDistrict id;
+    const char* nameAr;
+    const char* nameEn;
+    float spawnX;
+    float spawnZ;
+    float yawDeg;
+    bool isNarrowAlley;
 };
 
 enum class SurfaceType : uint8_t
@@ -142,8 +167,12 @@ public:
     static constexpr float kDjamaaDomeDiameterM    = 50.0f;
     static constexpr float kDjamaaDomeApexM        = 70.0f;
 
-    // Playable world bounds (1.6 km x 1.6 km high-density core centered on Maqam Echahid)
-    static constexpr float kWorldHalfExtentM = 800.0f;
+    // v7.0.0: Mosques completely closed & hidden inside all open-world districts per user request
+    static constexpr bool kMosquesVisible = false;
+    static constexpr int  kDistrictCount  = static_cast<int>(AlgiersDistrict::Count); // 24 drivable districts!
+
+    // Playable world bounds (1.16 km x 1.16 km seamless dense city inside 3.2km hills — ZERO blue edge void!)
+    static constexpr float kWorldHalfExtentM = 580.0f;
 
     AlgiersWorldData();
 
@@ -153,6 +182,8 @@ public:
     float GetSurfaceFriction(SurfaceType surface) const noexcept;
     AlgiersDistrict QueryDistrict(float x, float z) const noexcept;
     std::string GetDistrictNameAr(AlgiersDistrict d) const;
+    std::string GetDistrictNameEn(AlgiersDistrict d) const;
+    static const std::vector<DistrictSpawnInfo>& GetDistrictSpawns();
 
     // Sample vertical displacement from any Algiers speedbump ("dodane")
     float SampleSpeedBumpOffset(float x, float z) const noexcept;

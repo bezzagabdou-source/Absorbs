@@ -28,54 +28,70 @@ inline SceneModel BuildMaqamEchahid()
     m.name = "MaqamEchahid";
     MeshBuilder b(m);
 
-    // Rich sun-baked warm golden travertine & dark granite palette (ZERO blinding white!)
-    const int matTravOuter    = m.AddMaterial({"Maqam_WarmConcrete",     ColorRGBA::FromSRGB8(204, 180, 138), 0.0f, 0.74f});
-    const int matTravInner    = m.AddMaterial({"Maqam_ConcreteVault",    ColorRGBA::FromSRGB8(168, 146, 108), 0.0f, 0.80f});
-    const int matTravSeam     = m.AddMaterial({"Maqam_ConcreteFlute",    ColorRGBA::FromSRGB8(116, 98, 72),   0.0f, 0.88f});
-    const int matGraniteDark  = m.AddMaterial({"Plaza_SlateGranite",     ColorRGBA::FromSRGB8(102, 104, 102), 0.0f, 0.68f});
-    const int matGraniteWarm  = m.AddMaterial({"Plaza_OchreGranite",     ColorRGBA::FromSRGB8(138, 124, 102), 0.0f, 0.64f});
-    const int matLawn         = m.AddMaterial({"Maqam_TerraceLawn",      ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.90f});
-    const int matTurretStone  = m.AddMaterial({"Turret_CarvedLimestone", ColorRGBA::FromSRGB8(212, 190, 150), 0.0f, 0.64f});
-    const int matMashrabiya   = m.AddMaterial({"Turret_Mashrabiya",      ColorRGBA::FromSRGB8(192, 166, 122), 0.0f, 0.72f});
-    const int matZelligeTurq  = m.AddMaterial({"Turret_ZelligeTeal",     ColorRGBA::FromSRGB8(12, 118, 124),  0.12f, 0.28f});
+    // v7.0.0: Royal honed Algerian cream travertine, warm golden marble, slate-charcoal borders & zellige medallion!
+    const int matTravOuter    = m.AddMaterial({"Maqam_WarmConcrete",     ColorRGBA::FromSRGB8(216, 194, 154), 0.0f, 0.68f});
+    const int matTravInner    = m.AddMaterial({"Maqam_ConcreteVault",    ColorRGBA::FromSRGB8(178, 156, 118), 0.0f, 0.76f});
+    const int matTravSeam     = m.AddMaterial({"Maqam_ConcreteFlute",    ColorRGBA::FromSRGB8(122, 104, 76),  0.0f, 0.84f});
+    const int matGraniteDark  = m.AddMaterial({"Plaza_SlateGranite",     ColorRGBA::FromSRGB8(74, 80, 86),    0.06f, 0.44f});
+    const int matGraniteWarm  = m.AddMaterial({"Plaza_OchreGranite",     ColorRGBA::FromSRGB8(226, 208, 174), 0.04f, 0.36f});
+    const int matMarbleCream  = m.AddMaterial({"Plaza_CreamMarble",      ColorRGBA::FromSRGB8(240, 230, 208), 0.05f, 0.28f});
+    const int matMarbleGold   = m.AddMaterial({"Plaza_GoldenMarble",     ColorRGBA::FromSRGB8(204, 170, 114), 0.06f, 0.32f});
+    const int matLawn         = m.AddMaterial({"Maqam_TerraceLawn",      ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.88f});
+    const int matTurretStone  = m.AddMaterial({"Turret_CarvedLimestone", ColorRGBA::FromSRGB8(222, 202, 164), 0.0f, 0.60f});
+    const int matMashrabiya   = m.AddMaterial({"Turret_Mashrabiya",      ColorRGBA::FromSRGB8(202, 176, 130), 0.0f, 0.68f});
+    const int matZelligeTurq  = m.AddMaterial({"Turret_ZelligeTeal",     ColorRGBA::FromSRGB8(14, 124, 128),  0.14f, 0.24f});
     const int matBronze       = m.AddMaterial({"Statue_AgedBronze",      ColorRGBA::FromSRGB8(52, 58, 46),    0.84f, 0.34f});
     const int matSteelMast    = m.AddMaterial({"Mast_LatticeSteel",      ColorRGBA::FromSRGB8(84, 88, 92),    0.82f, 0.38f});
-    const int matGoldBrass    = m.AddMaterial({"Finial_PolishedBrass",   ColorRGBA::FromSRGB8(212, 166, 44),  0.94f, 0.20f});
-    const int matFlameCore    = m.AddMaterial({"EternalFlame_Emissive",  ColorRGBA::FromSRGB8(255, 138, 18),  0.0f, 0.10f, {1.4f, 0.56f, 0.06f}});
+    const int matGoldBrass    = m.AddMaterial({"Finial_PolishedBrass",   ColorRGBA::FromSRGB8(218, 172, 50),  0.94f, 0.18f});
+    const int matFlameCore    = m.AddMaterial({"EternalFlame_Emissive",  ColorRGBA::FromSRGB8(255, 144, 22),  0.0f, 0.10f, {1.8f, 0.72f, 0.10f}});
     const int matBeaconRed    = m.AddMaterial({"Mast_BeaconRed",         ColorRGBA::FromSRGB8(240, 28, 28),   0.0f, 0.12f, {1.8f, 0.12f, 0.08f}});
     const int matDarkRecess   = m.AddMaterial({"Arch_DarkRecess",        ColorRGBA::FromSRGB8(26, 28, 34),    0.0f, 0.94f});
-    const int matFlagGreen    = m.AddMaterial({"DZ_FlagGreen",           ColorRGBA::FromSRGB8(0, 118, 58),    0.0f, 0.72f, {0,0,0}, true});
-    const int matFlagWhite    = m.AddMaterial({"DZ_FlagWhite",           ColorRGBA::FromSRGB8(218, 218, 212), 0.0f, 0.72f, {0,0,0}, true});
-    const int matFlagRed      = m.AddMaterial({"DZ_FlagRed",             ColorRGBA::FromSRGB8(204, 18, 36),   0.0f, 0.65f, {0,0,0}, true});
-    const int matUplight      = m.AddMaterial({"Maqam_UplightLED",       ColorRGBA::FromSRGB8(255, 224, 152), 0.0f, 0.15f, {0.9f, 0.72f, 0.32f}});
+    const int matFlagGreen    = m.AddMaterial({"DZ_FlagGreen",           ColorRGBA::FromSRGB8(0, 124, 62),    0.0f, 0.72f, {0,0,0}, true});
+    const int matFlagWhite    = m.AddMaterial({"DZ_FlagWhite",           ColorRGBA::FromSRGB8(232, 232, 226), 0.0f, 0.72f, {0,0,0}, true});
+    const int matFlagRed      = m.AddMaterial({"DZ_FlagRed",             ColorRGBA::FromSRGB8(210, 20, 38),   0.0f, 0.65f, {0,0,0}, true});
+    const int matUplight      = m.AddMaterial({"Maqam_UplightLED",       ColorRGBA::FromSRGB8(255, 226, 158), 0.0f, 0.15f, {1.2f, 0.92f, 0.42f}});
 
-    // 1. Multi-tiered grand dark-granite & textured terraced lawn esplanade podium
-    // FIX v5.0.0: NO coplanar y=0.000 top face overlapping RenderTerrain plaza (eliminates black diagonal Z-fighting streaks!)
-    b.AddCylinderY(matGraniteDark, {0, -1.45f, 0}, 43.2f, 42.6f, 1.22f, 32); // Underground anchor skirt (-1.45..-0.23m)
-    b.AddCylinderY(matGraniteDark, {0, -0.06f, 0}, 41.0f, 40.4f, 0.28f, 32); // Clean raised outer bevel curb (+0.22m)
-    b.AddCylinderY(matGraniteWarm, {0,  0.22f, 0}, 39.2f, 38.6f, 0.36f, 32); // Warm granite ring step (+0.58m)
-    b.AddCylinderY(matLawn,        {0,  0.58f, 0}, 37.0f, 31.8f, 1.98f, 32); // Rich photorealistic grass embankment!
-    b.AddCylinderY(matGraniteWarm, {0,  2.52f, 0}, 31.6f, 31.0f, 0.44f, 32);
-    b.AddCylinderY(matGraniteDark, {0,  2.96f, 0}, 28.8f, 28.5f, 0.35f, 32); // Main dark basalt sanctuary deck!
+    // 1. Multi-tiered grand honed marble & travertine esplanade podium + DEEP -18m solid bedrock skirt (ZERO blue void!)
+    b.AddCylinderY(matGraniteDark, {0, -18.0f, 0}, 47.5f, 44.0f, 17.75f, 40); // Deep underground retaining foundation (-18..-0.25m)
+    b.AddCylinderY(matGraniteDark, {0, -0.06f, 0}, 42.2f, 41.5f, 0.28f,  48); // Crisp charcoal-slate outer bevel curb (+0.22m)
+    b.AddCylinderY(matMarbleCream, {0,  0.22f, 0}, 40.4f, 39.8f, 0.36f,  48); // Luminous honed cream marble ring step (+0.58m)
+    b.AddCylinderY(matLawn,        {0,  0.58f, 0}, 37.2f, 31.8f, 1.98f,  48); // Lush photorealistic grass embankment!
+    b.AddCylinderY(matMarbleGold,  {0,  2.52f, 0}, 31.8f, 31.1f, 0.44f,  48); // Warm golden marble crown curb
+    b.AddCylinderY(matMarbleCream, {0,  2.96f, 0}, 29.2f, 28.8f, 0.35f,  48); // Grand honed cream travertine sanctuary deck (+3.31m)!
+
+    // Concentric royal Algerian geometric compass & zellige mosaic floor inlays (strictly non-coplanar -> ZERO Z-fighting!)
+    b.AddCylinderY(matGraniteDark, {0,  3.31f, 0}, 27.6f, 27.4f, 0.025f, 48); // Outer charcoal border frame
+    b.AddCylinderY(matMarbleCream, {0,  3.335f,0}, 26.2f, 26.0f, 0.022f, 48); // Main luminous marble walking apron
+    b.AddCylinderY(matMarbleGold,  {0,  3.357f,0}, 18.8f, 18.6f, 0.020f, 48); // Golden ochre mid-ring
+    b.AddCylinderY(matZelligeTurq, {0,  3.377f,0}, 12.6f, 12.4f, 0.018f, 36); // Turquoise Maghrebi zellige star band
+    b.AddCylinderY(matMarbleCream, {0,  3.395f,0}, 10.2f, 10.0f, 0.018f, 36); // Inner white-cream flame court
+    b.AddCylinderY(matGoldBrass,   {0,  3.413f,0},  6.6f,  6.4f, 0.016f, 24); // Gleaming aged-brass collar ring
+    b.AddCylinderY(matGraniteDark, {0,  3.429f,0},  5.9f,  5.8f, 0.016f, 24); // Contrast dark basalt core around flame
+
     // 12 sculpted travertine pedestals & glowing bronze garden lanterns ringing the Maqam lawn
     for (int lp = 0; lp < 12; ++lp)
     {
         const float la = lp * (Core::kTwoPi / 12.0f) + 0.13f;
-        const float lx = std::sin(la) * 39.8f;
-        const float lz = std::cos(la) * 39.8f;
-        b.AddBox(matTravOuter, {lx, 0.56f, lz}, {0.92f, 0.78f, 0.92f}, la);
-        b.AddCylinderY(matBronze, {lx, 0.95f, lz}, 0.20f, 0.12f, 0.85f, 8);
-        b.AddSphere(matUplight, {lx, 1.88f, lz}, 0.17f, 0.22f, 0.17f, 6, 8);
+        const float lx = std::sin(la) * 40.6f;
+        const float lz = std::cos(la) * 40.6f;
+        b.AddBox(matMarbleCream, {lx, 0.56f, lz}, {0.96f, 0.78f, 0.96f}, la);
+        b.AddBox(matGoldBrass,   {lx, 0.97f, lz}, {1.02f, 0.07f, 1.02f}, la);
+        b.AddCylinderY(matBronze, {lx, 1.00f, lz}, 0.20f, 0.12f, 0.88f, 10);
+        b.AddSphere(matUplight, {lx, 1.96f, lz}, 0.18f, 0.24f, 0.18f, 8, 10);
     }
 
-    // Radial decorative ochre granite sunburst bands on sanctuary deck
+    // 24 Radial inlaid golden-marble & aged-brass sunburst compass rays + diamond cabochons on sanctuary deck!
     for (int r = 0; r < 12; ++r)
     {
         const float ang = r * (Core::kTwoPi / 12.0f);
-        b.AddBox(matGraniteWarm, {std::cos(ang) * 16.0f, 3.26f, std::sin(ang) * 16.0f}, {22.0f, 0.05f, 0.95f}, -ang);
+        b.AddBox(matGraniteDark, {std::cos(ang) * 19.2f, 3.356f, std::sin(ang) * 19.2f}, {14.6f, 0.018f, 0.92f}, -ang);
+        b.AddBox(matGoldBrass,   {std::cos(ang) * 19.2f, 3.368f, std::sin(ang) * 19.2f}, {14.4f, 0.014f, 0.26f}, -ang);
+        const float midAng = ang + (Core::kTwoPi / 24.0f);
+        b.AddBox(matZelligeTurq, {std::cos(midAng) * 22.4f, 3.362f, std::sin(midAng) * 22.4f}, {1.45f, 0.016f, 1.45f}, -midAng + 0.785f);
+        b.AddBox(matGoldBrass,   {std::cos(midAng) * 22.4f, 3.372f, std::sin(midAng) * 22.4f}, {0.72f, 0.014f, 0.72f}, -midAng + 0.785f);
     }
 
-    // 3 Monumental 16-step grey granite staircases ascending the green embankment between the 3 palm fins
+    // 3 Monumental 14-step alternating cream/golden marble staircases ascending between the 3 palm fins
     for (int f = 0; f < 3; ++f)
     {
         const float sa = Core::DegToRad(f * 120.0f + 90.0f); // Facing directly +Z (South player spawn!), NW, NE!
@@ -85,16 +101,17 @@ inline SceneModel BuildMaqamEchahid()
         for (int s = 0; s < steps; ++s)
         {
             const float u = static_cast<float>(s) / steps;
-            const float dist = Core::Lerp(38.4f, 29.8f, u);
-            const float sy = 0.55f + (s + 0.5f) * (2.68f / steps);
-            b.AddBox((s % 2 == 0) ? matGraniteDark : matGraniteWarm,
-                     dir * dist + Vec3{0, sy, 0}, {0.72f, (2.68f / steps) + 0.04f, 11.4f}, -sa);
+            const float dist = Core::Lerp(38.6f, 29.8f, u);
+            const float sy = 0.55f + (s + 0.5f) * (2.76f / steps);
+            b.AddBox((s % 2 == 0) ? matMarbleCream : matMarbleGold,
+                     dir * dist + Vec3{0, sy, 0}, {0.76f, (2.76f / steps) + 0.04f, 11.8f}, -sa);
         }
-        // Stepped travertine stair cheek balustrade walls on both sides of every staircase
+        // Stepped travertine stair cheek balustrade walls with brass handrail cap
         for (int side = -1; side <= 1; side += 2)
         {
-            b.AddBox(matTravInner, dir * 34.2f + tan * (side * 6.0f) + Vec3{0, 2.0f, 0}, {9.4f, 2.75f, 0.68f}, -sa);
-            b.AddBox(matTravOuter, dir * 34.2f + tan * (side * 6.0f) + Vec3{0, 3.45f, 0},{9.6f, 0.22f, 0.86f}, -sa);
+            b.AddBox(matTravInner,   dir * 34.2f + tan * (side * 6.2f) + Vec3{0, 2.0f, 0}, {9.6f, 2.75f, 0.72f}, -sa);
+            b.AddBox(matMarbleCream, dir * 34.2f + tan * (side * 6.2f) + Vec3{0, 3.45f, 0},{9.8f, 0.22f, 0.90f}, -sa);
+            b.AddBox(matGoldBrass,   dir * 34.2f + tan * (side * 6.2f) + Vec3{0, 3.59f, 0},{9.8f, 0.06f, 0.28f}, -sa);
         }
     }
 
@@ -1835,25 +1852,52 @@ inline SceneModel BuildYamahaTMAX560()
         b.AddCylinderBetween(matChrome, {s * 0.205f, 0.87f, 0.54f}, {s * 0.165f, 0.975f, 0.92f}, 0.017f, 0.015f, 12);
         b.AddCylinderBetween(matChrome, {s * 0.165f, 0.975f, 0.92f}, {s * 0.115f, 0.955f, 1.04f}, 0.015f, 0.013f, 10);
     }
-    b.AddSphere(matSeat, {0, 0.765f, 0.12f}, 0.205f, 0.078f, 0.31f, 14, 20); // Plush heated rider saddle
-    b.AddSphere(matSeat, {0, 0.860f, 0.36f}, 0.155f, 0.080f, 0.145f, 10, 16);// Iconic TMAX adjustable lumbar bolster!
-    b.AddSphere(matSeat, {0, 0.905f, 0.68f}, 0.186f, 0.072f, 0.29f, 14, 20); // Elevated pillion saddle
+    // v7.0.0 Showroom 2026 TMAX 560 Tech MAX: sculpted dual-tone titanium Akrapovic exhaust,
+    // aero nose winglets, Ohlins gold monoshock, stitched saddle bolster, rear hugger & T-LED array!
+    const int matTitanium = m.AddMaterial({"TMAX_BrushedTitan", ColorRGBA::FromSRGB8(168, 174, 182), 0.92f, 0.22f});
+    const int matBlueTip  = m.AddMaterial({"TMAX_HeatBlueTip",  ColorRGBA::FromSRGB8(78, 128, 212),  0.96f, 0.14f});
+    for (int s = -1; s <= 1; s += 2)
+    {
+        // Front aerodynamic matte-carbon downforce nose winglets & radiator side louver vents
+        b.AddBox(matBlack,    {s * 0.305f, 0.72f, -0.86f}, {0.095f, 0.018f, 0.17f}, Core::DegToRad(-s * 18.0f), Core::DegToRad(-12.0f));
+        b.AddBox(matTitanium, {s * 0.260f, 0.34f, -0.04f}, {0.105f, 0.012f, 0.74f}); // CNC brushed footplate grip
+        b.AddBox(matGold,     {s * 0.238f, 0.73f,  0.52f}, {0.014f, 0.024f, 0.22f}, 0, Core::DegToRad(-14.0f)); // Gold "TMAX 560" tail badge bar!
+    }
+    b.AddSphere(matSeat, {0, 0.768f, 0.12f}, 0.212f, 0.080f, 0.32f, 16, 22); // Plush heated Alcantara rider saddle
+    b.AddSphere(matSeat, {0, 0.865f, 0.36f}, 0.162f, 0.084f, 0.150f, 12, 18);// Sculpted adjustable lumbar bolster
+    b.AddBox(matGold,    {0, 0.840f, 0.43f}, {0.18f, 0.012f, 0.020f});       // Gold contrast bolster stitch band
+    b.AddSphere(matSeat, {0, 0.908f, 0.68f}, 0.192f, 0.074f, 0.30f, 16, 22); // Elevated pillion saddle
 
-    // Cast Aluminum Swingarm + Signature High-Swept 38° Right-Side Gloss-Black/Titanium TMAX Exhaust Muffler!
-    b.AddBox(matBlack, {-0.145f, 0.32f, 0.54f}, {0.062f, 0.095f, 0.64f});
-    b.AddBox(matBlack, { 0.145f, 0.32f, 0.54f}, {0.056f, 0.088f, 0.62f});
-    // Header pipe -> sculpted hexagonal high-mounted muffler + chrome bolts + beveled end cap!
-    b.AddCylinderBetween(matDarkGr,  {0.18f, 0.28f, 0.14f}, {0.235f, 0.42f, 0.56f}, 0.032f, 0.038f, 12);
-    b.AddCylinderBetween(matGlossBk, {0.235f,0.44f, 0.55f}, {0.265f, 0.73f, 0.98f}, 0.068f, 0.084f, 6);
-    b.AddBox(matBlack,   {0.295f, 0.585f, 0.76f}, {0.028f, 0.145f, 0.44f}, 0, Core::DegToRad(-35.0f)); // Heat shield plate
-    b.AddCylinderX(matChrome, {0.312f, 0.52f, 0.67f}, 0.009f, 0.008f, 8);
-    b.AddCylinderX(matChrome, {0.312f, 0.65f, 0.85f}, 0.009f, 0.008f, 8);
-    b.AddCylinderBetween(matDarkGr,  {0.265f,0.73f, 0.98f}, {0.275f, 0.79f, 1.06f}, 0.082f, 0.054f, 6);
+    // Die-cast dual-sided aluminum swingarm + belt guard + rear tire hugger + Ohlins gold horizontal monoshock!
+    b.AddBox(matDarkGr, {-0.148f, 0.32f, 0.54f}, {0.066f, 0.098f, 0.66f});
+    b.AddBox(matDarkGr, { 0.148f, 0.32f, 0.54f}, {0.060f, 0.092f, 0.64f});
+    b.AddBox(matBlack,  {-0.165f, 0.40f, 0.56f}, {0.045f, 0.032f, 0.56f}); // Drive belt cover
+    b.AddCylinderBetween(matGold, {0.0f, 0.44f, 0.34f}, {0.0f, 0.52f, 0.62f}, 0.036f, 0.036f, 12); // Gold monoshock spring!
+    for (int k = 0; k < 4; ++k)
+    {
+        const float ha = Core::DegToRad(-60.0f + k * 24.0f);
+        b.AddBox(matBlack, {0, 0.296f + std::cos(ha) * 0.328f, 0.788f + std::sin(ha) * 0.328f},
+                 {0.195f, 0.022f, 0.125f}, 0, -ha); // Curved carbon rear tire hugger
+    }
 
-    // Sharp T-Shaped Glowing LED Taillight, Rear Mudguard & Yellow Wilaya 16 Plate Bracket!
-    b.AddBox(matGlossBk, {0, 0.89f, 1.03f}, {0.30f, 0.14f, 0.14f}, 0, Core::DegToRad(-14.0f));
-    b.AddBox(matTail,    {0, 0.925f, 1.105f}, {0.27f, 0.038f, 0.03f});
-    b.AddBox(matTail,    {0, 0.865f, 1.105f}, {0.044f, 0.115f, 0.03f}); // Signature TMAX T-light vertical stem
+    // Akrapovic-style high-swept 36° hexagonal titanium/carbon exhaust + carbon heat shield + heat-blued twin end-caps!
+    b.AddCylinderBetween(matTitanium, {0.18f, 0.28f, 0.14f}, {0.238f, 0.42f, 0.56f}, 0.034f, 0.040f, 14);
+    b.AddCylinderBetween(matTitanium, {0.238f,0.44f, 0.55f}, {0.272f, 0.74f, 1.00f}, 0.072f, 0.088f, 6); // Hex titanium canister
+    b.AddCylinderBetween(matBlack,    {0.236f,0.43f, 0.54f}, {0.244f, 0.48f, 0.62f}, 0.076f, 0.080f, 6); // Inlet carbon clamp
+    b.AddCylinderBetween(matBlack,    {0.268f,0.72f, 0.97f}, {0.282f, 0.81f, 1.09f}, 0.090f, 0.064f, 6); // Sculpted carbon tip cap
+    b.AddCylinderBetween(matBlueTip,  {0.276f,0.78f, 1.05f}, {0.288f, 0.83f, 1.12f}, 0.026f, 0.024f, 12);// Heat-blued upper outlet
+    b.AddCylinderBetween(matBlueTip,  {0.272f,0.74f, 1.05f}, {0.284f, 0.79f, 1.12f}, 0.024f, 0.022f, 12);// Heat-blued lower outlet
+    b.AddBox(matBlack,    {0.304f, 0.585f, 0.76f}, {0.028f, 0.155f, 0.46f}, 0, Core::DegToRad(-35.0f));  // Carbon heat shield
+    b.AddBox(matGold,     {0.320f, 0.595f, 0.78f}, {0.008f, 0.036f, 0.12f}, 0, Core::DegToRad(-35.0f));  // Exhaust emblem badge
+    b.AddCylinderX(matChrome, {0.320f, 0.52f, 0.67f}, 0.009f, 0.008f, 8);
+    b.AddCylinderX(matChrome, {0.320f, 0.65f, 0.85f}, 0.009f, 0.008f, 8);
+
+    // Razor-sharp 3D Split T-Shaped Glowing LED Taillight + Recessed Amber Turn Slits + Yellow Wilaya 16 Plate!
+    b.AddBox(matGlossBk, {0, 0.895f, 1.035f}, {0.33f, 0.15f, 0.15f}, 0, Core::DegToRad(-14.0f));
+    b.AddBox(matTail,    {0, 0.932f, 1.112f}, {0.30f, 0.042f, 0.032f});
+    b.AddBox(matTail,    {0, 0.862f, 1.112f}, {0.048f, 0.132f, 0.032f}); // Signature bright T-light stem
+    b.AddBox(matReflect, {-0.145f, 0.880f, 1.095f}, {0.055f, 0.020f, 0.026f}); // Left rear indicator
+    b.AddBox(matReflect, { 0.145f, 0.880f, 1.095f}, {0.055f, 0.020f, 0.026f}); // Right rear indicator
     b.AddBox(matBlack,   {0, 0.65f, 1.05f}, {0.13f, 0.36f, 0.036f}, 0, Core::DegToRad(26.0f));
     b.AddBox(matPlateY,  {0, 0.58f, 1.11f}, {0.275f, 0.200f, 0.016f}, 0, Core::DegToRad(26.0f));
 

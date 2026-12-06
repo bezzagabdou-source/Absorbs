@@ -181,7 +181,26 @@ AlgiersDistrict AlgiersWorldData::QueryDistrict(float x, float z) const noexcept
 {
     const float r = std::sqrt(x * x + z * z);
     if (r < 78.0f) return AlgiersDistrict::RiadhElFeth;
-    if (z < -340.0f) return AlgiersDistrict::AlgiersBayHorizon;
+    if (z < -342.0f) return AlgiersDistrict::AlgiersBayHorizon;
+
+    // Preserve exact Casbah lower stairs coordinates around (-165, -230)
+    if (std::hypot(x + 165.0f, z + 230.0f) < 52.0f) return AlgiersDistrict::CasbahLowerStairs;
+
+    // 12 New v7.0.0 outer & narrow-alleyway Algiers quarters (clean nearest/zoned coverage)
+    if (x > -46.0f && x < 48.0f && z >= 96.0f && z < 176.0f)   return AlgiersDistrict::OuledGensMauvais;
+    if (x < -355.0f && z < -60.0f)                              return AlgiersDistrict::ClimatDeFrance;
+    if (x < -215.0f && x >= -355.0f && z < -110.0f && z > -185.0f) return AlgiersDistrict::CasbahHaute;
+    if (x > 385.0f && z < -90.0f)                               return AlgiersDistrict::ElHarrach;
+    if (x > 365.0f && z >= -90.0f && z < 145.0f)                return AlgiersDistrict::HusseinDey;
+    if (x > 165.0f && x <= 300.0f && z >= -75.0f && z < 95.0f)  return AlgiersDistrict::Ruisseau;
+    if (x < -125.0f && x >= -240.0f && z > 105.0f && z < 218.0f) return AlgiersDistrict::Telemly;
+    if (x >= -90.0f && x <= 110.0f && z >= 330.0f && z < 430.0f) return AlgiersDistrict::BirMouradRais;
+    if (x > 110.0f && z >= 295.0f)                              return AlgiersDistrict::Birkhadem;
+    if (x < -335.0f && z >= -60.0f && z < 185.0f)               return AlgiersDistrict::Bouzareah;
+    if (x < -280.0f && z >= 185.0f)                             return AlgiersDistrict::Cheraga;
+    if (x >= -280.0f && x < -90.0f && z >= 325.0f)              return AlgiersDistrict::OuledFayet;
+    if (x > 310.0f && z >= 145.0f)                              return AlgiersDistrict::Birkhadem;
+
     if (x < -255.0f && z < -90.0f) return AlgiersDistrict::BabElOued;
     if (x < -125.0f && z < -60.0f) return AlgiersDistrict::CasbahLowerStairs;
     if (x > 205.0f && z < -180.0f) return AlgiersDistrict::PortSablettes;
@@ -194,36 +213,61 @@ AlgiersDistrict AlgiersWorldData::QueryDistrict(float x, float z) const noexcept
     return AlgiersDistrict::ElMadania;
 }
 
+const std::vector<DistrictSpawnInfo>& AlgiersWorldData::GetDistrictSpawns()
+{
+    static const std::vector<DistrictSpawnInfo> kSpawns = {
+        { AlgiersDistrict::RiadhElFeth,        "رياض الفتح — مقام الشهيد",    "Riadh El Feth · Maqam",       0.0f,   46.5f,    0.0f, false },
+        { AlgiersDistrict::OuledGensMauvais,   "أولاد عباد عيانين (أزقة)",    "Ouled Gens Mauvais Alley",    0.0f,  136.0f,    0.0f, true  },
+        { AlgiersDistrict::ElMadania,          "المدنية — مقهى البهجة",       "El Madania · Grand Cafe",   -56.0f,   32.0f,    0.0f, false },
+        { AlgiersDistrict::BelouizdadBelcourt, "بلوزداد — بلكور الشعبي",      "Belouizdad · Belcourt",    -108.0f, -195.0f,   35.0f, false },
+        { AlgiersDistrict::CasbahLowerStairs,  "القصبة السفلى — ساحة الدروج", "Lower Casbah Steps",       -150.0f, -206.0f,    0.0f, true  },
+        { AlgiersDistrict::CasbahHaute,        "القصبة العليا — أزقة ضيقة",   "Upper Casbah Alleys",      -258.0f, -148.0f,  -40.0f, true  },
+        { AlgiersDistrict::ElHammaGarden,      "الحامة — حديقة التجارب",      "Jardin d'Essai Hamma",      148.0f, -145.0f,    0.0f, false },
+        { AlgiersDistrict::BoisDesArcades,     "غابة الأقواس — مقر الأمن",    "Bois des Arcades · DGSN",    30.0f,   18.0f,  -85.0f, false },
+        { AlgiersDistrict::AlgiersBayHorizon,  "خليج الجزائر — الواجهة",      "Bay of Algiers Waterfront",   0.0f, -328.0f,    0.0f, false },
+        { AlgiersDistrict::DidoucheMourad,     "ديدوش مراد — ساحة أودان",     "Didouche Mourad · Audin",  -218.0f,   62.0f,   12.0f, false },
+        { AlgiersDistrict::BabElOued,          "باب الوادي — الكورنيش",       "Bab El Oued Seafront",     -308.0f, -195.0f,  180.0f, true  },
+        { AlgiersDistrict::ClimatDeFrance,     "كليما دو فرانس (أزقة)",       "Climat de France Alleys",  -415.0f, -135.0f,   90.0f, true  },
+        { AlgiersDistrict::HydraElBiar,        "حيدرة — الأبيار",             "Hydra · El Biar Heights",   -15.0f,  265.0f,    0.0f, false },
+        { AlgiersDistrict::KoubaHusseinDey,    "القبة — الشارع الرئيسي",      "Kouba Boulevard",           295.0f,   85.0f,  -85.0f, false },
+        { AlgiersDistrict::PortSablettes,      "ميناء الجزائر — الصابلات",    "Port d'Alger · Sablettes",  288.0f, -248.0f,  -25.0f, false },
+        { AlgiersDistrict::ElHarrach,          "الحراش — السوق والأزقة",      "El Harrach Quarter",        438.0f, -172.0f, -120.0f, true  },
+        { AlgiersDistrict::HusseinDey,         "حسين داي — شارع طرابلس",      "Hussein Dey Avenue",        422.0f,   32.0f,  175.0f, false },
+        { AlgiersDistrict::Ruisseau,           "رويسو — المنحدر التجاري",     "Ruisseau Commercial Hub",   218.0f,   18.0f,  -15.0f, false },
+        { AlgiersDistrict::Telemly,            "تيليملي — طريق المنحدرات",    "Telemly Panoramic Ridge",  -185.0f,  158.0f,   45.0f, true  },
+        { AlgiersDistrict::BirMouradRais,      "بئر مراد رايس — الساحة",      "Bir Mourad Rais Square",     10.0f,  378.0f,    0.0f, false },
+        { AlgiersDistrict::Birkhadem,          "بئر خادم — الحي الجنوبي",     "Birkhadem South Quarter",   248.0f,  358.0f,  -45.0f, true  },
+        { AlgiersDistrict::Bouzareah,          "بوزريعة — المرتفعات",         "Bouzareah Mountain Crest", -405.0f,   68.0f,   85.0f, false },
+        { AlgiersDistrict::Cheraga,            "الشراقة — الشارع الغربي",     "Cheraga West Strip",       -375.0f,  295.0f,   35.0f, false },
+        { AlgiersDistrict::OuledFayet,         "أولاد فايت — حي الشباب",      "Ouled Fayet Avenue",       -190.0f,  388.0f,   10.0f, false },
+    };
+    return kSpawns;
+}
+
 std::string AlgiersWorldData::GetDistrictNameAr(AlgiersDistrict d) const
 {
-    switch (d)
-    {
-    case AlgiersDistrict::RiadhElFeth:        return "رياض الفتح — مقام الشهيد";
-    case AlgiersDistrict::ElMadania:          return "المدنية — ديار المحصول";
-    case AlgiersDistrict::BoisDesArcades:     return "غابة الأقواس (Bois des Arcades)";
-    case AlgiersDistrict::BelouizdadBelcourt: return "بلوزداد — بلكور الشعبي";
-    case AlgiersDistrict::ElHammaGarden:      return "الحامة — حديقة التجارب";
-    case AlgiersDistrict::CasbahLowerStairs:  return "القصبة السفلى — جامع كتشاوة";
-    case AlgiersDistrict::AlgiersBayHorizon:  return "خليج الجزائر — جامع الجزائر";
-    case AlgiersDistrict::DidoucheMourad:     return "ديدوش مراد — ساحة أودان";
-    case AlgiersDistrict::BabElOued:          return "باب الوادي — الكورنيش";
-    case AlgiersDistrict::HydraElBiar:        return "حيدرة — الأبيار";
-    case AlgiersDistrict::KoubaHusseinDey:    return "القبة — حسين داي";
-    case AlgiersDistrict::PortSablettes:      return "ميناء الجزائر — الصابلات";
-    }
+    for (const auto& sp : GetDistrictSpawns())
+        if (sp.id == d) return sp.nameAr;
     return "الجزائر العاصمة — ولاية 16";
+}
+
+std::string AlgiersWorldData::GetDistrictNameEn(AlgiersDistrict d) const
+{
+    for (const auto& sp : GetDistrictSpawns())
+        if (sp.id == d) return sp.nameEn;
+    return "ALGIERS · DZ16";
 }
 
 Vec3 AlgiersWorldData::ResolveStaticCollisionsXZ(const Vec3& pos, float radius, bool& outCollided) const noexcept
 {
     Vec3 resolved = pos;
     outCollided = false;
-    // Two solver passes handle sharp inside corners between adjacent Algiers buildings cleanly
-    for (int pass = 0; pass < 2; ++pass)
+    // v7.0.0: 3-pass solid corner-safe iterative solver — ZERO passing through walls or narrow alley blocks!
+    for (int pass = 0; pass < 3; ++pass)
     {
         for (const auto& box : staticColliders_)
         {
-            if (resolved.y > box.max.y + 0.5f || resolved.y + 1.8f < box.min.y) continue;
+            if (resolved.y > box.max.y + 0.5f || resolved.y + 1.85f < box.min.y) continue;
             bool hit = false;
             const Vec3 push = box.ResolveCircleXZ(resolved, radius, hit);
             if (hit)
@@ -233,9 +277,12 @@ Vec3 AlgiersWorldData::ResolveStaticCollisionsXZ(const Vec3& pos, float radius, 
             }
         }
     }
-    // Keep within playable Algiers core limits
-    resolved.x = Clamp(resolved.x, -kWorldHalfExtentM + 10.0f, kWorldHalfExtentM - 10.0f);
-    resolved.z = Clamp(resolved.z, -390.0f, kWorldHalfExtentM - 10.0f);
+    // Keep strictly inside continuous terrain bowl (never reach skybox edge or void!)
+    const float clampedX = Clamp(resolved.x, -518.0f, 518.0f);
+    const float clampedZ = Clamp(resolved.z, -356.0f, 505.0f);
+    if (clampedX != resolved.x || clampedZ != resolved.z) outCollided = true;
+    resolved.x = clampedX;
+    resolved.z = clampedZ;
     return resolved;
 }
 
@@ -465,6 +512,92 @@ void AlgiersWorldData::BuildRoadNetwork()
         wp( 275.0f,  155.0f, 6.8f, 75.0f, true)
     };
     roads_.push_back(std::move(hydraRing));
+
+    // 7. v7.0.0 — Iconic Narrow Sunlit Alley: Ouled Gens Mauvais (أولاد عباد عيانين, matches Dzair refs!)
+    RoadSpline ouledAlley;
+    ouledAlley.id = "zankat_ouled_gens_mauvais";
+    ouledAlley.nameAr = "شارع بلدية أولاد عباد عيانين";
+    ouledAlley.nameFr = "Rue Ouled Gens Mauvais";
+    ouledAlley.closedLoop = false;
+    ouledAlley.waypoints = {
+        wp(  0.0f,   86.0f, 3.6f, 40.0f, false),
+        wp(  0.0f,  136.0f, 3.4f, 35.0f, false),
+        wp(  0.0f,  195.0f, 3.6f, 40.0f, false),
+        wp(  0.0f,  260.0f, 4.0f, 45.0f, false),
+        wp(  0.0f,  308.0f, 4.5f, 50.0f, false),
+    };
+    roads_.push_back(std::move(ouledAlley));
+
+    // 8. v7.0.0 — Outer Grand Southern Beltway: Bir Mourad Rais <-> Birkhadem <-> Ouled Fayet <-> Cheraga!
+    RoadSpline southOuter;
+    southOuter.id = "rocade_sud_alger";
+    southOuter.nameAr = "الطريق الجنوبي — بئر مراد رايس — بئر خادم — الشراقة";
+    southOuter.nameFr = "Rocade Sud - Birkhadem - Ouled Fayet - Cheraga";
+    southOuter.closedLoop = false;
+    southOuter.waypoints = {
+        wp(-265.0f,  175.0f, 6.2f, 70.0f, false),
+        wp(-385.0f,  295.0f, 6.4f, 75.0f, true),
+        wp(-195.0f,  395.0f, 6.6f, 80.0f, false),
+        wp(   8.0f,  392.0f, 6.8f, 80.0f, true),
+        wp( 245.0f,  368.0f, 6.4f, 75.0f, true),
+        wp( 365.0f,  220.0f, 6.2f, 70.0f, false),
+        wp( 275.0f,  155.0f, 6.2f, 70.0f, false),
+    };
+    roads_.push_back(std::move(southOuter));
+
+    // 9. v7.0.0 — Western Crest & Narrow Alleys: Climat de France <-> Bouzareah <-> Cheraga!
+    RoadSpline westCrest;
+    westCrest.id = "bouzareah_climat_de_france";
+    westCrest.nameAr = "بوزريعة — كليما دو فرانس";
+    westCrest.nameFr = "Boulevard Bouzareah - Climat de France";
+    westCrest.closedLoop = false;
+    westCrest.waypoints = {
+        wp(-332.0f, -195.0f, 5.2f, 55.0f, false),
+        wp(-425.0f, -135.0f, 3.8f, 40.0f, false), // Narrow Climat de France alley!
+        wp(-422.0f,   55.0f, 5.4f, 60.0f, true),  // Bouzareah crest
+        wp(-385.0f,  295.0f, 6.0f, 65.0f, false),
+    };
+    roads_.push_back(std::move(westCrest));
+
+    // 10. v7.0.0 — Eastern Industrial & Market Corridor: Sablettes <-> El Harrach <-> Hussein Dey!
+    RoadSpline eastHarrach;
+    eastHarrach.id = "el_harrach_hussein_dey";
+    eastHarrach.nameAr = "الحراش — حسين داي";
+    eastHarrach.nameFr = "Avenue El Harrach - Hussein Dey";
+    eastHarrach.closedLoop = false;
+    eastHarrach.waypoints = {
+        wp( 335.0f, -268.0f, 6.2f, 75.0f, false),
+        wp( 445.0f, -172.0f, 4.2f, 45.0f, true),  // Tight bustling El Harrach strip
+        wp( 435.0f,   32.0f, 5.8f, 65.0f, true),  // Hussein Dey Ave de Tripoli
+        wp( 365.0f,  220.0f, 6.0f, 70.0f, false),
+    };
+    roads_.push_back(std::move(eastHarrach));
+
+    // 11. v7.0.0 — Narrow Historic Upper Casbah Alley connecting Didouche <-> Bab El Oued!
+    RoadSpline casbahAlley;
+    casbahAlley.id = "zankat_casbah_haute";
+    casbahAlley.nameAr = "زنقة القصبة العليا";
+    casbahAlley.nameFr = "Ruelle Casbah Haute";
+    casbahAlley.closedLoop = false;
+    casbahAlley.waypoints = {
+        wp(-195.0f,  -95.0f, 3.3f, 30.0f, false),
+        wp(-258.0f, -148.0f, 3.2f, 30.0f, false),
+        wp(-332.0f, -195.0f, 3.6f, 35.0f, false),
+    };
+    roads_.push_back(std::move(casbahAlley));
+
+    // 12. v7.0.0 — Ruisseau & Telemly Cross-Links (fast direct shortcuts between districts!)
+    RoadSpline crossTelemly;
+    crossTelemly.id = "telemly_ruisseau_link";
+    crossTelemly.nameAr = "طريق تيليملي — رويسو";
+    crossTelemly.nameFr = "Boulevard Telemly";
+    crossTelemly.closedLoop = false;
+    crossTelemly.waypoints = {
+        wp(-195.0f,   55.0f, 4.4f, 45.0f, false),
+        wp(-185.0f,  158.0f, 3.9f, 40.0f, false),
+        wp(-145.0f,  282.0f, 4.6f, 50.0f, false),
+    };
+    roads_.push_back(std::move(crossTelemly));
 }
 
 void AlgiersWorldData::BuildSpeedBumpsAndStairs()
@@ -651,13 +784,25 @@ void AlgiersWorldData::BuildNeighborhoods()
         buildings_.push_back(std::move(b));
     };
 
-    // Iconic Mosques (all positioned cleanly on wide sunlit plazas far from every road lane!)
-    pushBuilding("mosque_el_madania_main", BuildingArchetype::NeighborhoodMosque,
-                 -136.0f, 82.0f, DegToRad(15.0f), {22.0f, 16.0f, 20.0f}, 2, false, false);
-    pushBuilding("mosque_ketchaoua_casbah", BuildingArchetype::KetchaouaLandmarkMosque,
-                 -165.0f, -238.0f, 0.0f, {26.0f, 21.0f, 30.0f}, 2, false, false);
-    pushBuilding("mosque_belouizdad_east", BuildingArchetype::NeighborhoodMosque,
-                 128.0f, -155.0f, DegToRad(-28.0f), {20.0f, 15.0f, 18.0f}, 2, false, false);
+    // v7.0.0: Mosques completely closed & replaced with authentic weathered Algerian blocks when kMosquesVisible == false!
+    if constexpr (kMosquesVisible)
+    {
+        pushBuilding("mosque_el_madania_main", BuildingArchetype::NeighborhoodMosque,
+                     -136.0f, 82.0f, DegToRad(15.0f), {22.0f, 16.0f, 20.0f}, 2, false, false);
+        pushBuilding("mosque_ketchaoua_casbah", BuildingArchetype::KetchaouaLandmarkMosque,
+                     -165.0f, -238.0f, 0.0f, {26.0f, 21.0f, 30.0f}, 2, false, false);
+        pushBuilding("mosque_belouizdad_east", BuildingArchetype::NeighborhoodMosque,
+                     128.0f, -155.0f, DegToRad(-28.0f), {20.0f, 15.0f, 18.0f}, 2, false, false);
+    }
+    else
+    {
+        pushBuilding("el_madania_plaza_apt", BuildingArchetype::HaussmannApartment,
+                     -136.0f, 82.0f, DegToRad(15.0f), {15.5f, 16.5f, 12.5f}, 4, true, false);
+        pushBuilding("casbah_steps_arcade", BuildingArchetype::CasbahTerracedHouse,
+                     -165.0f, -242.0f, 0.0f, {14.5f, 14.0f, 12.0f}, 4, true, true);
+        pushBuilding("belouizdad_east_hanout", BuildingArchetype::HanoutGroceryBlock,
+                     128.0f, -155.0f, DegToRad(-28.0f), {15.0f, 15.0f, 12.0f}, 4, true, true);
+    }
 
     // Signature Cafe El Bahdja corner & neighborhood hanout
     pushBuilding("cafe_el_bahdja_flagship", BuildingArchetype::CafeElBahdjaCorner,
@@ -741,9 +886,17 @@ void AlgiersWorldData::BuildNeighborhoods()
                      bx, bz, DegToRad(side < 0 ? 78.0f : -102.0f),
                      {16.0f, fl * 3.6f + 2.0f, 12.5f}, fl, (i % 3 == 0), (i % 2 == 1));
     }
-    // Bab El Oued popular coastal quarter + 4th walkable neighborhood mosque!
-    pushBuilding("mosque_bab_el_oued", BuildingArchetype::NeighborhoodMosque,
-                 -302.0f, -215.0f, DegToRad(12.0f), {21.0f, 16.0f, 19.0f}, 2, false, false);
+    // Bab El Oued popular coastal quarter (mosques closed & hidden when kMosquesVisible == false!)
+    if constexpr (kMosquesVisible)
+    {
+        pushBuilding("mosque_bab_el_oued", BuildingArchetype::NeighborhoodMosque,
+                     -302.0f, -215.0f, DegToRad(12.0f), {21.0f, 16.0f, 19.0f}, 2, false, false);
+    }
+    else
+    {
+        pushBuilding("babeloued_corner_cafe", BuildingArchetype::CafeElBahdjaCorner,
+                     -302.0f, -215.0f, DegToRad(12.0f), {14.5f, 15.5f, 12.0f}, 4, true, true);
+    }
     for (int i = 0; i < 10; ++i)
     {
         const float bx = -362.0f + (i % 5) * 32.0f;
@@ -779,6 +932,134 @@ void AlgiersWorldData::BuildNeighborhoods()
                      (i % 3 == 0) ? BuildingArchetype::HanoutGroceryBlock : BuildingArchetype::HaussmannApartment,
                      bx, bz, DegToRad(i % 2 == 0 ? -85.0f : 95.0f),
                      {15.8f, fl * 3.55f + 1.8f, 12.2f}, fl, (i % 3 == 1), (i % 2 == 0));
+    }
+
+    // =========================================================================
+    // v7.0.0 — 12 NEW DRIVABLE DISTRICTS + INTIMATE NARROW SUNLIT ALLEYWAYS!
+    // =========================================================================
+    // A. Ouled Gens Mauvais (أولاد عباد عيانين) — tight Dzair-style sunlit ochre alley (z=108..178)
+    for (int row = 0; row < 4; ++row)
+    {
+        for (int side = -1; side <= 1; side += 2)
+        {
+            const float ax = side * 12.4f;
+            const float az = 108.0f + row * 19.5f;
+            const int fl = (row % 2 == 0) ? 4 : 3;
+            pushBuilding("ouled_alley_" + std::to_string(row) + (side < 0 ? "_L" : "_R"),
+                         (row % 2 == 0) ? BuildingArchetype::HanoutGroceryBlock : BuildingArchetype::CasbahTerracedHouse,
+                         ax, az, DegToRad(side < 0 ? 90.0f : -90.0f),
+                         {9.6f, fl * 3.35f + 1.2f, 11.2f}, fl, (row == 1), true);
+        }
+    }
+    // B. Climat de France & Bouzareah tight western stepped quarters
+    for (int i = 0; i < 8; ++i)
+    {
+        const float side = (i % 2 == 0) ? -1.0f : 1.0f;
+        const float bx = -424.0f + side * 14.8f;
+        const float bz = -168.0f + (i / 2) * 34.0f;
+        const int fl = rng.RangeInt(3, 5);
+        pushBuilding("climat_france_" + std::to_string(i),
+                     (i % 2 == 0) ? BuildingArchetype::CasbahTerracedHouse : BuildingArchetype::HanoutGroceryBlock,
+                     bx, bz, DegToRad(side < 0 ? 90.0f : -90.0f),
+                     {10.8f, fl * 3.3f + 1.4f, 11.4f}, fl, (i == 2 || i == 5), true);
+    }
+    for (int i = 0; i < 6; ++i)
+    {
+        const float side = (i % 2 == 0) ? -1.0f : 1.0f;
+        const float bx = -422.0f + side * 20.0f;
+        const float bz = 18.0f + (i / 2) * 48.0f;
+        const int fl = rng.RangeInt(3, 5);
+        pushBuilding("bouzareah_" + std::to_string(i),
+                     BuildingArchetype::HaussmannApartment,
+                     bx, bz, DegToRad(side < 0 ? 85.0f : -95.0f),
+                     {13.5f, fl * 3.4f + 1.6f, 11.5f}, fl, (i % 3 == 0), false);
+    }
+    // C. El Harrach & Hussein Dey dense eastern market & tight alleyways
+    for (int i = 0; i < 8; ++i)
+    {
+        const float side = (i % 2 == 0) ? -1.0f : 1.0f;
+        const float bx = 442.0f + side * 16.5f;
+        const float bz = -205.0f + (i / 2) * 42.0f;
+        const int fl = rng.RangeInt(3, 5);
+        pushBuilding("elharrach_" + std::to_string(i),
+                     (i % 3 == 0) ? BuildingArchetype::CafeElBahdjaCorner : BuildingArchetype::HanoutGroceryBlock,
+                     bx, bz, DegToRad(side < 0 ? 90.0f : -90.0f),
+                     {11.5f, fl * 3.35f + 1.4f, 11.5f}, fl, (i % 3 == 0), true);
+    }
+    for (int i = 0; i < 6; ++i)
+    {
+        const float side = (i % 2 == 0) ? -1.0f : 1.0f;
+        const float bx = 432.0f + side * 20.0f;
+        const float bz = -10.0f + (i / 2) * 52.0f;
+        const int fl = rng.RangeInt(4, 6);
+        pushBuilding("husseindey_" + std::to_string(i),
+                     (i % 2 == 0) ? BuildingArchetype::HaussmannApartment : BuildingArchetype::HanoutGroceryBlock,
+                     bx, bz, DegToRad(side < 0 ? 90.0f : -90.0f),
+                     {13.8f, fl * 3.5f + 1.6f, 11.8f}, fl, (i == 1), true);
+    }
+    // D. Cheraga, Ouled Fayet, Bir Mourad Rais & Birkhadem grand southern beltway quarters!
+    for (int i = 0; i < 6; ++i)
+    {
+        const float bx = -428.0f + (i % 3) * 46.0f;
+        const float bz = 328.0f + (i / 3) * 44.0f;
+        const int fl = rng.RangeInt(3, 5);
+        pushBuilding("cheraga_" + std::to_string(i),
+                     (i % 2 == 0) ? BuildingArchetype::CafeElBahdjaCorner : BuildingArchetype::HaussmannApartment,
+                     bx, bz, DegToRad(rng.Range(-15.0f, 15.0f)),
+                     {14.0f, fl * 3.45f + 1.5f, 12.0f}, fl, (i % 2 == 0), false);
+    }
+    for (int i = 0; i < 6; ++i)
+    {
+        const float bx = -245.0f + (i % 3) * 48.0f;
+        const float bz = 428.0f + (i / 3) * 38.0f;
+        const int fl = rng.RangeInt(4, 5);
+        pushBuilding("ouledfayet_" + std::to_string(i),
+                     BuildingArchetype::HaussmannApartment,
+                     bx, bz, DegToRad(rng.Range(-10.0f, 10.0f)),
+                     {14.0f, fl * 3.45f + 1.6f, 11.8f}, fl, (i == 0), true);
+    }
+    for (int i = 0; i < 6; ++i)
+    {
+        const float bx = -48.0f + (i % 3) * 48.0f;
+        const float bz = 425.0f + (i / 3) * 38.0f;
+        const int fl = rng.RangeInt(4, 6);
+        pushBuilding("birmourad_" + std::to_string(i),
+                     (i % 3 == 1) ? BuildingArchetype::CafeElBahdjaCorner : BuildingArchetype::HanoutGroceryBlock,
+                     bx, bz, DegToRad(rng.Range(-12.0f, 12.0f)),
+                     {14.2f, fl * 3.5f + 1.6f, 12.0f}, fl, (i == 1), true);
+    }
+    for (int i = 0; i < 6; ++i)
+    {
+        const float bx = 195.0f + (i % 3) * 46.0f;
+        const float bz = 408.0f + (i / 3) * 38.0f;
+        const int fl = rng.RangeInt(3, 5);
+        pushBuilding("birkhadem_" + std::to_string(i),
+                     (i % 2 == 0) ? BuildingArchetype::CasbahTerracedHouse : BuildingArchetype::HanoutGroceryBlock,
+                     bx, bz, DegToRad(rng.Range(-15.0f, 15.0f)),
+                     {13.0f, fl * 3.35f + 1.4f, 11.5f}, fl, (i == 2), true);
+    }
+    // E. Upper Casbah & Telemly narrow hillside houses
+    for (int i = 0; i < 6; ++i)
+    {
+        const float side = (i % 2 == 0) ? -1.0f : 1.0f;
+        const float bx = -245.0f - (i / 2) * 20.0f + side * 12.0f;
+        const float bz = -126.0f - (i / 2) * 18.0f - side * 9.0f;
+        const int fl = rng.RangeInt(2, 4);
+        pushBuilding("casbah_haute_" + std::to_string(i),
+                     BuildingArchetype::CasbahTerracedHouse,
+                     bx, bz, DegToRad(side < 0 ? 40.0f : -140.0f),
+                     {9.5f, fl * 3.2f + 1.2f, 9.8f}, fl, (i == 3), true);
+    }
+    for (int i = 0; i < 4; ++i)
+    {
+        const float side = (i % 2 == 0) ? -1.0f : 1.0f;
+        const float bx = -182.0f + side * 16.5f;
+        const float bz = 142.0f + (i / 2) * 36.0f;
+        const int fl = rng.RangeInt(3, 5);
+        pushBuilding("telemly_" + std::to_string(i),
+                     BuildingArchetype::HanoutGroceryBlock,
+                     bx, bz, DegToRad(side < 0 ? 80.0f : -100.0f),
+                     {11.5f, fl * 3.4f + 1.4f, 11.0f}, fl, (i == 0), true);
     }
 }
 

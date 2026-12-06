@@ -33,11 +33,29 @@ public final class AlgiersHudOverlay extends View {
 
     private static final String[] MISSION_TITLES_AR = {
         "اجمع 4000 دج",
-        "زيارة المقهى الشعبي الكبير",
-        "أداء صلاة كاملة في المسجد",
+        "لقاء زنقة أولاد جون موفي",
+        "حقيبة بلكور السرية",
+        "تحصيل الأتاوة · كليما دو فرانس",
+        "سباق TMAX · كورنيش الخليج",
+        "قمة القصبة العليا الضيقة",
+        "شحنة ميناء الصابلات الليلية",
+        "كمين سوق الحراش",
         "توصيل سريع · ديدوش مراد",
-        "جولة كورنيش الصابلات",
-        "حرية استكشاف العاصمة 16"
+        "صفقة مقهى البهجة الشعبي",
+        "إنقاذ الرفيق · حسين داي",
+        "فك الحصار · رويسو العناصر",
+        "مطاردة شارع تيليملي",
+        "تهريب قطع غيار · بئر مراد رايس",
+        "مفاوضات بئر خادم",
+        "سرقة السيارة الفاخرة · حيدرة",
+        "كمين مرصد بوزريعة",
+        "تطهير حي الشراقة",
+        "قافلة أولاد فايت",
+        "جولة الحامة الخاطفة",
+        "عاصفة باب الوادي",
+        "عملية المدنية · القبة",
+        "كسر مطاردة DGSN الكبرى",
+        "السطو الأخير · ملك العاصمة 16"
     };
 
     private static final String[] DISTRICT_NAMES_AR = {
@@ -46,13 +64,25 @@ public final class AlgiersHudOverlay extends View {
         "غابة الأقواس",
         "بلوزداد · بلكور",
         "حديقة التجارب · الحامة",
-        "القصبة · جامع كتشاوة",
+        "القصبة السفلى والأزقة",
         "ميناء وخليج الجزائر",
         "باب الوادي · ساحة الكتاني",
         "ديدوش مراد · البريد المركزي",
         "حيدرة · الأبيار",
         "بن عكنون · الطريق السريع",
-        "الصابلات · كورنيش العاصمة"
+        "الصابلات · كورنيش العاصمة",
+        "زنقة أولاد جون موفي (حي ضيق)",
+        "كليما دو فرانس (200 عمود)",
+        "القصبة العليا الضيقة",
+        "الحراش · السوق الكبير",
+        "حسين داي · الشارع الرئيسي",
+        "رويسو · العناصر",
+        "شارع تيليملي البانورامي",
+        "بئر مراد رايس · المحول",
+        "بئر خادم الجنوبي",
+        "بوزريعة · مرتفعات المرصد",
+        "الشراقة · الحي التجاري",
+        "أولاد فايت"
     };
 
     private static final String[] TIME_LABELS = {"☀️ ظهر", "🌅 غروب", "🌙 ليل", "🌄 فجر"};
@@ -634,6 +664,23 @@ public final class AlgiersHudOverlay extends View {
             c.drawCircle(mrx, mry, 6.2f * dp, pStroke);
         }
 
+        // v7.0.0: Flashing red/blue DGSN armed police pursuit cruiser blips on radar!
+        if (tel.length > 178) {
+            boolean flip = ((SystemClock.uptimeMillis() / 220L) & 1L) == 0L;
+            for (int pi = 0; pi < 3; pi++) {
+                if (tel[170 + pi * 3] > 0.5f) {
+                    float prx = cx + (tel[170 + pi * 3 + 1] - tel[1]) * scale;
+                    float pry = cy + (tel[170 + pi * 3 + 2] - tel[2]) * scale;
+                    float pd = (float) Math.hypot(prx - cx, pry - cy);
+                    if (pd > rad - 5f * dp) {
+                        prx = cx + (prx - cx) * (rad - 5f * dp) / pd;
+                        pry = cy + (pry - cy) * (rad - 5f * dp) / pd;
+                    }
+                    drawRadarDot(c, prx, pry, 4.2f * dp, flip ? 0xFFFF2A36 : 0xFF288CFF);
+                }
+            }
+        }
+
         // Player directional arrow (yaw=0 faces North/-Z -> up on radar)
         c.save();
         c.translate(cx, cy);
@@ -650,18 +697,23 @@ public final class AlgiersHudOverlay extends View {
 
         c.restore();
 
-        // Crisp emerald-gold radar bezel ring
-        pStroke.setColor(0xEE18C472);
-        pStroke.setStrokeWidth(2.4f * dp);
+        // v7.0.0 AAA Golden-Brass Dzair Radar Bezel Ring (matches IMG_2728-2730!)
+        pStroke.setColor(tel[104] >= 1f
+                ? ((((SystemClock.uptimeMillis() / 260L) & 1L) == 0L) ? 0xFFFF3640 : 0xFF3399FF)
+                : 0xEED8B44C);
+        pStroke.setStrokeWidth(2.6f * dp);
         c.drawCircle(cx, cy, rad, pStroke);
 
-        // District pill beneath radar
+        // District pill beneath radar (sleek dark matte glass)
         int dIdx = Math.max(0, Math.min(DISTRICT_NAMES_AR.length - 1, Math.round(tel[18])));
-        tmpRect.set(10f * dp, cy + rad + 4f * dp, cx + rad + 20f * dp, cy + rad + 25f * dp);
-        pFill.setColor(0xBB071622);
+        tmpRect.set(10f * dp, cy + rad + 4f * dp, cx + rad + 26f * dp, cy + rad + 25f * dp);
+        pFill.setColor(0xD4110E09);
         c.drawRoundRect(tmpRect, 10f * dp, 10f * dp, pFill);
-        pText.setColor(0xFFF6F8FA);
-        pText.setTextSize(9.5f * dp);
+        pStroke.setColor(0x99D8B44C);
+        pStroke.setStrokeWidth(1.0f * dp);
+        c.drawRoundRect(tmpRect, 10f * dp, 10f * dp, pStroke);
+        pText.setColor(0xFFFFF4D2);
+        pText.setTextSize(9.2f * dp);
         c.drawText(DISTRICT_NAMES_AR[dIdx], tmpRect.centerX(), tmpRect.centerY() + 3.5f * dp, pText);
     }
 
@@ -733,57 +785,92 @@ public final class AlgiersHudOverlay extends View {
     }
 
     private void drawMissionObjective(Canvas c, int w) {
-        if (tel.length <= 137) return;
+        if (tel.length <= 169) return;
         int mId = Math.max(0, Math.min(MISSION_TITLES_AR.length - 1, Math.round(tel[128])));
         long curDzd = Math.round(tel[105]);
         long targetDzd = Math.round(tel[129]);
-        float pw = Math.min(w * 0.34f, 208f * dp);
-        float ph = 30f * dp;
+        int stage = Math.round(tel[150]); // 0=DriveToMeet, 1=Parley, 2=Action
+        int rivals = Math.round(tel[153]);
+        int respect = Math.round(tel[154]);
+        float actionTimer = tel[152];
+        float wpDist = (tel[133] > 0.5f)
+                ? (float) Math.hypot(tel[131] - tel[1], tel[132] - tel[2])
+                : 0f;
+
+        float pw = Math.min(w * 0.40f, 260f * dp);
+        float ph = 42f * dp;
         float px = (w - pw) * 0.5f;
-        float py = 12f * dp;
+        float py = 10f * dp;
 
+        // Sleek AAA dark-glass Current Objective card matching IMG_2728-2730!
         tmpRect.set(px, py, px + pw, py + ph);
-        pFill.setColor(0xC814110B); // Sleek Dzair matte dark-gold pill
-        c.drawRoundRect(tmpRect, 11f * dp, 11f * dp, pFill);
-        pStroke.setColor(0xE0D4AF47);
-        pStroke.setStrokeWidth(1.3f * dp);
-        c.drawRoundRect(tmpRect, 11f * dp, 11f * dp, pStroke);
+        pFill.setColor(0xD8120F0A);
+        c.drawRoundRect(tmpRect, 12f * dp, 12f * dp, pFill);
+        pStroke.setColor(stage == 2 ? 0xEE2CE084 : 0xEED9B24A);
+        pStroke.setStrokeWidth(1.4f * dp);
+        c.drawRoundRect(tmpRect, 12f * dp, 12f * dp, pStroke);
 
-        String label = "★ " + MISSION_TITLES_AR[mId];
+        String stageTag = (stage == 0)
+                ? String.format(Locale.US, "🚗 لقاء العصابة · %.0fm", wpDist)
+                : (stage == 1)
+                    ? "🎙 مفاوضات LAMA جارية..."
+                    : (rivals > 0)
+                        ? String.format(Locale.US, "🔥 الأعداء المتبقون: %d · %.0fm", rivals, wpDist)
+                        : (actionTimer > 0.5f)
+                            ? String.format(Locale.US, "⏱ %.0fs · %.0fm", actionTimer, wpDist)
+                            : (targetDzd > 0
+                                ? String.format(Locale.US, "💵 %,d / %,d دج", Math.min(curDzd, targetDzd), targetDzd)
+                                : String.format(Locale.US, "📍 الهدف · %.0fm", wpDist));
+
+        pText.setColor(0xFFFFF2C2);
+        pText.setTextSize(10.2f * dp);
+        c.drawText(String.format(Locale.US, "★ LAMA #%d · %s", mId + 1, MISSION_TITLES_AR[mId]),
+                px + pw * 0.5f, py + 16.5f * dp, pText);
+
+        pSub.setColor(stage == 2 ? 0xFF9DF8C8 : 0xFFE8CA72);
+        pSub.setTextSize(8.4f * dp);
+        c.drawText(stageTag + "   ·   XP " + respect, px + pw * 0.5f, py + 31.5f * dp, pSub);
+
         if (targetDzd > 0) {
-            label = String.format(Locale.US, "★ %s (%,d/%,d)", MISSION_TITLES_AR[mId], Math.min(curDzd, targetDzd), targetDzd);
             float frac = Math.max(0f, Math.min(1f, curDzd / (float) targetDzd));
-            tmpRect.set(px + 8f * dp, py + ph - 4.5f * dp, px + 8f * dp + (pw - 16f * dp) * frac, py + ph - 1.8f * dp);
+            tmpRect.set(px + 10f * dp, py + ph - 4.5f * dp, px + 10f * dp + (pw - 20f * dp) * frac, py + ph - 1.8f * dp);
             pFill.setColor(0xFFD9B24A);
             c.drawRoundRect(tmpRect, 2f * dp, 2f * dp, pFill);
         }
-        pText.setColor(0xFFFFF3C8);
-        pText.setTextSize(10.0f * dp);
-        c.drawText(label, px + pw * 0.5f, py + 17.5f * dp, pText);
 
-        // Floating golden DZD pickup toast
-        if (tel[136] > 0.05f && tel[137] > 0.5f) {
-            float tw = 148f * dp, th = 22f * dp;
-            float tx = (w - tw) * 0.5f, ty = py + ph + 5f * dp;
-            tmpRect.set(tx, ty, tx + tw, ty + th);
-            pFill.setColor(0xDD1A482A);
-            c.drawRoundRect(tmpRect, 9f * dp, 9f * dp, pFill);
-            pStroke.setColor(0xFFF5CA46);
-            pStroke.setStrokeWidth(1.1f * dp);
-            c.drawRoundRect(tmpRect, 9f * dp, 9f * dp, pStroke);
-            pText.setColor(0xFFFFEE9C);
-            pText.setTextSize(9.8f * dp);
-            c.drawText("💵 +" + Math.round(tel[137]) + " دج", tx + tw * 0.5f, ty + 14.5f * dp, pText);
-        } else if (tel[135] > 0.1f) {
-            float tw = 196f * dp, th = 22f * dp;
-            float tx = (w - tw) * 0.5f, ty = py + ph + 5f * dp;
-            tmpRect.set(tx, ty, tx + tw, ty + th);
-            pFill.setColor(0xDD6C4E08);
-            c.drawRoundRect(tmpRect, 9f * dp, 9f * dp, pFill);
-            pText.setColor(Color.WHITE);
-            pText.setTextSize(9.6f * dp);
-            c.drawText("🏆 تم إنجاز المهمة! مهمة جديدة", tx + tw * 0.5f, ty + 14.5f * dp, pText);
+        // Red edge hit vignette flash when armed police or rival gang hits player!
+        if (tel[166] > 0.02f) {
+            int alpha = Math.min(130, (int)(tel[166] * 340f));
+            pStroke.setColor(Color.argb(alpha, 235, 30, 30));
+            pStroke.setStrokeWidth(18f * dp);
+            c.drawRect(0, 0, getWidth(), getHeight(), pStroke);
         }
+
+        // GTA BUSTED / ESCAPED / Mission Complete / DZD Pickup Toasts
+        float ty = py + ph + 6f * dp;
+        if (tel[164] > 0.1f) {
+            drawCenterToast(c, w, ty, 224f * dp, 0xEE5C0A0F, 0xFFFF5555, "🚨 تم القبض عليك · BUSTED!");
+        } else if (tel[165] > 0.1f) {
+            drawCenterToast(c, w, ty, 224f * dp, 0xEE0D4A28, 0xFF42F59B, "✅ أفلتّ من الشرطة · ESCAPED!");
+        } else if (tel[136] > 0.05f && tel[137] > 0.5f) {
+            drawCenterToast(c, w, ty, 152f * dp, 0xDD1A482A, 0xFFF5CA46, "💵 +" + Math.round(tel[137]) + " دج");
+        } else if (tel[135] > 0.1f) {
+            drawCenterToast(c, w, ty, 230f * dp, 0xDD6C4E08, 0xFFFFE066, "🏆 تم إنجاز مهمة LAMA! مهمة جديدة");
+        }
+    }
+
+    private void drawCenterToast(Canvas c, int w, float ty, float tw, int bg, int stroke, String txt) {
+        float th = 23f * dp;
+        float tx = (w - tw) * 0.5f;
+        tmpRect.set(tx, ty, tx + tw, ty + th);
+        pFill.setColor(bg);
+        c.drawRoundRect(tmpRect, 10f * dp, 10f * dp, pFill);
+        pStroke.setColor(stroke);
+        pStroke.setStrokeWidth(1.2f * dp);
+        c.drawRoundRect(tmpRect, 10f * dp, 10f * dp, pStroke);
+        pText.setColor(0xFFFFF8DC);
+        pText.setTextSize(9.8f * dp);
+        c.drawText(txt, tx + tw * 0.5f, ty + 15.2f * dp, pText);
     }
 
     private void drawDebugOverlay(Canvas c, int w) {
@@ -936,26 +1023,60 @@ public final class AlgiersHudOverlay extends View {
         }
     }
 
+    private List<String> wrapTwoLines(String s, Paint paint, float maxW) {
+        List<String> out = new ArrayList<>(2);
+        if (s == null || s.isEmpty()) return out;
+        if (paint.measureText(s) <= maxW) { out.add(s); return out; }
+        String[] words = s.split("\\s+");
+        StringBuilder l1 = new StringBuilder(), l2 = new StringBuilder();
+        for (String wd : words) {
+            if (l2.length() == 0) {
+                String cand = l1.length() == 0 ? wd : (l1 + " " + wd);
+                if (paint.measureText(cand) <= maxW || l1.length() == 0) { l1.setLength(0); l1.append(cand); continue; }
+            }
+            String cand2 = l2.length() == 0 ? wd : (l2 + " " + wd);
+            if (paint.measureText(cand2) <= maxW || l2.length() == 0) { l2.setLength(0); l2.append(cand2); }
+            else { l2.append("…"); break; }
+        }
+        out.add(l1.toString());
+        if (l2.length() > 0) out.add(l2.toString());
+        return out;
+    }
+
     private void drawSubtitleBanner(Canvas c, int w, int h, int mode) {
-        float bw = Math.min(w * 0.62f, 480f * dp);
-        float bh = 46f * dp;
+        // v7.0.0: Cinema-grade AAA dual subtitle bar (MSA Arabic الفصحى + crisp English!)
+        float bw = Math.min(w * 0.72f, 560f * dp);
+        float maxTxtW = bw - 28f * dp;
+        pText.setTextSize(11.6f * dp);
+        pSub.setTextSize(9.0f * dp);
+        List<String> arLines = wrapTwoLines(subAr, pText, maxTxtW);
+        List<String> enLines = wrapTwoLines(subLat, pSub, maxTxtW);
+        float arH = arLines.size() * 16.5f * dp;
+        float enH = enLines.size() * 13.0f * dp;
+        float bh = Math.max(44f * dp, arH + enH + (enLines.isEmpty() ? 16f : 22f) * dp);
         float bx = (w - bw) * 0.5f;
-        float by = (mode == 0) ? (h - 98f * dp) : (h - 138f * dp);
+        float by = (mode == 0) ? (h - bh - 56f * dp) : (h - bh - 92f * dp);
 
         tmpRect.set(bx, by, bx + bw, by + bh);
-        pFill.setColor(subIsMeme ? 0xDC2A1A00 : 0xD4071722);
-        c.drawRoundRect(tmpRect, 12f * dp, 12f * dp, pFill);
-        pStroke.setColor(subIsMeme ? 0xFFFACA16 : 0xFF1AE080);
-        pStroke.setStrokeWidth(2f * dp);
-        c.drawRoundRect(tmpRect, 12f * dp, 12f * dp, pStroke);
+        pFill.setColor(subIsMeme ? 0xE21F1606 : 0xE40A0E14);
+        c.drawRoundRect(tmpRect, 14f * dp, 14f * dp, pFill);
+        pStroke.setColor(subIsMeme ? 0xFFFACA16 : 0xEED8B44C);
+        pStroke.setStrokeWidth(1.6f * dp);
+        c.drawRoundRect(tmpRect, 14f * dp, 14f * dp, pStroke);
 
+        float cy = by + 18f * dp;
         pText.setColor(subIsMeme ? 0xFFFFE47A : 0xFFFFFFFF);
-        pText.setTextSize(12.2f * dp);
-        c.drawText(subAr, w * 0.5f, by + 21f * dp, pText);
-        if (!subLat.isEmpty()) {
-            pSub.setColor(0xCCBFD8E8);
-            pSub.setTextSize(8.8f * dp);
-            c.drawText(subLat, w * 0.5f, by + 37f * dp, pSub);
+        for (String line : arLines) {
+            c.drawText(line, w * 0.5f, cy, pText);
+            cy += 16.5f * dp;
+        }
+        if (!enLines.isEmpty()) {
+            cy += 1.5f * dp;
+            pSub.setColor(0xE8D8E6F2);
+            for (String line : enLines) {
+                c.drawText(line, w * 0.5f, cy, pSub);
+                cy += 13.0f * dp;
+            }
         }
     }
 

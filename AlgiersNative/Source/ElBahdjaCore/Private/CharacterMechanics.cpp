@@ -55,25 +55,33 @@ void HeroControllerCore::Step(const HeroInput& input, const AlgiersWorldData& wo
 {
     outSmokeEvents = SmokingEvents{};
     outCombatEvents = CombatEvents{};
-    const float h = Clamp(dt, 0.0f, 0.05f);
-    if (h <= 1e-6f) return;
+    // v7.0.0: allow up to 0.12s real dt (substepped <= 0.03s) so game NEVER enters slow-motion below 20 FPS!
+    const float totalDt = Clamp(dt, 0.0f, 0.12f);
+    if (totalDt <= 1e-6f) return;
+    const int substeps = std::max(1, static_cast<int>(std::ceil(totalDt / 0.033f)));
+    const float h = totalDt / static_cast<float>(substeps);
 
-    simTimeS_ += h;
-
-    if (state_.mode == LocomotionMode::RidingTMAX || state_.mode == LocomotionMode::DrivingCar)
+    for (int s = 0; s < substeps; ++s)
     {
-        state_.mountBlend01 = Clamp(state_.mountBlend01 + h * 2.8f, 0.0f, 1.0f);
-    }
-    else
-    {
-        UpdateLocomotion(input, world, h);
-        UpdateArsenal(input, world, h, outCombatEvents);
-    }
+        simTimeS_ += h;
+        HeroInput stepIn = input;
+        if (s > 0) stepIn.jumpPressed = false;
 
-    // Player can smoke both on foot and smoothly while chilling beside/cruising
-    UpdateSmoking(input, world, h, outSmokeEvents);
-    UpdateSmokeParticles(h);
-    UpdateShellCasings(world, h, outCombatEvents);
+        if (state_.mode == LocomotionMode::RidingTMAX || state_.mode == LocomotionMode::DrivingCar)
+        {
+            state_.mountBlend01 = Clamp(state_.mountBlend01 + h * 3.8f, 0.0f, 1.0f);
+        }
+        else
+        {
+            UpdateLocomotion(stepIn, world, h);
+            UpdateArsenal(stepIn, world, h, outCombatEvents);
+        }
+
+        // Player can smoke both on foot and smoothly while chilling beside/cruising
+        UpdateSmoking(stepIn, world, h, outSmokeEvents);
+        UpdateSmokeParticles(h);
+        UpdateShellCasings(world, h, outCombatEvents);
+    }
 }
 
 void HeroControllerCore::UpdateLocomotion(const HeroInput& input, const AlgiersWorldData& world, float dt)
@@ -84,50 +92,51 @@ void HeroControllerCore::UpdateLocomotion(const HeroInput& input, const AlgiersW
     const float wishMag = std::min(wishDir.Length(), 1.0f);
     if (wishMag > 1e-4f) wishDir = wishDir.Normalized();
 
-    const bool canSprint = input.sprint && !input.crouch && !state_.arsenal.isAimingADS && state_.stamina > 6.0f && wishMag > 0.25f;
-    float maxSpeed = 3.6f; // Crisp Algiers street jog
-    if (input.crouch)                     maxSpeed = 1.85f;
-    else if (state_.arsenal.isAimingADS)  maxSpeed = 2.05f;
-    else if (canSprint)                   maxSpeed = 6.35f;
-    else if (wishMag < 0.55f)             maxSpeed = 1.65f; // Relaxed walk
+    // v7.0.0: light, ultra-smooth, GTA-responsive locomotion speeds & instant turn feel!
+    const bool canSprint = input.sprint && !input.crouch && !state_.arsenal.isAimingADS && state_.stamina > 5.0f && wishMag > 0.22f;
+    float maxSpeed = 4.65f; // Fluid agile Algiers street jog
+    if (input.crouch)                     maxSpeed = 2.40f;
+    else if (state_.arsenal.isAimingADS)  maxSpeed = 2.65f;
+    else if (canSprint)                   maxSpeed = 7.85f; // Crisp athletic sprint
+    else if (wishMag < 0.48f)             maxSpeed = 2.25f; // Relaxed brisk walk
 
-    // Stamina drain / recovery (slightly smoother recovery with smoking calm focus buff)
+    // Stamina drain / generous recovery
     if (canSprint)
     {
-        state_.stamina = std::max(0.0f, state_.stamina - 16.5f * dt);
+        state_.stamina = std::max(0.0f, state_.stamina - 12.0f * dt);
     }
     else
     {
-        const float regen = 18.0f * (1.0f - 0.12f * state_.smoking.calmFocusBuff01);
+        const float regen = 24.0f * (1.0f - 0.10f * state_.smoking.calmFocusBuff01);
         state_.stamina = std::min(100.0f, state_.stamina + regen * dt);
     }
 
     const Vec3 targetVelXZ = wishDir * (maxSpeed * wishMag);
-    const float accelRate = state_.grounded ? 12.5f : 3.2f;
+    const float accelRate = state_.grounded ? (wishMag > 0.08f ? 19.5f : 22.0f) : 5.2f;
     state_.velocity.x = ExpDecay(state_.velocity.x, targetVelXZ.x, accelRate, dt);
     state_.velocity.z = ExpDecay(state_.velocity.z, targetVelXZ.z, accelRate, dt);
 
-    // Rotate character toward travel direction (or camera forward while ADS / attacking)
+    // Rotate character crisply toward travel direction (or camera forward while ADS / attacking)
     if (state_.arsenal.isAimingADS || state_.arsenal.actionState == WeaponActionState::Firing)
     {
         float diff = input.cameraYawRad - state_.yawRad;
         while (diff >  kPi) diff -= kTwoPi;
         while (diff < -kPi) diff += kTwoPi;
-        state_.yawRad += diff * Clamp(16.0f * dt, 0.0f, 1.0f);
+        state_.yawRad += diff * Clamp(20.0f * dt, 0.0f, 1.0f);
     }
-    else if (wishMag > 0.08f)
+    else if (wishMag > 0.06f)
     {
         const float targetYaw = std::atan2(wishDir.x, -wishDir.z);
         float diff = targetYaw - state_.yawRad;
         while (diff >  kPi) diff -= kTwoPi;
         while (diff < -kPi) diff += kTwoPi;
-        state_.yawRad += diff * Clamp(11.0f * dt, 0.0f, 1.0f);
+        state_.yawRad += diff * Clamp(15.5f * dt, 0.0f, 1.0f);
     }
 
-    // Jump impulse
+    // Crisp jump impulse
     if (input.jumpPressed && state_.grounded && !input.crouch)
     {
-        state_.velocity.y = 5.15f;
+        state_.velocity.y = 5.65f;
         state_.grounded = false;
         state_.mode = LocomotionMode::Jumping;
     }

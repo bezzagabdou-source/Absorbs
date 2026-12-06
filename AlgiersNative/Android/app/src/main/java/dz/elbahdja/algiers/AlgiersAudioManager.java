@@ -197,9 +197,137 @@ public final class AlgiersAudioManager {
 
         scanBundledRealAudio();
         loadChaabiPlaylist();
+        loadLamaMissionManifest();
         initVoiceMappings();
         loadSfxBank();
         initAmbientAndAdhanPlayers();
+    }
+
+    public static final class LamaMissionSub {
+        public final int id;
+        public final String speaker;
+        public final String titleAr, titleEn;
+        public final String subMeetAr, subMeetEn;
+        public final String subDoneAr, subDoneEn;
+        public final String audioMeet, audioDone;
+
+        LamaMissionSub(int id, String speaker, String titleAr, String titleEn,
+                       String subMeetAr, String subMeetEn, String subDoneAr, String subDoneEn,
+                       String audioMeet, String audioDone) {
+            this.id = id;
+            this.speaker = speaker;
+            this.titleAr = titleAr;
+            this.titleEn = titleEn;
+            this.subMeetAr = subMeetAr;
+            this.subMeetEn = subMeetEn;
+            this.subDoneAr = subDoneAr;
+            this.subDoneEn = subDoneEn;
+            this.audioMeet = audioMeet;
+            this.audioDone = audioDone;
+        }
+    }
+
+    private final Map<Integer, LamaMissionSub> missionSubs = new HashMap<>();
+
+    private void loadLamaMissionManifest() {
+        missionSubs.clear();
+        try (InputStream is = assets.open("data/lama_missions_manifest.json")) {
+            byte[] buf = new byte[Math.max(4096, is.available())];
+            int n = 0, r;
+            while ((r = is.read(buf, n, buf.length - n)) > 0) {
+                n += r;
+                if (n == buf.length) {
+                    byte[] nb = new byte[buf.length * 2];
+                    System.arraycopy(buf, 0, nb, 0, n);
+                    buf = nb;
+                }
+            }
+            JSONObject root = new JSONObject(new String(buf, 0, n, StandardCharsets.UTF_8));
+            JSONArray arr = root.optJSONArray("missions");
+            if (arr != null) {
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.optJSONObject(i);
+                    if (o == null) continue;
+                    int id = o.optInt("id", i);
+                    missionSubs.put(id, new LamaMissionSub(
+                            id,
+                            o.optString("speaker", "زعيم العصابة"),
+                            o.optString("titleAr", "مهمة LAMA #" + (id + 1)),
+                            o.optString("titleEn", "LAMA Mission #" + (id + 1)),
+                            o.optString("subMeetAr", ""),
+                            o.optString("subMeetEn", ""),
+                            o.optString("subDoneAr", ""),
+                            o.optString("subDoneEn", ""),
+                            o.optString("audioMeet", String.format(java.util.Locale.US, "audio/missions/m%02d_meet.ogg", id)),
+                            o.optString("audioDone", String.format(java.util.Locale.US, "audio/missions/m%02d_done.ogg", id))
+                    ));
+                }
+            }
+            Log.i(TAG, "Loaded LAMA 24-mission voice manifest: " + missionSubs.size() + " chapters");
+        } catch (Throwable t) {
+            Log.w(TAG, "LAMA manifest load note: " + t.getMessage());
+        }
+    }
+
+    private boolean playFullAssetFluent(String assetPath, float vol) {
+        if (muted || paused || assetPath == null || assetPath.isEmpty()) return false;
+        synchronized (playerLock) {
+            releaseVoicePlayerLocked();
+            try {
+                AssetFileDescriptor afd = assets.openFd(assetPath);
+                MediaPlayer mp = new MediaPlayer();
+                mp.setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_GAME)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build());
+                mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+                afd.close();
+                final float safeVol = Math.max(0f, Math.min(1f, vol));
+                mp.setVolume(safeVol, safeVol);
+                mp.setOnPreparedListener(p -> {
+                    synchronized (playerLock) {
+                        if (voicePlayer == p && !muted && !paused) {
+                            try { p.start(); } catch (Throwable ignored) {}
+                        }
+                    }
+                });
+                mp.setOnCompletionListener(p -> {
+                    synchronized (playerLock) {
+                        if (voicePlayer == p) releaseVoicePlayerLocked();
+                        else { try { p.release(); } catch (Throwable ignored) {} }
+                    }
+                });
+                mp.setOnErrorListener((p, what, extra) -> {
+                    synchronized (playerLock) {
+                        if (voicePlayer == p) releaseVoicePlayerLocked();
+                        else { try { p.release(); } catch (Throwable ignored) {} }
+                    }
+                    return true;
+                });
+                voicePlayer = mp;
+                mp.prepareAsync(); // Non-blocking smooth streaming — zero frame stutter, zero chopping!
+                return true;
+            } catch (Throwable t) {
+                return false;
+            }
+        }
+    }
+
+    private void playLamaMissionLine(int missionId, boolean isDone) {
+        if (adhanPlayingCall) return;
+        LamaMissionSub ms = missionSubs.get(missionId);
+        String clipPath = (ms != null)
+                ? (isDone ? ms.audioDone : ms.audioMeet)
+                : String.format(java.util.Locale.US, "audio/missions/m%02d_%s.ogg", missionId, isDone ? "done" : "meet");
+        float v = Math.min(1.0f, 1.0f * volVoice * volMaster);
+        if (!playFullAssetFluent(clipPath, v)) {
+            playHumanAsset("voice_greet.ogg", v);
+        }
+        if (subListener != null && ms != null) {
+            String ar = isDone ? ("🏆 " + ms.subDoneAr) : ("🎙 " + ms.speaker + ": " + ms.subMeetAr);
+            String en = isDone ? ms.subDoneEn : ms.subMeetEn;
+            subListener.onSubtitle(ar, en, isDone, isDone ? 7200L : 8600L);
+        }
     }
 
     private void loadChaabiPlaylist() {
@@ -696,9 +824,51 @@ public final class AlgiersAudioManager {
             case NativeBridge.AE_TRAFFIC_HONK:
                 if (!adhanPlayingCall) playOneShot(sfxHorn, 0.30f * volMaster, 1.12f);
                 break;
+            case NativeBridge.AE_POLICE_ALERT:
+                if (!adhanPlayingCall) {
+                    playOneShot(sfxTmaxBeep, 0.90f * volMaster, 1.48f);
+                    if (subListener != null) {
+                        subListener.onSubtitle(
+                                "🚓 تنبيه أمني! الشرطة المسلّحة تطاردك الآن — اهرب عبر الأزقة!",
+                                "WANTED! Armed DGSN police pursuit initiated — lose them in the alleys!",
+                                true, 4200L);
+                    }
+                }
+                break;
+            case NativeBridge.AE_POLICE_BUSTED:
+                if (!adhanPlayingCall) {
+                    playOneShot(sfxHorn, 0.85f * volMaster, 0.65f);
+                    if (subListener != null) {
+                        subListener.onSubtitle(
+                                "🚨 تم القبض عليك! أُطلق سراحك أمام مقر أمن الولاية 1548 بعد دفع غرامة.",
+                                "BUSTED! Released outside DGSN 1548 HQ after paying a fine.",
+                                true, 4600L);
+                    }
+                }
+                break;
+            case NativeBridge.AE_POLICE_ESCAPED:
+                if (!adhanPlayingCall) {
+                    playOneShot(sfxVoicePing, 0.85f * volMaster, 1.25f);
+                    if (subListener != null) {
+                        subListener.onSubtitle(
+                                "✅ أفلتّ من مطاردة الشرطة بنجاح! (+200 دج)",
+                                "ESCAPED! Police pursuit cleared (+200 DZD).",
+                                false, 3800L);
+                    }
+                }
+                break;
             default:
                 // ZERO singing, music, memes or voices while the Adhan is being called!
                 if (adhanPlayingCall) return;
+                // v7.0.0: 24-Mission LAMA Fluent Neural AI Arabic/Algerian Voices (zero stuttering!)
+                if (code >= NativeBridge.AE_MISSION_DONE_BASE && code < NativeBridge.AE_MISSION_DONE_BASE + 24) {
+                    playLamaMissionLine(code - NativeBridge.AE_MISSION_DONE_BASE, true);
+                    return;
+                }
+                if (code >= NativeBridge.AE_MISSION_MEET_BASE && code < NativeBridge.AE_MISSION_MEET_BASE + 24) {
+                    playLamaMissionLine(code - NativeBridge.AE_MISSION_MEET_BASE, false);
+                    return;
+                }
                 VoiceEntry ve = voiceMap.get(code);
                 if (ve != null) {
                     long now = System.currentTimeMillis();

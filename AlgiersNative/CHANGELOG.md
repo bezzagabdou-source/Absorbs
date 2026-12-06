@@ -4,6 +4,39 @@ All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** 
 
 ---
 
+## `v7.0.0 ULTRA` (2026-12-05) — *"LAMA — ALGER HOMTI" 20-Point Overhaul*
+
+### Wave 1 — Core C++20 Architecture, 14-Bone LBS, 24 Districts & 24 Gang Missions
+- **14-Bone Auto-Fitted Linear Blend Skinning (`HumanSkin.h`):** Replaced partial-angle vertex warps with true normalized 14-bone GPU LBS (`LBS_PELVIS=0..LBS_FOREARM_R=13`), per-GLB `AutoFitHumanSkeleton()`, strict `sum(w) == 1.0`, rigid head/face/neck above neck pinch (`0.000 mm` head distortion), and automatic `strideDamp` scaling for any mesh depth ratio.
+- **24 Drivable Algiers Districts & Narrow Alleyways (`AlgiersWorldData.{h,cpp}`):** Expanded from 12 → **24 districts**, 6 → **12 connected road splines**, 74 → **142 buildings**, and `1.12 km` → **`1.28 km × 1.28 km`** terrain with 3-pass solid world perimeter collision bounds (`x ∈ [-518, 518]`, `z ∈ [-356, 505]`). Added **12 new districts** including narrow alleyway neighborhoods (**Ouled Gens Mauvais**, **Climat de France 200 Columns**, **Casbah Haute**), **El Harrach**, **Hussein Dey**, **Ruisseau**, **Télemly**, **Bir Mourad Raïs**, **Birkhadem**, **Bouzareah**, **Chéraga**, and **Ouled Fayet**.
+- **Mosques Completely Closed & Hidden (`kMosquesVisible = false` / `kMosquesEnabled = false`):** Suppressed all 4 neighborhood mosque spawns, `Ketchaoua`, `Djamaa El Djazair`, mosque collision zones, prayer row NPCs, mosque missions, and mosque teleport spots while keeping full road connectivity across all 24 districts.
+- **Silky Physics & Controls (`CharacterMechanics.cpp`, `VehiclePhysics.cpp`):** Raised `dt` clamp to `0.12s` substepped with agile acceleration, instant turn response, and smooth driving handling.
+- **24-Mission `LAMA` GTA Gang Campaign (`MissionSystem.h`):** Built 24 unique adventure missions featuring a 3-stage loop (`DriveToMeet` → `ParleyDialogue` → `ActionObjective`), 18 DZD cash pickups, `respectXp`, armed rival ambush waves, timed chases, and offline audio trigger queue (`StepGang()`).
+
+### Wave 2 — Upgraded 3D Assets (`AssetForge/AlgiersBuilders.h`)
+- **Maqam Echahid (`MaqamEchahid.glb` — 25 mats, 19,364 tris):** Extended deep bedrock skirt down to **`y = -18.0 m`** (permanently eliminates any blue screen/void underneath), added royal cream travertine / golden marble / turquoise zellige medallion / aged-brass 12-point sunburst compass (strictly non-coplanar), 12 ornamental lanterns, and marble stairs with brass handrails.
+- **2026 Yamaha TMAX 560 Tech MAX (`YamahaTMAX560.glb` — 19 mats, 10,402 tris):** Added carbon aero winglets, titanium/carbon Akrapovič-style twin exhaust with heat-blued tips, gold monoshock suspension, rear carbon hugger, CNC footplates, and split T-LED taillight with amber indicators.
+
+### Wave 3 — High-FPS AAA OpenGL ES 3.00 Shaders (`ShadersGLES.h`)
+- **GPU 14-Bone LBS + Vehicle Wheel Spin/Steer Rig (`kPbrVert` / `kShadowVert`):** Added `aJoints`/`aWeights` (locations 4/5), `uBones[14]` matrix palette (`mode = 1.0`), and physical wheel spin + front-wheel steer rig (`mode = 3.0`) on all CC0 GLB cars & motorcycles.
+- **5-Tap Rotated Vogel PCF Shadows:** 44% fewer texture fetches than 9-tap Gaussian PCF, crisper penumbra, dramatic warm-sun vs cool-slate shadow contrast (`0.055–0.06` floor, matching `IMG_2728–2730.jpeg`), plus royal concentric Maqam marble esplanade shading.
+- **Exact `LAMA` Lacoste Tracksuit (`uMatKind == 11.0`, `uLacosteTex`):** Seam-locked onto normalized rest pose — preserves original photorealistic GLB head/hair/hands, samples `T_Lama_Lacoste_Back.jpg` (white upper yoke + green crocodile + bold black `LACOSTE` + royal cobalt blue `#0B4FA8` lower back), crisp white left sleeve, jet-black right sleeve, and jet-black track pants with outer right thigh white/blue/lime stripe.
+
+### Wave 4 — Native GLES 3.0 Engine Overhaul (`NativeEngine.{h,cpp}`)
+- **Robot Character Permanently Removed:** Locked `useExtHumans_ = true`; neutral upright human GLBs **`{60, 61, 62, 71}`** for `LAMA` on foot, seated in Grand Chaabi Café, **and** seated riding the 2026 TMAX 560; zero robot fallback for NPCs.
+- **Auto-Detected Per-Vertex Wheel Clusters:** Every uploaded CC0 car/moto GLB automatically locates its FL/FR/RL/RR tire contact centers and rotates/steers them cleanly on GPU without double-wheel overlays.
+- **Clean Simultaneous Vehicle Swap:** Switching vehicles via garage or quick-cycle immediately hides the previous vehicle (visually, in shadows, in bumper physics, and in AI traffic obstacles) and spawns the new vehicle at the exact same spot.
+- **Zero Blue Void & High-Precision Shadows:** Widened terrain to `1.28 km × 1.28 km`, tightened shadow frustum (`shHalf = 58m`, ~`5.6 cm/texel`, **3.1× sharper**), added soft ground contact AO shadows, snapped camera immediately on teleport (`SnapCameraImmediate()`), and clamped `camPos_.y` above terrain **after** `ExpDecay`.
+- **GTA Armed Police (`1★–5★`) + Autonomous Chases + Gang World:** Fixed DGSN officers strictly to male uniformed slots **`{66, 67, 93}`** (never hijab slot `64`), added 6 street troublemakers chased autonomously across sidewalks, up to **3 dynamic flashing DGSN pursuit cruisers**, armed pursuit gunfire, **BUSTED / ESCAPED** loop, pulsing golden/emerald 3D mission beacons, waving gang crew meetups, and armed rival ambush bots (pistol & vehicle takedowns).
+- **FPS Optimization Without Quality Loss:** Dirty-flagged GPU rig uniform resets, zero-allocation reusable NPC visibility cache (`npcVisCache_`), and tiered distance LOD throttling ultra-heavy ~20k-tri decorative rose bushes (`slot 87`).
+
+### Wave 5 & Wave 6 — Fluent AI Arabic Voices, Fast-Decode Intro & AAA Android UI
+- **48 Fluent Offline Neural AI Arabic/Algerian Mission Voice Clips (`Tools/generate_lama_mission_voices.py`):** Pre-synthesizes `m00_{meet,done}.ogg .. m23_{meet,done}.ogg` (`24 kHz` mono Vorbis, `-16 LUFS` loudnorm) using non-blocking `MediaPlayer.prepareAsync()` for **zero chopping or stuttering**, bundled offline with `Data/lama_missions_manifest.json` (MSA Arabic الفصحى + English dual subtitles). Strictly zero forbidden platform speech-engine references.
+- **Upgraded Textures & Fast-Decode 1080p MP4 Intro:** Wired `T_Maqam_Plaza_Marble_D.jpg` (2048×2048) → `TEX_PLAZA_GRANITE = 9` and `T_Lama_Lacoste_Back.jpg` (1024×1024) → `TEX_LAMA_LACOSTE_BACK = 46` (`47` HD textures total). Dropped mosque photos from `intro_alger_homti.mp4` and encoded with **`-profile:v main -tune fastdecode -bf 0 -g 30 -movflags +faststart`** for instant zero-lag launch playback.
+- **AAA Dark-Glass HUD & Settings (`AlgiersHudOverlay.java`, `AlgiersSettingsOverlay.java`):** Upgraded to golden-brass radar bezel w/ flashing red/blue police blips, dark-glass `LAMA` mission stage card (`DriveToMeet` / `Parley` / `Action` + distance + rivals + `Respect XP`), auto-wrapping cinema-grade **dual MSA Arabic + English subtitle bar**, red hit vignette, **BUSTED/ESCAPED** banners, removed robot toggle, added **24-mission selector** & **24-district GPS teleport list**, and bumped APK to `versionCode 7` (`7.0.0`).
+
+---
+
 ## `v6.0.0 ULTRA` (2026-12-05) — *Dzair Photorealistic 7-Phase Overhaul*
 
 ### Phase 1 — Foundation, Clean Build & Automated `WorldValidator`

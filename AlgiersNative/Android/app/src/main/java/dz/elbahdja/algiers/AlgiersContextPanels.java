@@ -368,8 +368,9 @@ public final class AlgiersContextPanels extends FrameLayout {
     /** Called on UI thread at ~40 Hz from MainActivity telemetry tick. */
     public void updateState(float[] t, AlgiersAudioManager audio) {
         if (t == null || t.length < 128) return;
-        int mode            = Math.round(t[8]); // 0=foot, 1=TMAX, 2=car
-        boolean inMosque    = (mode == 0 && t[96] > 0.5f);
+        int mode               = Math.round(t[8]); // 0=foot, 1=TMAX, 2=car
+        boolean mosquesEnabled = (t.length > 169 && t[169] > 0.5f); // v7.0.0: 0 = mosques closed & hidden
+        boolean inMosque       = (mosquesEnabled && mode == 0 && t[96] > 0.5f);
         boolean inCafe      = (mode == 0 && t[110] > 0.5f && !inMosque);
         boolean sittingCafe = (t[111] > 0.5f);
         int prayerIdx       = Math.max(0, Math.min(4, Math.round(t[115])));

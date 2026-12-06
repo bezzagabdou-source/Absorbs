@@ -114,7 +114,8 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
             "textures/T_Dz_CommuneSign",             // 42
             "textures/T_Dz_StopSign",                // 43
             "textures/T_Dz_SidewalkTile",            // 44
-            "textures/T_Dz_WeatheredPlaster"         // 45
+            "textures/T_Dz_WeatheredPlaster",        // 45
+            "textures/T_Lama_Lacoste_Back"           // 46 (Exact LAMA Lacoste tracksuit back print!)
         };
 
         RendererImpl(Context ctx, FrameCallback cb) {

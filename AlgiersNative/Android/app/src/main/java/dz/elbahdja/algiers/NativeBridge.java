@@ -57,9 +57,10 @@ public final class NativeBridge {
     public static final int TEX_DZ_STOP_SIGN    = 43;
     public static final int TEX_DZ_SIDEWALK     = 44;
     public static final int TEX_DZ_PLASTER      = 45;
+    public static final int TEX_LAMA_LACOSTE_BACK = 46;
 
     public static final int EXT_GLB_COUNT       = 96;
-    public static final int HUD_TELEMETRY_SIZE  = 160;
+    public static final int HUD_TELEMETRY_SIZE  = 192;
 
     // One-shot action IDs matching JniBridge / NativeEngine::TriggerAction
     public static final int ACT_MOUNT_TOGGLE  = 1;
@@ -109,8 +110,12 @@ public final class NativeBridge {
     public static final int SET_SAVE_MISSION_ID = 31;
     public static final int SET_SAVE_COMPLETED  = 32;
     public static final int SET_SAVE_UPGRADES   = 33;
-    public static final int SET_HERO_PHONE_CALL = 34;
-    public static final int SET_AUTO_FPS_GUARD  = 35;
+    public static final int SET_HERO_PHONE_CALL     = 34;
+    public static final int SET_AUTO_FPS_GUARD      = 35;
+    public static final int SET_MISSION_SELECT      = 36;
+    public static final int SET_MISSION_SKIP_PARLEY = 37;
+    public static final int SET_SAVE_RESPECT        = 38;
+    public static final int SET_CLEAR_WANTED        = 39;
 
     // Audio event codes
     public static final int AE_LIGHTER_FLICK    = 1;
@@ -145,6 +150,11 @@ public final class NativeBridge {
     public static final int AE_VOICE_GREET      = 116;
     public static final int AE_VOICE_HAMMA      = 117;
     public static final int AE_VOICE_MEME       = 118;
+    public static final int AE_POLICE_ALERT     = 119;
+    public static final int AE_POLICE_BUSTED    = 120;
+    public static final int AE_POLICE_ESCAPED   = 121;
+    public static final int AE_MISSION_MEET_BASE = 200;
+    public static final int AE_MISSION_DONE_BASE = 300;
 
     private NativeBridge() {}
 

@@ -21,10 +21,10 @@ USER_AGENT = "AlgerHomti-AlgiersNative/4.0.0 (OpenSource Android 3D Build; CC Me
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 WIKI_PHOTOS = [
-    ("maqam",    "File:Maqam Echahid Algiers.jpg"),
-    ("ketchaoua","File:Ketchaoua Mosque 3, Algiers, Algeria.jpg"),
-    ("djamaa",   "File:Djamaa El Djazaïr 5.jpg"),
-    ("bay",      "File:Algiers bay.jpg"),
+    ("maqam",   "File:Maqam Echahid Algiers.jpg"),
+    ("bay",     "File:Algiers bay.jpg"),
+    ("hamma",   "File:Jardin d'Essai du Hamma - Alger.jpg"),
+    ("casbah",  "File:Casbah of Algiers.jpg"),
 ]
 
 
@@ -115,19 +115,18 @@ def main():
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
 
     fallbacks = {
-        "maqam":     (REPO_ROOT / "Content" / "Textures" / "T_Maqam_Splash_HD.jpg") if (REPO_ROOT / "Content" / "Textures" / "T_Maqam_Splash_HD.jpg").exists() else (REPO_ROOT / "Content" / "Splash" / "ElBahdja_Splash.png"),
-        "ketchaoua": REPO_ROOT / "Content" / "Textures" / "T_Window_Algiers_Casbah_D.png",
-        "djamaa":    REPO_ROOT / "Content" / "Textures" / "T_Mosque_Calligraphy_D.png",
-        "bay":       REPO_ROOT / "Content" / "Textures" / "T_Graffiti_Alger_Homti_D.png",
+        "maqam":  (REPO_ROOT / "Content" / "Textures" / "T_Maqam_Splash_HD.jpg") if (REPO_ROOT / "Content" / "Textures" / "T_Maqam_Splash_HD.jpg").exists() else (REPO_ROOT / "Content" / "Splash" / "ElBahdja_Splash.png"),
+        "bay":    REPO_ROOT / "Content" / "Textures" / "T_Graffiti_Alger_Homti_D.png",
+        "hamma":  REPO_ROOT / "Content" / "Textures" / "T_Algiers_RichGrass_D.jpg",
+        "casbah": REPO_ROOT / "Content" / "Textures" / "T_Window_Algiers_Casbah_D.png",
     }
     logo_src = REPO_ROOT / "Content" / "Textures" / "T_AlgerHomti_Logo.png"
     splash_src = REPO_ROOT / "Content" / "Splash" / "ElBahdja_Splash.png"
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        scenes = []
 
-        # Fetch real Algiers CC landmark photographs (or graceful fallback)
+        # Fetch real Algiers CC landmark photographs (v7.0.0: strictly zero mosque frames!)
         raw_map = {}
         for key, wiki_title in WIKI_PHOTOS:
             p = tmp / f"raw_{key}.jpg"
@@ -138,11 +137,11 @@ def main():
                 raw_map[key] = fallbacks[key]
 
         specs = [
-            (raw_map["maqam"],     "RIADH EL FETH · MAQAM ECHAHID",   "ALGER 16  ·  OPEN WORLD 3D",        "warm",     3.8, "in"),
-            (raw_map["ketchaoua"], "CASBAH · KETCHAOUA MOSQUE",       "WALKABLE REALISTIC INTERIOR",     "warm",     3.6, "pan_r"),
-            (raw_map["djamaa"],    "DJAMAA EL DJAZAIR · 265M",        "COMPLETE REAL ALGERIAN ADHAN",    "twilight", 3.6, "pan_up"),
-            (splash_src,           "TMAX 560 · 22 ALGERIAN VEHICLES", "C++20 NATIVE · OPENGL ES 3.0",    "warm",     3.8, "in"),
-            (logo_src,             "",                                "",                                "logo",     5.4, "slow_in"),
+            (raw_map["maqam"],  "MAQAM ECHAHID · ALGER 16",          "24 DISTRICTS · OPEN WORLD 3D",     "warm",     3.2, "in"),
+            (raw_map["casbah"], "CASBAH · OULED GENS MAUVAIS",       "24 LAMA GANG MISSIONS · AI VOICE", "warm",     3.0, "pan_r"),
+            (raw_map["bay"],    "BAIE D'ALGER · EL BAHIA",           "ARMED POLICE · SPINNING WHEELS",   "twilight", 3.0, "pan_up"),
+            (splash_src,        "2026 TMAX 560 · 34 VEHICLES",       "C++20 NATIVE · OPENGL ES 3.0",     "warm",     3.2, "in"),
+            (logo_src,          "",                                  "",                                 "logo",     3.6, "slow_in"),
         ]
 
         clip_paths = []
@@ -191,15 +190,17 @@ def main():
             str(amb_wav),
         ], check=True)
 
-        # Final Android-universal 1080p MP4 (+faststart, Main 4.1, yuv420p, AAC 160k, ~7.5 Mbps crisp!)
+        # v7.0.0: Zero-stutter hardware-accelerated Android MP4 (Main 4.0, NO B-frames, 1s GOP, +faststart, yuv420p!)
         subprocess.run([
             "ffmpeg", "-y", "-v", "error",
             "-f", "concat", "-safe", "0", "-i", str(concat_txt),
             "-i", str(amb_wav),
-            "-c:v", "libx264", "-profile:v", "main", "-level:v", "4.1",
-            "-preset", "medium", "-b:v", "7200k", "-maxrate", "9500k", "-bufsize", "14000k",
+            "-c:v", "libx264", "-profile:v", "main", "-level:v", "4.0",
+            "-preset", "fast", "-tune", "fastdecode",
+            "-g", "30", "-keyint_min", "30", "-bf", "0",
+            "-b:v", "5600k", "-maxrate", "7200k", "-bufsize", "10000k",
             "-pix_fmt", "yuv420p", "-r", "30",
-            "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-ac", "2",
+            "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
             "-movflags", "+faststart", "-shortest",
             str(out_mp4),
         ], check=True)

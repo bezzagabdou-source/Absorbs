@@ -351,7 +351,7 @@ public final class MainActivity extends Activity {
 
         // Top-left Version ULTRA pill + Maqam Echahid identity
         TextView badge = new TextView(this);
-        badge.setText("🏛️  مقام الشهيد · ALGER HOMTI v6.0.0 ULTRA · 4K NATIVE");
+        badge.setText("🏛️  مقام الشهيد · ALGER HOMTI v7.0.0 ULTRA · LAMA");
         badge.setTextColor(0xFF9DF8C8);
         badge.setTextSize(10.5f);
         badge.setTypeface(Typeface.DEFAULT_BOLD);
@@ -554,9 +554,9 @@ public final class MainActivity extends Activity {
             openSettingsPanel(initialTab);
         } else {
             hudView.showSubtitle(
-                    "🇩🇿 مرحباً بك في ALGER HOMTI v6.0.0 ULTRA — المهمة: اجمع 4000 دج · هيكل 13 عظمة · صفر حواجز!",
-                    "ALGER HOMTI v6.0.0 ULTRA · Collect 4,000 DZD · 220 ORCA bots · 28 IDM cars",
-                    false, 4800L);
+                    "🇩🇿 أهلاً LAMA في ALGER HOMTI v7.0.0 ULTRA — 24 حيًا · 24 مهمة عصابات بصوت AI عربي!",
+                    "Welcome LAMA · ALGER HOMTI v7.0.0 ULTRA · 24 Districts · 24 Gang Missions",
+                    false, 5200L);
         }
     }
 
@@ -569,20 +569,23 @@ public final class MainActivity extends Activity {
             int mId = sp.getInt("mission_id", 0);
             int completed = sp.getInt("completed", 0);
             int upgrades = sp.getInt("upgrades", 0);
+            int respect = sp.getInt("respect_xp", 0);
             glView.applySetting(NativeBridge.SET_SAVE_DINAR, dinar);
             glView.applySetting(NativeBridge.SET_SAVE_MISSION_ID, mId);
             glView.applySetting(NativeBridge.SET_SAVE_COMPLETED, completed);
             glView.applySetting(NativeBridge.SET_SAVE_UPGRADES, upgrades);
+            glView.applySetting(NativeBridge.SET_SAVE_RESPECT, respect);
         } catch (Throwable ignored) {}
     }
 
     private void persistProgress(boolean notifyUser) {
-        if (!started || hudTelemetry.length <= 148) return;
+        if (!started || hudTelemetry.length <= 154) return;
         try {
             int dinar = Math.max(0, Math.round(hudTelemetry[105]));
             int mId = Math.max(0, Math.round(hudTelemetry[128]));
             int completed = Math.max(0, Math.round(hudTelemetry[134]));
             int upgrades = Math.max(0, Math.round(hudTelemetry[148]));
+            int respect = Math.max(0, Math.round(hudTelemetry[154]));
             SharedPreferences sp = getSharedPreferences(SAVE_PREFS, Context.MODE_PRIVATE);
             sp.edit()
                     .putBoolean("has_save", true)
@@ -590,11 +593,12 @@ public final class MainActivity extends Activity {
                     .putInt("mission_id", mId)
                     .putInt("completed", completed)
                     .putInt("upgrades", upgrades)
+                    .putInt("respect_xp", respect)
                     .apply();
             if (notifyUser && hudView != null) {
                 hudView.showSubtitle(
-                        String.format(Locale.US, "💾 تم حفظ تقدمك تلقائيًا (%,d دج · المهمة #%d)", dinar, mId + 1),
-                        "Progress saved locally", false, 2800L);
+                        String.format(Locale.US, "💾 تم حفظ تقدم LAMA تلقائيًا (%,d دج · XP %d · المهمة #%d)", dinar, respect, mId + 1),
+                        "LAMA progress saved locally", false, 2800L);
             }
         } catch (Throwable ignored) {}
     }

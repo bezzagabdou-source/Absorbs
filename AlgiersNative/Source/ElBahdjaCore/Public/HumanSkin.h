@@ -583,4 +583,619 @@ inline void SkinVerticesCpu(const std::vector<Vec3>& srcPos,
     }
 }
 
+// ============================================================================
+// v7.0.0 ULTRA — 14-BONE PER-MESH AUTO-FITTED NORMALIZED LBS SKELETON
+// Guarantees:
+//   - sum(weights[0..3]) == 1.0000 for EVERY vertex
+//   - 100% RIGID BONE_HEAD above the auto-detected neck pinch (0.000 mm face/jaw warp!)
+//   - Strict lateral arm separation (arms NEVER grab thighs/pelvis!)
+//   - Exact auto-detected crotch & dual-leg centroid clustering (zero fused legs!)
+//   - Automatic stride damping for pre-posed CC0 GLBs with large rest dimZ/H!
+// ============================================================================
+
+inline constexpr int kLbsBoneCount = 14;
+
+enum LbsBoneId : int
+{
+    LBS_PELVIS    = 0,
+    LBS_SPINE     = 1,
+    LBS_CHEST     = 2,
+    LBS_HEAD      = 3,
+    LBS_THIGH_L   = 4,
+    LBS_SHIN_L    = 5,
+    LBS_FOOT_L    = 6,
+    LBS_THIGH_R   = 7,
+    LBS_SHIN_R    = 8,
+    LBS_FOOT_R    = 9,
+    LBS_UPARM_L   = 10,
+    LBS_FOREARM_L = 11,
+    LBS_UPARM_R   = 12,
+    LBS_FOREARM_R = 13
+};
+
+struct FittedHumanSkeleton
+{
+    float heightM        = 1.78f;
+    float widthM         = 0.58f;
+    float depthM         = 0.35f;
+    float minY           = 0.0f;
+    float centerX        = 0.0f;
+    float centerZ        = 0.0f;
+    float pelvisY        = 0.89f;
+    float crotchY        = 0.82f;
+    float waistY         = 1.02f;
+    float chestY         = 1.28f;
+    float shoulderY      = 1.44f;
+    float neckY          = 1.50f;  // Strict neck pinch: above neckY -> 100% rigid LBS_HEAD!
+    float kneeY          = 0.48f;
+    float ankleY         = 0.11f;
+    float hipHalfX       = 0.095f;
+    float torsoHalfX     = 0.155f; // Auto-measured torso half-width at chest/waist
+    float shoulderHalfX  = 0.195f;
+    float elbowY         = 1.15f;
+    float legSplitX      = 0.0f;   // Auto-centered X boundary between left & right legs
+    float strideDamp     = 1.0f;   // 1.0 for clean neutral standing GLB, damped for pre-posed GLBs
+    Vec3  jointRest[kLbsBoneCount]{};
+};
+
+// Column-major 4x4 matrix (matches OpenGL ES 3.0 mat4 layout)
+struct LbsMat4
+{
+    float m[16] = {
+        1,0,0,0,
+        0,1,0,0,
+        0,0,1,0,
+        0,0,0,1
+    };
+
+    static LbsMat4 Identity() noexcept { return LbsMat4{}; }
+
+    static LbsMat4 Translate(const Vec3& t) noexcept
+    {
+        LbsMat4 r;
+        r.m[12] = t.x; r.m[13] = t.y; r.m[14] = t.z;
+        return r;
+    }
+
+    static LbsMat4 RotX(float a) noexcept
+    {
+        LbsMat4 r;
+        const float c = std::cos(a), s = std::sin(a);
+        r.m[5] = c;  r.m[6] = s;
+        r.m[9] = -s; r.m[10] = c;
+        return r;
+    }
+
+    static LbsMat4 RotY(float a) noexcept
+    {
+        LbsMat4 r;
+        const float c = std::cos(a), s = std::sin(a);
+        r.m[0] = c;  r.m[2] = -s;
+        r.m[8] = s;  r.m[10] = c;
+        return r;
+    }
+
+    static LbsMat4 RotZ(float a) noexcept
+    {
+        LbsMat4 r;
+        const float c = std::cos(a), s = std::sin(a);
+        r.m[0] = c;  r.m[1] = s;
+        r.m[4] = -s; r.m[5] = c;
+        return r;
+    }
+
+    LbsMat4 operator*(const LbsMat4& b) const noexcept
+    {
+        LbsMat4 r;
+        for (int col = 0; col < 4; ++col)
+        {
+            for (int row = 0; row < 4; ++row)
+            {
+                r.m[col * 4 + row] =
+                    m[0 * 4 + row] * b.m[col * 4 + 0] +
+                    m[1 * 4 + row] * b.m[col * 4 + 1] +
+                    m[2 * 4 + row] * b.m[col * 4 + 2] +
+                    m[3 * 4 + row] * b.m[col * 4 + 3];
+            }
+        }
+        return r;
+    }
+
+    Vec3 TransformPoint(const Vec3& p) const noexcept
+    {
+        return {
+            m[0]*p.x + m[4]*p.y + m[8]*p.z  + m[12],
+            m[1]*p.x + m[5]*p.y + m[9]*p.z  + m[13],
+            m[2]*p.x + m[6]*p.y + m[10]*p.z + m[14]
+        };
+    }
+
+    Vec3 TransformDir(const Vec3& d) const noexcept
+    {
+        return {
+            m[0]*d.x + m[4]*d.y + m[8]*d.z,
+            m[1]*d.x + m[5]*d.y + m[9]*d.z,
+            m[2]*d.x + m[6]*d.y + m[10]*d.z
+        };
+    }
+};
+
+struct VertexLbsWeight
+{
+    float j[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    float w[4] = {1.0f, 0.0f, 0.0f, 0.0f};
+};
+
+// Analyze normalized mesh vertices (feet at y=0, facing -Z, head at y=+heightM) and slice exact anatomical landmarks
+inline FittedHumanSkeleton AutoFitHumanSkeleton(const Vec3* positions, size_t count, float fallbackHeightM = 1.78f) noexcept
+{
+    FittedHumanSkeleton sk{};
+    if (!positions || count < 16)
+    {
+        sk.heightM = fallbackHeightM;
+        sk.pelvisY = 0.50f * fallbackHeightM;
+        sk.crotchY = 0.455f * fallbackHeightM;
+        sk.waistY  = 0.575f * fallbackHeightM;
+        sk.chestY  = 0.72f * fallbackHeightM;
+        sk.shoulderY = 0.805f * fallbackHeightM;
+        sk.neckY   = 0.842f * fallbackHeightM;
+        sk.kneeY   = 0.270f * fallbackHeightM;
+        sk.ankleY  = 0.062f * fallbackHeightM;
+        sk.elbowY  = 0.640f * fallbackHeightM;
+        sk.hipHalfX = 0.056f * fallbackHeightM;
+        sk.torsoHalfX = 0.095f * fallbackHeightM;
+        sk.shoulderHalfX = 0.115f * fallbackHeightM;
+        sk.strideDamp = 1.0f;
+    }
+    else
+    {
+        Vec3 bMin = positions[0], bMax = positions[0];
+        for (size_t i = 1; i < count; ++i)
+        {
+            bMin.x = std::min(bMin.x, positions[i].x);
+            bMin.y = std::min(bMin.y, positions[i].y);
+            bMin.z = std::min(bMin.z, positions[i].z);
+            bMax.x = std::max(bMax.x, positions[i].x);
+            bMax.y = std::max(bMax.y, positions[i].y);
+            bMax.z = std::max(bMax.z, positions[i].z);
+        }
+        const float H = std::max(0.5f, bMax.y - bMin.y);
+        sk.minY    = bMin.y;
+        sk.heightM = H;
+        sk.widthM  = std::max(0.18f, bMax.x - bMin.x);
+        sk.depthM  = std::max(0.12f, bMax.z - bMin.z);
+        sk.centerX = 0.5f * (bMin.x + bMax.x);
+        sk.centerZ = 0.5f * (bMin.z + bMax.z);
+
+        // Slice into 40 horizontal bands to detect neck pinch, waist pinch, crotch gap & leg centroids
+        constexpr int kBands = 40;
+        float bandMinX[kBands], bandMaxX[kBands], bandMinAbsX[kBands];
+        int   bandCnt[kBands]{};
+        for (int b = 0; b < kBands; ++b)
+        {
+            bandMinX[b] =  1e9f;
+            bandMaxX[b] = -1e9f;
+            bandMinAbsX[b] = 1e9f;
+        }
+
+        double legSumL = 0.0, legSumR = 0.0;
+        int    legCntL = 0,   legCntR = 0;
+        double waistAbsSum = 0.0;
+        int    waistCnt = 0;
+
+        for (size_t i = 0; i < count; ++i)
+        {
+            const float rx = positions[i].x - sk.centerX;
+            const float ny = Clamp((positions[i].y - bMin.y) / H, 0.0f, 0.9999f);
+            const int b = Clamp(static_cast<int>(ny * kBands), 0, kBands - 1);
+            bandMinX[b] = std::min(bandMinX[b], rx);
+            bandMaxX[b] = std::max(bandMaxX[b], rx);
+            bandMinAbsX[b] = std::min(bandMinAbsX[b], std::abs(rx));
+            bandCnt[b]++;
+
+            if (ny >= 0.14f && ny <= 0.40f)
+            {
+                if (rx < 0.0f) { legSumL += rx; legCntL++; }
+                else           { legSumR += rx; legCntR++; }
+            }
+            if (ny >= 0.56f && ny <= 0.66f && std::abs(rx) < 0.155f * H)
+            {
+                waistAbsSum += std::abs(rx);
+                waistCnt++;
+            }
+        }
+
+        // 1. Detect narrowest neck band in [0.80 .. 0.89] H -> clamp conservatively so jaw/chin stay 100% rigid!
+        float bestNeckSpan = 1e9f;
+        float bestNeckNy   = 0.840f;
+        for (int b = 32; b <= 35; ++b)
+        {
+            if (bandCnt[b] < 3) continue;
+            const float span = bandMaxX[b] - bandMinX[b];
+            if (span < bestNeckSpan)
+            {
+                bestNeckSpan = span;
+                bestNeckNy = (static_cast<float>(b) + 0.5f) / static_cast<float>(kBands);
+            }
+        }
+        sk.neckY     = bMin.y + Clamp(bestNeckNy, 0.818f, 0.855f) * H;
+        sk.shoulderY = bMin.y + Clamp(bestNeckNy - 0.042f, 0.770f, 0.812f) * H;
+        sk.chestY    = bMin.y + 0.715f * H;
+        sk.waistY    = bMin.y + 0.578f * H;
+        sk.elbowY    = bMin.y + 0.635f * H;
+
+        // 2. Detect crotch split in [0.38 .. 0.50] H (highest band with a central X gap)
+        float crotchNy = 0.458f;
+        for (int b = 19; b >= 15; --b)
+        {
+            if (bandCnt[b] >= 4 && bandMinAbsX[b] > 0.008f * H)
+            {
+                crotchNy = (static_cast<float>(b) + 1.0f) / static_cast<float>(kBands);
+                break;
+            }
+        }
+        sk.crotchY = bMin.y + Clamp(crotchNy, 0.42f, 0.485f) * H;
+        sk.pelvisY = bMin.y + Clamp(crotchNy + 0.048f, 0.475f, 0.530f) * H;
+        sk.kneeY   = bMin.y + 0.268f * H;
+        sk.ankleY  = bMin.y + 0.058f * H;
+
+        // 3. Exact left/right leg centroids & torso/shoulder lateral boundary
+        const float meanL = (legCntL > 4) ? static_cast<float>(legSumL / legCntL) : -0.056f * H;
+        const float meanR = (legCntR > 4) ? static_cast<float>(legSumR / legCntR) :  0.056f * H;
+        sk.legSplitX = sk.centerX + Clamp(0.5f * (meanL + meanR), -0.025f * H, 0.025f * H);
+        sk.hipHalfX  = Clamp(0.5f * (meanR - meanL), 0.042f * H, 0.082f * H);
+
+        // Measure inner torso half-width to separate hanging arms cleanly from waist/hips
+        const float meanWaist = (waistCnt > 8) ? static_cast<float>(waistAbsSum / waistCnt) * 1.48f : 0.095f * H;
+        sk.torsoHalfX    = Clamp(meanWaist, 0.078f * H, 0.122f * H);
+        sk.shoulderHalfX = Clamp(sk.torsoHalfX * 1.24f, 0.098f * H, 0.148f * H);
+
+        // 4. Pre-posed GLB protection: neutral standing humans have depthM/H <= 0.24 (~0.35m/1.89m = 0.185)
+        //    Mid-stride/runner GLBs (e.g. slot 88 depth/H = 0.70, slot 89 = 0.45) get smooth damped swing so legs NEVER twist!
+        const float depthRatio = sk.depthM / H;
+        if (depthRatio <= 0.24f)      sk.strideDamp = 1.0f;
+        else if (depthRatio >= 0.55f) sk.strideDamp = 0.22f;
+        else                          sk.strideDamp = Lerp(1.0f, 0.22f, (depthRatio - 0.24f) / 0.31f);
+    }
+
+    const float cx = sk.centerX;
+    const float cz = sk.centerZ;
+    sk.jointRest[LBS_PELVIS]    = {cx, sk.pelvisY, cz};
+    sk.jointRest[LBS_SPINE]     = {cx, sk.waistY,  cz};
+    sk.jointRest[LBS_CHEST]     = {cx, sk.chestY,  cz};
+    sk.jointRest[LBS_HEAD]      = {cx, sk.neckY,   cz};
+    sk.jointRest[LBS_THIGH_L]   = {sk.legSplitX - sk.hipHalfX, sk.pelvisY - 0.015f * sk.heightM, cz};
+    sk.jointRest[LBS_SHIN_L]    = {sk.legSplitX - sk.hipHalfX, sk.kneeY,  cz};
+    sk.jointRest[LBS_FOOT_L]    = {sk.legSplitX - sk.hipHalfX, sk.ankleY, cz};
+    sk.jointRest[LBS_THIGH_R]   = {sk.legSplitX + sk.hipHalfX, sk.pelvisY - 0.015f * sk.heightM, cz};
+    sk.jointRest[LBS_SHIN_R]    = {sk.legSplitX + sk.hipHalfX, sk.kneeY,  cz};
+    sk.jointRest[LBS_FOOT_R]    = {sk.legSplitX + sk.hipHalfX, sk.ankleY, cz};
+    sk.jointRest[LBS_UPARM_L]   = {cx - sk.shoulderHalfX, sk.shoulderY, cz};
+    sk.jointRest[LBS_FOREARM_L] = {cx - sk.shoulderHalfX * 1.12f, sk.elbowY, cz};
+    sk.jointRest[LBS_UPARM_R]   = {cx + sk.shoulderHalfX, sk.shoulderY, cz};
+    sk.jointRest[LBS_FOREARM_R] = {cx + sk.shoulderHalfX * 1.12f, sk.elbowY, cz};
+    return sk;
+}
+
+// Compute strictly normalized (sum == 1.0) 4-bone LBS weights for one vertex
+inline VertexLbsWeight ComputeVertexLbsWeight(const Vec3& p, const FittedHumanSkeleton& sk) noexcept
+{
+    const float H  = std::max(0.5f, sk.heightM);
+    const float y  = p.y;
+    const float rx = p.x - sk.centerX;
+    const float ax = std::abs(rx);
+
+    float accum[kLbsBoneCount]{};
+
+    // 1. STRICT HEAD/FACE RIGIDITY: above neckY + 0.014*H -> 100.0% LBS_HEAD (0.000mm face/jaw/ear distortion!)
+    const float neckBlendLo = sk.neckY - 0.012f * H;
+    const float neckBlendHi = sk.neckY + 0.014f * H;
+    if (y >= neckBlendHi)
+    {
+        VertexLbsWeight out;
+        out.j[0] = static_cast<float>(LBS_HEAD);
+        out.w[0] = 1.0f;
+        return out;
+    }
+
+    // 2. STRICT ARM DETECTION (only laterally outside torsoHalfX AND above mid-thigh crotchY - 0.04*H)
+    //    Guaranteed disjoint from legs & pelvis center!
+    const float armLowY  = sk.crotchY - 0.055f * H;
+    const float armHighY = sk.neckY + 0.006f * H;
+    const float armInnerX = Lerp(sk.torsoHalfX * 1.14f, sk.torsoHalfX * 0.94f,
+                                 Smoothstep(sk.waistY, sk.shoulderY, y));
+    const float armOuterX = armInnerX + 0.036f * H;
+    float wArm = 0.0f;
+    if (y > armLowY && y < armHighY && ax > armInnerX)
+    {
+        wArm = Smoothstep(armInnerX, armOuterX, ax) *
+               Smoothstep(armLowY, armLowY + 0.04f * H, y) *
+               Smoothstep(armHighY, sk.shoulderY - 0.01f * H, y);
+    }
+
+    if (wArm > 0.0001f)
+    {
+        const bool isLeft = (rx < 0.0f);
+        const int bUp   = isLeft ? LBS_UPARM_L   : LBS_UPARM_R;
+        const int bFore = isLeft ? LBS_FOREARM_L : LBS_FOREARM_R;
+        const float tFore = Smoothstep(sk.elbowY + 0.035f * H, sk.elbowY - 0.035f * H, y);
+        accum[bUp]   += wArm * (1.0f - tFore);
+        accum[bFore] += wArm * tFore;
+    }
+
+    const float rem = 1.0f - wArm;
+    if (rem > 0.0001f)
+    {
+        // 3. LOWER BODY (legs below pelvisY, strictly never overlaps wArm since legs stay inside torsoHalfX)
+        const float legTop = sk.pelvisY + 0.025f * H;
+        const float legBot = sk.crotchY - 0.015f * H;
+        const float wLeg = Smoothstep(legTop, legBot, y);
+        const float wBody = 1.0f - wLeg;
+
+        if (wLeg > 0.0001f)
+        {
+            const float lx = p.x - sk.legSplitX;
+            // Tight crisp split between L and R thighs so trousers never fuse together
+            const float splitBand = (y < sk.crotchY) ? 0.006f * H : 0.020f * H;
+            const float fracR = Smoothstep(-splitBand, splitBand, lx);
+            const float fracL = 1.0f - fracR;
+
+            const float tShin = Smoothstep(sk.kneeY + 0.032f * H, sk.kneeY - 0.032f * H, y);
+            const float tFoot = Smoothstep(sk.ankleY + 0.020f * H, sk.ankleY - 0.018f * H, y);
+            const float wThigh = 1.0f - tShin;
+            const float wShin  = tShin * (1.0f - tFoot);
+            const float wFoot  = tShin * tFoot;
+
+            accum[LBS_THIGH_L] += rem * wLeg * fracL * wThigh;
+            accum[LBS_SHIN_L]  += rem * wLeg * fracL * wShin;
+            accum[LBS_FOOT_L]  += rem * wLeg * fracL * wFoot;
+            accum[LBS_THIGH_R] += rem * wLeg * fracR * wThigh;
+            accum[LBS_SHIN_R]  += rem * wLeg * fracR * wShin;
+            accum[LBS_FOOT_R]  += rem * wLeg * fracR * wFoot;
+        }
+
+        if (wBody > 0.0001f)
+        {
+            // Pelvis -> Spine -> Chest -> Neck blend into Head
+            const float wHead  = Smoothstep(neckBlendLo, neckBlendHi, y);
+            const float wTorso = 1.0f - wHead;
+            const float tSpine = Smoothstep(sk.pelvisY, sk.waistY + 0.03f * H, y);
+            const float tChest = Smoothstep(sk.waistY + 0.02f * H, sk.chestY + 0.02f * H, y);
+            const float wPelv  = (1.0f - tSpine);
+            const float wSpn   = tSpine * (1.0f - tChest);
+            const float wChst  = tChest;
+
+            accum[LBS_PELVIS] += rem * wBody * wTorso * wPelv;
+            accum[LBS_SPINE]  += rem * wBody * wTorso * wSpn;
+            accum[LBS_CHEST]  += rem * wBody * wTorso * wChst;
+            accum[LBS_HEAD]   += rem * wBody * wHead;
+        }
+    }
+
+    // Keep top 4 weights & normalize strictly to sum == 1.0
+    int   bestIdx[4] = {0, 0, 0, 0};
+    float bestVal[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    for (int b = 0; b < kLbsBoneCount; ++b)
+    {
+        const float v = accum[b];
+        if (v <= bestVal[3]) continue;
+        int ins = 3;
+        while (ins > 0 && v > bestVal[ins - 1])
+        {
+            bestVal[ins] = bestVal[ins - 1];
+            bestIdx[ins] = bestIdx[ins - 1];
+            --ins;
+        }
+        bestVal[ins] = v;
+        bestIdx[ins] = b;
+    }
+
+    VertexLbsWeight out;
+    const float sum = bestVal[0] + bestVal[1] + bestVal[2] + bestVal[3];
+    if (sum > 1e-6f)
+    {
+        const float inv = 1.0f / sum;
+        for (int k = 0; k < 4; ++k)
+        {
+            out.j[k] = static_cast<float>(bestIdx[k]);
+            out.w[k] = bestVal[k] * inv;
+        }
+    }
+    return out;
+}
+
+inline void ComputePerVertexLbsWeights(const Vec3* positions, size_t count,
+                                       const FittedHumanSkeleton& sk,
+                                       std::vector<VertexLbsWeight>& outWeights)
+{
+    outWeights.resize(count);
+    for (size_t i = 0; i < count; ++i)
+    {
+        outWeights[i] = ComputeVertexLbsWeight(positions[i], sk);
+    }
+}
+
+// Hierarchical forward kinematics -> returns final skinning matrices: globalPose[i] * invBind[i]
+inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneMatrices(
+    const FittedHumanSkeleton& sk, const HumanPoseParams& p) noexcept
+{
+    static constexpr int kParent[kLbsBoneCount] = {
+        -1,           // 0 PELVIS
+        LBS_PELVIS,   // 1 SPINE
+        LBS_SPINE,    // 2 CHEST
+        LBS_CHEST,    // 3 HEAD
+        LBS_PELVIS,   // 4 THIGH_L
+        LBS_THIGH_L,  // 5 SHIN_L
+        LBS_SHIN_L,   // 6 FOOT_L
+        LBS_PELVIS,   // 7 THIGH_R
+        LBS_THIGH_R,  // 8 SHIN_R
+        LBS_SHIN_R,   // 9 FOOT_R
+        LBS_CHEST,    // 10 UPARM_L
+        LBS_UPARM_L,  // 11 FOREARM_L
+        LBS_CHEST,    // 12 UPARM_R
+        LBS_UPARM_R   // 13 FOREARM_R
+    };
+
+    const float H = std::max(0.5f, sk.heightM);
+    const float d = Clamp(sk.strideDamp, 0.18f, 1.0f);
+    const float ph = p.gaitPhase;
+    const float mv = Clamp(p.move01, 0.0f, 1.0f);
+    const float sp = Clamp(p.sprint01, 0.0f, 1.0f);
+    const float cr = Clamp(p.crouch01, 0.0f, 1.0f);
+    const float jt = Clamp(p.jumpTuck01, 0.0f, 1.0f);
+    const float ab = Clamp(p.armActionBlend, 0.0f, 1.0f);
+    const float t  = p.actionPhase;
+
+    const float sL = std::sin(ph);
+    const float cL = std::cos(ph);
+    const float breath = std::sin(t * 2.25f);
+
+    Vec3  rootOffset{0.0f, 0.0f, 0.0f};
+    LbsMat4 localRot[kLbsBoneCount];
+
+    if (p.mode == HumanAnimMode::Seated)
+    {
+        // Clean cafe chair / TMAX seated kinematics with feet flat near ground
+        rootOffset.y = -0.22f * H;
+        localRot[LBS_SPINE]   = LbsMat4::RotX(-0.04f + 0.012f * breath);
+        localRot[LBS_CHEST]   = LbsMat4::RotX(-0.02f);
+        localRot[LBS_HEAD]    = LbsMat4::RotY(Clamp(p.headYawRad, -0.55f, 0.55f) + 0.07f * std::sin(t * 0.65f));
+        localRot[LBS_THIGH_L] = LbsMat4::RotZ(-0.07f) * LbsMat4::RotX(1.42f);
+        localRot[LBS_SHIN_L]  = LbsMat4::RotX(-1.38f);
+        localRot[LBS_FOOT_L]  = LbsMat4::RotX(-0.04f);
+        localRot[LBS_THIGH_R] = LbsMat4::RotZ( 0.07f) * LbsMat4::RotX(1.42f);
+        localRot[LBS_SHIN_R]  = LbsMat4::RotX(-1.38f);
+        localRot[LBS_FOOT_R]  = LbsMat4::RotX(-0.04f);
+        localRot[LBS_UPARM_L]   = LbsMat4::RotZ( 0.12f) * LbsMat4::RotX(0.42f);
+        localRot[LBS_FOREARM_L] = LbsMat4::RotX(0.68f);
+        if (p.rightArm == RightArmAction::SipTea)
+        {
+            const float sip = std::max(0.0f, std::sin(t * 1.1f));
+            localRot[LBS_UPARM_R]   = LbsMat4::RotZ(-0.14f) * LbsMat4::RotX(0.48f + sip * 0.45f);
+            localRot[LBS_FOREARM_R] = LbsMat4::RotX(0.75f + sip * 0.72f);
+        }
+        else
+        {
+            localRot[LBS_UPARM_R]   = LbsMat4::RotZ(-0.12f) * LbsMat4::RotX(0.42f);
+            localRot[LBS_FOREARM_R] = LbsMat4::RotX(0.68f);
+        }
+    }
+    else
+    {
+        const float hipAmp  = Lerp(0.44f, 0.78f, sp) * mv * d;
+        const float kneeAmp = Lerp(0.56f, 1.02f, sp) * mv * d;
+        const float armAmp  = Lerp(0.38f, 0.76f, sp) * mv * (0.45f + 0.55f * d);
+        const float idleSway = (1.0f - mv) * 0.012f * std::sin(t * 1.15f);
+
+        // Pelvis bob, subtle drop on crouch, lift on jump
+        rootOffset.y = (std::abs(sL) * Lerp(0.018f, 0.032f, sp) * mv * d
+                        - 0.014f * sp * mv
+                        + 0.003f * breath
+                        - 0.115f * cr
+                        + 0.055f * jt) * H;
+
+        localRot[LBS_PELVIS] = LbsMat4::RotY(0.065f * sL * mv * d) * LbsMat4::RotZ(idleSway + 0.025f * cL * mv * d);
+
+        const float leanX = -(Lerp(0.03f, 0.17f, sp) * mv + 0.22f * cr);
+        const float twistY = -0.095f * sL * mv * d;
+        localRot[LBS_SPINE] = LbsMat4::RotY(twistY * 0.45f) * LbsMat4::RotX(leanX * 0.55f + 0.008f * breath);
+        localRot[LBS_CHEST] = LbsMat4::RotY(twistY * 0.55f) * LbsMat4::RotX(leanX * 0.45f + 0.012f * breath);
+
+        // Counter-stabilize head so gaze stays natural and steady while moving
+        const float headYaw = Clamp(p.headYawRad, -0.75f, 0.75f) - twistY * 0.55f;
+        const float headPitch = -leanX * 0.42f + 0.015f * std::sin(t * 0.9f);
+        localRot[LBS_HEAD] = LbsMat4::RotY(headYaw) * LbsMat4::RotX(headPitch);
+
+        // Left & Right Legs (anatomical forward hip swing + backward knee flexion during recovery!)
+        const float hipL  =  sL * hipAmp + 0.46f * cr + 0.58f * jt;
+        const float kneeL = -(std::max(0.0f,  cL) * kneeAmp + 0.08f * mv * d + 0.84f * cr + 0.98f * jt);
+        const float footL = Clamp(-(hipL + kneeL) * 0.45f + std::max(0.0f, -sL) * 0.16f * mv * d, -0.45f, 0.45f);
+
+        const float hipR  = -sL * hipAmp + 0.46f * cr + 0.42f * jt;
+        const float kneeR = -(std::max(0.0f, -cL) * kneeAmp + 0.08f * mv * d + 0.84f * cr + 0.72f * jt);
+        const float footR = Clamp(-(hipR + kneeR) * 0.45f + std::max(0.0f,  sL) * 0.16f * mv * d, -0.45f, 0.45f);
+
+        localRot[LBS_THIGH_L] = LbsMat4::RotX(hipL);
+        localRot[LBS_SHIN_L]  = LbsMat4::RotX(kneeL);
+        localRot[LBS_FOOT_L]  = LbsMat4::RotX(footL);
+
+        localRot[LBS_THIGH_R] = LbsMat4::RotX(hipR);
+        localRot[LBS_SHIN_R]  = LbsMat4::RotX(kneeR);
+        localRot[LBS_FOOT_R]  = LbsMat4::RotX(footR);
+
+        // Left Arm natural counter-swing
+        const float shLP = -sL * armAmp + 0.45f * jt + 0.03f * breath;
+        const float elLP = Lerp(0.14f, 0.78f, sp) * mv + 0.06f + 0.25f * jt;
+        localRot[LBS_UPARM_L]   = LbsMat4::RotZ(0.04f + 0.06f * sp * mv) * LbsMat4::RotX(shLP);
+        localRot[LBS_FOREARM_L] = LbsMat4::RotX(elLP);
+
+        // Right Arm counter-swing blended cleanly with context actions (Phone / Aim / Knife / Wave / Smoke)
+        float shRP = sL * armAmp + 0.45f * jt + 0.03f * breath;
+        float shRR = -(0.04f + 0.06f * sp * mv);
+        float elRP = Lerp(0.14f, 0.78f, sp) * mv + 0.06f + 0.25f * jt;
+
+        if (ab > 0.001f && p.rightArm != RightArmAction::NaturalSwing)
+        {
+            float tShP = shRP, tShR = shRR, tElP = elRP;
+            switch (p.rightArm)
+            {
+                case RightArmAction::PhoneEar:
+                    tShP = 0.86f; tShR = -0.28f; tElP = 1.62f; break;
+                case RightArmAction::CheckPhone:
+                    tShP = 0.56f; tShR = -0.14f; tElP = 0.92f; break;
+                case RightArmAction::PistolAim:
+                    tShP = 1.48f; tShR = -0.05f; tElP = 0.14f; break;
+                case RightArmAction::KnifeSlash:
+                    tShP = 1.05f + std::sin(t * 20.0f) * 0.52f; tShR = -0.32f; tElP = 0.48f; break;
+                case RightArmAction::WaveGreet:
+                    tShP = 1.72f; tShR = -0.45f + std::sin(t * 8.5f) * 0.22f; tElP = 0.78f; break;
+                case RightArmAction::DirectTraffic:
+                    tShP = 1.42f + std::sin(t * 2.8f) * 0.28f; tShR = -0.22f; tElP = 0.46f; break;
+                case RightArmAction::SmokePuff:
+                    tShP = 0.65f + 0.24f * std::max(0.0f, std::sin(t * 1.4f)); tShR = -0.18f; tElP = 1.18f; break;
+                case RightArmAction::SipTea:
+                    tShP = 0.74f + 0.28f * std::max(0.0f, std::sin(t * 1.1f)); tShR = -0.16f; tElP = 1.24f; break;
+                default: break;
+            }
+            shRP = Lerp(shRP, tShP, ab);
+            shRR = Lerp(shRR, tShR, ab);
+            elRP = Lerp(elRP, tElP, ab);
+        }
+        localRot[LBS_UPARM_R]   = LbsMat4::RotZ(shRR) * LbsMat4::RotX(shRP);
+        localRot[LBS_FOREARM_R] = LbsMat4::RotX(elRP);
+    }
+
+    // Forward kinematics world matrices
+    std::array<LbsMat4, kLbsBoneCount> globalPose{};
+    std::array<LbsMat4, kLbsBoneCount> skinMats{};
+    for (int i = 0; i < kLbsBoneCount; ++i)
+    {
+        const int par = kParent[i];
+        if (par < 0)
+        {
+            globalPose[i] = LbsMat4::Translate(sk.jointRest[i] + rootOffset) * localRot[i];
+        }
+        else
+        {
+            const Vec3 rel = sk.jointRest[i] - sk.jointRest[par];
+            globalPose[i] = globalPose[par] * LbsMat4::Translate(rel) * localRot[i];
+        }
+        skinMats[i] = globalPose[i] * LbsMat4::Translate(sk.jointRest[i] * -1.0f);
+    }
+    return skinMats;
+}
+
+inline Vec3 SkinPointLbsCpu(const Vec3& p, const VertexLbsWeight& vw,
+                            const std::array<LbsMat4, kLbsBoneCount>& bones) noexcept
+{
+    Vec3 acc{0.0f, 0.0f, 0.0f};
+    for (int k = 0; k < 4; ++k)
+    {
+        if (vw.w[k] <= 0.0f) continue;
+        const int bi = Clamp(static_cast<int>(vw.j[k] + 0.5f), 0, kLbsBoneCount - 1);
+        acc += bones[static_cast<size_t>(bi)].TransformPoint(p) * vw.w[k];
+    }
+    return acc;
+}
+
 } // namespace ElBahdja::Core

@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build & Sign ALGER HOMTI Native C++20 APK v6.0.0 ULTRA (>150 MB, arm64 + armv7)
+    name: Build & Sign ALGER HOMTI Native C++20 APK v7.0.0 ULTRA (LAMA, arm64 + armv7)
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -28,10 +28,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install ffmpeg, Pillow & DejaVu fonts for 2K PBR, MP4 intro video & audio
+      - name: Install ffmpeg, Pillow, NumPy, edge-tts & gTTS for 2K PBR, MP4 intro & fluent AI Arabic voices
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg python3-pil python3-numpy fonts-dejavu-core
+          sudo apt-get install -y -qq ffmpeg python3-pil python3-numpy python3-pip fonts-dejavu-core
+          python3 -m pip install --break-system-packages -q edge-tts gTTS || python3 -m pip install -q edge-tts gTTS || true
 
       - name: Audit zero Google TTS, zero hardcoded API keys & zero WebView/JS inside AlgiersNative
         run: |
@@ -105,6 +106,18 @@ jobs:
           cat "$ASSETS/audio/human/audio_manifest.json"
           test -f "$ASSETS/audio/human/chaabi_playlist.json" && cat "$ASSETS/audio/human/chaabi_playlist.json" || true
 
+      - name: Generate 48 Fluent Neural AI Arabic/Algerian Mission Voice Clips (LAMA 24-Mission Campaign)
+        run: |
+          ASSETS="AlgiersNative/Android/app/src/main/assets"
+          mkdir -p "$ASSETS/audio/missions"
+          python3 AlgiersNative/Tools/generate_lama_mission_voices.py \
+            "$ASSETS/audio/missions" \
+            "$ASSETS/data/lama_missions_manifest.json"
+          MCNT=$(ls -1 "$ASSETS/audio/missions"/m*.ogg 2>/dev/null | wc -l || true)
+          echo "[LAMA VOICES CHECK] Generated ${MCNT} offline OGG mission voice clips"
+          test "$MCNT" -ge 48
+          du -sh "$ASSETS/audio/missions"
+
       - name: Install Android NDK 26 & CMake 3.22.1
         run: |
           yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
@@ -139,10 +152,10 @@ jobs:
         run: |
           gradle assembleRelease --no-daemon --stacktrace
 
-      - name: Verify APK signature, ABIs, >150 MB payload, 46 HD textures, 96 GLBs, Chaabi singing, MP4 intro & complete Adhan
+      - name: Verify APK signature, ABIs, >150 MB payload, 47 HD textures, 96 GLBs, 48 AI mission voices & fastdecode MP4
         run: |
           SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
-          OUT_APK="Alger-Homti-v6.0.0-ULTRA.apk"
+          OUT_APK="Alger-Homti-v7.0.0-ULTRA.apk"
           cp "$SRC_APK" "$OUT_APK"
           ls -lh "$OUT_APK"
           BYTES=$(stat -c%s "$OUT_APK")
@@ -157,72 +170,72 @@ jobs:
           unzip -l "$OUT_APK" | grep -q "assets/models_hd/manifest.json"
           unzip -l "$OUT_APK" | grep -q "assets/audio/human/adhan_algiers.ogg"
           unzip -l "$OUT_APK" | grep -q "assets/audio/human/chaabi_playlist.json"
-          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Dz_CommuneSign.jpg"
-          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Dz_StopSign.jpg"
-          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Dz_SidewalkTile.jpg"
-          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Dz_WeatheredPlaster.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Lama_Lacoste_Back.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Algiers_PlazaGranite_D.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/data/lama_missions_manifest.json"
 
           CORE_TEX=$(unzip -l "$OUT_APK" | grep -cE "assets/textures/[^/]+\.(jpg|png)$")
           GLB_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/models_hd/.*\.glb$")
           HUM_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/human/voice_.*\.ogg$")
+          MISS_OGG=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/missions/m[0-9]{2}_(meet|done)\.ogg$")
           CHAABI_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/human/chaabi_.*\.ogg$" || true)
-          echo "[VERIFY] CoreTextures=$CORE_TEX | RealGLBs=$GLB_CNT | RealHumanVoices=$HUM_CNT | ChaabiTracks=$CHAABI_CNT | IntroMP4=OK | CompleteAdhan=OK"
-          test "$CORE_TEX" -ge 46
+          echo "[VERIFY] CoreTextures=$CORE_TEX | RealGLBs=$GLB_CNT | HumanVoices=$HUM_CNT | MissionVoices=$MISS_OGG | ChaabiTracks=$CHAABI_CNT | IntroMP4=OK"
+          test "$CORE_TEX" -ge 47
           test "$GLB_CNT" -ge 70
           test "$HUM_CNT" -ge 12
+          test "$MISS_OGG" -ge 48
           test "$CHAABI_CNT" -ge 1
 
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Alger-Homti-v6.0.0-ULTRA-APK
-          path: Alger-Homti-v6.0.0-ULTRA.apk
+          name: Alger-Homti-v7.0.0-ULTRA-APK
+          path: Alger-Homti-v7.0.0-ULTRA.apk
           retention-days: 30
 
-      - name: Publish Direct Download GitHub Release (elbahdja-v6.0.0)
+      - name: Publish Direct Download GitHub Release (elbahdja-v7.0.0)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="elbahdja-v6.0.0"
-          APK="Alger-Homti-v6.0.0-ULTRA.apk"
+          TAG="elbahdja-v7.0.0"
+          APK="Alger-Homti-v7.0.0-ULTRA.apk"
           SIZE=$(ls -lh "$APK" | awk '{print $5}')
           BYTES=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | awk '{print $1}')
           GLB_CNT=$(unzip -l "$APK" | grep -cE "assets/models_hd/.*\.glb$")
           CORE_TEX=$(unzip -l "$APK" | grep -cE "assets/textures/[^/]+\.(jpg|png)$")
-          HUM_CNT=$(unzip -l "$APK" | grep -cE "assets/audio/human/voice_.*\.ogg$")
+          MISS_OGG=$(unzip -l "$APK" | grep -cE "assets/audio/missions/m[0-9]{2}_(meet|done)\.ogg$")
           CHAABI_CNT=$(unzip -l "$APK" | grep -cE "assets/audio/human/chaabi_.*\.ogg$" || true)
-          VID_MB=$(python3 -c "import os; print(f\"{os.path.getsize('AlgiersNative/Android/app/src/main/assets/video/intro_alger_homti.mp4')/1048576:.1f} MB\")")
-          ADHAN_INFO=$(python3 -c "import json; m=json.load(open('AlgiersNative/Android/app/src/main/assets/audio/human/audio_manifest.json')); a=m['adhan']; print(f\"{a['duration_s']}s\")")
           TRIS=$(python3 -c "import json; m=json.load(open('AlgiersNative/Android/app/src/main/assets/models_hd/manifest.json')); print(f\"{m.get('totalTriangles',0):,}\")")
 
           cat <<'EOF' > /tmp/release_notes.md
-          ## 🇩🇿 ALGER HOMTI · الجزائر حومتي 16 (`v6.0.0 ULTRA` — Dzair Photorealistic 7-Phase Overhaul)
+          ## 🇩🇿 ALGER HOMTI · الجزائر حومتي 16 (`v7.0.0 ULTRA` — LAMA Overhaul · 24 Districts & 24 Gang Missions)
 
-          إصدار **`v6.0.0 ULTRA`** الشامل — **`__SIZE__`**، محرك أصلي نقي **`C++20 NDK + OpenGL ES 3.0 + Java/JNI`** (صفر WebView، صفر JS، صفر Google TTS، صفر مفاتيح API مدمجة، يعمل 100% بدون إنترنت!)، بـ **`__GLB_CNT__` مجسم CC0 واقعي** (**`__TRIS__`** مثلث)، **`__CORE_TEX__` خامة PBR**، **`__CHAABI_CNT__` مقاطع شعبي حقيقي (BnF 1929)**، فيديو بداية **`MP4 1080p`**، وأذان بشري جزائري كامل (**`__ADHAN_INFO__`**)!
+          الإصدار الأضخم **`v7.0.0 ULTRA`** — **`__SIZE__`**، محرك أصلي نقي **`C++20 NDK + OpenGL ES 3.0 + Java/JNI`** (صفر WebView، صفر JS، صفر Google TTS، صفر مفاتيح API مدمجة، يعمل 100% بدون إنترنت!)، بـ **`__GLB_CNT__` مجسم CC0 واقعي** (**`__TRIS__`** مثلث)، **`__CORE_TEX__` خامة PBR 2K**، **`__MISS_OGG__` مقطع صوت عربي/جزائري فصيح بالذكاء الاصطناعي بدون أي تقطيع**، و**`__CHAABI_CNT__` مقاطع شعبي أصيل (BnF 1929)**!
 
-          ### 🔥 الجديد في `v6.0.0 ULTRA` (المراحل الـ 7 كاملة):
-          1. **المرحلة 1 — الأساس والمدقّق الآلي (`WorldValidator` + Debug Overlay):**
-             - بناء نظيف **`-Wall -Wextra -Wpedantic -Werror`** (0 تحذيرات)، **83 اختبار وحدة ناجح** (`test_core` 42/42 + `test_humanskin` 41/41) + **`WorldValidator` (0 مخالفات)**.
-             - نافذة تشخيص حية داخل الإعدادات (`FPS` · `frame ms` · البوتات المتحركة · سيارات المرور · `collisions/s` · `barriers: 0`).
-          2. **المرحلة 2 — هيكل عظمي 13 عظمة على GPU (`HumanSkin.h`):**
-             - حركة كاملة وطبيعية للبطل (تنفس، مشي، جري متزامن مع السرعة بدون انزلاق، ميلان المنحدرات، قفز، جلوس برُكب مثنية، سلاح 9mm، كرونداري، تدخين، و**مكالمة هاتفية على الأذن 📱**)، بما في ذلك ظلال متحركة وخامات Lacoste مطفية واقعية.
-          3. **المرحلة 3 — ذكاء اصطناعي للمواطنين (220 بوت · `PedestrianAI.h`):**
-             - شبكة أرصفة `NavGrid + A*` + تجنّب تصادم **ORCA/RVO** + استشعار 3 أشعة + فحص العوائق الصارم + جدول يومي للعاصمة + 20 مظهرًا متنوعًا + **LOD للمسافة**.
-             - **192 / 220 مواطنًا يمشون فعليًا** بدون أي تداخل مع المباني أو السيارات، و**5 زبائن جالسون بدقة مليمترية على كراسي المقهى الشعبي** + نادل + عازف على المسرح.
-          4. **المرحلة 4 — مرور واقعي وإلغاء الحواجز والازدواجية:**
-             - **صفر حواجز طرقية** في كامل الخريطة (`kNoRoadBarriers = true`: لا خرسانية، لا درابزين، لا أعمدة، لا سدود).
-             - **28 سيارة مرور ذكية (IDM)** بتباطؤ المنعطفات، مصابيح فرامل LED حمراء، كاسر اختناق تلقائي، تفادي السيارات المركونة، و**صفر سيارات داخل أو ملاصقة للمساجد أو المقهى**.
-             - إصلاح مشكلة ازدواجية العجلات على سيارات GLB + تصادم صلب مع سيارات المرور.
-          5. **المرحلة 5 — رسوميات فوتوغرافية بطابع *Dzair The Game* (4K ULTRA افتراضيًا):**
-             - إضاءة جزائرية دافئة غير مشبعة مع **Filmic ACES**، ضباب ذهبي صباحي، لمعان إسفلت رطب، غبار سيارات، SSAO، وBloom دافئ.
-             - **أرصفة مبلّطة (كارلاج جزائري)**، **حواف أحمر وأبيض معتّقة**، **لافتات `بلدية الجزائر الوسطى ترحب بكم`**، **لافتات `قف / STOP` ثنائية اللغة**، **أشجار بجذوع مطلية بالجير الأبيض تتمايل مع الرياح**، وأسلاك كهربائية علوية.
-          6. **المرحلة 6 — اللعب والمهمات والاقتصاد والحفظ:**
-             - سلسلة مهمات تبدأ بـ **`★ اجمع 4000 دج`** (رصيد ابتدائي `3,000 دج` + أظرفة دج متوهجة + علامة ذهبية على الرادار).
-             - **متجر تطويرات** (تيربو السيارات · تعديل TMAX 560 · حزمة لاكوست) + **حفظ/استرجاع تلقائي (`SharedPreferences`)**.
-             - واجهة داكنة-ذهبية أنيقة + **دردشة هاتفية بالدارجة الجزائرية محلية 100% بدون إنترنت** (ومفتاح Groq اختياري يُدخله اللاعب في الإعدادات ويُحفظ على جهازه فقط).
-          7. **المرحلة 7 — اختبار تحمّل 30 دقيقة (54,000 إطار كامل):**
-             - `0` انهيارات · `0` NaN · `0` حواجز · `0` مواطن داخل أي مجسم · `0` سيارة داخل أي مسجد أو مقهى · `0.609 ms` CPU/إطار!
+          ### 🔥 الجديد في `v7.0.0 ULTRA` (جميع الـ 20 نقطة منفّذة بالكامل):
+          1. **إزالة الروبوت نهائيًا + هيكل عظمي 14 عظمة LBS مُعاير بدقة 100% (`HumanSkin.h`):**
+             - البطل **`LAMA`** (بشري واقعي 20k مثلث فقط — مشيًا، جالسًا في المقهى، وراكبًا الـ TMAX 560) بدون أي تشويه في الوجه أو الأرجل (`0.000 mm` head distortion).
+             - **بدلة Lacoste المطابقة تمامًا للصور المرجعية** (`T_Lama_Lacoste_Back.jpg`: كتف أبيض + تمساح أخضر + `LACOSTE` سوداء + أزرق كوبالت + كم أيسر أبيض + كم أيمن أسود + سروال أسود بخط أبيض/أزرق/أخضر ليموني على الساق اليمنى).
+          2. **حملة `LAMA` — 24 مهمة عصابات GTA مشوّقة بأصوات ذكاء اصطناعي عربية واضحة + ترجمة مزدوجة:**
+             - **24 مهمة كاملة** (اجتماع العصابة بالسيارة ← حوار ومفاوضات بصوت AI عربي/جزائري سلس بدون أي تقطيع `48` ملف OGG `-16 LUFS` ← تنفيذ المهمة/كمين/مطاردة/تهريب).
+             - شريط ترجمة سينمائي مزدوج أسفل الشاشة (**العربية الفصحى + English**) + عمود ضوئي ذهبي/أخضر + علامات رادار + نظام احترام (`Respect XP`).
+          3. **24 حيًا جزائريًا قابلاً للقيادة + أحياء ضيقة واقعية (`12` طريقًا · `142` مبنى):**
+             - أُضيف **12 حيًا جديدًا** متصلاً بالطرق: **زنقة أولاد جون موفي (حي ضيق)**، **كليما دو فرانس (200 عمود)**، **القصبة العليا الضيقة**، **الحراش**، **حسين داي**، **رويسو**، **تيليملي**، **بئر مراد رايس**، **بئر خادم**، **بوزريعة**، **الشراقة**، **أولاد فايت**!
+             - حدود عالم صلبة (`1.28 km × 1.28 km`) + إصلاح كامل للشاشة الزرقاء والفراغ تحت مقام الشهيد (`-18m` bedrock skirt + قفل الكاميرا بعد `ExpDecay` + Snap فوري عند الانتقال).
+          4. **إغلاق وإخفاء جميع المساجد بالكامل داخل كل الأحياء** (`kMosquesVisible = false` · `kMosquesEnabled = false`) مع حرية التنقل بالسيارة بين الـ 24 حيًا.
+          5. **مقام الشهيد الملكي + ياماها TMAX 560 Tech MAX 2026:**
+             - ساحة رخام وترافرتين كريمي-ذهبي وزليج فيروزي ونحاس (`T_Maqam_Plaza_Marble_D.jpg` 2048×2048) مع 12 فانوسًا وسلالم رخامية.
+             - تطوير ضخم لمجسم **`YamahaTMAX560.glb`** (10,402 مثلث): جنيحات أيروديناميكية كربون، عادم تيتانيوم/كربون مزدوج بأطراف زرقاء محروقة، ممتص صدمات ذهبي، وإضاءة خلفية T-LED.
+          6. **نظام شرطة DGSN مسلّح ومطاردات GTA (`1★–5★`) + مطاردات مجرمين تلقائية:**
+             - ضباط شرطة ذكور بزي رسمي (`66/67/93`) يطاردون 6 مشاغبين تلقائيًا في الأحياء.
+             - دهس أو إطلاق نار يُفعّل مطاردة مسلّحة بـ **3 سيارات شرطة DGSN بأضواء حمراء/زرقاء وامضة**، إطلاق نار، و**نظام القبض (`BUSTED`) / الهروب (`ESCAPED`)**.
+          7. **سلاسة فائقة FPS عالٍ بدون مس أي غرافيك + ظلال فوتوغرافية + عجلات دوارة:**
+             - ظلال **5-tap rotated Vogel PCF** أسرع بـ 44% مع دقة `3.1×` أعلى (`shHalf = 58m`) وظلال تلامس أرضية وتباين دافئ/بارد مطابق للصور المرجعية.
+             - **عجلات تدور وتنعطف فعليًا على GPU** في سيارات اللاعب والمرور وسيارات الشرطة بدون أي ازدواجية.
+             - **تبديل نظيف للسيارات:** اختفاء السيارة القديمة وظهور الجديدة في نفس اللحظة والمكان.
+             - فيديو بداية `1080p MP4` مضبوط بـ **`fastdecode` بدون B-frames + `faststart`** لتشغيل فوري بلا تقطيع.
+          8. **إعادة تصميم واجهة HUD والأزرار والإعدادات بطابع AAA داكن-ذهبي** + قائمة اختيار الـ 24 مهمة + GPS للـ 24 حيًا!
 
           ---
           - **المعمارية:** `arm64-v8a` + `armeabi-v7a` (Android 7.0+ / OpenGL ES 3.0)
@@ -233,11 +246,9 @@ jobs:
           sed -i \
             -e "s/__GLB_CNT__/${GLB_CNT}/g" \
             -e "s/__CORE_TEX__/${CORE_TEX}/g" \
-            -e "s/__HUM_CNT__/${HUM_CNT}/g" \
+            -e "s/__MISS_OGG__/${MISS_OGG}/g" \
             -e "s/__CHAABI_CNT__/${CHAABI_CNT}/g" \
-            -e "s/__VID_MB__/${VID_MB}/g" \
             -e "s/__TRIS__/${TRIS}/g" \
-            -e "s/__ADHAN_INFO__/${ADHAN_INFO}/g" \
             -e "s/__SIZE__/${SIZE}/g" \
             -e "s/__BYTES__/${BYTES}/g" \
             -e "s/__SHA__/${SHA}/g" \
@@ -249,7 +260,7 @@ jobs:
           else
             gh release create "$TAG" "$APK" \
               --target "${GITHUB_SHA}" \
-              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v6.0.0 ULTRA)" \
+              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v7.0.0 ULTRA · LAMA)" \
               --notes-file /tmp/release_notes.md \
               --prerelease \
               --latest=false

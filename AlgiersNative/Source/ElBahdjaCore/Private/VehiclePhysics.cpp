@@ -43,15 +43,15 @@ float TMAXSimulator::EvaluateEngineTorqueNm(float rpm) const noexcept
 
 void TMAXSimulator::Step(const VehicleControlInput& input, const AlgiersWorldData& world, float dt)
 {
-    const float clampedDt = Clamp(dt, 0.0f, 0.08f);
+    const float clampedDt = Clamp(dt, 0.0f, 0.12f);
     if (clampedDt <= 1e-6f) return;
 
     state_.collidedThisStep = false;
     state_.impactSpeedMs = 0.0f;
 
-    // 120 Hz internal substepping prevents ground penetration & slope jitter
+    // 120 Hz internal substepping prevents ground penetration & slope jitter even under low FPS
     constexpr float kMaxStep = 1.0f / 120.0f;
-    const int steps = std::max(1, static_cast<int>(std::ceil(clampedDt / kMaxStep)));
+    const int steps = std::max(1, std::min(16, static_cast<int>(std::ceil(clampedDt / kMaxStep))));
     const float h = clampedDt / static_cast<float>(steps);
     for (int i = 0; i < steps; ++i)
     {
@@ -380,14 +380,14 @@ float CarSimulator::EvaluateEngineTorqueNm(float rpm) const noexcept
 
 void CarSimulator::Step(const VehicleControlInput& input, const AlgiersWorldData& world, float dt)
 {
-    const float clampedDt = Clamp(dt, 0.0f, 0.08f);
+    const float clampedDt = Clamp(dt, 0.0f, 0.12f);
     if (clampedDt <= 1e-6f) return;
 
     state_.collidedThisStep = false;
     state_.impactSpeedMs = 0.0f;
 
     constexpr float kMaxStep = 1.0f / 120.0f;
-    const int steps = std::max(1, static_cast<int>(std::ceil(clampedDt / kMaxStep)));
+    const int steps = std::max(1, std::min(16, static_cast<int>(std::ceil(clampedDt / kMaxStep))));
     const float h = clampedDt / static_cast<float>(steps);
     for (int i = 0; i < steps; ++i)
     {
@@ -409,9 +409,9 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
     float vLat = state_.velocity.Dot(right);
     const float speedAbs = std::hypot(vFwd, vLat);
 
-    // Crisp speed-sensitive steering smoothing: snappy low-speed city turns, rock-steady high-speed highway stability!
-    const float speedSteerScale = Lerp(1.08f, 0.34f, Smoothstep(9.0f, 46.0f, speedAbs));
-    const float returnRate = (std::abs(rawSteer) < 0.04f) ? 14.5f : 11.8f;
+    // v7.0.0: ultra-smooth agile GTA speed-sensitive steering (snappy low-speed city corners, silky high-speed grip!)
+    const float speedSteerScale = Lerp(1.12f, 0.38f, Smoothstep(10.0f, 48.0f, speedAbs));
+    const float returnRate = (std::abs(rawSteer) < 0.04f) ? 18.5f : 15.2f;
     state_.steerInputSmoothed = Clamp(
         ExpDecay(state_.steerInputSmoothed, rawSteer * speedSteerScale, returnRate, h), -1.0f, 1.0f);
 

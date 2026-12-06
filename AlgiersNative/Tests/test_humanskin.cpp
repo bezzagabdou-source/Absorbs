@@ -1,3 +1,4 @@
+#include "AlgiersWorldData.h"
 #include "HumanSkin.h"
 #include "MissionSystem.h"
 #include "PedestrianAI.h"
@@ -167,6 +168,93 @@ int main()
         Expect(ms.GetSave().currentMissionIdx == 1, "Advances cleanly to Mission 1 (Grand Chaabi Cafe)");
         Expect(ms.PurchaseUpgrade(1, dinar) && dinar == 3000 && ms.GetSave().turboLevel == 1,
                "Shop turbo upgrade deducts 2500 DZD and boosts car power");
+    }
+
+    // 11. v7.0.0: 14-bone auto-fitted LBS — strict sum(w)==1, rigid head (0.000mm face distortion)
+    {
+        std::vector<Vec3> verts;
+        for (int iy = 0; iy <= 20; ++iy) {
+            const float y = iy * 0.09f; // 0..1.80m
+            const float hw = (y > 1.50f) ? 0.11f : ((y > 1.05f) ? 0.34f : 0.17f);
+            verts.push_back({-hw, y, -0.09f});
+            verts.push_back({ hw, y,  0.09f});
+            verts.push_back({0.0f, y,  0.10f});
+        }
+        const FittedHumanSkeleton skel = AutoFitHumanSkeleton(verts.data(), verts.size());
+        Expect(skel.neckY > skel.pelvisY && skel.pelvisY > skel.kneeY && skel.kneeY > 0.05f,
+               "AutoFitHumanSkeleton joints strictly ordered neckY > pelvisY > kneeY > 0");
+        std::vector<VertexLbsWeight> weights;
+        ComputePerVertexLbsWeights(verts.data(), verts.size(), skel, weights);
+        bool sumOk = (weights.size() == verts.size());
+        for (const auto& w : weights) {
+            const float s = w.w[0] + w.w[1] + w.w[2] + w.w[3];
+            if (std::abs(s - 1.0f) > 1e-4f) sumOk = false;
+        }
+        Expect(sumOk, "14-bone LBS vertex weights strictly sum to 1.0 across entire body");
+
+        HumanPoseParams runP{};
+        runP.heightM = 1.80f;
+        runP.mode = HumanAnimMode::Locomotion;
+        runP.move01 = 1.0f;
+        runP.gaitPhase = kHalfPi;
+        const auto pal = SolveHumanBoneMatrices(skel, runP);
+        // Two points on the face/head must preserve their exact pairwise Euclidean distance!
+        const Vec3 nose{0.0f, 1.66f, 0.095f};
+        const Vec3 brow{0.0f, 1.72f, 0.088f};
+        const Vec3 noseS = SkinPointLbsCpu(nose, ComputeVertexLbsWeight(nose, skel), pal);
+        const Vec3 browS = SkinPointLbsCpu(brow, ComputeVertexLbsWeight(brow, skel), pal);
+        const float d0 = (brow - nose).Length();
+        const float d1 = (browS - noseS).Length();
+        Expect(std::abs(d1 - d0) < 1e-4f, "14-bone LBS keeps head/face 100% rigid (0.000mm distortion)");
+        // Left & right ankles must swing opposite during stride
+        const Vec3 footL{-0.11f, 0.06f, 0.0f}, footR{0.11f, 0.06f, 0.0f};
+        const Vec3 fLs = SkinPointLbsCpu(footL, ComputeVertexLbsWeight(footL, skel), pal);
+        const Vec3 fRs = SkinPointLbsCpu(footR, ComputeVertexLbsWeight(footR, skel), pal);
+        Expect(std::abs(fLs.z - fRs.z) > 0.12f, "14-bone LBS swings left & right feet cleanly opposite during run");
+    }
+
+    // 12. v7.0.0: 24-mission LAMA gang campaign + 3-stage progression + audio events
+    {
+        AlgiersMissionSystem ms;
+        ms.Initialize();
+        Expect(static_cast<int>(ms.GetAllMissions().size()) == kLamaMissionCount && kLamaMissionCount == 24,
+               "LAMA campaign exposes all 24 unique gang missions");
+        ms.SelectMission(1);
+        Expect(ms.GetStage() == MissionStage::DriveToMeet, "Gang mission starts in DriveToMeet stage");
+        int dinar = 5000;
+        const auto& m1 = ms.GetActiveMission();
+        ms.StepGang(0.1f, {m1.meetX, 0.0f, m1.meetZ}, false, 0, dinar);
+        const MissionAudioTrigger trig = ms.ConsumeAudioTrigger();
+        Expect(ms.GetStage() == MissionStage::ParleyDialogue && trig.missionId == 1 && !trig.isComplete,
+               "Arriving at meetup enters ParleyDialogue and fires fluent Arabic AI voice trigger");
+        ms.SkipParleyDialogue();
+        Expect(ms.GetStage() == MissionStage::ActionObjective,
+               "SkipParleyDialogue transitions cleanly to ActionObjective stage");
+        // Verify all 24 missions have non-empty titleEn/titleAr & valid rewardDzd > 0
+        bool allValid = true;
+        for (const auto& m : ms.GetAllMissions()) {
+            if (!m.titleEn || !m.titleAr || m.rewardDinar <= 0) allValid = false;
+        }
+        Expect(allValid, "All 24 LAMA gang missions have bilingual titles & positive DZD rewards");
+    }
+
+    // 13. v7.0.0: 24 Algiers districts, 12 road splines, mosques completely hidden/closed
+    {
+        AlgiersWorldData w;
+        const auto& spawns = AlgiersWorldData::GetDistrictSpawns();
+        Expect(AlgiersWorldData::kDistrictCount == 24 && static_cast<int>(spawns.size()) == 24,
+               "AlgiersWorldData holds all 24 drivable districts (12 original + 12 new incl. narrow alleys)");
+        Expect(!AlgiersWorldData::kMosquesVisible, "kMosquesVisible is strictly false in v7.0.0");
+        Expect(static_cast<int>(w.GetRoads().size()) >= 12, "At least 12 connected road arteries");
+        Expect(static_cast<int>(w.GetBuildings().size()) >= 130, "Expanded 24-district building skyline loaded");
+        int mosqueCount = 0;
+        for (const auto& b : w.GetBuildings()) {
+            if (b.archetype == BuildingArchetype::NeighborhoodMosque ||
+                b.archetype == BuildingArchetype::KetchaouaLandmarkMosque) {
+                ++mosqueCount;
+            }
+        }
+        Expect(mosqueCount == 0, "Zero mosques spawned anywhere in AlgiersWorldData buildings");
     }
 
     std::cout << "Result: " << gPassed << " passed, " << gFailed << " failed.\n";

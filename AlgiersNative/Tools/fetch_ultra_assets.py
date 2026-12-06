@@ -286,6 +286,28 @@ def process_and_generate_2k_textures(out_tex_dir: Path):
         if p.exists():
             save_jpg(Image.open(p), dst_name, max_dim=md, q=95)
 
+    # 1b. v7.0.0: Royal honed travertine & golden marble Maqam Echahid plaza floor (square tileable 2048x2048!)
+    maq_p = SRC_TEX_DIR / "T_Maqam_Plaza_Marble_D.jpg"
+    if maq_p.exists():
+        im = Image.open(maq_p).convert("RGB")
+        w, h = im.size
+        s = min(w, h)
+        ox, oy = (w - s) // 2, (h - s) // 2
+        sq = im.crop((ox, oy, ox + s, oy + s)).resize((2048, 2048), Image.Resampling.LANCZOS)
+        sq.save(out_tex_dir / "T_Algiers_PlazaGranite_D.jpg", "JPEG", quality=95, subsampling=0)
+        print("  [TEX v7] Upgraded T_Algiers_PlazaGranite_D.jpg from T_Maqam_Plaza_Marble_D.jpg (2048x2048)", flush=True)
+
+    # 1c. v7.0.0: Exact LAMA Lacoste tracksuit back print (white yoke + green croc + black LACOSTE + royal cobalt blue!)
+    lama_p = SRC_TEX_DIR / "T_Lama_Lacoste_Back.jpg"
+    if lama_p.exists():
+        im = Image.open(lama_p).convert("RGB")
+        w, h = im.size
+        s = min(w, h)
+        ox, oy = (w - s) // 2, (h - s) // 2
+        sq = im.crop((ox, oy, ox + s, oy + s)).resize((1024, 1024), Image.Resampling.LANCZOS)
+        sq.save(out_tex_dir / "T_Lama_Lacoste_Back.jpg", "JPEG", quality=96, subsampling=0)
+        print("  [TEX v7] Packed T_Lama_Lacoste_Back.jpg (1024x1024 crisp back print)", flush=True)
+
     # 2. Auto-crop studio framing margins on billboards & ALGER HOMTI graffiti concrete wall
     crops = [
         ("T_Ad_Algiers_Telecom_D.png",    "T_Ad_Algiers_Telecom_D.jpg",    (0.065, 0.065, 0.935, 0.935)),

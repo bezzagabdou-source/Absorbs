@@ -81,11 +81,13 @@ enum TextureSlot : int
     TEX_DZ_STOP_SIGN    = 43,
     TEX_DZ_SIDEWALK_TILE = 44,
     TEX_DZ_WEATHERED_PLASTER = 45,
-    TEX_COUNT          = 46
+    TEX_LAMA_LACOSTE_BACK = 46,
+    TEX_COUNT          = 47
 };
 
 inline constexpr int EXT_GLB_COUNT = 96;
 inline constexpr bool kNoRoadBarriers = true; // Strictly ZERO Jersey/guardrail/barrage/bollard barriers!
+inline constexpr bool kMosquesEnabled = false; // v7.0.0: Close & hide ALL mosques in all districts!
 
 // Settings keys controlled live by the transparent glassmorphic AlgiersSettingsOverlay!
 enum SettingKey : int
@@ -125,13 +127,18 @@ enum SettingKey : int
     SET_SAVE_COMPLETED  = 32, // Restore completed mission count
     SET_SAVE_UPGRADES   = 33, // Restore packed turboLevel | (tmaxTune << 4)
     SET_HERO_PHONE_CALL = 34, // -1=toggle, 0=off, 1=phone held to ear (Dzair style!)
-    SET_AUTO_FPS_GUARD  = 35  // 0/1 optional adaptive LOD quality if FPS drops < 26
+    SET_AUTO_FPS_GUARD  = 35, // 0/1 optional adaptive LOD quality if FPS drops < 26
+    SET_MISSION_SELECT  = 36, // 0..23 jump to any LAMA gang mission chapter!
+    SET_MISSION_SKIP_PARLEY = 37, // 1=skip active gang parley dialogue straight to action
+    SET_SAVE_RESPECT    = 38, // Restore saved LAMA respect XP
+    SET_CLEAR_WANTED    = 39  // Pay off heat / reset wanted stars
 };
 
 struct ExternalGlbSlot
 {
     GLuint vao = 0;
     GLuint vbo = 0;
+    GLuint skinVbo = 0; // v7.0.0: per-vertex (aJoints[4], aWeights[4]) for 14-bone LBS humans & spinning car wheels!
     GLuint ebo = 0;
     GLuint albedoTex = 0;
     GLsizei indexCount = 0;
@@ -139,6 +146,7 @@ struct ExternalGlbSlot
     float centerZ = 0.0f;
     float minY = 0.0f;
     float uniformScale = 1.0f;
+    float restHeightM = 1.78f;
     float yawFixRad = 0.0f;
     float metallic = 0.0f;
     float roughness = 0.55f;
@@ -146,6 +154,13 @@ struct ExternalGlbSlot
     bool isHuman = false;
     bool isCar = false;
     bool isFoliage = false;
+    bool hasLbsSkin = false;
+    bool hasWheelRig = false;
+    float wheelFrontZ = -1.25f;
+    float wheelRearZ = 1.25f;
+    float wheelY = 0.34f;
+    float wheelTrackHalfX = 0.78f;
+    Core::FittedHumanSkeleton skeleton{};
     bool hasTex = false;
     bool ready = false;
     void Destroy();
@@ -187,7 +202,13 @@ enum AudioEventCode : int
     AE_VOICE_HONK_REACT = 115,
     AE_VOICE_GREET      = 116,
     AE_VOICE_HAMMA      = 117,
-    AE_VOICE_MEME       = 118
+    AE_VOICE_MEME       = 118,
+    AE_POLICE_ALERT     = 119,
+    AE_POLICE_BUSTED    = 120,
+    AE_POLICE_ESCAPED   = 121,
+    // v7.0.0: 24 neural AI Arabic mission voices (200+id = parley meet, 300+id = mission complete!)
+    AE_MISSION_MEET_BASE = 200,
+    AE_MISSION_DONE_BASE = 300
 };
 
 enum class TimeOfDayPreset : int
@@ -354,6 +375,13 @@ struct AlgerianNpc
     bool seatedExact = false;
     bool isStageMusician = false;
     bool isCafeWaiter = false;
+    // v7.0.0 GTA Police / Troublemaker / Combat fields
+    bool isCriminal = false;       // Street troublemaker chased autonomously by DGSN officers!
+    bool isArmedPolice = false;    // Armed DGSN officer pursuing wanted player or criminals
+    float hp = 100.0f;
+    float downedTimerS = 0.0f;
+    float fireCooldownS = 0.0f;
+    int chaseTargetNpc = -1;
 };
 
 struct HumanPalette
@@ -607,20 +635,20 @@ private:
     struct PbrLocs
     {
         GLint uModel = -1, uLocalNorm = -1, uViewProj = -1, uLightVP = -1, uUVScale = -1;
-        GLint uRigA = -1, uRigB = -1, uRigC = -1;
+        GLint uRigA = -1, uRigB = -1, uRigC = -1, uBones = -1;
         GLint uBaseColor = -1, uEmissive = -1, uMetallic = -1, uRoughness = -1, uClearcoat = -1;
         GLint uHasTex = -1, uTriplanar = -1, uMatKind = -1, uBumpStrength = -1;
         GLint uUseShadow = -1, uShadowTexel = -1, uNightFactor = -1, uTime = -1;
         GLint uCamPos = -1, uSunDir = -1, uSunColor = -1, uSkyColor = -1, uBounceColor = -1;
         GLint uFogColor = -1, uFogStart = -1, uFogEnd = -1, uExposure = -1, uVibrance = -1;
         GLint uPt0PosR = -1, uPt0Col = -1, uPt1PosR = -1, uPt1Col = -1, uPt2PosR = -1, uPt2Col = -1;
-        GLint uAlbedoTex = -1, uShadowMap = -1;
+        GLint uAlbedoTex = -1, uShadowMap = -1, uLacosteTex = -1;
     } pbrLoc_{};
 
     struct ShadowLocs
     {
         GLint uLightMVP = -1, uLocalNorm = -1;
-        GLint uRigA = -1, uRigB = -1, uRigC = -1;
+        GLint uRigA = -1, uRigB = -1, uRigC = -1, uBones = -1;
     } shadowLoc_{};
 
     struct TerrainLocs
@@ -728,7 +756,15 @@ private:
                            const Core::Vec3* tintOverride, float matKindOverride,
                            bool shadowOnly, const Mat4* lightVP,
                            const Core::GpuHumanRigUniforms* humanRig = nullptr,
-                           float windPhase = -999.0f);
+                           float windPhase = -999.0f,
+                           const Core::HumanPoseParams* lbsPose = nullptr);
+    void RenderExternalGlbVehicle(int slot, const Mat4& worldModel, float spinRad, float steerRad,
+                                  bool shadowOnly, const Mat4* lightVP);
+    void RenderGroundContactShadow(const Core::Vec3& worldPos, float radiusX, float radiusZ, float yawRad, float opacity);
+    void StepPoliceAndGangEntities(float dt);
+    void SpawnMissionRivals(int count, float targetX, float targetZ);
+    void RenderGangMissionWorld(bool shadowOnly, const Mat4* lightVP);
+    void SnapCameraImmediate();
     float SampleWalkableFloorY(float x, float z, bool& outInsideMosque) const;
     bool IsPointOnRoadAsphalt(float x, float z, float extraMarginM = 0.0f) const;
     bool IsPointInsideAnyMosque(float x, float z, float marginM = 0.0f) const;
@@ -799,6 +835,56 @@ private:
     float pickupFlashT_ = 0.0f;
     int lastPickupAmount_ = 0;
     float gunshotAlertTimerS_ = 0.0f;
+
+    // v7.0.0 ULTRA: Zero-allocation NPC culling, rigDirty tracking, clean car swap, GTA armed police & gang combat!
+    mutable bool pbrRigDirty_ = true;
+    mutable bool shadowRigDirty_ = true;
+    uint32_t aiFrameCounter_ = 0;
+    struct NpcVisCand { size_t idx; float d2; };
+    std::vector<NpcVisCand> npcVisCache_;
+    bool carHidden_[7]{};
+    bool tmaxHidden_ = false;
+    float heroHealth_ = 100.0f;
+    float bustedBannerT_ = 0.0f;
+    float escapedBannerT_ = 0.0f;
+    float policeDamageCdS_ = 0.0f;
+    float playerHitFlashT_ = 0.0f;
+    float trafficWheelSpin_ = 0.0f;
+    float tmaxWheelSpin_ = 0.0f;
+    int lastWantedStars_ = 0;
+    int activePoliceArrests_ = 0;
+    int activeAlleyWireCount_ = 0;
+    GpuMesh meshAlleyWires_;
+
+    struct PoliceChaseCruiser
+    {
+        bool active = false;
+        Core::Vec3 pos{0, 0, 0};
+        Core::Vec3 vel{0, 0, 0};
+        float yawRad = 0.0f;
+        float speedMs = 0.0f;
+        float wheelSpin = 0.0f;
+        float steerRad = 0.0f;
+    };
+    PoliceChaseCruiser chaseCruisers_[3]{};
+
+    struct RivalGangBot
+    {
+        bool active = false;
+        int glbSlot = 61;
+        Core::Vec3 pos{0, 0, 0};
+        float yawRad = 0.0f;
+        float hp = 75.0f;
+        float gaitPhase = 0.0f;
+        float move01 = 0.0f;
+        float fireCdS = 1.2f;
+        float actionPhase = 0.0f;
+    };
+    RivalGangBot missionRivals_[6]{};
+    float activeRivalFlashT_ = 0.0f;
+    int currentGangDialogMissionId_ = -1;
+    bool currentGangDialogIsDone_ = false;
+    float currentGangDialogTimerS_ = 0.0f;
 
     struct GardenPropInst { Core::Vec3 pos; float yaw = 0.0f; int slot = 84; float scale = 1.0f; };
     std::vector<GardenPropInst> gardenProps_;

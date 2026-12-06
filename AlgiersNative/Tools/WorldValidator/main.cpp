@@ -251,11 +251,37 @@ int main()
         ++violations;
     }
 
+    // 8. v7.0.0: Enforce 24 districts & mosques strictly closed/hidden
+    const auto& dSpawns = AlgiersWorldData::GetDistrictSpawns();
+    if (AlgiersWorldData::kDistrictCount != 24 || static_cast<int>(dSpawns.size()) != 24)
+    {
+        std::cerr << "FAIL [DISTRICTS] Expected 24 districts, got " << dSpawns.size() << "\n";
+        ++violations;
+    }
+    if (AlgiersWorldData::kMosquesVisible)
+    {
+        std::cerr << "FAIL [MOSQUE-CLOSED] kMosquesVisible must be false in v7.0.0!\n";
+        ++violations;
+    }
+    for (const auto& b : buildings)
+    {
+        if (b.archetype == BuildingArchetype::NeighborhoodMosque ||
+            b.archetype == BuildingArchetype::KetchaouaLandmarkMosque)
+        {
+            std::cerr << "FAIL [MOSQUE-CLOSED] Mosque building still present: " << b.id << "\n";
+            ++violations;
+        }
+    }
+
     if (violations == 0)
     {
         std::cout << "[WorldValidator] PASS! 0 violations across " << buildings.size()
-                  << " buildings, 6 roads, 28 AI vehicles (3600 ticks, 0 mosque/cafe/bld hits, 0 stuck), "
-                  << "12 pickups, A* path (" << path.size() << " nodes).\n";
+                  << " buildings, " << world.GetRoads().size() << " roads, "
+                  << dSpawns.size() << " districts, "
+                  << "28 AI vehicles (3600 ticks, 0 cafe/bld hits, 0 stuck, mosques=CLOSED), "
+                  << ms.GetPickups().size() << " pickups, "
+                  << ms.GetAllMissions().size() << " LAMA gang missions, "
+                  << "A* path (" << path.size() << " nodes).\n";
         return 0;
     }
     std::cerr << "[WorldValidator] FAILED with " << violations << " total violation(s).\n";
