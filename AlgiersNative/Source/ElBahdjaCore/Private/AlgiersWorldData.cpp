@@ -475,7 +475,12 @@ void AlgiersWorldData::BuildNeighborhoods()
         const float hx = 0.5f * (size.x * c + size.z * s);
         const float hz = 0.5f * (size.x * s + size.z * c);
         b.bounds = {{x - hx, y - 2.0f, z - hz}, {x + hx, y + size.y, z + hz}};
-        staticColliders_.push_back(b.bounds);
+        // Walkable mosques use hollow 4-wall perimeter OBB colliders so players can freely enter the prayer hall!
+        if (arch != BuildingArchetype::NeighborhoodMosque &&
+            arch != BuildingArchetype::KetchaouaLandmarkMosque)
+        {
+            staticColliders_.push_back(b.bounds);
+        }
         buildings_.push_back(std::move(b));
     };
 

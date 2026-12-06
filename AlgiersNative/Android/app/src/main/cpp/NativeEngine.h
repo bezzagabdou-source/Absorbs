@@ -50,7 +50,67 @@ enum TextureSlot : int
     TEX_AD_OOREDOO     = 16,
     TEX_SIGN_ROAD      = 17,
     TEX_LACOSTE_LOGO   = 18,
-    TEX_COUNT          = 19
+    TEX_HUMAN_FACE     = 19,
+    TEX_LACOSTE_SUIT   = 20,
+    TEX_MOSQUE_CARPET  = 21,
+    TEX_MOSQUE_CALLIG  = 22,
+    TEX_MOSQUE_GLASS   = 23,
+    TEX_WIN_HAUSSMANN  = 24,
+    TEX_WIN_CASBAH     = 25,
+    TEX_WIN_MODERN     = 26,
+    TEX_GRAFFITI_HOMTI = 27,
+    TEX_GRAFFITI_CASBAH= 28,
+    TEX_TMAX_TFT       = 29,
+    TEX_DGSN_SIGN      = 30,
+    TEX_LOGO_HOMTI     = 31,
+    TEX_COUNT          = 32
+};
+
+inline constexpr int EXT_GLB_COUNT = 72;
+
+// Settings keys controlled live by the transparent glassmorphic AlgiersSettingsOverlay!
+enum SettingKey : int
+{
+    SET_QUALITY         = 0,  // 0=Low, 1=Med, 2=High, 3=Ultra
+    SET_DRAW_DIST       = 1,  // 85..420 meters
+    SET_SHADOW_SIZE     = 2,  // 0(off), 512, 1024, 1536, 2048
+    SET_FOV_DEG         = 3,  // 48..76 deg
+    SET_CAM_SENS        = 4,  // 0.4..2.2
+    SET_EXPOSURE        = 5,  // 0.72..1.35
+    SET_VIBRANCE        = 6,  // 0.85..1.55
+    SET_TIME_PRESET     = 7,  // 0=Midday, 1=GoldenSunset, 2=AlgiersNight, 3=FajrDawn
+    SET_WEATHER         = 8,  // 0=Clear, 1=CoastalMist, 2=Overcast, 3=Rain
+    SET_TRAFFIC_DENSITY = 9,  // 0..22
+    SET_NPC_DENSITY     = 10, // 0..40
+    SET_AUTO_CAM        = 11, // 0/1
+    SET_LACOSTE_PRESET  = 12, // 0..5
+    SET_GARAGE_VEHICLE  = 13, // 0=TMAX560, 1..22=Cars(GLB 0..21), 23..25=Bonus Motos(GLB 22..24)
+    SET_TELEPORT_SPOT   = 14, // 0..7 landmarks incl. inside walkable Mosque!
+    SET_WATER_ULTRA     = 15, // 0/1
+    SET_USE_EXT_HUMANS  = 16  // 0/1 toggle realistic downloaded 20k-tri CC0 human GLBs on NPCs
+};
+
+struct ExternalGlbSlot
+{
+    GLuint vao = 0;
+    GLuint vbo = 0;
+    GLuint ebo = 0;
+    GLuint albedoTex = 0;
+    GLsizei indexCount = 0;
+    float centerX = 0.0f;
+    float centerZ = 0.0f;
+    float minY = 0.0f;
+    float uniformScale = 1.0f;
+    float yawFixRad = 0.0f;
+    float metallic = 0.0f;
+    float roughness = 0.55f;
+    float clearcoat = 0.0f;
+    bool isHuman = false;
+    bool isCar = false;
+    bool isFoliage = false;
+    bool hasTex = false;
+    bool ready = false;
+    void Destroy();
 };
 
 // Audio & Voice event codes passed up to AlgiersAudioManager.java
@@ -96,14 +156,16 @@ enum class TimeOfDayPreset : int
 {
     Midday = 0,
     GoldenSunset = 1,
-    AlgiersNight = 2
+    AlgiersNight = 2,
+    FajrDawn = 3
 };
 
 enum class GraphicsQuality : int
 {
-    Medium = 0,
-    High = 1,
-    Ultra4K = 2
+    Low = 0,
+    Medium = 1,
+    High = 2,
+    Ultra4K = 3
 };
 
 struct GpuVertex
@@ -199,11 +261,16 @@ enum class NpcBehavior : int
     CafeStanding    = 6, // Relaxed Algerian cafe regular chatting & sipping
     MosqueVisitor   = 7, // Respectful visitor in white qamis & chachia near mosque
     TakingPhotoMaqam= 8, // Tourist/local holding phone up photographing Maqam Echahid!
-    ReactiveDodge   = 9  // Stepping aside quickly if player sprints/drives close
+    ReactiveDodge   = 9, // Stepping aside quickly if player sprints/drives close
+    CafeSeated      = 10,// Seated naturally on a real Cafe El Bahdja chair sipping coffee/smoking
+    MosquePraying   = 11 // Respectful worshiper kneeling/standing facing Qibla inside mosque
 };
 
 struct AlgerianNpc
 {
+    int extGlbSlot = -1;   // 60..71 realistic ~19.5k-tri CC0 human GLB (-1 = seamless Lacoste articulated)
+    bool isSeated = false;
+    bool isPraying = false;
     Core::Vec3 pos{0, 0, 0};
     Core::Vec3 vel{0, 0, 0};
     Core::Vec3 homePos{0, 0, 0};
@@ -317,6 +384,14 @@ public:
     void SetQuality(int qualityLevel);
     void SetTimeOfDay(int preset);
     void SetPaused(bool paused);
+
+    void UploadExternalMesh(int slot, const float* pnuVerts, int vertCount,
+                            const uint32_t* indices, int indexCount,
+                            const uint8_t* rgbaPixels, int texW, int texH,
+                            float targetMaxMeters, float yawFixRad,
+                            float metallic, float roughness, float clearcoat, int flags);
+    int GetLoadedExternalMeshCount() const;
+    void SetGraphicsSetting(int key, float value);
 
     // Input setters called from UI thread (synchronized via mutex)
     void SetMoveStick(float x, float y);
@@ -560,6 +635,54 @@ private:
     // Living Algerian Pedestrian AI Bots (~32 NPCs with zero wall-phasing!)
     std::vector<AlgerianNpc> npcs_;
     std::vector<Core::Vec2> npcWaypoints_;
+
+    // Main GL render-thread helpers for v4.0.0 streaming CC0 GLBs, walkable mosques & frustum LOD
+    bool IsSphereVisible(const Core::Vec3& center, float radius, float maxDist) const;
+    void RenderExternalGlb(int slot, const Mat4& worldModel, float extraScale,
+                           const Core::Vec3* tintOverride, float matKindOverride,
+                           bool shadowOnly, const Mat4* lightVP);
+    float SampleWalkableFloorY(float x, float z, bool& outInsideMosque) const;
+    void BuildCafeTerraceAndHarbor();
+
+    // Dynamic v4.0.0 settings & streaming assets
+    ExternalGlbSlot extGlbs_[EXT_GLB_COUNT]{};
+    int extGlbLoadedCount_ = 0;
+    float drawDistanceM_ = 225.0f;
+    float camSensitivity_ = 1.0f;
+    float userExposureMul_ = 1.0f;
+    float userVibranceMul_ = 1.0f;
+    float userFovDeg_ = 56.0f;
+    int weatherMode_ = 0;       // 0=Clear, 1=Mist, 2=Overcast, 3=Rain
+    int maxTrafficDraw_ = 22;
+    int maxNpcDraw_ = 40;
+    bool autoCamFollow_ = true;
+    bool waterUltra_ = true;
+    bool useExtHumans_ = true;
+    bool insideMosque_ = false;
+    int activeMotoGlbSlot_ = -1; // -1 = signature 2026 Yamaha TMAX 560, 22..24 = bonus Mint motos
+    int customCarGlbOverride_ = -1; // 0..21 when picked directly in Garage
+    Core::Vec3 camFwdCache_{0, 0, -1};
+    float camCosHalfCone_ = 0.25f;
+
+    struct WalkableMosqueZone
+    {
+        float cx = 0.0f, cz = 0.0f, baseY = 0.0f;
+        float floorOffset = 0.62f;
+        float halfX = 9.5f, minZ = -8.6f, maxZ = 6.9f;
+        float cosY = 1.0f, sinY = 0.0f;
+        bool isKetchaoua = false;
+    };
+    std::vector<WalkableMosqueZone> mosqueZones_;
+
+    struct CafeSeatInst { Core::Vec3 pos; float yaw = 0.0f; };
+    std::vector<CafeSeatInst> cafeTables_;
+    std::vector<CafeSeatInst> cafeChairs_;
+    std::vector<Core::Vec3> cafeCups_;
+    struct ShipInst { Core::Vec3 pos; float yaw = 0.0f; int slot = 56; float scale = 1.0f; float speed = 0.0f; };
+    std::vector<ShipInst> harborShips_;
+    struct ExtBuildingInst { Core::Vec3 pos; float yaw = 0.0f; int slot = 25; float scale = 1.0f; };
+    std::vector<ExtBuildingInst> extBuildings_;
+    float steamAccum_ = 0.0f;
 
     // Active FX
     std::vector<FxParticle> fxParticles_;

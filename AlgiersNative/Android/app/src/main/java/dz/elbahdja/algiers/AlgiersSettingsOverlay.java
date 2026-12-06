@@ -1,0 +1,675 @@
+package dz.elbahdja.algiers;
+
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.Switch;
+import android.widget.TextView;
+
+import java.util.Locale;
+
+/**
+ * Massive, ultra-modern, transparent glassmorphic Settings & 26-Vehicle Garage Menu
+ * for ALGER HOMTI v4.0.0 ULTRA (6 tabs: Graphics, Audio/Adhan, Controls, World/Teleport,
+ * Garage/Lacoste, Language & Diagnostics). Lets the sunlit live 3D Algiers world shine behind!
+ */
+public final class AlgiersSettingsOverlay extends FrameLayout {
+
+    public interface Callback {
+        void onSettingChanged(int key, float value);
+        void onQualityPresetChanged(int qualityLevel);
+        void onCloseSettings();
+        void onReplayIntroVideo();
+        void onMasterVol(float v);
+        void onEngineVol(float v);
+        void onVoiceVol(float v);
+        void onAdhanVol(float v);
+        void onAmbienceVol(float v);
+        void onToggleAdhan();
+        void onToggleMute();
+        boolean isMuted();
+        boolean isAdhanPlaying();
+        int getLoadedGlbCount();
+        int getTotalGlbCount();
+        float getFps();
+    }
+
+    private final float dp;
+    private final Callback cb;
+    private final LinearLayout contentCol;
+    private final Button[] tabBtns = new Button[6];
+    private int activeTab = 0;
+    private int langMode = 0; // 0=AR, 1=FR, 2=EN
+    private TextView diagText;
+
+    // Mirrored state for responsive UI controls
+    private int curQuality = 2;
+    private int curDrawDist = 250;
+    private int curShadow = 1536;
+    private int curFov = 56;
+    private int curExposure = 100;
+    private int curVibrance = 100;
+    private int curSens = 100;
+    private int curTraffic = 22;
+    private int curNpcs = 40;
+    private int curTime = 0;
+    private int curWeather = 0;
+    private int curLacoste = 0;
+    private int curGarageVeh = 0;
+    private boolean curWaterUltra = true;
+    private boolean curExtHumans = true;
+    private boolean curAutoCam = true;
+    private int curVolMaster = 100, curVolEng = 85, curVolVoice = 95, curVolAdhan = 92, curVolAmb = 70;
+
+    private static final String[] GARAGE_NAMES = {
+        "🏍️ 2026 Yamaha TMAX 560 Tech MAX (بطل اللعبة)",
+        "🚕 1. طاكسي صفراء · Renault Symbol Taxi DZ",
+        "🚗 2. سيدان رمادية · Algiers City Sedan",
+        "🚗 3. فولكسفاغن غولف · Hatchback Sport",
+        "🚗 4. رونو كليو · Compact City Hatch",
+        "🚗 5. بيجو 208 · Modern Urban Hatch",
+        "🚙 6. داسيا سانديرو · Crossover Stepway",
+        "🚓 7. سيارة الأمن الوطني · DGSN Police Sedan",
+        "🚓 8. رباعية الشرطة · BRI Police SUV",
+        "🚘 9. مرسيدس فاخرة · Executive C-Class",
+        "🚘 10. بي إم دبليو · Sport 3-Series",
+        "🚘 11. أودي سيدان · Premium A4",
+        "🚙 12. داسيا داستر · Compact SUV 4x4",
+        "🛻 13. تويوتا هايلكس · Utility Pickup",
+        "🚐 14. رونو كانغو · City Utility Van",
+        "🚐 15. فورغون توصيل · White Delivery Van",
+        "🏎️ 16. كوبيه رياضية · Algiers GT Coupe",
+        "🚗 17. هوندا سيفيك · Sport Sedan",
+        "🚗 18. تويوتا كورولا · Classic DZ Sedan",
+        "🚙 19. دفع رباعي فخم · Black Executive SUV",
+        "🚌 20. حافلة إيتوزا · ETUSA City Bus",
+        "🚑 21. سيارة إسعاف · Ambulance Protection Civile",
+        "🏎️ 22. فاست باك · Luxury CLA Fastback",
+        "🏍️ 23. دراجة رياضية زرقاء (إضافية)",
+        "🏍️ 24. دراجة الأمن الوطني DGSN (إضافية)",
+        "🛵 25. سكوتر مديني أسود (إضافي)"
+    };
+
+    private static final String[] LACOSTE_NAMES = {
+        "🐊 أخضر كلاسيكي لاكوست (أصلي)",
+        "🐊 أزرق بحري العاصمة (Navy)",
+        "🐊 أبيض لؤلؤي · البهجة",
+        "🐊 أسود ليلي · Midnight",
+        "🐊 عنابي وذهبي · Royal",
+        "🐊 أزرق سماوي · المتوسط"
+    };
+
+    private static final String[] TELEPORT_NAMES = {
+        "🏛️ مقام الشهيد · رياض الفتح",
+        "🕌 داخل المسجد مباشرة (سجاد ومحراب وثريا!)",
+        "☕ مقهى البهجة (طاولات، كراسي، قهوة وبخار)",
+        "🕌 جامع كتشاوة التاريخي (23 درجة + داخل مفتوح)",
+        "🚓 مركز الأمن الوطني DGSN والباراج",
+        "⚓ ميناء وخليج الجزائر (السفن والبحر)",
+        "🏙️ شارع بلوزداد · بلكور",
+        "🌴 حديقة التجارب · الحامة"
+    };
+
+    public AlgiersSettingsOverlay(Context ctx, Callback cb) {
+        super(ctx);
+        this.cb = cb;
+        this.dp = ctx.getResources().getDisplayMetrics().density;
+
+        // Subtle translucent tinted backdrop — keeps the live 3D Algiers city clearly visible behind!
+        setBackgroundColor(0x6604101B);
+        setClickable(true);
+
+        // Main frosted-glass floating card (~88% width x 88% height)
+        LinearLayout card = new LinearLayout(ctx);
+        card.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable glassCard = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{0xC8071929, 0xBC051320, 0xC807201A});
+        glassCard.setCornerRadius(22 * dp);
+        glassCard.setStroke((int)(1.6f * dp), 0xBBF5CA46);
+        card.setBackground(glassCard);
+        card.setPadding((int)(16 * dp), (int)(12 * dp), (int)(16 * dp), (int)(12 * dp));
+
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        int mx = (int)(26 * dp), my = (int)(16 * dp);
+        clp.setMargins(mx, my, mx, my);
+        addView(card, clp);
+
+        // Header row: Logo title + live badge + crisp close button
+        LinearLayout header = new LinearLayout(ctx);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(0, 0, 0, (int)(8 * dp));
+
+        Button closeBtn = makeGlassPill("✕  إغلاق واللعب", 0xCC008A46, 0xFFFACA16, Color.WHITE);
+        closeBtn.setOnClickListener(v -> cb.onCloseSettings());
+        header.addView(closeBtn, wrapLp(0, 0, (int)(10 * dp), 0));
+
+        TextView title = new TextView(ctx);
+        title.setText("ALGER HOMTI  ·  الجزائر حومتي 16  —  الإعدادات الشاملة والمرآب");
+        title.setTextColor(0xFFFDF4D2);
+        title.setTextSize(15.5f);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        header.addView(title, tlp);
+
+        TextView ver = new TextView(ctx);
+        ver.setText("v4.0.0 ULTRA · 72 GLB");
+        ver.setTextColor(0xFF5AF2A2);
+        ver.setTextSize(10.5f);
+        ver.setTypeface(Typeface.DEFAULT_BOLD);
+        ver.setPadding((int)(10 * dp), (int)(4 * dp), (int)(10 * dp), (int)(4 * dp));
+        GradientDrawable vbg = new GradientDrawable();
+        vbg.setColor(0x88083324);
+        vbg.setCornerRadius(12 * dp);
+        vbg.setStroke((int)(1 * dp), 0x9935E88E);
+        ver.setBackground(vbg);
+        header.addView(ver);
+
+        card.addView(header);
+
+        // Sleek horizontal glass divider
+        View div = new View(ctx);
+        div.setBackgroundColor(0x55F5CA46);
+        card.addView(div, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int)(1 * dp)));
+
+        // Body: Right/Left glass sidebar tabs + Scrollable glass content pane
+        LinearLayout body = new LinearLayout(ctx);
+        body.setOrientation(LinearLayout.HORIZONTAL);
+        body.setPadding(0, (int)(10 * dp), 0, 0);
+        card.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // Left scrollable tab rail
+        ScrollView tabScroll = new ScrollView(ctx);
+        tabScroll.setVerticalScrollBarEnabled(false);
+        LinearLayout tabRail = new LinearLayout(ctx);
+        tabRail.setOrientation(LinearLayout.VERTICAL);
+        String[] tabLabels = {
+            "🎨  الرسوميات والأداء",
+            "🔊  الصوت والأذان",
+            "🎮  التحكم والكاميرا",
+            "🌍  العالم والانتقال",
+            "🏎️  المرآب والملابس",
+            "⚙️  اللغة والنظام"
+        };
+        for (int i = 0; i < 6; i++) {
+            final int ti = i;
+            Button tb = new Button(ctx);
+            tb.setText(tabLabels[i]);
+            tb.setAllCaps(false);
+            tb.setTextSize(12f);
+            tb.setTypeface(Typeface.DEFAULT_BOLD);
+            tb.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            tb.setPadding((int)(12 * dp), (int)(10 * dp), (int)(12 * dp), (int)(10 * dp));
+            tb.setOnClickListener(v -> openTab(ti));
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            blp.setMargins(0, 0, 0, (int)(6 * dp));
+            tabRail.addView(tb, blp);
+            tabBtns[i] = tb;
+        }
+        tabScroll.addView(tabRail);
+        LinearLayout.LayoutParams railLp = new LinearLayout.LayoutParams(
+                (int)(172 * dp), ViewGroup.LayoutParams.MATCH_PARENT);
+        railLp.setMargins(0, 0, (int)(12 * dp), 0);
+        body.addView(tabScroll, railLp);
+
+        // Right transparent glass content ScrollView
+        ScrollView contentScroll = new ScrollView(ctx);
+        GradientDrawable paneBg = new GradientDrawable();
+        paneBg.setColor(0x6E04111D);
+        paneBg.setCornerRadius(16 * dp);
+        paneBg.setStroke((int)(1 * dp), 0x4488C4E8);
+        contentScroll.setBackground(paneBg);
+        contentScroll.setPadding((int)(14 * dp), (int)(10 * dp), (int)(14 * dp), (int)(12 * dp));
+
+        contentCol = new LinearLayout(ctx);
+        contentCol.setOrientation(LinearLayout.VERTICAL);
+        contentScroll.addView(contentCol, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        body.addView(contentScroll, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+
+        openTab(0);
+    }
+
+    public void openTab(int tabIdx) {
+        activeTab = Math.max(0, Math.min(5, tabIdx));
+        for (int i = 0; i < 6; i++) {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(13 * dp);
+            if (i == activeTab) {
+                bg.setColor(0xCC007E42);
+                bg.setStroke((int)(1.5f * dp), 0xFFFACA16);
+                tabBtns[i].setTextColor(Color.WHITE);
+            } else {
+                bg.setColor(0x660B2236);
+                bg.setStroke((int)(1f * dp), 0x446FA8CE);
+                tabBtns[i].setTextColor(0xFFC8E2F2);
+            }
+            tabBtns[i].setBackground(bg);
+        }
+        rebuildTabContent();
+    }
+
+    public void refreshDiagnostics() {
+        if (diagText != null && getVisibility() == VISIBLE) {
+            diagText.setText(String.format(Locale.US,
+                    "FPS: %.0f  |  المجسمات الواقعية المحمّلة: %d / %d  |  الأذان: %s  |  GLES 3.0 C++20",
+                    cb.getFps(), cb.getLoadedGlbCount(), Math.max(cb.getTotalGlbCount(), 72),
+                    cb.isAdhanPlaying() ? "يعمل الآن (صمت تلقائي مفعل)" : "جاهز"));
+        }
+    }
+
+    private void rebuildTabContent() {
+        contentCol.removeAllViews();
+        diagText = null;
+        switch (activeTab) {
+            case 0: buildGraphicsTab(); break;
+            case 1: buildAudioTab(); break;
+            case 2: buildControlsTab(); break;
+            case 3: buildWorldTab(); break;
+            case 4: buildGarageTab(); break;
+            case 5: buildSystemTab(); break;
+        }
+    }
+
+    private void buildGraphicsTab() {
+        addSectionTitle("🎨  جودة الرسوميات والأداء (فوري بدون إعادة تشغيل)");
+        addChoiceRow("مستوى الجودة العام",
+                new String[]{"منخفض", "متوسط", "عالي ✓", "4K فائق"},
+                curQuality, idx -> {
+                    curQuality = idx;
+                    curDrawDist = idx == 0 ? 135 : idx == 1 ? 185 : idx == 2 ? 250 : 380;
+                    curShadow = idx == 0 ? 512 : idx == 1 ? 1024 : idx == 2 ? 1536 : 2048;
+                    cb.onQualityPresetChanged(idx);
+                    rebuildTabContent();
+                });
+
+        addSlider("مسافة الرؤية (Draw Distance LOD)", 85, 420, curDrawDist, "m", v -> {
+            curDrawDist = v;
+            cb.onSettingChanged(NativeBridge.SET_DRAW_DIST, v);
+        });
+
+        int shIdx = curShadow == 0 ? 0 : curShadow <= 512 ? 1 : curShadow <= 1024 ? 2 : curShadow <= 1536 ? 3 : 4;
+        addChoiceRow("دقة الظلال الديناميكية (Shadow Map)",
+                new String[]{"إيقاف", "512", "1024", "1536", "2048 HD"},
+                shIdx, idx -> {
+                    int[] vals = {0, 512, 1024, 1536, 2048};
+                    curShadow = vals[idx];
+                    cb.onSettingChanged(NativeBridge.SET_SHADOW_SIZE, curShadow);
+                });
+
+        addSlider("زاوية الرؤية (Field of View)", 48, 76, curFov, "°", v -> {
+            curFov = v;
+            cb.onSettingChanged(NativeBridge.SET_FOV_DEG, v);
+        });
+        addSlider("السطوع والتعريض الضوئي (Exposure)", 70, 135, curExposure, "%", v -> {
+            curExposure = v;
+            cb.onSettingChanged(NativeBridge.SET_EXPOSURE, v / 100f);
+        });
+        addSlider("تشبع وحيوية الألوان (Vibrance)", 80, 150, curVibrance, "%", v -> {
+            curVibrance = v;
+            cb.onSettingChanged(NativeBridge.SET_VIBRANCE, v / 100f);
+        });
+        addSlider("كثافة سيارات المرور (22 نوع حقيقي)", 0, 24, curTraffic, " سيارة", v -> {
+            curTraffic = v;
+            cb.onSettingChanged(NativeBridge.SET_TRAFFIC_DENSITY, v);
+        });
+        addSlider("كثافة المواطنين والبوتات", 0, 56, curNpcs, " شخص", v -> {
+            curNpcs = v;
+            cb.onSettingChanged(NativeBridge.SET_NPC_DENSITY, v);
+        });
+        addToggle("بحر متوسطي فائق الواقعية (Gerstner + Caustics)", curWaterUltra, on -> {
+            curWaterUltra = on;
+            cb.onSettingChanged(NativeBridge.SET_WATER_ULTRA, on ? 1f : 0f);
+        });
+        addToggle("مجسمات بشرية واقعية محمّلة (~20K مثلث لكل شخص)", curExtHumans, on -> {
+            curExtHumans = on;
+            cb.onSettingChanged(NativeBridge.SET_USE_EXT_HUMANS, on ? 1f : 0f);
+        });
+    }
+
+    private void buildAudioTab() {
+        addSectionTitle("🕌  الصوت الواقعي ونظام احترام الأذان الكامل");
+
+        TextView adhanNote = new TextView(getContext());
+        adhanNote.setText("🕌  الحماية الدينية مفعّلة دائماً: عند رفع الأذان الجزائري الكامل، يتم كتم وإيقاف جميع الأصوات والميمز والأغاني وضوضاء الشارع والمنبهات تلقائياً وفوراً احتراماً للأذان، ويُخفض صوت المحرك تلقائياً.");
+        adhanNote.setTextColor(0xFF9DF8C8);
+        adhanNote.setTextSize(11.5f);
+        adhanNote.setPadding((int)(12 * dp), (int)(9 * dp), (int)(12 * dp), (int)(9 * dp));
+        GradientDrawable nbg = new GradientDrawable();
+        nbg.setColor(0x88004426);
+        nbg.setCornerRadius(12 * dp);
+        nbg.setStroke((int)(1.2f * dp), 0xCC3AE892);
+        adhanNote.setBackground(nbg);
+        contentCol.addView(adhanNote, matchWrapLp(0, 0, 0, (int)(10 * dp)));
+
+        LinearLayout aRow = new LinearLayout(getContext());
+        aRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button adhanBtn = makeGlassPill(
+                cb.isAdhanPlaying() ? "⏹  إيقاف الأذان مؤقتاً" : "🕌  استماع للأذان الجزائري الكامل الآن",
+                0xCC007E42, 0xFFFACA16, Color.WHITE);
+        adhanBtn.setOnClickListener(v -> { cb.onToggleAdhan(); rebuildTabContent(); });
+        aRow.addView(adhanBtn, wrapLp(0, 0, (int)(8 * dp), 0));
+
+        Button muteBtn = makeGlassPill(
+                cb.isMuted() ? "🔊  إلغاء الكتم العام" : "🔇  كتم جميع الأصوات",
+                0xAA263442, 0xAA88B8D8, Color.WHITE);
+        muteBtn.setOnClickListener(v -> { cb.onToggleMute(); rebuildTabContent(); });
+        aRow.addView(muteBtn);
+        contentCol.addView(aRow, matchWrapLp(0, 0, 0, (int)(10 * dp)));
+
+        addSlider("الصوت الرئيسي (Master)", 0, 100, curVolMaster, "%", v -> { curVolMaster = v; cb.onMasterVol(v / 100f); });
+        addSlider("صوت الأذان الجزائري", 0, 100, curVolAdhan, "%", v -> { curVolAdhan = v; cb.onAdhanVol(v / 100f); });
+        addSlider("أصوات المحركات و TMAX 560", 0, 100, curVolEng, "%", v -> { curVolEng = v; cb.onEngineVol(v / 100f); });
+        addSlider("الأصوات البشرية والميمز", 0, 100, curVolVoice, "%", v -> { curVolVoice = v; cb.onVoiceVol(v / 100f); });
+        addSlider("أجواء مدينة الجزائر والبحر", 0, 100, curVolAmb, "%", v -> { curVolAmb = v; cb.onAmbienceVol(v / 100f); });
+    }
+
+    private void buildControlsTab() {
+        addSectionTitle("🎮  التحكم وحساسية الكاميرا");
+        addSlider("حساسية تدوير الكاميرا باللمس", 40, 220, curSens, "%", v -> {
+            curSens = v;
+            cb.onSettingChanged(NativeBridge.SET_CAM_SENS, v / 100f);
+        });
+        addToggle("تتبّع الكاميرا التلقائي خلف البطل/المركبة", curAutoCam, on -> {
+            curAutoCam = on;
+            cb.onSettingChanged(NativeBridge.SET_AUTO_CAM, on ? 1f : 0f);
+        });
+
+        TextView guide = new TextView(getContext());
+        guide.setText(
+                "• اسحب أي مكان فارغ على الشاشة لتدوير الكاميرا 360° بسلاسة.\n" +
+                "• لدخول المسجد: اقترب من الباب المفتوح الأمامي وادخل سيراً على الأقدام (يُخفى السلاح تلقائياً احتراماً).\n" +
+                "• لقيادة TMAX 560 أو أي سيارة: اقترب واضغط زر الركوب 🏍️ أو اختر من تبويب المرآب.\n" +
+                "• لوحة المفاتيح (اختياري): WASD حركة · F ركوب · C تدخين · 1/2/3 أسلحة · H كلاكسون · T وقت · V مركبة.");
+        guide.setTextColor(0xFFD6EAF8);
+        guide.setTextSize(12f);
+        guide.setLineSpacing(4 * dp, 1f);
+        guide.setPadding((int)(12 * dp), (int)(10 * dp), (int)(12 * dp), (int)(10 * dp));
+        GradientDrawable gbg = new GradientDrawable();
+        gbg.setColor(0x660B2236);
+        gbg.setCornerRadius(12 * dp);
+        guide.setBackground(gbg);
+        contentCol.addView(guide, matchWrapLp(0, (int)(8 * dp), 0, 0));
+    }
+
+    private void buildWorldTab() {
+        addSectionTitle("🌍  الوقت، الطقس والانتقال السريع في ولاية الجزائر 16");
+        addChoiceRow("وقت اليوم والإضاءة",
+                new String[]{"☀️ ظهر", "🌅 غروب", "🌙 ليل", "🌄 فجر"},
+                curTime, idx -> {
+                    curTime = idx;
+                    cb.onSettingChanged(NativeBridge.SET_TIME_PRESET, idx);
+                });
+        addChoiceRow("حالة الطقس المتوسطي",
+                new String[]{"☀️ صافي", "🌫️ ضباب بحري", "☁️ غائم", "🌧️ ممطر"},
+                curWeather, idx -> {
+                    curWeather = idx;
+                    cb.onSettingChanged(NativeBridge.SET_WEATHER, idx);
+                });
+
+        addSectionTitle("📍  انتقال فوري إلى أبرز المعالم");
+        for (int i = 0; i < TELEPORT_NAMES.length; i++) {
+            final int ti = i;
+            Button b = makeGlassPill(TELEPORT_NAMES[i],
+                    i == 1 ? 0xBB006E3A : 0x880D273D,
+                    i == 1 ? 0xFFFACA16 : 0x885AB2E0,
+                    Color.WHITE);
+            b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            b.setOnClickListener(v -> {
+                cb.onSettingChanged(NativeBridge.SET_TELEPORT_SPOT, ti);
+                cb.onCloseSettings();
+            });
+            contentCol.addView(b, matchWrapLp(0, 0, 0, (int)(6 * dp)));
+        }
+    }
+
+    private void buildGarageTab() {
+        addSectionTitle("🐊  بدلات لاكوست (Lacoste) الأصلية للبطل");
+        for (int i = 0; i < LACOSTE_NAMES.length; i++) {
+            final int li = i;
+            boolean sel = (li == curLacoste);
+            Button b = makeGlassPill(LACOSTE_NAMES[i] + (sel ? "  ✓" : ""),
+                    sel ? 0xCC008646 : 0x770C2336,
+                    sel ? 0xFFFACA16 : 0x6658B88A,
+                    Color.WHITE);
+            b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            b.setOnClickListener(v -> {
+                curLacoste = li;
+                cb.onSettingChanged(NativeBridge.SET_LACOSTE_PRESET, li);
+                rebuildTabContent();
+            });
+            contentCol.addView(b, matchWrapLp(0, 0, 0, (int)(5 * dp)));
+        }
+
+        addSectionTitle("🏎️  المرآب الكامل — TMAX 560 + 22 سيارة حقيقية + 3 دراجات");
+        for (int i = 0; i < GARAGE_NAMES.length; i++) {
+            final int vi = i;
+            boolean sel = (vi == curGarageVeh);
+            Button b = makeGlassPill(GARAGE_NAMES[i] + (sel ? "  ✓" : ""),
+                    sel ? 0xCC0A5F9E : (i == 0 ? 0x99243448 : 0x770C2032),
+                    sel ? 0xFFFACA16 : 0x667CB8DC,
+                    Color.WHITE);
+            b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            b.setOnClickListener(v -> {
+                curGarageVeh = vi;
+                cb.onSettingChanged(NativeBridge.SET_GARAGE_VEHICLE, vi);
+                cb.onCloseSettings();
+            });
+            contentCol.addView(b, matchWrapLp(0, 0, 0, (int)(5 * dp)));
+        }
+    }
+
+    private void buildSystemTab() {
+        addSectionTitle("⚙️  اللغة، التشخيص وفيديو البداية");
+        addChoiceRow("لغة الواجهة (Language)",
+                new String[]{"العربية (DZ)", "Français", "English"},
+                langMode, idx -> langMode = idx);
+
+        diagText = new TextView(getContext());
+        diagText.setTextColor(0xFF7CF8B8);
+        diagText.setTextSize(12f);
+        diagText.setTypeface(Typeface.MONOSPACE);
+        diagText.setPadding((int)(12 * dp), (int)(10 * dp), (int)(12 * dp), (int)(10 * dp));
+        GradientDrawable dbg = new GradientDrawable();
+        dbg.setColor(0x88041A24);
+        dbg.setCornerRadius(12 * dp);
+        dbg.setStroke((int)(1 * dp), 0x8838E290);
+        diagText.setBackground(dbg);
+        contentCol.addView(diagText, matchWrapLp(0, (int)(6 * dp), 0, (int)(10 * dp)));
+        refreshDiagnostics();
+
+        LinearLayout row = new LinearLayout(getContext());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        Button replay = makeGlassPill("🎬  إعادة فيديو البداية MP4", 0xBB104A7A, 0xFFFACA16, Color.WHITE);
+        replay.setOnClickListener(v -> cb.onReplayIntroVideo());
+        row.addView(replay, wrapLp(0, 0, (int)(8 * dp), 0));
+
+        Button reset = makeGlassPill("↺  استعادة الإعدادات الافتراضية", 0x99582626, 0xFFFF9898, Color.WHITE);
+        reset.setOnClickListener(v -> {
+            curQuality = 2; curDrawDist = 250; curShadow = 1536; curFov = 56;
+            curExposure = 100; curVibrance = 100; curSens = 100;
+            curTraffic = 22; curNpcs = 40; curTime = 0; curWeather = 0;
+            curWaterUltra = true; curExtHumans = true; curAutoCam = true;
+            cb.onQualityPresetChanged(2);
+            cb.onSettingChanged(NativeBridge.SET_FOV_DEG, 56);
+            cb.onSettingChanged(NativeBridge.SET_EXPOSURE, 1f);
+            cb.onSettingChanged(NativeBridge.SET_VIBRANCE, 1f);
+            cb.onSettingChanged(NativeBridge.SET_CAM_SENS, 1f);
+            cb.onSettingChanged(NativeBridge.SET_WEATHER, 0);
+            cb.onSettingChanged(NativeBridge.SET_TIME_PRESET, 0);
+            rebuildTabContent();
+        });
+        row.addView(reset);
+        contentCol.addView(row);
+
+        TextView credits = new TextView(getContext());
+        credits.setText("\nALGER HOMTI · الجزائر حومتي 16 (v4.0.0 ULTRA)\nمحرك أصلي نقي C++20 NDK + OpenGL ES 3.0 · 72 مجسم CC0 واقعي · خرائط 2K PBR · مساجد مفتوحة من الداخل · أذان بشري حقيقي كامل بدون أي موسيقى.");
+        credits.setTextColor(0xFFAECAE0);
+        credits.setTextSize(11f);
+        contentCol.addView(credits);
+    }
+
+    private void addSectionTitle(String text) {
+        TextView tv = new TextView(getContext());
+        tv.setText(text);
+        tv.setTextColor(0xFFFACA16);
+        tv.setTextSize(13.5f);
+        tv.setTypeface(Typeface.DEFAULT_BOLD);
+        tv.setPadding(0, (int)(6 * dp), 0, (int)(8 * dp));
+        contentCol.addView(tv);
+    }
+
+    private interface IntConsumer { void accept(int v); }
+    private interface BoolConsumer { void accept(boolean v); }
+
+    private void addChoiceRow(String label, String[] opts, int activeIdx, IntConsumer onPick) {
+        LinearLayout box = new LinearLayout(getContext());
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding((int)(10 * dp), (int)(7 * dp), (int)(10 * dp), (int)(7 * dp));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0x550B2338);
+        bg.setCornerRadius(12 * dp);
+        box.setBackground(bg);
+
+        TextView lb = new TextView(getContext());
+        lb.setText(label);
+        lb.setTextColor(0xFFE6F4FD);
+        lb.setTextSize(12f);
+        lb.setTypeface(Typeface.DEFAULT_BOLD);
+        box.addView(lb, matchWrapLp(0, 0, 0, (int)(5 * dp)));
+
+        LinearLayout row = new LinearLayout(getContext());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        Button[] btns = new Button[opts.length];
+        for (int i = 0; i < opts.length; i++) {
+            final int ii = i;
+            Button b = makeGlassPill(opts[i],
+                    i == activeIdx ? 0xCC008848 : 0x770C2032,
+                    i == activeIdx ? 0xFFFACA16 : 0x557AAED0,
+                    Color.WHITE);
+            b.setTextSize(11f);
+            b.setPadding((int)(8 * dp), (int)(5 * dp), (int)(8 * dp), (int)(5 * dp));
+            btns[i] = b;
+            b.setOnClickListener(v -> {
+                for (int k = 0; k < btns.length; k++) {
+                    GradientDrawable d = (GradientDrawable) btns[k].getBackground();
+                    d.setColor(k == ii ? 0xCC008848 : 0x770C2032);
+                    d.setStroke((int)((k == ii ? 1.5f : 1f) * dp), k == ii ? 0xFFFACA16 : 0x557AAED0);
+                }
+                onPick.accept(ii);
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, (int)(34 * dp), 1f);
+            lp.setMargins((int)(3 * dp), 0, (int)(3 * dp), 0);
+            row.addView(b, lp);
+        }
+        box.addView(row);
+        contentCol.addView(box, matchWrapLp(0, 0, 0, (int)(7 * dp)));
+    }
+
+    private void addSlider(String label, int min, int max, int cur, String unit, IntConsumer onChange) {
+        LinearLayout box = new LinearLayout(getContext());
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding((int)(10 * dp), (int)(6 * dp), (int)(10 * dp), (int)(6 * dp));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0x550B2338);
+        bg.setCornerRadius(12 * dp);
+        box.setBackground(bg);
+
+        LinearLayout top = new LinearLayout(getContext());
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        TextView lb = new TextView(getContext());
+        lb.setText(label);
+        lb.setTextColor(0xFFE6F4FD);
+        lb.setTextSize(11.8f);
+        top.addView(lb, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView valTv = new TextView(getContext());
+        valTv.setText(cur + unit);
+        valTv.setTextColor(0xFFFACA16);
+        valTv.setTextSize(11.8f);
+        valTv.setTypeface(Typeface.DEFAULT_BOLD);
+        top.addView(valTv);
+        box.addView(top);
+
+        SeekBar sb = new SeekBar(getContext());
+        sb.setMax(Math.max(1, max - min));
+        sb.setProgress(Math.max(0, Math.min(max - min, cur - min)));
+        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                int v = min + p;
+                valTv.setText(v + unit);
+                if (fromUser) onChange.accept(v);
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {}
+        });
+        box.addView(sb);
+        contentCol.addView(box, matchWrapLp(0, 0, 0, (int)(6 * dp)));
+    }
+
+    private void addToggle(String label, boolean checked, BoolConsumer onToggle) {
+        LinearLayout row = new LinearLayout(getContext());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding((int)(10 * dp), (int)(7 * dp), (int)(10 * dp), (int)(7 * dp));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0x550B2338);
+        bg.setCornerRadius(12 * dp);
+        row.setBackground(bg);
+
+        TextView lb = new TextView(getContext());
+        lb.setText(label);
+        lb.setTextColor(0xFFE6F4FD);
+        lb.setTextSize(11.8f);
+        row.addView(lb, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        Switch sw = new Switch(getContext());
+        sw.setChecked(checked);
+        sw.setOnCheckedChangeListener((b, isChecked) -> onToggle.accept(isChecked));
+        row.addView(sw);
+        contentCol.addView(row, matchWrapLp(0, 0, 0, (int)(6 * dp)));
+    }
+
+    private Button makeGlassPill(String text, int fill, int stroke, int textCol) {
+        Button b = new Button(getContext());
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setTextColor(textCol);
+        b.setTextSize(12f);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setPadding((int)(14 * dp), (int)(7 * dp), (int)(14 * dp), (int)(7 * dp));
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(fill);
+        d.setCornerRadius(12 * dp);
+        d.setStroke((int)(1.2f * dp), stroke);
+        b.setBackground(d);
+        return b;
+    }
+
+    private LinearLayout.LayoutParams wrapLp(int l, int t, int r, int b) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(l, t, r, b);
+        return lp;
+    }
+
+    private LinearLayout.LayoutParams matchWrapLp(int l, int t, int r, int b) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(l, t, r, b);
+        return lp;
+    }
+}

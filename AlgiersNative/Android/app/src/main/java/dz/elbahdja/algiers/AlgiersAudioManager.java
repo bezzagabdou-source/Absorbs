@@ -108,6 +108,31 @@ public final class AlgiersAudioManager {
 
     private volatile boolean muted = false;
     private volatile boolean adhanPlayingCall = false;
+    private volatile float volMaster   = 1.0f;
+    private volatile float volEngine   = 0.85f;
+    private volatile float volVoice    = 0.95f;
+    private volatile float volAdhan    = 0.92f;
+    private volatile float volAmbience = 0.70f;
+
+    public void setMasterVolume(float v)   { volMaster   = Math.max(0f, Math.min(1f, v)); }
+    public void setEngineVolume(float v)   { volEngine   = Math.max(0f, Math.min(1f, v)); }
+    public void setVoiceVolume(float v)    { volVoice    = Math.max(0f, Math.min(1f, v)); }
+    public void setAdhanVolume(float v)    { volAdhan    = Math.max(0f, Math.min(1f, v)); }
+    public void setAmbienceVolume(float v) { volAmbience = Math.max(0f, Math.min(1f, v)); }
+    public boolean isAdhanPlaying()        { return adhanPlayingCall; }
+
+    /** Strict religious respect: immediately silence ALL voices, memes, singing & city ambience while Adhan plays! */
+    private void enforceHardAdhanSilence() {
+        synchronized (playerLock) {
+            releaseVoicePlayerLocked();
+        }
+        if (ambPlayer != null) {
+            try {
+                ambPlayer.setVolume(0f, 0f);
+                if (ambPlayer.isPlaying()) ambPlayer.pause();
+            } catch (Throwable ignored) {}
+        }
+    }
     private volatile long adhanLastFinishedMs = 0L;
     private static final long ADHAN_PAUSE_BETWEEN_CALLS_MS = 28_000L;
     private volatile boolean paused = false;
@@ -437,7 +462,9 @@ public final class AlgiersAudioManager {
                         adhanPlayer.start();
                     }
                     adhanPlayingCall = true;
-                    adhanPlayer.setVolume(0.76f, 0.76f);
+                    enforceHardAdhanSilence();
+                    float av = volAdhan * volMaster;
+                    adhanPlayer.setVolume(av, av);
                 } catch (Throwable ignored) {}
             }
         } else {
@@ -449,6 +476,9 @@ public final class AlgiersAudioManager {
                     adhanPlayer.seekTo(0);
                     adhanPlayer.setVolume(0f, 0f);
                 } catch (Throwable ignored) {}
+            }
+            if (ambPlayer != null && !muted && !paused) {
+                try { if (!ambPlayer.isPlaying()) ambPlayer.start(); } catch (Throwable ignored) {}
             }
             if (subListener != null) {
                 subListener.onSubtitle("🕌 تم إيقاف تشغيل الأذان", "Adhan stopped (auto-starts from beginning near mosques)", false, 2200L);
@@ -467,11 +497,21 @@ public final class AlgiersAudioManager {
             case NativeBridge.AE_PISTOL_SHOT:    playOneShot(sfxPistolShot, 1.0f, 0.97f); break;
             case NativeBridge.AE_PISTOL_RELOAD:  playOneShot(sfxPistolReload, 0.90f, 1.0f); break;
             case NativeBridge.AE_CASING_CLINK:   playOneShot(sfxCasing, 0.55f, 1.08f); break;
-            case NativeBridge.AE_HORN_DZ:        playOneShot(sfxHorn, 0.92f, 1.0f); break;
-            case NativeBridge.AE_TMAX_BEEP:      playOneShot(sfxTmaxBeep, 0.88f, 1.0f); break;
-            case NativeBridge.AE_CRASH:          playOneShot(sfxPistolShot, 0.78f, 0.50f); break;
-            case NativeBridge.AE_TRAFFIC_HONK:   playOneShot(sfxHorn, 0.30f, 1.12f); break;
+            case NativeBridge.AE_HORN_DZ:
+                if (!adhanPlayingCall) playOneShot(sfxHorn, 0.92f * volMaster, 1.0f);
+                break;
+            case NativeBridge.AE_TMAX_BEEP:
+                if (!adhanPlayingCall) playOneShot(sfxTmaxBeep, 0.88f * volMaster, 1.0f);
+                break;
+            case NativeBridge.AE_CRASH:
+                playOneShot(sfxPistolShot, (adhanPlayingCall ? 0.16f : 0.78f) * volMaster, 0.50f);
+                break;
+            case NativeBridge.AE_TRAFFIC_HONK:
+                if (!adhanPlayingCall) playOneShot(sfxHorn, 0.30f * volMaster, 1.12f);
+                break;
             default:
+                // ZERO singing, music, memes or voices while the Adhan is being called!
+                if (adhanPlayingCall) return;
                 VoiceEntry ve = voiceMap.get(code);
                 if (ve != null) {
                     long now = System.currentTimeMillis();
@@ -481,8 +521,8 @@ public final class AlgiersAudioManager {
                     for (String f : ve.preferredFiles) {
                         if (availableHuman.contains(f)) { pick = f; break; }
                     }
-                    if (!playHumanAsset(pick, 0.95f)) {
-                        playOneShot(sfxVoicePing, 0.45f, 1.0f);
+                    if (!playHumanAsset(pick, 0.95f * volVoice * volMaster)) {
+                        playOneShot(sfxVoicePing, 0.45f * volVoice * volMaster, 1.0f);
                     }
                     if (subListener != null) {
                         subListener.onSubtitle(ve.ar, ve.lat, false, 3600L);
@@ -493,11 +533,21 @@ public final class AlgiersAudioManager {
     }
 
     public void playMemeIndex(int index) {
+        if (adhanPlayingCall) {
+            // Respectful block: NO songs, music, or memes during Adhan!
+            if (subListener != null) {
+                subListener.onSubtitle(
+                        "🕌 احتراماً للأذان، تم إيقاف الأصوات والمؤثرات مؤقتاً",
+                        "Paused out of respect during the Adhan",
+                        false, 2600L);
+            }
+            return;
+        }
         if (ALGERIAN_MEMES.length == 0) return;
         int safe = ((index % ALGERIAN_MEMES.length) + ALGERIAN_MEMES.length) % ALGERIAN_MEMES.length;
         MemeItem item = ALGERIAN_MEMES[safe];
-        if (!playHumanAsset(item.assetFile, 1.0f)) {
-            playOneShot(sfxMemePing, 0.55f, 1.0f);
+        if (!playHumanAsset(item.assetFile, 1.0f * volVoice * volMaster)) {
+            playOneShot(sfxMemePing, 0.55f * volVoice * volMaster, 1.0f);
         }
         if (subListener != null) {
             subListener.onSubtitle(item.labelAr, item.latin, true, 3600L);
@@ -521,8 +571,7 @@ public final class AlgiersAudioManager {
             return;
         }
 
-        // Duck city ambience subtly when voice or Adhan is prominent; ALWAYS begin complete Adhan cleanly at 00:00!
-        boolean voiceSpeaking = (voicePlayer != null);
+        // Complete untruncated real human Algerian Adhan — ALWAYS starts from 00:00 and SILENCES ALL music/voices/ambience!
         if (adhanPlayer != null) {
             try {
                 boolean nearMosque = (mosqueProx01 > 0.14f);
@@ -532,38 +581,49 @@ public final class AlgiersAudioManager {
                         adhanPlayer.seekTo(0);
                         adhanPlayer.start();
                         adhanPlayingCall = true;
+                        enforceHardAdhanSilence();
+                        if (subListener != null) {
+                            subListener.onSubtitle(
+                                    "🕌 حيّ على الصلاة — الأذان الجزائري الكامل (تم كتم الأصوات احتراماً للأذان)",
+                                    "Complete Algerian Adhan — All voices/music muted out of respect",
+                                    false, 5200L);
+                        }
                     }
                 }
                 if (adhanPlayingCall) {
-                    float adhanVol = manualAdhanActive ? 0.76f : Math.max(0.08f, Math.min(0.68f, mosqueProx01 * 0.68f));
-                    if (voiceSpeaking) adhanVol *= 0.45f;
-                    adhanPlayer.setVolume(adhanVol, adhanVol);
-                    // Wait for natural end via OnCompletionListener so Adhan is NEVER truncated mid-call!
+                    // Guarantee ZERO music/voice/ambience slips in while Adhan plays!
+                    enforceHardAdhanSilence();
+                    float base = manualAdhanActive ? 0.92f : Math.max(0.18f, Math.min(0.86f, mosqueProx01 * 0.88f));
+                    float av = base * volAdhan * volMaster;
+                    adhanPlayer.setVolume(av, av);
                 } else {
                     adhanPlayer.setVolume(0f, 0f);
                 }
             } catch (Throwable ignored) {}
         }
 
-        float ambVol = (mode == 0) ? 0.25f : 0.12f;
+        boolean voiceSpeaking = (!adhanPlayingCall && voicePlayer != null);
+        float ambVol = adhanPlayingCall ? 0f : ((mode == 0) ? 0.25f : 0.12f) * volAmbience * volMaster;
         if (voiceSpeaking) ambVol *= 0.5f;
         if (ambPlayer != null) {
-            try { ambPlayer.setVolume(ambVol, ambVol); } catch (Throwable ignored) {}
+            try {
+                if (!adhanPlayingCall && !ambPlayer.isPlaying() && ambVol > 0.005f) ambPlayer.start();
+                ambPlayer.setVolume(ambVol, ambVol);
+            } catch (Throwable ignored) {}
         }
 
+        // Softly duck engine loops to 0.15x during Adhan out of deep respect!
+        float engScale = volEngine * volMaster * (adhanPlayingCall ? 0.15f : (voiceSpeaking ? 0.60f : 1.0f));
         if (mode == 1) {
-            // Yamaha TMAX 560 360-degree parallel twin continuous RPM modulation
             float rate = Math.max(0.68f, Math.min(2.0f, 0.72f + (rpm - 1200f) / 6200f));
-            float vol  = Math.min(0.68f, 0.26f + speedKmh * 0.0032f);
-            setLoopVol(tmaxStreamId, voiceSpeaking ? vol * 0.6f : vol, rate);
+            float vol  = Math.min(0.68f, 0.26f + speedKmh * 0.0032f) * engScale;
+            setLoopVol(tmaxStreamId, vol, rate);
             setLoopVol(carStreamId, 0f, 1f);
             setLoopVol(gtiStreamId, 0f, 1f);
         } else if (mode == 2) {
-            // Algerian Car fleet (Golf 7 GTI index 3 uses sporty exhaust tone!)
             boolean sporty = (vehIdx == 3 || vehIdx == 4);
             float rate = Math.max(0.65f, Math.min(1.98f, 0.72f + (rpm - 800f) / 5600f));
-            float vol  = Math.min(0.62f, 0.22f + speedKmh * 0.0028f);
-            if (voiceSpeaking) vol *= 0.6f;
+            float vol  = Math.min(0.62f, 0.22f + speedKmh * 0.0028f) * engScale;
             setLoopVol(tmaxStreamId, 0f, 1f);
             setLoopVol(gtiStreamId, sporty ? vol : 0f, rate);
             setLoopVol(carStreamId, sporty ? 0f : vol, rate);
@@ -573,8 +633,8 @@ public final class AlgiersAudioManager {
             setLoopVol(gtiStreamId, 0f, 1f);
         }
 
-        float sqVol = (tireSqueal01 > 0.18f && speedKmh > 10f)
-                ? Math.min(0.62f, tireSqueal01 * 0.65f) : 0f;
+        float sqVol = (!adhanPlayingCall && tireSqueal01 > 0.18f && speedKmh > 10f)
+                ? Math.min(0.62f, tireSqueal01 * 0.65f) * engScale : 0f;
         setLoopVol(tireStreamId, sqVol, 0.92f + tireSqueal01 * 0.28f);
     }
 

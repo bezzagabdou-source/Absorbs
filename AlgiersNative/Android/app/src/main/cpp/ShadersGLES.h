@@ -244,19 +244,28 @@ void main() {
         rough = 0.08;
         metal = 0.22;
     } else if (uMatKind > 4.5 && uMatKind < 5.5) {
-        // 5: Automotive Metallic Clearcoat (TMAX 560 & Algerian Cars) — silky smooth ceramic metallic, ZERO pixel sparkle!
-        rough = clamp(rough * 0.90, 0.08, 0.42);
-    } else if (uMatKind > 6.5) {
-        // 7: Crisp Printed Algerian Billboards, Road Signs, License Plates & Lacoste Logo Patch!
-        // Preserves full sharp photographic clarity & gentle floodlight glow at night
-        emissive += albedo * mix(0.08, 0.62, uNightFactor);
+        // 5: Automotive Metallic Clearcoat (TMAX 560 & 22 Algerian Cars) — silky smooth enamel, ZERO noise!
+        rough = clamp(rough * 0.88, 0.08, 0.38);
+    } else if (uMatKind > 6.5 && uMatKind < 7.5) {
+        // 7: Crisp Printed Algerian Billboards, Road Signs, Graffiti Murals, Mosque Calligraphy & TFT Dash!
+        emissive += albedo * mix(0.08, 0.58, uNightFactor);
         rough = 0.34;
+    } else if (uMatKind > 7.5 && uMatKind < 8.5) {
+        // 8: Natural Human Skin / Realistic Downloaded Human Character (soft warm poreless shading, ZERO plastic!)
+        rough = clamp(max(rough, 0.46), 0.44, 0.72);
+        metal = min(metal, 0.04);
+    } else if (uMatKind > 8.5) {
+        // 9: Real Woven Cotton Pique Cloth / Lacoste Tracksuit (crisp matte knit weave + zero sheen washout!)
+        float knit = 0.96 + 0.04 * sin(vUV.x * 160.0) * cos(vUV.y * 160.0);
+        albedo *= knit;
+        rough = clamp(max(rough, 0.72), 0.68, 0.92);
+        metal = 0.0;
     } else {
         // 0 & 6: Subtle non-flat micro-grain so ZERO surface ever looks like flat untextured plastic
         albedo *= (0.96 + 0.04 * macroN);
     }
 
-    // Clamp max non-emissive stone/wall reflectance to prevent glaring white washout (keep signs/logos vibrant!)
+    // Clamp max non-emissive stone/wall reflectance to prevent glaring white washout (keep signs/humans/cloth true!)
     if (uMatKind < 6.5) {
         albedo = min(albedo, vec3(0.70, 0.68, 0.64));
     }
@@ -320,10 +329,21 @@ void main() {
     // Deep crisp Mediterranean shadow contrast (cool ambient fills shadow, never washes out!)
     vec3 direct = (kD * albedo / 3.14159265 + spec) * uSunColor * ndl * mix(0.08, 1.0, shadow);
 
-    // Backlit palm foliage translucency
-    if (uMatKind > 5.5) {
-        float backLit = pow(max(dot(-L, V), 0.0), 3.0) * 0.38;
-        direct += albedo * vec3(1.1, 1.35, 0.45) * uSunColor * backLit * 0.32;
+    // Backlit palm foliage translucency / Human skin SSS wrap / Woven cloth velvet grazing sheen!
+    if (uMatKind > 5.5 && uMatKind < 6.5) {
+        float backLit = pow(max(dot(-L, V), 0.0), 3.0) * 0.42;
+        direct += albedo * vec3(1.1, 1.38, 0.48) * uSunColor * backLit * 0.34;
+    } else if (uMatKind > 7.5 && uMatKind < 8.5) {
+        // Subsurface skin scattering (warm rose-amber wrap-diffuse eliminates harsh robot terminator lines!)
+        float wrap = clamp((dot(N, L) + 0.42) / 1.42, 0.0, 1.0);
+        float sssBand = clamp(wrap - ndl, 0.0, 1.0);
+        direct += albedo * vec3(1.18, 0.56, 0.38) * uSunColor * sssBand * 0.24 * mix(0.25, 1.0, shadow);
+        float rimSkin = pow(1.0 - ndv, 3.0) * max(dot(V, -L) * 0.5 + 0.5, 0.0);
+        direct += albedo * vec3(1.05, 0.68, 0.52) * uSunColor * rimSkin * 0.14;
+    } else if (uMatKind > 8.5) {
+        // Cotton pique velvet grazing-angle sheen (authentic Lacoste tracksuit textile feel!)
+        float sheen = pow(1.0 - ndv, 3.2) * 0.22;
+        direct += mix(albedo, vec3(0.95), 0.35) * uSkyColor * sheen;
     }
 
     // Energy-conserving hemisphere GI with subtle crevice AO (prevents flat white shadows!)
@@ -716,7 +736,7 @@ void main() {
 )";
 
 // ============================================================================
-// 4. JEWEL SAPPHIRE & TURQUOISE BAY OF ALGIERS WATER SHADER
+// 4. ULTRA 4-OCTAVE GERSTNER MEDITERRANEAN SEA (BAY OF ALGIERS) + CAUSTICS + FOAM
 // ============================================================================
 inline constexpr const char* kWaterVert = R"(#version 300 es
 precision highp float;
@@ -724,10 +744,21 @@ layout(location = 0) in vec3 aPos;
 uniform mat4 uViewProj;
 uniform float uTime;
 out vec3 vWorldPos;
+out float vCrest;
 void main() {
     vec3 p = aPos;
-    p.y += sin(p.x * 0.08 + uTime * 1.45) * 0.16 + cos(p.z * 0.10 - uTime * 1.15) * 0.13;
+    float t = uTime;
+    // 4 directional Gerstner swells rolling toward the Algiers corniche (-Z -> +Z)
+    float ph1 = dot(p.xz, vec2(0.055,  0.072)) - t * 1.45;
+    float ph2 = dot(p.xz, vec2(-0.088, 0.064)) - t * 1.18;
+    float ph3 = dot(p.xz, vec2(0.145, -0.095)) - t * 1.92;
+    float ph4 = dot(p.xz, vec2(-0.210, 0.175)) - t * 2.35;
+    float dy = sin(ph1) * 0.24 + sin(ph2) * 0.17 + sin(ph3) * 0.09 + sin(ph4) * 0.05;
+    p.x += cos(ph1) * 0.14 - cos(ph2) * 0.11;
+    p.z += cos(ph1) * 0.18 + cos(ph2) * 0.08;
+    p.y += dy;
     vWorldPos = p;
+    vCrest = clamp((dy + 0.12) * 1.65, 0.0, 1.0);
     gl_Position = uViewProj * vec4(p, 1.0);
 }
 )";
@@ -735,6 +766,7 @@ void main() {
 inline constexpr const char* kWaterFrag = R"(#version 300 es
 precision highp float;
 in vec3 vWorldPos;
+in float vCrest;
 uniform vec3 uCamPos;
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
@@ -743,34 +775,69 @@ uniform vec3 uFogColor;
 uniform float uTime;
 out vec4 fragColor;
 
+float waveHeight(vec2 p, float t) {
+    float h = 0.0;
+    h += sin(p.x * 0.16 + p.y * 0.12 - t * 1.75) * 0.34;
+    h += cos(p.y * 0.24 - p.x * 0.18 - t * 1.42) * 0.26;
+    h += sin((p.x + p.y * 1.25) * 0.48 + t * 2.45) * 0.14;
+    h += cos((p.x * 1.35 - p.y) * 0.86 - t * 3.10) * 0.08;
+    h += sin((p.x * 2.1 + p.y * 1.9) * 0.92 + t * 3.85) * 0.04;
+    return h;
+}
+
 void main() {
     vec2 p = vWorldPos.xz;
-    float w1 = sin(p.x * 0.17 + uTime * 1.85 + cos(p.y * 0.13));
-    float w2 = cos(p.y * 0.22 - uTime * 1.45 + sin(p.x * 0.16));
-    float w3 = sin((p.x + p.y) * 0.42 + uTime * 2.6);
-    float w4 = cos((p.x - p.y * 1.3) * 0.78 - uTime * 3.1);
-    vec3 N = normalize(vec3((w1 + w3 * 0.45 + w4 * 0.22) * 0.10, 1.0, (w2 - w3 * 0.45 + w4 * 0.18) * 0.10));
+    float dist = length(uCamPos - vWorldPos);
+    // Analytic multi-octave normal attenuated gracefully with distance (ZERO horizon shimmer!)
+    float eps = 0.35;
+    float hC = waveHeight(p, uTime);
+    float hX = waveHeight(p + vec2(eps, 0.0), uTime);
+    float hZ = waveHeight(p + vec2(0.0, eps), uTime);
+    float normFade = mix(0.24, 0.06, clamp((dist - 120.0) / 700.0, 0.0, 1.0));
+    vec3 N = normalize(vec3((hC - hX) / eps * normFade, 1.0, (hC - hZ) / eps * normFade));
     vec3 V = normalize(uCamPos - vWorldPos);
     vec3 L = normalize(uSunDir);
     vec3 H = normalize(L + V);
 
-    float fres = pow(1.0 - max(dot(N, V), 0.0), 3.4);
-    vec3 deepSea = vec3(0.008, 0.085, 0.28);
-    vec3 turqSea = vec3(0.012, 0.26, 0.44);
-    float shoreT = smoothstep(-560.0, -365.0, vWorldPos.z);
-    vec3 base = mix(deepSea, turqSea, shoreT);
-    vec3 col = mix(base, uSkyColor * 0.92, clamp(fres * 0.68 + 0.10, 0.0, 0.84));
-    // Crisp golden Mediterranean sun sparkle ribbon
-    col += uSunColor * (pow(max(dot(N, H), 0.0), 220.0) * 1.45 + pow(max(dot(N, H), 0.0), 36.0) * 0.08);
+    float ndv = max(dot(N, V), 0.001);
+    float fres = 0.02 + 0.98 * pow(1.0 - ndv, 4.2);
 
-    // Subtle sea foam along shoreline seawall
-    float foam = smoothstep(-392.0, -374.0, vWorldPos.z) * (0.45 + 0.55 * sin(p.x * 0.26 + uTime * 2.3));
-    col = mix(col, vec3(0.56, 0.74, 0.84), clamp(foam * 0.45, 0.0, 0.48));
+    // Rich jewel-toned Bay of Algiers depth gradient: abyssal cobalt -> azure -> shallow emerald-turquoise!
+    vec3 abyssSea   = vec3(0.004, 0.052, 0.21);
+    vec3 midAzure   = vec3(0.008, 0.145, 0.36);
+    vec3 shallowTur = vec3(0.014, 0.34,  0.47);
+    float midT   = smoothstep(-820.0, -470.0, vWorldPos.z);
+    float shoreT = smoothstep(-490.0, -360.0, vWorldPos.z);
+    vec3 waterCol = mix(mix(abyssSea, midAzure, midT), shallowTur, shoreT);
 
-    float dist = length(uCamPos - vWorldPos);
-    float fogT = clamp((dist - 420.0) / 1700.0, 0.0, 0.82);
+    // Dual-layer sunlit shallow-water caustics near the corniche & harbor seawall!
+    if (shoreT > 0.01) {
+        float c1 = abs(sin(p.x * 0.62 + sin(p.y * 0.45 + uTime * 1.4)) * cos(p.y * 0.58 - uTime * 1.1));
+        float c2 = abs(sin(p.x * 0.94 - uTime * 1.6) * cos((p.x + p.y) * 0.72 + uTime * 1.3));
+        float caust = pow(clamp(1.0 - min(c1, c2), 0.0, 1.0), 4.0);
+        waterCol += vec3(0.09, 0.28, 0.30) * caust * shoreT * (1.0 - clamp(dist / 450.0, 0.0, 1.0));
+    }
+
+    // Translucent emerald subsurface wave-crest scatter when looking toward the sun!
+    float sss = pow(max(dot(V, -L + N * 0.4), 0.0), 3.0) * vCrest;
+    waterCol += vec3(0.02, 0.32, 0.38) * uSunColor * sss * 0.24;
+
+    // Sky reflection + subtle warm horizon mirror + sharp dual-lobe Mediterranean sun glitter!
+    vec3 R = reflect(-V, N);
+    vec3 skyRefl = mix(uFogColor * 0.92, uSkyColor * 1.18, smoothstep(0.0, 0.55, max(R.y, 0.0)));
+    vec3 col = mix(waterCol, skyRefl, clamp(fres * 0.84 + 0.06, 0.0, 0.90));
+    col += uSunColor * (pow(max(dot(N, H), 0.0), 320.0) * 2.15 + pow(max(dot(N, H), 0.0), 48.0) * 0.14);
+
+    // Subtle wind whitecaps on open sea swells + lacy layered shoreline breaking foam!
+    float cap = smoothstep(0.76, 0.98, vCrest) * smoothstep(0.32, 0.68, hC + 0.3) * (1.0 - clamp(dist / 650.0, 0.0, 1.0));
+    float surfWave = 0.5 + 0.5 * sin(vWorldPos.z * 0.62 - uTime * 3.1 + sin(p.x * 0.19) * 1.8);
+    float shoreFoam = smoothstep(-400.0, -366.0, vWorldPos.z) * smoothstep(0.30, 0.85, surfWave);
+    float foamAmt = clamp(shoreFoam * 0.62 + cap * 0.24, 0.0, 0.72);
+    col = mix(col, vec3(0.74, 0.86, 0.92), foamAmt);
+
+    float fogT = clamp((dist - 460.0) / 1780.0, 0.0, 0.82);
     col = mix(col, uFogColor, fogT);
-    fragColor = vec4(pow(clamp(col, 0.0, 0.94), vec3(1.0 / 2.2)), 0.96);
+    fragColor = vec4(pow(clamp(col, 0.0, 0.96), vec3(1.0 / 2.2)), 0.97);
 }
 )";
 

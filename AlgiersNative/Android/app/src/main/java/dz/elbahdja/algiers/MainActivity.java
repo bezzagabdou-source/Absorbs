@@ -1,17 +1,26 @@
 package dz.elbahdja.algiers;
 
 import android.app.Activity;
+import android.content.res.AssetFileDescriptor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Matrix;
+import android.graphics.SurfaceTexture;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.media.MediaPlayer;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.Surface;
+import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
@@ -23,197 +32,442 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.io.InputStream;
+import java.util.Locale;
 
-public final class MainActivity extends Activity implements
-        AlgiersGLSurfaceView.FrameCallback,
-        AlgiersHudOverlay.HudActionListener,
-        AlgiersAudioManager.SubtitleListener {
+/**
+ * Main fullscreen native Android Activity for ALGER HOMTI v4.0.0 ULTRA (الجزائر حومتي 16).
+ * Pure Native C++20 NDK + OpenGL ES 3.0 + Java/JNI — zero WebView, zero JavaScript!
+ *
+ * Launch flow:
+ *  - Fullscreen 1080p MP4 intro video (assets/video/intro_alger_homti.mp4) behind the
+ *    legendary alpha-keyed ALGER HOMTI logo (fallback: ElBahdja_Splash.jpg).
+ *  - Live 72-GLB progressive streaming progress bar right on the intro screen.
+ *  - Huge transparent glassmorphic 6-tab Settings & 26-Vehicle Garage menu over the live 3D city!
+ */
+public final class MainActivity extends Activity {
 
     private AlgiersGLSurfaceView glView;
-    private AlgiersHudOverlay hudOverlay;
+    private AlgiersHudOverlay hudView;
     private AlgiersAudioManager audio;
-    private View splashLayer;
+    private AlgiersSettingsOverlay settingsOverlay;
+    private FrameLayout splashOverlay;
+    private TextureView introVideoView;
+    private MediaPlayer introMediaPlayer;
+    private Surface introVideoSurface;
+    private TextView splashLoadText;
     private View memeDrawer;
 
-    private final float[] telBuf = new float[128];
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private final float[] hudTelemetry = new float[128];
     private final int[] audioEventBuf = new int[32];
     private boolean started = false;
-    private int selectedQuality = 1; // 0=Medium, 1=High, 2=4K Ultra
 
-    // Optional hardware keyboard/gamepad state
-    private boolean kW, kS, kA, kD, kShift, kSpace;
+    private float keyFwd, keyBack, keyLeft, keyRight;
+    private boolean keySprint;
+
+    private final Runnable telemetryTick = new Runnable() {
+        @Override
+        public void run() {
+            if (glView != null && hudView != null) {
+                NativeBridge.nativeCopyHudTelemetry(hudTelemetry);
+                if (started) {
+                    String plate = NativeBridge.nativeGetActivePlate();
+                    String vehName = NativeBridge.nativeGetActiveVehicleNameAr();
+                    boolean mutedNow = (audio != null && audio.isMuted());
+                    hudView.updateTelemetry(hudTelemetry, plate, vehName, mutedNow);
+                    int nEv = NativeBridge.nativeDrainAudioEvents(audioEventBuf);
+                    for (int i = 0; i < nEv; i++) {
+                        if (audio != null) audio.handleEvent(audioEventBuf[i]);
+                    }
+                    if (audio != null) {
+                        int mode = Math.round(hudTelemetry[8]);
+                        int vehIdx = Math.round(hudTelemetry[9]);
+                        audio.updateEngineAudio(mode, vehIdx,
+                                hudTelemetry[4], hudTelemetry[5], hudTelemetry[25], hudTelemetry[31]);
+                    }
+                    if (settingsOverlay != null && settingsOverlay.getVisibility() == View.VISIBLE) {
+                        settingsOverlay.refreshDiagnostics();
+                    }
+                } else if (splashLoadText != null) {
+                    int loaded = glView.getLoadedGlbCount();
+                    int total = Math.max(glView.getTotalGlbCount(), 72);
+                    splashLoadText.setText(String.format(Locale.US,
+                            loaded >= total && total > 0
+                                    ? "✅  تم تحميل جميع المجسمات الواقعية (%d / %d GLB) · جاهز للانطلاق!"
+                                    : "⚡  جارٍ تجهيز مدينة الجزائر الواقعية: %d / %d مجسم 3D (2K PBR)...",
+                            loaded, total));
+                }
+            }
+            uiHandler.postDelayed(this, started ? 25L : 180L);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(0xFF061420);
+        root.setBackgroundColor(0xFF040E18);
 
-        // 1. Live Native C++20 + OpenGL ES 3.0 3D Algiers Open-World Surface!
-        glView = new AlgiersGLSurfaceView(this, this);
+        // 1. Real Human Algerian Voice, Meme & Complete Untruncated Adhan Engine (strict silence during Adhan!)
+        audio = new AlgiersAudioManager(this, (ar, lat, isMeme, durMs) ->
+                uiHandler.post(() -> { if (hudView != null) hudView.showSubtitle(ar, lat, isMeme, durMs); }));
+
+        // 2. Native C++20 / OpenGL ES 3.0 3D Algiers World Surface + 72-GLB Streamer
+        glView = new AlgiersGLSurfaceView(this, new AlgiersGLSurfaceView.FrameCallback() {
+            @Override public void onFrameTick() {}
+            @Override public void onInitFailed(String reason) {
+                uiHandler.post(() -> {
+                    if (splashLoadText != null) splashLoadText.setText("⚠️ GLES 3.0 Error: " + reason);
+                });
+            }
+        });
         root.addView(glView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // 2. Native RTL Arabic 60 FPS Touch HUD (visible once user presses Play)
-        hudOverlay = new AlgiersHudOverlay(this, this);
-        hudOverlay.setVisibility(View.GONE);
-        root.addView(hudOverlay, new FrameLayout.LayoutParams(
+        // 3. 60 FPS Native Canvas RTL Arabic HUD & Multi-Touch Controls
+        hudView = new AlgiersHudOverlay(this, new AlgiersHudOverlay.HudActionListener() {
+            @Override public void onOpenMemeDrawer() {
+                if (memeDrawer != null) {
+                    memeDrawer.setVisibility(memeDrawer.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+                }
+            }
+            @Override public void onQuickMeme() {
+                if (audio != null) audio.playNextMeme();
+            }
+            @Override public void onToggleMute() {
+                if (audio != null) audio.toggleMute();
+            }
+            @Override public void onCycleQuality(int nextQuality) {
+                glView.applyQuality(nextQuality);
+                String[] qAr = {"منخفض", "متوسط", "عالي HD", "4K فائق"};
+                int qi = Math.max(0, Math.min(3, nextQuality));
+                hudView.showSubtitle("🎨 جودة الرسوم: " + qAr[qi], "Graphics preset: " + qAr[qi], false, 2000L);
+            }
+            @Override public void onOpenSettings() {
+                openSettingsPanel(0);
+            }
+        });
+        hudView.setVisibility(View.GONE);
+        root.addView(hudView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // 3. Algerian Viral Meme Soundboard Drawer
+        // 4. Slide-over Algerian Meme & Voice Soundboard Drawer
         memeDrawer = buildMemeDrawer();
         memeDrawer.setVisibility(View.GONE);
         root.addView(memeDrawer);
 
-        // 4. Verified Splash Art Start Screen (ElBahdja_Splash.png)
-        splashLayer = buildSplashOverlay();
-        root.addView(splashLayer, new FrameLayout.LayoutParams(
+        // 5. Massive Modern Transparent Glassmorphic 6-Tab Settings & 26-Vehicle Garage Overlay
+        settingsOverlay = new AlgiersSettingsOverlay(this, new AlgiersSettingsOverlay.Callback() {
+            @Override public void onSettingChanged(int key, float value) {
+                glView.applySetting(key, value);
+            }
+            @Override public void onQualityPresetChanged(int qualityLevel) {
+                glView.applyQuality(qualityLevel);
+            }
+            @Override public void onCloseSettings() {
+                settingsOverlay.setVisibility(View.GONE);
+                if (!started) enterGame(false, 0);
+            }
+            @Override public void onReplayIntroVideo() {
+                settingsOverlay.setVisibility(View.GONE);
+                showIntroOverlay();
+            }
+            @Override public void onMasterVol(float v)   { if (audio != null) audio.setMasterVolume(v); }
+            @Override public void onEngineVol(float v)   { if (audio != null) audio.setEngineVolume(v); }
+            @Override public void onVoiceVol(float v)    { if (audio != null) audio.setVoiceVolume(v); }
+            @Override public void onAdhanVol(float v)    { if (audio != null) audio.setAdhanVolume(v); }
+            @Override public void onAmbienceVol(float v) { if (audio != null) audio.setAmbienceVolume(v); }
+            @Override public void onToggleAdhan() {
+                if (audio != null) audio.toggleAdhanNow();
+            }
+            @Override public void onToggleMute() {
+                if (audio != null) audio.toggleMute();
+            }
+            @Override public boolean isMuted()         { return audio != null && audio.isMuted(); }
+            @Override public boolean isAdhanPlaying()  { return audio != null && audio.isAdhanPlaying(); }
+            @Override public int getLoadedGlbCount()   { return glView != null ? glView.getLoadedGlbCount() : 0; }
+            @Override public int getTotalGlbCount()    { return glView != null ? glView.getTotalGlbCount() : 72; }
+            @Override public float getFps()            { return hudTelemetry[26]; }
+        });
+        settingsOverlay.setVisibility(View.GONE);
+        root.addView(settingsOverlay, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // 6. Fullscreen Cinematic MP4 Intro Video + Legendary ALGER HOMTI Logo Launch Screen
+        splashOverlay = buildLaunchOverlay();
+        root.addView(splashOverlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         setContentView(root);
         applyImmersiveFullscreen();
-
-        // Pause simulation briefly while viewing start screen (still renders sunlit Maqam Echahid!)
         NativeBridge.nativeSetPaused(true);
-        audio = new AlgiersAudioManager(this, this);
+        uiHandler.post(telemetryTick);
     }
 
-    private View buildSplashOverlay() {
+    private FrameLayout buildLaunchOverlay() {
         float dp = getResources().getDisplayMetrics().density;
-        FrameLayout wrap = new FrameLayout(this);
+        FrameLayout box = new FrameLayout(this);
+        box.setBackgroundColor(0xFF04101C);
 
-        ImageView bg = new ImageView(this);
-        bg.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        boolean splashLoaded = false;
-        for (String sp : new String[]{"splash/ElBahdja_Splash.jpg", "splash/ElBahdja_Splash.png"}) {
-            try (InputStream is = getAssets().open(sp)) {
-                Bitmap bmp = BitmapFactory.decodeStream(is);
-                if (bmp != null) { bg.setImageBitmap(bmp); splashLoaded = true; break; }
-            } catch (Throwable ignored) {}
-        }
-        if (!splashLoaded) {
-            bg.setBackgroundColor(0xFF082238);
-        }
-        wrap.addView(bg, new FrameLayout.LayoutParams(
+        // Fallback high-res splash art underneath the MP4 TextureView
+        ImageView fallbackImg = new ImageView(this);
+        fallbackImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        Bitmap splashBmp = loadAssetBitmap("splash/ElBahdja_Splash.jpg");
+        if (splashBmp != null) fallbackImg.setImageBitmap(splashBmp);
+        box.addView(fallbackImg, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // Rich dark gradient scrim for crisp Arabic readability
+        // Real 1080p MP4 intro video (assets/video/intro_alger_homti.mp4) via hardware TextureView!
+        introVideoView = new TextureView(this);
+        introVideoView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+            @Override public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int h) {
+                startIntroVideo(st, w, h);
+            }
+            @Override public void onSurfaceTextureSizeChanged(SurfaceTexture st, int w, int h) {
+                updateIntroVideoCrop(w, h);
+            }
+            @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture st) {
+                releaseIntroVideo();
+                return true;
+            }
+            @Override public void onSurfaceTextureUpdated(SurfaceTexture st) {}
+        });
+        box.addView(introVideoView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // Subtle cinematic vignette keeping the video super sharp & vibrant
         View scrim = new View(this);
-        GradientDrawable gd = new GradientDrawable(
+        scrim.setBackground(new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x4405111C, 0x8805111C, 0xE604101A});
-        scrim.setBackground(gd);
-        wrap.addView(scrim, new FrameLayout.LayoutParams(
+                new int[]{0x5204101B, 0x1604101B, 0xA8040E18}));
+        box.addView(scrim, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        // Top-right Skip Intro Video glass pill
+        Button skipBtn = makeIntroBtn("⏭  تخطي الفيديو", 0x990A1E30, 0xAAFACA16, Color.WHITE, 11.5f, dp);
+        skipBtn.setOnClickListener(v -> enterGame(false, 0));
+        FrameLayout.LayoutParams skLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, (int)(36 * dp));
+        skLp.gravity = Gravity.TOP | Gravity.END;
+        skLp.setMargins(0, (int)(16 * dp), (int)(20 * dp), 0);
+        box.addView(skipBtn, skLp);
+
+        // Top-left Version ULTRA pill
+        TextView badge = new TextView(this);
+        badge.setText("🇩🇿  v4.0.0 ULTRA · WILAYA 16 · C++20 NATIVE 3D");
+        badge.setTextColor(0xFF9DF8C8);
+        badge.setTextSize(10.5f);
+        badge.setTypeface(Typeface.DEFAULT_BOLD);
+        badge.setPadding((int)(12 * dp), (int)(5 * dp), (int)(12 * dp), (int)(5 * dp));
+        GradientDrawable bdgBg = new GradientDrawable();
+        bdgBg.setColor(0x9906241B);
+        bdgBg.setCornerRadius(16 * dp);
+        bdgBg.setStroke((int)(1 * dp), 0xAA3AE892);
+        badge.setBackground(bdgBg);
+        FrameLayout.LayoutParams bdLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        bdLp.gravity = Gravity.TOP | Gravity.START;
+        bdLp.setMargins((int)(20 * dp), (int)(18 * dp), 0, 0);
+        box.addView(badge, bdLp);
+
+        // Center-bottom floating logo + subtitle + modern glass action bar
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
-        col.setPadding((int)(24 * dp), (int)(18 * dp), (int)(24 * dp), (int)(26 * dp));
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        col.setPadding((int)(20 * dp), 0, (int)(20 * dp), (int)(16 * dp));
 
-        TextView badge = new TextView(this);
-        badge.setText("DZ 16 · v3.0.0 ULTRA · C++20 NATIVE · GLES 3.0 · REAL HUMAN AUDIO");
-        badge.setTextColor(0xFFFACA16);
-        badge.setTextSize(11f);
-        badge.setTypeface(Typeface.DEFAULT_BOLD);
-        badge.setPadding((int)(12 * dp), (int)(4 * dp), (int)(12 * dp), (int)(4 * dp));
-        GradientDrawable badgeBg = new GradientDrawable();
-        badgeBg.setColor(0xAA004A28);
-        badgeBg.setCornerRadius(16 * dp);
-        badgeBg.setStroke((int)(1.2f * dp), 0xFFFACA16);
-        badge.setBackground(badgeBg);
-        col.addView(badge, wrapParams(0, 0, 0, (int)(8 * dp)));
-
-        TextView title = new TextView(this);
-        title.setText("البهجة 16  ·  EL BAHDJA");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(30f);
-        title.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
-        title.setShadowLayer(12f, 0f, 4f, 0xCC000000);
-        col.addView(title, wrapParams(0, 0, 0, (int)(4 * dp)));
+        Bitmap logoBmp = loadAssetBitmap("textures/T_AlgerHomti_Logo.png");
+        if (logoBmp != null) {
+            ImageView logoIv = new ImageView(this);
+            logoIv.setImageBitmap(logoBmp);
+            logoIv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+                    (int)(340 * dp), (int)(138 * dp));
+            llp.setMargins(0, 0, 0, (int)(2 * dp));
+            col.addView(logoIv, llp);
+        } else {
+            TextView title = new TextView(this);
+            title.setText("ALGER HOMTI");
+            title.setTextColor(0xFFFDF5D4);
+            title.setTextSize(38f);
+            title.setTypeface(Typeface.DEFAULT_BOLD);
+            title.setShadowLayer(12f, 0f, 3f, 0xDD000000);
+            col.addView(title);
+        }
 
         TextView sub = new TextView(this);
-        sub.setText("مقام الشهيد الواقعي 92م · حواجز وباراج أمني · خرائط PBR فائقة بدون بياض · أصوات وميمز بشرية حقيقية · TMAX 560 · 7 سيارات · تدخين 3D · كرونداري · 9mm");
-        sub.setTextColor(0xFFE0F0FA);
-        sub.setTextSize(12.5f);
+        sub.setText("الجزائر حومتي 16  ·  TMAX 560 2026  ·  22 سيارة واقعية  ·  مساجد مفتوحة  ·  أذان كامل بلا موسيقى");
+        sub.setTextColor(0xFFF3F9FD);
+        sub.setTextSize(12.2f);
+        sub.setTypeface(Typeface.DEFAULT_BOLD);
+        sub.setShadowLayer(8f, 0f, 2f, 0xEE000000);
         sub.setGravity(Gravity.CENTER);
-        col.addView(sub, wrapParams(0, 0, 0, (int)(16 * dp)));
+        col.addView(sub, wrapParams(0, 0, 0, (int)(6 * dp)));
 
-        // Graphics Quality selector row
-        LinearLayout qRow = new LinearLayout(this);
-        qRow.setOrientation(LinearLayout.HORIZONTAL);
-        qRow.setGravity(Gravity.CENTER);
-        String[] qNames = {"متوسطة (سلسة)", "عالية (موصى بها)", "فائقة 4K HDR"};
-        Button[] qBtns = new Button[3];
-        for (int i = 0; i < 3; i++) {
-            final int qi = i;
-            Button b = new Button(this);
-            b.setText(qNames[i]);
-            b.setAllCaps(false);
-            b.setTextSize(11.5f);
-            b.setPadding((int)(14 * dp), (int)(6 * dp), (int)(14 * dp), (int)(6 * dp));
-            qBtns[i] = b;
-            b.setOnClickListener(v -> {
-                selectedQuality = qi;
-                styleQualityBtns(qBtns, qi, dp);
-            });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, (int)(38 * dp));
-            lp.setMargins((int)(5 * dp), 0, (int)(5 * dp), 0);
-            qRow.addView(b, lp);
-        }
-        styleQualityBtns(qBtns, selectedQuality, dp);
-        col.addView(qRow, wrapParams(0, 0, 0, (int)(16 * dp)));
+        // Live 72-GLB progressive streaming status bar
+        splashLoadText = new TextView(this);
+        splashLoadText.setText("⚡  جارٍ تجهيز مدينة الجزائر الواقعية (72 مجسم 3D · 2K PBR)...");
+        splashLoadText.setTextColor(0xFF8BF5BE);
+        splashLoadText.setTextSize(10.8f);
+        splashLoadText.setTypeface(Typeface.DEFAULT_BOLD);
+        splashLoadText.setPadding((int)(14 * dp), (int)(4 * dp), (int)(14 * dp), (int)(4 * dp));
+        GradientDrawable lbg = new GradientDrawable();
+        lbg.setColor(0x88051926);
+        lbg.setCornerRadius(14 * dp);
+        lbg.setStroke((int)(1 * dp), 0x7738E290);
+        splashLoadText.setBackground(lbg);
+        col.addView(splashLoadText, wrapParams(0, 0, 0, (int)(12 * dp)));
 
-        Button playBtn = new Button(this);
-        playBtn.setText("▶   ابدأ اللعب في الجزائر العاصمة");
-        playBtn.setAllCaps(false);
-        playBtn.setTextColor(Color.WHITE);
-        playBtn.setTextSize(16.5f);
-        playBtn.setTypeface(Typeface.DEFAULT_BOLD);
-        playBtn.setPadding((int)(34 * dp), (int)(12 * dp), (int)(34 * dp), (int)(12 * dp));
-        GradientDrawable pBg = new GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xFF008E48, 0xFF00B45A});
-        pBg.setCornerRadius(28 * dp);
-        pBg.setStroke((int)(2 * dp), 0xFFFACA16);
-        playBtn.setBackground(pBg);
-        playBtn.setOnClickListener(v -> startGameplay());
-        col.addView(playBtn, wrapParams(0, 0, 0, 0));
+        // Glassmorphic action row: PLAY | GARAGE | SETTINGS
+        LinearLayout btnRow = new LinearLayout(this);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        btnRow.setGravity(Gravity.CENTER);
 
-        wrap.addView(col, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        return wrap;
+        Button playBtn = makeIntroBtn("▶   ابدأ اللعب الآن", 0xE6008E48, 0xFFFACA16, Color.WHITE, 16.5f, dp);
+        playBtn.setPadding((int)(34 * dp), (int)(10 * dp), (int)(34 * dp), (int)(10 * dp));
+        playBtn.setOnClickListener(v -> enterGame(false, 0));
+        btnRow.addView(playBtn, wrapParams((int)(5 * dp), 0, (int)(5 * dp), 0));
+
+        Button garageBtn = makeIntroBtn("🏎️  المرآب (26)", 0xBB0C3658, 0xFF66C8FF, Color.WHITE, 13.5f, dp);
+        garageBtn.setPadding((int)(20 * dp), (int)(10 * dp), (int)(20 * dp), (int)(10 * dp));
+        garageBtn.setOnClickListener(v -> enterGame(true, 4));
+        btnRow.addView(garageBtn, wrapParams((int)(5 * dp), 0, (int)(5 * dp), 0));
+
+        Button setBtn = makeIntroBtn("⚙️  الإعدادات", 0xBB10263A, 0xFFFACA16, 0xFFFDF4D2, 13.5f, dp);
+        setBtn.setPadding((int)(20 * dp), (int)(10 * dp), (int)(20 * dp), (int)(10 * dp));
+        setBtn.setOnClickListener(v -> enterGame(true, 0));
+        btnRow.addView(setBtn, wrapParams((int)(5 * dp), 0, (int)(5 * dp), 0));
+
+        col.addView(btnRow);
+
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        box.addView(col, clp);
+        return box;
     }
 
-    private void styleQualityBtns(Button[] btns, int active, float dp) {
-        for (int i = 0; i < btns.length; i++) {
-            GradientDrawable d = new GradientDrawable();
-            d.setCornerRadius(16 * dp);
-            if (i == active) {
-                d.setColor(0xDD007E42);
-                d.setStroke((int)(1.8f * dp), 0xFFFACA16);
-                btns[i].setTextColor(Color.WHITE);
-            } else {
-                d.setColor(0xAA0C1E2E);
-                d.setStroke((int)(1f * dp), 0x887BA8C4);
-                btns[i].setTextColor(0xFFC4DCEB);
-            }
-            btns[i].setBackground(d);
+    private void startIntroVideo(SurfaceTexture st, int viewW, int viewH) {
+        releaseIntroVideo();
+        try {
+            AssetFileDescriptor afd = getAssets().openFd("video/intro_alger_homti.mp4");
+            MediaPlayer mp = new MediaPlayer();
+            mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+            afd.close();
+            introVideoSurface = new Surface(st);
+            mp.setSurface(introVideoSurface);
+            mp.setLooping(true);
+            mp.setVolume(0f, 0f); // Pure cinematic visuals — zero music conflict with Adhan!
+            mp.setOnPreparedListener(player -> {
+                updateIntroVideoCrop(viewW, viewH);
+                try { player.start(); } catch (Throwable ignored) {}
+            });
+            mp.setOnErrorListener((p, what, extra) -> true);
+            mp.prepareAsync();
+            introMediaPlayer = mp;
+        } catch (Throwable ignored) {
+            // Fallback splash image underneath stays crisp & visible
         }
+    }
+
+    private void updateIntroVideoCrop(int viewW, int viewH) {
+        if (introMediaPlayer == null || introVideoView == null || viewW <= 0 || viewH <= 0) return;
+        try {
+            int vw = introMediaPlayer.getVideoWidth();
+            int vh = introMediaPlayer.getVideoHeight();
+            if (vw <= 0 || vh <= 0) return;
+            float sx = (float) viewW / vw;
+            float sy = (float) viewH / vh;
+            float maxS = Math.max(sx, sy);
+            Matrix m = new Matrix();
+            m.setScale(maxS / sx, maxS / sy, viewW * 0.5f, viewH * 0.5f);
+            introVideoView.setTransform(m);
+        } catch (Throwable ignored) {}
+    }
+
+    private void releaseIntroVideo() {
+        if (introMediaPlayer != null) {
+            try { introMediaPlayer.stop(); } catch (Throwable ignored) {}
+            try { introMediaPlayer.release(); } catch (Throwable ignored) {}
+            introMediaPlayer = null;
+        }
+        if (introVideoSurface != null) {
+            try { introVideoSurface.release(); } catch (Throwable ignored) {}
+            introVideoSurface = null;
+        }
+    }
+
+    private void showIntroOverlay() {
+        started = false;
+        NativeBridge.nativeSetPaused(true);
+        hudView.setVisibility(View.GONE);
+        if (memeDrawer != null) memeDrawer.setVisibility(View.GONE);
+        splashOverlay.setVisibility(View.VISIBLE);
+        if (introVideoView != null && introVideoView.isAvailable()) {
+            startIntroVideo(introVideoView.getSurfaceTexture(), introVideoView.getWidth(), introVideoView.getHeight());
+        }
+    }
+
+    private void enterGame(boolean openSettings, int initialTab) {
+        started = true;
+        releaseIntroVideo();
+        splashOverlay.setVisibility(View.GONE);
+        hudView.setVisibility(View.VISIBLE);
+        NativeBridge.nativeSetPaused(false);
+        if (openSettings) {
+            openSettingsPanel(initialTab);
+        } else {
+            hudView.showSubtitle(
+                    "🇩🇿 مرحباً بك في ALGER HOMTI · الجزائر حومتي 16 — جرب دخول المسجد والمرآب (26 مركبة)!",
+                    "Welcome to ALGER HOMTI v4.0.0 ULTRA · Walkable mosques & 72 HD models",
+                    false, 4600L);
+        }
+    }
+
+    private void openSettingsPanel(int tabIdx) {
+        if (memeDrawer != null) memeDrawer.setVisibility(View.GONE);
+        settingsOverlay.openTab(tabIdx);
+        settingsOverlay.setVisibility(View.VISIBLE);
+    }
+
+    private Bitmap loadAssetBitmap(String path) {
+        try (InputStream is = getAssets().open(path)) {
+            return BitmapFactory.decodeStream(is);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private Button makeIntroBtn(String text, int fill, int stroke, int textCol, float sp, float dp) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setTextColor(textCol);
+        b.setTextSize(sp);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(fill);
+        g.setCornerRadius(16 * dp);
+        g.setStroke((int)(1.8f * dp), stroke);
+        b.setBackground(g);
+        return b;
     }
 
     private View buildMemeDrawer() {
         float dp = getResources().getDisplayMetrics().density;
-        FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams((int)(250 * dp), ViewGroup.LayoutParams.MATCH_PARENT);
+        FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams((int)(260 * dp), ViewGroup.LayoutParams.MATCH_PARENT);
         flp.gravity = Gravity.END;
 
         LinearLayout panel = new LinearLayout(this);
         panel.setLayoutParams(flp);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackgroundColor(0xE8081826);
+        GradientDrawable pbg = new GradientDrawable();
+        pbg.setColor(0xCC061828);
+        pbg.setStroke((int)(1.2f * dp), 0x99FACA16);
+        panel.setBackground(pbg);
         panel.setPadding((int)(12 * dp), (int)(12 * dp), (int)(12 * dp), (int)(12 * dp));
 
         LinearLayout hdr = new LinearLayout(this);
@@ -222,25 +476,23 @@ public final class MainActivity extends Activity implements
         TextView tv = new TextView(this);
         tv.setText("🎙️ أصوات وميمز جزائرية حقيقية");
         tv.setTextColor(0xFFFACA16);
-        tv.setTextSize(13.5f);
+        tv.setTextSize(13f);
         tv.setTypeface(Typeface.DEFAULT_BOLD);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        hdr.addView(tv, tlp);
+        hdr.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         Button close = new Button(this);
         close.setText("✕");
         close.setTextColor(Color.WHITE);
-        close.setBackgroundColor(0x88B81D24);
+        close.setBackgroundColor(0x99B81D24);
         close.setOnClickListener(v -> memeDrawer.setVisibility(View.GONE));
         hdr.addView(close, new LinearLayout.LayoutParams((int)(38 * dp), (int)(36 * dp)));
         panel.addView(hdr);
 
-        // Dedicated real human Algerian Adhan quick toggle button!
         Button adhanBtn = new Button(this);
-        adhanBtn.setText("🕌 تشغيل الأذان الجزائري (بشري)");
+        adhanBtn.setText("🕌 تشغيل الأذان الكامل (صمت تلقائي)");
         adhanBtn.setAllCaps(false);
         adhanBtn.setTextColor(Color.WHITE);
-        adhanBtn.setTextSize(12.5f);
+        adhanBtn.setTextSize(12f);
         adhanBtn.setTypeface(Typeface.DEFAULT_BOLD);
         GradientDrawable aBg = new GradientDrawable();
         aBg.setColor(0xCC006B3B);
@@ -250,7 +502,7 @@ public final class MainActivity extends Activity implements
         adhanBtn.setOnClickListener(v -> {
             if (audio != null) {
                 boolean on = audio.toggleAdhanNow();
-                adhanBtn.setText(on ? "🕌 إيقاف الأذان الجزائري" : "🕌 تشغيل الأذان الجزائري (بشري)");
+                adhanBtn.setText(on ? "🕌 إيقاف الأذان الجزائري" : "🕌 تشغيل الأذان الكامل (صمت تلقائي)");
             }
         });
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
@@ -270,10 +522,10 @@ public final class MainActivity extends Activity implements
             mb.setText(m.labelAr);
             mb.setAllCaps(false);
             mb.setTextColor(Color.WHITE);
-            mb.setTextSize(12.5f);
+            mb.setTextSize(12f);
             mb.setGravity(Gravity.CENTER);
             GradientDrawable bg = new GradientDrawable();
-            bg.setColor(0xBB102A3E);
+            bg.setColor(0xAA102A3E);
             bg.setCornerRadius(10 * dp);
             bg.setStroke((int)(1 * dp), 0x88FACA16);
             mb.setBackground(bg);
@@ -282,7 +534,7 @@ public final class MainActivity extends Activity implements
                 memeDrawer.setVisibility(View.GONE);
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, (int)(42 * dp));
+                    ViewGroup.LayoutParams.MATCH_PARENT, (int)(40 * dp));
             lp.setMargins(0, 0, 0, (int)(6 * dp));
             list.addView(mb, lp);
         }
@@ -299,90 +551,35 @@ public final class MainActivity extends Activity implements
         return lp;
     }
 
-    private void startGameplay() {
-        started = true;
-        splashLayer.setVisibility(View.GONE);
-        hudOverlay.setVisibility(View.VISIBLE);
-        glView.applyQuality(selectedQuality);
-        NativeBridge.nativeSetPaused(false);
-    }
-
-    @Override
-    public void onFrameTick() {
-        if (!started) return;
-        NativeBridge.nativeCopyHudTelemetry(telBuf);
-        int evCount = NativeBridge.nativeDrainAudioEvents(audioEventBuf);
-        if (audio != null) {
-            for (int i = 0; i < evCount; i++) {
-                audio.handleEvent(audioEventBuf[i]);
-            }
-            audio.updateEngineAudio(
-                    Math.round(telBuf[8]),
-                    Math.round(telBuf[9]),
-                    telBuf[4],
-                    telBuf[5],
-                    telBuf[25],
-                    telBuf[31]);
-        }
-        String plate = NativeBridge.nativeGetActivePlate();
-        String vname = NativeBridge.nativeGetActiveVehicleNameAr();
-        hudOverlay.updateTelemetry(telBuf, plate, vname, audio != null && audio.isMuted());
-    }
-
-    @Override
-    public void onInitFailed(String reason) {
-        runOnUiThread(() -> {
-            TextView err = new TextView(this);
-            err.setText("تعذّر تهيئة OpenGL ES 3.0:\n" + reason);
-            err.setTextColor(0xFFFF8888);
-            err.setBackgroundColor(0xEE18080A);
-            err.setGravity(Gravity.CENTER);
-            err.setPadding(36, 36, 36, 36);
-            setContentView(err);
-        });
-    }
-
-    @Override
-    public void onSubtitle(String ar, String lat, boolean isMeme, long durationMs) {
-        hudOverlay.showSubtitle(ar, lat, isMeme, durationMs);
-    }
-
-    @Override
-    public void onOpenMemeDrawer() {
-        runOnUiThread(() -> memeDrawer.setVisibility(
-                memeDrawer.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
-    }
-
-    @Override
-    public void onQuickMeme() {
-        if (audio != null) audio.playNextMeme();
-    }
-
-    @Override
-    public void onToggleMute() {
-        if (audio != null) audio.toggleMute();
-    }
-
-    @Override
-    public void onCycleQuality(int nextQuality) {
-        selectedQuality = nextQuality;
-        glView.applyQuality(nextQuality);
-    }
-
-    // Optional physical keyboard support (emulator / tablet / Bluetooth keyboard)
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
-        if (!started && (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_SPACE)) {
-            startGameplay();
-            return true;
+        if (keyCode == KeyEvent.KEYCODE_ESCAPE || keyCode == KeyEvent.KEYCODE_BACK) {
+            if (settingsOverlay != null && settingsOverlay.getVisibility() == View.VISIBLE) {
+                settingsOverlay.setVisibility(View.GONE);
+                return true;
+            }
+            if (memeDrawer != null && memeDrawer.getVisibility() == View.VISIBLE) {
+                memeDrawer.setVisibility(View.GONE);
+                return true;
+            }
+            if (started) {
+                openSettingsPanel(0);
+                return true;
+            }
+        }
+        if (!started) {
+            if (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_SPACE) {
+                enterGame(false, 0);
+                return true;
+            }
+            return super.onKeyDown(keyCode, event);
         }
         switch (keyCode) {
-            case KeyEvent.KEYCODE_W: case KeyEvent.KEYCODE_DPAD_UP:    kW = true; syncKeys(); return true;
-            case KeyEvent.KEYCODE_S: case KeyEvent.KEYCODE_DPAD_DOWN:  kS = true; syncKeys(); return true;
-            case KeyEvent.KEYCODE_A: case KeyEvent.KEYCODE_DPAD_LEFT:  kA = true; syncKeys(); return true;
-            case KeyEvent.KEYCODE_D: case KeyEvent.KEYCODE_DPAD_RIGHT: kD = true; syncKeys(); return true;
-            case KeyEvent.KEYCODE_SHIFT_LEFT:  kShift = true; syncKeys(); return true;
-            case KeyEvent.KEYCODE_SPACE:       kSpace = true; syncKeys(); return true;
+            case KeyEvent.KEYCODE_W: case KeyEvent.KEYCODE_DPAD_UP:    keyFwd = 1f; pushKeys(); return true;
+            case KeyEvent.KEYCODE_S: case KeyEvent.KEYCODE_DPAD_DOWN:  keyBack = 1f; pushKeys(); return true;
+            case KeyEvent.KEYCODE_A: case KeyEvent.KEYCODE_DPAD_LEFT:  keyLeft = 1f; pushKeys(); return true;
+            case KeyEvent.KEYCODE_D: case KeyEvent.KEYCODE_DPAD_RIGHT: keyRight = 1f; pushKeys(); return true;
+            case KeyEvent.KEYCODE_SHIFT_LEFT: keySprint = true; pushKeys(); return true;
             case KeyEvent.KEYCODE_F: NativeBridge.nativeTriggerAction(NativeBridge.ACT_MOUNT_TOGGLE, 0); return true;
             case KeyEvent.KEYCODE_C: NativeBridge.nativeTriggerAction(NativeBridge.ACT_SMOKE_TOGGLE, 0); return true;
             case KeyEvent.KEYCODE_1: NativeBridge.nativeTriggerAction(NativeBridge.ACT_WEAPON_SLOT, 0); return true;
@@ -391,9 +588,10 @@ public final class MainActivity extends Activity implements
             case KeyEvent.KEYCODE_R: NativeBridge.nativeTriggerAction(NativeBridge.ACT_RELOAD, 0); return true;
             case KeyEvent.KEYCODE_H: NativeBridge.nativeTriggerAction(NativeBridge.ACT_HORN, 0); return true;
             case KeyEvent.KEYCODE_G: NativeBridge.nativeTriggerAction(NativeBridge.ACT_GREET, 0); return true;
-            case KeyEvent.KEYCODE_M: if (audio != null) audio.playNextMeme(); return true;
             case KeyEvent.KEYCODE_T: NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_TIME, 0); return true;
             case KeyEvent.KEYCODE_V: NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_VEHICLE, 0); return true;
+            case KeyEvent.KEYCODE_L: NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_LACOSTE, 0); return true;
+            case KeyEvent.KEYCODE_M: if (audio != null) audio.playNextMeme(); return true;
             default: return super.onKeyDown(keyCode, event);
         }
     }
@@ -401,41 +599,40 @@ public final class MainActivity extends Activity implements
     @Override
     public boolean onKeyUp(int keyCode, KeyEvent event) {
         switch (keyCode) {
-            case KeyEvent.KEYCODE_W: case KeyEvent.KEYCODE_DPAD_UP:    kW = false; syncKeys(); return true;
-            case KeyEvent.KEYCODE_S: case KeyEvent.KEYCODE_DPAD_DOWN:  kS = false; syncKeys(); return true;
-            case KeyEvent.KEYCODE_A: case KeyEvent.KEYCODE_DPAD_LEFT:  kA = false; syncKeys(); return true;
-            case KeyEvent.KEYCODE_D: case KeyEvent.KEYCODE_DPAD_RIGHT: kD = false; syncKeys(); return true;
-            case KeyEvent.KEYCODE_SHIFT_LEFT:  kShift = false; syncKeys(); return true;
-            case KeyEvent.KEYCODE_SPACE:       kSpace = false; syncKeys(); return true;
+            case KeyEvent.KEYCODE_W: case KeyEvent.KEYCODE_DPAD_UP:    keyFwd = 0f; pushKeys(); return true;
+            case KeyEvent.KEYCODE_S: case KeyEvent.KEYCODE_DPAD_DOWN:  keyBack = 0f; pushKeys(); return true;
+            case KeyEvent.KEYCODE_A: case KeyEvent.KEYCODE_DPAD_LEFT:  keyLeft = 0f; pushKeys(); return true;
+            case KeyEvent.KEYCODE_D: case KeyEvent.KEYCODE_DPAD_RIGHT: keyRight = 0f; pushKeys(); return true;
+            case KeyEvent.KEYCODE_SHIFT_LEFT: keySprint = false; pushKeys(); return true;
             default: return super.onKeyUp(keyCode, event);
         }
     }
 
-    private void syncKeys() {
-        float x = (kD ? 1f : 0f) - (kA ? 1f : 0f);
-        float y = (kW ? 1f : 0f) - (kS ? 1f : 0f);
-        NativeBridge.nativeSetMoveStick(x, y);
-        NativeBridge.nativeSetDrivingControls(kW ? 1f : 0f, kS ? 1f : 0f, x, kSpace, kShift);
-        NativeBridge.nativeSetHoldFlags(kShift, false, false, kSpace);
+    private void pushKeys() {
+        float mx = keyRight - keyLeft;
+        float my = keyFwd - keyBack;
+        NativeBridge.nativeSetMoveStick(mx, my);
+        NativeBridge.nativeSetDrivingControls(keyFwd, keyBack, mx, false, false);
+        NativeBridge.nativeSetHoldFlags(keySprint, false, false, false);
     }
 
+    @SuppressWarnings("deprecation")
     private void applyImmersiveFullscreen() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             getWindow().setDecorFitsSystemWindows(false);
-            WindowInsetsController c = getWindow().getInsetsController();
-            if (c != null) {
-                c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
-                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            WindowInsetsController wic = getWindow().getInsetsController();
+            if (wic != null) {
+                wic.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                wic.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
             }
         } else {
-            //noinspection deprecation
             getWindow().getDecorView().setSystemUiVisibility(
                     View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                    | View.SYSTEM_UI_FLAG_FULLSCREEN
-                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                    | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+                            | View.SYSTEM_UI_FLAG_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         }
     }
 
@@ -449,6 +646,7 @@ public final class MainActivity extends Activity implements
     protected void onPause() {
         super.onPause();
         NativeBridge.nativeSetPaused(true);
+        if (introMediaPlayer != null) try { if (introMediaPlayer.isPlaying()) introMediaPlayer.pause(); } catch (Throwable ignored) {}
         if (audio != null) audio.onPause();
         if (glView != null) glView.onPause();
     }
@@ -459,12 +657,18 @@ public final class MainActivity extends Activity implements
         applyImmersiveFullscreen();
         if (glView != null) glView.onResume();
         if (audio != null) audio.onResume();
+        if (!started && introMediaPlayer != null) {
+            try { introMediaPlayer.start(); } catch (Throwable ignored) {}
+        }
         if (started) NativeBridge.nativeSetPaused(false);
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        uiHandler.removeCallbacks(telemetryTick);
+        releaseIntroVideo();
+        if (glView != null) glView.shutdownNative();
         if (audio != null) audio.release();
     }
 }

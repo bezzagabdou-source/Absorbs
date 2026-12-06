@@ -27,6 +27,7 @@ public final class AlgiersHudOverlay extends View {
         void onQuickMeme();
         void onToggleMute();
         void onCycleQuality(int nextQuality);
+        void onOpenSettings();
     }
 
     private static final String[] DISTRICT_NAMES_AR = {
@@ -39,8 +40,8 @@ public final class AlgiersHudOverlay extends View {
         "خليج الجزائر"
     };
 
-    private static final String[] TIME_LABELS = {"☀️ ظهر", "🌅 غروب", "🌙 ليل"};
-    private static final String[] QUAL_LABELS = {"متوسط", "عالي", "4K"};
+    private static final String[] TIME_LABELS = {"☀️ ظهر", "🌅 غروب", "🌙 ليل", "🌄 فجر"};
+    private static final String[] QUAL_LABELS = {"منخفض", "متوسط", "عالي", "4K"};
 
     private static final class TouchBtn {
         final String id;
@@ -149,15 +150,16 @@ public final class AlgiersHudOverlay extends View {
         float pillW = 68f * dp;
         float gap = 6f * dp;
 
-        // Top-right quick utility bar (right to left)
+        // Top-right quick utility glass bar (right to left) — includes huge transparent Settings ⚙️!
         float rx = w - pad;
-        addPill("mute",   audioMuted ? "🔇" : "🔊", "", rx - 40f * dp, topY, 40f * dp, pillH, 0x990A1622, 0xCC7FB8DA, false); rx -= 40f * dp + gap;
-        addPill("meme",   "😂 ميم",  "", rx - pillW, topY, pillW, pillH, 0xBB8A4F00, 0xFFF5BE16, false); rx -= pillW + gap;
-        addPill("time",   TIME_LABELS[Math.round(tel[21]) % 3], "", rx - pillW, topY, pillW, pillH, 0x990A1D33, 0xCC58B8FF, false); rx -= pillW + gap;
-        addPill("qual",   "HD/4K",   "", rx - 58f * dp, topY, 58f * dp, pillH, 0x990A1D33, 0xCC58E89A, false); rx -= 58f * dp + gap;
-        addPill("dist",   "📍 حي",   "", rx - 60f * dp, topY, 60f * dp, pillH, 0x990A2E24, 0xCC3AE892, false); rx -= 60f * dp + gap;
-        addPill("swapv",  "🚗 مركبة","", rx - 70f * dp, topY, 70f * dp, pillH, 0x9911243E, 0xCCF5BE16, false); rx -= 70f * dp + gap;
-        addPill("lacoste","🐊 بدلة", "", rx - 66f * dp, topY, 66f * dp, pillH, 0x99004A28, 0xCC18DC72, false);
+        addPill("settings", "⚙️",     "", rx - 40f * dp, topY, 40f * dp, pillH, 0xCC006B38, 0xFFFACA16, false); rx -= 40f * dp + gap;
+        addPill("mute",   audioMuted ? "🔇" : "🔊", "", rx - 38f * dp, topY, 38f * dp, pillH, 0x990A1622, 0xCC7FB8DA, false); rx -= 38f * dp + gap;
+        addPill("meme",   "😂 ميم",  "", rx - 60f * dp, topY, 60f * dp, pillH, 0xBB8A4F00, 0xFFF5BE16, false); rx -= 60f * dp + gap;
+        addPill("time",   TIME_LABELS[Math.max(0, Math.round(tel[21])) % 4], "", rx - 62f * dp, topY, 62f * dp, pillH, 0x990A1D33, 0xCC58B8FF, false); rx -= 62f * dp + gap;
+        addPill("qual",   "HD/4K",   "", rx - 54f * dp, topY, 54f * dp, pillH, 0x990A1D33, 0xCC58E89A, false); rx -= 54f * dp + gap;
+        addPill("dist",   "📍 حي",   "", rx - 54f * dp, topY, 54f * dp, pillH, 0x990A2E24, 0xCC3AE892, false); rx -= 54f * dp + gap;
+        addPill("swapv",  "🚗 مركبة","", rx - 64f * dp, topY, 64f * dp, pillH, 0x9911243E, 0xCCF5BE16, false); rx -= 64f * dp + gap;
+        addPill("lacoste","🐊 بدلة", "", rx - 60f * dp, topY, 60f * dp, pillH, 0x99004A28, 0xCC18DC72, false);
 
         joyRadius = 56f * dp;
         joyBaseX = pad + 78f * dp;
@@ -364,10 +366,13 @@ public final class AlgiersHudOverlay extends View {
             case "time":    NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_TIME, 0); break;
             case "dist":    NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_DISTRICT, 0); break;
             case "qual": {
-                int nextQ = (Math.round(tel[22]) + 1) % 3;
+                int nextQ = (Math.max(0, Math.round(tel[22])) + 1) % 4;
                 if (hudListener != null) hudListener.onCycleQuality(nextQ);
                 break;
             }
+            case "settings":
+                if (hudListener != null) hudListener.onOpenSettings();
+                break;
             case "mute":
                 if (hudListener != null) hudListener.onToggleMute();
                 break;
@@ -457,6 +462,21 @@ public final class AlgiersHudOverlay extends View {
 
         // 6. All Interactive Glassmorphic Touch Buttons
         drawButtons(c, mode, weapon);
+
+        // 6b. Respectful Mosque Interior Banner when player walks inside the prayer hall!
+        if (tel.length > 96 && tel[96] > 0.5f) {
+            float bw = Math.min(w * 0.58f, 340f * dp), bh = 30f * dp;
+            float bx = (w - bw) * 0.5f, by = 52f * dp;
+            tmpRect.set(bx, by, bx + bw, by + bh);
+            pFill.setColor(0xCC004D29);
+            c.drawRoundRect(tmpRect, 14f * dp, 14f * dp, pFill);
+            pStroke.setColor(0xFFFACA16);
+            pStroke.setStrokeWidth(1.5f * dp);
+            c.drawRoundRect(tmpRect, 14f * dp, 14f * dp, pStroke);
+            pText.setColor(0xFFFDF8E0);
+            pText.setTextSize(11.5f * dp);
+            c.drawText("🕌 داخل المسجد — تم إخفاء السلاح احتراماً لبيت الله", w * 0.5f, by + 19.5f * dp, pText);
+        }
 
         // 7. Animated RTL Arabic + Latin Clear Speech / Meme Subtitle Banner
         if (SystemClock.uptimeMillis() < subExpireMs && !subAr.isEmpty()) {
@@ -655,8 +675,8 @@ public final class AlgiersHudOverlay extends View {
     }
 
     private void drawButtons(Canvas c, int mode, int weapon) {
-        int timeIdx = Math.round(tel[21]) % 3;
-        int qualIdx = Math.round(tel[22]) % 3;
+        int timeIdx = Math.max(0, Math.round(tel[21])) % 4;
+        int qualIdx = Math.max(0, Math.round(tel[22])) % 4;
 
         for (TouchBtn b : buttons) {
             if (b.id.equals("mount") && mode == 0 && tel[11] > 6.6f) continue;

@@ -1,32 +1,52 @@
 package dz.elbahdja.algiers;
 
+/**
+ * Pure Native JNI bridge into C++20 libelbahdja_native.so (OpenGL ES 3.0).
+ * Zero WebView, zero JavaScript — ALGER HOMTI v4.0.0 ULTRA.
+ */
 public final class NativeBridge {
+
     static {
         System.loadLibrary("elbahdja_native");
     }
 
-    // Texture slot constants matching NativeEngine.h (19 HD PBR & real Algerian street slots!)
-    public static final int TEX_ASPHALT       = 0;
-    public static final int TEX_GRAFFITI_1    = 1;
-    public static final int TEX_GRAFFITI_2    = 2;
-    public static final int TEX_ZELLIGE       = 3;
-    public static final int TEX_CAFE_SHOP     = 4;
-    public static final int TEX_PLATE_WHITE   = 5;
-    public static final int TEX_PLATE_YELLOW  = 6;
-    public static final int TEX_PLATE_TMAX    = 7;
-    public static final int TEX_TRAVERTINE    = 8;
-    public static final int TEX_PLAZA_GRANITE = 9;
-    public static final int TEX_MED_GRASS     = 10;
-    public static final int TEX_LIMESTONE     = 11;
-    public static final int TEX_MASHRABIYA    = 12;
-    public static final int TEX_AD_SODA       = 13;
-    public static final int TEX_AD_TELECOM    = 14;
-    public static final int TEX_AD_MOBILIS    = 15;
-    public static final int TEX_AD_OOREDOO    = 16;
-    public static final int TEX_SIGN_ROAD     = 17;
-    public static final int TEX_LACOSTE_LOGO  = 18;
+    // Texture slots matching TextureSlot enum in NativeEngine.h (32 slots!)
+    public static final int TEX_ASPHALT         = 0;
+    public static final int TEX_GRAFFITI_1      = 1;
+    public static final int TEX_GRAFFITI_2      = 2;
+    public static final int TEX_ZELLIGE         = 3;
+    public static final int TEX_CAFE_SHOP       = 4;
+    public static final int TEX_PLATE_WHITE     = 5;
+    public static final int TEX_PLATE_YELLOW    = 6;
+    public static final int TEX_PLATE_TMAX      = 7;
+    public static final int TEX_TRAVERTINE      = 8;
+    public static final int TEX_PLAZA_GRANITE   = 9;
+    public static final int TEX_MED_GRASS       = 10;
+    public static final int TEX_LIMESTONE       = 11;
+    public static final int TEX_MASHRABIYA      = 12;
+    public static final int TEX_AD_SODA         = 13;
+    public static final int TEX_AD_TELECOM      = 14;
+    public static final int TEX_AD_MOBILIS      = 15;
+    public static final int TEX_AD_OOREDOO      = 16;
+    public static final int TEX_SIGN_ROAD       = 17;
+    public static final int TEX_LACOSTE_LOGO    = 18;
+    public static final int TEX_HUMAN_FACE      = 19;
+    public static final int TEX_LACOSTE_SUIT    = 20;
+    public static final int TEX_MOSQUE_CARPET   = 21;
+    public static final int TEX_MOSQUE_CALLIG   = 22;
+    public static final int TEX_MOSQUE_GLASS    = 23;
+    public static final int TEX_WIN_HAUSSMANN   = 24;
+    public static final int TEX_WIN_CASBAH      = 25;
+    public static final int TEX_WIN_MODERN      = 26;
+    public static final int TEX_GRAFFITI_HOMTI  = 27;
+    public static final int TEX_GRAFFITI_CASBAH = 28;
+    public static final int TEX_TMAX_TFT        = 29;
+    public static final int TEX_DGSN_SIGN       = 30;
+    public static final int TEX_LOGO_HOMTI      = 31;
 
-    // Action IDs for nativeTriggerAction
+    public static final int EXT_GLB_COUNT       = 72;
+
+    // One-shot action IDs matching JniBridge / NativeEngine::TriggerAction
     public static final int ACT_MOUNT_TOGGLE  = 1;
     public static final int ACT_SMOKE_TOGGLE  = 2;
     public static final int ACT_SMOKE_PUFF    = 3;
@@ -39,7 +59,26 @@ public final class NativeBridge {
     public static final int ACT_NEXT_TIME     = 10;
     public static final int ACT_NEXT_DISTRICT = 11;
 
-    // Audio & Voice Event codes matching NativeEngine.h
+    // Live glassmorphic Settings keys matching SettingKey enum in NativeEngine.h
+    public static final int SET_QUALITY         = 0;
+    public static final int SET_DRAW_DIST       = 1;
+    public static final int SET_SHADOW_SIZE     = 2;
+    public static final int SET_FOV_DEG         = 3;
+    public static final int SET_CAM_SENS        = 4;
+    public static final int SET_EXPOSURE        = 5;
+    public static final int SET_VIBRANCE        = 6;
+    public static final int SET_TIME_PRESET     = 7;
+    public static final int SET_WEATHER         = 8;
+    public static final int SET_TRAFFIC_DENSITY = 9;
+    public static final int SET_NPC_DENSITY     = 10;
+    public static final int SET_AUTO_CAM        = 11;
+    public static final int SET_LACOSTE_PRESET  = 12;
+    public static final int SET_GARAGE_VEHICLE  = 13;
+    public static final int SET_TELEPORT_SPOT   = 14;
+    public static final int SET_WATER_ULTRA     = 15;
+    public static final int SET_USE_EXT_HUMANS  = 16;
+
+    // Audio event codes
     public static final int AE_LIGHTER_FLICK    = 1;
     public static final int AE_SMOKE_INHALE     = 2;
     public static final int AE_SMOKE_EXHALE     = 3;
@@ -71,28 +110,34 @@ public final class NativeBridge {
     public static final int AE_VOICE_HONK_REACT = 115;
     public static final int AE_VOICE_GREET      = 116;
     public static final int AE_VOICE_HAMMA      = 117;
+    public static final int AE_VOICE_MEME       = 118;
+
+    private NativeBridge() {}
 
     public static native boolean nativeInitGL();
     public static native void nativeShutdownGL();
     public static native void nativeResize(int width, int height);
     public static native void nativeRenderFrame(float dtSec);
-    public static native void nativeUploadTexture(int slot, int width, int height, byte[] rgbaBytes);
+    public static native void nativeUploadTexture(int slot, int width, int height, byte[] rgbaPixels);
+    public static native void nativeUploadExternalMesh(
+            int slot, float[] pnuVerts, int vertCount, int[] indices, int indexCount,
+            byte[] rgbaPixels, int texW, int texH,
+            float targetMaxMeters, float yawFixRad,
+            float metallic, float roughness, float clearcoat, int flags);
+    public static native int nativeGetLoadedExternalMeshCount();
+    public static native void nativeSetSetting(int key, float value);
     public static native void nativeSetQuality(int qualityLevel);
     public static native void nativeSetTimeOfDay(int preset);
     public static native void nativeSetPaused(boolean paused);
-
     public static native void nativeSetMoveStick(float x, float y);
     public static native void nativeSetDrivingControls(float throttle, float brake, float steer,
                                                        boolean handbrake, boolean wheelie);
     public static native void nativeSetHoldFlags(boolean sprint, boolean attack, boolean aim, boolean jump);
     public static native void nativeAddCameraDrag(float dxPixels, float dyPixels);
     public static native void nativeTriggerAction(int actionId, int param);
-
     public static native int nativeDrainAudioEvents(int[] outBuf);
     public static native int nativeCopyHudTelemetry(float[] outBuf);
     public static native String nativeGetActivePlate();
     public static native String nativeGetActiveVehicleNameAr();
     public static native String nativeGetLastError();
-
-    private NativeBridge() {}
 }

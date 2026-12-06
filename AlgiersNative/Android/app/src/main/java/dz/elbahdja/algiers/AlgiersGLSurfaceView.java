@@ -4,7 +4,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.opengl.GLSurfaceView;
-import android.os.SystemClock;
+import android.util.Log;
 
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -12,102 +12,142 @@ import java.nio.ByteBuffer;
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
+/**
+ * Hardware-accelerated OpenGL ES 3.0 3D surface for ALGER HOMTI v4.0.0.
+ * Streams 32 HD PBR/photorealistic textures + 72 real CC0 external GLB meshes progressively.
+ */
 public final class AlgiersGLSurfaceView extends GLSurfaceView {
+
+    private static final String TAG = "AlgerHomtiGL";
 
     public interface FrameCallback {
         void onFrameTick();
         void onInitFailed(String reason);
     }
 
-    private final AlgiersRenderer renderer;
+    private final RendererImpl renderer;
 
-    public AlgiersGLSurfaceView(Context context, FrameCallback callback) {
-        super(context);
+    public AlgiersGLSurfaceView(Context ctx, FrameCallback callback) {
+        super(ctx);
         setEGLContextClientVersion(3);
+        // 8-8-8-8 color + 24-bit depth buffer (eliminates distant Z-fighting across Algiers!)
         setEGLConfigChooser(8, 8, 8, 8, 24, 0);
         setPreserveEGLContextOnPause(true);
-        renderer = new AlgiersRenderer(context.getApplicationContext(), callback);
+        renderer = new RendererImpl(ctx.getApplicationContext(), callback);
         setRenderer(renderer);
         setRenderMode(RENDERMODE_CONTINUOUSLY);
     }
 
-    public void applyQuality(int qualityLevel) {
-        queueEvent(() -> NativeBridge.nativeSetQuality(qualityLevel));
+    public void applyQuality(int level) {
+        renderer.currentQuality = level;
+        queueEvent(() -> NativeBridge.nativeSetQuality(level));
     }
 
-    private static final class AlgiersRenderer implements Renderer {
-        private final Context ctx;
-        private final FrameCallback callback;
-        private long lastTimeNs = 0L;
-        private boolean ready = false;
+    public void applySetting(int key, float value) {
+        queueEvent(() -> NativeBridge.nativeSetSetting(key, value));
+    }
 
-        AlgiersRenderer(Context ctx, FrameCallback callback) {
-            this.ctx = ctx;
-            this.callback = callback;
+    public int getLoadedGlbCount() {
+        return renderer.getLoadedGlbCount();
+    }
+
+    public int getTotalGlbCount() {
+        return renderer.getTotalGlbCount();
+    }
+
+    public void shutdownNative() {
+        renderer.stopStreamer();
+        queueEvent(NativeBridge::nativeShutdownGL);
+    }
+
+    private static final class RendererImpl implements Renderer {
+        private final Context appCtx;
+        private final FrameCallback callback;
+        private long lastNs = 0L;
+        private boolean initialized = false;
+        private volatile int currentQuality = 2; // High (512px GLB textures, 1536 shadow)
+        private GlbStreamLoader glbLoader;
+
+        private static final String[] TEX_BASES = {
+            "textures/T_Algiers_AsphaltReal_D",      // 0
+            "textures/T_Algiers_GraffitiMural_D",    // 1
+            "textures/T_Algiers_GraffitiStreet2_D",  // 2
+            "textures/T_Maghrebi_Zellige_Mosque_D",  // 3
+            "textures/T_Algiers_Shopfront_Cafe_D",   // 4
+            "textures/T_Plate_DZ16_Front_White",     // 5
+            "textures/T_Plate_DZ16_Rear_Yellow",     // 6
+            "textures/T_Plate_TMAX_DZ16_Yellow",     // 7
+            "textures/T_Maqam_Travertine_D",         // 8
+            "textures/T_Algiers_PlazaGranite_D",     // 9
+            "textures/T_Algiers_MedGrass_D",         // 10
+            "textures/T_Algiers_LimestonePlaster_D", // 11
+            "textures/T_Algiers_Mashrabiya_D",       // 12
+            "textures/T_Ad_Algiers_Soda_D",          // 13
+            "textures/T_Ad_Algiers_Telecom_D",       // 14
+            "textures/T_Ad_Algiers_Mobilis_D",       // 15
+            "textures/T_Ad_Algiers_Ooredoo_D",       // 16
+            "textures/T_Sign_Algiers_Road_D",        // 17
+            "textures/T_Lacoste_Logo_D",             // 18
+            "textures/T_Human_Face_Algerian_D",      // 19
+            "textures/T_Lacoste_Tracksuit_D",        // 20
+            "textures/T_Mosque_Carpet_D",            // 21
+            "textures/T_Mosque_Calligraphy_D",       // 22
+            "textures/T_Mosque_StainedGlass_D",      // 23
+            "textures/T_Window_Algiers_Haussmann_D", // 24
+            "textures/T_Window_Algiers_Casbah_D",    // 25
+            "textures/T_Window_Algiers_Modern_D",    // 26
+            "textures/T_Graffiti_Alger_Homti_D",     // 27
+            "textures/T_Graffiti_Casbah_Art_D",      // 28
+            "textures/T_TMAX_TFT_D",                 // 29
+            "textures/T_DGSN_Police_Sign_D",         // 30
+            "textures/T_AlgerHomti_Logo"             // 31
+        };
+
+        RendererImpl(Context ctx, FrameCallback cb) {
+            this.appCtx = ctx;
+            this.callback = cb;
+        }
+
+        int getLoadedGlbCount() {
+            GlbStreamLoader l = glbLoader;
+            return l != null ? l.getUploadedCount() : 0;
+        }
+
+        int getTotalGlbCount() {
+            GlbStreamLoader l = glbLoader;
+            return l != null ? l.getTotalCount() : NativeBridge.EXT_GLB_COUNT;
+        }
+
+        void stopStreamer() {
+            GlbStreamLoader l = glbLoader;
+            if (l != null) l.stop();
         }
 
         @Override
         public void onSurfaceCreated(GL10 gl, EGLConfig config) {
-            ready = NativeBridge.nativeInitGL();
-            if (!ready) {
-                if (callback != null) {
-                    callback.onInitFailed(NativeBridge.nativeGetLastError());
-                }
+            initialized = NativeBridge.nativeInitGL();
+            if (!initialized) {
+                String err = NativeBridge.nativeGetLastError();
+                Log.e(TAG, "nativeInitGL failed: " + err);
+                if (callback != null) callback.onInitFailed(err);
                 return;
             }
-            // Upload ALL 13 photorealistic HD Algiers PBR textures (supports .jpg or .png seamlessly!)
-            uploadAssetTexAny(NativeBridge.TEX_ASPHALT,       new String[]{"textures/T_Algiers_AsphaltReal_D.jpg", "textures/T_Algiers_AsphaltReal_D.png", "textures/T_Algiers_Asphalt_D.png"}, 1024);
-            uploadAssetTexAny(NativeBridge.TEX_GRAFFITI_1,    new String[]{"textures/T_Algiers_GraffitiMural_D.jpg", "textures/T_Algiers_GraffitiMural_D.png"}, 1024);
-            uploadAssetTexAny(NativeBridge.TEX_GRAFFITI_2,    new String[]{"textures/T_Algiers_GraffitiStreet2_D.jpg", "textures/T_Algiers_GraffitiStreet2_D.png"}, 1024);
-            uploadAssetTexAny(NativeBridge.TEX_ZELLIGE,       new String[]{"textures/T_Maghrebi_Zellige_Mosque_D.jpg", "textures/T_Maghrebi_Zellige_Mosque_D.png"}, 1024);
-            uploadAssetTexAny(NativeBridge.TEX_CAFE_SHOP,     new String[]{"textures/T_Algiers_Shopfront_Cafe_D.jpg", "textures/T_Algiers_Shopfront_Cafe_D.png"}, 1024);
-            uploadAssetTexAny(NativeBridge.TEX_PLATE_WHITE,   new String[]{"textures/T_Plate_DZ16_Front_White.png", "textures/T_Plate_DZ16_Front_White.jpg"}, 1024);
-            uploadAssetTexAny(NativeBridge.TEX_PLATE_YELLOW,  new String[]{"textures/T_Plate_DZ16_Rear_Yellow.png", "textures/T_Plate_DZ16_Rear_Yellow.jpg"}, 1024);
-            uploadAssetTexAny(NativeBridge.TEX_PLATE_TMAX,    new String[]{"textures/T_Plate_TMAX_DZ16_Yellow.png", "textures/T_Plate_TMAX_DZ16_Yellow.jpg"}, 512);
-            uploadAssetTexAny(NativeBridge.TEX_TRAVERTINE,    new String[]{"textures/T_Maqam_Travertine_D.jpg", "textures/T_Maqam_Travertine_D.png"}, 1024);
-            uploadAssetTexAny(NativeBridge.TEX_PLAZA_GRANITE, new String[]{"textures/T_Algiers_PlazaGranite_D.jpg", "textures/T_Algiers_PlazaGranite_D.png"}, 1024);
-            uploadAssetTexAny(NativeBridge.TEX_MED_GRASS,     new String[]{"textures/T_Algiers_MedGrass_D.jpg", "textures/T_Algiers_MedGrass_D.png"}, 1024);
-            uploadAssetTexAny(NativeBridge.TEX_LIMESTONE,     new String[]{"textures/T_Algiers_LimestonePlaster_D.jpg", "textures/T_Algiers_LimestonePlaster_D.png"}, 1024);
-            uploadAssetTexAny(NativeBridge.TEX_MASHRABIYA,    new String[]{"textures/T_Algiers_Mashrabiya_D.jpg", "textures/T_Algiers_Mashrabiya_D.png"}, 1024);
-            // v3.0.0 Authentic Algerian Street Billboards, N11 Highway Gantry & Embroidered Lacoste Emblem!
-            uploadAssetTexAny(NativeBridge.TEX_AD_SODA,       new String[]{"textures/T_Ad_Algiers_Soda_D.jpg", "textures/T_Ad_Algiers_Soda_D.png"}, 1024);
-            uploadAssetTexAny(NativeBridge.TEX_AD_TELECOM,    new String[]{"textures/T_Ad_Algiers_Telecom_D.jpg", "textures/T_Ad_Algiers_Telecom_D.png"}, 1024);
-            uploadAssetTexAny(NativeBridge.TEX_AD_MOBILIS,    new String[]{"textures/T_Ad_Algiers_Mobilis_D.jpg", "textures/T_Ad_Algiers_Mobilis_D.png"}, 1024);
-            uploadAssetTexAny(NativeBridge.TEX_AD_OOREDOO,    new String[]{"textures/T_Ad_Algiers_Ooredoo_D.jpg", "textures/T_Ad_Algiers_Ooredoo_D.png"}, 1024);
-            uploadAssetTexAny(NativeBridge.TEX_SIGN_ROAD,     new String[]{"textures/T_Sign_Algiers_Road_D.jpg", "textures/T_Sign_Algiers_Road_D.png"}, 1024);
-            uploadAssetTexAny(NativeBridge.TEX_LACOSTE_LOGO,  new String[]{"textures/T_Lacoste_Logo_D.png", "textures/T_Lacoste_Logo_D.jpg"}, 512);
-            lastTimeNs = SystemClock.elapsedRealtimeNanos();
+            uploadAllTextures();
+            // Begin progressive non-blocking upload of all 72 CC0 external GLBs!
+            stopStreamer();
+            glbLoader = new GlbStreamLoader(appCtx, currentQuality);
+            glbLoader.start();
+            lastNs = System.nanoTime();
         }
 
-        private void uploadAssetTexAny(int slot, String[] candidates, int maxDim) {
-            for (String p : candidates) {
-                if (uploadAssetTex(slot, p, maxDim)) return;
-            }
-        }
-
-        private boolean uploadAssetTex(int slot, String assetPath, int maxDim) {
-            try {
-                BitmapFactory.Options bounds = new BitmapFactory.Options();
-                bounds.inJustDecodeBounds = true;
-                try (InputStream is = ctx.getAssets().open(assetPath)) {
-                    BitmapFactory.decodeStream(is, null, bounds);
-                }
-                int sample = 1;
-                while (bounds.outWidth / sample > maxDim || bounds.outHeight / sample > maxDim) {
-                    sample *= 2;
-                }
-                BitmapFactory.Options opts = new BitmapFactory.Options();
-                opts.inSampleSize = sample;
-                opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
-                Bitmap bmp;
-                try (InputStream is = ctx.getAssets().open(assetPath)) {
-                    bmp = BitmapFactory.decodeStream(is, null, opts);
-                }
-                if (bmp == null) return false;
-                if (bmp.getConfig() != Bitmap.Config.ARGB_8888) {
-                    Bitmap conv = bmp.copy(Bitmap.Config.ARGB_8888, false);
-                    bmp.recycle();
-                    bmp = conv;
+        private void uploadAllTextures() {
+            int ok = 0;
+            for (int slot = 0; slot < TEX_BASES.length; slot++) {
+                Bitmap bmp = decodeAssetBitmap(TEX_BASES[slot] + ".png");
+                if (bmp == null) bmp = decodeAssetBitmap(TEX_BASES[slot] + ".jpg");
+                if (bmp == null) {
+                    Log.w(TAG, "Optional texture missing for slot " + slot + ": " + TEX_BASES[slot]);
+                    continue;
                 }
                 int w = bmp.getWidth();
                 int h = bmp.getHeight();
@@ -115,29 +155,48 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
                 bmp.copyPixelsToBuffer(buf);
                 bmp.recycle();
                 NativeBridge.nativeUploadTexture(slot, w, h, buf.array());
-                return true;
+                ok++;
+            }
+            Log.i(TAG, "Uploaded " + ok + "/" + TEX_BASES.length + " HD textures to OpenGL ES 3.0.");
+        }
+
+        private Bitmap decodeAssetBitmap(String path) {
+            try (InputStream is = appCtx.getAssets().open(path)) {
+                BitmapFactory.Options opts = new BitmapFactory.Options();
+                opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
+                opts.inPremultiplied = false;
+                Bitmap b = BitmapFactory.decodeStream(is, null, opts);
+                if (b != null && b.getConfig() != Bitmap.Config.ARGB_8888) {
+                    Bitmap copy = b.copy(Bitmap.Config.ARGB_8888, false);
+                    b.recycle();
+                    return copy;
+                }
+                return b;
             } catch (Throwable ignored) {
-                return false;
+                return null;
             }
         }
 
         @Override
         public void onSurfaceChanged(GL10 gl, int width, int height) {
-            NativeBridge.nativeResize(width, height);
+            if (initialized) NativeBridge.nativeResize(width, height);
         }
 
         @Override
         public void onDrawFrame(GL10 gl) {
-            if (!ready) return;
-            long now = SystemClock.elapsedRealtimeNanos();
-            float dt = (lastTimeNs == 0L) ? (1f / 60f) : ((now - lastTimeNs) * 1e-9f);
-            lastTimeNs = now;
-            if (dt < 0.001f) dt = 0.001f;
-            if (dt > 0.05f) dt = 0.05f;
-            NativeBridge.nativeRenderFrame(dt);
-            if (callback != null) {
-                callback.onFrameTick();
+            if (!initialized) return;
+            if (glbLoader != null) {
+                // Upload 2 high-detail CC0 GLBs per frame (silky-smooth, zero micro-stutter!)
+                glbLoader.uploadPendingOnGLThread(2);
             }
+            long now = System.nanoTime();
+            float dt = (lastNs == 0L) ? (1f / 60f) : (float) ((now - lastNs) * 1e-9);
+            lastNs = now;
+            if (dt < 0.001f) dt = 0.001f;
+            if (dt > 0.05f)  dt = 0.05f;
+
+            NativeBridge.nativeRenderFrame(dt);
+            if (callback != null) callback.onFrameTick();
         }
     }
 }

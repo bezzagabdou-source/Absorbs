@@ -328,6 +328,37 @@ inline SceneModel BuildMaqamEchahid()
             b.AddSphere(matTurretStone, {tr + 0.35f, ty + 0.65f, 0}, 0.16f, 0.58f, 0.58f, 6, 10); // Microwave dish
         }
     }
+    //    Warm golden backlit viewing windows & glowing Islamic crescent crown on Maqam Echahid!
+    const int matFlagG = m.AddMaterial({"DZ_FlagGreen", ColorRGBA::FromSRGB8(0, 118, 56),  0.0f, 0.72f});
+    const int matFlagW = m.AddMaterial({"DZ_FlagWhite", ColorRGBA::FromSRGB8(236, 236, 232), 0.0f, 0.72f});
+    const int matFlagR = m.AddMaterial({"DZ_FlagRed",   ColorRGBA::FromSRGB8(208, 18, 42), 0.0f, 0.68f});
+    const int matAmber = m.AddMaterial({"Maqam_WarmGlow", ColorRGBA::FromSRGB8(255, 208, 112), 0.0f, 0.14f, {1.45f, 0.96f, 0.34f}});
+    b.AddCylinderY(matGoldBrass, {0, 69.52f, 0}, 5.18f, 5.02f, 0.35f, 16);
+    // Ceremonial circular Algerian flag ring + granite perimeter lighting bollards on esplanade
+    for (int f = 0; f < 6; ++f)
+    {
+        const float fa = Core::DegToRad(f * 60.0f + 30.0f);
+        const Vec3 fp{std::cos(fa) * 26.5f, 0.0f, std::sin(fa) * 26.5f};
+        b.AddCylinderY(matTurretStone, fp, 0.65f, 0.55f, 0.85f, 8);
+        b.AddCylinderY(matSteelMast,   fp + Vec3{0, 0.85f, 0}, 0.11f, 0.06f, 12.8f, 8);
+        b.AddSphere(matGoldBrass,      fp + Vec3{0, 13.75f, 0}, 0.18f, 0.18f, 0.18f, 6, 8);
+        // Proud waving Algerian flag (green half + white half + red star/crescent badge)
+        const Vec3 fd{std::cos(fa + 0.5f), 0, std::sin(fa + 0.5f)};
+        b.AddBox(matFlagG, fp + Vec3{0, 12.4f, 0} + fd * 0.95f, {1.85f, 2.05f, 0.06f}, -(fa + 0.5f));
+        b.AddBox(matFlagW, fp + Vec3{0, 12.4f, 0} + fd * 2.75f, {1.85f, 2.05f, 0.06f}, -(fa + 0.5f));
+        b.AddSphere(matFlagR, fp + Vec3{0, 12.4f, 0} + fd * 1.85f, 0.42f, 0.42f, 0.09f, 6, 8);
+        // Esplanade uplight lantern column casting warm gold monument glow
+        const float la = fa + Core::DegToRad(30.0f);
+        const Vec3 lp{std::cos(la) * 19.5f, 0.0f, std::sin(la) * 19.5f};
+        b.AddCylinderY(matTurretStone, lp, 0.45f, 0.36f, 1.45f, 8);
+        b.AddSphere(matAmber,          lp + Vec3{0, 1.68f, 0}, 0.32f, 0.24f, 0.32f, 8, 10);
+    }
+    // Elevated glowing Eternal Flame brass amphora directly at monument heart (0,0,0)!
+    b.AddCylinderY(matTurretStone, {0, 0.0f, 0}, 4.8f, 4.2f, 0.65f, 16);
+    b.AddCylinderY(matZelligeTurq, {0, 0.65f, 0}, 3.6f, 3.3f, 0.45f, 12);
+    b.AddCylinderY(matGoldBrass,   {0, 1.10f, 0}, 1.35f, 1.85f, 0.95f, 12);
+    b.AddSphere(matAmber,          {0, 2.55f, 0}, 0.72f, 1.35f, 0.72f, 10, 12);
+
     b.AddCylinderY(matGoldBrass, {0, 91.5f, 0}, 0.12f, 0.04f, 2.4f, 8);
     b.AddSphere(matBeaconRed,    {0, 93.9f, 0}, 0.24f, 0.24f, 0.24f, 6, 8);
 
@@ -343,145 +374,321 @@ inline SceneModel BuildAlgiersMosque()
     m.name = "AlgiersMosque";
     MeshBuilder b(m);
 
-    // Rich warm sandstone-limestone & deep glazed Maghrebi ceramic (NO blinding white!)
-    const int matWhite   = m.AddMaterial({"Mosque_Whitewash",    ColorRGBA::FromSRGB8(212, 198, 172), 0.0f, 0.72f});
-    const int matCream   = m.AddMaterial({"Mosque_Limestone",    ColorRGBA::FromSRGB8(184, 166, 136), 0.0f, 0.76f});
-    const int matZellige = m.AddMaterial({"Mosque_ZelligeTeal",  ColorRGBA::FromSRGB8(10, 128, 134),  0.12f, 0.24f});
-    const int matEmerald = m.AddMaterial({"Mosque_TileEmerald",  ColorRGBA::FromSRGB8(8, 114, 62),    0.12f, 0.24f});
-    const int matCobalt  = m.AddMaterial({"Mosque_TileCobalt",   ColorRGBA::FromSRGB8(16, 74, 176),   0.12f, 0.26f});
-    const int matBrass   = m.AddMaterial({"Mosque_JamurBrass",   ColorRGBA::FromSRGB8(224, 176, 42),  0.94f, 0.18f});
-    const int matWood    = m.AddMaterial({"Mosque_CedarDoor",    ColorRGBA::FromSRGB8(102, 56, 26),   0.05f, 0.58f});
-    const int matRecess  = m.AddMaterial({"Mosque_ArchShadow",   ColorRGBA::FromSRGB8(26, 32, 42),    0.0f, 0.94f});
+    // Rich warm sandstone-limestone, glazed Maghrebi ceramic & luminous walkable prayer hall interior!
+    const int matWhite   = m.AddMaterial({"Mosque_Whitewash",    ColorRGBA::FromSRGB8(216, 204, 180), 0.0f, 0.72f});
+    const int matCream   = m.AddMaterial({"Mosque_Limestone",    ColorRGBA::FromSRGB8(188, 170, 140), 0.0f, 0.74f});
+    const int matMarble  = m.AddMaterial({"Mosque_WhiteMarble",  ColorRGBA::FromSRGB8(232, 226, 214), 0.14f, 0.22f});
+    const int matZellige = m.AddMaterial({"Mosque_ZelligeTeal",  ColorRGBA::FromSRGB8(255, 255, 255), 0.14f, 0.24f});
+    const int matEmerald = m.AddMaterial({"Mosque_TileEmerald",  ColorRGBA::FromSRGB8(8, 118, 66),    0.16f, 0.22f});
+    const int matCobalt  = m.AddMaterial({"Mosque_TileCobalt",   ColorRGBA::FromSRGB8(16, 78, 182),   0.14f, 0.26f});
+    const int matBrass   = m.AddMaterial({"Mosque_JamurBrass",   ColorRGBA::FromSRGB8(232, 186, 52),  0.94f, 0.16f});
+    const int matWood    = m.AddMaterial({"Mosque_CedarDoor",    ColorRGBA::FromSRGB8(106, 58, 28),   0.06f, 0.54f});
+    const int matCarpet  = m.AddMaterial({"Mosque_PrayerCarpet", ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.88f});
+    const int matCallig  = m.AddMaterial({"Mosque_Calligraphy",  ColorRGBA::FromSRGB8(255, 255, 255), 0.12f, 0.30f, {0.06f, 0.08f, 0.05f}});
+    const int matGlass   = m.AddMaterial({"Mosque_StainedGlass", ColorRGBA::FromSRGB8(255, 255, 255), 0.10f, 0.12f, {0.55f, 0.44f, 0.26f}});
+    const int matWater   = m.AddMaterial({"Mosque_WuduWater",    ColorRGBA::FromSRGB8(24, 152, 178),  0.22f, 0.06f});
+    const int matPage    = m.AddMaterial({"Mosque_MushafPage",   ColorRGBA::FromSRGB8(246, 238, 212), 0.0f, 0.80f});
+    const int matLantern = m.AddMaterial({"Mosque_WarmLantern",  ColorRGBA::FromSRGB8(255, 228, 156), 0.0f, 0.12f, {1.45f, 1.08f, 0.48f}});
 
-    // Raised stone plinth + 4 front entrance steps
-    b.AddBox(matCream, {0, 0.4f, 0}, {22.0f, 0.8f, 20.0f});
-    for (int s = 0; s < 4; ++s)
+    // Gentle marble plinth & 3 low wide walkable front entrance steps (floor = y +0.60m inside!)
+    b.AddBox(matMarble, {0, 0.30f, 0.0f}, {22.4f, 0.60f, 20.6f});
+    for (int s = 0; s < 3; ++s)
     {
-        b.AddBox(matCream, {0, 0.1f + s * 0.2f, 10.6f - s * 0.35f}, {9.0f, 0.2f, 0.45f});
+        b.AddBox(matMarble, {0, 0.10f + s * 0.20f, 10.95f - s * 0.42f}, {9.4f, 0.20f, 0.52f});
     }
 
-    // Main prayer hall volume + lower zellige wainscot
-    b.AddBox(matWhite,   {0, 5.2f, -1.0f}, {20.4f, 8.8f, 16.5f});
-    b.AddBox(matZellige, {0, 1.55f,-1.0f}, {20.62f, 1.5f, 16.72f});
-    b.AddBox(matZellige, {0, 8.85f,-1.0f}, {20.65f, 0.95f, 16.75f});
-    b.AddBox(matEmerald, {0, 9.48f,-1.0f}, {20.72f, 0.28f, 16.82f});
+    // =========================================================================
+    // HOLLOW 4-WALL PERIMETER SO PLAYER CAN PHYSICALLY WALK INSIDE THE MOSQUE!
+    // Interior hall spans x in [-9.6..+9.6], z in [-8.7..+6.8], floor y = 0.62m
+    // Wide OPEN grand arched doorway: x in [-2.25..+2.25], y in [0.60..4.95], z = +7.05
+    // =========================================================================
+    const float wT = 0.62f; // Solid thick stone masonry walls
+    // Rear Qibla wall (z = -9.0)
+    b.AddBox(matWhite,   {0.0f, 5.10f, -9.0f}, {20.4f, 9.0f, wT});
+    // Left wall (x = -9.9) & Right wall (x = +9.9)
+    b.AddBox(matWhite,   {-9.9f, 5.10f, -1.0f}, {wT, 9.0f, 16.6f});
+    b.AddBox(matWhite,   { 9.9f, 5.10f, -1.0f}, {wT, 9.0f, 16.6f});
+    // Front wall (z = +7.05) SPLIT around wide 4.5m open entrance doorway!
+    b.AddBox(matWhite,   {-6.22f, 5.10f, 7.05f}, {7.96f, 9.0f, wT});
+    b.AddBox(matWhite,   { 6.22f, 5.10f, 7.05f}, {7.96f, 9.0f, wT});
+    b.AddBox(matWhite,   { 0.00f, 7.30f, 7.05f}, {4.60f, 4.6f, wT}); // Lintel header above open arch!
+    // Ornate carved horseshoe entrance arch frame + OPEN carved cedar doors swung wide inward!
+    b.AddBox(matZellige, {-2.32f, 2.85f, 7.08f}, {0.36f, 4.55f, 0.72f});
+    b.AddBox(matZellige, { 2.32f, 2.85f, 7.08f}, {0.36f, 4.55f, 0.72f});
+    b.AddBox(matBrass,   { 0.00f, 5.02f, 7.10f}, {5.02f, 0.24f, 0.74f});
+    // Left & Right double cedar doors swung wide open inside the vestibule (welcoming!)
+    b.AddBox(matWood,    {-2.22f, 2.75f, 5.85f}, {0.16f, 4.25f, 2.05f}, Core::DegToRad(14.0f));
+    b.AddBox(matWood,    { 2.22f, 2.75f, 5.85f}, {0.16f, 4.25f, 2.05f}, Core::DegToRad(-14.0f));
+    b.AddSphere(matBrass,{-2.10f, 2.55f, 5.20f}, 0.11f, 0.11f, 0.08f, 6, 8);
+    b.AddSphere(matBrass,{ 2.10f, 2.55f, 5.20f}, 0.11f, 0.11f, 0.08f, 6, 8);
 
-    // Stepped Maghrebi merlon battlements (shurfat) along all 4 rooflines
-    for (int i = -9; i <= 9; ++i)
-    {
-        b.AddBox(matCream, {i * 1.05f, 10.05f,  7.1f}, {0.62f, 0.85f, 0.38f});
-        b.AddBox(matCream, {i * 1.05f, 10.05f, -9.1f}, {0.62f, 0.85f, 0.38f});
-    }
-    for (int i = -7; i <= 7; ++i)
-    {
-        b.AddBox(matCream, {-10.1f, 10.05f, -1.0f + i * 1.05f}, {0.38f, 0.85f, 0.62f});
-        b.AddBox(matCream, { 10.1f, 10.05f, -1.0f + i * 1.05f}, {0.38f, 0.85f, 0.62f});
-    }
-
-    // Front horseshoe-arched Riwaq portico & carved cedar entrance door
-    b.AddBox(matCream,  {0, 4.9f, 8.2f}, {11.6f, 1.4f, 2.4f});
-    b.AddBox(matCobalt, {0, 5.5f, 9.42f}, {11.2f, 0.45f, 0.14f});
-    for (int c = -2; c <= 2; ++c)
-    {
-        const float cx = c * 2.65f;
-        b.AddCylinderY(matCream, {cx, 0.8f, 9.1f}, 0.28f, 0.25f, 3.6f, 12);
-        b.AddBox(matCream, {cx, 4.45f, 9.1f}, {0.66f, 0.36f, 0.66f});
-    }
-    b.AddBox(matWood, {0, 2.75f, 7.28f}, {3.1f, 3.9f, 0.22f});
-    b.AddSphere(matBrass, {-0.45f, 2.6f, 7.42f}, 0.14f, 0.14f, 0.08f, 6, 8);
-    b.AddSphere(matBrass, { 0.45f, 2.6f, 7.42f}, 0.14f, 0.14f, 0.08f, 6, 8);
-
-    // Recessed arched windows on BOTH sides AND rear qibla facade!
-    for (int w = -2; w <= 2; ++w)
-    {
-        const float wz = -1.0f + w * 2.8f;
-        b.AddBox(matRecess,  {-10.22f, 5.1f, wz}, {0.20f, 2.6f, 1.15f});
-        b.AddBox(matRecess,  { 10.22f, 5.1f, wz}, {0.20f, 2.6f, 1.15f});
-        b.AddBox(matZellige, {-10.20f, 6.55f, wz}, {0.24f, 0.42f, 1.42f});
-        b.AddBox(matZellige, { 10.20f, 6.55f, wz}, {0.24f, 0.42f, 1.42f});
-    }
-    for (int w = -3; w <= 3; ++w)
-    {
-        const float wx = w * 2.65f;
-        b.AddBox(matRecess,  {wx, 5.2f, -9.28f}, {1.15f, 2.7f, 0.20f});
-        b.AddBox(matZellige, {wx, 6.7f, -9.26f}, {1.42f, 0.42f, 0.24f});
-        if (std::abs(w) >= 2)
-        {
-            b.AddBox(matRecess,  {wx, 5.2f, 7.28f}, {1.10f, 2.4f, 0.20f});
-            b.AddBox(matZellige, {wx, 6.55f,7.26f}, {1.36f, 0.38f, 0.24f});
-        }
-    }
-
-    // Grand central octagonal drum with arched clerestory windows & ribbed emerald dome + 3-sphere brass jamour
-    b.AddCylinderY(matCream,   {0, 9.6f, -1.0f}, 6.1f, 6.1f, 2.15f, 8);
-    b.AddCylinderY(matZellige, {0, 11.45f, -1.0f}, 6.24f, 6.24f, 0.55f, 8);
+    // Flat coffered roof perimeter slabs leaving central octagonal dome skylight WIDE OPEN inside!
+    b.AddBox(matWhite,   {0.0f, 9.45f, -6.9f}, {20.4f, 0.45f, 4.8f});
+    b.AddBox(matWhite,   {0.0f, 9.45f,  4.9f}, {20.4f, 0.45f, 4.8f});
+    b.AddBox(matWhite,   {-7.4f, 9.45f,-1.0f}, {5.6f, 0.45f, 8.2f});
+    b.AddBox(matWhite,   { 7.4f, 9.45f,-1.0f}, {5.6f, 0.45f, 8.2f});
+    // Interior gilded octagonal dome cornice ring
     for (int f = 0; f < 8; ++f)
     {
         const float fa = f * (Core::kTwoPi / 8.0f);
-        b.AddBox(matRecess, {std::sin(fa) * 5.82f, 10.65f, -1.0f + std::cos(fa) * 5.82f}, {0.95f, 1.15f, 0.28f}, fa);
-        b.AddBox(matCobalt, {std::sin(fa) * 5.86f, 11.30f, -1.0f + std::cos(fa) * 5.86f}, {1.12f, 0.22f, 0.28f}, fa);
-    }
-    b.AddRibbedDome(matEmerald,{0, 11.8f, -1.0f}, 5.85f, 5.6f, 18, 14);
-    b.AddCylinderY(matBrass,   {0, 17.3f, -1.0f}, 0.11f, 0.06f, 3.2f, 10);
-    b.AddSphere(matBrass,      {0, 18.05f,-1.0f}, 0.42f, 0.38f, 0.42f, 8, 12);
-    b.AddSphere(matBrass,      {0, 18.78f,-1.0f}, 0.31f, 0.28f, 0.31f, 8, 12);
-    b.AddSphere(matBrass,      {0, 19.38f,-1.0f}, 0.21f, 0.20f, 0.21f, 8, 10);
-    b.AddTorusX(matBrass,      {0, 20.15f,-1.0f}, 0.48f, 0.085f, 16, 6);
-    // Warm amber courtyard arch lanterns flanking entrance stairs
-    const int matLantern = m.AddMaterial({"Mosque_WarmLantern", ColorRGBA::FromSRGB8(255, 224, 152), 0.0f, 0.14f, {1.1f, 0.82f, 0.38f}});
-    for (int s = -1; s <= 1; s += 2)
-    {
-        b.AddCylinderY(matBrass,   {s * 3.6f, 0.8f, 9.5f}, 0.09f, 0.07f, 2.7f, 8);
-        b.AddSphere(matLantern,    {s * 3.6f, 3.65f, 9.5f}, 0.24f, 0.30f, 0.24f, 8, 10);
-        b.AddCylinderY(matBrass,   {s * 3.6f, 3.95f, 9.5f}, 0.26f, 0.04f, 0.24f, 8);
+        b.AddBox(matBrass, {std::sin(fa) * 5.35f, 9.32f, -1.0f + std::cos(fa) * 5.35f}, {4.45f, 0.30f, 0.38f}, fa);
     }
 
-    // 4 small flanking corner warm-stone domes with turquoise bands
+    // Exterior Zellige wainscots, frieze bands & stepped merlon battlements (shurfat)
+    b.AddBox(matZellige, {0.0f, 1.48f, -9.35f}, {20.6f, 1.75f, 0.12f});
+    b.AddBox(matZellige, {-10.25f, 1.48f, -1.0f}, {0.12f, 1.75f, 16.8f});
+    b.AddBox(matZellige, { 10.25f, 1.48f, -1.0f}, {0.12f, 1.75f, 16.8f});
+    b.AddBox(matZellige, {-6.25f, 1.48f, 7.40f}, {7.9f, 1.75f, 0.12f});
+    b.AddBox(matZellige, { 6.25f, 1.48f, 7.40f}, {7.9f, 1.75f, 0.12f});
+    b.AddBox(matZellige, {0.0f, 8.95f, -1.0f}, {20.68f, 0.85f, 16.84f});
+    b.AddBox(matEmerald, {0.0f, 9.52f, -1.0f}, {20.76f, 0.28f, 16.92f});
+    // Exterior calligraphy banner over the grand entrance portico!
+    b.AddQuad(matCallig,
+              {-4.6f, 5.20f, 9.52f}, { 4.6f, 5.20f, 9.52f},
+              { 4.6f, 6.45f, 9.52f}, {-4.6f, 6.45f, 9.52f},
+              {0, 1}, {1, 1}, {1, 0}, {0, 0});
+
+    for (int i = -9; i <= 9; ++i)
+    {
+        b.AddBox(matCream, {i * 1.05f, 10.08f,  7.2f}, {0.62f, 0.86f, 0.38f});
+        b.AddBox(matCream, {i * 1.05f, 10.08f, -9.2f}, {0.62f, 0.86f, 0.38f});
+    }
+    for (int i = -7; i <= 7; ++i)
+    {
+        b.AddBox(matCream, {-10.15f, 10.08f, -1.0f + i * 1.05f}, {0.38f, 0.86f, 0.62f});
+        b.AddBox(matCream, { 10.15f, 10.08f, -1.0f + i * 1.05f}, {0.38f, 0.86f, 0.62f});
+    }
+
+    // Front horseshoe-arched Riwaq portico on white marble columns + gilded capitals
+    b.AddBox(matCream,  {0, 5.55f, 8.25f}, {11.8f, 1.85f, 2.45f});
+    b.AddBox(matCobalt, {0, 6.52f, 9.48f}, {11.6f, 0.34f, 0.14f});
+    for (int c = -2; c <= 2; ++c)
+    {
+        if (c == 0) continue; // Keep center doorway approach wide open!
+        const float cx = c * 2.65f;
+        b.AddCylinderY(matMarble, {cx, 0.60f, 9.15f}, 0.30f, 0.26f, 3.85f, 16);
+        b.AddBox(matBrass,        {cx, 4.52f, 9.15f}, {0.72f, 0.34f, 0.72f});
+    }
+
+    // Glowing stained-glass arched windows on BOTH exterior & interior faces of side & rear walls!
+    for (int w = -2; w <= 2; ++w)
+    {
+        const float wz = -1.0f + w * 2.85f;
+        // Left & right stained glass panels (visible from outside AND luminous inside!)
+        b.AddBox(matGlass,   {-9.90f, 4.95f, wz}, {0.72f, 2.75f, 1.32f});
+        b.AddBox(matGlass,   { 9.90f, 4.95f, wz}, {0.72f, 2.75f, 1.32f});
+        b.AddBox(matZellige, {-10.22f, 6.50f, wz}, {0.16f, 0.42f, 1.56f});
+        b.AddBox(matZellige, { 10.22f, 6.50f, wz}, {0.16f, 0.42f, 1.56f});
+        b.AddBox(matBrass,   {-9.56f, 6.46f, wz}, {0.12f, 0.24f, 1.48f});
+        b.AddBox(matBrass,   { 9.56f, 6.46f, wz}, {0.12f, 0.24f, 1.48f});
+    }
+    for (int w = -3; w <= 3; ++w)
+    {
+        if (w == 0) continue; // Center is sacred Mihrab!
+        const float wx = w * 2.65f;
+        b.AddBox(matGlass,   {wx, 5.25f, -9.00f}, {1.28f, 2.75f, 0.72f});
+        b.AddBox(matZellige, {wx, 6.80f, -9.32f}, {1.54f, 0.42f, 0.16f});
+        if (std::abs(w) >= 2)
+        {
+            b.AddBox(matGlass,   {wx, 5.10f, 7.05f}, {1.22f, 2.55f, 0.72f});
+            b.AddBox(matZellige, {wx, 6.52f, 7.36f}, {1.48f, 0.38f, 0.16f});
+        }
+    }
+
+    // =========================================================================
+    // BREATHTAKING ULTRA-DETAILED WALKABLE MOSQUE INTERIOR (الساحة والصلاة)
+    // =========================================================================
+    // 1. Lush plush Crimson & Gold Algerian Prayer Carpet (Sajjada rows aligned to Qibla -Z!)
+    b.AddQuad(matCarpet,
+              {-9.45f, 0.625f,  5.60f}, { 9.45f, 0.625f,  5.60f},
+              { 9.45f, 0.625f, -8.55f}, {-9.45f, 0.625f, -8.55f},
+              {0.0f, 0.0f}, {4.5f, 0.0f}, {4.5f, 4.0f}, {0.0f, 4.0f});
+
+    // 2. Interior glazed Zellige ceramic dado wainscoting around ALL 4 interior walls
+    b.AddQuad(matZellige, {-9.55f, 0.62f, -8.66f}, { 9.55f, 0.62f, -8.66f}, { 9.55f, 2.65f, -8.66f}, {-9.55f, 2.65f, -8.66f}, {0,1},{6,1},{6,0},{0,0});
+    b.AddQuad(matZellige, {-9.56f, 0.62f,  6.65f}, {-9.56f, 0.62f, -8.66f}, {-9.56f, 2.65f, -8.66f}, {-9.56f, 2.65f,  6.65f}, {0,1},{5,1},{5,0},{0,0});
+    b.AddQuad(matZellige, { 9.56f, 0.62f, -8.66f}, { 9.56f, 0.62f,  6.65f}, { 9.56f, 2.65f,  6.65f}, { 9.56f, 2.65f, -8.66f}, {0,1},{5,1},{5,0},{0,0});
+    b.AddQuad(matZellige, {-2.40f, 0.62f,  6.70f}, {-9.55f, 0.62f,  6.70f}, {-9.55f, 2.65f,  6.70f}, {-2.40f, 2.65f,  6.70f}, {0,1},{2.5f,1},{2.5f,0},{0,0});
+    b.AddQuad(matZellige, { 9.55f, 0.62f,  6.70f}, { 2.40f, 0.62f,  6.70f}, { 2.40f, 2.65f,  6.70f}, { 9.55f, 2.65f,  6.70f}, {0,1},{2.5f,1},{2.5f,0},{0,0});
+
+    // 3. Raised Gold Thuluth Arabic Calligraphy Frieze ("لا إله إلا الله · الله أكبر") running across Qibla & side walls!
+    b.AddQuad(matCallig, {-9.30f, 7.15f, -8.64f}, { 9.30f, 7.15f, -8.64f}, { 9.30f, 8.75f, -8.64f}, {-9.30f, 8.75f, -8.64f}, {0,1},{2.0f,1},{2.0f,0},{0,0});
+    b.AddQuad(matCallig, {-9.54f, 7.15f,  6.40f}, {-9.54f, 7.15f, -8.40f}, {-9.54f, 8.75f, -8.40f}, {-9.54f, 8.75f,  6.40f}, {0,1},{2.0f,1},{2.0f,0},{0,0});
+    b.AddQuad(matCallig, { 9.54f, 7.15f, -8.40f}, { 9.54f, 7.15f,  6.40f}, { 9.54f, 8.75f,  6.40f}, { 9.54f, 8.75f, -8.40f}, {0,1},{2.0f,1},{2.0f,0},{0,0});
+
+    // 4. Grand Sunken Ornate MIHRAB Niche (المحراب) on center Qibla wall (z = -8.55)
+    b.AddBox(matMarble,  {-1.45f, 3.25f, -8.35f}, {0.68f, 5.30f, 0.75f});
+    b.AddBox(matMarble,  { 1.45f, 3.25f, -8.35f}, {0.68f, 5.30f, 0.75f});
+    b.AddBox(matZellige, { 0.00f, 6.05f, -8.28f}, {3.85f, 0.92f, 0.86f});
+    b.AddBox(matBrass,   { 0.00f, 6.56f, -8.22f}, {4.05f, 0.18f, 0.92f});
+    b.AddQuad(matCallig, {-1.25f, 4.95f, -7.84f}, { 1.25f, 4.95f, -7.84f}, { 1.25f, 5.65f, -7.84f}, {-1.25f, 5.65f, -7.84f}, {0,1},{1,1},{1,0},{0,0});
+    // Twin marble colonnettes + tiered gilded Muqarnas semi-dome inside Mihrab
+    for (int s = -1; s <= 1; s += 2)
+    {
+        b.AddCylinderY(matMarble,  {s * 1.02f, 0.62f, -8.12f}, 0.16f, 0.14f, 3.35f, 14);
+        b.AddBox(matBrass,         {s * 1.02f, 4.02f, -8.12f}, {0.38f, 0.24f, 0.38f});
+        // Tall Ottoman/Algerian brass floor candlesticks flanking the Mihrab
+        b.AddCylinderY(matBrass,   {s * 2.08f, 0.62f, -7.75f}, 0.22f, 0.08f, 1.55f, 12);
+        b.AddSphere(matLantern,    {s * 2.08f, 2.34f, -7.75f}, 0.14f, 0.22f, 0.14f, 8, 10);
+    }
+    b.AddRibbedDome(matBrass, {0.0f, 4.05f, -8.52f}, 1.08f, 0.98f, 12, 8);
+    // Single Imam glowing glass lamp hanging inside Mihrab arch
+    b.AddCylinderY(matBrass,  {0.0f, 3.55f, -8.10f}, 0.02f, 0.02f, 1.35f, 6);
+    b.AddSphere(matLantern,   {0.0f, 3.38f, -8.10f}, 0.20f, 0.26f, 0.20f, 8, 12);
+
+    // 5. Elevated 7-Step Carved Cedarwood MINBAR (المنبر) to right of Mihrab (x = +3.35, z = -7.0)
+    const float mx = 3.35f;
+    for (int st = 0; st < 7; ++st)
+    {
+        const float sy = 0.62f + (st + 0.5f) * 0.28f;
+        const float sz = -5.65f - st * 0.34f;
+        b.AddBox(matWood, {mx, sy, sz}, {1.26f, 0.28f, 0.38f});
+        b.AddBox(matWood, {mx - 0.66f, sy + 0.55f, sz}, {0.08f, 0.92f, 0.38f});
+        b.AddBox(matWood, {mx + 0.66f, sy + 0.55f, sz}, {0.08f, 0.92f, 0.38f});
+    }
+    // Minbar speaker pavilion + gilded finial dome + decorative entrance gate
+    b.AddBox(matWood,   {mx, 1.60f, -8.05f}, {1.42f, 1.96f, 1.18f});
     for (int sx = -1; sx <= 1; sx += 2)
     {
         for (int sz = -1; sz <= 1; sz += 2)
         {
-            const Vec3 dc{sx * 7.2f, 9.6f, -1.0f + sz * 5.6f};
-            b.AddCylinderY(matCream,   dc, 2.1f, 2.1f, 0.8f, 8);
-            b.AddCylinderY(matZellige, dc + Vec3{0, 0.65f, 0}, 2.18f, 2.18f, 0.28f, 8);
-            b.AddRibbedDome(matCream,  dc + Vec3{0, 0.85f, 0}, 2.0f, 1.9f, 12, 10);
-            b.AddCylinderY(matBrass,   dc + Vec3{0, 2.75f, 0}, 0.05f, 0.03f, 0.9f, 6);
-            b.AddSphere(matBrass,      dc + Vec3{0, 3.25f, 0}, 0.14f, 0.14f, 0.14f, 6, 8);
+            b.AddCylinderY(matWood, {mx + sx * 0.60f, 2.58f, -8.05f + sz * 0.48f}, 0.06f, 0.06f, 1.85f, 8);
+        }
+    }
+    b.AddBox(matBrass,  {mx, 4.46f, -8.05f}, {1.48f, 0.22f, 1.24f});
+    b.AddRibbedDome(matWood,  {mx, 4.56f, -8.05f}, 0.68f, 1.05f, 8, 8);
+    b.AddSphere(matBrass,     {mx, 5.72f, -8.05f}, 0.14f, 0.14f, 0.14f, 6, 8);
+    b.AddBox(matBrass,  {mx, 2.58f, -5.48f}, {1.48f, 0.24f, 0.18f}); // Entrance portal arch
+
+    // 6. Grand Colonnade of 8 Turned White Marble Interior Columns + Gilded Capitals + Horseshoe Arcades!
+    for (int side = -1; side <= 1; side += 2)
+    {
+        const float cx = side * 5.25f;
+        for (int row = 0; row < 4; ++row)
+        {
+            const float cz = -6.0f + row * 3.55f;
+            b.AddBox(matMarble,       {cx, 0.78f, cz}, {0.72f, 0.32f, 0.72f});
+            b.AddCylinderY(matMarble, {cx, 0.94f, cz}, 0.28f, 0.24f, 5.55f, 16);
+            b.AddBox(matBrass,        {cx, 6.62f, cz}, {0.76f, 0.34f, 0.76f});
+            b.AddBox(matCream,        {cx, 7.65f, cz}, {0.68f, 1.75f, 0.68f});
+        }
+        // Continuous longitudinal arcade beam connecting the columns
+        b.AddBox(matWhite,   {cx, 8.25f, -0.68f}, {0.66f, 1.45f, 12.6f});
+        b.AddBox(matZellige, {cx, 7.52f, -0.68f}, {0.72f, 0.26f, 12.6f});
+    }
+
+    // 7. Majestic 3-Tier Suspended Andalusian Brass Chandelier (الثريا) beneath central dome!
+    b.AddCylinderY(matBrass, {0.0f, 5.45f, -1.0f}, 0.045f, 0.045f, 11.4f, 8); // Central brass suspension chain
+    const float ringR[3] = {2.75f, 1.85f, 0.98f};
+    const float ringY[3] = {5.55f, 6.35f, 7.05f};
+    const int   ringN[3] = {16, 12, 6};
+    for (int t = 0; t < 3; ++t)
+    {
+        for (int k = 0; k < ringN[t]; ++k)
+        {
+            const float a0 = k * (Core::kTwoPi / ringN[t]);
+            const float a1 = (k + 1) * (Core::kTwoPi / ringN[t]);
+            const Vec3 p0{std::sin(a0) * ringR[t], ringY[t], -1.0f + std::cos(a0) * ringR[t]};
+            const Vec3 p1{std::sin(a1) * ringR[t], ringY[t], -1.0f + std::cos(a1) * ringR[t]};
+            b.AddCylinderBetween(matBrass, p0, p1, 0.045f, 0.045f, 6);
+            b.AddSphere(matLantern, p0 + Vec3{0, 0.20f, 0}, 0.12f, 0.17f, 0.12f, 6, 8);
+            if (k % 2 == 0)
+            {
+                b.AddCylinderBetween(matBrass, p0, {0.0f, ringY[t] + 1.45f, -1.0f}, 0.014f, 0.014f, 5);
+            }
+        }
+    }
+    b.AddSphere(matBrass,   {0.0f, 5.20f, -1.0f}, 0.26f, 0.34f, 0.26f, 8, 12);
+    b.AddSphere(matLantern, {0.0f, 4.78f, -1.0f}, 0.18f, 0.24f, 0.18f, 8, 10);
+
+    // 8. Carved Cedarwood Quran Stands (Rehal) with open Mushafs + Entrance Shoe Rack!
+    const Vec3 rehalPts[4] = {{-2.6f, 0.63f, -4.8f}, {1.6f, 0.63f, -4.8f}, {-3.2f, 0.63f, -1.2f}, {3.2f, 0.63f, -1.2f}};
+    for (const auto& rp : rehalPts)
+    {
+        b.AddBox(matWood, rp + Vec3{0, 0.16f, 0}, {0.42f, 0.32f, 0.06f}, 0, Core::DegToRad(32.0f));
+        b.AddBox(matWood, rp + Vec3{0, 0.16f, 0}, {0.42f, 0.32f, 0.06f}, 0, Core::DegToRad(-32.0f));
+        b.AddBox(matPage, rp + Vec3{-0.01f, 0.30f, -0.05f}, {0.34f, 0.03f, 0.22f}, 0, Core::DegToRad(-24.0f));
+        b.AddBox(matPage, rp + Vec3{ 0.01f, 0.30f,  0.05f}, {0.34f, 0.03f, 0.22f}, 0, Core::DegToRad( 24.0f));
+    }
+    // Entrance cedar shoe-racks neatly flanking inside vestibule (x = +/- 4.2, z = +6.15)
+    for (int s = -1; s <= 1; s += 2)
+    {
+        b.AddBox(matWood, {s * 4.4f, 1.05f, 6.22f}, {2.4f, 0.86f, 0.42f});
+        b.AddBox(matMarble,{s * 4.4f, 1.50f, 6.22f}, {2.48f, 0.08f, 0.46f});
+    }
+
+    // 9. Side Outdoor Marble Wudu Ablution Fountain (نافورة الوضوء) + Courtyard Arch Lanterns!
+    const Vec3 wp{-12.8f, 0.0f, 4.2f};
+    b.AddCylinderY(matMarble,  wp, 2.35f, 2.20f, 0.58f, 8);
+    b.AddCylinderY(matWater,   wp + Vec3{0, 0.52f, 0}, 1.92f, 1.92f, 0.10f, 8);
+    b.AddCylinderY(matMarble,  wp + Vec3{0, 0.58f, 0}, 0.36f, 0.26f, 1.45f, 12);
+    b.AddCylinderY(matMarble,  wp + Vec3{0, 1.95f, 0}, 0.88f, 0.52f, 0.24f, 12);
+    b.AddSphere(matBrass,      wp + Vec3{0, 2.32f, 0}, 0.18f, 0.22f, 0.18f, 8, 10);
+
+    // Grand central octagonal drum with 8 LUMINOUS stained-glass clerestory windows & ribbed emerald dome + 3-sphere brass jamour
+    b.AddCylinderY(matCream,   {0, 9.6f, -1.0f}, 6.15f, 6.15f, 2.30f, 8);
+    b.AddCylinderY(matZellige, {0, 11.6f, -1.0f}, 6.28f, 6.28f, 0.55f, 8);
+    for (int f = 0; f < 8; ++f)
+    {
+        const float fa = f * (Core::kTwoPi / 8.0f);
+        b.AddBox(matGlass,  {std::sin(fa) * 5.82f, 10.75f, -1.0f + std::cos(fa) * 5.82f}, {1.35f, 1.35f, 0.65f}, fa);
+        b.AddBox(matCobalt, {std::sin(fa) * 5.92f, 11.50f, -1.0f + std::cos(fa) * 5.92f}, {1.52f, 0.24f, 0.34f}, fa);
+    }
+    b.AddRibbedDome(matEmerald,{0, 11.9f, -1.0f}, 5.90f, 5.75f, 20, 16);
+    // Warm sunlit inner dome vault glow visible when player looks straight UP inside the mosque!
+    b.AddCylinderY(matBrass,   {0, 17.55f,-1.0f}, 0.11f, 0.06f, 3.4f, 10);
+    b.AddSphere(matBrass,      {0, 18.25f,-1.0f}, 0.44f, 0.40f, 0.44f, 8, 12);
+    b.AddSphere(matBrass,      {0, 19.00f,-1.0f}, 0.33f, 0.30f, 0.33f, 8, 12);
+    b.AddSphere(matBrass,      {0, 19.62f,-1.0f}, 0.22f, 0.21f, 0.22f, 8, 10);
+    b.AddTorusX(matBrass,      {0, 20.42f,-1.0f}, 0.52f, 0.09f, 16, 6);
+
+    for (int s = -1; s <= 1; s += 2)
+    {
+        b.AddCylinderY(matBrass,   {s * 3.85f, 0.60f, 9.65f}, 0.10f, 0.07f, 2.85f, 10);
+        b.AddSphere(matLantern,    {s * 3.85f, 3.62f, 9.65f}, 0.26f, 0.32f, 0.26f, 8, 12);
+        b.AddCylinderY(matBrass,   {s * 3.85f, 3.94f, 9.65f}, 0.28f, 0.04f, 0.26f, 10);
+    }
+
+    // 4 flanking corner warm-stone domes with turquoise bands & brass finials
+    for (int sx = -1; sx <= 1; sx += 2)
+    {
+        for (int sz = -1; sz <= 1; sz += 2)
+        {
+            const Vec3 dc{sx * 7.25f, 9.6f, -1.0f + sz * 5.65f};
+            b.AddCylinderY(matCream,   dc, 2.15f, 2.15f, 0.85f, 8);
+            b.AddCylinderY(matZellige, dc + Vec3{0, 0.68f, 0}, 2.24f, 2.24f, 0.30f, 8);
+            b.AddRibbedDome(matCream,  dc + Vec3{0, 0.88f, 0}, 2.05f, 1.98f, 14, 12);
+            b.AddCylinderY(matBrass,   dc + Vec3{0, 2.82f, 0}, 0.05f, 0.03f, 0.95f, 6);
+            b.AddSphere(matBrass,      dc + Vec3{0, 3.34f, 0}, 0.15f, 0.15f, 0.15f, 6, 8);
         }
     }
 
-    // Iconic tall SQUARE Maghrebi Minaret (33m total height) + Adhan acoustic speaker horns!
-    const Vec3 mPos{8.4f, 0.8f, 6.8f};
-    b.AddBox(matWhite,   mPos + Vec3{0, 11.2f, 0}, {4.4f, 22.4f, 4.4f});
-    b.AddBox(matCream,   mPos + Vec3{0, 11.0f, 0}, {4.54f, 13.5f, 3.1f});
-    b.AddBox(matCream,   mPos + Vec3{0, 11.0f, 0}, {3.1f, 13.5f, 4.54f});
-    b.AddBox(matZellige, mPos + Vec3{0, 20.6f, 0}, {4.68f, 2.1f, 4.68f});
-    b.AddBox(matCobalt,  mPos + Vec3{0, 21.85f, 0},{4.80f, 0.55f, 4.80f});
+    // Iconic tall SQUARE Maghrebi Minaret (34m total height) + Adhan bronze acoustic speaker horns!
+    const Vec3 mPos{8.85f, 0.60f, 7.15f};
+    b.AddBox(matWhite,   mPos + Vec3{0, 11.4f, 0}, {4.45f, 22.8f, 4.45f});
+    b.AddBox(matCream,   mPos + Vec3{0, 11.2f, 0}, {4.58f, 13.8f, 3.15f});
+    b.AddBox(matCream,   mPos + Vec3{0, 11.2f, 0}, {3.15f, 13.8f, 4.58f});
+    b.AddBox(matZellige, mPos + Vec3{0, 20.9f, 0}, {4.72f, 2.25f, 4.72f});
+    b.AddBox(matCobalt,  mPos + Vec3{0, 22.15f, 0},{4.84f, 0.56f, 4.84f});
     for (int side = 0; side < 4; ++side)
     {
         const float sa = side * Core::kHalfPi;
         const Vec3 dir{std::sin(sa), 0, std::cos(sa)};
-        // Authentic minaret Adhan speaker horns mounted under balcony cornice
-        b.AddCylinderBetween(matBrass, mPos + dir * 2.25f + Vec3{0, 22.4f, 0},
-                             mPos + dir * 2.78f + Vec3{0, 22.25f, 0}, 0.08f, 0.24f, 8);
+        const Vec3 tan{std::cos(sa), 0, -std::sin(sa)};
+        b.AddCylinderBetween(matBrass, mPos + dir * 2.28f + Vec3{0, 22.7f, 0},
+                             mPos + dir * 2.84f + Vec3{0, 22.55f, 0}, 0.08f, 0.26f, 10);
+        b.AddBox(matGlass, mPos + Vec3{0, 14.8f, 0} + dir * 2.31f - tan * 0.56f, {0.66f, 2.1f, 0.16f}, sa);
+        b.AddBox(matGlass, mPos + Vec3{0, 14.8f, 0} + dir * 2.31f + tan * 0.56f, {0.66f, 2.1f, 0.16f}, sa);
+        b.AddBox(matGlass, mPos + Vec3{0, 8.8f,  0} + dir * 2.31f, {0.74f, 1.9f, 0.16f}, sa);
     }
-    for (int side = 0; side < 4; ++side)
-    {
-        const float ang = side * Core::kHalfPi;
-        const Vec3 dir{std::sin(ang), 0, std::cos(ang)};
-        const Vec3 tan{std::cos(ang), 0, -std::sin(ang)};
-        b.AddBox(matRecess, mPos + Vec3{0, 14.5f, 0} + dir * 2.29f - tan * 0.55f, {0.65f, 2.0f, 0.16f}, ang);
-        b.AddBox(matRecess, mPos + Vec3{0, 14.5f, 0} + dir * 2.29f + tan * 0.55f, {0.65f, 2.0f, 0.16f}, ang);
-        b.AddBox(matRecess, mPos + Vec3{0, 8.6f,  0} + dir * 2.29f, {0.72f, 1.8f, 0.16f}, ang);
-    }
-    b.AddBox(matCream,   mPos + Vec3{0, 22.9f, 0}, {5.1f, 1.3f, 5.1f});
-    b.AddBox(matWhite,   mPos + Vec3{0, 25.8f, 0}, {2.6f, 4.6f, 2.6f});
-    b.AddBox(matZellige, mPos + Vec3{0, 27.6f, 0}, {2.76f, 0.85f, 2.76f});
-    b.AddRibbedDome(matEmerald, mPos + Vec3{0, 28.1f, 0}, 1.45f, 2.0f, 10, 8);
-    b.AddCylinderY(matBrass, mPos + Vec3{0, 30.0f, 0}, 0.08f, 0.04f, 3.0f, 8);
-    b.AddSphere(matBrass, mPos + Vec3{0, 30.9f, 0}, 0.34f, 0.32f, 0.34f, 8, 10);
-    b.AddSphere(matBrass, mPos + Vec3{0, 31.6f, 0}, 0.25f, 0.24f, 0.25f, 8, 10);
-    b.AddSphere(matBrass, mPos + Vec3{0, 32.15f, 0},0.18f, 0.17f, 0.18f, 8, 10);
+    b.AddBox(matCream,   mPos + Vec3{0, 23.2f, 0}, {5.2f, 1.35f, 5.2f});
+    b.AddBox(matWhite,   mPos + Vec3{0, 26.2f, 0}, {2.68f, 4.8f, 2.68f});
+    b.AddBox(matZellige, mPos + Vec3{0, 28.0f, 0}, {2.82f, 0.90f, 2.82f});
+    b.AddRibbedDome(matEmerald, mPos + Vec3{0, 28.5f, 0}, 1.50f, 2.15f, 14, 10);
+    b.AddCylinderY(matBrass, mPos + Vec3{0, 30.5f, 0}, 0.08f, 0.04f, 3.2f, 8);
+    b.AddSphere(matBrass, mPos + Vec3{0, 31.4f, 0}, 0.36f, 0.34f, 0.36f, 8, 10);
+    b.AddSphere(matBrass, mPos + Vec3{0, 32.15f,0}, 0.26f, 0.25f, 0.26f, 8, 10);
+    b.AddSphere(matBrass, mPos + Vec3{0, 32.72f,0}, 0.19f, 0.18f, 0.19f, 8, 10);
 
     return m;
 }
@@ -509,32 +716,84 @@ inline SceneModel BuildKetchaouaMosque()
         const float z = 13.0f + (22 - s) * 0.34f;
         b.AddBox((s % 2 == 0) ? matStone : matMarble, {0, y, z}, {10.4f, 3.8f / 23.0f + 0.02f, 0.38f});
     }
-    b.AddBox(matWhite, {0, 10.2f, -1.5f}, {22.0f, 12.8f, 22.0f});
-    b.AddBox(matTile,  {0, 15.6f, -1.5f}, {22.3f, 0.95f, 22.3f});
-    b.AddBox(matStone, {0, 5.0f,  -1.5f}, {22.24f, 2.2f, 22.24f});
+    // Hollow walkable Ketchaoua sanctuary (stairs arrive at y = 3.80m!)
+    const int matCarpet  = m.AddMaterial({"Mosque_PrayerCarpet", ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.88f});
+    const int matCallig  = m.AddMaterial({"Mosque_Calligraphy",  ColorRGBA::FromSRGB8(255, 255, 255), 0.12f, 0.28f, {0.06f, 0.08f, 0.05f}});
+    const int matGlass   = m.AddMaterial({"Mosque_StainedGlass", ColorRGBA::FromSRGB8(255, 255, 255), 0.10f, 0.12f, {0.52f, 0.42f, 0.24f}});
+    const int matLantern = m.AddMaterial({"Mosque_WarmLantern",  ColorRGBA::FromSRGB8(255, 228, 156), 0.0f, 0.12f, {1.4f, 1.05f, 0.45f}});
+    const int matWood    = m.AddMaterial({"Mosque_CedarDoor",    ColorRGBA::FromSRGB8(104, 56, 26),   0.06f, 0.54f});
 
-    // Side & rear arched windows so no side is ever blank!
+    b.AddBox(matWhite, { 0.0f, 10.2f, -12.1f}, {22.0f, 12.8f, 0.78f}); // Rear Qibla wall
+    b.AddBox(matWhite, {-10.6f,10.2f,  -1.5f}, {0.78f, 12.8f, 22.0f}); // Left wall
+    b.AddBox(matWhite, { 10.6f,10.2f,  -1.5f}, {0.78f, 12.8f, 22.0f}); // Right wall
+    b.AddBox(matWhite, {-6.75f,10.2f,   9.1f}, {8.50f, 12.8f, 0.78f}); // Front left pier
+    b.AddBox(matWhite, { 6.75f,10.2f,   9.1f}, {8.50f, 12.8f, 0.78f}); // Front right pier
+    b.AddBox(matWhite, { 0.00f,12.8f,   9.1f}, {5.10f,  7.6f, 0.78f}); // Front arch header (open doorway 5.0m x 5.2m!)
+    b.AddBox(matWood,  {-2.40f, 6.2f,   7.7f}, {0.18f,  4.8f, 2.20f}, Core::DegToRad(15.0f));
+    b.AddBox(matWood,  { 2.40f, 6.2f,   7.7f}, {0.18f,  4.8f, 2.20f}, Core::DegToRad(-15.0f));
+    // Roof ring slabs leaving central dome open from inside
+    b.AddBox(matWhite, {0.0f, 16.45f, -9.2f}, {22.0f, 0.45f, 6.4f});
+    b.AddBox(matWhite, {0.0f, 16.45f,  6.2f}, {22.0f, 0.45f, 6.4f});
+    b.AddBox(matWhite, {-8.2f,16.45f, -1.5f}, {5.6f,  0.45f, 9.6f});
+    b.AddBox(matWhite, { 8.2f,16.45f, -1.5f}, {5.6f,  0.45f, 9.6f});
+    b.AddBox(matTile,  {0, 15.6f, -1.5f}, {22.3f, 0.95f, 22.3f});
+    b.AddBox(matStone, {0, 5.0f,  -12.55f},{22.24f, 2.2f, 0.25f});
+    b.AddBox(matStone, {-11.06f, 5.0f, -1.5f}, {0.25f, 2.2f, 22.24f});
+    b.AddBox(matStone, { 11.06f, 5.0f, -1.5f}, {0.25f, 2.2f, 22.24f});
+
+    // Ketchaoua interior crimson prayer carpet, calligraphy frieze, marble colonnade, Mihrab & chandelier!
+    b.AddQuad(matCarpet, {-10.0f, 3.83f, 8.2f}, {10.0f, 3.83f, 8.2f}, {10.0f, 3.83f, -11.5f}, {-10.0f, 3.83f, -11.5f},
+              {0,0},{5,0},{5,5},{0,5});
+    b.AddQuad(matCallig, {-9.8f, 11.8f, -11.66f}, {9.8f, 11.8f, -11.66f}, {9.8f, 13.6f, -11.66f}, {-9.8f, 13.6f, -11.66f},
+              {0,1},{2,1},{2,0},{0,0});
+    b.AddBox(matMarble, {-1.55f, 6.8f, -11.35f}, {0.72f, 6.0f, 0.85f});
+    b.AddBox(matMarble, { 1.55f, 6.8f, -11.35f}, {0.72f, 6.0f, 0.85f});
+    b.AddRibbedDome(matBrass, {0.0f, 7.6f, -11.45f}, 1.25f, 1.15f, 12, 8);
+    for (int side = -1; side <= 1; side += 2)
+    {
+        for (int row = 0; row < 4; ++row)
+        {
+            const float cz = -8.2f + row * 4.5f;
+            b.AddCylinderY(matWhite, {side * 5.6f, 3.82f, cz}, 0.34f, 0.30f, 8.2f, 14);
+            b.AddBox(matBrass,       {side * 5.6f, 12.1f, cz}, {0.86f, 0.38f, 0.86f});
+        }
+    }
+    // Suspended Ketchaoua grand chandelier
+    b.AddCylinderY(matBrass, {0, 9.6f, -2.5f}, 0.05f, 0.05f, 11.8f, 8);
+    for (int k = 0; k < 14; ++k)
+    {
+        const float a0 = k * (Core::kTwoPi / 14.0f);
+        const float a1 = (k + 1) * (Core::kTwoPi / 14.0f);
+        const Vec3 p0{std::sin(a0) * 3.1f, 9.8f, -2.5f + std::cos(a0) * 3.1f};
+        const Vec3 p1{std::sin(a1) * 3.1f, 9.8f, -2.5f + std::cos(a1) * 3.1f};
+        b.AddCylinderBetween(matBrass, p0, p1, 0.05f, 0.05f, 6);
+        b.AddSphere(matLantern, p0 + Vec3{0, 0.24f, 0}, 0.14f, 0.20f, 0.14f, 6, 8);
+    }
+
+    // Side & rear glowing stained glass arched windows!
     for (int w = -3; w <= 3; ++w)
     {
         const float o = w * 2.75f;
-        b.AddBox(matDark, {-11.06f, 10.6f, -1.5f + o}, {0.22f, 3.6f, 1.25f});
-        b.AddBox(matDark, { 11.06f, 10.6f, -1.5f + o}, {0.22f, 3.6f, 1.25f});
-        b.AddBox(matDark, { o, 10.6f, -12.56f}, {1.25f, 3.6f, 0.22f});
-        b.AddBox(matTile, {-11.04f, 12.6f, -1.5f + o}, {0.24f, 0.42f, 1.52f});
-        b.AddBox(matTile, { 11.04f, 12.6f, -1.5f + o}, {0.24f, 0.42f, 1.52f});
-        b.AddBox(matTile, { o, 12.6f, -12.54f}, {1.52f, 0.42f, 0.24f});
+        b.AddBox(matGlass, {-10.65f, 10.6f, -1.5f + o}, {0.92f, 3.6f, 1.32f});
+        b.AddBox(matGlass, { 10.65f, 10.6f, -1.5f + o}, {0.92f, 3.6f, 1.32f});
+        if (w != 0) b.AddBox(matGlass, {o, 10.6f, -12.15f}, {1.32f, 3.6f, 0.92f});
+        b.AddBox(matTile, {-11.04f, 12.6f, -1.5f + o}, {0.24f, 0.42f, 1.56f});
+        b.AddBox(matTile, { 11.04f, 12.6f, -1.5f + o}, {0.24f, 0.42f, 1.56f});
+        b.AddBox(matTile, { o, 12.6f, -12.54f}, {1.56f, 0.42f, 0.24f});
     }
 
     for (int i = 0; i < 4; ++i)
     {
         const float cx = -4.2f + i * 2.8f;
-        b.AddCylinderY(matMarble, {cx, 3.8f, 11.4f}, 0.34f, 0.30f, 5.4f, 14);
-        b.AddBox(matStone, {cx, 9.35f, 11.4f}, {0.82f, 0.44f, 0.82f});
+        b.AddCylinderY(matMarble, {cx, 3.8f, 11.6f}, 0.35f, 0.31f, 5.5f, 16);
+        b.AddBox(matBrass,        {cx, 9.42f,11.6f}, {0.86f, 0.40f, 0.86f});
     }
     b.AddBox(matStone, {0, 10.6f, 10.6f}, {11.8f, 2.2f, 2.8f});
-    for (int a = -1; a <= 1; ++a)
+    b.AddQuad(matCallig, {-4.8f, 9.9f, 12.04f}, {4.8f, 9.9f, 12.04f}, {4.8f, 11.3f, 12.04f}, {-4.8f, 11.3f, 12.04f},
+              {0,1},{1,1},{1,0},{0,0});
+    for (int a = -1; a <= 1; a += 2)
     {
-        b.AddBox(matDark, {a * 2.8f, 6.4f, 9.55f}, {1.9f, 4.6f, 0.35f});
+        b.AddBox(matDark, {a * 3.8f, 6.4f, 9.55f}, {1.6f, 4.6f, 0.28f});
     }
 
     for (int side = -1; side <= 1; side += 2)
@@ -586,6 +845,17 @@ inline SceneModel BuildDjamaaElDjazair()
         b.AddBox(matGlass, mp + Vec3{0, ty, 0}, {20.0f, 8.5f, 27.2f});
         b.AddBox(matDuctal, mp + Vec3{0, ty + 14.0f, 0}, {27.5f, 2.2f, 27.5f});
     }
+    const int matTeal = m.AddMaterial({"Djamaa_TurqRing", ColorRGBA::FromSRGB8(12, 136, 148), 0.18f, 0.22f});
+    b.AddCylinderY(matTeal, {0, 47.2f, 0}, 26.4f, 26.2f, 2.4f, 24);
+    b.AddCylinderY(matGold, {0, 70.0f, 0}, 0.42f, 0.14f, 12.0f, 10);
+    // Iconic soaring white octagonal calla-lily colonnade portico facing the Bay of Algiers!
+    for (int i = -5; i <= 5; ++i)
+    {
+        const float cx = i * 12.5f;
+        b.AddCylinderY(matTravertine, {cx, 0.0f, 78.0f}, 1.8f, 2.4f, 40.0f, 8);
+        b.AddCylinderY(matDuctal,     {cx, 38.0f, 78.0f}, 2.4f, 5.2f, 5.5f, 8);
+    }
+    b.AddBox(matDuctal, {0, 44.0f, 78.0f}, {145.0f, 3.2f, 14.0f});
     b.AddBox(matGlass,  mp + Vec3{0, 248.0f, 0}, {22.0f, 24.0f, 22.0f});
     b.AddBox(matDuctal, mp + Vec3{0, 262.0f, 0}, {24.0f, 6.0f, 24.0f});
     b.AddCylinderY(matGold, mp + Vec3{0, 265.0f, 0}, 0.55f, 0.15f, 14.0f, 8);
@@ -993,45 +1263,56 @@ inline SceneModel BuildHumanTorsoPart()
     SceneModel m;
     m.name = "HumanPart_Torso";
     MeshBuilder b(m);
-    const int matPri = m.AddMaterial({"Human_Primary",   ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.68f});
-    const int matSec = m.AddMaterial({"Human_Secondary", ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.66f});
-    const int matAcc = m.AddMaterial({"Human_Accent",    ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.68f});
-    const int matZip = m.AddMaterial({"Human_MetalZip",  ColorRGBA::FromSRGB8(204, 210, 218), 0.88f, 0.22f});
+    const int matPri = m.AddMaterial({"Human_LacosteTex", ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.72f});
+    const int matSec = m.AddMaterial({"Human_Secondary",  ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.70f});
+    const int matAcc = m.AddMaterial({"Human_Accent",     ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.70f});
+    const int matZip = m.AddMaterial({"Human_MetalZip",   ColorRGBA::FromSRGB8(212, 218, 226), 0.88f, 0.22f});
 
-    // Local origin y=0 at waist/hips -> y=+0.52m at base of neck (facing -Z!)
-    const float ys[9]  = {0.00f, 0.06f, 0.14f, 0.22f, 0.29f, 0.36f, 0.43f, 0.48f, 0.52f};
-    const float rxs[9] = {0.164f,0.160f,0.168f,0.184f,0.204f,0.220f,0.224f,0.188f,0.118f};
-    const float rzs[9] = {0.106f,0.102f,0.108f,0.118f,0.128f,0.130f,0.118f,0.102f,0.088f};
-    auto ring = [&](float y, float rx, float rz)
+    // Organic continuous torso loft y=0 (waist/hips overlap) -> y=+0.53m (neck base), facing -Z!
+    // Front (-Z) and back (+Z) mapped directly with planar UVs [0..1] onto cropped T_Lacoste_Tracksuit_D.jpg
+    // so the REAL woven piqué cotton, white chest band, navy piping, zipper & green Lacoste croc show crisply!
+    const float ys[10]  = {-0.03f, 0.04f, 0.12f, 0.20f, 0.28f, 0.35f, 0.42f, 0.47f, 0.51f, 0.54f};
+    const float rxs[10] = {0.172f, 0.166f, 0.170f, 0.186f, 0.206f, 0.224f, 0.232f, 0.198f, 0.126f, 0.088f};
+    const float rzs[10] = {0.114f, 0.108f, 0.110f, 0.120f, 0.130f, 0.132f, 0.122f, 0.106f, 0.092f, 0.080f};
+    constexpr int S = 24;
+    auto& sm = m.GetOrCreateSubMesh(matPri);
+    const uint32_t baseV = static_cast<uint32_t>(sm.vertices.size());
+    for (int r = 0; r < 10; ++r)
     {
-        std::vector<Vec3> rg;
-        constexpr int S = 18;
-        rg.reserve(S);
+        const float y = ys[r];
+        const float v = 1.0f - (y + 0.03f) / 0.57f; // 0 = collar top, 1 = waistband bottom
+        for (int i = 0; i <= S; ++i)
+        {
+            const float a = static_cast<float>(i) / S * Core::kTwoPi;
+            const float ca = std::cos(a), sa = std::sin(a);
+            float zScale = 1.0f;
+            if (sa < 0.0f && y >= 0.22f && y <= 0.44f) zScale = 1.09f; // natural pectoral volume
+            if (sa > 0.0f && y >= 0.04f && y <= 0.18f) zScale = 0.93f; // natural lumbar hollow
+            const Vec3 p{ca * rxs[r], y, sa * rzs[r] * zScale};
+            const Vec3 n = Vec3{ca / rxs[r], (r == 8 || r == 9) ? 0.35f : 0.0f, sa / (rzs[r] * zScale)}.Normalized();
+            // Seamless mirror-free planar X UV so front chest (-Z, sa<0) shows exact centered Lacoste jacket!
+            const float u = Core::Clamp(0.5f + (p.x / 0.46f), 0.02f, 0.98f);
+            sm.vertices.push_back({p, n, {u, Core::Clamp(v, 0.02f, 0.98f)}});
+        }
+    }
+    for (int r = 0; r < 9; ++r)
+    {
         for (int i = 0; i < S; ++i)
         {
-            const float a = -static_cast<float>(i) / S * Core::kTwoPi;
-            const float ca = std::cos(a), sa = std::sin(a);
-            // Natural pectoral curve (-Z front) & subtle scapular back curve (+Z back)
-            float zScale = 1.0f;
-            if (sa < 0.0f && y >= 0.24f && y <= 0.44f) zScale = 1.08f;
-            if (sa > 0.0f && y >= 0.04f && y <= 0.18f) zScale = 0.94f; // natural lumbar hollow
-            rg.push_back({ca * rx, y, sa * rz * zScale});
+            const uint32_t i0 = baseV + r * (S + 1) + i;
+            const uint32_t i1 = i0 + 1;
+            const uint32_t i2 = i0 + (S + 1);
+            const uint32_t i3 = i2 + 1;
+            sm.indices.push_back(i0); sm.indices.push_back(i2); sm.indices.push_back(i1);
+            sm.indices.push_back(i1); sm.indices.push_back(i2); sm.indices.push_back(i3);
         }
-        return rg;
-    };
-    std::vector<std::vector<Vec3>> lowerR, upperR;
-    for (int i = 0; i <= 4; ++i) lowerR.push_back(ring(ys[i], rxs[i], rzs[i]));
-    for (int i = 4; i <= 8; ++i) upperR.push_back(ring(ys[i], rxs[i], rzs[i]));
-    b.AddSmoothLoft(matPri, lowerR, true);
-    b.AddSmoothLoft(matSec, upperR, true);
-    // Athletic ribbed hem waistband + contrast chest stripe + high sporty Lacoste zip collar
-    b.AddSmoothLoft(matAcc, {ring(0.275f, 0.205f, 0.131f), ring(0.305f, 0.211f, 0.134f)}, false);
-    b.AddCylinderY(matPri, {0, 0.485f, 0}, 0.086f, 0.080f, 0.068f, 16);
-    b.AddCylinderBetween(matZip, {0, 0.01f, -0.109f}, {0, 0.30f, -0.137f}, 0.007f, 0.007f, 6);
-    b.AddCylinderBetween(matZip, {0, 0.30f, -0.137f}, {0, 0.49f, -0.108f}, 0.007f, 0.007f, 6);
-    // Soft deltoid shoulder caps
-    b.AddSphere(matPri, {-0.215f, 0.42f, 0.0f}, 0.078f, 0.074f, 0.076f, 8, 12);
-    b.AddSphere(matPri, { 0.215f, 0.42f, 0.0f}, 0.078f, 0.074f, 0.076f, 8, 12);
+    }
+    // Sporty high Lacoste zip collar, metal slider zipper, & seamless rounded deltoid shoulder blends
+    b.AddCylinderY(matAcc, {0, 0.495f, 0}, 0.090f, 0.084f, 0.070f, 20);
+    b.AddCylinderBetween(matZip, {0, 0.01f, -0.112f}, {0, 0.30f, -0.143f}, 0.006f, 0.006f, 6);
+    b.AddCylinderBetween(matZip, {0, 0.30f, -0.143f}, {0, 0.50f, -0.110f}, 0.006f, 0.006f, 6);
+    b.AddSphere(matSec, {-0.218f, 0.422f, 0.0f}, 0.088f, 0.082f, 0.086f, 12, 16);
+    b.AddSphere(matSec, { 0.218f, 0.422f, 0.0f}, 0.088f, 0.082f, 0.086f, 12, 16);
     return m;
 }
 
@@ -1057,8 +1338,10 @@ inline SceneModel BuildHumanLimbPart(float len, float rxTop, float rzTop,
     MeshBuilder b(m);
     const int matPri = m.AddMaterial({"Human_Primary",   ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.70f});
     const int matStr = m.AddMaterial({"Human_Secondary", ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.66f});
-    // Joint pivot sits at y = 0, limb extends straight DOWN to y = -len!
-    b.AddAnatomicalLimbY(matPri, -0.01f, -len + 0.01f, rxTop, rzTop, rxMid, rzMid, rxBot, rzBot, midBias, 14);
+    // Joint pivot sits at y = 0, limb extends straight DOWN to y = -len with generous smooth rounded joint overlap (ZERO robot gaps!)
+    b.AddAnatomicalLimbY(matPri, 0.036f, -len - 0.028f, rxTop * 1.04f, rzTop * 1.04f, rxMid, rzMid, rxBot * 1.04f, rzBot * 1.04f, midBias, 18);
+    b.AddSphere(matPri, {0.0f, 0.0f, 0.0f}, rxTop * 1.02f, rxTop * 0.96f, rzTop * 1.02f, 10, 14);
+    b.AddSphere(matPri, {0.0f, -len, 0.0f}, rxBot * 1.02f, rxBot * 0.96f, rzBot * 1.02f, 10, 14);
     if (outerStripe)
     {
         // Dual symmetrical thin sporty tracksuit stripe ribbons visible on outer seam
@@ -1111,65 +1394,101 @@ inline SceneModel BuildHumanHeadPart(int headGearStyle)
     SceneModel m;
     m.name = "HumanPart_Head";
     MeshBuilder b(m);
-    const int matSkin = m.AddMaterial({"Human_Skin",     ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.56f});
-    const int matHair = m.AddMaterial({"Human_Hair",     ColorRGBA::FromSRGB8(24, 20, 18),    0.0f, 0.78f});
-    const int matEyeW = m.AddMaterial({"Human_EyeWhite", ColorRGBA::FromSRGB8(226, 224, 220), 0.0f, 0.18f});
-    const int matLips = m.AddMaterial({"Human_Lips",     ColorRGBA::FromSRGB8(162, 106, 92),  0.0f, 0.52f});
-    const int matHat  = m.AddMaterial({"Human_Hat",      headGearStyle == 2 ? ColorRGBA::FromSRGB8(218, 214, 204)
+    const int matFace = m.AddMaterial({"Human_FaceTex",  ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.54f});
+    const int matSkin = m.AddMaterial({"Human_Skin",     ColorRGBA::FromSRGB8(224, 184, 152), 0.0f, 0.54f});
+    const int matHair = m.AddMaterial({"Human_Hair",     ColorRGBA::FromSRGB8(22, 18, 16),    0.0f, 0.78f});
+    const int matHat  = m.AddMaterial({"Human_Hat",      headGearStyle == 2 ? ColorRGBA::FromSRGB8(224, 220, 210)
                                                        : headGearStyle == 3 ? ColorRGBA::FromSRGB8(14, 48, 122)
-                                                       : ColorRGBA::FromSRGB8(20, 26, 36), 0.05f, 0.62f});
-    const int matCroc = m.AddMaterial({"Human_HatBadge", headGearStyle == 3 ? ColorRGBA::FromSRGB8(226, 186, 48)
-                                                       : ColorRGBA::FromSRGB8(14, 196, 68), 0.25f, 0.34f});
+                                                       : ColorRGBA::FromSRGB8(18, 24, 34), 0.04f, 0.62f});
+    const int matCroc = m.AddMaterial({"Human_HatBadge", headGearStyle == 3 ? ColorRGBA::FromSRGB8(232, 190, 52)
+                                                       : ColorRGBA::FromSRGB8(12, 168, 74), 0.22f, 0.34f});
 
-    // Origin at neck base y=0 -> top of head ~y=0.29m, facing -Z!
-    b.AddCylinderY(matSkin, {0, 0.00f, 0.005f}, 0.056f, 0.051f, 0.095f, 14); // Anatomical neck
-    // Smooth oval cranium + cheekbones + sculpted jawline + chin
-    b.AddSphere(matSkin, {0, 0.178f,  0.000f}, 0.092f, 0.114f, 0.104f, 14, 18);
-    b.AddSphere(matSkin, {0, 0.106f, -0.024f}, 0.068f, 0.056f, 0.074f, 10, 14);
-    b.AddSphere(matSkin, {0, 0.078f, -0.052f}, 0.036f, 0.026f, 0.042f, 6, 10);
-    // Nose bridge + nostrils, brow ridge, left & right ears
-    b.AddCylinderBetween(matSkin, {0, 0.184f, -0.092f}, {0, 0.146f, -0.112f}, 0.012f, 0.016f, 8);
-    b.AddSphere(matSkin, {-0.090f, 0.165f, 0.006f}, 0.013f, 0.028f, 0.018f, 6, 8);
-    b.AddSphere(matSkin, { 0.090f, 0.165f, 0.006f}, 0.013f, 0.028f, 0.018f, 6, 8);
-    // Eyes, dark pupils, expressive eyebrows & natural lips
-    for (int s = -1; s <= 1; s += 2)
+    // Organic continuous neck blending seamlessly into torso collar (starts y=-0.025m!)
+    b.AddCylinderY(matSkin, {0, -0.025f, 0.004f}, 0.062f, 0.055f, 0.125f, 20);
+
+    // HIGH-RES SCULPTED ORGANIC HUMAN HEAD with cylindrical front-face UVs matching T_Human_Face_Algerian_D.jpg!
+    // (-Z = nose front => u=0.50; eyes sit near v=0.40; lips near v=0.68; fade beard & chin v=0.72..0.90!)
+    auto& sm = m.GetOrCreateSubMesh(matFace);
+    constexpr int RINGS = 24;
+    constexpr int SEGS  = 28;
+    const uint32_t baseV = static_cast<uint32_t>(sm.vertices.size());
+    for (int r = 0; r <= RINGS; ++r)
     {
-        b.AddSphere(matEyeW, {s * 0.033f, 0.180f, -0.091f}, 0.014f, 0.009f, 0.009f, 6, 8);
-        b.AddSphere(matHair, {s * 0.033f, 0.180f, -0.099f}, 0.0065f,0.0065f,0.004f, 6, 8);
-        b.AddBox(matHair,    {s * 0.034f, 0.198f, -0.096f}, {0.032f, 0.007f, 0.008f}, 0, 0, s * -0.08f);
+        const float tf = static_cast<float>(r) / RINGS; // 0 = crown top, 1 = chin bottom
+        const float phi = tf * Core::kPi;
+        const float sp = std::sin(phi), cp = std::cos(phi);
+        for (int s = 0; s <= SEGS; ++s)
+        {
+            const float sf = static_cast<float>(s) / SEGS; // 0..1 around azimuth, 0.5 = straight front (-Z)
+            const float theta = (sf - 0.5f) * Core::kTwoPi; // 0 at -Z
+            const float sx = std::sin(theta), cz = -std::cos(theta);
+            // Natural human cranium + tapered jaw/chin + gentle cheekbone + organic nose bridge relief!
+            float rx = 0.094f * (tf > 0.55f ? Core::Lerp(1.0f, 0.68f, (tf - 0.55f) / 0.45f) : 1.0f);
+            float ry = 0.122f;
+            float rz = 0.106f * (tf > 0.60f ? Core::Lerp(1.0f, 0.86f, (tf - 0.60f) / 0.40f) : 1.0f);
+            float px = sp * sx * rx;
+            float py = 0.180f + cp * ry;
+            float pz = sp * cz * rz;
+            // Subtle organic nose bridge & chin prominence facing -Z (NO blocky attached cylinder!)
+            const float frontMask = std::max(0.0f, -cz);
+            const float noseHoriz = std::exp(-theta * theta * 26.0f);
+            const float noseVert  = std::exp(-(tf - 0.54f) * (tf - 0.54f) * 85.0f);
+            pz -= 0.022f * noseHoriz * noseVert * frontMask;
+            const float browVert  = std::exp(-(tf - 0.42f) * (tf - 0.42f) * 140.0f);
+            pz -= 0.005f * std::exp(-theta * theta * 5.0f) * browVert;
+            const float chinVert  = std::exp(-(tf - 0.82f) * (tf - 0.82f) * 90.0f);
+            pz -= 0.011f * std::exp(-theta * theta * 8.0f) * chinVert;
+            // Cylindrical UV map matching our audited T_Human_Face_Algerian_D.jpg:
+            // front face [-65..+65 deg] maps across U=[0.24..0.76], top-of-head..chin maps V=[0.04..0.94]
+            const float u = Core::Clamp(0.50f + (theta / Core::kPi) * 0.48f, 0.01f, 0.99f);
+            const float v = Core::Clamp(0.04f + tf * 0.90f, 0.01f, 0.99f);
+            const Vec3 n = Vec3{px / (rx * rx), (py - 0.180f) / (ry * ry), pz / (rz * rz)}.Normalized();
+            sm.vertices.push_back({{px, py, pz}, n, {u, v}});
+        }
     }
-    b.AddSphere(matLips, {0, 0.116f, -0.092f}, 0.024f, 0.008f, 0.010f, 6, 8);
-    // Clean short Algerian trimmed beard & mustache contour
-    b.AddSphere(matHair, {0, 0.102f, -0.030f}, 0.072f, 0.046f, 0.074f, 10, 14);
-    b.AddBox(matHair,    {0, 0.128f, -0.094f}, {0.046f, 0.008f, 0.010f});
-    // Taper-fade back/side hair
-    b.AddSphere(matHair, {0, 0.214f, 0.012f}, 0.094f, 0.078f, 0.102f, 10, 14);
+    for (int r = 0; r < RINGS; ++r)
+    {
+        for (int s = 0; s < SEGS; ++s)
+        {
+            const uint32_t i0 = baseV + r * (SEGS + 1) + s;
+            const uint32_t i1 = i0 + 1;
+            const uint32_t i2 = i0 + (SEGS + 1);
+            const uint32_t i3 = i2 + 1;
+            sm.indices.push_back(i0); sm.indices.push_back(i1); sm.indices.push_back(i2);
+            sm.indices.push_back(i1); sm.indices.push_back(i3); sm.indices.push_back(i2);
+        }
+    }
+    // Soft sculpted human ears
+    b.AddSphere(matSkin, {-0.091f, 0.170f, 0.004f}, 0.013f, 0.029f, 0.018f, 8, 10);
+    b.AddSphere(matSkin, { 0.091f, 0.170f, 0.004f}, 0.013f, 0.029f, 0.018f, 8, 10);
+
+    // Sleek taper-fade back/top hair shell hugging the rear cranium (never overlaps face!)
+    b.AddSphere(matHair, {0, 0.228f, 0.022f}, 0.092f, 0.072f, 0.096f, 12, 16);
 
     if (headGearStyle == 0)
     {
-        // Sculpted modern textured top haircut
-        b.AddSphere(matHair, {0, 0.258f, -0.012f}, 0.086f, 0.046f, 0.096f, 8, 12);
+        b.AddSphere(matHair, {0, 0.270f, -0.004f}, 0.088f, 0.044f, 0.098f, 10, 14);
     }
     else if (headGearStyle == 1)
     {
-        // Sporty Lacoste baseball cap with curved visor + green croc emblem!
-        b.AddSphere(matHat,  {0, 0.228f, 0.000f}, 0.100f, 0.068f, 0.108f, 10, 16);
-        b.AddSphere(matHat,  {0, 0.212f, -0.112f}, 0.086f, 0.011f, 0.068f, 6, 12);
-        b.AddSphere(matCroc, {0, 0.244f, -0.104f}, 0.019f, 0.010f, 0.006f, 6, 8);
+        // Sporty Lacoste baseball cap with smooth curved visor + green crocodile emblem!
+        b.AddSphere(matHat,  {0, 0.242f, 0.002f}, 0.102f, 0.068f, 0.110f, 12, 18);
+        b.AddSphere(matHat,  {0, 0.226f,-0.114f}, 0.088f, 0.011f, 0.070f, 8, 14);
+        b.AddSphere(matCroc, {0, 0.258f,-0.106f}, 0.020f, 0.011f, 0.006f, 6, 8);
     }
     else if (headGearStyle == 2)
     {
         // Traditional respectful Maghrebi white mosque chachia/kufi cap
-        b.AddCylinderY(matHat, {0, 0.228f, 0.002f}, 0.096f, 0.092f, 0.052f, 16);
-        b.AddSphere(matHat,    {0, 0.278f, 0.002f}, 0.092f, 0.022f, 0.094f, 6, 14);
+        b.AddCylinderY(matHat, {0, 0.242f, 0.002f}, 0.098f, 0.094f, 0.052f, 18);
+        b.AddSphere(matHat,    {0, 0.292f, 0.002f}, 0.094f, 0.022f, 0.096f, 8, 16);
     }
     else
     {
         // Algerian DGSN Police peaked cap with gold badge!
-        b.AddCylinderY(matHat, {0, 0.224f, 0.002f}, 0.098f, 0.112f, 0.056f, 16);
-        b.AddSphere(matHat,    {0, 0.276f, 0.002f}, 0.112f, 0.024f, 0.116f, 6, 14);
-        b.AddSphere(matHair,   {0, 0.218f, -0.108f}, 0.084f, 0.010f, 0.058f, 6, 12);
-        b.AddSphere(matCroc,   {0, 0.252f, -0.106f}, 0.018f, 0.018f, 0.008f, 6, 8);
+        b.AddCylinderY(matHat, {0, 0.238f, 0.002f}, 0.100f, 0.114f, 0.056f, 18);
+        b.AddSphere(matHat,    {0, 0.290f, 0.002f}, 0.114f, 0.024f, 0.118f, 8, 16);
+        b.AddSphere(matHair,   {0, 0.230f,-0.110f}, 0.086f, 0.010f, 0.060f, 8, 14);
+        b.AddSphere(matCroc,   {0, 0.266f,-0.108f}, 0.019f, 0.019f, 0.008f, 6, 8);
     }
     return m;
 }
@@ -1286,69 +1605,88 @@ inline SceneModel BuildYamahaTMAX560()
         b.AddBox(k == 4 ? matBlack : matBody, fp, {0.165f, 0.026f, 0.135f}, 0, -ang);
     }
 
-    // SMOOTH-LOFTED SCULPTED 2026 TMAX FRONT NOSE COWL (sweeping wide angular shoulders!)
+    // SMOOTH 13-STATION ULTRA-REALISTIC 2026 TMAX 560 TECH MAX FRONT NOSE COWL (zero sharp polygonal creases!)
     {
         auto cowlRing = [](float z, float yBot, float yTop, float wBot, float wMid, float wTop)
         {
-            const float yMid = Core::Lerp(yBot, yTop, 0.58f);
-            return std::vector<Vec3>{
-                { 0.0f,  yBot, z + 0.02f},
-                { wBot,  Core::Lerp(yBot, yMid, 0.45f), z + 0.04f},
-                { wMid,  yMid, z},
-                { wTop,  Core::Lerp(yMid, yTop, 0.72f), z + 0.03f},
-                { 0.0f,  yTop, z - 0.02f},
-                {-wTop,  Core::Lerp(yMid, yTop, 0.72f), z + 0.03f},
-                {-wMid,  yMid, z},
-                {-wBot,  Core::Lerp(yBot, yMid, 0.45f), z + 0.04f},
-            };
+            const float yMid = Core::Lerp(yBot, yTop, 0.56f);
+            std::vector<Vec3> rg;
+            constexpr int S = 16;
+            rg.reserve(S);
+            for (int i = 0; i < S; ++i)
+            {
+                const float a = static_cast<float>(i) / S * Core::kTwoPi; // 0 = bottom, PI/2 = +X, PI = top
+                const float sx = std::sin(a);
+                const float cy = -std::cos(a); // -1 bot .. +1 top
+                const float t = 0.5f * (cy + 1.0f);
+                const float w = (t < 0.56f)
+                    ? Core::Lerp(wBot, wMid, std::sin(t / 0.56f * Core::kHalfPi))
+                    : Core::Lerp(wMid, wTop, 1.0f - std::cos((t - 0.56f) / 0.44f * Core::kHalfPi));
+                const float y = Core::Lerp(yBot, yTop, t);
+                const float zPull = (1.0f - std::abs(sx)) * (t > 0.65f ? -0.025f : 0.015f) + std::abs(sx) * 0.032f;
+                rg.push_back({sx * w, (std::abs(t - 0.56f) < 0.05f) ? yMid : y, z + zPull});
+            }
+            return rg;
         };
-        std::vector<std::vector<Vec3>> cowl = {
-            cowlRing(-1.05f, 0.70f, 0.81f, 0.06f, 0.14f, 0.08f),
-            cowlRing(-0.92f, 0.64f, 0.94f, 0.16f, 0.28f, 0.20f),
-            cowlRing(-0.74f, 0.56f, 1.07f, 0.22f, 0.33f, 0.26f),
-            cowlRing(-0.54f, 0.48f, 1.13f, 0.23f, 0.31f, 0.24f),
-            cowlRing(-0.36f, 0.42f, 1.06f, 0.21f, 0.25f, 0.18f),
-        };
+        const float zs[9]    = {-1.07f,-1.01f,-0.93f,-0.83f,-0.72f,-0.60f,-0.49f,-0.40f,-0.32f};
+        const float yB[9]    = { 0.72f, 0.68f, 0.64f, 0.59f, 0.54f, 0.49f, 0.45f, 0.42f, 0.40f};
+        const float yT[9]    = { 0.79f, 0.87f, 0.94f, 1.01f, 1.07f, 1.11f, 1.12f, 1.09f, 1.03f};
+        const float wB[9]    = { 0.05f, 0.12f, 0.17f, 0.21f, 0.23f, 0.24f, 0.23f, 0.22f, 0.20f};
+        const float wM[9]    = { 0.12f, 0.22f, 0.28f, 0.32f, 0.34f, 0.33f, 0.31f, 0.28f, 0.24f};
+        const float wT[9]    = { 0.07f, 0.15f, 0.21f, 0.25f, 0.27f, 0.26f, 0.24f, 0.21f, 0.17f};
+        std::vector<std::vector<Vec3>> cowl;
+        for (int i = 0; i < 9; ++i) cowl.push_back(cowlRing(zs[i], yB[i], yT[i], wB[i], wM[i], wT[i]));
         b.AddSmoothLoft(matBody, cowl, true, false);
     }
-    // Gloss-black recessed twin aggressive nose intake mask + Yamaha round side badge emblem!
+    // Gloss-black recessed twin aggressive nose intake mask + central ram-air duct + Yamaha round side badge!
     b.AddBox(matGlossBk, {0, 0.79f, -0.97f}, {0.42f, 0.15f, 0.14f}, 0, Core::DegToRad(24.0f));
-    b.AddBox(matBlack,   {0, 0.66f, -0.84f}, {0.34f, 0.16f, 0.26f}, 0, Core::DegToRad(18.0f)); // Under-nose radiator cowl
+    b.AddBox(matBlack,   {0, 0.66f, -0.84f}, {0.34f, 0.16f, 0.26f}, 0, Core::DegToRad(18.0f));
     for (int s = -1; s <= 1; s += 2)
     {
-        // Razor-sharp twin boomerang LED headlights + crisp upper white DRL eyebrow strips (proud of mask!)
-        b.AddBox(matLED, {s * 0.145f, 0.810f, -1.035f}, {0.165f, 0.046f, 0.036f}, Core::DegToRad(-s * 18.0f), Core::DegToRad(18.0f));
-        b.AddBox(matLED, {s * 0.155f, 0.858f, -1.010f}, {0.178f, 0.020f, 0.036f}, Core::DegToRad(-s * 22.0f), Core::DegToRad(14.0f));
+        // Razor-sharp 2026 twin projector-eye LED headlights + upper boomerang white DRL eyebrows + turn indicator slits
+        b.AddBox(matLED, {s * 0.145f, 0.810f, -1.045f}, {0.168f, 0.044f, 0.032f}, Core::DegToRad(-s * 17.0f), Core::DegToRad(18.0f));
+        b.AddSphere(matChrome, {s * 0.125f, 0.810f, -1.055f}, 0.022f, 0.020f, 0.012f, 6, 10); // Projector lens ring!
+        b.AddBox(matLED, {s * 0.158f, 0.858f, -1.018f}, {0.182f, 0.019f, 0.032f}, Core::DegToRad(-s * 21.0f), Core::DegToRad(14.0f));
+        b.AddBox(matReflect, {s * 0.255f, 0.775f, -0.935f}, {0.048f, 0.018f, 0.068f}, Core::DegToRad(-s * 34.0f), Core::DegToRad(12.0f));
         // Iconic silver round Yamaha tuning-fork badge on upper front side cowl!
-        b.AddCylinderX(matChrome, {s * 0.315f, 0.985f, -0.62f}, 0.028f, 0.010f, 14);
-        b.AddCylinderX(matBlack,  {s * 0.320f, 0.985f, -0.62f}, 0.022f, 0.008f, 14);
-        // Diagonal stealth-black boomerang V-inlay framing the front cowl lower cheek
-        b.AddBox(matBlack, {s * 0.265f, 0.60f, -0.52f}, {0.065f, 0.42f, 0.22f}, 0, Core::DegToRad(-38.0f));
+        b.AddCylinderX(matChrome, {s * 0.325f, 0.985f, -0.62f}, 0.029f, 0.010f, 16);
+        b.AddCylinderX(matBlack,  {s * 0.330f, 0.985f, -0.62f}, 0.023f, 0.008f, 16);
+        // Signature matte-silver C-boomerang cheek curve framing mid-chassis (iconic TMAX DNA!)
+        b.AddCylinderBetween(matChrome, {s * 0.275f, 0.82f, -0.34f}, {s * 0.285f, 0.56f, -0.14f}, 0.026f, 0.030f, 10);
+        b.AddCylinderBetween(matChrome, {s * 0.285f, 0.56f, -0.14f}, {s * 0.275f, 0.42f,  0.22f}, 0.030f, 0.026f, 10);
+        b.AddBox(matBlack, {s * 0.268f, 0.60f, -0.52f}, {0.065f, 0.42f, 0.22f}, 0, Core::DegToRad(-38.0f));
     }
 
-    // Tall Sculpted Curved Electric Aerodynamic Windscreen + Black Center V-Mask (seamless overlap!)
+    // Tall Sculpted Smooth 7-Segment Curved Electric Double-Bubble Windscreen!
     b.AddBox(matGlossBk, {0, 1.07f, -0.64f}, {0.28f, 0.24f, 0.04f}, 0, Core::DegToRad(-46.0f));
-    for (int w = 0; w < 3; ++w)
+    for (int w = 0; w < 7; ++w)
     {
-        const float x = (w - 1) * 0.125f;
-        const float yaw = (w - 1) * Core::DegToRad(-12.0f);
-        b.AddBox(matGlass, {x, 1.29f, -0.49f + std::abs(w - 1) * 0.018f},
-                 {0.175f, 0.48f, 0.016f}, yaw, Core::DegToRad(-42.0f));
+        const float u = (static_cast<float>(w) / 6.0f) * 2.0f - 1.0f;
+        const float x = u * 0.205f;
+        const float yaw = u * Core::DegToRad(-24.0f);
+        const float zCurve = -0.495f + u * u * 0.052f;
+        const float hPane = 0.50f - u * u * 0.07f;
+        b.AddBox(matGlass, {x, 1.29f - u * u * 0.02f, zCurve}, {0.078f, hPane, 0.013f}, yaw, Core::DegToRad(-41.0f));
     }
 
-    // Cockpit: 7-inch Full-Color TFT Dash, Sculpted Aluminum Handlebars, Grips, Brake Levers & Swept Mirrors!
-    b.AddBox(matBlack, {0, 1.06f, -0.50f}, {0.26f, 0.14f, 0.05f}, 0, Core::DegToRad(-38.0f));
-    b.AddBox(matTFT,   {0, 1.07f, -0.48f}, {0.20f, 0.105f,0.018f},0, Core::DegToRad(-38.0f));
-    b.AddCylinderBetween(matDarkGr, {-0.38f, 1.03f, -0.28f}, {0.38f, 1.03f, -0.28f}, 0.018f, 0.018f, 12);
+    // Cockpit: UV-mapped 7-inch Full-Color Garmin TFT Dash + Switchgear Cubes + Brake Master Cylinders + Levers!
+    b.AddBox(matBlack, {0, 1.06f, -0.50f}, {0.27f, 0.145f, 0.052f}, 0, Core::DegToRad(-38.0f));
+    b.AddQuad(matTFT,
+              {-0.112f, 1.028f, -0.448f}, { 0.112f, 1.028f, -0.448f},
+              { 0.112f, 1.116f, -0.514f}, {-0.112f, 1.116f, -0.514f},
+              {0, 1}, {1, 1}, {1, 0}, {0, 0});
+    b.AddCylinderBetween(matDarkGr, {-0.38f, 1.03f, -0.28f}, {0.38f, 1.03f, -0.28f}, 0.018f, 0.018f, 14);
+    b.AddBox(matDarkGr, {0, 1.02f, -0.28f}, {0.14f, 0.052f, 0.068f}); // Central brushed handlebar clamp!
     for (int s = -1; s <= 1; s += 2)
     {
-        b.AddCylinderX(matBlack,  {s * 0.34f, 1.03f, -0.28f}, 0.024f, 0.135f, 12); // Rubber grips
-        b.AddCylinderX(matChrome, {s * 0.42f, 1.03f, -0.28f}, 0.019f, 0.025f, 10); // Bar-end weights
-        b.AddCylinderBetween(matChrome, {s * 0.24f, 1.02f, -0.33f}, {s * 0.37f, 1.015f, -0.35f}, 0.007f, 0.005f, 6); // Brake levers
-        // Forward-swept iconic TMAX fairing mirrors on angled stalks
+        b.AddBox(matBlack,        {s * 0.24f, 1.035f, -0.28f}, {0.056f, 0.058f, 0.056f}); // Switchgear cube
+        b.AddBox(matGlossBk,      {s * 0.21f, 1.068f, -0.31f}, {0.042f, 0.030f, 0.036f}); // Brake fluid reservoir
+        b.AddCylinderX(matBlack,  {s * 0.34f, 1.03f, -0.28f}, 0.024f, 0.138f, 14);        // Heated grips
+        b.AddCylinderX(matChrome, {s * 0.42f, 1.03f, -0.28f}, 0.020f, 0.028f, 12);        // Bar-end weights
+        b.AddCylinderBetween(matChrome, {s * 0.24f, 1.02f, -0.33f}, {s * 0.37f, 1.015f, -0.35f}, 0.007f, 0.005f, 6);
         b.AddCylinderBetween(matBlack, {s * 0.21f, 1.08f, -0.64f}, {s * 0.32f, 1.24f, -0.74f}, 0.012f, 0.010f, 8);
         b.AddCylinderBetween(matBlack, {s * 0.32f, 1.24f, -0.74f}, {s * 0.38f, 1.29f, -0.72f}, 0.010f, 0.009f, 8);
-        b.AddSphere(matBlack, {s * 0.41f, 1.30f, -0.71f}, 0.072f, 0.042f, 0.028f, 8, 12);
+        b.AddSphere(matBlack, {s * 0.41f, 1.30f, -0.71f}, 0.075f, 0.044f, 0.028f, 10, 14);
     }
 
     // Center Matte-Black Boomerang Chassis Tunnel, Stepped Floorboards, Lower Ceramic-Grey Chin Blade & CVT Clutch Case!
@@ -1372,17 +1710,40 @@ inline SceneModel BuildYamahaTMAX560()
         b.AddCylinderBetween(matChrome, {s * 0.235f, 0.47f, 0.48f}, {s * 0.285f, 0.54f, 0.56f}, 0.013f, 0.011f, 8);
     }
 
-    // Swept Dual Ceramic-Grey Tail Side Fairings + Two-Tier Luxury Leather Seat + Rider Lumbar Bolster + Grab Rails!
+    // Swept Smooth-Lofted 2026 TMAX Ceramic-Grey Tail Fairing + Two-Tier Stitched Leather Seat + Grab Rails!
+    {
+        auto tailRing = [](float z, float yBot, float yTop, float wMax)
+        {
+            std::vector<Vec3> rg;
+            constexpr int S = 14;
+            for (int i = 0; i < S; ++i)
+            {
+                const float a = static_cast<float>(i) / S * Core::kTwoPi;
+                const float sx = std::sin(a);
+                const float t = 0.5f * (-std::cos(a) + 1.0f);
+                const float w = wMax * (0.45f + 0.55f * std::sin(t * Core::kPi));
+                rg.push_back({sx * w, Core::Lerp(yBot, yTop, t), z});
+            }
+            return rg;
+        };
+        std::vector<std::vector<Vec3>> tail = {
+            tailRing(0.18f, 0.50f, 0.74f, 0.255f),
+            tailRing(0.42f, 0.56f, 0.81f, 0.250f),
+            tailRing(0.68f, 0.66f, 0.88f, 0.228f),
+            tailRing(0.90f, 0.77f, 0.93f, 0.185f),
+            tailRing(1.06f, 0.84f, 0.95f, 0.125f),
+        };
+        b.AddSmoothLoft(matBody, tail, true, false);
+    }
     for (int s = -1; s <= 1; s += 2)
     {
-        b.AddBox(matBody, {s * 0.215f, 0.76f, 0.62f}, {0.088f, 0.21f, 0.78f}, Core::DegToRad(s * 6.0f), Core::DegToRad(-17.0f));
-        b.AddBox(matBody, {s * 0.165f, 0.89f, 0.90f}, {0.072f, 0.12f, 0.38f}, Core::DegToRad(s * 12.0f), Core::DegToRad(-20.0f));
-        // Swept sculpted passenger grab rails
-        b.AddCylinderBetween(matBody, {s * 0.185f, 0.88f, 0.58f}, {s * 0.145f, 0.985f, 0.98f}, 0.018f, 0.015f, 10);
+        // Sculpted brushed passenger grab rails sweeping rearward
+        b.AddCylinderBetween(matChrome, {s * 0.205f, 0.87f, 0.54f}, {s * 0.165f, 0.975f, 0.92f}, 0.017f, 0.015f, 12);
+        b.AddCylinderBetween(matChrome, {s * 0.165f, 0.975f, 0.92f}, {s * 0.115f, 0.955f, 1.04f}, 0.015f, 0.013f, 10);
     }
-    b.AddSphere(matSeat, {0, 0.755f, 0.12f}, 0.195f, 0.072f, 0.30f, 10, 16); // Plush rider saddle
-    b.AddSphere(matSeat, {0, 0.850f, 0.36f}, 0.145f, 0.075f, 0.14f, 8, 14);  // Iconic adjustable TMAX lumbar backrest pad!
-    b.AddSphere(matSeat, {0, 0.895f, 0.66f}, 0.180f, 0.068f, 0.28f, 10, 16); // Elevated pillion saddle
+    b.AddSphere(matSeat, {0, 0.765f, 0.12f}, 0.205f, 0.078f, 0.31f, 14, 20); // Plush heated rider saddle
+    b.AddSphere(matSeat, {0, 0.860f, 0.36f}, 0.155f, 0.080f, 0.145f, 10, 16);// Iconic TMAX adjustable lumbar bolster!
+    b.AddSphere(matSeat, {0, 0.905f, 0.68f}, 0.186f, 0.072f, 0.29f, 14, 20); // Elevated pillion saddle
 
     // Cast Aluminum Swingarm + Signature High-Swept 38° Right-Side Gloss-Black/Titanium TMAX Exhaust Muffler!
     b.AddBox(matBlack, {-0.145f, 0.32f, 0.54f}, {0.062f, 0.095f, 0.64f});
