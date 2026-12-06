@@ -842,10 +842,11 @@ public final class AlgiersHudOverlay extends View {
                 ? (float) Math.hypot(tel[131] - tel[1], tel[132] - tel[2])
                 : 0f;
 
-        float pw = Math.min(w * 0.40f, 260f * dp);
-        float ph = 42f * dp;
+        float pw = Math.min(w * 0.36f, 248f * dp);
+        float ph = 40f * dp;
         float px = (w - pw) * 0.5f;
-        float py = 10f * dp;
+        // v11.0: Prevent top-right action pills overlapping the centered ★ LAMA mission badge on narrow 20:9 phones!
+        float py = (w < 860f * dp) ? (50f * dp) : (10f * dp);
 
         // Sleek AAA dark-glass Current Objective card matching IMG_2728-2730!
         tmpRect.set(px, py, px + pw, py + ph);
@@ -919,24 +920,39 @@ public final class AlgiersHudOverlay extends View {
     }
 
     private void drawDebugOverlay(Canvas c, int w) {
-        float bw = 205f * dp, bh = 74f * dp;
+        float bw = 236f * dp, bh = 104f * dp;
         float bx = 14f * dp, by = 148f * dp;
         tmpRect.set(bx, by, bx + bw, by + bh);
-        pFill.setColor(0xC8090F14);
-        c.drawRoundRect(tmpRect, 8f * dp, 8f * dp, pFill);
-        pStroke.setColor(0xAA4CE896);
-        pStroke.setStrokeWidth(1.0f * dp);
-        c.drawRoundRect(tmpRect, 8f * dp, 8f * dp, pStroke);
+        pFill.setColor(0xD2080E14);
+        c.drawRoundRect(tmpRect, 9f * dp, 9f * dp, pFill);
+        pStroke.setColor(0xCC4CE896);
+        pStroke.setStrokeWidth(1.1f * dp);
+        c.drawRoundRect(tmpRect, 9f * dp, 9f * dp, pStroke);
 
         pSub.setTextAlign(Paint.Align.LEFT);
-        pSub.setColor(0xFF7CF8B8);
-        pSub.setTextSize(8.4f * dp);
+        pSub.setTextSize(8.1f * dp);
         float lx = bx + 7f * dp;
-        c.drawText(String.format(Locale.US, "DEBUG v6.0 · %.1f FPS (%.1f ms)", tel[26], tel[141]), lx, by + 13f * dp, pSub);
-        c.drawText(String.format(Locale.US, "NPCs: %d total | %d walking (ORCA)", Math.round(tel[142]), Math.round(tel[143])), lx, by + 26f * dp, pSub);
-        c.drawText(String.format(Locale.US, "Traffic AI: %d cars | Barriers: %d", Math.round(tel[144]), Math.round(tel[149])), lx, by + 39f * dp, pSub);
-        c.drawText(String.format(Locale.US, "Collisions/s: %.2f | Hero Rig: 13-bone", tel[145]), lx, by + 52f * dp, pSub);
-        c.drawText(String.format(Locale.US, "Pos: (%.1f, %.1f, %.1f)", tel[0], tel[1], tel[2]), lx, by + 65f * dp, pSub);
+        float fps = tel[26];
+        pSub.setColor(fps >= 29f ? 0xFF7CF8B8 : (fps >= 22f ? 0xFFFFDA66 : 0xFFFF7A7A));
+        int qIdx = Math.max(0, Math.min(3, Math.round(tel.length > 125 ? tel[125] : tel[22])));
+        c.drawText(String.format(Locale.US, "PROFILER v11.0 · %.1f FPS (%.1f ms) · %s", fps, tel[141], QUAL_LABELS[qIdx]), lx, by + 13f * dp, pSub);
+
+        pSub.setColor(0xFFBCEAD5);
+        if (tel.length > 199) {
+            c.drawText(String.format(Locale.US, "CPU: Sim %.1f | CSM %.1f | Scene %.1f ms", tel[191], tel[192], tel[193]), lx, by + 26f * dp, pSub);
+            c.drawText(String.format(Locale.US, "Draw: %d calls | %.1fk tris | VRAM ~%.0f MB",
+                    Math.round(tel[194]), tel[195], tel[196]), lx, by + 39f * dp, pSub);
+            c.drawText(String.format(Locale.US, "CSM: %dx %dpx Fast-Z PCF | IBL 5-mip | %.0fx AF",
+                    Math.round(tel[197]), Math.round(tel[198]), tel[199]), lx, by + 52f * dp, pSub);
+        } else {
+            c.drawText("CSM: Fast-Z Hardware PCF | IBL 5-mip", lx, by + 26f * dp, pSub);
+        }
+        pSub.setColor(0xFF9AC8E2);
+        c.drawText(String.format(Locale.US, "NPCs: %d (%d ORCA) | Traffic: %d | Barriers: %d",
+                Math.round(tel[142]), Math.round(tel[143]), Math.round(tel[144]), Math.round(tel[149])), lx, by + 66f * dp, pSub);
+        c.drawText(String.format(Locale.US, "GLBs: %d loaded | Coll/s: %.2f | DrawDist: %.0fm",
+                Math.round(tel[97]), tel[145], tel[99]), lx, by + 79f * dp, pSub);
+        c.drawText(String.format(Locale.US, "Pos: (%.1f, %.1f, %.1f) · Rig: 13-bone LBS", tel[0], tel[1], tel[2]), lx, by + 92f * dp, pSub);
         pSub.setTextAlign(Paint.Align.CENTER);
     }
 

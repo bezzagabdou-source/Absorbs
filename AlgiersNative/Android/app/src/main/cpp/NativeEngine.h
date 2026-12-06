@@ -556,7 +556,10 @@ public:
 
 private:
     bool CompileAllShaders();
-    void BuildShadowFBO(int size);
+    void BuildShadowFBO(int size, int cascades = 2);
+    void RebuildEnvCubemap();
+    void ApplyTextureFilterQuality();
+    Mat4 BuildSnappedLightVP(const Core::Vec3& center, float halfExtent, int mapSize) const;
     void BuildStaticWorldMeshes();
     void BuildProceduralPropsAndDecals();
     void BuildCharacterAndVehicleMeshes();
@@ -573,10 +576,11 @@ private:
     void TeleportToDistrict(int idx);
     void PushAudio(AudioEventCode code);
 
-    void RenderShadowPass(const Mat4& lightVP);
+    void RenderShadowCasters(const Mat4& lightVP, float shCull, bool farMacroOnly);
+    void RenderShadowPass(const Mat4& nearVP, const Mat4& farVP, bool updateFar);
     void RenderSkyDome(const Core::Vec3& fwd, const Core::Vec3& right, const Core::Vec3& up,
                        float fovDeg, float aspect);
-    void RenderTerrain(const Mat4& viewProj, const Mat4& lightVP);
+    void RenderTerrain(const Mat4& viewProj, const Mat4& lightVP, const Mat4& lightVP1);
     void RenderWater(const Mat4& viewProj);
     void AddBarrierObb(float cx, float cz, float yawRad, float hx, float hz);
     bool ResolveCircleBarriers(Core::Vec3& pos, Core::Vec3& vel, float radius, float& outImpactMs) const;
@@ -647,7 +651,7 @@ private:
     bool paused_ = false;
     bool glReady_ = false;
     TimeOfDayPreset timePreset_ = TimeOfDayPreset::Midday;
-    GraphicsQuality quality_ = GraphicsQuality::Ultra4K;
+    GraphicsQuality quality_ = GraphicsQuality::High;
     std::string lastError_;
 
     // Input & thread-safe telemetry/audio queues
@@ -691,15 +695,16 @@ private:
     // Cached PBR uniform locations
     struct PbrLocs
     {
-        GLint uModel = -1, uLocalNorm = -1, uViewProj = -1, uLightVP = -1, uUVScale = -1;
+        GLint uModel = -1, uLocalNorm = -1, uViewProj = -1, uLightVP = -1, uLightVP1 = -1, uUVScale = -1;
         GLint uRigA = -1, uRigB = -1, uRigC = -1, uBones = -1;
         GLint uBaseColor = -1, uEmissive = -1, uMetallic = -1, uRoughness = -1, uClearcoat = -1;
         GLint uHasTex = -1, uTriplanar = -1, uMatKind = -1, uBumpStrength = -1;
-        GLint uUseShadow = -1, uShadowTexel = -1, uNightFactor = -1, uTime = -1;
+        GLint uUseShadow = -1, uShadowTexel = -1, uHasCascade1 = -1, uNightFactor = -1, uTime = -1;
+        GLint uScreenParams = -1;
         GLint uCamPos = -1, uSunDir = -1, uSunColor = -1, uSkyColor = -1, uBounceColor = -1;
         GLint uFogColor = -1, uFogStart = -1, uFogEnd = -1, uExposure = -1, uVibrance = -1;
         GLint uPt0PosR = -1, uPt0Col = -1, uPt1PosR = -1, uPt1Col = -1, uPt2PosR = -1, uPt2Col = -1;
-        GLint uAlbedoTex = -1, uShadowMap = -1, uLacosteTex = -1;
+        GLint uAlbedoTex = -1, uShadowMap = -1, uLacosteTex = -1, uEnvMap = -1;
     } pbrLoc_{};
 
     struct ShadowLocs
@@ -710,20 +715,56 @@ private:
 
     struct TerrainLocs
     {
-        GLint uViewProj = -1, uLightVP = -1;
-        GLint uTexPlaza = -1, uTexGrass = -1, uTexRock = -1, uTexAsphalt = -1, uShadowMap = -1;
-        GLint uUseShadow = -1, uShadowTexel = -1;
+        GLint uViewProj = -1, uLightVP = -1, uLightVP1 = -1;
+        GLint uTexPlaza = -1, uTexGrass = -1, uTexRock = -1, uTexAsphalt = -1, uShadowMap = -1, uEnvMap = -1;
+        GLint uUseShadow = -1, uShadowTexel = -1, uHasCascade1 = -1, uScreenParams = -1;
         GLint uCamPos = -1, uSunDir = -1, uSunColor = -1, uSkyColor = -1, uBounceColor = -1;
         GLint uFogColor = -1, uFogStart = -1, uFogEnd = -1, uExposure = -1, uVibrance = -1;
         GLint uPt0PosR = -1, uPt0Col = -1, uPt1PosR = -1, uPt1Col = -1, uPt2PosR = -1, uPt2Col = -1;
     } terrLoc_{};
 
-    // Shadow FBO
+    struct SkyLocs
+    {
+        GLint uCamFwd = -1, uCamRight = -1, uCamUp = -1;
+        GLint uTanHalfFov = -1, uAspect = -1;
+        GLint uSunDir = -1, uZenithCol = -1, uHorizonCol = -1, uSunDiscCol = -1;
+        GLint uTime = -1, uNightFactor = -1, uScreenParams = -1;
+    } skyLoc_{};
+
+    struct WaterLocs
+    {
+        GLint uViewProj = -1, uCamPos = -1, uSunDir = -1, uSunColor = -1;
+        GLint uSkyColor = -1, uFogColor = -1, uTime = -1, uEnvMap = -1;
+    } waterLoc_{};
+
+    // v11.0 Hardware Fast-Z Depth-Only 2-Cascade Shadow Map Atlas (near | far)
     GLuint shadowFbo_ = 0;
-    GLuint shadowColorTex_ = 0;
-    GLuint shadowDepthRb_ = 0;
-    int shadowSize_ = 2048;
+    GLuint shadowDepthTex_ = 0;
+    int shadowSize_ = 1024;
+    int shadowCascades_ = 2;
+    int maxTexSize_ = 4096;
+    int shadowFrameCounter_ = 0;
+    bool farCascadeValid_ = false;
+    Mat4 lastFarLightVP_ = Mat4::Identity();
     float maxAniso_ = 1.0f;
+    float activeAniso_ = 1.0f;
+
+    // v11.0 Dynamic 5-Mip Roughness Pre-Convolved Procedural HDR Sky Cubemap (IBL)
+    GLuint envCubeTex_ = 0;
+    int envBakedTimePreset_ = -1;
+    int envBakedWeather_ = -1;
+
+    // v11.0 Built-in Live Frame Profiler counters & smoothed timings
+    uint32_t frameDrawCalls_ = 0;
+    uint32_t frameTriangles_ = 0;
+    uint32_t lastDrawCalls_ = 0;
+    uint32_t lastTriangles_ = 0;
+    float profSimMs_ = 0.0f;
+    float profShadowMs_ = 0.0f;
+    float profSceneMs_ = 0.0f;
+    float estTexVramMB_ = 0.0f;
+    float texSlotVramMB_[TEX_COUNT]{};
+    float extGlbVramMB_[EXT_GLB_COUNT]{};
 
     // Fullscreen sky + billboard quad + water grid
     GLuint fsQuadVao_ = 0, fsQuadVbo_ = 0;
@@ -849,7 +890,7 @@ private:
     // Dynamic v5.0.0 ULTRA REALISM settings & streaming assets (MAX quality enabled by default!)
     ExternalGlbSlot extGlbs_[EXT_GLB_COUNT]{};
     int extGlbLoadedCount_ = 0;
-    float drawDistanceM_ = 360.0f;
+    float drawDistanceM_ = 250.0f;
     float camSensitivity_ = 1.0f;
     float userExposureMul_ = 0.96f;
     float userVibranceMul_ = 0.96f;

@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build & Sign ALGER HOMTI Native C++20 APK v10.0.1 FIX (arm64 + armv7)
+    name: Build & Sign ALGER HOMTI Native C++20 APK v11.0.0 Phase 1 (arm64 + armv7)
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -170,7 +170,7 @@ jobs:
       - name: Verify APK signature, ABIs, >150 MB payload, ZERO MP4 videos, 52 HD textures, 26 shop cards, 29 WAVs, 96 GLBs, 48 mission + 12 Hanout voices
         run: |
           SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
-          OUT_APK="Alger-Homti-v10.0.1-FIX.apk"
+          OUT_APK="Alger-Homti-v11.0.0-Phase1-Lighting.apk"
           cp "$SRC_APK" "$OUT_APK"
           ls -lh "$OUT_APK"
           BYTES=$(stat -c%s "$OUT_APK")
@@ -218,16 +218,16 @@ jobs:
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Alger-Homti-v10.0.1-FIX-APK
-          path: Alger-Homti-v10.0.1-FIX.apk
+          name: Alger-Homti-v11.0.0-Phase1-APK
+          path: Alger-Homti-v11.0.0-Phase1-Lighting.apk
           retention-days: 30
 
-      - name: Publish Direct Download GitHub Release (elbahdja-v10.0.1)
+      - name: Publish Direct Download GitHub Release (elbahdja-v11.0.0)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="elbahdja-v10.0.1"
-          APK="Alger-Homti-v10.0.1-FIX.apk"
+          TAG="elbahdja-v11.0.0"
+          APK="Alger-Homti-v11.0.0-Phase1-Lighting.apk"
           SIZE=$(ls -lh "$APK" | awk '{print $5}')
           BYTES=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | awk '{print $1}')
@@ -240,15 +240,22 @@ jobs:
           TRIS=$(python3 -c "import json; m=json.load(open('AlgiersNative/Android/app/src/main/assets/models_hd/manifest.json')); print(f\"{m.get('totalTriangles',0):,}\")")
 
           cat <<'EOF' > /tmp/release_notes.md
-          ## 🇩🇿 ALGER HOMTI · الجزائر حومتي 16 (`v10.0.1 FIX` — إصلاح الشاشة السوداء 0 FPS · حذف واجهة الدخول والفيديو نهائياً)
+          ## 🇩🇿 ALGER HOMTI · الجزائر حومتي 16 (`v11.0.0` — المرحلة 0 + المرحلة 1: إضاءة واقعية UE5، ظلال CSM عتادية Fast-Z، انعكاسات IBL Cubemap ومحلّل أداء حي)
 
-          تحديث إصلاحي مباشر (**`__SIZE__`**) يحل مشكلة الشاشة السوداء (`0 FPS`) ويحذف واجهة دخول لاما/العصابات وجميع الفيديوهات نهائياً، **مع الإبقاء على كل ميزات اللعبة كما هي تماماً بدون تغيير**:
+          أول مرحلة من خطة تطوير الجرافيك إلى مستوى **AAA / Dzair The Game** (**`__SIZE__`**) — جودة بصرية أعلى وأداء أسرع على الهواتف، **مع الحفاظ على 100% من ميزات اللعبة بدون أي حذف**:
 
-          ### ✅ الإصلاحات في `v10.0.1`:
-          1. **إصلاح الشاشة السوداء (`0 FPS`):** إضافة تعريف `layout(location = 2) in vec2 aUV;` المفقود داخل شادر الظلال `kShadowVert` (`ShadersGLES.h`)، والذي كان يوقف تجميع الشادر في OpenGL ES 3.0 على الهواتف الحقيقية فيبقى المشهد ثلاثي الأبعاد أسوداً على `0 FPS`.
-          2. **تفعيل فحص `glslangValidator` الرسمي من Khronos:** التحقق التلقائي من تجميع وربط جميع الـ 12 شادر (`6` برامج OpenGL ES 3.00) في الـ CI قبل بناء الـ APK.
-          3. **حذف واجهة دخول لاما والعصابات والفيديوهات نهائياً:** إزالة `AlgiersLobbyView` و`AlgiersStoryIntroOverlay` و`intro_story_lama.mp4` و`intro_alger_homti.mp4` (`0` ملفات `.mp4` داخل الـ APK!)، واستبدالها بشاشة بداية **مقام الشهيد** الثابتة البسيطة بدون أي فيديو.
-          4. **بدون تغيير أي شيء في اللعبة:** بقيت بدلة **Lacoste** المحسّنة (6 ألوان)، **`حانوت عمي عمر`** (14 منتجاً جزائرياً + 12 صوتاً بشرياً)، **TMAX 560** + **Driver 150 / Coxi 115 / Jockey 125**، معرض **37 مركبة** وقائمة **الأسلحة**، **14 علماً جزائرياً يرفرف**، تفاصيل الشارع الجزائري، و`__GLB_CNT__` مجسم (**`__TRIS__`** مثلث) كما هي بالكامل.
+          ### 🌟 الجديد في المرحلة 0 + المرحلة 1 (`v11.0.0`):
+          1. **ملف إعدادات جرافيك موحّد (`GraphicsConfig.h`) وسجل التراخيص (`CREDITS.md`):** توثيق كامل لجميع الـ 96 مجسم `CC0-1.0` والملفات الأصلية، وربط حقيقي لكل إعدادات الجودة الأربعة (`منخفض / متوسط / عالي / فائق 4K`).
+          2. **اختيار جودة ذكي تلقائي حسب RAM الهاتف (`AlgiersGLSurfaceView`):** بدلاً من إجبار كل الهواتف على Ultra 4K (`~15-22 FPS`)، يبدأ التطبيق تلقائياً على `متوسط` (`<=3.5GB`) أو `عالي` (`<=6.8GB`) أو `فائق 4K` (`>6.8GB`) مع إمكانية التبديل اليدوي في أي لحظة.
+          3. **ظلال متدرّجة عتادية `Fast-Z` ثنائية الطبقات (`2-Cascade CSM` + `sampler2DShadow` PCF):**
+             - إلغاء تخزين العمق اليدوي داخل `RGBA8` واستبداله بـ `GL_DEPTH_COMPONENT24` (مع fallback آمن إلى `16-bit`) بدون Color Attachment (`Fast-Z` أسرع حتى `2×` ونصف استهلاك ذاكرة الظلال!).
+             - **Cascade 0 (قريب ~24م):** دقة فائقة `~2.3 سم/تكسل` حول **LAMA** والدراجات والسيارات وحانوت عمي عمر.
+             - **Cascade 1 (بعيد حتى ~296م):** ظلال معمارية طويلة للعمارات ومقام الشهيد مع تحديث كل إطارين في `متوسط/عالي` (`50%` توفير إضافي) ودمج ناعم بدون خطوط قطع + `4-tap Vogel × 2×2 HW PCF` (= 16 عينة ناعمة!).
+          4. **خريطة انعكاسات سماء ديناميكية `samplerCube IBL` (5 مستويات Mip للخشونة):** تُولَّد تلقائياً عند تغيير الوقت/الطقس (`<0.3 ms`) لتمنح السيارات (`clearcoat`) والزجاج والفولاذ وبرك الإسفلت وبحر خليج الجزائر انعكاسات حقيقية للسماء والشمس والأفق الجزائري.
+          5. **إضاءة Dzair الدافئة والأجواء والـ Filmic Polish:** زاوية شمس منخفضة دافئة لظلال قطرية سينمائية في الظهر والغروب والفجر والليل، أشعة شمس جوّية ناعمة (`crepuscular shafts`)، **Vignette** بصري خفيف، و**Dither/Micro-grain** لإزالة تدرجات OLED.
+          6. **محلّل أداء حيّ (`Live Profiler v11.0`):** يعرض `FPS`، أوقات `CPU (Sim / CSM / Scene ms)`، عدد `Draw Calls` و`kTris`، تقدير `VRAM MB`، حالة `CSM` و`Anisotropy` — يُفعَّل من الإعدادات.
+          7. **تحسينات أداء + إصلاح تداخل شريط المهام العلوي:** ترشيح `bilinear` أسرع `2×` على Mali لوضعي `منخفض/متوسط`، تخزين مواقع Uniforms للسماء والبحر، وإبعاد شارة **`★ LAMA #1`** قليلاً للأسفل على الشاشات الضيقة (`20:9`) لمنع تداخلها مع أزرار الشريط العلوي.
+          8. **كل الميزات محفوظة 100%:** التحطّم، 37 مركبة، الشرطة، المقهى، الأسلحة، **`حانوت عمي عمر`** (14 منتجاً + 12 صوتاً بشرياً)، 6 بدلات **Lacoste**، الموسيقى، الأذان، الميمز، 14 علماً يرفرف، 0 حواجز طرق، 0 Google TTS، 0 `.mp4`، `__GLB_CNT__` مجسم (**`__TRIS__`** مثلث).
 
           ---
           - **المعمارية:** `arm64-v8a` + `armeabi-v7a` (Android 7.0+ / OpenGL ES 3.0)
@@ -275,7 +282,7 @@ jobs:
           else
             gh release create "$TAG" "$APK" \
               --target "${GITHUB_SHA}" \
-              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v10.0.1 FIX)" \
+              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v11.0.0 · Phase 1 UE5 Lighting & CSM)" \
               --notes-file /tmp/release_notes.md \
               --prerelease \
               --latest=false

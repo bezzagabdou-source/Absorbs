@@ -4,7 +4,7 @@ namespace ElBahdja::Android::Shaders
 {
 
 // ============================================================================
-// 1. SHADOW MAP PASS (Universal RGBA8 24-bit depth + 14-Bone LBS + Wheel Spin!)
+// 1. SHADOW MAP PASS (v11.0 Fast-Z Hardware Depth-Only + 14-Bone LBS + Wheel!)
 // ============================================================================
 inline constexpr const char* kShadowVert = R"(#version 300 es
 precision highp float;
@@ -18,7 +18,6 @@ uniform mat4 uBones[14];
 uniform vec4 uRigA; // heightM, gaitOrSpin, moveOrSteer, mode (0=rigid, 1=LBS14, 3=wheelRig, -1=wind)
 uniform vec4 uRigB; // wheelRig: (frontZ, rearZ, wheelY, trackHalfX); wind: (.z=time)
 uniform vec4 uRigC;
-out float vDepth;
 
 vec3 rotX(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x, v.y*c - v.z*s, v.y*s + v.z*c); }
 vec3 rotY(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x*c + v.z*s, v.y, -v.x*s + v.z*c); }
@@ -66,25 +65,14 @@ void main() {
         float hF = clamp(aPos.y * 0.18, 0.0, 1.5);
         lp.x += sin(uRigB.z * 1.45 + uRigA.y + aPos.y * 0.7) * 0.065 * hF * hF;
     }
-    vec4 clip = uLightMVP * vec4(lp, 1.0);
-    gl_Position = clip;
-    vDepth = clip.z * 0.5 + 0.5;
+    gl_Position = uLightMVP * vec4(lp, 1.0);
 }
 )";
 
 inline constexpr const char* kShadowFrag = R"(#version 300 es
-precision highp float;
-in float vDepth;
-out vec4 fragColor;
+precision mediump float;
 void main() {
-    // True 24-bit RGB depth packing (16,777,216 discrete levels -> ZERO shadow zebra/black banding!)
-    float d = clamp(vDepth, 0.0, 0.999999);
-    float s = d * 255.0;
-    float r = floor(s);
-    float s2 = (s - r) * 255.0;
-    float g = floor(s2);
-    float b = floor((s2 - g) * 255.0);
-    fragColor = vec4(r, g, b, 255.0) / 255.0;
+    // Hardware depth-only Fast-Z pass: GPU writes depth buffer at up to 2x rate with zero color bandwidth!
 }
 )";
 
@@ -106,6 +94,7 @@ uniform mat4 uModel;
 uniform mat4 uLocalNorm;
 uniform mat4 uViewProj;
 uniform mat4 uLightVP;
+uniform mat4 uLightVP1;
 uniform mat4 uBones[14];
 uniform vec2 uUVScale;
 uniform vec4 uRigA; // heightM, gaitOrSpin, moveOrSteer, mode (0=rigid, 1=LBS14, 3=wheelRig, -1=wind)
@@ -119,6 +108,7 @@ out vec3 vWorldNormal;
 out vec2 vUV;
 out vec4 vColor;
 out vec4 vLightSpace;
+out vec4 vLightSpace1;
 
 vec3 rotX(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x, v.y*c - v.z*s, v.y*s + v.z*c); }
 vec3 rotY(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x*c + v.z*s, v.y, -v.x*s + v.z*c); }
@@ -203,13 +193,16 @@ void main() {
     vWorldNormal = normalize(nmat * ln);
     vUV = aUV * uUVScale;
     vColor = aColor;
-    vLightSpace = uLightVP * vec4(wp.xyz + vWorldNormal * 0.09, 1.0);
+    vLightSpace  = uLightVP  * vec4(wp.xyz + vWorldNormal * 0.06, 1.0);
+    vLightSpace1 = uLightVP1 * vec4(wp.xyz + vWorldNormal * 0.24, 1.0);
     gl_Position = uViewProj * wp;
 }
 )";
 
 inline constexpr const char* kPbrFrag = R"(#version 300 es
 precision highp float;
+precision highp sampler2DShadow;
+precision mediump samplerCube;
 
 in vec3 vWorldPos;
 in vec3 vLocalPos;
@@ -218,6 +211,7 @@ in vec3 vWorldNormal;
 in vec2 vUV;
 in vec4 vColor;
 in vec4 vLightSpace;
+in vec4 vLightSpace1;
 
 uniform vec4 uBaseColor;     // linear RGB + alpha
 uniform vec3 uEmissive;      // linear HDR RGB
@@ -229,9 +223,11 @@ uniform float uTriplanar;    // 0 = mesh UV, >0 = world-space triplanar tile fre
 uniform float uMatKind;      // 0=std, 1=trav, 2=plaster, 3=asph, 4=glass, 5=car, 6=foliage, 7=sign, 8=human, 9=cloth, 11=LamaLacoste
 uniform float uBumpStrength; // derivative relief strength
 uniform float uUseShadow;    // 0 or 1
-uniform float uShadowTexel;  // 1.0 / shadowSize
+uniform float uShadowTexel;  // 1.0 / shadowCascadeSize
+uniform float uHasCascade1;  // 0 = single cascade, 1 = 2-cascade horizontal atlas (near|far)
 uniform float uNightFactor;  // 0=day, 1=night
 uniform float uTime;
+uniform vec4 uScreenParams;  // (1/viewW, 1/viewH, polishOn, shaftsOn)
 
 uniform vec3 uCamPos;
 uniform vec3 uSunDir;
@@ -253,8 +249,9 @@ uniform vec4 uPointLight2PosR;
 uniform vec3 uPointLight2Col;
 
 uniform sampler2D uAlbedoTex;
-uniform sampler2D uShadowMap;
+uniform highp sampler2DShadow uShadowMap;
 uniform sampler2D uLacosteTex;
+uniform mediump samplerCube uEnvMap;
 
 out vec4 fragColor;
 
@@ -264,35 +261,57 @@ float hash12(vec2 p) {
     return fract((p3.x + p3.y) * p3.z);
 }
 
-float unpackDepth(vec3 rgb) {
-    return rgb.r + rgb.g * (1.0 / 255.0) + rgb.b * (1.0 / 65025.0);
+// v11.0: Hardware 2x2 bilinear PCF x 4-tap rotated Vogel disk = 16 effective shadow samples!
+float sampleCsmTile(vec3 proj, float ndl, float uOff, float uScale, float biasMul, float radMul, mat2 rot) {
+    float slope = sqrt(max(1.0 - ndl * ndl, 0.0)) / max(ndl, 0.25);
+    float bias = clamp((0.00065 + 0.00125 * slope) * biasMul, 0.0005, 0.0055);
+    float refZ = clamp(proj.z - bias, 0.0, 0.9999);
+    vec2 r = vec2(uShadowTexel * uScale, uShadowTexel) * radMul;
+    float uMin = uOff + uShadowTexel * uScale * 1.5;
+    float uMax = uOff + uScale - uShadowTexel * uScale * 1.5;
+    float vMin = uShadowTexel * 1.5;
+    float vMax = 1.0 - uShadowTexel * 1.5;
+    vec2 baseUv = vec2(uOff + proj.x * uScale, proj.y);
+    vec2 o0 = rot * vec2( 0.86,  0.34) * r;
+    vec2 o1 = rot * vec2(-0.36,  0.88) * r;
+    vec2 o2 = rot * vec2(-0.84, -0.44) * r;
+    vec2 o3 = rot * vec2( 0.44, -0.82) * r;
+    float s = texture(uShadowMap, vec3(clamp(baseUv + o0, vec2(uMin, vMin), vec2(uMax, vMax)), refZ));
+    s += texture(uShadowMap, vec3(clamp(baseUv + o1, vec2(uMin, vMin), vec2(uMax, vMax)), refZ));
+    s += texture(uShadowMap, vec3(clamp(baseUv + o2, vec2(uMin, vMin), vec2(uMax, vMax)), refZ));
+    s += texture(uShadowMap, vec3(clamp(baseUv + o3, vec2(uMin, vMin), vec2(uMax, vMax)), refZ));
+    return s * 0.25;
 }
 
-// v7.0.0: High-speed crisp 5-tap rotated Vogel/Poisson disk PCF (44% faster + sharper penumbra than 9-tap!)
-float calcShadow(vec4 ls, float ndl) {
+float calcShadow(vec4 ls0, vec4 ls1, float ndl) {
     if (uUseShadow < 0.5) return 1.0;
-    vec3 proj = ls.xyz / ls.w;
-    proj = proj * 0.5 + 0.5;
-    if (proj.x <= 0.015 || proj.x >= 0.985 || proj.y <= 0.015 || proj.y >= 0.985 || proj.z <= 0.0 || proj.z >= 0.992) {
-        return 1.0;
-    }
-    float edgeDist = min(min(proj.x, 1.0 - proj.x), min(proj.y, 1.0 - proj.y));
-    float edgeFade = smoothstep(0.015, 0.12, edgeDist);
-
-    float slope = sqrt(max(1.0 - ndl * ndl, 0.0)) / max(ndl, 0.28);
-    float bias = clamp(0.0014 + 0.0019 * slope, 0.0014, 0.0062);
-
     float ang = hash12(gl_FragCoord.xy) * 6.2831853;
     float cs = cos(ang), sn = sin(ang);
     mat2 rot = mat2(cs, -sn, sn, cs);
-    float r = uShadowTexel * 1.15;
 
-    float occ = (proj.z - bias > unpackDepth(texture(uShadowMap, proj.xy).rgb)) ? 0.0 : 1.5;
-    occ += (proj.z - bias > unpackDepth(texture(uShadowMap, proj.xy + rot * vec2( 0.85,  0.32) * r).rgb)) ? 0.0 : 1.0;
-    occ += (proj.z - bias > unpackDepth(texture(uShadowMap, proj.xy + rot * vec2(-0.35,  0.86) * r).rgb)) ? 0.0 : 1.0;
-    occ += (proj.z - bias > unpackDepth(texture(uShadowMap, proj.xy + rot * vec2(-0.82, -0.44) * r).rgb)) ? 0.0 : 1.0;
-    occ += (proj.z - bias > unpackDepth(texture(uShadowMap, proj.xy + rot * vec2( 0.42, -0.80) * r).rgb)) ? 0.0 : 1.0;
-    return mix(1.0, occ / 5.5, edgeFade);
+    float c0Scale = (uHasCascade1 > 0.5) ? 0.5 : 1.0;
+    vec3 p0 = (ls0.xyz / ls0.w) * 0.5 + 0.5;
+    bool in0 = (p0.x > 0.01 && p0.x < 0.99 && p0.y > 0.01 && p0.y < 0.99 && p0.z > 0.0 && p0.z < 0.996);
+    float w0 = 0.0;
+    float s0 = 1.0;
+    if (in0) {
+        float e0 = min(min(p0.x, 1.0 - p0.x), min(p0.y, 1.0 - p0.y));
+        w0 = smoothstep(0.01, 0.14, e0);
+        s0 = sampleCsmTile(p0, ndl, 0.0, c0Scale, 1.0, 1.25, rot);
+        if (w0 >= 0.999) return s0;
+    }
+    if (uHasCascade1 > 0.5) {
+        vec3 p1 = (ls1.xyz / ls1.w) * 0.5 + 0.5;
+        bool in1 = (p1.x > 0.015 && p1.x < 0.985 && p1.y > 0.015 && p1.y < 0.985 && p1.z > 0.0 && p1.z < 0.996);
+        float s1 = 1.0;
+        if (in1) {
+            float e1 = min(min(p1.x, 1.0 - p1.x), min(p1.y, 1.0 - p1.y));
+            float fade1 = smoothstep(0.015, 0.14, e1);
+            s1 = mix(1.0, sampleCsmTile(p1, ndl, 0.5, 0.5, 1.65, 1.45, rot), fade1);
+        }
+        return mix(s1, s0, w0);
+    }
+    return mix(1.0, s0, w0);
 }
 
 // Seamless world-space triplanar texture sample (zero stretched UVs on curved lofts & buildings!)
@@ -599,23 +618,28 @@ void main() {
     float G = (ndv / (ndv * (1.0 - k) + k)) * (ndl / (ndl * (1.0 - k) + k));
     vec3 spec = (D * F * G) / (4.0 * ndv * ndl + 0.001);
 
-    // Balanced automotive clearcoat reflection (neutral pale sunlit sky — ZERO neon electric-blue blowout on white cars!)
+    // v11.0: Dynamic Sky Cubemap IBL (roughness pre-convolved 5-mip HDR-encoded samplerCube!)
     vec3 R = reflect(-V, N);
+    vec3 envSpecRaw = textureLod(uEnvMap, R, clamp(rough * 4.0, 0.0, 4.0)).rgb * 3.0;
+    vec3 envIrradRaw = textureLod(uEnvMap, N, 4.0).rgb * 3.0;
+
+    // Automotive clearcoat reflection powered by crisp real sky/horizon/sun cubemap!
     vec3 clearcoatEnv = vec3(0.0);
     if (uClearcoat > 0.01) {
-        float ccSpec = pow(ndh, 196.0) * uClearcoat * 0.62;
+        float ccSpec = pow(ndh, 210.0) * uClearcoat * 0.68;
         spec += vec3(ccSpec);
-        float fresRim = pow(1.0 - ndv, 4.2) * uClearcoat;
-        float skyBand = smoothstep(0.0, 0.55, R.y);
-        vec3 reflNeutral = mix(vec3(0.24, 0.22, 0.20), vec3(0.68, 0.78, 0.90), skyBand);
-        float horGlint = smoothstep(-0.04, 0.03, R.y) * (1.0 - smoothstep(0.03, 0.20, R.y));
-        clearcoatEnv = (reflNeutral * 0.24 + vec3(0.95, 0.90, 0.80) * horGlint * 0.22) * fresRim * mix(1.0, 0.28, uNightFactor);
+        float fresRim = (0.04 + 0.96 * pow(1.0 - ndv, 4.4)) * uClearcoat;
+        vec3 ccCube = textureLod(uEnvMap, R, 0.25).rgb * 3.0;
+        // Neutralize excessive sky-blue cast so white Algerian cars stay crisp warm-ivory!
+        float ccLuma = dot(ccCube, vec3(0.299, 0.587, 0.114));
+        vec3 ccBalanced = mix(vec3(ccLuma), ccCube, 0.58);
+        clearcoatEnv = ccBalanced * fresRim * mix(0.46, 0.22, uNightFactor);
     }
-    spec = min(spec, vec3(1.65));
+    spec = min(spec, vec3(1.85));
 
     vec3 kD = (vec3(1.0) - F) * (1.0 - metal);
-    float shadow = (ndl > 0.001) ? calcShadow(vLightSpace, max(dot(geomN, L), 0.0)) : 0.0;
-    // v7.0.0: Crisp dramatic Dzair photographic shadow contrast (matches IMG_2728-2730 sun vs cool-slate shade!)
+    float shadow = (ndl > 0.001) ? calcShadow(vLightSpace, vLightSpace1, max(dot(geomN, L), 0.0)) : 0.0;
+    // v11.0: Crisp dramatic Dzair photographic shadow contrast (sunlit warm ochre vs cool-slate shade!)
     vec3 direct = (kD * albedo / 3.14159265 + spec) * uSunColor * ndl * mix(0.055, 1.0, shadow);
 
     // Backlit palm foliage translucency / Human skin SSS wrap / Woven cloth velvet grazing sheen!
@@ -657,18 +681,20 @@ void main() {
         direct += uSunColor * mix(vec3(0.88, 0.92, 0.98), albedo, 0.4) * steelStreak * 0.38 * mix(0.25, 1.0, shadow);
     }
 
-    // Energy-conserving hemisphere GI with cool dusty-slate shadow fill (matches IMG_2728-2730!)
+    // Energy-conserving hemisphere + pre-convolved cubemap IBL GI with cool dusty-slate shadow fill!
     float hemi = N.y * 0.5 + 0.5;
-    float cavityAO = mix(0.62, 1.0, clamp(microH * 0.55 + 0.45, 0.0, 1.0));
-    vec3 shadowCol = mix(vec3(0.46, 0.51, 0.60), vec3(1.0), shadow);
-    vec3 envDiff = mix(uBounceColor, uSkyColor, hemi) * cavityAO * shadowCol;
-    vec3 ambient = albedo * envDiff * (1.0 - metal * 0.58);
+    float cavityAO = mix(0.60, 1.0, clamp(microH * 0.55 + 0.45, 0.0, 1.0));
+    vec3 shadowCol = mix(vec3(0.45, 0.51, 0.61), vec3(1.0), shadow);
+    vec3 baseHemi = mix(uBounceColor, uSkyColor, hemi);
+    vec3 envDiff = mix(baseHemi, envIrradRaw * 0.48, 0.36) * cavityAO * shadowCol;
+    vec3 ambient = albedo * envDiff * (1.0 - metal * 0.62);
 
-    // Neutral-balanced metallic/glass reflection + clearcoat rim (never floods white cars blue!)
-    float skyRef = smoothstep(-0.12, 0.65, R.y);
-    vec3 neutralSky = mix(vec3(dot(uSkyColor, vec3(0.3,0.59,0.11))), uSkyColor, 0.42);
-    vec3 envSpecCol = mix(uBounceColor * 0.70, neutralSky * 1.15, skyRef);
-    ambient += envSpecCol * F0 * (1.0 - rough * 0.82) * 0.55 + clearcoatEnv;
+    // Split-sum roughness-Schlick Fresnel IBL specular reflection (real sky + horizon + sun on glass/chrome/paint!)
+    vec3 F_ibl = F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(1.0 - ndv, 5.0);
+    float specLuma = dot(envSpecRaw, vec3(0.299, 0.587, 0.114));
+    vec3 envSpecCol = mix(vec3(specLuma), envSpecRaw, mix(0.54, 0.78, metal));
+    float iblGain = mix(0.52, 0.92, metal) * mix(1.0, 0.42, rough * rough);
+    ambient += envSpecCol * F_ibl * iblGain * mix(0.58, 1.0, shadow) + clearcoatEnv;
 
     // Dynamic point lights: 0 = flame/muzzle, 1 = vehicle LEDs, 2 = flashing police barrage beacon!
     vec3 ptLight = vec3(0.0);
@@ -706,20 +732,35 @@ void main() {
     float hiLum = max(dot(color, vec3(0.2126, 0.7152, 0.0722)) - 1.05, 0.0);
     color += vec3(1.05, 0.86, 0.60) * min(hiLum * 0.16, 0.38) * mix(1.0, 0.45, uNightFactor);
 
-    // v8.0.0: Height-aware Mediterranean coastal valley mist + directional Mie aerial perspective!
+    // v11.0: Height-aware Mediterranean coastal mist + directional Mie aerial sun shafts!
     float camDist = length(uCamPos - vWorldPos);
-    float fogLinear = clamp((camDist - uFogStart * 0.38) / max(uFogEnd - uFogStart * 0.38, 1.0), 0.0, 1.0);
-    float heightMist = exp(-max(vWorldPos.y - 2.0, 0.0) * 0.022) * (1.0 - exp(-camDist * 0.0026)) * 0.24;
+    float fogLinear = clamp((camDist - uFogStart * 0.36) / max(uFogEnd - uFogStart * 0.36, 1.0), 0.0, 1.0);
+    float heightMist = exp(-max(vWorldPos.y - 2.0, 0.0) * 0.022) * (1.0 - exp(-camDist * 0.0028)) * 0.25;
     float fogT = clamp(smoothstep(0.0, 1.0, fogLinear) * 0.80 + heightMist, 0.0, 0.88);
-    float sunAlign = pow(max(dot(-V, L), 0.0), 4.2);
-    vec3 coolDist = mix(uFogColor, uSkyColor * 0.92, 0.22 * (1.0 - uNightFactor));
-    vec3 dustyHazeCol = mix(coolDist, vec3(0.97, 0.84, 0.65), (0.24 + 0.42 * sunAlign) * (1.0 - uNightFactor))
-                      + uSunColor * sunAlign * (0.44 * (1.0 - uNightFactor));
-    color = mix(color, dustyHazeCol, fogT);
+    float sunAlign = pow(max(dot(-V, L), 0.0), 4.0);
+    float dayAmt = 1.0 - uNightFactor;
+    float shaftGlow = 0.0;
+    if (uScreenParams.w > 0.5 && dayAmt > 0.08) {
+        float lowSun = clamp(1.25 - L.y * 1.65, 0.15, 1.0);
+        float distMask = clamp((camDist - 12.0) / 140.0, 0.0, 1.0);
+        float rayRib = 0.70 + 0.30 * sin(vWorldPos.x * 0.065 - vWorldPos.z * 0.052 + uTime * 0.12);
+        shaftGlow = pow(max(dot(-V, L), 0.0), 6.5) * lowSun * distMask * rayRib * dayAmt * mix(0.45, 1.0, shadow);
+    }
+    vec3 coolDist = mix(uFogColor, uSkyColor * 0.92, 0.22 * dayAmt);
+    vec3 dustyHazeCol = mix(coolDist, vec3(0.98, 0.84, 0.64), (0.24 + 0.44 * sunAlign) * dayAmt)
+                      + uSunColor * sunAlign * (0.46 * dayAmt);
+    color = mix(color, dustyHazeCol, fogT) + uSunColor * vec3(1.05, 0.86, 0.62) * shaftGlow * 0.14;
 
-    // Warm desaturated photorealistic Algiers Filmic ACES grade (zero cartoony neon!)
-    vec3 warmBalance = mix(vec3(1.03, 0.99, 0.92), vec3(0.92, 0.95, 1.04), uNightFactor);
-    vec3 outCol = filmicGrade(color * warmBalance, uExposure, mix(0.84, 0.94, uNightFactor) * clamp(uVibrance, 0.82, 1.06));
+    // Warm desaturated photorealistic Algiers Filmic ACES grade + subtle optical vignette & OLED dither!
+    vec3 warmBalance = mix(vec3(1.03, 0.99, 0.91), vec3(0.92, 0.95, 1.05), uNightFactor);
+    vec3 outCol = filmicGrade(color * warmBalance, uExposure, mix(0.85, 0.95, uNightFactor) * clamp(uVibrance, 0.82, 1.06));
+    if (uScreenParams.z > 0.5) {
+        vec2 sc = gl_FragCoord.xy * uScreenParams.xy * 2.0 - 1.0;
+        float vig = clamp(dot(sc, sc) * 0.145, 0.0, 0.22);
+        outCol *= (1.0 - vig);
+        float grain = (hash12(gl_FragCoord.xy + fract(uTime) * 37.0) - 0.5) * (1.2 / 255.0);
+        outCol = clamp(outCol + vec3(grain), 0.0, 0.98);
+    }
     fragColor = vec4(outCol, alpha);
 }
 )";
@@ -737,36 +778,45 @@ layout(location = 3) in vec4 aSplat;
 
 uniform mat4 uViewProj;
 uniform mat4 uLightVP;
+uniform mat4 uLightVP1;
 
 out vec3 vWorldPos;
 out vec3 vWorldNormal;
 out vec4 vSplat;
 out vec4 vLightSpace;
+out vec4 vLightSpace1;
 
 void main() {
     vWorldPos = aPos;
     vWorldNormal = normalize(aNormal);
     vSplat = aSplat;
-    vLightSpace = uLightVP * vec4(aPos + vWorldNormal * 0.16, 1.0);
+    vLightSpace  = uLightVP  * vec4(aPos + vWorldNormal * 0.08, 1.0);
+    vLightSpace1 = uLightVP1 * vec4(aPos + vWorldNormal * 0.26, 1.0);
     gl_Position = uViewProj * vec4(aPos, 1.0);
 }
 )";
 
 inline constexpr const char* kTerrainFrag = R"(#version 300 es
 precision highp float;
+precision highp sampler2DShadow;
+precision mediump samplerCube;
 in vec3 vWorldPos;
 in vec3 vWorldNormal;
 in vec4 vSplat;
 in vec4 vLightSpace;
+in vec4 vLightSpace1;
 
 uniform sampler2D uTexPlaza;      // TEX_PLAZA_GRANITE
 uniform sampler2D uTexGrass;      // TEX_MED_GRASS
 uniform sampler2D uTexRock;       // TEX_LIMESTONE
 uniform sampler2D uTexAsphalt;    // TEX_ASPHALT
-uniform sampler2D uShadowMap;
+uniform highp sampler2DShadow uShadowMap;
+uniform mediump samplerCube uEnvMap;
 
 uniform float uUseShadow;
 uniform float uShadowTexel;
+uniform float uHasCascade1;
+uniform vec4 uScreenParams;       // (1/viewW, 1/viewH, polishOn, shaftsOn)
 uniform vec3 uCamPos;
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
@@ -793,38 +843,53 @@ float hash12(vec2 p) {
     return fract((p3.x + p3.y) * p3.z);
 }
 
-float unpackDepth(vec3 rgb) {
-    return rgb.r + rgb.g * (1.0 / 255.0) + rgb.b * (1.0 / 65025.0);
+// v11.0: 2-Cascade Hardware PCF soft shadows (4 taps x 2x2 HW bilinear = 16 effective samples!)
+float sampleCsmTileT(vec3 proj, float ndl, float uOff, float uScale, float biasMul, float radMul, mat2 rot) {
+    float slope = sqrt(max(1.0 - ndl * ndl, 0.0)) / max(ndl, 0.26);
+    float bias = clamp((0.00075 + 0.00135 * slope) * biasMul, 0.0006, 0.0058);
+    float refZ = clamp(proj.z - bias, 0.0, 0.9999);
+    vec2 r = vec2(uShadowTexel * uScale, uShadowTexel) * radMul;
+    float uMin = uOff + uShadowTexel * uScale * 1.5;
+    float uMax = uOff + uScale - uShadowTexel * uScale * 1.5;
+    float vMin = uShadowTexel * 1.5;
+    float vMax = 1.0 - uShadowTexel * 1.5;
+    vec2 baseUv = vec2(uOff + proj.x * uScale, proj.y);
+    float s = texture(uShadowMap, vec3(clamp(baseUv + rot * vec2( 0.86,  0.34) * r, vec2(uMin, vMin), vec2(uMax, vMax)), refZ));
+    s += texture(uShadowMap, vec3(clamp(baseUv + rot * vec2(-0.36,  0.88) * r, vec2(uMin, vMin), vec2(uMax, vMax)), refZ));
+    s += texture(uShadowMap, vec3(clamp(baseUv + rot * vec2(-0.84, -0.44) * r, vec2(uMin, vMin), vec2(uMax, vMax)), refZ));
+    s += texture(uShadowMap, vec3(clamp(baseUv + rot * vec2( 0.44, -0.82) * r, vec2(uMin, vMin), vec2(uMax, vMax)), refZ));
+    return s * 0.25;
 }
 
-float hashT(vec2 p) {
-    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-    p3 += dot(p3, p3.yzx + 33.33);
-    return fract((p3.x + p3.y) * p3.z);
-}
-
-// v7.0.0: High-speed crisp 5-tap rotated Vogel PCF for terrain (44% faster + razor-sharp shadows!)
-float calcShadow(vec4 ls, float ndl) {
+float calcShadow(vec4 ls0, vec4 ls1, float ndl) {
     if (uUseShadow < 0.5) return 1.0;
-    vec3 proj = ls.xyz / ls.w;
-    proj = proj * 0.5 + 0.5;
-    if (proj.x <= 0.015 || proj.x >= 0.985 || proj.y <= 0.015 || proj.y >= 0.985 || proj.z <= 0.0 || proj.z >= 0.992) {
-        return 1.0;
-    }
-    float edgeDist = min(min(proj.x, 1.0 - proj.x), min(proj.y, 1.0 - proj.y));
-    float edgeFade = smoothstep(0.015, 0.12, edgeDist);
-    float slope = sqrt(max(1.0 - ndl * ndl, 0.0)) / max(ndl, 0.28);
-    float bias = clamp(0.0016 + 0.0021 * slope, 0.0016, 0.0068);
-    float ang = hashT(gl_FragCoord.xy) * 6.2831853;
+    float ang = hash12(gl_FragCoord.xy) * 6.2831853;
     float cs = cos(ang), sn = sin(ang);
     mat2 rot = mat2(cs, -sn, sn, cs);
-    float r = uShadowTexel * 1.15;
-    float occ = (proj.z - bias > unpackDepth(texture(uShadowMap, proj.xy).rgb)) ? 0.0 : 1.5;
-    occ += (proj.z - bias > unpackDepth(texture(uShadowMap, proj.xy + rot * vec2( 0.85,  0.32) * r).rgb)) ? 0.0 : 1.0;
-    occ += (proj.z - bias > unpackDepth(texture(uShadowMap, proj.xy + rot * vec2(-0.35,  0.86) * r).rgb)) ? 0.0 : 1.0;
-    occ += (proj.z - bias > unpackDepth(texture(uShadowMap, proj.xy + rot * vec2(-0.82, -0.44) * r).rgb)) ? 0.0 : 1.0;
-    occ += (proj.z - bias > unpackDepth(texture(uShadowMap, proj.xy + rot * vec2( 0.42, -0.80) * r).rgb)) ? 0.0 : 1.0;
-    return mix(1.0, occ / 5.5, edgeFade);
+
+    float c0Scale = (uHasCascade1 > 0.5) ? 0.5 : 1.0;
+    vec3 p0 = (ls0.xyz / ls0.w) * 0.5 + 0.5;
+    bool in0 = (p0.x > 0.01 && p0.x < 0.99 && p0.y > 0.01 && p0.y < 0.99 && p0.z > 0.0 && p0.z < 0.996);
+    float w0 = 0.0;
+    float s0 = 1.0;
+    if (in0) {
+        float e0 = min(min(p0.x, 1.0 - p0.x), min(p0.y, 1.0 - p0.y));
+        w0 = smoothstep(0.01, 0.14, e0);
+        s0 = sampleCsmTileT(p0, ndl, 0.0, c0Scale, 1.0, 1.25, rot);
+        if (w0 >= 0.999) return s0;
+    }
+    if (uHasCascade1 > 0.5) {
+        vec3 p1 = (ls1.xyz / ls1.w) * 0.5 + 0.5;
+        bool in1 = (p1.x > 0.015 && p1.x < 0.985 && p1.y > 0.015 && p1.y < 0.985 && p1.z > 0.0 && p1.z < 0.996);
+        float s1 = 1.0;
+        if (in1) {
+            float e1 = min(min(p1.x, 1.0 - p1.x), min(p1.y, 1.0 - p1.y));
+            float fade1 = smoothstep(0.015, 0.14, e1);
+            s1 = mix(1.0, sampleCsmTileT(p1, ndl, 0.5, 0.5, 1.65, 1.45, rot), fade1);
+        }
+        return mix(s1, s0, w0);
+    }
+    return mix(1.0, s0, w0);
 }
 
 vec3 filmicGrade(vec3 hdr, float exposure, float vibrance) {
@@ -926,14 +991,23 @@ void main() {
     N = normalize(mix(N, geomN, damp * 0.65));
     float spec = pow(max(dot(N, H), 0.0), mix(36.0, 128.0, damp)) * mix(mix(0.010, 0.032, w.r), 0.24, damp);
 
-    float shadow = (ndl > 0.001) ? calcShadow(vLightSpace, max(dot(geomN, L), 0.0)) : 0.0;
-    // v7.0.0: Crisp deep Dzair ground shadows (warm golden sunlight vs cool dusty-slate shade!)
+    float shadow = (ndl > 0.001) ? calcShadow(vLightSpace, vLightSpace1, max(dot(geomN, L), 0.0)) : 0.0;
+    // v11.0: Crisp deep Dzair ground shadows (warm golden sunlight vs cool dusty-slate shade!)
     vec3 direct = (albedo / 3.14159265 + vec3(spec)) * uSunColor * ndl * mix(0.06, 1.0, shadow);
 
     float hemi = N.y * 0.5 + 0.5;
-    float cavity = mix(0.64, 1.0, clamp(microH * 0.65 + 0.35, 0.0, 1.0));
-    vec3 shadowCol = mix(vec3(0.48, 0.53, 0.62), vec3(1.0), shadow);
-    vec3 ambient = albedo * mix(uBounceColor, uSkyColor, hemi) * cavity * shadowCol;
+    float cavity = mix(0.62, 1.0, clamp(microH * 0.65 + 0.35, 0.0, 1.0));
+    vec3 shadowCol = mix(vec3(0.46, 0.52, 0.62), vec3(1.0), shadow);
+    vec3 envIrrT = textureLod(uEnvMap, N, 4.0).rgb * 3.0;
+    vec3 envDiffT = mix(mix(uBounceColor, uSkyColor, hemi), envIrrT * 0.45, 0.32);
+    vec3 ambient = albedo * envDiffT * cavity * shadowCol;
+    if (damp > 0.04) {
+        vec3 Rt = reflect(-V, N);
+        float ndvT = max(dot(N, V), 0.001);
+        float fresT = 0.02 + 0.98 * pow(1.0 - ndvT, 4.6);
+        vec3 pudRefl = textureLod(uEnvMap, Rt, mix(2.4, 0.45, damp)).rgb * 3.0;
+        ambient += pudRefl * fresT * damp * 0.58 * mix(0.45, 1.0, shadow);
+    }
 
     // Dynamic vehicle headlights, eternal flame & flashing police barrage beacon on ground!
     vec3 pt = vec3(0.0);
@@ -955,16 +1029,24 @@ void main() {
 
     vec3 color = direct + ambient + pt;
     float camDist = length(uCamPos - vWorldPos);
-    float fogT = clamp((camDist - uFogStart * 0.40) / max(uFogEnd - uFogStart * 0.40, 1.0), 0.0, 1.0);
-    float valleyMist = exp(-max(vWorldPos.y - 2.0, 0.0) * 0.022) * (1.0 - exp(-camDist * 0.0024)) * 0.22;
+    float fogT = clamp((camDist - uFogStart * 0.38) / max(uFogEnd - uFogStart * 0.38, 1.0), 0.0, 1.0);
+    float valleyMist = exp(-max(vWorldPos.y - 2.0, 0.0) * 0.022) * (1.0 - exp(-camDist * 0.0026)) * 0.24;
     float fMix = clamp(fogT * fogT * 0.78 + valleyMist, 0.0, 0.86);
     float sunIn = pow(max(dot(-V, L), 0.0), 4.0);
     float isDay = clamp(uSunDir.y * 4.0 + 0.2, 0.0, 1.0);
-    vec3 tFogCol = mix(uFogColor, vec3(0.96, 0.83, 0.64), (0.20 + 0.40 * sunIn) * isDay)
-                 + uSunColor * sunIn * (0.36 * isDay);
+    vec3 tFogCol = mix(uFogColor, vec3(0.97, 0.83, 0.63), (0.22 + 0.42 * sunIn) * isDay)
+                 + uSunColor * sunIn * (0.38 * isDay);
     color = mix(color, tFogCol, fMix);
 
-    fragColor = vec4(filmicGrade(color, uExposure, uVibrance), 1.0);
+    vec3 outCol = filmicGrade(color, uExposure, uVibrance);
+    if (uScreenParams.z > 0.5) {
+        vec2 sc = gl_FragCoord.xy * uScreenParams.xy * 2.0 - 1.0;
+        float vig = clamp(dot(sc, sc) * 0.145, 0.0, 0.22);
+        outCol *= (1.0 - vig);
+        float dither = (hash12(gl_FragCoord.xy) - 0.5) * (1.1 / 255.0);
+        outCol = clamp(outCol + vec3(dither), 0.0, 0.97);
+    }
+    fragColor = vec4(outCol, 1.0);
 }
 )";
 
@@ -995,6 +1077,7 @@ uniform vec3 uHorizonCol;
 uniform vec3 uSunDiscCol;
 uniform float uTime;
 uniform float uNightFactor;
+uniform vec4 uScreenParams; // (1/viewW, 1/viewH, polishOn, shaftsOn)
 out vec4 fragColor;
 
 float hash21(vec2 p) {
@@ -1145,11 +1228,15 @@ void main() {
         sky = mix(uHorizonCol * 0.76, seaDeep, clamp(-dir.y * 5.8, 0.0, 1.0));
     }
 
-    // Smooth ACES filmic rolloff + 8-bit dither eliminates harsh clipping & concentric OLED banding!
+    // Smooth ACES filmic rolloff + subtle matching optical vignette + 8-bit dither (zero OLED banding!)
     vec3 x = max(sky, vec3(0.0)) * 0.96;
     vec3 mapped = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
     float dither = (hash21(gl_FragCoord.xy) - 0.5) / 255.0;
     vec3 outSky = clamp(pow(mapped, vec3(1.0 / 2.2)) + vec3(dither), 0.0, 0.98);
+    if (uScreenParams.z > 0.5) {
+        float vig = clamp(dot(vNDC, vNDC) * 0.125, 0.0, 0.19);
+        outSky *= (1.0 - vig);
+    }
     fragColor = vec4(outSky, 1.0);
 }
 )";
@@ -1192,6 +1279,7 @@ uniform vec3 uSunColor;
 uniform vec3 uSkyColor;
 uniform vec3 uFogColor;
 uniform float uTime;
+uniform mediump samplerCube uEnvMap;
 out vec4 fragColor;
 
 float waveHeight(vec2 p, float t) {
@@ -1241,10 +1329,11 @@ void main() {
     float sss = pow(max(dot(V, -L + N * 0.4), 0.0), 3.0) * vCrest;
     waterCol += vec3(0.02, 0.32, 0.38) * uSunColor * sss * 0.24;
 
-    // Sky reflection + subtle warm horizon mirror + sharp dual-lobe Mediterranean sun glitter!
+    // v11.0: Real sky cubemap reflection + warm horizon mirror + sharp dual-lobe Mediterranean sun glitter!
     vec3 R = reflect(-V, N);
-    vec3 skyRefl = mix(uFogColor * 0.92, uSkyColor * 1.18, smoothstep(0.0, 0.55, max(R.y, 0.0)));
-    vec3 col = mix(waterCol, skyRefl, clamp(fres * 0.84 + 0.06, 0.0, 0.90));
+    vec3 cubeSky = textureLod(uEnvMap, vec3(R.x, max(R.y, 0.015), R.z), 0.35).rgb * 3.0;
+    vec3 skyRefl = mix(mix(uFogColor * 0.92, uSkyColor * 1.18, smoothstep(0.0, 0.55, max(R.y, 0.0))), cubeSky * 0.72, 0.68);
+    vec3 col = mix(waterCol, skyRefl, clamp(fres * 0.86 + 0.06, 0.0, 0.92));
     col += uSunColor * (pow(max(dot(N, H), 0.0), 320.0) * 2.15 + pow(max(dot(N, H), 0.0), 48.0) * 0.14);
 
     // Subtle wind whitecaps on open sea swells + lacy layered shoreline breaking foam!

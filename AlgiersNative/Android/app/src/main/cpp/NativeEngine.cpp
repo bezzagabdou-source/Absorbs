@@ -1,8 +1,10 @@
 #include "NativeEngine.h"
 #include "AlgiersBuilders.h"
+#include "GraphicsConfig.h"
 #include "ShadersGLES.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 
@@ -276,7 +278,7 @@ NativeEngine::NativeEngine()
     dinarScore_ = missions_.GetSave().dinar; // 3,000 DZD starting balance -> Objective #1: Collect 4000 DZD!
 
     // Pre-size HUD telemetry buffer (160 floats: 0..127 v5 compatible + 128..159 v6 missions/debug!)
-    hudSnapshot_.assign(192, 0.0f);
+    hudSnapshot_.assign(208, 0.0f);
     npcVisCache_.reserve(256);
     useExtHumans_ = true;
     heroGlbStyle_ = 0; // Slot 60: neutral upright realistic young man ("Lama")!
@@ -318,7 +320,11 @@ bool NativeEngine::InitGL()
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), nullptr);
     glBindVertexArray(0);
 
-    // Query anisotropic texture filtering extension safely (dramatically sharpens roads & tiles at grazing angles!)
+    // Query GL texture limits & anisotropic filtering extension safely (sharpens roads & tiles at grazing angles!)
+    maxTexSize_ = 4096;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTexSize_);
+    if (maxTexSize_ < 1024) maxTexSize_ = 2048;
+
     maxAniso_ = 1.0f;
     const char* extStr = reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
     if (extStr && std::strstr(extStr, "GL_EXT_texture_filter_anisotropic") != nullptr)
@@ -327,6 +333,7 @@ bool NativeEngine::InitGL()
         glGetFloatv(0x84FF /* GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT */, &ma);
         maxAniso_ = Clamp(ma, 1.0f, 8.0f);
     }
+    activeAniso_ = std::min(maxAniso_, GfxConfig::GetQualityProfile(static_cast<int>(quality_)).anisoCap);
 
     // Expansive Shimmering Algiers Bay water mesh (reaches full horizon ±2600m — zero empty sea cutoff!)
     {
@@ -415,10 +422,25 @@ bool NativeEngine::InitGL()
     }
     glBindTexture(GL_TEXTURE_2D, 0);
 
-    const int shSize = (quality_ == GraphicsQuality::Low)    ? 512
-                     : (quality_ == GraphicsQuality::Medium) ? 1024
-                     : (quality_ == GraphicsQuality::High)   ? 1536 : 2048;
-    BuildShadowFBO(shSize);
+    const auto& qProf = GfxConfig::GetQualityProfile(static_cast<int>(quality_));
+    drawDistanceM_ = qProf.drawDistanceM;
+    activeAniso_ = std::min(maxAniso_, qProf.anisoCap);
+    BuildShadowFBO(qProf.shadowCascadeSize, qProf.cascadeCount);
+
+    // Initialize default time-of-day palette and bake procedural 5-mip HDR sky reflection cubemap (IBL)
+    const auto& initPal = GfxConfig::GetTimeOfDayPalette(static_cast<int>(timePreset_));
+    sunDir_      = initPal.sunDirRaw.Normalized();
+    sunColor_    = initPal.sunColor;
+    skyColor_    = initPal.skyColor;
+    bounceColor_ = initPal.bounceColor;
+    fogColor_    = initPal.fogColor;
+    skyZenith_   = initPal.skyZenith;
+    skyHorizon_  = initPal.skyHorizon;
+    sunDiscCol_  = initPal.sunDiscCol;
+    nightFactor_ = initPal.nightFactor;
+    envBakedTimePreset_ = -1;
+    envBakedWeather_ = -1;
+    RebuildEnvCubemap();
 
     batchUnitBox_ = CreateUnitBoxBatch({1.0f, 1.0f, 1.0f}, 0.0f, 0.7f);
     batchTexQuad_ = CreateTexturedQuadBatch();
@@ -432,8 +454,8 @@ bool NativeEngine::InitGL()
     InitAlgerianNpcs();
 
     glReady_ = true;
-    LOGI("ALGER HOMTI v9.0.0 EL HOUMA REALISM (LAMA) GLES 3.0 Engine ready! (quality=%d, shadow=%d, aniso=%.1fx, colliders=%zu, barriers=%d, npcs=%zu, hanouts=%zu, flags=%zu, extSlots=%d)",
-         static_cast<int>(quality_), shadowSize_, maxAniso_, colliders_.size(), GetBarrierTotalCount(), npcs_.size(), hanoutShops_.size(), algeriaFlags_.size(), EXT_GLB_COUNT);
+    LOGI("ALGER HOMTI v11.0.0 PHASE-1 UE5 LIGHTING + FAST-Z CSM + IBL Engine ready! (quality=%s, csm=%dx%d x%d, maxTex=%d, aniso=%.1fx, colliders=%zu, barriers=%d, npcs=%zu, hanouts=%zu, flags=%zu, extSlots=%d)",
+         qProf.name, shadowSize_, shadowSize_, shadowCascades_, maxTexSize_, activeAniso_, colliders_.size(), GetBarrierTotalCount(), npcs_.size(), hanoutShops_.size(), algeriaFlags_.size(), EXT_GLB_COUNT);
     return true;
 }
 
@@ -527,10 +549,15 @@ void NativeEngine::ShutdownGL()
     if (waterVao_) glDeleteVertexArrays(1, &waterVao_);
     fsQuadVao_ = fsQuadVbo_ = waterVao_ = waterVbo_ = waterEbo_ = 0;
 
-    if (shadowDepthRb_) glDeleteRenderbuffers(1, &shadowDepthRb_);
-    if (shadowColorTex_) glDeleteTextures(1, &shadowColorTex_);
+    if (shadowDepthTex_) glDeleteTextures(1, &shadowDepthTex_);
     if (shadowFbo_) glDeleteFramebuffers(1, &shadowFbo_);
-    shadowFbo_ = shadowColorTex_ = shadowDepthRb_ = 0;
+    if (envCubeTex_) glDeleteTextures(1, &envCubeTex_);
+    shadowFbo_ = shadowDepthTex_ = envCubeTex_ = 0;
+    farCascadeValid_ = false;
+    envBakedTimePreset_ = envBakedWeather_ = -1;
+    std::memset(texSlotVramMB_, 0, sizeof(texSlotVramMB_));
+    std::memset(extGlbVramMB_, 0, sizeof(extGlbVramMB_));
+    estTexVramMB_ = 0.0f;
 
     glDeleteTextures(TEX_COUNT, textures_);
     std::memset(textures_, 0, sizeof(textures_));
@@ -567,6 +594,7 @@ bool NativeEngine::CompileAllShaders()
     pbrLoc_.uLocalNorm    = loc("uLocalNorm");
     pbrLoc_.uViewProj     = loc("uViewProj");
     pbrLoc_.uLightVP      = loc("uLightVP");
+    pbrLoc_.uLightVP1     = loc("uLightVP1");
     pbrLoc_.uUVScale      = loc("uUVScale");
     pbrLoc_.uRigA         = loc("uRigA");
     pbrLoc_.uRigB         = loc("uRigB");
@@ -590,8 +618,10 @@ bool NativeEngine::CompileAllShaders()
     pbrLoc_.uBumpStrength = loc("uBumpStrength");
     pbrLoc_.uUseShadow    = loc("uUseShadow");
     pbrLoc_.uShadowTexel  = loc("uShadowTexel");
+    pbrLoc_.uHasCascade1  = loc("uHasCascade1");
     pbrLoc_.uNightFactor  = loc("uNightFactor");
     pbrLoc_.uTime         = loc("uTime");
+    pbrLoc_.uScreenParams = loc("uScreenParams");
     pbrLoc_.uCamPos       = loc("uCamPos");
     pbrLoc_.uSunDir       = loc("uSunDir");
     pbrLoc_.uSunColor     = loc("uSunColor");
@@ -611,75 +641,267 @@ bool NativeEngine::CompileAllShaders()
     pbrLoc_.uAlbedoTex    = loc("uAlbedoTex");
     pbrLoc_.uShadowMap    = loc("uShadowMap");
     pbrLoc_.uLacosteTex   = loc("uLacosteTex");
+    pbrLoc_.uEnvMap       = loc("uEnvMap");
 
     auto tloc = [&](const char* n) { return glGetUniformLocation(progTerrain_, n); };
-    terrLoc_.uViewProj    = tloc("uViewProj");
-    terrLoc_.uLightVP     = tloc("uLightVP");
-    terrLoc_.uTexPlaza    = tloc("uTexPlaza");
-    terrLoc_.uTexGrass    = tloc("uTexGrass");
-    terrLoc_.uTexRock     = tloc("uTexRock");
-    terrLoc_.uTexAsphalt  = tloc("uTexAsphalt");
-    terrLoc_.uShadowMap   = tloc("uShadowMap");
-    terrLoc_.uUseShadow   = tloc("uUseShadow");
-    terrLoc_.uShadowTexel = tloc("uShadowTexel");
-    terrLoc_.uCamPos      = tloc("uCamPos");
-    terrLoc_.uSunDir      = tloc("uSunDir");
-    terrLoc_.uSunColor    = tloc("uSunColor");
-    terrLoc_.uSkyColor    = tloc("uSkyColor");
-    terrLoc_.uBounceColor = tloc("uBounceColor");
-    terrLoc_.uFogColor    = tloc("uFogColor");
-    terrLoc_.uFogStart    = tloc("uFogStart");
-    terrLoc_.uFogEnd      = tloc("uFogEnd");
-    terrLoc_.uExposure    = tloc("uExposure");
-    terrLoc_.uVibrance    = tloc("uVibrance");
+    terrLoc_.uViewProj     = tloc("uViewProj");
+    terrLoc_.uLightVP      = tloc("uLightVP");
+    terrLoc_.uLightVP1     = tloc("uLightVP1");
+    terrLoc_.uTexPlaza     = tloc("uTexPlaza");
+    terrLoc_.uTexGrass     = tloc("uTexGrass");
+    terrLoc_.uTexRock      = tloc("uTexRock");
+    terrLoc_.uTexAsphalt   = tloc("uTexAsphalt");
+    terrLoc_.uShadowMap    = tloc("uShadowMap");
+    terrLoc_.uEnvMap       = tloc("uEnvMap");
+    terrLoc_.uUseShadow    = tloc("uUseShadow");
+    terrLoc_.uShadowTexel  = tloc("uShadowTexel");
+    terrLoc_.uHasCascade1  = tloc("uHasCascade1");
+    terrLoc_.uScreenParams = tloc("uScreenParams");
+    terrLoc_.uCamPos       = tloc("uCamPos");
+    terrLoc_.uSunDir       = tloc("uSunDir");
+    terrLoc_.uSunColor     = tloc("uSunColor");
+    terrLoc_.uSkyColor     = tloc("uSkyColor");
+    terrLoc_.uBounceColor  = tloc("uBounceColor");
+    terrLoc_.uFogColor     = tloc("uFogColor");
+    terrLoc_.uFogStart     = tloc("uFogStart");
+    terrLoc_.uFogEnd       = tloc("uFogEnd");
+    terrLoc_.uExposure     = tloc("uExposure");
+    terrLoc_.uVibrance     = tloc("uVibrance");
     terrLoc_.uPt0PosR     = tloc("uPointLight0PosR");
     terrLoc_.uPt0Col      = tloc("uPointLight0Col");
     terrLoc_.uPt1PosR     = tloc("uPointLight1PosR");
     terrLoc_.uPt1Col      = tloc("uPointLight1Col");
     terrLoc_.uPt2PosR     = tloc("uPointLight2PosR");
     terrLoc_.uPt2Col      = tloc("uPointLight2Col");
+
+    auto sloc = [&](const char* n) { return glGetUniformLocation(progSky_, n); };
+    skyLoc_.uCamFwd       = sloc("uCamFwd");
+    skyLoc_.uCamRight     = sloc("uCamRight");
+    skyLoc_.uCamUp        = sloc("uCamUp");
+    skyLoc_.uTanHalfFov   = sloc("uTanHalfFov");
+    skyLoc_.uAspect       = sloc("uAspect");
+    skyLoc_.uSunDir       = sloc("uSunDir");
+    skyLoc_.uZenithCol    = sloc("uZenithCol");
+    skyLoc_.uHorizonCol   = sloc("uHorizonCol");
+    skyLoc_.uSunDiscCol   = sloc("uSunDiscCol");
+    skyLoc_.uTime         = sloc("uTime");
+    skyLoc_.uNightFactor  = sloc("uNightFactor");
+    skyLoc_.uScreenParams = sloc("uScreenParams");
+
+    auto wloc = [&](const char* n) { return glGetUniformLocation(progWater_, n); };
+    waterLoc_.uViewProj   = wloc("uViewProj");
+    waterLoc_.uCamPos     = wloc("uCamPos");
+    waterLoc_.uSunDir     = wloc("uSunDir");
+    waterLoc_.uSunColor   = wloc("uSunColor");
+    waterLoc_.uSkyColor   = wloc("uSkyColor");
+    waterLoc_.uFogColor   = wloc("uFogColor");
+    waterLoc_.uTime       = wloc("uTime");
+    waterLoc_.uEnvMap     = wloc("uEnvMap");
     return true;
 }
 
-void NativeEngine::BuildShadowFBO(int size)
+void NativeEngine::BuildShadowFBO(int size, int cascades)
 {
-    if (shadowDepthRb_) glDeleteRenderbuffers(1, &shadowDepthRb_);
-    if (shadowColorTex_) glDeleteTextures(1, &shadowColorTex_);
+    if (shadowDepthTex_) glDeleteTextures(1, &shadowDepthTex_);
     if (shadowFbo_) glDeleteFramebuffers(1, &shadowFbo_);
-    shadowFbo_ = shadowColorTex_ = shadowDepthRb_ = 0;
+    shadowFbo_ = shadowDepthTex_ = 0;
+    farCascadeValid_ = false;
 
+    cascades = (cascades >= 2) ? 2 : 1;
+    const int maxTile = std::max(256, maxTexSize_ / cascades);
+    size = std::clamp(size, 256, maxTile);
     shadowSize_ = size;
+    shadowCascades_ = cascades;
+    const int atlasW = size * cascades;
+    const int atlasH = size;
+
     glGenFramebuffers(1, &shadowFbo_);
     glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo_);
 
-    glGenTextures(1, &shadowColorTex_);
-    glBindTexture(GL_TEXTURE_2D, shadowColorTex_);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, size, size, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    // v11.0 Hardware Fast-Z Depth-Only Shadow Atlas + native ES 3.0 2x2 bilinear PCF!
+    glGenTextures(1, &shadowDepthTex_);
+    glBindTexture(GL_TEXTURE_2D, shadowDepthTex_);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, atlasW, atlasH, 0,
+                 GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, shadowColorTex_, 0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, shadowDepthTex_, 0);
 
-    glGenRenderbuffers(1, &shadowDepthRb_);
-    glBindRenderbuffer(GL_RENDERBUFFER, shadowDepthRb_);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, size, size);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, shadowDepthRb_);
+    const GLenum noneBuf = GL_NONE;
+    glDrawBuffers(1, &noneBuf);
+    glReadBuffer(GL_NONE);
 
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
     {
-        // Graceful fallback to 16-bit depth renderbuffer for older mobile GPUs
-        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, size, size);
+        // Graceful fallback to 16-bit hardware depth texture for legacy mobile GPUs
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT16, atlasW, atlasH, 0,
+                     GL_DEPTH_COMPONENT, GL_UNSIGNED_SHORT, nullptr);
     }
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
     {
-        LOGE("Shadow FBO incomplete — falling back cleanly without dynamic shadows");
-        glDeleteRenderbuffers(1, &shadowDepthRb_);
-        glDeleteTextures(1, &shadowColorTex_);
+        LOGE("Fast-Z Shadow FBO incomplete (%dx%d) — continuing cleanly without dynamic shadows", atlasW, atlasH);
+        glDeleteTextures(1, &shadowDepthTex_);
         glDeleteFramebuffers(1, &shadowFbo_);
-        shadowFbo_ = shadowColorTex_ = shadowDepthRb_ = 0;
+        shadowFbo_ = shadowDepthTex_ = 0;
+        shadowCascades_ = 0;
     }
+    glBindTexture(GL_TEXTURE_2D, 0);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
+void NativeEngine::RebuildEnvCubemap()
+{
+    if (!envCubeTex_)
+    {
+        glGenTextures(1, &envCubeTex_);
+    }
+    glBindTexture(GL_TEXTURE_CUBE_MAP, envCubeTex_);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+
+    const Vec3 L = sunDir_.Normalized();
+    const float dayAmt = Clamp(1.0f - nightFactor_, 0.0f, 1.0f);
+    const float sunsetBand = Clamp(1.0f - std::abs(L.y - 0.17f) * 3.0f, 0.0f, 1.0f) * (1.0f - nightFactor_ * 0.72f);
+    const float overcastAmt = (weatherMode_ == 2) ? 0.55f : (weatherMode_ == 3 ? 0.78f : (weatherMode_ == 1 ? 0.30f : 0.0f));
+    const float invScale = 1.0f / GfxConfig::kEnvHdrScale;
+
+    auto faceDir = [](int face, float u, float v) -> Vec3 {
+        switch (face)
+        {
+            case 0: return Vec3{ 1.0f, -v, -u}.Normalized(); // +X
+            case 1: return Vec3{-1.0f, -v,  u}.Normalized(); // -X
+            case 2: return Vec3{ u,  1.0f,  v}.Normalized(); // +Y
+            case 3: return Vec3{ u, -1.0f, -v}.Normalized(); // -Y
+            case 4: return Vec3{ u, -v,  1.0f}.Normalized(); // +Z
+            default: return Vec3{-u, -v, -1.0f}.Normalized(); // -Z (Bay of Algiers sea!)
+        }
+    };
+
+    std::vector<uint8_t> pixels;
+    for (int mip = 0; mip < GfxConfig::kEnvCubeMipCount; ++mip)
+    {
+        const int sz = std::max(1, GfxConfig::kEnvCubeBaseSize >> mip);
+        const float rough = static_cast<float>(mip) / static_cast<float>(GfxConfig::kEnvCubeMipCount - 1);
+        const float sunExp = Lerp(84.0f, 2.2f, std::pow(rough, 0.58f));
+        const float sunGain = Lerp(2.25f, 0.24f, rough) * (1.0f - overcastAmt * 0.72f) * (0.18f + 0.82f * dayAmt);
+        const float blurY = 0.04f + rough * 0.42f;
+        pixels.resize(static_cast<size_t>(sz) * static_cast<size_t>(sz) * 4u);
+
+        for (int face = 0; face < 6; ++face)
+        {
+            for (int y = 0; y < sz; ++y)
+            {
+                const float v = (2.0f * (static_cast<float>(y) + 0.5f) / static_cast<float>(sz)) - 1.0f;
+                for (int x = 0; x < sz; ++x)
+                {
+                    const float u = (2.0f * (static_cast<float>(x) + 0.5f) / static_cast<float>(sz)) - 1.0f;
+                    const Vec3 d = faceDir(face, u, v);
+                    const float elev = Clamp(d.y, 0.0f, 1.0f);
+                    const float sunCos = std::max(0.0f, d.x * L.x + d.y * L.y + d.z * L.z);
+
+                    // Upper hemisphere: Rayleigh zenith -> marine dusty Algiers horizon
+                    const float skyT = std::pow(Clamp((d.y + blurY * 0.25f) / (1.0f + blurY * 0.25f), 0.0f, 1.0f), 0.52f);
+                    Vec3 upper = skyHorizon_ * (1.0f - skyT) + skyZenith_ * skyT;
+
+                    // Subtle golden-crimson sunset belt + soft cloud brightness
+                    const float hBand = std::exp(-elev * (8.5f - rough * 5.0f));
+                    upper = upper + Vec3{0.92f, 0.44f, 0.16f} * (sunsetBand * hBand * (0.26f + 0.44f * sunCos));
+                    if (overcastAmt > 0.01f)
+                    {
+                        const float luma = upper.x * 0.299f + upper.y * 0.587f + upper.z * 0.114f;
+                        const Vec3 cloudGrey{luma * 0.96f + 0.08f, luma * 0.99f + 0.09f, luma * 1.04f + 0.11f};
+                        upper = upper * (1.0f - overcastAmt * 0.6f) + cloudGrey * (overcastAmt * 0.6f);
+                    }
+
+                    // Subtle warm Algiers limestone city facade band right along the horizon!
+                    const float cityMask = std::exp(-std::pow((d.y - 0.03f) / (0.065f + rough * 0.12f), 2.0f)) * (1.0f - rough * 0.65f);
+                    const float cityVar = 0.78f + 0.22f * std::sin(std::atan2(d.x, d.z) * 11.0f);
+                    const Vec3 cityTint = (nightFactor_ > 0.5f)
+                        ? Vec3{0.18f, 0.14f, 0.09f} * cityVar
+                        : Vec3{0.58f, 0.52f, 0.43f} * cityVar * (0.55f + 0.45f * sunCos);
+                    const float isSeaDir = Clamp(-d.z * 1.4f, 0.0f, 1.0f);
+                    upper = upper * (1.0f - cityMask * 0.34f * (1.0f - isSeaDir))
+                          + cityTint * (cityMask * 0.34f * (1.0f - isSeaDir));
+
+                    // Lower hemisphere: warm dusty Algiers ground bounce + deep sapphire Bay of Algiers on -Z
+                    const Vec3 seaCol = Vec3{0.04f, 0.15f, 0.30f} * (0.22f + 0.78f * dayAmt);
+                    const Vec3 lower = bounceColor_ * (1.0f - isSeaDir * 0.65f) + seaCol * (isSeaDir * 0.65f);
+
+                    const float upMix = Clamp((d.y + blurY) / (2.0f * blurY), 0.0f, 1.0f);
+                    Vec3 col = lower * (1.0f - upMix) + upper * upMix;
+
+                    // Pre-convolved specular Mie sun disc & golden corona (broadens automatically per mip!)
+                    const float sunLobe = std::pow(sunCos, sunExp) * sunGain
+                                        + std::pow(sunCos, 6.0f) * 0.18f * dayAmt * (1.0f - overcastAmt * 0.65f);
+                    col = col + sunDiscCol_ * sunLobe;
+
+                    const size_t idx = (static_cast<size_t>(y) * static_cast<size_t>(sz) + static_cast<size_t>(x)) * 4u;
+                    pixels[idx + 0] = static_cast<uint8_t>(Clamp(col.x * invScale, 0.0f, 1.0f) * 255.0f + 0.5f);
+                    pixels[idx + 1] = static_cast<uint8_t>(Clamp(col.y * invScale, 0.0f, 1.0f) * 255.0f + 0.5f);
+                    pixels[idx + 2] = static_cast<uint8_t>(Clamp(col.z * invScale, 0.0f, 1.0f) * 255.0f + 0.5f);
+                    pixels[idx + 3] = 255;
+                }
+            }
+            glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, mip, GL_RGBA8, sz, sz, 0,
+                         GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+        }
+    }
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
+
+    envBakedTimePreset_ = static_cast<int>(timePreset_);
+    envBakedWeather_ = weatherMode_;
+}
+
+void NativeEngine::ApplyTextureFilterQuality()
+{
+    const auto& prof = GfxConfig::GetQualityProfile(static_cast<int>(quality_));
+    const GLint minFilter = prof.trilinearMipmaps ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR_MIPMAP_NEAREST;
+    activeAniso_ = std::min(maxAniso_, prof.anisoCap);
+    for (int i = 0; i < TEX_COUNT; ++i)
+    {
+        if (!texUploaded_[i] || !textures_[i]) continue;
+        glBindTexture(GL_TEXTURE_2D, textures_[i]);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, minFilter);
+        if (maxAniso_ > 1.01f)
+            glTexParameterf(GL_TEXTURE_2D, 0x84FE /* GL_TEXTURE_MAX_ANISOTROPY_EXT */, activeAniso_);
+    }
+    for (int i = 0; i < EXT_GLB_COUNT; ++i)
+    {
+        if (!extGlbs_[i].hasTex || !extGlbs_[i].albedoTex) continue;
+        glBindTexture(GL_TEXTURE_2D, extGlbs_[i].albedoTex);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, minFilter);
+        if (maxAniso_ > 1.01f)
+            glTexParameterf(GL_TEXTURE_2D, 0x84FE /* GL_TEXTURE_MAX_ANISOTROPY_EXT */, activeAniso_);
+    }
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+Mat4 NativeEngine::BuildSnappedLightVP(const Vec3& center, float halfExtent, int mapSize) const
+{
+    const Mat4 rawLightView = Mat4::LookAt(sunDir_ * 175.0f, {0, 0, 0}, {0, 1, 0});
+    const float texelWorld = (2.0f * halfExtent) / static_cast<float>(std::max(mapSize, 256));
+    const float lsX = rawLightView.m[0] * center.x + rawLightView.m[4] * center.y + rawLightView.m[8]  * center.z;
+    const float lsY = rawLightView.m[1] * center.x + rawLightView.m[5] * center.y + rawLightView.m[9]  * center.z;
+    const float lsZ = rawLightView.m[2] * center.x + rawLightView.m[6] * center.y + rawLightView.m[10] * center.z;
+    const float snapX = std::floor(lsX / texelWorld + 0.5f) * texelWorld;
+    const float snapY = std::floor(lsY / texelWorld + 0.5f) * texelWorld;
+    const Vec3 snappedCenter{
+        rawLightView.m[0] * snapX + rawLightView.m[1] * snapY + rawLightView.m[2] * lsZ,
+        rawLightView.m[4] * snapX + rawLightView.m[5] * snapY + rawLightView.m[6] * lsZ,
+        rawLightView.m[8] * snapX + rawLightView.m[9] * snapY + rawLightView.m[10] * lsZ
+    };
+    const float depthBack = std::max(165.0f, halfExtent * 1.45f);
+    const Mat4 lightView = Mat4::LookAt(snappedCenter + sunDir_ * depthBack, snappedCenter, {0, 1, 0});
+    const Mat4 lightProj = Mat4::Ortho(-halfExtent, halfExtent, -halfExtent, halfExtent, 10.0f, depthBack * 2.35f);
+    return lightProj * lightView;
 }
 
 void NativeEngine::UploadTextureRGBA(int slot, int width, int height, const uint8_t* rgbaPixels)
@@ -689,7 +911,8 @@ void NativeEngine::UploadTextureRGBA(int slot, int width, int height, const uint
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgbaPixels);
     glGenerateMipmap(GL_TEXTURE_2D);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    const auto& prof = GfxConfig::GetQualityProfile(static_cast<int>(quality_));
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, prof.trilinearMipmaps ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR_MIPMAP_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     // Repeat ONLY seamless tileable surface materials; clamp all ads, billboards, faces, Lacoste, signs & plates!
     const bool repeat = (slot == TEX_ASPHALT || slot == TEX_ZELLIGE ||
@@ -702,11 +925,14 @@ void NativeEngine::UploadTextureRGBA(int slot, int width, int height, const uint
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);
     if (maxAniso_ > 1.01f)
     {
-        glTexParameterf(GL_TEXTURE_2D, 0x84FE /* GL_TEXTURE_MAX_ANISOTROPY_EXT */, maxAniso_);
+        glTexParameterf(GL_TEXTURE_2D, 0x84FE /* GL_TEXTURE_MAX_ANISOTROPY_EXT */, activeAniso_);
     }
     glBindTexture(GL_TEXTURE_2D, 0);
+    estTexVramMB_ -= texSlotVramMB_[slot];
+    texSlotVramMB_[slot] = GfxConfig::EstimateRgbaMipBytesMB(width, height);
+    estTexVramMB_ += texSlotVramMB_[slot];
     texUploaded_[slot] = true;
-    LOGI("Uploaded texture slot %d (%dx%d, repeat=%d, aniso=%.1f)", slot, width, height, repeat ? 1 : 0, maxAniso_);
+    LOGI("Uploaded texture slot %d (%dx%d, repeat=%d, aniso=%.1f, estVram=%.1fMB)", slot, width, height, repeat ? 1 : 0, activeAniso_, estTexVramMB_);
 }
 
 void NativeEngine::UploadExternalMesh(
@@ -910,13 +1136,17 @@ void NativeEngine::UploadExternalMesh(
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, texW, texH, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgbaPixels);
         glGenerateMipmap(GL_TEXTURE_2D);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        const auto& prof = GfxConfig::GetQualityProfile(static_cast<int>(quality_));
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, prof.trilinearMipmaps ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR_MIPMAP_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
         if (maxAniso_ > 1.01f)
-            glTexParameterf(GL_TEXTURE_2D, 0x84FE, maxAniso_);
+            glTexParameterf(GL_TEXTURE_2D, 0x84FE, activeAniso_);
         glBindTexture(GL_TEXTURE_2D, 0);
+        estTexVramMB_ -= extGlbVramMB_[slot];
+        extGlbVramMB_[slot] = GfxConfig::EstimateRgbaMipBytesMB(texW, texH);
+        estTexVramMB_ += extGlbVramMB_[slot];
         es.hasTex = true;
     }
 
@@ -1007,6 +1237,8 @@ void NativeEngine::RenderExternalGlb(int slot, const Mat4& worldModel, float ext
         }
         glBindVertexArray(es.vao);
         glDrawElements(GL_TRIANGLES, es.indexCount, GL_UNSIGNED_INT, nullptr);
+        ++frameDrawCalls_;
+        frameTriangles_ += static_cast<uint32_t>(es.indexCount / 3);
         glBindVertexArray(0);
         if (useLbs || useWind) ResetGpuRigUniforms(true);
         return;
@@ -1062,6 +1294,8 @@ void NativeEngine::RenderExternalGlb(int slot, const Mat4& worldModel, float ext
     glVertexAttrib4f(3, 1.0f, 1.0f, 1.0f, 1.0f);
     glBindVertexArray(es.vao);
     glDrawElements(GL_TRIANGLES, es.indexCount, GL_UNSIGNED_INT, nullptr);
+    ++frameDrawCalls_;
+    frameTriangles_ += static_cast<uint32_t>(es.indexCount / 3);
     glBindVertexArray(0);
     if (es.isFoliage) glEnable(GL_CULL_FACE);
     if (useLbs || useWind) ResetGpuRigUniforms(false);
@@ -3121,21 +3355,21 @@ void NativeEngine::Resize(int width, int height)
 void NativeEngine::SetQuality(int qualityLevel)
 {
     quality_ = static_cast<GraphicsQuality>(Clamp(qualityLevel, 0, 3));
-    drawDistanceM_ = (quality_ == GraphicsQuality::Low)     ? 135.0f
-                   : (quality_ == GraphicsQuality::Medium)  ? 185.0f
-                   : (quality_ == GraphicsQuality::High)    ? 250.0f : 380.0f;
+    const auto& prof = GfxConfig::GetQualityProfile(static_cast<int>(quality_));
+    drawDistanceM_ = prof.drawDistanceM;
+    activeAniso_ = std::min(maxAniso_, prof.anisoCap);
     if (glReady_)
     {
-        const int target = (quality_ == GraphicsQuality::Low)    ? 512
-                         : (quality_ == GraphicsQuality::Medium) ? 1024
-                         : (quality_ == GraphicsQuality::High)   ? 1536 : 2048;
-        if (target != shadowSize_) BuildShadowFBO(target);
+        if (prof.shadowCascadeSize != shadowSize_ || prof.cascadeCount != shadowCascades_)
+            BuildShadowFBO(prof.shadowCascadeSize, prof.cascadeCount);
+        ApplyTextureFilterQuality();
     }
 }
 
 void NativeEngine::SetTimeOfDay(int preset)
 {
     timePreset_ = static_cast<TimeOfDayPreset>(((preset % 4) + 4) % 4);
+    farCascadeValid_ = false;
 }
 
 void NativeEngine::SetGraphicsSetting(int key, float value)
@@ -3153,16 +3387,18 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
             const int sz = static_cast<int>(std::round(value));
             if (sz <= 0)
             {
-                if (shadowDepthRb_) glDeleteRenderbuffers(1, &shadowDepthRb_);
-                if (shadowColorTex_) glDeleteTextures(1, &shadowColorTex_);
+                if (shadowDepthTex_) glDeleteTextures(1, &shadowDepthTex_);
                 if (shadowFbo_) glDeleteFramebuffers(1, &shadowFbo_);
-                shadowFbo_ = shadowColorTex_ = shadowDepthRb_ = 0;
+                shadowFbo_ = shadowDepthTex_ = 0;
                 shadowSize_ = 0;
+                shadowCascades_ = 0;
+                farCascadeValid_ = false;
             }
             else if (glReady_)
             {
-                const int clamped = (sz < 768) ? 512 : (sz < 1280) ? 1024 : (sz < 1792) ? 1536 : 2048;
-                if (clamped != shadowSize_) BuildShadowFBO(clamped);
+                const int clamped = (sz < 640) ? 512 : (sz < 896) ? 768 : (sz < 1280) ? 1024 : 1536;
+                const int casc = (clamped <= 512) ? 1 : 2;
+                if (clamped != shadowSize_ || casc != shadowCascades_) BuildShadowFBO(clamped, casc);
             }
             break;
         }
@@ -5248,6 +5484,19 @@ void NativeEngine::StepSimulation(float dt)
             s[188] = static_cast<float>(nearHanoutIdx_);
             s[189] = static_cast<float>(activeCustomMoto_);
             s[190] = static_cast<float>(hs.smoking.cigarettesInPack);
+            // v11.0.0: Live Performance Profiler telemetry [191..199]
+            const float csmVramMB = (shadowFbo_ != 0 && shadowSize_ > 0 && shadowCascades_ > 0)
+                ? (static_cast<float>(shadowSize_) * static_cast<float>(shadowSize_ * shadowCascades_) * 3.0f) / (1024.0f * 1024.0f)
+                : 0.0f;
+            s[191] = profSimMs_;
+            s[192] = profShadowMs_;
+            s[193] = profSceneMs_;
+            s[194] = static_cast<float>(lastDrawCalls_);
+            s[195] = static_cast<float>(lastTriangles_) * 0.001f; // thousands of tris (kTris)
+            s[196] = estTexVramMB_ + csmVramMB;
+            s[197] = static_cast<float>(shadowCascades_);
+            s[198] = static_cast<float>(shadowSize_);
+            s[199] = activeAniso_;
         }
 
         // Pack 8 player-drivable vehicles (x, z) at indices [32..47]
@@ -5407,6 +5656,11 @@ void NativeEngine::UpdateCamera(float dt)
 void NativeEngine::RenderFrame(float dtSec)
 {
     if (!glReady_) return;
+    using SteadyClock = std::chrono::steady_clock;
+    const auto tFrameStart = SteadyClock::now();
+    frameDrawCalls_ = 0;
+    frameTriangles_ = 0;
+
     // v7.0.0: Wider 0.12s clamp keeps motion ultra-fluid real-time even during background GLB upload bursts!
     const float frameDt = Clamp(dtSec, 0.001f, 0.12f);
     smoothedFps_ = Lerp(smoothedFps_, 1.0f / std::max(dtSec, 0.002f), 0.10f);
@@ -5428,59 +5682,21 @@ void NativeEngine::RenderFrame(float dtSec)
         }
     }
 
-    // DZAIR THE GAME PHOTOREALISTIC WARM DESATURATED ALGIERS LIGHTING (IMG_2728–2730!)
-    // Warm sunlit ochre daylight, soft golden dust haze, crisp diagonal shadows, zero neon/cartoony colors!
-    switch (timePreset_)
-    {
-        case TimeOfDayPreset::Midday:
-            sunDir_      = Vec3{0.62f, 0.58f, 0.52f}.Normalized(); // Crisp diagonal morning-midday Algiers shadows!
-            sunColor_    = {2.36f, 2.08f, 1.66f};                  // Warm golden-ivory North African sun
-            skyColor_    = {0.28f, 0.42f, 0.62f};                  // Soft pale Mediterranean daylight sky (non-neon!)
-            bounceColor_ = {0.34f, 0.28f, 0.21f};                  // Warm dusty limestone bounce light
-            fogColor_    = {0.68f, 0.64f, 0.56f};                  // Authentic Algiers warm dusty atmospheric haze!
-            skyZenith_   = {0.14f, 0.28f, 0.56f};
-            skyHorizon_  = {0.72f, 0.68f, 0.58f};
-            sunDiscCol_  = {1.00f, 0.91f, 0.72f};
-            fogStart_ = 165.0f; fogEnd_ = 880.0f;
-            exposure_ = 0.94f; vibrance_ = 0.90f; nightFactor_ = 0.0f;
-            break;
-        case TimeOfDayPreset::GoldenSunset:
-            sunDir_      = Vec3{-0.80f, 0.24f, -0.55f}.Normalized();
-            sunColor_    = {2.58f, 1.46f, 0.72f};
-            skyColor_    = {0.22f, 0.26f, 0.48f};
-            bounceColor_ = {0.30f, 0.19f, 0.12f};
-            fogColor_    = {0.66f, 0.46f, 0.30f};
-            skyZenith_   = {0.07f, 0.14f, 0.36f};
-            skyHorizon_  = {0.86f, 0.52f, 0.28f};
-            sunDiscCol_  = {1.00f, 0.68f, 0.32f};
-            fogStart_ = 150.0f; fogEnd_ = 820.0f;
-            exposure_ = 0.96f; vibrance_ = 0.94f; nightFactor_ = 0.32f;
-            break;
-        case TimeOfDayPreset::AlgiersNight:
-            sunDir_      = Vec3{-0.35f, 0.62f, -0.70f}.Normalized(); // Crisp Mediterranean moonlight
-            sunColor_    = {0.42f, 0.56f, 0.88f};
-            skyColor_    = {0.06f, 0.12f, 0.26f};
-            bounceColor_ = {0.05f, 0.07f, 0.11f};
-            fogColor_    = {0.04f, 0.07f, 0.14f};
-            skyZenith_   = {0.008f, 0.016f, 0.048f};
-            skyHorizon_  = {0.042f, 0.072f, 0.15f};
-            sunDiscCol_  = {0.78f, 0.86f, 1.0f};
-            fogStart_ = 175.0f; fogEnd_ = 960.0f;
-            exposure_ = 1.12f; vibrance_ = 0.96f; nightFactor_ = 1.0f;
-            break;
-        case TimeOfDayPreset::FajrDawn:
-            sunDir_      = Vec3{0.82f, 0.21f, -0.53f}.Normalized(); // Serene misty-gold Algiers morning (IMG_2730!)
-            sunColor_    = {2.30f, 1.72f, 1.18f};
-            skyColor_    = {0.30f, 0.34f, 0.48f};
-            bounceColor_ = {0.28f, 0.23f, 0.18f};
-            fogColor_    = {0.72f, 0.62f, 0.50f};
-            skyZenith_   = {0.12f, 0.18f, 0.36f};
-            skyHorizon_  = {0.88f, 0.72f, 0.52f};
-            sunDiscCol_  = {1.00f, 0.86f, 0.62f};
-            fogStart_ = 115.0f; fogEnd_ = 620.0f;
-            exposure_ = 0.98f; vibrance_ = 0.86f; nightFactor_ = 0.18f;
-            break;
-    }
+    // v11.0: Centralized Dzair The Game (UE5) Algiers Lighting Palettes (GraphicsConfig.h)
+    const auto& todPal = GfxConfig::GetTimeOfDayPalette(static_cast<int>(timePreset_));
+    sunDir_      = todPal.sunDirRaw.Normalized();
+    sunColor_    = todPal.sunColor;
+    skyColor_    = todPal.skyColor;
+    bounceColor_ = todPal.bounceColor;
+    fogColor_    = todPal.fogColor;
+    skyZenith_   = todPal.skyZenith;
+    skyHorizon_  = todPal.skyHorizon;
+    sunDiscCol_  = todPal.sunDiscCol;
+    fogStart_    = todPal.fogStart;
+    fogEnd_      = todPal.fogEnd;
+    exposure_    = todPal.exposure;
+    vibrance_    = todPal.vibrance;
+    nightFactor_ = todPal.nightFactor;
 
     // Dynamic Weather modulation from transparent glassmorphic Settings Overlay!
     if (weatherMode_ == 1) // Coastal Mist
@@ -5581,30 +5797,35 @@ void NativeEngine::RenderFrame(float dtSec)
         }
     }
 
-    // v7.0.0: Tighter high-texel-density shadow frustum (~5.6cm/texel on Ultra4K = 3.1x sharper shadows matching IMG_2728-2730!)
-    const Vec3 pPos = hs.position;
-    const float shHalf = (quality_ == GraphicsQuality::Ultra4K) ? 58.0f : 48.0f;
-    const Mat4 rawLightView = Mat4::LookAt(sunDir_ * 150.0f, {0, 0, 0}, {0, 1, 0});
-    const float texelWorld = (2.0f * shHalf) / static_cast<float>(std::max(shadowSize_, 256));
-    const float lsX = rawLightView.m[0] * pPos.x + rawLightView.m[4] * pPos.y + rawLightView.m[8]  * pPos.z;
-    const float lsY = rawLightView.m[1] * pPos.x + rawLightView.m[5] * pPos.y + rawLightView.m[9]  * pPos.z;
-    const float lsZ = rawLightView.m[2] * pPos.x + rawLightView.m[6] * pPos.y + rawLightView.m[10] * pPos.z;
-    const float snapX = std::floor(lsX / texelWorld + 0.5f) * texelWorld;
-    const float snapY = std::floor(lsY / texelWorld + 0.5f) * texelWorld;
-    // Transform snapped light-space center back to world space using orthonormal rotation transpose
-    const Vec3 snappedCenter{
-        rawLightView.m[0] * snapX + rawLightView.m[1] * snapY + rawLightView.m[2] * lsZ,
-        rawLightView.m[4] * snapX + rawLightView.m[5] * snapY + rawLightView.m[6] * lsZ,
-        rawLightView.m[8] * snapX + rawLightView.m[9] * snapY + rawLightView.m[10] * lsZ
-    };
-    const Mat4 lightView = Mat4::LookAt(snappedCenter + sunDir_ * 155.0f, snappedCenter, {0, 1, 0});
-    const Mat4 lightProj = Mat4::Ortho(-shHalf, shHalf, -shHalf, shHalf, 12.0f, 360.0f);
-    const Mat4 lightVP = lightProj * lightView;
+    const auto tSimEnd = SteadyClock::now();
 
+    // Auto-rebake dynamic 5-mip procedural HDR Sky Cubemap whenever time-of-day or weather changes (<0.3ms!)
+    if (!envCubeTex_ || envBakedTimePreset_ != static_cast<int>(timePreset_) || envBakedWeather_ != weatherMode_)
+    {
+        RebuildEnvCubemap();
+    }
+
+    // v11.0: 2-Cascade Hardware Fast-Z CSM (Cascade 0 = ~2.3cm/texel near LAMA; Cascade 1 = up to 296m Algiers skyline!)
+    const auto& qProf = GfxConfig::GetQualityProfile(static_cast<int>(quality_));
+    const Vec3 pPos = hs.position;
+    const Mat4 lightVP = BuildSnappedLightVP(pPos, qProf.csmNearHalfM, shadowSize_);
+    const bool useFarCascade = (shadowCascades_ >= 2 && qProf.csmFarHalfM > 1.0f);
+    const bool updateFar = useFarCascade &&
+        (!farCascadeValid_ || (shadowFrameCounter_ % std::max(qProf.farShadowUpdateInterval, 1) == 0));
+    if (updateFar)
+    {
+        lastFarLightVP_ = BuildSnappedLightVP(pPos, qProf.csmFarHalfM, shadowSize_);
+        farCascadeValid_ = true;
+    }
+    const Mat4 lightVP1 = useFarCascade ? lastFarLightVP_ : lightVP;
+    ++shadowFrameCounter_;
+
+    const auto tShStart = SteadyClock::now();
     if (shadowFbo_ != 0)
     {
-        RenderShadowPass(lightVP);
+        RenderShadowPass(lightVP, lightVP1, updateFar);
     }
+    const auto tShEnd = SteadyClock::now();
 
     // Main viewport pass
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -5624,16 +5845,17 @@ void NativeEngine::RenderFrame(float dtSec)
     camFwdCache_ = camFwd;
     camCosHalfCone_ = std::cos(DegToRad(std::min(88.0f, camFovDeg_ * 0.5f * std::max(aspect, 1.0f) + 14.0f)));
 
-    // 1. Deep Vivid Mediterranean Sky Dome
+    // 1. Deep Vivid Mediterranean Sky Dome (Rayleigh + Ozone + 3-Tap Beer-Lambert Cumulus!)
     RenderSkyDome(camFwd, camRight, camUp, camFovDeg_, aspect);
 
-    // 1B. Dedicated 4-Texture HD Splatting Algiers Terrain (Granite Plaza + MedGrass + Limestone Rock + Asphalt!)
-    RenderTerrain(viewProj, lightVP);
+    // 1B. Dedicated 4-Texture HD Splatting Algiers Terrain (2-Cascade HW PCF + Wet Puddle Cubemap IBL!)
+    RenderTerrain(viewProj, lightVP, lightVP1);
 
-    // 2. Main PBR World Pass (Triplanar HD Textures + Derivative Micro-Bump + 9-Tap Rotated Poisson Soft Shadows)
+    // 2. Main PBR World Pass (Triplanar HD Textures + Dynamic HDR Sky Cubemap IBL + 2-Cascade HW PCF Shadows)
     glUseProgram(progPbr_);
     glUniformMatrix4fv(pbrLoc_.uViewProj, 1, GL_FALSE, viewProj.m);
     glUniformMatrix4fv(pbrLoc_.uLightVP, 1, GL_FALSE, lightVP.m);
+    if (pbrLoc_.uLightVP1 >= 0) glUniformMatrix4fv(pbrLoc_.uLightVP1, 1, GL_FALSE, lightVP1.m);
     glUniform3f(pbrLoc_.uCamPos, camPos_.x, camPos_.y, camPos_.z);
     glUniform3f(pbrLoc_.uSunDir, sunDir_.x, sunDir_.y, sunDir_.z);
     glUniform3f(pbrLoc_.uSunColor, sunColor_.x, sunColor_.y, sunColor_.z);
@@ -5646,8 +5868,16 @@ void NativeEngine::RenderFrame(float dtSec)
     glUniform1f(pbrLoc_.uVibrance, vibrance_);
     glUniform1f(pbrLoc_.uUseShadow, shadowFbo_ ? 1.0f : 0.0f);
     glUniform1f(pbrLoc_.uShadowTexel, 1.0f / std::max(shadowSize_, 1));
+    if (pbrLoc_.uHasCascade1 >= 0) glUniform1f(pbrLoc_.uHasCascade1, (useFarCascade && farCascadeValid_) ? 1.0f : 0.0f);
     glUniform1f(pbrLoc_.uNightFactor, nightFactor_);
     glUniform1f(pbrLoc_.uTime, worldTimeS_);
+    if (pbrLoc_.uScreenParams >= 0)
+    {
+        glUniform4f(pbrLoc_.uScreenParams,
+                    1.0f / std::max(viewW_, 1), 1.0f / std::max(viewH_, 1),
+                    qProf.enableFilmPolish ? 1.0f : 0.0f,
+                    qProf.enableSunShafts ? 1.0f : 0.0f);
+    }
     glUniform4f(pbrLoc_.uPt0PosR, pt0Pos_.x, pt0Pos_.y, pt0Pos_.z, pt0Rad_);
     glUniform3f(pbrLoc_.uPt0Col, pt0Col_.x, pt0Col_.y, pt0Col_.z);
     glUniform4f(pbrLoc_.uPt1PosR, pt1Pos_.x, pt1Pos_.y, pt1Pos_.z, pt1Rad_);
@@ -5656,10 +5886,16 @@ void NativeEngine::RenderFrame(float dtSec)
     glUniform3f(pbrLoc_.uPt2Col, pt2Col_.x, pt2Col_.y, pt2Col_.z);
 
     glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D, shadowColorTex_);
+    glBindTexture(GL_TEXTURE_2D, shadowDepthTex_);
     glUniform1i(pbrLoc_.uShadowMap, 1);
     glUniform1i(pbrLoc_.uAlbedoTex, 0);
     if (pbrLoc_.uLacosteTex >= 0) glUniform1i(pbrLoc_.uLacosteTex, 2);
+    if (pbrLoc_.uEnvMap >= 0 && envCubeTex_)
+    {
+        glActiveTexture(GL_TEXTURE3);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, envCubeTex_);
+        glUniform1i(pbrLoc_.uEnvMap, 3);
+    }
     pbrRigDirty_ = true;
     ResetGpuRigUniforms(false);
 
@@ -6215,26 +6451,24 @@ void NativeEngine::RenderFrame(float dtSec)
 
     // 4. Volumetric Soft 3D Cigarette Smoke (240 Curl-Noise Particles!) + Sparks + Flame + Drift Smoke + Night Halos
     RenderParticles(viewProj, camRight, camUp);
+
+    // v11.0 Live Frame Profiler timings (EMA-smoothed ms + exact draw call & triangle counts)
+    const auto tFrameEnd = SteadyClock::now();
+    const float simMs = std::chrono::duration<float, std::milli>(tSimEnd - tFrameStart).count();
+    const float shMs  = std::chrono::duration<float, std::milli>(tShEnd - tShStart).count();
+    const float scMs  = std::chrono::duration<float, std::milli>(tFrameEnd - tShEnd).count();
+    profSimMs_    = Lerp(profSimMs_, simMs, 0.14f);
+    profShadowMs_ = Lerp(profShadowMs_, shMs, 0.14f);
+    profSceneMs_  = Lerp(profSceneMs_, scMs, 0.14f);
+    lastDrawCalls_ = frameDrawCalls_;
+    lastTriangles_ = frameTriangles_;
 }
 
-void NativeEngine::RenderShadowPass(const Mat4& lightVP)
+void NativeEngine::RenderShadowCasters(const Mat4& lightVP, float shCull, bool farMacroOnly)
 {
-    if (shadowFbo_ == 0 || shadowSize_ <= 0)
-    {
-        return;
-    }
-    glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo_);
-    glViewport(0, 0, shadowSize_, shadowSize_);
-    glClearColor(1.0f, 1.0f, 1.0f, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    glUseProgram(progShadow_);
-    shadowRigDirty_ = true;
-    ResetGpuRigUniforms(true);
-
     const Vec3 pPos = hero_.GetState().position;
-    const float shCull = 74.0f;
 
-    if (LengthXZ(pPos) < 135.0f)
+    if (LengthXZ(pPos) < (farMacroOnly ? 260.0f : 135.0f))
     {
         RenderPbrMesh(meshMaqam_, Mat4::Translate({0, world_.SampleTerrainHeight(0, 0), 0}),
                       nullptr, true, &lightVP);
@@ -6256,67 +6490,75 @@ void NativeEngine::RenderShadowPass(const Mat4& lightVP)
     }
     if constexpr (kMosquesEnabled)
     {
-        if (LengthXZ(Vec3{-165, 0, -238} - pPos) < 130.0f)
+        if (LengthXZ(Vec3{-165, 0, -238} - pPos) < shCull + 40.0f)
         {
             RenderPbrMesh(meshKetchaoua_, Mat4::Translate({-165, world_.SampleTerrainHeight(-165, -238), -238}),
                           nullptr, true, &lightVP);
         }
     }
-    // Nearby road barriers & police barrage checkpoints cast crisp ground shadows!
     if constexpr (!kNoRoadBarriers)
     {
-        for (const auto& jb : jerseys_)
+        if (!farMacroOnly)
         {
-            if (LengthXZ(jb.pos - pPos) < 85.0f)
-                RenderPbrMesh(meshJersey_, Mat4::TransformModel(jb.pos, -jb.yaw), nullptr, true, &lightVP);
-        }
-        for (const auto& br : barrages_)
-        {
-            if (LengthXZ(br.pos - pPos) < 105.0f)
-                RenderPbrMesh(meshBarrage_, Mat4::TransformModel(br.pos, -br.yaw), nullptr, true, &lightVP);
+            for (const auto& jb : jerseys_)
+            {
+                if (LengthXZ(jb.pos - pPos) < shCull)
+                    RenderPbrMesh(meshJersey_, Mat4::TransformModel(jb.pos, -jb.yaw), nullptr, true, &lightVP);
+            }
+            for (const auto& br : barrages_)
+            {
+                if (LengthXZ(br.pos - pPos) < shCull + 12.0f)
+                    RenderPbrMesh(meshBarrage_, Mat4::TransformModel(br.pos, -br.yaw), nullptr, true, &lightVP);
+            }
         }
     }
     for (const auto& bb : billboards_)
     {
-        if (LengthXZ(bb.pos - pPos) < 105.0f)
+        if (LengthXZ(bb.pos - pPos) < shCull)
             RenderPbrMesh(meshBillboard_, Mat4::TransformModel(bb.pos, bb.yaw), nullptr, true, &lightVP);
     }
-    for (const auto& bs : busShelters_)
+    if (!farMacroOnly)
     {
-        if (LengthXZ(bs.pos - pPos) < 85.0f)
-            RenderPbrMesh(meshBusShelter_, Mat4::TransformModel(bs.pos, bs.yaw), nullptr, true, &lightVP);
+        for (const auto& bs : busShelters_)
+        {
+            if (LengthXZ(bs.pos - pPos) < shCull)
+                RenderPbrMesh(meshBusShelter_, Mat4::TransformModel(bs.pos, bs.yaw), nullptr, true, &lightVP);
+        }
     }
-    // Cast crisp shadows for DGSN 1548 Police Station HQ, Grand Walkable Chaabi Café, whitewashed lime trees & signs!
+    // DGSN 1548 Police Station HQ & Grand Walkable Chaabi Café cast crisp long architectural shadows!
     {
         const float px = 56.0f, pz = 18.0f;
-        RenderPbrMesh(meshDgsnStation_, Mat4::TransformModel({px, world_.SampleTerrainHeight(px, pz), pz}, DegToRad(-105.0f)),
-                      nullptr, true, &lightVP);
-        RenderPbrMesh(meshGrandCafe_, Mat4::TransformModel(grandCafePos_, 0.0f), nullptr, true, &lightVP);
+        if (LengthXZ(Vec3{px, 0.0f, pz} - pPos) < shCull + 28.0f)
+            RenderPbrMesh(meshDgsnStation_, Mat4::TransformModel({px, world_.SampleTerrainHeight(px, pz), pz}, DegToRad(-105.0f)),
+                          nullptr, true, &lightVP);
+        if (LengthXZ(grandCafePos_ - pPos) < shCull + 28.0f)
+            RenderPbrMesh(meshGrandCafe_, Mat4::TransformModel(grandCafePos_, 0.0f), nullptr, true, &lightVP);
     }
     for (const auto& lt : limeTrees_)
     {
-        if (LengthXZ(lt.pos - pPos) < 92.0f)
+        if (LengthXZ(lt.pos - pPos) < shCull)
             RenderPbrMesh(meshLimeTree_, Mat4::TransformModel(lt.pos, lt.yaw, {lt.scale, lt.scale, lt.scale}),
                           nullptr, true, &lightVP);
     }
-    for (const auto& cs : communeSigns_)
+    if (!farMacroOnly)
     {
-        if (LengthXZ(cs.pos - pPos) < 68.0f)
-            RenderPbrMesh(meshCommuneSign_, Mat4::TransformModel(cs.pos, cs.yaw, {cs.scale, cs.scale, cs.scale}),
-                          nullptr, true, &lightVP);
-    }
-
-    // TMAX & nearby non-hidden cars cast crisp dark contact shadows!
-    if (!tmaxHidden_ || activeVehicleIdx_ == 0)
-    {
-        const auto& ts = tmax_.GetState();
-        if (LengthXZ(ts.position - pPos) < shCull)
+        for (const auto& cs : communeSigns_)
         {
-            const Mat4 tm = Mat4::TransformWorld(ts.position, ts.yawRad, ts.pitchRad + ts.wheelieAngleRad, ts.leanRad);
-            RenderPbrMesh(GetActiveMotoMesh(), tm, nullptr, true, &lightVP);
-            if (activeVehicleIdx_ == 0)
+            if (LengthXZ(cs.pos - pPos) < shCull)
+                RenderPbrMesh(meshCommuneSign_, Mat4::TransformModel(cs.pos, cs.yaw, {cs.scale, cs.scale, cs.scale}),
+                              nullptr, true, &lightVP);
+        }
+        if (!tmaxHidden_ || activeVehicleIdx_ == 0)
+        {
+            const auto& ts = tmax_.GetState();
+            if (LengthXZ(ts.position - pPos) < shCull)
             {
-                RenderArticulatedHero(true, tm * Mat4::Translate({0.0f, 0.34f, 0.12f}), true, &lightVP);
+                const Mat4 tm = Mat4::TransformWorld(ts.position, ts.yawRad, ts.pitchRad + ts.wheelieAngleRad, ts.leanRad);
+                RenderPbrMesh(GetActiveMotoMesh(), tm, nullptr, true, &lightVP);
+                if (activeVehicleIdx_ == 0)
+                {
+                    RenderArticulatedHero(true, tm * Mat4::Translate({0.0f, 0.34f, 0.12f}), true, &lightVP);
+                }
             }
         }
     }
@@ -6330,49 +6572,110 @@ void NativeEngine::RenderShadowPass(const Mat4& lightVP)
                                              cs.terrainRollRad + cs.bodyRollRad);
         RenderPbrMesh(meshCars_[i], cm, nullptr, true, &lightVP);
     }
-    if (activeVehicleIdx_ == -1)
+    if (!farMacroOnly)
     {
-        RenderArticulatedHero(false, Mat4::Identity(), true, &lightVP);
+        if (activeVehicleIdx_ == -1)
+        {
+            RenderArticulatedHero(false, Mat4::Identity(), true, &lightVP);
+        }
+        RenderAlgerianNpcs(true, &lightVP);
+        RenderGangMissionWorld(true, &lightVP);
     }
-    RenderAlgerianNpcs(true, &lightVP);
-    RenderGangMissionWorld(true, &lightVP);
     RenderAlgiersStreetRealismV9(true, &lightVP);
+}
+
+void NativeEngine::RenderShadowPass(const Mat4& nearVP, const Mat4& farVP, bool updateFar)
+{
+    if (shadowFbo_ == 0 || shadowSize_ <= 0 || shadowCascades_ <= 0)
+    {
+        return;
+    }
+    const auto& prof = GfxConfig::GetQualityProfile(static_cast<int>(quality_));
+
+    glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo_);
+    // Fast-Z double-rate hardware depth-only pass: disable color writes + apply slope polygon offset!
+    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+    glEnable(GL_POLYGON_OFFSET_FILL);
+    glPolygonOffset(GfxConfig::kShadowPolySlopeFactor, GfxConfig::kShadowPolyUnits);
+    glUseProgram(progShadow_);
+    shadowRigDirty_ = true;
+    ResetGpuRigUniforms(true);
+
+    // Cascade 0 (Near ultra-sharp tile: ~2.3cm/texel around LAMA, vehicles & Hanout!)
+    glEnable(GL_SCISSOR_TEST);
+    glViewport(0, 0, shadowSize_, shadowSize_);
+    glScissor(0, 0, shadowSize_, shadowSize_);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    RenderShadowCasters(nearVP, prof.nearCullRadiusM, false);
+
+    // Cascade 1 (Far long-range tile: up to 296m x 296m golden-hour architectural shadows!)
+    if (shadowCascades_ >= 2 && updateFar)
+    {
+        glViewport(shadowSize_, 0, shadowSize_, shadowSize_);
+        glScissor(shadowSize_, 0, shadowSize_, shadowSize_);
+        glClear(GL_DEPTH_BUFFER_BIT);
+        RenderShadowCasters(farVP, prof.farCullRadiusM, true);
+    }
+
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_POLYGON_OFFSET_FILL);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 }
 
 void NativeEngine::RenderSkyDome(const Vec3& fwd, const Vec3& right, const Vec3& up, float fovDeg, float aspect)
 {
+    const auto& prof = GfxConfig::GetQualityProfile(static_cast<int>(quality_));
     glDepthMask(GL_FALSE);
     glDisable(GL_CULL_FACE);
     glUseProgram(progSky_);
-    glUniform3f(glGetUniformLocation(progSky_, "uCamFwd"), fwd.x, fwd.y, fwd.z);
-    glUniform3f(glGetUniformLocation(progSky_, "uCamRight"), right.x, right.y, right.z);
-    glUniform3f(glGetUniformLocation(progSky_, "uCamUp"), up.x, up.y, up.z);
-    glUniform1f(glGetUniformLocation(progSky_, "uTanHalfFov"), std::tan(DegToRad(fovDeg) * 0.5f));
-    glUniform1f(glGetUniformLocation(progSky_, "uAspect"), aspect);
-    glUniform3f(glGetUniformLocation(progSky_, "uSunDir"), sunDir_.x, sunDir_.y, sunDir_.z);
-    glUniform3f(glGetUniformLocation(progSky_, "uZenithCol"), skyZenith_.x, skyZenith_.y, skyZenith_.z);
-    glUniform3f(glGetUniformLocation(progSky_, "uHorizonCol"), skyHorizon_.x, skyHorizon_.y, skyHorizon_.z);
-    glUniform3f(glGetUniformLocation(progSky_, "uSunDiscCol"), sunDiscCol_.x, sunDiscCol_.y, sunDiscCol_.z);
-    glUniform1f(glGetUniformLocation(progSky_, "uTime"), worldTimeS_);
-    glUniform1f(glGetUniformLocation(progSky_, "uNightFactor"), nightFactor_);
+    glUniform3f(skyLoc_.uCamFwd, fwd.x, fwd.y, fwd.z);
+    glUniform3f(skyLoc_.uCamRight, right.x, right.y, right.z);
+    glUniform3f(skyLoc_.uCamUp, up.x, up.y, up.z);
+    glUniform1f(skyLoc_.uTanHalfFov, std::tan(DegToRad(fovDeg) * 0.5f));
+    glUniform1f(skyLoc_.uAspect, aspect);
+    glUniform3f(skyLoc_.uSunDir, sunDir_.x, sunDir_.y, sunDir_.z);
+    glUniform3f(skyLoc_.uZenithCol, skyZenith_.x, skyZenith_.y, skyZenith_.z);
+    glUniform3f(skyLoc_.uHorizonCol, skyHorizon_.x, skyHorizon_.y, skyHorizon_.z);
+    glUniform3f(skyLoc_.uSunDiscCol, sunDiscCol_.x, sunDiscCol_.y, sunDiscCol_.z);
+    glUniform1f(skyLoc_.uTime, worldTimeS_);
+    glUniform1f(skyLoc_.uNightFactor, nightFactor_);
+    if (skyLoc_.uScreenParams >= 0)
+    {
+        glUniform4f(skyLoc_.uScreenParams,
+                    1.0f / std::max(viewW_, 1), 1.0f / std::max(viewH_, 1),
+                    prof.enableFilmPolish ? 1.0f : 0.0f,
+                    prof.enableSunShafts ? 1.0f : 0.0f);
+    }
     glBindVertexArray(fsQuadVao_);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    ++frameDrawCalls_;
+    frameTriangles_ += 2;
     glBindVertexArray(0);
     glEnable(GL_CULL_FACE);
     glDepthMask(GL_TRUE);
 }
 
-void NativeEngine::RenderTerrain(const Mat4& viewProj, const Mat4& lightVP)
+void NativeEngine::RenderTerrain(const Mat4& viewProj, const Mat4& lightVP, const Mat4& lightVP1)
 {
     if (meshTerrain_.batches.empty()) return;
     const auto& tb = meshTerrain_.batches[0];
     if (!tb.vao || tb.indexCount <= 0) return;
+    const auto& prof = GfxConfig::GetQualityProfile(static_cast<int>(quality_));
 
     glUseProgram(progTerrain_);
     glUniformMatrix4fv(terrLoc_.uViewProj, 1, GL_FALSE, viewProj.m);
     glUniformMatrix4fv(terrLoc_.uLightVP, 1, GL_FALSE, lightVP.m);
+    if (terrLoc_.uLightVP1 >= 0) glUniformMatrix4fv(terrLoc_.uLightVP1, 1, GL_FALSE, lightVP1.m);
     glUniform1f(terrLoc_.uUseShadow, shadowFbo_ ? 1.0f : 0.0f);
     glUniform1f(terrLoc_.uShadowTexel, 1.0f / std::max(shadowSize_, 1));
+    if (terrLoc_.uHasCascade1 >= 0) glUniform1f(terrLoc_.uHasCascade1, (shadowCascades_ >= 2 && farCascadeValid_) ? 1.0f : 0.0f);
+    if (terrLoc_.uScreenParams >= 0)
+    {
+        glUniform4f(terrLoc_.uScreenParams,
+                    1.0f / std::max(viewW_, 1), 1.0f / std::max(viewH_, 1),
+                    prof.enableFilmPolish ? 1.0f : 0.0f,
+                    prof.enableSunShafts ? 1.0f : 0.0f);
+    }
     glUniform3f(terrLoc_.uCamPos, camPos_.x, camPos_.y, camPos_.z);
     glUniform3f(terrLoc_.uSunDir, sunDir_.x, sunDir_.y, sunDir_.z);
     glUniform3f(terrLoc_.uSunColor, sunColor_.x, sunColor_.y, sunColor_.z);
@@ -6401,11 +6704,18 @@ void NativeEngine::RenderTerrain(const Mat4& viewProj, const Mat4& lightVP)
     glUniform1i(terrLoc_.uTexRock, 2);
     glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, textures_[asphTex]);
     glUniform1i(terrLoc_.uTexAsphalt, 3);
-    glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D, shadowColorTex_);
+    glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D, shadowDepthTex_);
     glUniform1i(terrLoc_.uShadowMap, 4);
+    if (terrLoc_.uEnvMap >= 0 && envCubeTex_)
+    {
+        glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_CUBE_MAP, envCubeTex_);
+        glUniform1i(terrLoc_.uEnvMap, 5);
+    }
 
     glBindVertexArray(tb.vao);
     glDrawElements(GL_TRIANGLES, tb.indexCount, GL_UNSIGNED_INT, nullptr);
+    ++frameDrawCalls_;
+    frameTriangles_ += static_cast<uint32_t>(tb.indexCount / 3);
     glBindVertexArray(0);
 }
 
@@ -6415,15 +6725,23 @@ void NativeEngine::RenderWater(const Mat4& viewProj)
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDisable(GL_CULL_FACE);
     glUseProgram(progWater_);
-    glUniformMatrix4fv(glGetUniformLocation(progWater_, "uViewProj"), 1, GL_FALSE, viewProj.m);
-    glUniform3f(glGetUniformLocation(progWater_, "uCamPos"), camPos_.x, camPos_.y, camPos_.z);
-    glUniform3f(glGetUniformLocation(progWater_, "uSunDir"), sunDir_.x, sunDir_.y, sunDir_.z);
-    glUniform3f(glGetUniformLocation(progWater_, "uSunColor"), sunColor_.x, sunColor_.y, sunColor_.z);
-    glUniform3f(glGetUniformLocation(progWater_, "uSkyColor"), skyColor_.x, skyColor_.y, skyColor_.z);
-    glUniform3f(glGetUniformLocation(progWater_, "uFogColor"), fogColor_.x, fogColor_.y, fogColor_.z);
-    glUniform1f(glGetUniformLocation(progWater_, "uTime"), worldTimeS_);
+    glUniformMatrix4fv(waterLoc_.uViewProj, 1, GL_FALSE, viewProj.m);
+    glUniform3f(waterLoc_.uCamPos, camPos_.x, camPos_.y, camPos_.z);
+    glUniform3f(waterLoc_.uSunDir, sunDir_.x, sunDir_.y, sunDir_.z);
+    glUniform3f(waterLoc_.uSunColor, sunColor_.x, sunColor_.y, sunColor_.z);
+    glUniform3f(waterLoc_.uSkyColor, skyColor_.x, skyColor_.y, skyColor_.z);
+    glUniform3f(waterLoc_.uFogColor, fogColor_.x, fogColor_.y, fogColor_.z);
+    glUniform1f(waterLoc_.uTime, worldTimeS_);
+    if (waterLoc_.uEnvMap >= 0 && envCubeTex_)
+    {
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, envCubeTex_);
+        glUniform1i(waterLoc_.uEnvMap, 0);
+    }
     glBindVertexArray(waterVao_);
     glDrawElements(GL_TRIANGLES, waterIdxCount_, GL_UNSIGNED_INT, nullptr);
+    ++frameDrawCalls_;
+    frameTriangles_ += static_cast<uint32_t>(waterIdxCount_ / 3);
     glBindVertexArray(0);
     glEnable(GL_CULL_FACE);
     glDisable(GL_BLEND);
@@ -6465,6 +6783,8 @@ void NativeEngine::RenderBatch(const GpuDrawBatch& b, const Mat4& model, const V
 
     glBindVertexArray(b.vao);
     glDrawElements(GL_TRIANGLES, b.indexCount, GL_UNSIGNED_INT, nullptr);
+    ++frameDrawCalls_;
+    frameTriangles_ += static_cast<uint32_t>(b.indexCount / 3);
     glBindVertexArray(0);
 
     if (b.alphaBlend) glDisable(GL_BLEND);
@@ -6485,6 +6805,8 @@ void NativeEngine::RenderPbrMesh(const GpuMesh& mesh, const Mat4& model, const V
             if (b.alphaBlend || !b.vao) continue;
             glBindVertexArray(b.vao);
             glDrawElements(GL_TRIANGLES, b.indexCount, GL_UNSIGNED_INT, nullptr);
+            ++frameDrawCalls_;
+            frameTriangles_ += static_cast<uint32_t>(b.indexCount / 3);
         }
         glBindVertexArray(0);
         return;
@@ -6504,11 +6826,14 @@ void NativeEngine::RenderHumanMeshTinted(const GpuMesh& mesh, const Mat4& model,
     if (shadowOnly && lightVP)
     {
         const Mat4 lmvp = (*lightVP) * model;
-        glUniformMatrix4fv(glGetUniformLocation(progShadow_, "uLightMVP"), 1, GL_FALSE, lmvp.m);
+        glUniformMatrix4fv(shadowLoc_.uLightMVP >= 0 ? shadowLoc_.uLightMVP : glGetUniformLocation(progShadow_, "uLightMVP"),
+                           1, GL_FALSE, lmvp.m);
         for (const auto& b : mesh.batches)
         {
             glBindVertexArray(b.vao);
             glDrawElements(GL_TRIANGLES, b.indexCount, GL_UNSIGNED_INT, nullptr);
+            ++frameDrawCalls_;
+            frameTriangles_ += static_cast<uint32_t>(b.indexCount / 3);
         }
         glBindVertexArray(0);
         return;

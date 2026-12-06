@@ -1,5 +1,6 @@
 package dz.elbahdja.algiers;
 
+import android.app.ActivityManager;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -65,8 +66,23 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
         private final FrameCallback callback;
         private long lastNs = 0L;
         private boolean initialized = false;
-        private volatile int currentQuality = 3; // Ultra 4K default on ALL devices (1024px GLB textures, 2048 shadow)!
+        private volatile int currentQuality; // Smart device-RAM tier default (user can override anytime!)
         private GlbStreamLoader glbLoader;
+
+        private static int detectDefaultQuality(Context ctx) {
+            try {
+                ActivityManager am = (ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
+                if (am != null) {
+                    ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+                    am.getMemoryInfo(mi);
+                    long totalMb = mi.totalMem / (1024L * 1024L);
+                    if (totalMb <= 3600L) return 1; // Medium (768x2 Fast-Z CSM, bilinear mipmaps, 384px GLB tex)
+                    if (totalMb <= 6800L) return 2; // High   (1024x2 Fast-Z CSM, 4x Aniso, 512px GLB tex)
+                    return 3;                       // Ultra4K (1536x2 Fast-Z CSM, 8x Aniso, 768px GLB tex)
+                }
+            } catch (Throwable ignored) { }
+            return 2; // Safe crisp High default
+        }
 
         private static final String[] TEX_BASES = {
             "textures/T_Algiers_AsphaltReal_D",      // 0
@@ -126,6 +142,7 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
         RendererImpl(Context ctx, FrameCallback cb) {
             this.appCtx = ctx;
             this.callback = cb;
+            this.currentQuality = detectDefaultQuality(ctx);
         }
 
         int getLoadedGlbCount() {

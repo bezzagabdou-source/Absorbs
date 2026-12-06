@@ -415,7 +415,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
             curNpcPace = v;
             cb.onSettingChanged(NativeBridge.SET_AI_NPC_PACE, v / 100f);
         });
-        addToggle("📊 نافذة التشخيص الحية (FPS / Bots / Traffic / Collisions)", curDebugOverlay, on -> {
+        addToggle("📊 محلّل الأداء الحي Profiler (FPS / ms / Draws / VRAM / CSM)", curDebugOverlay, on -> {
             curDebugOverlay = on;
             cb.onSettingChanged(NativeBridge.SET_DEBUG_OVERLAY, on ? 1f : 0f);
         });

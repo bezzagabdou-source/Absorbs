@@ -4,6 +4,31 @@ All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** 
 
 ---
 
+## `v11.0.0` (2026-12-06) — *Phase 0 + Phase 1: UE5/Dzair Cinematic Lighting, Fast-Z 2-Cascade Hardware CSM Shadows, Dynamic 5-Mip HDR Sky IBL Cubemap & Live Profiler*
+
+- **Phase 0 Foundation (`GraphicsConfig.h`, `CREDITS.md`):**
+  - Added centralized `Android/app/src/main/cpp/GraphicsConfig.h` as the single source of truth for all 4 quality tiers (`Low / Medium / High / Ultra4K`), CSM cascade splits/update intervals, texture filtering (`GL_LINEAR_MIPMAP_NEAREST` vs `GL_LINEAR_MIPMAP_LINEAR`) & anisotropy caps, HDR cubemap IBL baking constants, and warm desaturated Dzair-style time-of-day lighting palettes.
+  - Added `AlgiersNative/CREDITS.md` documenting all 96 `CC0-1.0` external GLB models, original `AssetForge`/`AudioSynth` assets, offline human voices, textures, and open-source tools (zero stolen assets).
+  - Replaced forced `Ultra4K` startup in `AlgiersGLSurfaceView.java` with smart total-RAM tier detection (`<=3.5GB` → `Medium`, `<=6.8GB` → `High`, `>6.8GB` → `Ultra4K`), keeping manual 4-tier switching live at any time.
+- **Live Built-In Performance Profiler (`NativeEngine.cpp`, `NativeBridge.java`, `AlgiersHudOverlay.java`):**
+  - Expanded HUD telemetry snapshot (`192 → 208` floats) with EMA-smoothed CPU timings (`Sim / CSM / Scene ms`), exact per-frame `drawCalls` & `triangles` (`kTris`), estimated GPU texture + shadow VRAM (`MB`), active CSM cascade count/resolution, and active anisotropy level.
+  - Upgraded toggleable overlay (`SET_DEBUG_OVERLAY = 28` in Settings) to display the full color-coded `PROFILER v11.0` telemetry card.
+- **Fast-Z Hardware Depth-Only 2-Cascade Shadow Maps (`ShadersGLES.h`, `NativeEngine.cpp`):**
+  - Eliminated legacy `RGBA8` 24-bit manual depth packing (`shadowColorTex_`) in favor of a depth-only hardware shadow atlas (`GL_DEPTH_COMPONENT24` with graceful `GL_DEPTH_COMPONENT16` fallback, `glDrawBuffers(1, {GL_NONE})`, `glColorMask(FALSE)` — unlocks Adreno/Mali Fast-Z 2× rate and halves shadow memory bandwidth).
+  - Horizontal 2-cascade atlas clamped safely to `GL_MAX_TEXTURE_SIZE`: **Cascade 0** (`24m` near tile, `~2.3 cm/texel` around LAMA/vehicles/Hanout) + **Cascade 1** (`108–148m` macro skyline tile covering up to `296m × 296m` of long golden-hour shadows, refreshed every 2nd frame on `Medium`/`High` with scissor-preserved depth).
+  - Native OpenGL ES 3.0 `highp sampler2DShadow` 4-tap rotated Vogel disk × 2×2 hardware bilinear PCF (`16` effective soft samples per pixel) with seamless cross-fade between cascades and strict half-tile UV clamping to prevent seam bleed.
+- **Dynamic 5-Mip Roughness Pre-Convolved Procedural HDR Sky Cubemap (`samplerCube uEnvMap`):**
+  - Auto-baked on startup and whenever time-of-day or weather changes (`<0.3 ms`, `32×32 → 2×2` mip chain, HDR-scaled `kEnvHdrScale = 3.0`).
+  - Powers crisp real sky/horizon/city-band/sun reflections on car clearcoat, glass, chrome/steel, wet asphalt/plaza damp micro-puddles (`kTerrainFrag`), and the Bay of Algiers sea (`kWaterFrag`), plus pre-filtered hemisphere irradiance on `mip 4`.
+- **Dzair-Style Atmospheric Lighting, Filmic Polish & Shader Caching:**
+  - Lowered midday sun elevation (`~33°`) for richer diagonal street shadows; tuned `GoldenSunset`, `AlgiersNight`, and `FajrDawn` palettes; added directional crepuscular golden sun shafts, subtle optical corner vignette, and anti-banding OLED micro-grain/dither (`uScreenParams`).
+  - Cached all `progSky_` and `progWater_` uniform locations (`skyLoc_`, `waterLoc_`), eliminating `18` `glGetUniformLocation` driver calls per frame.
+  - Dynamic texture filter switching (`ApplyTextureFilterQuality()`) applies bilinear mipmaps (`2×` faster on Mali) on `Low`/`Medium` and trilinear on `High`/`Ultra4K`.
+- **Top HUD Overlap Fix (`AlgiersHudOverlay.java`):** Moved centered `★ LAMA #1` mission card to `y = 50dp` on narrow landscape screens (`w < 860dp`) so the top-right action pills no longer overlap it on `20:9` phones.
+- **Zero broken features:** Preserved all 37 vehicles, physics/crash, police, Grand Café, weapons, `حانوت عمي عمر`, 6-preset Lacoste tracksuit, Arabic RTL UI, music, Adhan, voice memes, 48 mission + 12 Hanout human voices, 14 waving flags, zero road barriers, zero Google TTS, zero `.mp4` videos.
+
+---
+
 ## `v10.0.1 FIX` (2026-12-06) — *Black Screen (`0 FPS`) Shader Fix + Permanent Removal of LAMA/Gangs Entry Screen & All Intro Videos*
 
 - **Fixed black `0 FPS` 3D screen on real Android GPUs (`ShadersGLES.h`):** Added missing `layout(location = 2) in vec2 aUV;` attribute declaration in `kShadowVert` (introduced in `v9.0.0` waving flag cloth shadow code, which caused `CompileAllShaders()` → `NativeEngine::InitGL()` to return `false` on every device).

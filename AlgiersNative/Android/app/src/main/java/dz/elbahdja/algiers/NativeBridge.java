@@ -66,7 +66,7 @@ public final class NativeBridge {
     public static final int TEX_WALL_STREET       = 51;
 
     public static final int EXT_GLB_COUNT       = 96;
-    public static final int HUD_TELEMETRY_SIZE  = 192;
+    public static final int HUD_TELEMETRY_SIZE  = 208;
 
     // One-shot action IDs matching JniBridge / NativeEngine::TriggerAction
     public static final int ACT_MOUNT_TOGGLE  = 1;

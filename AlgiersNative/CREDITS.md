@@ -1,0 +1,64 @@
+# Credits & Asset Licenses — ALGER HOMTI / حياة جزائرية (El Bahdja)
+
+This file tracks the license and provenance of every 3D model, texture, audio file, shader, and tool shipped in **ALGER HOMTI / El Bahdja**.
+
+**Legal Policy:** Zero stolen or ripped third-party game assets are used anywhere in this repository. All external media is strictly `CC0-1.0` (Public Domain), `CC-BY-4.0`, or original procedural/project-authored work.
+
+---
+
+## 1. External 3D GLB Models (`Data/ultra_glb_catalog.json`)
+
+All **96 external `.glb` models** (`1,855,618` total triangles) downloaded during APK packaging (`Tools/fetch_ultra_assets.py`) are licensed under **CC0 1.0 Universal (Public Domain Dedication)** (`https://creativecommons.org/publicdomain/zero/1.0/`):
+
+| Category | Count | Triangles | License | Source Catalog |
+| --- | ---: | ---: | --- | --- |
+| Cars (`car`) | 30 | 581,316 | `CC0-1.0` | `Data/ultra_glb_catalog.json` (`cdn.mint.gg`) |
+| Motorcycles (`moto`) | 3 | 57,370 | `CC0-1.0` | `Data/ultra_glb_catalog.json` (`cdn.mint.gg`) |
+| Buildings (`building`) | 15 | 287,010 | `CC0-1.0` | `Data/ultra_glb_catalog.json` (`cdn.mint.gg`) |
+| Street & Urban Props (`prop`) | 20 | 385,718 | `CC0-1.0` | `Data/ultra_glb_catalog.json` (`cdn.mint.gg`) |
+| Harbor Ships (`ship`) | 4 | 78,762 | `CC0-1.0` | `Data/ultra_glb_catalog.json` (`cdn.mint.gg`) |
+| Pedestrians / Characters (`human`) | 20 | 387,004 | `CC0-1.0` | `Data/ultra_glb_catalog.json` (`cdn.mint.gg`) |
+| Vegetation / Plants (`plant`) | 4 | 78,438 | `CC0-1.0` | `Data/ultra_glb_catalog.json` (`cdn.mint.gg`) |
+
+*(Full per-slot hashes, IDs, and URLs are recorded inside `AlgiersNative/Data/ultra_glb_catalog.json`.)*
+
+---
+
+## 2. Original In-House 3D Models (`Content/Models/`)
+
+- **30 parametric `.glb` models** (Maqam Echahid, Haussmann/Casbah blocks, Algerian road signs, Yamaha TMAX 560, VMS Driver 150, Coxi 115, Jockey 125, Algerian vehicles, Grand Café terrace, 9mm pistol, Krondari knife, waving Algerian flag cloth, Hanout Ammi Omar facade):
+  - **Author:** ALGER HOMTI / El Bahdja Project (`AlgiersNative/Tools/AssetForge/`)
+  - **License:** Project Original
+
+---
+
+## 3. Textures & Surface Maps (`Content/Textures/`)
+
+- **Core architectural, street, signage, license plate, and `shop/` (`حانوت عمي عمر`) card textures:**
+  - **Author / Generator:** ALGER HOMTI / El Bahdja Project (`Tools/generate_pbr_maps.py`, `Content/Textures/`)
+  - **License:** Project Original (note: hero tracksuit graphic `T_Lama_Lacoste_Back.jpg` is maintained in an isolated replaceable texture slot; Phase 3 adds a user-swappable decal/logo slot so releases can freely use original branding without third-party trademarks).
+- **Upcoming Phase 2 CC0 PBR Material Sources (Reserved):**
+  - [Poly Haven](https://polyhaven.com/license) — `CC0-1.0` Public Domain (asphalt, plaster, limestone, concrete, soil, HDRI sky references)
+  - [ambientCG](https://ambientcg.com/) — `CC0-1.0` Public Domain (Normal / Roughness / AO PBR texture sets)
+
+---
+
+## 4. Audio, Voices & Music (`Content/Audio/`, `Data/`)
+
+- **29 procedural SFX WAV files** (engines, exhaust, footsteps, tire squeal, pistol, collisions, café ambience, UI):
+  - **Author:** ALGER HOMTI / El Bahdja Project (`AlgiersNative/Tools/AudioSynth/`)
+  - **License:** Project Original
+- **48 LAMA Mission voice lines + 12 Hanout Ammi Omar (`حانوت عمي عمر`) dialogue lines:**
+  - Generated offline as human-sounding OGG audio files (`Tools/generate_lama_mission_voices.py`, `Tools/generate_hanout_voices.py`). Strictly zero Android/Google `TextToSpeech` SDK usage.
+- **Algerian radio/chaabi/rai tracks & Adhan / voice meme manifest entries:**
+  - Cataloged with per-item URLs and metadata in `AlgiersNative/Data/algerian_memes_web_manifest.json` and `AlgiersNative/Data/algerian_voice_lines.json` (fetched via `Tools/fetch_algerian_media.py` / `Tools/fetch_real_human_audio.py`).
+
+---
+
+## 5. Shaders, Code & Open-Source Tooling
+
+- **Engine (`C++20` + `OpenGL ES 3.0` + `ElBahdjaCore`) & GLSL ES 3.00 shaders (`ShadersGLES.h`):** Project Original.
+  - Procedural Rayleigh/Mie sky scattering, Dual-Lobe Henyey-Greenstein clouds, Fast-Z 2-Cascade Hardware PCF Shadow Maps, pre-convolved procedural HDR Sky Cubemap IBL (`GraphicsConfig.h`), Cook-Torrance GGX PBR BRDF, and ACES filmic tone mapping (Krzysztof Narkowicz approximation).
+- **Companion Unreal Engine 5.5 project (`ElBahdja.uproject`):** Project Original (uses standard Epic UE 5.5 engine modules).
+- **Khronos `glslangValidator`** (`Apache-2.0` / `BSD-3-Clause`): CI GLSL ES 3.00 compilation & program linking verification (`Tools/validate_shaders.py`).
+- **Android NDK / Gradle / OpenGL ES 3.0 Headers** (`Apache-2.0` / `MIT`).
