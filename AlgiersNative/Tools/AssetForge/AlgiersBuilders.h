@@ -2850,4 +2850,129 @@ inline SceneModel BuildQamisGarmentPart(int partIdx)
     return m;
 }
 
+// ============================================================================
+// #32. AUTHENTIC ALGERIAN MUNICIPAL WELCOME SIGN (بلدية الجزائر الوسطى ترحب بكم)
+//      Matches Dzair The Game IMG_2729: twin concrete/steel posts + dual-sided board!
+// ============================================================================
+inline SceneModel BuildCommuneWelcomeSign()
+{
+    SceneModel m;
+    m.name = "DzCommuneSign";
+    MeshBuilder b(m);
+    const int matPost  = m.AddMaterial({"Sign_GalvPost",     ColorRGBA::FromSRGB8(162, 160, 152), 0.45f, 0.65f});
+    const int matBase  = m.AddMaterial({"Sign_ConcreteFoot", ColorRGBA::FromSRGB8(148, 142, 132), 0.0f,  0.88f});
+    const int matBack  = m.AddMaterial({"Sign_MetalBack",    ColorRGBA::FromSRGB8(116, 118, 120), 0.55f, 0.58f});
+    const int matFace  = m.AddMaterial({"Dz_CommuneSignTex", ColorRGBA::FromSRGB8(255, 255, 255), 0.12f, 0.46f});
+
+    for (int s = -1; s <= 1; s += 2)
+    {
+        b.AddBox(matBase, {s * 0.92f, 0.14f, 0.0f}, {0.34f, 0.36f, 0.34f});
+        b.AddCylinderY(matPost, {s * 0.92f, 0.0f, 0.0f}, 0.095f, 0.090f, 2.78f, 10);
+    }
+    b.AddBox(matBack, {0.0f, 1.82f, 0.0f}, {3.06f, 1.56f, 0.07f});
+    // Front (+Z) & Back (-Z) weathered bilingual municipal welcome plate
+    b.AddQuad(matFace, {-1.49f, 1.07f,  0.042f}, { 1.49f, 1.07f,  0.042f},
+                       { 1.49f, 2.57f,  0.042f}, {-1.49f, 2.57f,  0.042f},
+                       {0,1}, {1,1}, {1,0}, {0,0});
+    b.AddQuad(matFace, { 1.49f, 1.07f, -0.042f}, {-1.49f, 1.07f, -0.042f},
+                       {-1.49f, 2.57f, -0.042f}, { 1.49f, 2.57f, -0.042f},
+                       {0,1}, {1,1}, {1,0}, {0,0});
+    return m;
+}
+
+// ============================================================================
+// #33. OCTAGONAL BILINGUAL ALGERIAN STOP SIGN (قف / STOP — matches IMG_2730!)
+// ============================================================================
+inline SceneModel BuildAlgerianStopSign()
+{
+    SceneModel m;
+    m.name = "DzStopSign";
+    MeshBuilder b(m);
+    const int matPole = m.AddMaterial({"Stop_WhitePole",  ColorRGBA::FromSRGB8(204, 200, 192), 0.35f, 0.56f});
+    const int matBase = m.AddMaterial({"Stop_Base",       ColorRGBA::FromSRGB8(136, 132, 126), 0.0f,  0.88f});
+    const int matBack = m.AddMaterial({"Stop_Back",       ColorRGBA::FromSRGB8(146, 148, 150), 0.55f, 0.52f});
+    const int matFace = m.AddMaterial({"Dz_StopSignTex",  ColorRGBA::FromSRGB8(255, 255, 255), 0.14f, 0.36f});
+
+    b.AddCylinderY(matBase, {0.0f, 0.0f, 0.0f}, 0.12f, 0.10f, 0.14f, 8);
+    b.AddCylinderY(matPole, {0.0f, 0.0f, 0.0f}, 0.042f, 0.038f, 2.58f, 10);
+
+    // True 8-sided octagonal metal plate centered at y = 2.38m (R = 0.44m)
+    const float cy = 2.38f;
+    const float R = 0.44f;
+    const float uvR = 0.445f; // Safely inside octagonal border of T_Dz_StopSign.jpg (zero dark corners!)
+    b.AddCylinderBetween(matBack, {0.0f, cy, -0.025f}, {0.0f, cy, 0.012f}, R, R, 8);
+    for (int i = 0; i < 8; ++i)
+    {
+        const float a0 = (static_cast<float>(i) + 0.5f) * (Core::kTwoPi / 8.0f);
+        const float a1 = (static_cast<float>(i + 1) + 0.5f) * (Core::kTwoPi / 8.0f);
+        const float x0 = std::cos(a0) * R, y0 = std::sin(a0) * R;
+        const float x1 = std::cos(a1) * R, y1 = std::sin(a1) * R;
+        const Vec2 uvc{0.5f, 0.5f};
+        const Vec2 uv0{0.5f + std::cos(a0) * uvR, 0.5f - std::sin(a0) * uvR};
+        const Vec2 uv1{0.5f + std::cos(a1) * uvR, 0.5f - std::sin(a1) * uvR};
+        b.AddQuad(matFace, {0.0f, cy, 0.018f}, {x0, cy + y0, 0.018f},
+                           {x1, cy + y1, 0.018f}, {0.0f, cy, 0.018f},
+                           uvc, uv0, uv1, uvc);
+    }
+    return m;
+}
+
+// ============================================================================
+// #34. WHITEWASHED-TRUNK ALGIERS STREET TREE (جذع مطلي بالجير الأبيض — IMG_2728/2730!)
+// ============================================================================
+inline SceneModel BuildWhitewashedAlgiersTree()
+{
+    SceneModel m;
+    m.name = "AlgiersLimeTree";
+    MeshBuilder b(m);
+    const int matLime  = m.AddMaterial({"Tree_WhiteLime", ColorRGBA::FromSRGB8(214, 210, 200), 0.0f, 0.90f});
+    const int matBark  = m.AddMaterial({"Tree_Bark",      ColorRGBA::FromSRGB8(96,  82,  66),  0.0f, 0.92f});
+    const int matSoil  = m.AddMaterial({"Tree_Planter",   ColorRGBA::FromSRGB8(102, 88,  70),  0.0f, 0.94f});
+    const int matLeaf1 = m.AddMaterial({"Tree_OliveDark", ColorRGBA::FromSRGB8(74,  92,  52),  0.0f, 0.78f});
+    const int matLeaf2 = m.AddMaterial({"Tree_OliveSun",  ColorRGBA::FromSRGB8(104, 120, 68),  0.0f, 0.74f});
+
+    // Square stone tree-pit rim embedded cleanly flush with sidewalk tile
+    b.AddBox(matSoil, {0.0f, 0.05f, 0.0f}, {1.35f, 0.14f, 1.35f});
+    // Iconic Algerian matte whitewashed lime lower trunk (0 .. 1.48m!)
+    b.AddCylinderY(matLime, {0.0f, 0.0f, 0.0f}, 0.27f, 0.21f, 1.48f, 10);
+    // Natural gnarled Mediterranean upper trunk & 4 spreading boughs
+    b.AddCylinderBetween(matBark, {0.0f, 1.42f, 0.0f}, {0.16f, 2.85f, -0.08f}, 0.21f, 0.15f, 9);
+    const Vec3 tips[4] = {
+        { 1.75f, 4.35f,  0.95f},
+        {-1.85f, 4.55f,  0.65f},
+        { 0.85f, 4.75f, -1.65f},
+        {-1.15f, 4.25f, -1.45f},
+    };
+    for (int i = 0; i < 4; ++i)
+    {
+        const Vec3 mid = (Vec3{0.16f, 2.75f, -0.08f} + tips[i]) * 0.5f + Vec3{0.0f, 0.22f, 0.0f};
+        b.AddCylinderBetween(matBark, {0.14f, 2.72f, -0.06f}, mid, 0.12f, 0.085f, 7);
+        b.AddCylinderBetween(matBark, mid, tips[i], 0.085f, 0.05f, 6);
+        b.AddSphere((i % 2 == 0) ? matLeaf1 : matLeaf2, tips[i] + Vec3{0.0f, 0.45f, 0.0f},
+                    1.65f, 1.18f, 1.55f, 7, 10);
+        b.AddSphere((i % 2 == 1) ? matLeaf1 : matLeaf2, tips[i] + Vec3{0.55f * (i < 2 ? 1 : -1), 0.92f, 0.35f},
+                    1.22f, 0.95f, 1.18f, 6, 9);
+    }
+    // High dappled sunlit crown clusters
+    b.AddSphere(matLeaf2, {0.05f, 5.45f, 0.0f}, 2.15f, 1.38f, 2.05f, 7, 11);
+    b.AddSphere(matLeaf1, {-0.45f, 4.95f, 0.55f}, 1.58f, 1.05f, 1.48f, 6, 9);
+    return m;
+}
+
+// ============================================================================
+// #35. FLOATING GOLDEN DZD MISSION PICKUP + SATELLITE DISH + ROOF WATER TANK
+// ============================================================================
+inline SceneModel BuildDinarPickupProp()
+{
+    SceneModel m;
+    m.name = "DinarPickup";
+    MeshBuilder b(m);
+    const int matGold = m.AddMaterial({"Dzd_Gold", ColorRGBA::FromSRGB8(245, 192, 54), 0.85f, 0.20f, {1.15f, 0.82f, 0.16f}});
+    const int matGreen = m.AddMaterial({"Dzd_Note", ColorRGBA::FromSRGB8(42, 146, 84), 0.15f, 0.35f, {0.25f, 0.72f, 0.36f}});
+    b.AddBox(matGreen, {0.0f, 0.42f, 0.0f}, {0.58f, 0.32f, 0.22f});
+    b.AddBox(matGold,  {0.0f, 0.42f, 0.0f}, {0.16f, 0.34f, 0.24f});
+    b.AddCylinderY(matGold, {0.0f, 0.06f, 0.0f}, 0.52f, 0.52f, 0.04f, 16);
+    return m;
+}
+
 } // namespace ElBahdja::AssetForge

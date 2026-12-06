@@ -28,7 +28,17 @@ public final class AlgiersHudOverlay extends View {
         void onToggleMute();
         void onCycleQuality(int nextQuality);
         void onOpenSettings();
+        void onTogglePhoneCall();
     }
+
+    private static final String[] MISSION_TITLES_AR = {
+        "اجمع 4000 دج",
+        "زيارة المقهى الشعبي الكبير",
+        "أداء صلاة كاملة في المسجد",
+        "توصيل سريع · ديدوش مراد",
+        "جولة كورنيش الصابلات",
+        "حرية استكشاف العاصمة 16"
+    };
 
     private static final String[] DISTRICT_NAMES_AR = {
         "رياض الفتح · مقام الشهيد",
@@ -76,8 +86,8 @@ public final class AlgiersHudOverlay extends View {
 
     // Thread-safe telemetry snapshot mirrored from C++20 GL thread -> read on Android UI thread
     private final Object telLock = new Object();
-    private final float[] sharedTel = new float[128];
-    private final float[] tel = new float[128];
+    private final float[] sharedTel = new float[NativeBridge.HUD_TELEMETRY_SIZE];
+    private final float[] tel = new float[NativeBridge.HUD_TELEMETRY_SIZE];
     private String sharedPlate = "الجزائر 16";
     private String sharedVehName = "على الأقدام · Lacoste";
     private boolean sharedMuted = false;
@@ -220,6 +230,7 @@ public final class AlgiersHudOverlay extends View {
             addCircle("reload", "↻", "تعبئة", bx - 130f * dp, by - 24f * dp, 22f * dp, 0xAA1E2B3A, 0xFFF5BE16, false);
             addCircle("aim",    "🎯", "تصويب", bx - 120f * dp, by - 78f * dp, 22f * dp, 0xAA1E2B3A, 0xFFFF6666, true);
             addCircle("greet",  "👋", "سلام",  w - pad - 24f * dp, topY + pillH + 34f * dp, 22f * dp, 0x99005832, 0xFF4CF09C, false);
+            addCircle("phone",  "📱", "هاتف",  w - pad - 24f * dp, topY + pillH + 86f * dp, 22f * dp, 0xB81E1A12, 0xFFD9B252, false);
             addCircle("mount",  "🏍️", "ركوب",  bx - 64f * dp, by - 122f * dp, 26f * dp, 0xCC007E42, 0xFF72FFB2, false);
 
             // Weapon bar (bottom-center): 1 Unarmed / 2 Krondari / 3 Pistol 9mm
@@ -414,6 +425,9 @@ public final class AlgiersHudOverlay extends View {
             case "reload":  NativeBridge.nativeTriggerAction(NativeBridge.ACT_RELOAD, 0); break;
             case "horn":    NativeBridge.nativeTriggerAction(NativeBridge.ACT_HORN, 0); break;
             case "greet":   NativeBridge.nativeTriggerAction(NativeBridge.ACT_GREET, 0); break;
+            case "phone":
+                if (hudListener != null) hudListener.onTogglePhoneCall();
+                break;
             case "swapv":   NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_VEHICLE, 0); break;
             case "lacoste": NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_LACOSTE, 0); break;
             case "time":    NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_TIME, 0); break;
@@ -493,6 +507,14 @@ public final class AlgiersHudOverlay extends View {
 
         // 2. Crisp Status Bars, Dinar Balance, Wanted Stars & Synced Quality Badge beside Minimap
         drawStatusCluster(c, mode, weapon);
+
+        // 2b. Sleek Dzair The Game Dark-Gold Mission Objective Pill ("اجمع 4000 دج") & Pickup Toast
+        drawMissionObjective(c, w);
+
+        // 2c. Live Developer Debug Overlay (FPS / frame ms / active bots / traffic / collisions/s / barriers)
+        if (tel.length > 149 && tel[140] > 0.5f) {
+            drawDebugOverlay(c, w);
+        }
 
         // 3. Wilaya 16 Plate, Digital Speedometer, Gear & Nitro Bar when driving
         if (mode == 1 || mode == 2) {
@@ -596,6 +618,22 @@ public final class AlgiersHudOverlay extends View {
             drawRadarDot(c, cx + (vx - px) * scale, cy + (vz - pz) * scale, 2.8f * dp, 0xFFFFAE24);
         }
 
+        // Active mission waypoint golden pulsing ring on radar!
+        if (tel.length > 133 && tel[133] > 0.5f) {
+            float mrx = cx + (tel[131] - px) * scale;
+            float mry = cy + (tel[132] - pz) * scale;
+            float dxm = mrx - cx, dym = mry - cy;
+            float dm = (float) Math.hypot(dxm, dym);
+            if (dm > rad - 6f * dp && dm > 1f) {
+                mrx = cx + dxm / dm * (rad - 6f * dp);
+                mry = cy + dym / dm * (rad - 6f * dp);
+            }
+            drawRadarDot(c, mrx, mry, 4.4f * dp, 0xFFFFD84A);
+            pStroke.setColor(0xFFFFFFFF);
+            pStroke.setStrokeWidth(1.2f * dp);
+            c.drawCircle(mrx, mry, 6.2f * dp, pStroke);
+        }
+
         // Player directional arrow (yaw=0 faces North/-Z -> up on radar)
         c.save();
         c.translate(cx, cy);
@@ -669,20 +707,104 @@ public final class AlgiersHudOverlay extends View {
         pSub.setTextSize(8.8f * dp);
         c.drawText(Math.round(tel[26]) + " FPS · " + QUAL_LABELS[qIdx], x, y + 50f * dp, pSub);
 
-        // Dinar balance + Wanted stars
+        // Dinar balance (dark-gold Dzair styling!) + Wanted stars
         if (tel.length > 105) {
             long dzd = Math.round(tel[105]);
             int stars = Math.max(0, Math.min(5, Math.round(tel[104])));
+            int tPreset = Math.max(0, Math.min(3, Math.round(tel[21])));
+            String clockStr = tPreset == 0 ? "10:15" : tPreset == 1 ? "17:40" : tPreset == 2 ? "21:30" : "06:10";
+            tmpRect.set(x - 2f * dp, y + 54f * dp, x + bw + 18f * dp, y + 73f * dp);
+            pFill.setColor(0xCC14110B);
+            c.drawRoundRect(tmpRect, 7f * dp, 7f * dp, pFill);
+            pStroke.setColor(0xCCD4AF47);
+            pStroke.setStrokeWidth(1.1f * dp);
+            c.drawRoundRect(tmpRect, 7f * dp, 7f * dp, pStroke);
             pSub.setColor(0xFFF6D96B);
-            pSub.setTextSize(9.2f * dp);
+            pSub.setTextSize(9.4f * dp);
             StringBuilder sb = new StringBuilder();
-            sb.append(String.format(Locale.US, "%,d DA", dzd));
+            sb.append(String.format(Locale.US, "%,d دج · %s", dzd, clockStr));
             if (stars > 0) {
-                sb.append("  ");
+                sb.append(" ");
                 for (int s = 0; s < stars; s++) sb.append("★");
             }
-            c.drawText(sb.toString(), x, y + 64f * dp, pSub);
+            c.drawText(sb.toString(), x + 5f * dp, y + 67f * dp, pSub);
         }
+        pSub.setTextAlign(Paint.Align.CENTER);
+    }
+
+    private void drawMissionObjective(Canvas c, int w) {
+        if (tel.length <= 137) return;
+        int mId = Math.max(0, Math.min(MISSION_TITLES_AR.length - 1, Math.round(tel[128])));
+        long curDzd = Math.round(tel[105]);
+        long targetDzd = Math.round(tel[129]);
+        float pw = Math.min(w * 0.34f, 208f * dp);
+        float ph = 30f * dp;
+        float px = (w - pw) * 0.5f;
+        float py = 12f * dp;
+
+        tmpRect.set(px, py, px + pw, py + ph);
+        pFill.setColor(0xC814110B); // Sleek Dzair matte dark-gold pill
+        c.drawRoundRect(tmpRect, 11f * dp, 11f * dp, pFill);
+        pStroke.setColor(0xE0D4AF47);
+        pStroke.setStrokeWidth(1.3f * dp);
+        c.drawRoundRect(tmpRect, 11f * dp, 11f * dp, pStroke);
+
+        String label = "★ " + MISSION_TITLES_AR[mId];
+        if (targetDzd > 0) {
+            label = String.format(Locale.US, "★ %s (%,d/%,d)", MISSION_TITLES_AR[mId], Math.min(curDzd, targetDzd), targetDzd);
+            float frac = Math.max(0f, Math.min(1f, curDzd / (float) targetDzd));
+            tmpRect.set(px + 8f * dp, py + ph - 4.5f * dp, px + 8f * dp + (pw - 16f * dp) * frac, py + ph - 1.8f * dp);
+            pFill.setColor(0xFFD9B24A);
+            c.drawRoundRect(tmpRect, 2f * dp, 2f * dp, pFill);
+        }
+        pText.setColor(0xFFFFF3C8);
+        pText.setTextSize(10.0f * dp);
+        c.drawText(label, px + pw * 0.5f, py + 17.5f * dp, pText);
+
+        // Floating golden DZD pickup toast
+        if (tel[136] > 0.05f && tel[137] > 0.5f) {
+            float tw = 148f * dp, th = 22f * dp;
+            float tx = (w - tw) * 0.5f, ty = py + ph + 5f * dp;
+            tmpRect.set(tx, ty, tx + tw, ty + th);
+            pFill.setColor(0xDD1A482A);
+            c.drawRoundRect(tmpRect, 9f * dp, 9f * dp, pFill);
+            pStroke.setColor(0xFFF5CA46);
+            pStroke.setStrokeWidth(1.1f * dp);
+            c.drawRoundRect(tmpRect, 9f * dp, 9f * dp, pStroke);
+            pText.setColor(0xFFFFEE9C);
+            pText.setTextSize(9.8f * dp);
+            c.drawText("💵 +" + Math.round(tel[137]) + " دج", tx + tw * 0.5f, ty + 14.5f * dp, pText);
+        } else if (tel[135] > 0.1f) {
+            float tw = 196f * dp, th = 22f * dp;
+            float tx = (w - tw) * 0.5f, ty = py + ph + 5f * dp;
+            tmpRect.set(tx, ty, tx + tw, ty + th);
+            pFill.setColor(0xDD6C4E08);
+            c.drawRoundRect(tmpRect, 9f * dp, 9f * dp, pFill);
+            pText.setColor(Color.WHITE);
+            pText.setTextSize(9.6f * dp);
+            c.drawText("🏆 تم إنجاز المهمة! مهمة جديدة", tx + tw * 0.5f, ty + 14.5f * dp, pText);
+        }
+    }
+
+    private void drawDebugOverlay(Canvas c, int w) {
+        float bw = 205f * dp, bh = 74f * dp;
+        float bx = 14f * dp, by = 148f * dp;
+        tmpRect.set(bx, by, bx + bw, by + bh);
+        pFill.setColor(0xC8090F14);
+        c.drawRoundRect(tmpRect, 8f * dp, 8f * dp, pFill);
+        pStroke.setColor(0xAA4CE896);
+        pStroke.setStrokeWidth(1.0f * dp);
+        c.drawRoundRect(tmpRect, 8f * dp, 8f * dp, pStroke);
+
+        pSub.setTextAlign(Paint.Align.LEFT);
+        pSub.setColor(0xFF7CF8B8);
+        pSub.setTextSize(8.4f * dp);
+        float lx = bx + 7f * dp;
+        c.drawText(String.format(Locale.US, "DEBUG v6.0 · %.1f FPS (%.1f ms)", tel[26], tel[141]), lx, by + 13f * dp, pSub);
+        c.drawText(String.format(Locale.US, "NPCs: %d total | %d walking (ORCA)", Math.round(tel[142]), Math.round(tel[143])), lx, by + 26f * dp, pSub);
+        c.drawText(String.format(Locale.US, "Traffic AI: %d cars | Barriers: %d", Math.round(tel[144]), Math.round(tel[149])), lx, by + 39f * dp, pSub);
+        c.drawText(String.format(Locale.US, "Collisions/s: %.2f | Hero Rig: 13-bone", tel[145]), lx, by + 52f * dp, pSub);
+        c.drawText(String.format(Locale.US, "Pos: (%.1f, %.1f, %.1f)", tel[0], tel[1], tel[2]), lx, by + 65f * dp, pSub);
         pSub.setTextAlign(Paint.Align.CENTER);
     }
 

@@ -16,9 +16,11 @@ CORE_LIB  := $(BUILD_DIR)/libElBahdjaCore.a
 ASSET_FORGE      := $(BUILD_DIR)/AssetForge
 AUDIO_SYNTH      := $(BUILD_DIR)/AudioSynth
 PREVIEW_RENDERER := $(BUILD_DIR)/PreviewRenderer
+WORLD_VALIDATOR  := $(BUILD_DIR)/WorldValidator
 TEST_CORE        := $(BUILD_DIR)/test_core
+TEST_HUMANSKIN   := $(BUILD_DIR)/test_humanskin
 
-.PHONY: all core tools test assets audio renders pbr clean
+.PHONY: all core tools test validate assets audio renders pbr clean
 
 all: core tools test
 
@@ -33,7 +35,10 @@ core: $(CORE_LIB)
 $(CORE_LIB): $(CORE_OBJS)
 	ar rcs $@ $^
 
-tools: $(ASSET_FORGE) $(AUDIO_SYNTH) $(PREVIEW_RENDERER)
+tools: $(ASSET_FORGE) $(AUDIO_SYNTH) $(PREVIEW_RENDERER) $(WORLD_VALIDATOR)
+
+$(WORLD_VALIDATOR): Tools/WorldValidator/main.cpp Source/ElBahdjaCore/Public/PedestrianAI.h Source/ElBahdjaCore/Public/MissionSystem.h $(CORE_LIB)
+	$(CXX) $(CXXFLAGS) Tools/WorldValidator/main.cpp $(CORE_LIB) -o $@ $(LDFLAGS)
 
 $(ASSET_FORGE): Tools/AssetForge/main.cpp Tools/AssetForge/GlbWriter.h Tools/AssetForge/MeshBuilder.h Tools/AssetForge/AlgiersBuilders.h $(CORE_LIB)
 	$(CXX) $(CXXFLAGS) -ITools/AssetForge Tools/AssetForge/main.cpp $(CORE_LIB) -o $@ $(LDFLAGS)
@@ -47,8 +52,16 @@ $(PREVIEW_RENDERER): Tools/PreviewRenderer/main.cpp Tools/AssetForge/MeshBuilder
 $(TEST_CORE): Tests/test_core.cpp $(CORE_LIB)
 	$(CXX) $(CXXFLAGS) Tests/test_core.cpp $(CORE_LIB) -o $@ $(LDFLAGS)
 
-test: $(TEST_CORE)
+$(TEST_HUMANSKIN): Tests/test_humanskin.cpp Source/ElBahdjaCore/Public/HumanSkin.h Source/ElBahdjaCore/Public/PedestrianAI.h Source/ElBahdjaCore/Public/MissionSystem.h $(CORE_LIB)
+	$(CXX) $(CXXFLAGS) Tests/test_humanskin.cpp $(CORE_LIB) -o $@ $(LDFLAGS)
+
+validate: $(WORLD_VALIDATOR)
+	./$(WORLD_VALIDATOR)
+
+test: $(TEST_CORE) $(TEST_HUMANSKIN) $(WORLD_VALIDATOR)
 	./$(TEST_CORE)
+	./$(TEST_HUMANSKIN)
+	./$(WORLD_VALIDATOR)
 
 assets: $(ASSET_FORGE)
 	@mkdir -p Content/Models

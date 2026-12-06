@@ -13,7 +13,7 @@ on:
 
 jobs:
   build-test-assets:
-    name: Build C++20 Core, Run 33 Tests & Validate GLB/WAV Pipeline
+    name: Build C++20 Core, Run 83 Tests + WorldValidator & Validate Pipeline
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -31,6 +31,9 @@ jobs:
         run: |
           make clean
           make CXXFLAGS="-std=c++20 -O2 -Wall -Wextra -Wpedantic -Werror -ISource/ElBahdjaCore/Public" all
+          ./build/test_core
+          ./build/test_humanskin
+          ./build/WorldValidator
 
       - name: Validate JSON data manifests
         run: |

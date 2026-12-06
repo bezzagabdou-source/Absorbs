@@ -5,7 +5,10 @@
 #include "CharacterMechanics.h"
 #include "CoreMath.h"
 #include "GlbWriter.h"
+#include "HumanSkin.h"
 #include "Mat4.h"
+#include "MissionSystem.h"
+#include "PedestrianAI.h"
 #include "SalatSystem.h"
 #include "TrafficSimulation.h"
 #include "VehiclePhysics.h"
@@ -74,10 +77,15 @@ enum TextureSlot : int
     TEX_CAFE_PAINTING  = 39,
     TEX_CAFE_MUSICIANS = 40,
     TEX_CAFE_FLOOR     = 41,
-    TEX_COUNT          = 42
+    TEX_DZ_COMMUNE_SIGN = 42,
+    TEX_DZ_STOP_SIGN    = 43,
+    TEX_DZ_SIDEWALK_TILE = 44,
+    TEX_DZ_WEATHERED_PLASTER = 45,
+    TEX_COUNT          = 46
 };
 
 inline constexpr int EXT_GLB_COUNT = 96;
+inline constexpr bool kNoRoadBarriers = true; // Strictly ZERO Jersey/guardrail/barrage/bollard barriers!
 
 // Settings keys controlled live by the transparent glassmorphic AlgiersSettingsOverlay!
 enum SettingKey : int
@@ -107,7 +115,17 @@ enum SettingKey : int
     SET_SALAT_SELECT    = 22, // 0=Fajr, 1=Dhuhr, 2=Asr, 3=Maghrib, 4=Isha
     SET_SALAT_ACTION    = 23, // 1=Start, 2=NextRukn, 3=Cancel
     SET_SALAT_AUTO      = 24, // 0=Manual, 1=Auto-guided
-    SET_CAFE_SIT        = 25  // -1=toggle, 0=stand, 1=sit & drink mint tea in Grand Café
+    SET_CAFE_SIT        = 25, // -1=toggle, 0=stand, 1=sit & drink mint tea in Grand Café
+    SET_AI_TRAFFIC_PACE = 26, // 0.45..1.45 AI traffic pace (local or optional Groq City Director)
+    SET_AI_NPC_PACE     = 27, // 0.55..1.45 AI pedestrian pace
+    SET_DEBUG_OVERLAY   = 28, // 0/1 diagnostic FPS/bots/cars/collisions overlay
+    SET_SHOP_BUY        = 29, // 1=CarTurbo, 2=TmaxTune, 3=LacostePack
+    SET_SAVE_DINAR      = 30, // Restore saved DZD balance
+    SET_SAVE_MISSION    = 31, // Restore saved mission index
+    SET_SAVE_COMPLETED  = 32, // Restore completed mission count
+    SET_SAVE_UPGRADES   = 33, // Restore packed turboLevel | (tmaxTune << 4)
+    SET_HERO_PHONE_CALL = 34, // -1=toggle, 0=off, 1=phone held to ear (Dzair style!)
+    SET_AUTO_FPS_GUARD  = 35  // 0/1 optional adaptive LOD quality if FPS drops < 26
 };
 
 struct ExternalGlbSlot
@@ -321,6 +339,21 @@ struct AlgerianNpc
     Core::Vec3 colAccent{0.04f, 0.10f, 0.26f};
     Core::Vec3 colPants{0.08f, 0.10f, 0.14f};
     Core::Vec3 colSkin{0.58f, 0.34f, 0.20f};
+    // v6.0.0 Autonomous AI & GPU Bone Skinning fields
+    float bodyScaleXZ = 1.0f;
+    float moveBlend01 = 0.0f;
+    float armBlend01 = 0.0f;
+    float goalX = 0.0f;
+    float goalZ = 0.0f;
+    bool hasGoal = false;
+    float prevCheckX = 0.0f;
+    float prevCheckZ = 0.0f;
+    float stuckTimerS = 0.0f;
+    float totalDistMovedM = 0.0f;
+    float stateCooldownS = 0.0f;
+    bool seatedExact = false;
+    bool isStageMusician = false;
+    bool isCafeWaiter = false;
 };
 
 struct HumanPalette
@@ -429,6 +462,17 @@ public:
     std::string GetActivePlateString() const;
     std::string GetActiveVehicleNameAr() const;
     std::string GetLastInitError() const;
+
+    // Deterministic world-integrity verification metrics (used by tests & soak suite)
+    int GetBarrierTotalCount() const noexcept
+    {
+        return static_cast<int>(jerseys_.size() + guardrails_.size() + barrages_.size() + bollards_.size());
+    }
+    int GetNpcTotalCount() const noexcept { return static_cast<int>(npcs_.size()); }
+    int GetNpcInsideSolidCount() const noexcept;
+    int GetMovedNpcCount(float minDistM = 1.0f) const noexcept;
+    int GetTrafficInMosqueOrCafeCount() const noexcept;
+    int GetActiveTrafficCount() const noexcept { return static_cast<int>(traffic_.GetAgents().size()); }
 
 private:
     bool CompileAllShaders();
@@ -542,7 +586,7 @@ private:
     float fogStart_ = 175.0f;
     float fogEnd_ = 880.0f;
     float exposure_ = 0.95f;
-    float vibrance_ = 1.24f;
+    float vibrance_ = 0.90f;
     float nightFactor_ = 0.0f;
 
     // Dynamic lights (0=flame/muzzle, 1=vehicle LED, 2=police barrage beacon)
@@ -562,7 +606,8 @@ private:
     // Cached PBR uniform locations
     struct PbrLocs
     {
-        GLint uModel = -1, uViewProj = -1, uLightVP = -1, uUVScale = -1;
+        GLint uModel = -1, uLocalNorm = -1, uViewProj = -1, uLightVP = -1, uUVScale = -1;
+        GLint uRigA = -1, uRigB = -1, uRigC = -1;
         GLint uBaseColor = -1, uEmissive = -1, uMetallic = -1, uRoughness = -1, uClearcoat = -1;
         GLint uHasTex = -1, uTriplanar = -1, uMatKind = -1, uBumpStrength = -1;
         GLint uUseShadow = -1, uShadowTexel = -1, uNightFactor = -1, uTime = -1;
@@ -571,6 +616,12 @@ private:
         GLint uPt0PosR = -1, uPt0Col = -1, uPt1PosR = -1, uPt1Col = -1, uPt2PosR = -1, uPt2Col = -1;
         GLint uAlbedoTex = -1, uShadowMap = -1;
     } pbrLoc_{};
+
+    struct ShadowLocs
+    {
+        GLint uLightMVP = -1, uLocalNorm = -1;
+        GLint uRigA = -1, uRigB = -1, uRigC = -1;
+    } shadowLoc_{};
 
     struct TerrainLocs
     {
@@ -620,6 +671,13 @@ private:
     GpuMesh meshBusShelter_;
     GpuMesh meshDgsnStation_;
     GpuMesh meshGrandCafe_;
+    GpuMesh meshCommuneSign_;
+    GpuMesh meshStopSign_;
+    GpuMesh meshLimeTree_;
+    GpuMesh meshDinarPickup_;
+    GpuMesh meshCurbs_;
+    GpuMesh meshSidewalks_;
+    GpuMesh meshOverheadWires_;
     GpuMesh meshWheel3d_;
     GpuMesh meshQamisPart_[4]; // 0=torso, 1=skirt, 2=sleeve, 3=thigh-drape
     GpuMesh meshTmax_;
@@ -653,20 +711,34 @@ private:
     std::vector<PropInst> billboards_;
     std::vector<PropInst> gantries_;
     std::vector<PropInst> busShelters_;
+    std::vector<PropInst> communeSigns_;
+    std::vector<PropInst> stopSigns_;
+    std::vector<PropInst> limeTrees_;
     std::vector<BarrierCollider> colliders_;
     std::vector<DecalQuad> decals_;
 
-    // Living Algerian Pedestrian AI Bots (~32 NPCs with zero wall-phasing!)
+    // Living Algerian Pedestrian AI Bots (220 autonomous sidewalk NPCs, zero clipping!)
     std::vector<AlgerianNpc> npcs_;
     std::vector<Core::Vec2> npcWaypoints_;
 
-    // Main GL render-thread helpers for v4.0.0 streaming CC0 GLBs, walkable mosques & frustum LOD
+    // Main GL render-thread helpers for streaming CC0 GLBs, GPU bone skinning, walkable mosques & frustum LOD
     bool IsSphereVisible(const Core::Vec3& center, float radius, float maxDist) const;
+    void ResetGpuRigUniforms(bool shadowOnly) const;
     void RenderExternalGlb(int slot, const Mat4& worldModel, float extraScale,
                            const Core::Vec3* tintOverride, float matKindOverride,
-                           bool shadowOnly, const Mat4* lightVP);
+                           bool shadowOnly, const Mat4* lightVP,
+                           const Core::GpuHumanRigUniforms* humanRig = nullptr,
+                           float windPhase = -999.0f);
     float SampleWalkableFloorY(float x, float z, bool& outInsideMosque) const;
+    bool IsPointOnRoadAsphalt(float x, float z, float extraMarginM = 0.0f) const;
+    bool IsPointInsideAnyMosque(float x, float z, float marginM = 0.0f) const;
+    bool IsPointInsideGrandCafe(float x, float z, float marginM = 0.0f) const;
+    bool IsPointClearForNpc(float x, float z, float radiusM, bool allowRoad = false, int ignoreNpcIdx = -1) const;
+    bool PickFreeSidewalkGoal(float originX, float originZ, float minR, float maxR,
+                              float& outX, float& outZ, Core::DeterministicRng& rng) const;
+    void EnforceVehicleSanctuaryExclusion(Core::Vec3& pos, Core::Vec3& vel, float vehRadiusM) const;
     void BuildCafeTerraceAndHarbor();
+    void BuildDzairStreetDetails();
 
     // Dynamic v5.0.0 ULTRA REALISM settings & streaming assets (MAX quality enabled by default!)
     ExternalGlbSlot extGlbs_[EXT_GLB_COUNT]{};
@@ -674,7 +746,7 @@ private:
     float drawDistanceM_ = 360.0f;
     float camSensitivity_ = 1.0f;
     float userExposureMul_ = 0.96f;
-    float userVibranceMul_ = 1.18f;
+    float userVibranceMul_ = 0.96f;
     float userFovDeg_ = 56.0f;
     int weatherMode_ = 0;       // 0=Clear, 1=Mist, 2=Overcast, 3=Rain
     int maxTrafficDraw_ = 24;
@@ -692,7 +764,7 @@ private:
     // v5.0.0 Gameplay features: Wanted Stars, Dinar/Radar Traps, Turbo Nitro, Headlights, Sirens, 3D Wheels, Combat FX!
     int wantedStars_ = 0;
     float wantedDecayTimer_ = 0.0f;
-    int dinarScore_ = 25000;
+    int dinarScore_ = 3000;      // Authentic Dzair starting balance (Objective #1: Collect 4000 DZD!)
     float nitro01_ = 1.0f;
     float nitroBurstT_ = 0.0f;
     bool headlightsOn_ = false;
@@ -709,12 +781,31 @@ private:
     float speedTrapFlashT_ = 0.0f;
     float speedTrapCooldown_ = 0.0f;
 
+    // v6.0.0 ULTRA: 13-Bone Hero Blender, Mission System, NavGrid, AI Director & Debug Diagnostics
+    Core::HumanAnimBlender heroBlender_;
+    Core::AlgiersMissionSystem missions_;
+    Core::SidewalkNavGrid navGrid_;
+    float aiNpcPaceScale_ = 1.0f;
+    bool debugOverlayOn_ = false;
+    bool heroPhoneCallOn_ = false;
+    bool autoFpsGuard_ = false;
+    float autoFpsLowTimer_ = 0.0f;
+    float lastFrameMs_ = 16.6f;
+    int collisionAccum_ = 0;
+    float collisionWindowS_ = 0.0f;
+    float collisionsPerSec_ = 0.0f;
+    int activeMovingBots_ = 0;
+    int saveDirtyCounter_ = 0;
+    float pickupFlashT_ = 0.0f;
+    int lastPickupAmount_ = 0;
+    float gunshotAlertTimerS_ = 0.0f;
+
     struct GardenPropInst { Core::Vec3 pos; float yaw = 0.0f; int slot = 84; float scale = 1.0f; };
     std::vector<GardenPropInst> gardenProps_;
     struct ParkedCruiserInst { Core::Vec3 pos; float yaw = 0.0f; int slot = 6; };
     std::vector<ParkedCruiserInst> parkedCruisers_;
-    // Walkable Grand Chaabi Café (مقهى البهجة الشعبي الكبير) + Exact Salat System & Automatic Qamis!
-    Core::Vec3 grandCafePos_{-54.0f, 42.0f, 52.0f};
+    // Walkable Grand Chaabi Café (مقهى البهجة الشعبي الكبير) on wide sunlit road-free west Maqam plaza!
+    Core::Vec3 grandCafePos_{-56.0f, 42.0f, 20.0f};
     bool insideGrandCafe_ = false;
     bool sittingInCafe_ = false;
     float cafeProx01_ = 0.0f;

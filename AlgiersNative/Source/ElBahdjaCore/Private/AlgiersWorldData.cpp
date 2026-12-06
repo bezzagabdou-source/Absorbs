@@ -548,9 +548,78 @@ void AlgiersWorldData::BuildNeighborhoods()
         ColorRGBA::FromSRGB8(236, 242, 246), // Crisp coastal white-blue lime
     };
 
+    auto isSiteClear = [&](float x, float z, float bRad, bool isLandmark) -> bool
+    {
+        // Keep away from Maqam Echahid monument terrace (r=44m), Grand Cafe (-56, 20), DGSN HQ (56, 18)
+        if (std::hypot(x, z) < 46.0f + bRad) return false;
+        if (std::hypot(x - (-56.0f), z - 20.0f) < 16.0f + bRad) return false;
+        if (std::hypot(x -   56.0f,  z - 18.0f) < 15.0f + bRad) return false;
+
+        // Keep strictly clear of ALL 6 road arteries (every road lane + sidewalk margin!)
+        const float roadMargin = isLandmark ? 4.5f : 2.8f;
+        for (const auto& r : roads_)
+        {
+            const size_t n = r.waypoints.size();
+            if (n < 2) continue;
+            const size_t segCount = r.closedLoop ? n : (n - 1);
+            for (size_t i = 0; i < segCount; ++i)
+            {
+                const auto& a = r.waypoints[i];
+                const auto& c = r.waypoints[(i + 1) % n];
+                const float dx = c.pos.x - a.pos.x;
+                const float dz = c.pos.z - a.pos.z;
+                const float l2 = dx * dx + dz * dz;
+                const float t = (l2 > 1e-5f)
+                    ? Clamp(((x - a.pos.x) * dx + (z - a.pos.z) * dz) / l2, 0.0f, 1.0f)
+                    : 0.0f;
+                const float d = std::hypot(x - (a.pos.x + dx * t), z - (a.pos.z + dz * t));
+                const float hw = std::max(a.halfWidthM, c.halfWidthM);
+                if (d < bRad + hw + roadMargin) return false;
+            }
+        }
+
+        // Keep strictly clear of EVERY previously placed building (zero fused/overlapping walls!)
+        for (const auto& other : buildings_)
+        {
+            const float oRad = 0.5f * std::max(other.sizeM.x, other.sizeM.z);
+            const float gap = (other.archetype == BuildingArchetype::NeighborhoodMosque ||
+                               other.archetype == BuildingArchetype::KetchaouaLandmarkMosque) ? 6.0f : 3.2f;
+            if (std::hypot(x - other.position.x, z - other.position.z) < bRad + oRad + gap)
+                return false;
+        }
+        return true;
+    };
+
     auto pushBuilding = [&](const std::string& id, BuildingArchetype arch, float x, float z,
                             float yaw, Vec3 size, int floors, bool cafe, bool graffiti)
     {
+        const bool isMosque = (arch == BuildingArchetype::NeighborhoodMosque ||
+                               arch == BuildingArchetype::KetchaouaLandmarkMosque);
+        const float bRad = 0.5f * std::max(size.x, size.z);
+        if (!isSiteClear(x, z, bRad, isMosque))
+        {
+            bool found = false;
+            for (int ring = 1; ring <= 14 && !found; ++ring)
+            {
+                const float rad = ring * 4.5f;
+                for (int k = 0; k < 16; ++k)
+                {
+                    const float ang = k * (kTwoPi / 16.0f);
+                    const float tx = x + std::cos(ang) * rad;
+                    const float tz = z + std::sin(ang) * rad;
+                    if (tz < -325.0f) continue; // Keep out of the Mediterranean Sea!
+                    if (isSiteClear(tx, tz, bRad, isMosque))
+                    {
+                        x = tx;
+                        z = tz;
+                        found = true;
+                        break;
+                    }
+                }
+            }
+            if (!found && !isMosque) return; // Never spawn a building overlapping a road or mosque!
+        }
+
         const float y = SampleTerrainHeight(x, z);
         BuildingPlacement b;
         b.id = id;
@@ -560,8 +629,7 @@ void AlgiersWorldData::BuildNeighborhoods()
         b.yawRad = yaw;
         b.sizeM = size;
         b.floors = floors;
-        b.acUnitCount = (arch == BuildingArchetype::NeighborhoodMosque || arch == BuildingArchetype::KetchaouaLandmarkMosque)
-                            ? 0 : rng.RangeInt(floors, floors * 3);
+        b.acUnitCount = isMosque ? 0 : rng.RangeInt(floors, floors * 3);
         b.balconyCount = floors * 2;
         b.hasCafeAwning = cafe;
         b.hasGraffitiWall = graffiti;
@@ -574,19 +642,18 @@ void AlgiersWorldData::BuildNeighborhoods()
         const float s = std::abs(std::sin(yaw));
         const float hx = 0.5f * (size.x * c + size.z * s);
         const float hz = 0.5f * (size.x * s + size.z * c);
-        b.bounds = {{x - hx, y - 2.0f, z - hz}, {x + hx, y + size.y, z + hz}};
+        b.bounds = {{x - hx, y - 2.5f, z - hz}, {x + hx, y + size.y, z + hz}};
         // Walkable mosques use hollow 4-wall perimeter OBB colliders so players can freely enter the prayer hall!
-        if (arch != BuildingArchetype::NeighborhoodMosque &&
-            arch != BuildingArchetype::KetchaouaLandmarkMosque)
+        if (!isMosque)
         {
             staticColliders_.push_back(b.bounds);
         }
         buildings_.push_back(std::move(b));
     };
 
-    // Iconic Mosques
+    // Iconic Mosques (all positioned cleanly on wide sunlit plazas far from every road lane!)
     pushBuilding("mosque_el_madania_main", BuildingArchetype::NeighborhoodMosque,
-                 -118.0f, 38.0f, DegToRad(15.0f), {22.0f, 16.0f, 20.0f}, 2, false, false);
+                 -136.0f, 82.0f, DegToRad(15.0f), {22.0f, 16.0f, 20.0f}, 2, false, false);
     pushBuilding("mosque_ketchaoua_casbah", BuildingArchetype::KetchaouaLandmarkMosque,
                  -165.0f, -238.0f, 0.0f, {26.0f, 21.0f, 30.0f}, 2, false, false);
     pushBuilding("mosque_belouizdad_east", BuildingArchetype::NeighborhoodMosque,
@@ -594,7 +661,7 @@ void AlgiersWorldData::BuildNeighborhoods()
 
     // Signature Cafe El Bahdja corner & neighborhood hanout
     pushBuilding("cafe_el_bahdja_flagship", BuildingArchetype::CafeElBahdjaCorner,
-                 -52.0f, -118.0f, DegToRad(26.0f), {16.0f, 15.5f, 12.5f}, 4, true, true);
+                 -34.0f, -142.0f, DegToRad(26.0f), {16.0f, 15.5f, 12.5f}, 4, true, true);
     pushBuilding("hanout_el_madania_01", BuildingArchetype::HanoutGroceryBlock,
                  -34.0f, 118.0f, DegToRad(4.0f), {15.0f, 16.0f, 12.0f}, 4, true, true);
     pushBuilding("hanout_belcourt_02", BuildingArchetype::HanoutGroceryBlock,
@@ -652,9 +719,9 @@ void AlgiersWorldData::BuildNeighborhoods()
                      {14.5f, fl * 3.5f + 1.6f, 12.0f}, fl, (i % 3 == 1), true);
     }
 
-    // Street Kiosks (tabac/journaux/café express) near plaza
+    // Street Kiosks (tabac/journaux/café express) symmetrically framing the north plaza
     pushBuilding("kiosk_riadh_west", BuildingArchetype::KioskNewsstand,
-                 -66.0f, 18.0f, DegToRad(30.0f), {3.8f, 2.9f, 2.8f}, 1, true, false);
+                 -68.0f, -14.0f, DegToRad(40.0f), {3.8f, 2.9f, 2.8f}, 1, true, false);
     pushBuilding("kiosk_riadh_east", BuildingArchetype::KioskNewsstand,
                  68.0f, -14.0f, DegToRad(-40.0f), {3.8f, 2.9f, 2.8f}, 1, true, false);
 

@@ -110,7 +110,11 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
             "textures/T_Cafe_Chaabi_Mural_D",        // 38
             "textures/T_Cafe_Casbah_Painting_D",     // 39
             "textures/T_Cafe_Chaabi_Musicians_D",    // 40
-            "textures/T_Cafe_Zellige_Floor_D"        // 41
+            "textures/T_Cafe_Zellige_Floor_D",       // 41
+            "textures/T_Dz_CommuneSign",             // 42
+            "textures/T_Dz_StopSign",                // 43
+            "textures/T_Dz_SidewalkTile",            // 44
+            "textures/T_Dz_WeatheredPlaster"         // 45
         };
 
         RendererImpl(Context ctx, FrameCallback cb) {

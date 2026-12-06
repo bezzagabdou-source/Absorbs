@@ -276,6 +276,10 @@ def process_and_generate_2k_textures(out_tex_dir: Path):
         ("T_Algerian_Qamis_D.jpg",          "T_Algerian_Qamis_D.jpg",          1536),
         ("T_Cafe_Chaabi_Musicians_D.jpg",   "T_Cafe_Chaabi_Musicians_D.jpg",   2048),
         ("T_Cafe_Zellige_Floor_D.jpg",      "T_Cafe_Zellige_Floor_D.jpg",      2048),
+        ("T_Dz_CommuneSign.jpg",            "T_Dz_CommuneSign.jpg",            1536),
+        ("T_Dz_StopSign.jpg",               "T_Dz_StopSign.jpg",               1024),
+        ("T_Dz_SidewalkTile.jpg",           "T_Dz_SidewalkTile.jpg",           1536),
+        ("T_Dz_WeatheredPlaster.jpg",       "T_Dz_WeatheredPlaster.jpg",       1536),
     ]
     for src_name, dst_name, md in full_bleed:
         p = SRC_TEX_DIR / src_name

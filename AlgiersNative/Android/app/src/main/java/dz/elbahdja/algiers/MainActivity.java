@@ -1,6 +1,8 @@
 package dz.elbahdja.algiers;
 
 import android.app.Activity;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.res.AssetFileDescriptor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -50,6 +52,7 @@ public final class MainActivity extends Activity {
     private AlgiersHudOverlay hudView;
     private AlgiersContextPanels contextPanels;
     private AlgiersAudioManager audio;
+    private AlgiersAiBrain aiBrain;
     private AlgiersSettingsOverlay settingsOverlay;
     private FrameLayout splashOverlay;
     private TextureView introVideoView;
@@ -60,10 +63,14 @@ public final class MainActivity extends Activity {
     private int splashProgressMaxPx = 1;
     private View memeDrawer;
 
+    private static final String SAVE_PREFS = "alger_homti_v6_save";
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
-    private final float[] hudTelemetry = new float[128];
+    private final float[] hudTelemetry = new float[NativeBridge.HUD_TELEMETRY_SIZE];
     private final int[] audioEventBuf = new int[32];
     private boolean started = false;
+    private boolean saveRestored = false;
+    private int lastSavedDirtyCounter = -1;
+    private boolean phoneCallActive = false;
 
     private float keyFwd, keyBack, keyLeft, keyRight;
     private boolean keySprint;
@@ -94,6 +101,14 @@ public final class MainActivity extends Activity {
                     }
                     if (settingsOverlay != null && settingsOverlay.getVisibility() == View.VISIBLE) {
                         settingsOverlay.refreshDiagnostics();
+                    }
+                    // Auto-save progress cleanly whenever mission / dinar / upgrade changes!
+                    if (hudTelemetry.length > 148) {
+                        int dc = Math.round(hudTelemetry[147]);
+                        if (lastSavedDirtyCounter >= 0 && dc != lastSavedDirtyCounter) {
+                            persistProgress(false);
+                        }
+                        lastSavedDirtyCounter = dc;
                     }
                 } else if (splashLoadText != null) {
                     int loaded = glView.getLoadedGlbCount();
@@ -162,7 +177,11 @@ public final class MainActivity extends Activity {
             @Override public void onOpenSettings() {
                 openSettingsPanel(0);
             }
+            @Override public void onTogglePhoneCall() {
+                toggleHeroPhoneCall();
+            }
         });
+        aiBrain = new AlgiersAiBrain(this);
         hudView.setVisibility(View.GONE);
         root.addView(hudView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -204,6 +223,24 @@ public final class MainActivity extends Activity {
             @Override public int getLoadedGlbCount()   { return glView != null ? glView.getLoadedGlbCount() : 0; }
             @Override public int getTotalGlbCount()    { return glView != null ? glView.getTotalGlbCount() : NativeBridge.EXT_GLB_COUNT; }
             @Override public float getFps()            { return hudTelemetry[26]; }
+            @Override public long getCurrentDinar()    { return hudTelemetry.length > 105 ? Math.round(hudTelemetry[105]) : 3000L; }
+            @Override public int getTurboLevel()       { return hudTelemetry.length > 138 ? Math.round(hudTelemetry[138]) : 0; }
+            @Override public int getTmaxTuneLevel()    { return hudTelemetry.length > 139 ? Math.round(hudTelemetry[139]) : 0; }
+            @Override public void onSaveProgressNow()  { persistProgress(true); }
+            @Override public String getOptionalAiKey() { return aiBrain != null ? aiBrain.getSavedUserKey() : ""; }
+            @Override public void onSaveOptionalAiKey(String key) {
+                if (aiBrain != null) {
+                    aiBrain.setSavedUserKey(key);
+                    boolean has = aiBrain.hasUserKey();
+                    if (hudView != null) {
+                        hudView.showSubtitle(
+                                has ? "✅ تم حفظ مفتاح AI الاختياري محليًا على جهازك فقط."
+                                    : "📴 تم تفعيل الوضع المحلي الكامل بدون إنترنت (100% Offline).",
+                                has ? "Optional AI key saved locally" : "Offline local Darija mode active",
+                                false, 3200L);
+                    }
+                }
+            }
         });
         settingsOverlay.setVisibility(View.GONE);
 
@@ -314,7 +351,7 @@ public final class MainActivity extends Activity {
 
         // Top-left Version ULTRA pill + Maqam Echahid identity
         TextView badge = new TextView(this);
-        badge.setText("🏛️  مقام الشهيد · ALGER HOMTI v5.0.0 ULTRA · 4K NATIVE");
+        badge.setText("🏛️  مقام الشهيد · ALGER HOMTI v6.0.0 ULTRA · 4K NATIVE");
         badge.setTextColor(0xFF9DF8C8);
         badge.setTextSize(10.5f);
         badge.setTypeface(Typeface.DEFAULT_BOLD);
@@ -508,14 +545,80 @@ public final class MainActivity extends Activity {
         splashOverlay.setVisibility(View.GONE);
         hudView.setVisibility(View.VISIBLE);
         if (contextPanels != null) contextPanels.setVisibility(View.VISIBLE);
+        if (!saveRestored) {
+            saveRestored = true;
+            restoreProgress();
+        }
         NativeBridge.nativeSetPaused(false);
         if (openSettings) {
             openSettingsPanel(initialTab);
         } else {
             hudView.showSubtitle(
-                    "🇩🇿 مرحباً بك في ALGER HOMTI v5.0.0 ULTRA — المساجد بالقميص والصلاة الصحيحة + مقهى الشعبي الكبير + 34 مركبة!",
-                    "Welcome to ALGER HOMTI v5.0.0 ULTRA · 12 Algiers districts, auto-Qamis Salat & Chaabi Cafe",
+                    "🇩🇿 مرحباً بك في ALGER HOMTI v6.0.0 ULTRA — المهمة: اجمع 4000 دج · هيكل 13 عظمة · صفر حواجز!",
+                    "ALGER HOMTI v6.0.0 ULTRA · Collect 4,000 DZD · 220 ORCA bots · 28 IDM cars",
                     false, 4800L);
+        }
+    }
+
+    private void restoreProgress() {
+        if (glView == null) return;
+        try {
+            SharedPreferences sp = getSharedPreferences(SAVE_PREFS, Context.MODE_PRIVATE);
+            if (!sp.getBoolean("has_save", false)) return;
+            int dinar = sp.getInt("dinar", 3000);
+            int mId = sp.getInt("mission_id", 0);
+            int completed = sp.getInt("completed", 0);
+            int upgrades = sp.getInt("upgrades", 0);
+            glView.applySetting(NativeBridge.SET_SAVE_DINAR, dinar);
+            glView.applySetting(NativeBridge.SET_SAVE_MISSION_ID, mId);
+            glView.applySetting(NativeBridge.SET_SAVE_COMPLETED, completed);
+            glView.applySetting(NativeBridge.SET_SAVE_UPGRADES, upgrades);
+        } catch (Throwable ignored) {}
+    }
+
+    private void persistProgress(boolean notifyUser) {
+        if (!started || hudTelemetry.length <= 148) return;
+        try {
+            int dinar = Math.max(0, Math.round(hudTelemetry[105]));
+            int mId = Math.max(0, Math.round(hudTelemetry[128]));
+            int completed = Math.max(0, Math.round(hudTelemetry[134]));
+            int upgrades = Math.max(0, Math.round(hudTelemetry[148]));
+            SharedPreferences sp = getSharedPreferences(SAVE_PREFS, Context.MODE_PRIVATE);
+            sp.edit()
+                    .putBoolean("has_save", true)
+                    .putInt("dinar", dinar)
+                    .putInt("mission_id", mId)
+                    .putInt("completed", completed)
+                    .putInt("upgrades", upgrades)
+                    .apply();
+            if (notifyUser && hudView != null) {
+                hudView.showSubtitle(
+                        String.format(Locale.US, "💾 تم حفظ تقدمك تلقائيًا (%,d دج · المهمة #%d)", dinar, mId + 1),
+                        "Progress saved locally", false, 2800L);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void toggleHeroPhoneCall() {
+        phoneCallActive = !phoneCallActive;
+        if (glView != null) {
+            glView.applySetting(NativeBridge.SET_HERO_PHONE_CALL, phoneCallActive ? 1f : 0f);
+        }
+        if (phoneCallActive && aiBrain != null && hudView != null) {
+            int dIdx = Math.max(0, Math.round(hudTelemetry[18]));
+            long dzd = hudTelemetry.length > 105 ? Math.round(hudTelemetry[105]) : 3000L;
+            int mId = hudTelemetry.length > 128 ? Math.round(hudTelemetry[128]) : 0;
+            aiBrain.requestPhoneCallLine(dIdx, dzd, mId, (ar, lat) -> {
+                if (hudView != null) hudView.showSubtitle(ar, lat, false, 5400L);
+            });
+            uiHandler.postDelayed(() -> {
+                if (phoneCallActive) {
+                    phoneCallActive = false;
+                    if (glView != null) glView.applySetting(NativeBridge.SET_HERO_PHONE_CALL, 0f);
+                }
+            }, 6200L);
+        } else if (hudView != null) {
+            hudView.showSubtitle("📵 تم إنهاء المكالمة.", "Call ended", false, 1600L);
         }
     }
 
@@ -737,6 +840,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        persistProgress(false);
         NativeBridge.nativeSetPaused(true);
         if (introMediaPlayer != null) try { if (introMediaPlayer.isPlaying()) introMediaPlayer.pause(); } catch (Throwable ignored) {}
         if (audio != null) audio.onPause();
@@ -762,5 +866,6 @@ public final class MainActivity extends Activity {
         releaseIntroVideo();
         if (glView != null) glView.shutdownNative();
         if (audio != null) audio.release();
+        if (aiBrain != null) aiBrain.shutdown();
     }
 }

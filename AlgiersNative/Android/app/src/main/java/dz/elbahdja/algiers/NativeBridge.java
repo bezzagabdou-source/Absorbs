@@ -53,8 +53,13 @@ public final class NativeBridge {
     public static final int TEX_CAFE_PAINTING   = 39;
     public static final int TEX_CAFE_MUSICIANS  = 40;
     public static final int TEX_CAFE_FLOOR      = 41;
+    public static final int TEX_DZ_COMMUNE_SIGN = 42;
+    public static final int TEX_DZ_STOP_SIGN    = 43;
+    public static final int TEX_DZ_SIDEWALK     = 44;
+    public static final int TEX_DZ_PLASTER      = 45;
 
     public static final int EXT_GLB_COUNT       = 96;
+    public static final int HUD_TELEMETRY_SIZE  = 160;
 
     // One-shot action IDs matching JniBridge / NativeEngine::TriggerAction
     public static final int ACT_MOUNT_TOGGLE  = 1;
@@ -96,6 +101,16 @@ public final class NativeBridge {
     public static final int SET_SALAT_ACTION    = 23;
     public static final int SET_SALAT_AUTO      = 24;
     public static final int SET_CAFE_SIT        = 25;
+    public static final int SET_AI_TRAFFIC_PACE = 26;
+    public static final int SET_AI_NPC_PACE     = 27;
+    public static final int SET_DEBUG_OVERLAY   = 28;
+    public static final int SET_SHOP_BUY        = 29;
+    public static final int SET_SAVE_DINAR      = 30;
+    public static final int SET_SAVE_MISSION_ID = 31;
+    public static final int SET_SAVE_COMPLETED  = 32;
+    public static final int SET_SAVE_UPGRADES   = 33;
+    public static final int SET_HERO_PHONE_CALL = 34;
+    public static final int SET_AUTO_FPS_GUARD  = 35;
 
     // Audio event codes
     public static final int AE_LIGHTER_FLICK    = 1;

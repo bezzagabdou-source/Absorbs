@@ -4,15 +4,106 @@ namespace ElBahdja::Android::Shaders
 {
 
 // ============================================================================
-// 1. SHADOW MAP PASS (Universal RGBA8 16-bit depth packing — zero GPU quirks!)
+// 1. SHADOW MAP PASS (Universal RGBA8 24-bit depth packing + 13-Bone GPU Skin!)
 // ============================================================================
 inline constexpr const char* kShadowVert = R"(#version 300 es
 precision highp float;
 layout(location = 0) in vec3 aPos;
 uniform mat4 uLightMVP;
+uniform mat4 uLocalNorm;
+uniform vec4 uRigA; // heightM, gaitPhase, move01, mode (0=rigid, 1=locomotion, 2=seated, -1=wind)
+uniform vec4 uRigB; // sprint01, rightArmCode, actionPhase, headYawRad
+uniform vec4 uRigC; // armActionBlend, jumpTuck01, crouch01, slopeRad
 out float vDepth;
+
+vec3 rotX(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x, v.y*c - v.z*s, v.y*s + v.z*c); }
+vec3 rotY(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x*c + v.z*s, v.y, -v.x*s + v.z*c); }
+vec3 rotZ(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x*c - v.y*s, v.x*s + v.y*c, v.z); }
+
+vec3 skinHumanPos(vec3 p) {
+    float H = max(0.5, uRigA.x);
+    float nx = p.x / H;
+    float ny = p.y / H;
+    float mode = uRigA.w;
+    if (mode > 1.5 && mode < 2.5) {
+        vec3 q = p;
+        q.y -= 0.21 * H;
+        float wLeg = smoothstep(0.54, 0.45, ny);
+        float wShin = smoothstep(0.30, 0.22, ny);
+        if (wLeg > 0.001) {
+            vec3 hip = vec3((nx < 0.0 ? -0.088 : 0.088) * H, 0.285 * H, 0.0);
+            float ta = 1.42 * wLeg;
+            q = hip + rotX(q - hip, ta);
+            if (wShin > 0.001) {
+                vec3 kp = hip + rotX(vec3(0.0, -0.227 * H, 0.0), ta);
+                q = kp + rotX(q - kp, -1.40 * wShin);
+            }
+            q.y = max(q.y, 0.0);
+        }
+        return q;
+    }
+    float ph = uRigA.y;
+    float mv = clamp(uRigA.z, 0.0, 1.0);
+    float sp = clamp(uRigB.x, 0.0, 1.0);
+    float cr = clamp(uRigC.z, 0.0, 1.0);
+    float jt = clamp(uRigC.y, 0.0, 1.0);
+    float sL = sin(ph), cL = cos(ph);
+    float breath = sin(uRigB.z * 2.35);
+    float wLeg = smoothstep(0.535, 0.445, ny);
+    float wL = wLeg * smoothstep(0.015, -0.030, nx);
+    float wR = wLeg * smoothstep(-0.015, 0.030, nx);
+    float wShin = smoothstep(0.305, 0.215, ny);
+    float wUpper = smoothstep(0.495, 0.595, ny);
+    float wArmL = smoothstep(-0.112, -0.172, nx) * smoothstep(0.40, 0.48, ny) * smoothstep(0.865, 0.785, ny);
+    float wArmR = smoothstep( 0.112,  0.172, nx) * smoothstep(0.40, 0.48, ny) * smoothstep(0.865, 0.785, ny);
+    float wFore = smoothstep(0.665, 0.575, ny);
+    float amp = mix(0.46, 0.86, sp) * mv;
+    float bobY = (0.024 * abs(sL) * mv + 0.004 * breath - 0.11 * cr + 0.06 * jt) * H;
+    vec3 q = p;
+    if (wL > 0.001) {
+        vec3 hip = vec3(-0.088 * H, 0.495 * H, 0.0);
+        float ta = (sL * amp + 0.48 * cr + 0.62 * jt) * wL;
+        float ka = -(max(0.0, cL) * mix(0.54, 1.08, sp) * mv + 0.86 * cr + 1.05 * jt) * wL * wShin;
+        q = hip + rotX(q - hip, ta);
+        if (wShin > 0.001) q = (hip + rotX(vec3(0.0, -0.227 * H, 0.0), ta)) + rotX(q - (hip + rotX(vec3(0.0, -0.227 * H, 0.0), ta)), ka);
+    }
+    if (wR > 0.001) {
+        vec3 hip = vec3(0.088 * H, 0.495 * H, 0.0);
+        float ta = (-sL * amp + 0.48 * cr + 0.45 * jt) * wR;
+        float ka = -(max(0.0, -cL) * mix(0.54, 1.08, sp) * mv + 0.86 * cr + 0.78 * jt) * wR * wShin;
+        q = hip + rotX(q - hip, ta);
+        if (wShin > 0.001) q = (hip + rotX(vec3(0.0, -0.227 * H, 0.0), ta)) + rotX(q - (hip + rotX(vec3(0.0, -0.227 * H, 0.0), ta)), ka);
+    }
+    q.y += bobY * smoothstep(0.06, 0.42, ny);
+    if (wUpper > 0.001) {
+        vec3 spP = vec3(0.0, 0.52 * H, 0.0);
+        q = spP + rotY(rotX(q - spP, -(mix(0.04, 0.19, sp) * mv + 0.22 * cr) * wUpper), -0.115 * sL * mv * wUpper);
+    }
+    if (wArmL > 0.001) {
+        vec3 sh = vec3(-0.175 * H, 0.798 * H + bobY, 0.0);
+        float spA = (-sL * mix(0.42, 0.82, sp) * mv + 0.55 * jt) * wArmL;
+        q = sh + rotX(q - sh, spA);
+        if (wFore > 0.001) { vec3 el = sh + rotX(vec3(-0.03*H, -0.16*H, 0.0), spA); q = el + rotX(q - el, (mix(0.16, 0.74, sp)*mv + 0.08)*wArmL*wFore); }
+    }
+    if (wArmR > 0.001) {
+        vec3 sh = vec3(0.175 * H, 0.798 * H + bobY, 0.0);
+        float spA = (sL * mix(0.42, 0.82, sp) * mv + 0.55 * jt) * wArmR;
+        q = sh + rotX(q - sh, spA);
+        if (wFore > 0.001) { vec3 el = sh + rotX(vec3(0.03*H, -0.16*H, 0.0), spA); q = el + rotX(q - el, (mix(0.16, 0.74, sp)*mv + 0.08)*wArmR*wFore); }
+    }
+    if (q.y < 0.0 && ny < 0.14) q.y = 0.0;
+    return q;
+}
+
 void main() {
-    vec4 clip = uLightMVP * vec4(aPos, 1.0);
+    vec3 lp = aPos;
+    if (uRigA.w > 0.5) {
+        lp = skinHumanPos((uLocalNorm * vec4(aPos, 1.0)).xyz);
+    } else if (uRigA.w < -0.5) {
+        float hF = clamp(aPos.y * 0.18, 0.0, 1.5);
+        lp.x += sin(uRigB.z * 1.45 + uRigA.y + aPos.y * 0.7) * 0.065 * hF * hF;
+    }
+    vec4 clip = uLightMVP * vec4(lp, 1.0);
     gl_Position = clip;
     vDepth = clip.z * 0.5 + 0.5;
 }
@@ -35,8 +126,8 @@ void main() {
 )";
 
 // ============================================================================
-// 2. MAIN AAA MEDITERRANEAN PBR + TRIPLANAR + MICRO-BUMP + 13-TAP SOFT SHADOWS
-//    + STRICT ANTI-WHITEOUT FILMIC ACES COLOR GRADING SHADER
+// 2. MAIN AAA ALGIERS PBR + 13-BONE GPU HUMANOID SKINNING + WIND SWAY
+//    + DZAIR-STYLE WARM DESATURATED FILMIC ACES + GOLDEN DUST HAZE SHADER
 // ============================================================================
 inline constexpr const char* kPbrVert = R"(#version 300 es
 precision highp float;
@@ -47,9 +138,13 @@ layout(location = 2) in vec2 aUV;
 layout(location = 3) in vec4 aColor;
 
 uniform mat4 uModel;
+uniform mat4 uLocalNorm;
 uniform mat4 uViewProj;
 uniform mat4 uLightVP;
 uniform vec2 uUVScale;
+uniform vec4 uRigA; // heightM, gaitPhase, move01, mode (0=rigid, 1=locomotion, 2=seated, -1=wind)
+uniform vec4 uRigB; // sprint01, rightArmCode, actionPhase, headYawRad
+uniform vec4 uRigC; // armActionBlend, jumpTuck01, crouch01, slopeRad
 
 out vec3 vWorldPos;
 out vec3 vLocalPos;
@@ -58,12 +153,217 @@ out vec2 vUV;
 out vec4 vColor;
 out vec4 vLightSpace;
 
+vec3 rotX(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x, v.y*c - v.z*s, v.y*s + v.z*c); }
+vec3 rotY(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x*c + v.z*s, v.y, -v.x*s + v.z*c); }
+vec3 rotZ(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x*c - v.y*s, v.x*s + v.y*c, v.z); }
+
+void applyHumanRig(inout vec3 p, inout vec3 n) {
+    float H = max(0.5, uRigA.x);
+    float nx = p.x / H;
+    float ny = p.y / H;
+    float mode = uRigA.w;
+    float actT = uRigB.z;
+
+    if (mode > 1.5 && mode < 2.5) {
+        // Seated pose: hips on velvet chair cushion, thighs forward (-Z), shins vertical, feet flat!
+        float breath = sin(actT * 2.1);
+        float wLeg = smoothstep(0.54, 0.45, ny);
+        float wShin = smoothstep(0.30, 0.22, ny);
+        float wUpper = smoothstep(0.50, 0.60, ny);
+        float wHead = smoothstep(0.83, 0.89, ny) * smoothstep(0.16, 0.08, abs(nx));
+        float wArmL = smoothstep(-0.105, -0.165, nx) * smoothstep(0.42, 0.50, ny) * smoothstep(0.86, 0.78, ny);
+        float wArmR = smoothstep( 0.105,  0.165, nx) * smoothstep(0.42, 0.50, ny) * smoothstep(0.86, 0.78, ny);
+        float wFore = smoothstep(0.66, 0.58, ny);
+        vec3 q = p; q.y -= 0.21 * H;
+        vec3 rn = n;
+        if (wLeg > 0.001) {
+            vec3 hip = vec3((nx < 0.0 ? -0.088 : 0.088) * H, 0.285 * H, 0.0);
+            float ta = 1.42 * wLeg;
+            q = hip + rotX(q - hip, ta); rn = rotX(rn, ta);
+            if (wShin > 0.001) {
+                vec3 kp = hip + rotX(vec3(0.0, -0.227 * H, 0.0), ta);
+                float sa = -1.40 * wShin;
+                q = kp + rotX(q - kp, sa); rn = rotX(rn, sa);
+            }
+            q.y = max(q.y, 0.0);
+        }
+        if (wUpper > 0.001) {
+            vec3 spP = vec3(0.0, 0.31 * H, 0.0);
+            float ln = -(0.06 + 0.015 * breath) * wUpper;
+            q = spP + rotX(q - spP, ln); rn = rotX(rn, ln);
+        }
+        if (wArmL > 0.001) {
+            vec3 sh = vec3(-0.175 * H, 0.588 * H, 0.0);
+            q = sh + rotX(q - sh, 0.62 * wArmL); rn = rotX(rn, 0.62 * wArmL);
+            if (wFore > 0.001) { vec3 el = sh + rotX(vec3(-0.03*H, -0.16*H, 0.0), 0.62); q = el + rotX(q - el, 0.65*wArmL*wFore); rn = rotX(rn, 0.65*wArmL*wFore); }
+        }
+        if (wArmR > 0.001) {
+            float sip = (uRigB.y > 7.5) ? (0.5 + 0.5 * sin(actT * 1.15)) * 0.45 : 0.0;
+            vec3 sh = vec3(0.175 * H, 0.588 * H, 0.0);
+            float sa = (0.65 + sip) * wArmR;
+            q = sh + rotX(q - sh, sa); rn = rotX(rn, sa);
+            if (wFore > 0.001) { vec3 el = sh + rotX(vec3(0.03*H, -0.16*H, 0.0), sa); float fa = (0.68 + sip*0.9)*wArmR*wFore; q = el + rotX(q - el, fa); rn = rotX(rn, fa); }
+        }
+        if (wHead > 0.001) {
+            vec3 nk = vec3(0.0, 0.625 * H, 0.0);
+            float hy = (uRigB.w + 0.14 * sin(actT * 0.75)) * wHead;
+            q = nk + rotY(q - nk, hy); rn = rotY(rn, hy);
+        }
+        p = q; n = normalize(rn);
+        return;
+    }
+
+    float ph = uRigA.y;
+    float mv = clamp(uRigA.z, 0.0, 1.0);
+    float sp = clamp(uRigB.x, 0.0, 1.0);
+    float armCode = uRigB.y;
+    float headYaw = uRigB.w;
+    float armBlend = clamp(uRigC.x, 0.0, 1.0);
+    float jt = clamp(uRigC.y, 0.0, 1.0);
+    float cr = clamp(uRigC.z, 0.0, 1.0);
+    float slopeR = uRigC.w;
+
+    float sL = sin(ph), cL = cos(ph);
+    float breath = sin(actT * 2.35);
+
+    float wLeg   = smoothstep(0.535, 0.445, ny);
+    float wL     = wLeg * smoothstep( 0.015, -0.030, nx);
+    float wR     = wLeg * smoothstep(-0.015,  0.030, nx);
+    float wShin  = smoothstep(0.305, 0.215, ny);
+    float wUpper = smoothstep(0.495, 0.595, ny);
+    float wArmL  = smoothstep(-0.112, -0.172, nx) * smoothstep(0.40, 0.48, ny) * smoothstep(0.865, 0.785, ny);
+    float wArmR  = smoothstep( 0.112,  0.172, nx) * smoothstep(0.40, 0.48, ny) * smoothstep(0.865, 0.785, ny);
+    float wFore  = smoothstep(0.665, 0.575, ny);
+    float wHead  = smoothstep(0.825, 0.885, ny) * smoothstep(0.165, 0.085, abs(nx));
+
+    float amp = mix(0.46, 0.86, sp) * mv;
+    float bobY = (0.024 * abs(sL) * mv + 0.004 * breath - 0.11 * cr + 0.06 * jt) * H;
+    float swayX = 0.010 * cL * mv * H;
+    float pelYaw = 0.075 * sL * mv;
+    float halfStance = 0.19 * H * sL * mv * sin(slopeR);
+
+    vec3 q = p;
+    vec3 rn = n;
+
+    // 1. Left & Right Leg Hierarchical FK (Hip -> Knee/Shin + Slope Foot IK)
+    if (wL > 0.001) {
+        vec3 hip = vec3(-0.088 * H, 0.495 * H, 0.0);
+        float ta = (sL * amp + 0.48 * cr + 0.62 * jt) * wL;
+        float ka = -(max(0.0, cL) * mix(0.54, 1.08, sp) * mv + 0.86 * cr + 1.05 * jt) * wL * wShin;
+        q = hip + rotX(q - hip, ta); rn = rotX(rn, ta);
+        if (wShin > 0.001) {
+            vec3 kp = hip + rotX(vec3(0.0, -0.227 * H, 0.0), ta);
+            q = kp + rotX(q - kp, ka); rn = rotX(rn, ka);
+        }
+        q.y += clamp(halfStance, -0.14, 0.16) * wL;
+    }
+    if (wR > 0.001) {
+        vec3 hip = vec3(0.088 * H, 0.495 * H, 0.0);
+        float ta = (-sL * amp + 0.48 * cr + 0.45 * jt) * wR;
+        float ka = -(max(0.0, -cL) * mix(0.54, 1.08, sp) * mv + 0.86 * cr + 0.78 * jt) * wR * wShin;
+        q = hip + rotX(q - hip, ta); rn = rotX(rn, ta);
+        if (wShin > 0.001) {
+            vec3 kp = hip + rotX(vec3(0.0, -0.227 * H, 0.0), ta);
+            q = kp + rotX(q - kp, ka); rn = rotX(rn, ka);
+        }
+        q.y += clamp(-halfStance, -0.14, 0.16) * wR;
+    }
+
+    // 2. Pelvis bob, sway & yaw twist
+    q.y += bobY * smoothstep(0.06, 0.42, ny);
+    q.x += swayX * smoothstep(0.15, 0.52, ny);
+    float pyW = pelYaw * smoothstep(0.25, 0.55, ny);
+    q = rotY(q, pyW); rn = rotY(rn, pyW);
+
+    // 3. Spine / Chest counter-twist + breathing + sprint lean
+    if (wUpper > 0.001) {
+        vec3 spP = vec3(0.0, 0.52 * H, 0.0);
+        float chY = -0.115 * sL * mv * wUpper;
+        float lnF = -(mix(0.04, 0.19, sp) * mv + 0.22 * cr - 0.012 * breath) * wUpper;
+        vec3 rel = q - spP;
+        rel.z *= 1.0 + 0.014 * breath * wUpper;
+        q = spP + rotY(rotX(rel, lnF), chY);
+        rn = rotY(rotX(rn, lnF), chY);
+    }
+
+    // 4. Left Arm Hierarchical FK (Shoulder -> Elbow)
+    if (wArmL > 0.001) {
+        vec3 sh = vec3(-0.175 * H, 0.798 * H + bobY, 0.0);
+        float spA = (-sL * mix(0.42, 0.82, sp) * mv + 0.55 * jt) * wArmL;
+        float elA = (mix(0.16, 0.74, sp) * mv + 0.35 * jt + 0.08) * wArmL * wFore;
+        q = sh + rotX(q - sh, spA); rn = rotX(rn, spA);
+        if (wFore > 0.001) {
+            vec3 el = sh + rotX(vec3(-0.03 * H, -0.16 * H, 0.0), spA);
+            q = el + rotX(q - el, elA); rn = rotX(rn, elA);
+        }
+    }
+
+    // 5. Right Arm Hierarchical FK (blends swing with Phone / Pistol / Knife / Wave / Police / Smoke!)
+    if (wArmR > 0.001) {
+        vec3 sh = vec3(0.175 * H, 0.798 * H + bobY, 0.0);
+        float baseP = sL * mix(0.42, 0.82, sp) * mv + 0.55 * jt;
+        float baseE = mix(0.16, 0.74, sp) * mv + 0.35 * jt + 0.08;
+        float actP = baseP, actE = baseE, actR = 0.0;
+        if (armCode > 0.5 && armCode < 1.5) {
+            actP = 1.08 + 0.04 * sin(actT * 2.2); actE = 1.48; actR = -0.24; // PhoneEar (Dzair Img #3!)
+        } else if (armCode > 1.5 && armCode < 2.5) {
+            actP = 0.62; actE = 1.08; actR = -0.18; // CheckPhone
+        } else if (armCode > 2.5 && armCode < 3.5) {
+            actP = 1.48; actE = 0.08; actR = -0.10; // PistolAim
+        } else if (armCode > 3.5 && armCode < 4.5) {
+            actP = 1.15 + 0.82 * sin(actT * 11.0); actE = 0.45; actR = -0.35 * cos(actT * 11.0); // KnifeSlash
+        } else if (armCode > 4.5 && armCode < 5.5) {
+            actP = 1.92; actE = 0.82 + 0.28 * sin(actT * 8.5); actR = 0.28 + 0.18 * sin(actT * 8.5); // WaveGreet
+        } else if (armCode > 5.5 && armCode < 6.5) {
+            actP = 1.38 + 0.36 * sin(actT * 3.1); actE = 0.32 + 0.22 * cos(actT * 3.1); actR = 0.22; // DirectTraffic
+        } else if (armCode > 6.5 && armCode < 7.5) {
+            float pf = 0.5 + 0.5 * sin(actT * 1.4);
+            actP = mix(0.35, 1.12, pf); actE = mix(0.45, 1.38, pf); actR = mix(0.0, -0.26, pf); // SmokePuff
+        }
+        float spA = mix(baseP, actP, armBlend) * wArmR;
+        float srA = (actR * armBlend) * wArmR;
+        float elA = mix(baseE, actE, armBlend) * wArmR * wFore;
+        q = sh + rotZ(rotX(q - sh, spA), srA);
+        rn = rotZ(rotX(rn, spA), srA);
+        if (wFore > 0.001) {
+            vec3 el = sh + rotZ(rotX(vec3(0.03 * H, -0.16 * H, 0.0), spA), srA);
+            q = el + rotX(q - el, elA); rn = rotX(rn, elA);
+        }
+    }
+
+    // 6. Neck & Head look-at + natural micro-nod
+    if (wHead > 0.001) {
+        vec3 nk = vec3(0.0, 0.835 * H + bobY, 0.0);
+        float hy = headYaw * wHead;
+        float hp = (0.025 * sin(actT * 1.7)) * wHead;
+        q = nk + rotY(rotX(q - nk, hp), hy);
+        rn = rotY(rotX(rn, hp), hy);
+    }
+
+    if (q.y < 0.0 && ny < 0.14) q.y = 0.0;
+    p = q;
+    n = normalize(rn);
+}
+
 void main() {
-    vec4 wp = uModel * vec4(aPos, 1.0);
+    vec3 lp = aPos;
+    vec3 ln = aNormal;
+    if (uRigA.w > 0.5) {
+        lp = (uLocalNorm * vec4(aPos, 1.0)).xyz;
+        ln = normalize(mat3(uLocalNorm) * aNormal);
+        applyHumanRig(lp, ln);
+    } else if (uRigA.w < -0.5) {
+        // Gentle Mediterranean breeze wind sway on street trees & palm fronds!
+        float hF = clamp(aPos.y * 0.18, 0.0, 1.5);
+        float sw = sin(uRigB.z * 1.45 + uRigA.y + aPos.y * 0.65) * 0.065 * hF * hF;
+        lp.x += sw;
+        lp.z += cos(uRigB.z * 1.12 + uRigA.y * 1.7 + aPos.x * 0.5) * 0.038 * hF * hF;
+    }
+    vec4 wp = uModel * vec4(lp, 1.0);
     vWorldPos = wp.xyz;
-    vLocalPos = aPos;
+    vLocalPos = lp;
     mat3 nmat = mat3(uModel);
-    vWorldNormal = normalize(nmat * aNormal);
+    vWorldNormal = normalize(nmat * ln);
     vUV = aUV * uUVScale;
     vColor = aColor;
     vLightSpace = uLightVP * vec4(wp.xyz + vWorldNormal * 0.14, 1.0);
@@ -234,10 +534,13 @@ void main() {
         albedo *= (0.86 + 0.14 * baseAO) * (0.92 + 0.08 * macroN);
         rough = clamp(rough + (0.5 - microH) * 0.22, 0.55, 0.96);
     } else if (uMatKind > 2.5 && uMatKind < 3.5) {
-        // 3: Algiers Dark Charcoal Asphalt — realistic gravel micro-sheen & tire path contrast
-        float tireTrack = 0.88 + 0.12 * cos(vUV.x * 6.28318);
-        albedo *= tireTrack * (0.92 + 0.08 * macroN);
-        rough = clamp(mix(0.62, 0.92, 1.0 - microH * 0.65), 0.48, 0.95);
+        // 3: Dzair-style Weathered Sun-Bleached Algiers Asphalt + subtle damp/polished specular sheen!
+        float tireTrack = 0.87 + 0.13 * cos(vUV.x * 6.28318);
+        float dampPatch = smoothstep(0.18, 0.78,
+            sin(vWorldPos.x * 0.085 + sin(vWorldPos.z * 0.065) * 1.4) *
+            cos(vWorldPos.z * 0.075 - cos(vWorldPos.x * 0.055) * 1.2) * 0.5 + 0.5);
+        albedo *= mix(vec3(0.95, 0.92, 0.87), vec3(0.76, 0.75, 0.73), dampPatch * 0.45) * tireTrack * (0.93 + 0.07 * macroN);
+        rough = clamp(mix(0.84, 0.24, dampPatch * 0.72) - microH * 0.10, 0.20, 0.92);
     } else if (uMatKind > 3.5 && uMatKind < 4.5) {
         // 4: Architectural Glass Windows — deep interior depth + warm lit Algiers homes at dusk/night!
         vec2 winCell = floor(vWorldPos.xz * 0.35 + vec2(0.0, vWorldPos.y * 0.28));
@@ -248,8 +551,10 @@ void main() {
         rough = 0.08;
         metal = 0.22;
     } else if (uMatKind > 4.5 && uMatKind < 5.5) {
-        // 5: Automotive Metallic Clearcoat (TMAX 560 & 22 Algerian Cars) — silky smooth enamel, ZERO noise!
-        rough = clamp(rough * 0.88, 0.08, 0.38);
+        // 5: Automotive Metallic Clearcoat + subtle lower-body Mediterranean street dust!
+        float dustH = 1.0 - smoothstep(0.12, 0.62, max(vLocalPos.y, 0.0));
+        albedo = mix(albedo, vec3(0.32, 0.28, 0.23), dustH * 0.16);
+        rough = clamp(mix(rough * 0.82, 0.78, dustH * 0.35), 0.08, 0.68);
     } else if (uMatKind > 6.5 && uMatKind < 7.5) {
         // 7: Crisp Printed Algerian Billboards, Road Signs, Graffiti Murals, Mosque Calligraphy & TFT Dash!
         emissive += albedo * mix(0.08, 0.58, uNightFactor);
@@ -400,14 +705,28 @@ void main() {
 
     vec3 color = direct + ambient + ptLight + emissive;
 
-    // Distant rich Mediterranean aerial haze (starts FAR away at 360m+, NEVER milky white!)
-    float camDist = length(uCamPos - vWorldPos);
-    float fogT = clamp((camDist - uFogStart) / max(uFogEnd - uFogStart, 1.0), 0.0, 1.0);
-    fogT = fogT * fogT * 0.78;
-    color = mix(color, uFogColor, fogT);
+    // Subtle ground-contact SSAO darkening anchoring buildings, feet & wheels firmly to pavement
+    float contactAO = mix(0.76, 1.0, smoothstep(0.0, 0.48, max(vLocalPos.y, 0.0)));
+    if (uMatKind < 2.5 || uMatKind > 7.5) {
+        color *= mix(1.0, contactAO, 0.42);
+    }
 
-    // Anti-whiteout Filmic ACES + deep vibrant Algiers saturation + contrast
-    vec3 outCol = filmicGrade(color, uExposure, uVibrance);
+    // Soft golden warm highlight bloom tint (matches Dzair The Game backlit sunlit mood!)
+    float hiLum = max(dot(color, vec3(0.2126, 0.7152, 0.0722)) - 1.05, 0.0);
+    color += vec3(1.05, 0.86, 0.60) * min(hiLum * 0.16, 0.38) * mix(1.0, 0.45, uNightFactor);
+
+    // Dzair-style warm dusty Mediterranean aerial haze + volumetric Mie sun-shaft forward glow!
+    float camDist = length(uCamPos - vWorldPos);
+    float fogT = clamp((camDist - uFogStart * 0.42) / max(uFogEnd - uFogStart * 0.42, 1.0), 0.0, 1.0);
+    fogT = smoothstep(0.0, 1.0, fogT) * 0.82;
+    float sunAlign = pow(max(dot(-V, L), 0.0), 5.0);
+    vec3 dustyHazeCol = mix(uFogColor, vec3(0.96, 0.83, 0.64), 0.28 * (1.0 - uNightFactor))
+                      + uSunColor * sunAlign * (0.48 * (1.0 - uNightFactor));
+    color = mix(color, dustyHazeCol, fogT);
+
+    // Warm desaturated photorealistic Algiers Filmic ACES grade (zero cartoony neon!)
+    vec3 warmBalance = mix(vec3(1.03, 0.99, 0.92), vec3(0.92, 0.95, 1.04), uNightFactor);
+    vec3 outCol = filmicGrade(color * warmBalance, uExposure, mix(0.84, 0.94, uNightFactor) * clamp(uVibrance, 0.82, 1.06));
     fragColor = vec4(outCol, alpha);
 }
 )";

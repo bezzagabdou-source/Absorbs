@@ -4,10 +4,12 @@ import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -41,6 +43,12 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         int getLoadedGlbCount();
         int getTotalGlbCount();
         float getFps();
+        long getCurrentDinar();
+        int getTurboLevel();
+        int getTmaxTuneLevel();
+        void onSaveProgressNow();
+        String getOptionalAiKey();
+        void onSaveOptionalAiKey(String key);
     }
 
     private final float dp;
@@ -57,10 +65,14 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
     private int curShadow = 2048;
     private int curFov = 56;
     private int curExposure = 100;
-    private int curVibrance = 108;
+    private int curVibrance = 96;
     private int curSens = 100;
-    private int curTraffic = 29;
+    private int curTraffic = 28;
     private int curNpcs = 220;
+    private int curTrafficPace = 100;
+    private int curNpcPace = 100;
+    private boolean curDebugOverlay = false;
+    private boolean curAutoFpsGuard = false; // Default OFF: launch EVERY phone on maximum Ultra 4K!
     private int curTime = 0;
     private int curWeather = 0;
     private int curLacoste = 0;
@@ -178,7 +190,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         header.addView(title, tlp);
 
         TextView ver = new TextView(ctx);
-        ver.setText("v5.0.0 ULTRA · 96 GLB");
+        ver.setText("v6.0.0 ULTRA · 96 GLB");
         ver.setTextColor(0xFF5AF2A2);
         ver.setTextSize(10.5f);
         ver.setTypeface(Typeface.DEFAULT_BOLD);
@@ -358,6 +370,22 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
             curExtHumans = on;
             cb.onSettingChanged(NativeBridge.SET_USE_EXT_HUMANS, on ? 1f : 0f);
         });
+        addSlider("سرعة حركة المرور الذكية (IDM Pace)", 60, 140, curTrafficPace, "%", v -> {
+            curTrafficPace = v;
+            cb.onSettingChanged(NativeBridge.SET_AI_TRAFFIC_PACE, v / 100f);
+        });
+        addSlider("سرعة مشي المواطنين (ORCA/RVO Pace)", 60, 140, curNpcPace, "%", v -> {
+            curNpcPace = v;
+            cb.onSettingChanged(NativeBridge.SET_AI_NPC_PACE, v / 100f);
+        });
+        addToggle("📊 نافذة التشخيص الحية (FPS / Bots / Traffic / Collisions)", curDebugOverlay, on -> {
+            curDebugOverlay = on;
+            cb.onSettingChanged(NativeBridge.SET_DEBUG_OVERLAY, on ? 1f : 0f);
+        });
+        addToggle("حماية FPS التلقائية الاختيارية (تبدأ معطّلة للحفاظ على 4K)", curAutoFpsGuard, on -> {
+            curAutoFpsGuard = on;
+            cb.onSettingChanged(NativeBridge.SET_AUTO_FPS_GUARD, on ? 1f : 0f);
+        });
     }
 
     private void buildAudioTab() {
@@ -474,6 +502,36 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
             contentCol.addView(b, matchWrapLp(0, 0, 0, (int)(5 * dp)));
         }
 
+        addSectionTitle("🛒  متجر التطويرات (رصيدك: " + String.format(Locale.US, "%,d دج", cb.getCurrentDinar()) + ")");
+        int tLv = cb.getTurboLevel();
+        int mLv = cb.getTmaxTuneLevel();
+        String turboLabel = tLv >= 3
+                ? "⚡ تيربو السيارات (الحد الأقصى Lv.3 ✓)"
+                : String.format(Locale.US, "⚡ شراء تيربو السيارات Lv.%d — %,d دج", tLv + 1, 2500 * (tLv + 1));
+        Button bTurbo = makeGlassPill(turboLabel, tLv >= 3 ? 0xAA0C4A2A : 0xBB3A2B0A, 0xFFFACA16, Color.WHITE);
+        bTurbo.setOnClickListener(v -> {
+            cb.onSettingChanged(NativeBridge.SET_SHOP_BUY, 1f);
+            postDelayed(this::rebuildTabContent, 160L);
+        });
+        contentCol.addView(bTurbo, matchWrapLp(0, 0, 0, (int)(5 * dp)));
+
+        String tmaxLabel = mLv >= 3
+                ? "🏍️ تعديل TMAX 560 الرياضي (الحد الأقصى Lv.3 ✓)"
+                : String.format(Locale.US, "🏍️ شراء تعديل TMAX 560 Lv.%d — %,d دج", mLv + 1, 2000 * (mLv + 1));
+        Button bTmax = makeGlassPill(tmaxLabel, mLv >= 3 ? 0xAA0C4A2A : 0xBB3A2B0A, 0xFFFACA16, Color.WHITE);
+        bTmax.setOnClickListener(v -> {
+            cb.onSettingChanged(NativeBridge.SET_SHOP_BUY, 2f);
+            postDelayed(this::rebuildTabContent, 160L);
+        });
+        contentCol.addView(bTmax, matchWrapLp(0, 0, 0, (int)(5 * dp)));
+
+        Button bLac = makeGlassPill("🐊 فتح حزمة أزياء لاكوست الكاملة — 1,500 دج", 0xBB103A2E, 0xFF5AF2A2, Color.WHITE);
+        bLac.setOnClickListener(v -> {
+            cb.onSettingChanged(NativeBridge.SET_SHOP_BUY, 3f);
+            postDelayed(this::rebuildTabContent, 160L);
+        });
+        contentCol.addView(bLac, matchWrapLp(0, 0, 0, (int)(10 * dp)));
+
         addSectionTitle("🏎️  المرآب الكامل — TMAX 560 + 22 سيارة حقيقية + 3 دراجات");
         for (int i = 0; i < GARAGE_NAMES.length; i++) {
             final int vi = i;
@@ -523,7 +581,8 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
             curExposure = 100; curVibrance = 100; curSens = 100;
             curTraffic = 29; curNpcs = 220; curTime = 0; curWeather = 0; curQuality = 3; curDrawDist = 380; curShadow = 2048;
             curWaterUltra = true; curExtHumans = true; curAutoCam = true;
-            cb.onQualityPresetChanged(2);
+            curDebugOverlay = false; curAutoFpsGuard = false; curTrafficPace = 100; curNpcPace = 100;
+            cb.onQualityPresetChanged(3);
             cb.onSettingChanged(NativeBridge.SET_FOV_DEG, 56);
             cb.onSettingChanged(NativeBridge.SET_EXPOSURE, 1f);
             cb.onSettingChanged(NativeBridge.SET_VIBRANCE, 1f);
@@ -535,8 +594,43 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         row.addView(reset);
         contentCol.addView(row);
 
+        Button saveBtn = makeGlassPill("💾  حفظ التقدم الآن", 0xBB006E3A, 0xFF66FFB2, Color.WHITE);
+        saveBtn.setOnClickListener(v -> cb.onSaveProgressNow());
+        contentCol.addView(saveBtn, matchWrapLp(0, 0, 0, (int)(10 * dp)));
+
+        addSectionTitle("🤖  دردشة الهاتف بالدارجة (تعمل محليًا 100% بدون إنترنت)");
+        TextView aiNote = new TextView(getContext());
+        aiNote.setText("اللعبة تعمل بالكامل بدون إنترنت ولا تحتوي على أي مفتاح API مدمج. يمكنك اختياريًا إدخال مفتاح Groq الخاص بك (يُحفظ محليًا على جهازك فقط):");
+        aiNote.setTextColor(0xFFC8E0F0);
+        aiNote.setTextSize(10.8f);
+        contentCol.addView(aiNote, matchWrapLp(0, 0, 0, (int)(5 * dp)));
+
+        LinearLayout aiRow = new LinearLayout(getContext());
+        aiRow.setOrientation(LinearLayout.HORIZONTAL);
+        aiRow.setGravity(Gravity.CENTER_VERTICAL);
+        EditText keyInput = new EditText(getContext());
+        keyInput.setHint("اختياري: أدخل مفتاحك الشخصي هنا أو اتركه فارغًا");
+        keyInput.setHintTextColor(0x889AB4C8);
+        keyInput.setTextColor(Color.WHITE);
+        keyInput.setTextSize(11f);
+        keyInput.setSingleLine(true);
+        keyInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        keyInput.setText(cb.getOptionalAiKey());
+        keyInput.setPadding((int)(10 * dp), (int)(7 * dp), (int)(10 * dp), (int)(7 * dp));
+        GradientDrawable kbg = new GradientDrawable();
+        kbg.setColor(0x88081B2C);
+        kbg.setCornerRadius(10 * dp);
+        kbg.setStroke((int)(1 * dp), 0x88D4AF47);
+        keyInput.setBackground(kbg);
+        aiRow.addView(keyInput, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        Button saveKey = makeGlassPill("حفظ", 0xCC124C34, 0xFFFACA16, Color.WHITE);
+        saveKey.setOnClickListener(v -> cb.onSaveOptionalAiKey(keyInput.getText().toString()));
+        aiRow.addView(saveKey, wrapLp((int)(6 * dp), 0, 0, 0));
+        contentCol.addView(aiRow, matchWrapLp(0, 0, 0, (int)(10 * dp)));
+
         TextView credits = new TextView(getContext());
-        credits.setText("\nALGER HOMTI · الجزائر حومتي 16 (v5.0.0 ULTRA)\nمحرك أصلي نقي C++20 NDK + OpenGL ES 3.0 · 96 مجسم CC0 واقعي · 42 خريطة 2K PBR · خريطة كاملة للجزائر العاصمة (12 حيًا) · مساجد مفتوحة + قميص تلقائي + نظام صلاة فقهي دقيق (الصلوات الخمس) · مقهى شعبي كبير بلوحات فنية وغناء شعبي حقيقي (CC0/PD) · 220 مواطن بشري واقعي · أذان بشري كامل بصمت تلقائي.");
+        credits.setText("\nALGER HOMTI · الجزائر حومتي 16 (v6.0.0 ULTRA · Dzair Overhaul)\nمحرك أصلي نقي C++20 NDK + OpenGL ES 3.0 · هيكل عظمي 13 عظمة على GPU للبطل و220 مواطنًا (ORCA/RVO + A*) · 28 سيارة مرور ذكية (IDM + كبح المنعطفات) · صفر حواجز طرقية · 96 مجسم CC0 واقعي · 46 خريطة PBR (كارلاج، أرصفة أحمر/أبيض، لافتات بلدية وقف) · مهمة اجمع 4000 دج + متجر تطويرات + حفظ تلقائي · مساجد مفتوحة (قميص تلقائي + 5 صلوات دقيقة) · مقهى شعبي كبير + أذان كامل بصمت تلقائي.");
         credits.setTextColor(0xFFAECAE0);
         credits.setTextSize(11f);
         contentCol.addView(credits);
