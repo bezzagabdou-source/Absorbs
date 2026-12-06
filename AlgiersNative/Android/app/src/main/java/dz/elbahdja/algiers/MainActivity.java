@@ -210,19 +210,19 @@ public final class MainActivity extends Activity {
         // 5b. Context-Aware Mosque Auto-Qamis + Ordered Salat Guidance + Grand Chaabi Cafe Panels (zero overlap!)
         contextPanels = new AlgiersContextPanels(this, new AlgiersContextPanels.Callbacks() {
             @Override public void onSelectPrayer(int prayerIdx) {
-                if (glView != null) glView.setSetting(NativeBridge.SET_SALAT_SELECT, prayerIdx);
+                if (glView != null) glView.applySetting(NativeBridge.SET_SALAT_SELECT, prayerIdx);
             }
             @Override public void onStartPrayer() {
-                if (glView != null) glView.setSetting(NativeBridge.SET_SALAT_ACTION, 1f);
+                if (glView != null) glView.applySetting(NativeBridge.SET_SALAT_ACTION, 1f);
             }
             @Override public void onNextSalatRukn() {
-                if (glView != null) glView.setSetting(NativeBridge.SET_SALAT_ACTION, 2f);
+                if (glView != null) glView.applySetting(NativeBridge.SET_SALAT_ACTION, 2f);
             }
             @Override public void onCancelPrayer() {
-                if (glView != null) glView.setSetting(NativeBridge.SET_SALAT_ACTION, 3f);
+                if (glView != null) glView.applySetting(NativeBridge.SET_SALAT_ACTION, 3f);
             }
             @Override public void onToggleSalatAuto(boolean auto) {
-                if (glView != null) glView.setSetting(NativeBridge.SET_SALAT_AUTO, auto ? 1f : 0f);
+                if (glView != null) glView.applySetting(NativeBridge.SET_SALAT_AUTO, auto ? 1f : 0f);
             }
             @Override public void onCafePlayPause() {
                 if (audio != null) audio.toggleCafePlayPause();
@@ -237,7 +237,7 @@ public final class MainActivity extends Activity {
                 if (audio != null) audio.setCafeVolume(vol01);
             }
             @Override public void onCafeToggleSit() {
-                if (glView != null) glView.setSetting(NativeBridge.SET_CAFE_SIT, -1f);
+                if (glView != null) glView.applySetting(NativeBridge.SET_CAFE_SIT, -1f);
             }
         });
         contextPanels.setVisibility(View.GONE);
@@ -409,7 +409,7 @@ public final class MainActivity extends Activity {
         mosqueBtn.setPadding((int)(14 * dp), (int)(9 * dp), (int)(14 * dp), (int)(9 * dp));
         mosqueBtn.setOnClickListener(v -> {
             enterGame(false, 0);
-            if (glView != null) glView.setSetting(NativeBridge.SET_TELEPORT_SPOT, 1f);
+            if (glView != null) glView.applySetting(NativeBridge.SET_TELEPORT_SPOT, 1f);
         });
         btnRow.addView(mosqueBtn, wrapParams((int)(3 * dp), 0, (int)(3 * dp), 0));
 
@@ -417,7 +417,7 @@ public final class MainActivity extends Activity {
         cafeBtn.setPadding((int)(14 * dp), (int)(9 * dp), (int)(14 * dp), (int)(9 * dp));
         cafeBtn.setOnClickListener(v -> {
             enterGame(false, 0);
-            if (glView != null) glView.setSetting(NativeBridge.SET_TELEPORT_SPOT, 2f);
+            if (glView != null) glView.applySetting(NativeBridge.SET_TELEPORT_SPOT, 2f);
         });
         btnRow.addView(cafeBtn, wrapParams((int)(3 * dp), 0, (int)(3 * dp), 0));
 
