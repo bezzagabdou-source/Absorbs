@@ -678,6 +678,9 @@ function buildCityInner(parent, preset) {
     const x = Math.cos(a) * rad;
     const z = Math.sin(a) * rad + 20;
     if (z < -135) continue;
+    // never drop skyline blocks onto the memorial esplanade / Casbah hill
+    if (Math.hypot(x + 176, z - 182) < 120) continue;
+    if (Math.hypot(x - 155, z + 10) < 110) continue;
     const h = 7 + sr() * 26;
     dmy.position.set(x, heightAt(x, z) + h / 2 - 1, z);
     dmy.scale.set(8 + sr() * 14, h, 8 + sr() * 14);
