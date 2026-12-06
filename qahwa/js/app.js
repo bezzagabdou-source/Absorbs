@@ -19,7 +19,7 @@ function route() {
   const [view, id] = hashParts();
   const root = document.getElementById("view");
   document.querySelectorAll(".side [data-go], .tabbar [data-go]").forEach((b) => b.classList.toggle("active", b.dataset.go === view));
-  const fn = ({ home, lessons, lesson, terms, people, faq, exams, exam, quiz, method, map })[view] || home;
+  const fn = ({ home, lessons, lesson, terms, people, faq, exams, exam, quiz, method, map, sheets })[view] || home;
   root.innerHTML = fn(id);
   root.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
   bindExtra(view, id);
@@ -43,7 +43,7 @@ function home() {
         <button class="btn alt" data-go="exams">نماذج الاختبار</button>
       </div>
     </div>
-    <img src="img/hero.jpg" alt="قهوة ومراجعة">
+    <img src="img/hero.jpg" alt="قهوة ومراجعة" onerror="this.remove()">
   </section>
   <div class="stats">
     <div class="stat"><b>9</b><span>وضعيات الفصل</span></div>
@@ -223,7 +223,113 @@ function dots() {
   return p.map(([x, y, n]) => `<g class="dot" data-n="${n}"><circle cx="${x}" cy="${y}" r="6" fill="#a33b32"/><text x="${x + 8}" y="${y - 6}" font-size="11">${n}</text></g>`).join("");
 }
 
-function hashPartsDup() { return hashParts(); }
+function sheets() {
+  const shots = [
+    ["img/sheets/section.png", "مقطع الشمال–الجنوب: التل، الهضاب، الصحراء. الشمال 16% من المساحة والجنوب نحو 84%. المصدر: سند تعليمي متداول."],
+    ["img/sheets/population.png", "توزيع السكان: أغلب الناس في شريط ضيق، والجنوب واسع وقليل السكان. في الاختبار انقل أرقام السند المعطى. المصدر: خريطة مدرسية منشورة للطلبة."],
+    ["img/sheets/relief.jpg", "تضاريس الجزائر من البحر إلى الهقار. ويكيميديا كومنز، خريطة تضاريس حرة."],
+    ["img/sheets/expansion.png", "امتداد النفوذ الفرنسي 1830 ثم الداخل. المدن بالعربية. ويكيميديا."]
+  ];
+  return `<h2>ملخصات مصورة</h2>
+  <p class="muted">تبويب الحفظ البصري. البطاقات تحت فيها كل أساسيات الفصل الأول بصيغة تُراجع في دقائق. الصور المحمّلة من الويب تحتها، اضغط للتكبير.</p>
+  <div class="row noprint">
+    <button class="btn" id="printsheet" type="button">اطبع ورقة الـ 20</button>
+    <button class="btn alt" data-go="quiz">درّب الفخاخ</button>
+  </div>
+  <h3>ورقة واحدة: كل ما يرفع العلامة</h3>
+  <div class="grid g2" id="master">
+    <article class="poster">
+      <p class="stamp">تاريخ · احفظ الرقم مع الحدث لا مع جاره</p>
+      <h3>التواريخ التي تُنقط</h3>
+      <div class="chips">
+        <span class="pill"><b>16 ماي 1916</b> سايكس-بيكو</span>
+        <span class="pill"><b>2 نوفمبر 1917</b> بلفور</span>
+        <span class="pill"><b>1884–1885</b> برلين</span>
+        <span class="pill"><b>12 ماي 1881</b> باردو</span>
+        <span class="pill"><b>30 مارس 1912</b> فاس</span>
+        <span class="pill"><b>29 أفريل 1827</b> المروحة</span>
+        <span class="pill"><b>14 جوان 1830</b> سيدي فرج</span>
+        <span class="pill"><b>19 جوان 1830</b> سطاوالي</span>
+        <span class="pill"><b>5 جويلية 1830</b> سقوط العاصمة</span>
+        <span class="pill"><b>22 جويلية 1834</b> الإلحاق</span>
+        <span class="pill"><b>7 ديسمبر 1830</b> الأوقاف</span>
+        <span class="pill"><b>27 نوفمبر 1832</b> بيعة الأمير</span>
+        <span class="pill"><b>26 فيفري 1834</b> ديميشال</span>
+        <span class="pill"><b>30 ماي 1837</b> التافنة</span>
+        <span class="pill"><b>23 ديسمبر 1847</b> الاستسلام</span>
+        <span class="pill"><b>22 أفريل 1863</b> تفكيك العرش</span>
+        <span class="pill"><b>26 جويلية 1873</b> وارنييه</span>
+        <span class="pill"><b>28 جوان 1881</b> الأهالي</span>
+        <span class="pill"><b>15 أوت 1947</b> استقلال الهند</span>
+        <span class="pill"><b>7 ماي 1954</b> ديان بيان فو</span>
+        <span class="pill"><b>16 سبتمبر 1931</b> إعدام عمر المختار</span>
+      </div>
+    </article>
+    <article class="poster">
+      <p class="stamp">فخاخ · خلطها يسقط النقطة</p>
+      <h3>لا تخلط هذه الأزواج</h3>
+      <div class="pair">
+        <div><b>الحماية</b><p>حاكم محلي شكلي. تونس 1881، المغرب 1912.</p></div>
+        <div><b>الانتداب</b><p>صك عصبة الأمم. سوريا ولبنان / فلسطين والعراق.</p></div>
+        <div><b>1863</b><p>فكك أراضي العرش. أرض، لا أشخاص.</p></div>
+        <div><b>1873 ثم 1881</b><p>وارنييه فرنس الملكية. الأهالي قمع يومي.</p></div>
+        <div><b>فلكي / جغرافي</b><p>خطوط الطول والعرض، ثم الجيران والبحر.</p></div>
+        <div><b>استراتيجي / جيوسياسي</b><p>الممر والقواعد، ثم وزن الدولة وعلاقاتها.</p></div>
+        <div><b>عرق / حمادة / رق / شط</b><p>رمل، صخر، حصى، منخفض مالح.</p></div>
+        <div><b>تاهات / شيليا / لالة خديجة</b><p>أعلى الجزائر، أعلى الأطلس الصحراوي، أعلى جرجرة.</p></div>
+      </div>
+    </article>
+    <article class="poster">
+      <p class="stamp">جغرافيا · ثلاثة أقاليم في نظرة</p>
+      <h3>من البحر إلى الهقار</h3>
+      <div class="bar" aria-hidden="true">
+        <i style="width:16%;background:#1b6b56">تل 16%</i>
+        <i style="width:84%;background:#c4784a">صحراء نحو 84%</i>
+      </div>
+      <table>
+        <tr><th></th><th>التلي</th><th>الهضاب</th><th>الصحراء</th></tr>
+        <tr><td>المطر</td><td>متوسطي، الشرق أغزر</td><td>200–400 ملم</td><td>أقل من 200</td></tr>
+        <tr><td>الناس</td><td>أغلب السكان</td><td>أقل</td><td>واحات ومدن المحروقات</td></tr>
+        <tr><td>احفظ</td><td>جرجرة، متيجة، الشلف</td><td>الشطوط والحلفاء</td><td>عرق، حمادة، تاهات</td></tr>
+      </table>
+      <p class="muted">المساحة 2 381 741 كلم². الساحل المدرسي 1200 كلم. 58 ولاية منذ 2019.</p>
+    </article>
+    <article class="poster">
+      <p class="stamp">تحرير · هذا الهيكل يأخذ 4/4</p>
+      <h3>كيف تكتب وتنال العلامة</h3>
+      <ol>
+        <li>المصطلح: تعريف + تاريخ أو مثال. سطران. لا مقالة.</li>
+        <li>الشخصية: صفة + فعل + تاريخ واحد + مكان.</li>
+        <li>المقدمة: إطار بسطرين ثم سؤال الإشكالية.</li>
+        <li>العرض: سببان أو طريقتان، كل واحدة بمثال.</li>
+        <li>الخاتمة: حكم قصير، لا شعار عام.</li>
+        <li>الخريطة: الاسم بجانب الرمز، تونس شرق وهران غرب.</li>
+      </ol>
+      <div class="callout ok">الأوبيك: عضو منذ 1969 لا مؤسس 1960. اتحاد المغرب العربي: 17 فيفري 1989، وتعطله الصحراء الغربية. الأمم المتحدة: 8 أكتوبر 1962.</div>
+    </article>
+  </div>
+  <h3>صور محمّلة للمراجعة البصرية</h3>
+  <div class="gallery">${shots.map(([src, cap]) => `
+    <figure class="shot" data-src="${src}" data-cap="${esc(cap)}">
+      <img src="${src}" alt="">
+      <figcaption>${esc(cap)}</figcaption>
+    </figure>`).join("")}</div>
+  <article class="card">
+    <h3>طريقة الحفظ من الصورة</h3>
+    <p>غطِّ التعريفات، اقرأ التاريخ فقط، ثم اكتب الحدث. بعدها اعكس: اقرأ الحدث واكتب التاريخ. ثلاث دورات في يومين تثبت ورقة الـ 20 أكثر من إعادة قراءة الدرس كاملاً.</p>
+  </article>`;
+}
+function bindSheets() {
+  const p = document.getElementById("printsheet");
+  if (p) p.onclick = () => window.print();
+  document.querySelectorAll(".shot").forEach((f) => f.onclick = () => {
+    const box = document.createElement("div");
+    box.className = "lb";
+    box.innerHTML = `<img src="${f.dataset.src}" alt=""><p>${f.dataset.cap}</p>`;
+    box.onclick = () => box.remove();
+    document.body.appendChild(box);
+  });
+}
 function bindExtra(view, id) {
   if (view === "lesson") {
     const b = document.getElementById("mark");
@@ -236,6 +342,7 @@ function bindExtra(view, id) {
     if (s) s.onclick = () => document.getElementById("corr").classList.add("show");
   }
   if (view === "quiz") bindQuiz();
+  if (view === "sheets") bindSheets();
   if (view === "map") {
     document.querySelectorAll(".dot").forEach((d) => d.onclick = () => {
       document.getElementById("mapmsg").textContent = d.dataset.n + " — احفظ جهته بالنسبة للعاصمة والساحل.";
