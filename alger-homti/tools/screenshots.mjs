@@ -97,6 +97,13 @@ async function main() {
         g.hud.showMenu();
         return;
       }
+      if (c.kind === 'orbit') {
+        // cinematic menu camera, framed on the memorial
+        g.hud.showHUD();
+        g.state = 'menu';
+        g.menuCam.t = c.t ?? 0.6;
+        return;
+      }
       g.hud.showHUD();
       g.state = 'playing';
       g.paused = true;
