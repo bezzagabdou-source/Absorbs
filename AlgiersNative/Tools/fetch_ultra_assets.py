@@ -392,7 +392,7 @@ def process_and_generate_2k_textures(out_tex_dir: Path):
         dw, dh = dim.size
         save_jpg(dim.crop((int(dw * 0.088), int(dh * 0.088), int(dw * 0.912), int(dh * 0.912))),
                  "T_DGSN_Police_Sign_D.jpg", max_dim=1536, q=96)
-    if not (tex_dir / "T_TMAX_TFT_D.jpg").exists():
+    if not (out_tex_dir / "T_TMAX_TFT_D.jpg").exists():
         tft = Image.new("RGB", (1024, 512), (7, 11, 18))
         save_jpg(tft, "T_TMAX_TFT_D.jpg", max_dim=1024, q=94)
 
@@ -415,7 +415,7 @@ def process_and_generate_2k_textures(out_tex_dir: Path):
     if splash_ai.exists():
         sim = Image.open(splash_ai).convert("RGB")
         save_jpg(sim, "T_Maqam_Splash_HD.jpg", max_dim=1920, q=93)
-        res_nodpi = assets_dir.parent / "res" / "drawable-nodpi"
+        res_nodpi = out_tex_dir.parent.parent / "res" / "drawable-nodpi"
         res_nodpi.mkdir(parents=True, exist_ok=True)
         sim_copy = sim.copy()
         sim_copy.thumbnail((1920, 1080), Image.Resampling.LANCZOS)
