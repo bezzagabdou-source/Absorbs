@@ -117,7 +117,10 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         "🚕 30. طاكسي كلاسيكية · v5 Vintage Taxi DZ",
         "🏍️ 31. دراجة رياضية زرقاء (إضافية)",
         "🏍️ 32. دراجة الأمن الوطني DGSN (إضافية)",
-        "🛵 33. سكوتر مديني أسود (إضافي)"
+        "🛵 33. سكوتر مديني أسود (إضافي)",
+        "🛵 34. VMS Driver 150 · درايفر 150 (جديد v9!)",
+        "🛵 35. VMS Coxi 115 · كوكسي 115 (جديد v9!)",
+        "🛵 36. VMS Jockey 125 · جوكي 125 (جديد v9!)"
     };
 
     private static final String[] LACOSTE_NAMES = {

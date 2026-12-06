@@ -38,6 +38,9 @@ int main(int argc, char** argv)
     ok &= emit(BuildAlgiersCasbahHouse(),              "AlgiersCasbahHouse.glb");
     ok &= emit(BuildHeroLacoste(),                     "HeroLacoste.glb");
     ok &= emit(BuildYamahaTMAX560(),                   "YamahaTMAX560.glb");
+    ok &= emit(BuildMotoDriver150(),                   "Moto_Driver150.glb");
+    ok &= emit(BuildMotoCoxi115(),                     "Moto_Coxi115.glb");
+    ok &= emit(BuildMotoJockey125(),                   "Moto_Jockey125.glb");
     ok &= emit(BuildAlgerianCar(cars[0]),              "Car_RenaultSymbolTaxi.glb");
     ok &= emit(BuildAlgerianCar(cars[1]),              "Car_RenaultSymbolCiv.glb");
     ok &= emit(BuildAlgerianCar(cars[2]),              "Car_Golf7GTI.glb");
@@ -58,6 +61,6 @@ int main(int argc, char** argv)
     ok &= emit(BuildAlgiersDistrictShowcase(),         "AlgiersDistrictChunk.glb");
 
     if (!ok) return 1;
-    std::cout << "\n==> Generated 27 native binary glTF 2.0 (.glb) 3D models successfully in " << outDir << "\n";
+    std::cout << "\n==> Generated 30 native binary glTF 2.0 (.glb) 3D models successfully in " << outDir << "\n";
     return 0;
 }

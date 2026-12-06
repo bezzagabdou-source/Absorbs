@@ -402,6 +402,11 @@ bool NativeEngine::InitGL()
         else if (i == TEX_DZ_STOP_SIGN)         { px[0] = 184; px[1] = 44;  px[2] = 38;  }
         else if (i == TEX_DZ_SIDEWALK_TILE)     { px[0] = 178; px[1] = 166; px[2] = 148; }
         else if (i == TEX_DZ_WEATHERED_PLASTER) { px[0] = 204; px[1] = 188; px[2] = 160; }
+        else if (i == TEX_ALGERIA_FLAG)         { px[0] = 0;   px[1] = 122; px[2] = 61;  }
+        else if (i == TEX_HANOUT_OMAR)          { px[0] = 212; px[1] = 198; px[2] = 168; }
+        else if (i == TEX_GROUND_REAL)          { px[0] = 136; px[1] = 116; px[2] = 92;  }
+        else if (i == TEX_ASPHALT_CRACKED)      { px[0] = 52;  px[1] = 54;  px[2] = 58;  }
+        else if (i == TEX_WALL_STREET)          { px[0] = 186; px[1] = 160; px[2] = 128; }
         texUploaded_[i] = false;
         glBindTexture(GL_TEXTURE_2D, textures_[i]);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
@@ -423,11 +428,12 @@ bool NativeEngine::InitGL()
     BuildProceduralPropsAndDecals();
     BuildCafeTerraceAndHarbor();
     BuildDzairStreetDetails();
+    BuildAlgiersStreetRealismV9();
     InitAlgerianNpcs();
 
     glReady_ = true;
-    LOGI("ALGER HOMTI v7.0.0 ULTRA (LAMA) GLES 3.0 Engine ready! (quality=%d, shadow=%d, aniso=%.1fx, colliders=%zu, barriers=%d, npcs=%zu, mosques=%d, extSlots=%d)",
-         static_cast<int>(quality_), shadowSize_, maxAniso_, colliders_.size(), GetBarrierTotalCount(), npcs_.size(), 0, EXT_GLB_COUNT);
+    LOGI("ALGER HOMTI v9.0.0 EL HOUMA REALISM (LAMA) GLES 3.0 Engine ready! (quality=%d, shadow=%d, aniso=%.1fx, colliders=%zu, barriers=%d, npcs=%zu, hanouts=%zu, flags=%zu, extSlots=%d)",
+         static_cast<int>(quality_), shadowSize_, maxAniso_, colliders_.size(), GetBarrierTotalCount(), npcs_.size(), hanoutShops_.size(), algeriaFlags_.size(), EXT_GLB_COUNT);
     return true;
 }
 
@@ -483,6 +489,10 @@ void NativeEngine::ShutdownGL()
     meshWheel3d_.Destroy();
     for (int qp = 0; qp < 4; ++qp) meshQamisPart_[qp].Destroy();
     meshTmax_.Destroy();
+    meshMotoDriver_.Destroy();
+    meshMotoCoxi_.Destroy();
+    meshMotoJockey_.Destroy();
+    meshStreetRealismV9_.Destroy();
     for (auto& cm : meshCars_) cm.Destroy();
     meshCars_.clear();
     meshKrondari_.Destroy();
@@ -507,6 +517,8 @@ void NativeEngine::ShutdownGL()
     };
     delBatch(batchUnitBox_);
     delBatch(batchTexQuad_);
+    delBatch(batchAlgeriaFlag_);
+    delBatch(batchHanoutFacade_);
 
     if (fsQuadVbo_) glDeleteBuffers(1, &fsQuadVbo_);
     if (fsQuadVao_) glDeleteVertexArrays(1, &fsQuadVao_);
@@ -682,6 +694,9 @@ void NativeEngine::UploadTextureRGBA(int slot, int width, int height, const uint
     // Repeat ONLY seamless tileable surface materials; clamp all ads, billboards, faces, Lacoste, signs & plates!
     const bool repeat = (slot == TEX_ASPHALT || slot == TEX_ZELLIGE ||
                          slot == TEX_MOSQUE_CARPET || slot == TEX_MOSQUE_CALLIG ||
+                         slot == TEX_BRICK_YAJOUR || slot == TEX_ROOF_QARMOUD ||
+                         slot == TEX_GROUND_REAL || slot == TEX_ASPHALT_CRACKED || slot == TEX_WALL_STREET ||
+                         slot == TEX_DZ_SIDEWALK_TILE || slot == TEX_DZ_WEATHERED_PLASTER ||
                          (slot >= TEX_TRAVERTINE && slot <= TEX_MASHRABIYA));
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);
@@ -1913,7 +1928,10 @@ void NativeEngine::BuildStaticWorldMeshes()
 
 void NativeEngine::BuildCharacterAndVehicleMeshes()
 {
-    meshTmax_ = UploadSceneModel(AssetForge::BuildYamahaTMAX560(), 0.86f);
+    meshTmax_       = UploadSceneModel(AssetForge::BuildYamahaTMAX560(), 0.88f);
+    meshMotoDriver_ = UploadSceneModel(AssetForge::BuildMotoDriver150(), 0.86f);
+    meshMotoCoxi_   = UploadSceneModel(AssetForge::BuildMotoCoxi115(),   0.88f);
+    meshMotoJockey_ = UploadSceneModel(AssetForge::BuildMotoJockey125(), 0.86f);
     meshCars_.clear();
     meshCars_.reserve(carCatalog_.size());
     for (const auto& spec : carCatalog_)
@@ -3200,6 +3218,7 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
             if (v == 0)
             {
                 activeMotoGlbSlot_ = -1; // Signature 2026 Yamaha TMAX 560 Tech MAX!
+                activeCustomMoto_ = 0;
                 tmaxHidden_ = false;
                 tmax_.Reset(basePos, yaw, world_);
                 activeVehicleIdx_ = 0;
@@ -3215,16 +3234,30 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
                 cars_[static_cast<size_t>(physIdx)].Reset(basePos, yaw, world_);
                 activeVehicleIdx_ = 1 + physIdx;
                 hero_.BeginMountVehicle(activeVehicleIdx_, false);
+                PushAudio(AE_CAR_DOOR_SLAM);
                 PushAudio(AE_HORN_DZ);
             }
             else if (v >= 31 && v <= 33)
             {
                 activeMotoGlbSlot_ = 22 + (v - 31); // Bonus CC0 motorcycles (Sport / Police / Scooter)
+                activeCustomMoto_ = 0;
                 tmaxHidden_ = false;
                 tmax_.Reset(basePos, yaw, world_);
                 activeVehicleIdx_ = 0;
                 hero_.BeginMountVehicle(0, true);
                 PushAudio(AE_TMAX_BEEP);
+            }
+            else if (v >= 34 && v <= 36)
+            {
+                // v9.0.0: 3 iconic drivable smooth-lofted Algerian street scooters:
+                // 34 = VMS Driver 150 (درايفر), 35 = VMS Coxi 115 (كوكسي), 36 = VMS Jockey 125 (جوكي)!
+                activeMotoGlbSlot_ = -1;
+                activeCustomMoto_ = v - 33; // 1=Driver, 2=Coxi, 3=Jockey
+                tmaxHidden_ = false;
+                tmax_.Reset(basePos, yaw, world_);
+                activeVehicleIdx_ = 0;
+                hero_.BeginMountVehicle(0, true);
+                PushAudio(AE_SCOOTER_REV);
             }
             camYawRad_ = yaw;
             break;
@@ -3265,6 +3298,81 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
             wantedDecayTimer_ = 0.0f;
             for (auto& cc : chaseCruisers_) cc.active = false;
             break;
+        case SET_HANOUT_BUY:
+            HandleHanoutPurchase(static_cast<int>(std::round(value)));
+            break;
+        case SET_HANOUT_EVENT:
+        {
+            const int ev = static_cast<int>(std::round(value));
+            if (ev == 1) {
+                PushAudio(AE_SHOP_BELL);
+                PushAudio(AE_HANOUT_LAMA_GREET);
+            } else if (ev == 2) {
+                hanoutGreetToggle_ = !hanoutGreetToggle_;
+                PushAudio(hanoutGreetToggle_ ? AE_HANOUT_OMAR_GREET : AE_HANOUT_OMAR_GREET2);
+            } else if (ev == 3) {
+                PushAudio(AE_HANOUT_OMAR_BYE);
+            } else if (ev == 4) {
+                PushAudio(AE_HANOUT_LAMA_THANKS);
+            }
+            break;
+        }
+        case SET_EQUIP_WEAPON:
+        {
+            const int slot = static_cast<int>(std::round(value));
+            auto& hs = hero_.MutableState();
+            if (slot == 0) {
+                hs.arsenal.activeSlot = Core::WeaponSlot::Unarmed;
+                hs.arsenal.pendingSlot = Core::WeaponSlot::Unarmed;
+                hs.arsenal.actionState = Core::WeaponActionState::Ready;
+                hs.arsenal.krondariBladeOpen01 = 0.0f;
+                PushAudio(AE_WEAPON_EQUIP);
+            } else if (slot == 1) {
+                hs.arsenal.activeSlot = Core::WeaponSlot::KrondariKnife;
+                hs.arsenal.pendingSlot = Core::WeaponSlot::KrondariKnife;
+                hs.arsenal.actionState = Core::WeaponActionState::Ready;
+                hs.arsenal.krondariBladeOpen01 = 1.0f;
+                PushAudio(AE_KRONDARI_CLICK);
+                PushAudio(AE_WEAPON_EQUIP);
+            } else if (slot == 2) {
+                hs.arsenal.activeSlot = Core::WeaponSlot::Pistol9mm;
+                hs.arsenal.pendingSlot = Core::WeaponSlot::Pistol9mm;
+                hs.arsenal.actionState = Core::WeaponActionState::Ready;
+                PushAudio(AE_WEAPON_EQUIP);
+                PushAudio(AE_VOICE_PISTOL);
+            } else if (slot == 3) {
+                // Trigger authentic Rym 16 cigarette puff if player has cigarettes in pack!
+                if (hs.smoking.cigarettesInPack > 0) {
+                    if (hs.smoking.state == Core::SmokingState::None) {
+                        --hs.smoking.cigarettesInPack;
+                        hs.smoking.state = Core::SmokingState::IdleHolding;
+                        hs.smoking.cigaretteRemaining = 1.0f;
+                    }
+                    PushAudio(AE_LIGHTER_FLICK);
+                }
+            }
+            break;
+        }
+        case SET_BUY_AMMO:
+        {
+            constexpr int kAmmoCost = 400;
+            if (dinarScore_ >= kAmmoCost) {
+                dinarScore_ -= kAmmoCost;
+                auto sd = missions_.GetSave();
+                sd.dinar = dinarScore_;
+                missions_.ApplySave(sd);
+                auto& hs = hero_.MutableState();
+                hs.arsenal.pistolReserveAmmo = std::min(240, hs.arsenal.pistolReserveAmmo + 15);
+                hs.arsenal.pistolMagAmmo = hs.arsenal.pistolMagCapacity;
+                ++saveDirtyCounter_;
+                PushAudio(AE_CASH_REGISTER);
+                PushAudio(AE_WEAPON_EQUIP);
+                PushAudio(AE_VOICE_RELOAD);
+            } else {
+                PushAudio(AE_HANOUT_NO_MONEY);
+            }
+            break;
+        }
         case SET_NITRO_TRIGGER:
             nitroHeld_ = (value > 0.5f);
             if (nitroHeld_ && nitro01_ > 0.12f) nitroBurstT_ = 0.35f;
@@ -4761,6 +4869,9 @@ void NativeEngine::StepSimulation(float dt)
         }
     }
 
+    // v9.0.0: Hanout Ammi Omar proximity, live dodane speedbump thump, concrete footsteps & ambient voices!
+    StepRealismAudioAndHanout(dt);
+
     // Advance AI traffic & TMAX wheel rotation phases for physical GPU spinning wheels!
     trafficWheelSpin_ = std::fmod(trafficWheelSpin_ + dt * 11.5f, Core::kTwoPi * 32.0f);
     tmaxWheelSpin_    = std::fmod(tmaxWheelSpin_ + tmax_.GetState().speedMs * dt / 0.30f, Core::kTwoPi * 32.0f);
@@ -5131,6 +5242,12 @@ void NativeEngine::StepSimulation(float dt)
             s[185] = (hs.arsenal.activeSlot == Core::WeaponSlot::Pistol9mm &&
                       (heroBlender_.current.rightArm == Core::RightArmAction::PistolAim || muzzleFlashT_ > 0.01f))
                    ? 1.0f : 0.0f;
+            // v9.0.0: Hanout Ammi Omar proximity [186..188] + active custom moto [189] (0=TMAX,1=Driver,2=Coxi,3=Jockey)
+            s[186] = nearHanoutOmar_ ? 1.0f : 0.0f;
+            s[187] = nearHanoutDistM_;
+            s[188] = static_cast<float>(nearHanoutIdx_);
+            s[189] = static_cast<float>(activeCustomMoto_);
+            s[190] = static_cast<float>(hs.smoking.cigarettesInPack);
         }
 
         // Pack 8 player-drivable vehicles (x, z) at indices [32..47]
@@ -5863,14 +5980,17 @@ void NativeEngine::RenderFrame(float dtSec)
         }
         else
         {
-            RenderPbrMesh(meshTmax_, tm, nullptr, false, nullptr, ts.brakeLightOn ? 2.6f : (1.0f + nightFactor_ * 1.8f));
-            // Crisp textured yellow Algerian TMAX rear plate (01656 / 926 16)
+            RenderPbrMesh(GetActiveMotoMesh(), tm, nullptr, false, nullptr, ts.brakeLightOn ? 2.6f : (1.0f + nightFactor_ * 1.8f));
+            // Crisp textured yellow Algerian rear plate (01656 / 926 16) tuned cleanly for each bike!
             batchTexQuad_.texSlot = TEX_PLATE_TMAX;
             batchTexQuad_.roughness = 0.28f;
             batchTexQuad_.matKind = 7.0f;
             batchTexQuad_.emissive = {0.10f, 0.08f, 0.02f};
-            RenderBatch(batchTexQuad_, tm * Mat4::Translate({0.0f, 0.58f, 1.125f}) * Mat4::RotateX(DegToRad(-26.0f)) *
-                                       Mat4::Scale({0.28f, 0.205f, 1.0f}));
+            const float py = (activeCustomMoto_ == 0) ? 0.58f : (activeCustomMoto_ == 1 ? 0.48f : (activeCustomMoto_ == 2 ? 0.39f : 0.43f));
+            const float pz = (activeCustomMoto_ == 0) ? 1.125f : (activeCustomMoto_ == 1 ? 0.912f : (activeCustomMoto_ == 2 ? 0.792f : 0.872f));
+            const float ps = (activeCustomMoto_ == 0) ? 1.0f : 0.76f;
+            RenderBatch(batchTexQuad_, tm * Mat4::Translate({0.0f, py, pz}) * Mat4::RotateX(DegToRad(-24.0f)) *
+                                       Mat4::Scale({0.28f * ps, 0.205f * ps, 1.0f}));
             batchTexQuad_.matKind = 0.0f;
         }
 
@@ -6053,6 +6173,7 @@ void NativeEngine::RenderFrame(float dtSec)
     // 32 Living Algerian AI Pedestrian Bots (talking on smartphones, chatting, cafe, mosque, DGSN officers!)
     RenderAlgerianNpcs(false, nullptr);
     RenderGangMissionWorld(false, nullptr);
+    RenderAlgiersStreetRealismV9(false, nullptr);
 
     // Smooth Anatomical Lacoste Hero on foot (ZERO Minecraft blocks — lit cigarette, Krondari knife, or 9mm pistol!)
     if (activeVehicleIdx_ == -1)
@@ -6192,7 +6313,7 @@ void NativeEngine::RenderShadowPass(const Mat4& lightVP)
         if (LengthXZ(ts.position - pPos) < shCull)
         {
             const Mat4 tm = Mat4::TransformWorld(ts.position, ts.yawRad, ts.pitchRad + ts.wheelieAngleRad, ts.leanRad);
-            RenderPbrMesh(meshTmax_, tm, nullptr, true, &lightVP);
+            RenderPbrMesh(GetActiveMotoMesh(), tm, nullptr, true, &lightVP);
             if (activeVehicleIdx_ == 0)
             {
                 RenderArticulatedHero(true, tm * Mat4::Translate({0.0f, 0.34f, 0.12f}), true, &lightVP);
@@ -6215,6 +6336,7 @@ void NativeEngine::RenderShadowPass(const Mat4& lightVP)
     }
     RenderAlgerianNpcs(true, &lightVP);
     RenderGangMissionWorld(true, &lightVP);
+    RenderAlgiersStreetRealismV9(true, &lightVP);
 }
 
 void NativeEngine::RenderSkyDome(const Vec3& fwd, const Vec3& right, const Vec3& up, float fovDeg, float aspect)
@@ -6270,11 +6392,14 @@ void NativeEngine::RenderTerrain(const Mat4& viewProj, const Mat4& lightVP)
 
     glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, textures_[TEX_PLAZA_GRANITE]);
     glUniform1i(terrLoc_.uTexPlaza, 0);
-    glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, textures_[TEX_MED_GRASS]);
+    // v9.0.0: Upgrade terrain ground to photorealistic Mediterranean Algerian soil/gravel/dry earth!
+    const int groundTex = texUploaded_[TEX_GROUND_REAL] ? TEX_GROUND_REAL : TEX_MED_GRASS;
+    const int asphTex   = texUploaded_[TEX_ASPHALT_CRACKED] ? TEX_ASPHALT_CRACKED : TEX_ASPHALT;
+    glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, textures_[groundTex]);
     glUniform1i(terrLoc_.uTexGrass, 1);
     glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, textures_[TEX_LIMESTONE]);
     glUniform1i(terrLoc_.uTexRock, 2);
-    glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, textures_[TEX_ASPHALT]);
+    glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, textures_[asphTex]);
     glUniform1i(terrLoc_.uTexAsphalt, 3);
     glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D, shadowColorTex_);
     glUniform1i(terrLoc_.uShadowMap, 4);
@@ -6316,7 +6441,11 @@ void NativeEngine::RenderBatch(const GpuDrawBatch& b, const Mat4& model, const V
     glUniform1f(pbrLoc_.uRoughness, b.roughness);
     glUniform1f(pbrLoc_.uClearcoat, b.clearcoat);
 
-    const bool hasTex = (b.texSlot >= 0 && b.texSlot < TEX_COUNT && texUploaded_[b.texSlot]);
+    // v9.0.0: Automatically substitute photorealistic cracked Algiers tarmac on road asphalt batches!
+    int effSlot = b.texSlot;
+    if (effSlot == TEX_ASPHALT && texUploaded_[TEX_ASPHALT_CRACKED]) effSlot = TEX_ASPHALT_CRACKED;
+    else if (effSlot == TEX_MED_GRASS && texUploaded_[TEX_GROUND_REAL]) effSlot = TEX_GROUND_REAL;
+    const bool hasTex = (effSlot >= 0 && effSlot < TEX_COUNT && texUploaded_[effSlot]);
     glUniform1f(pbrLoc_.uHasTex, hasTex ? 1.0f : 0.0f);
     glUniform1f(pbrLoc_.uTriplanar, hasTex ? b.triplanarFreq : 0.0f);
     glUniform1f(pbrLoc_.uMatKind, b.matKind);
@@ -6324,7 +6453,7 @@ void NativeEngine::RenderBatch(const GpuDrawBatch& b, const Mat4& model, const V
     if (hasTex)
     {
         glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, textures_[b.texSlot]);
+        glBindTexture(GL_TEXTURE_2D, textures_[effSlot]);
     }
 
     if (b.doubleSided) glDisable(GL_CULL_FACE);
@@ -8639,6 +8768,742 @@ void NativeEngine::RenderGangMissionWorld(bool shadowOnly, const Mat4* lightVP)
             glDepthMask(GL_TRUE);
             glDisable(GL_BLEND);
         }
+    }
+}
+
+// ============================================================================
+// v9.0.0 — "EL HOUMA REALISM": Waving 3D Algerian Flags, Interactive Hanout Ammi Omar,
+// Unfinished Red-Brick Yajour Houses, Weathered Peeling Street Walls, Scattered Sidewalk
+// Trash/Dumpsters, Red-White Curbs, Flush Manholes & 4-Motorcycle Algerian Showroom!
+// ============================================================================
+const GpuMesh& NativeEngine::GetActiveMotoMesh() const noexcept
+{
+    switch (activeCustomMoto_)
+    {
+        case 1: return meshMotoDriver_;
+        case 2: return meshMotoCoxi_;
+        case 3: return meshMotoJockey_;
+        default: return meshTmax_;
+    }
+}
+
+void NativeEngine::BuildAlgiersStreetRealismV9()
+{
+    meshStreetRealismV9_.Destroy();
+    algeriaFlags_.clear();
+    hanoutShops_.clear();
+    showcaseMotos_.clear();
+
+    // 1. Subdivided 16x10 double-sided cloth mesh for realistic multi-octave GPU waving Algerian flags!
+    {
+        constexpr int NX = 16, NY = 10;
+        std::vector<GpuVertex> fv;
+        std::vector<uint32_t> fi;
+        fv.reserve((NX + 1) * (NY + 1));
+        fi.reserve(NX * NY * 6);
+        for (int iy = 0; iy <= NY; ++iy)
+        {
+            const float v = static_cast<float>(iy) / NY;
+            for (int ix = 0; ix <= NX; ++ix)
+            {
+                const float u = static_cast<float>(ix) / NX;
+                // Hoist anchored at x=0 (u=0), fly toward +X (u=1), y in [0..1] (v=0 bottom -> tex v=1)
+                fv.push_back({u, v, 0.0f, 0.0f, 0.0f, 1.0f, u, 1.0f - v, 1.0f, 1.0f, 1.0f, 1.0f});
+            }
+        }
+        for (int iy = 0; iy < NY; ++iy)
+        {
+            for (int ix = 0; ix < NX; ++ix)
+            {
+                const uint32_t i00 = static_cast<uint32_t>(iy * (NX + 1) + ix);
+                const uint32_t i10 = i00 + 1;
+                const uint32_t i01 = i00 + (NX + 1);
+                const uint32_t i11 = i01 + 1;
+                fi.push_back(i00); fi.push_back(i10); fi.push_back(i11);
+                fi.push_back(i00); fi.push_back(i11); fi.push_back(i01);
+            }
+        }
+        batchAlgeriaFlag_ = UploadRawBatch(fv, fi);
+        batchAlgeriaFlag_.texSlot = TEX_ALGERIA_FLAG;
+        batchAlgeriaFlag_.matKind = 12.0f;
+        batchAlgeriaFlag_.roughness = 0.82f;
+        batchAlgeriaFlag_.metallic = 0.0f;
+        batchAlgeriaFlag_.doubleSided = true;
+        batchAlgeriaFlag_.baseLinear = {1.0f, 1.0f, 1.0f};
+    }
+
+    // 2. Crisp edge-to-edge front elevation UV quad for 'حانوت عمي عمر' (Hanout Ammi Omar)!
+    {
+        std::vector<GpuVertex> hv;
+        std::vector<uint32_t> hi;
+        AppendQuad(hv, hi,
+                   {-0.5f, 0.0f, 0.0f}, { 0.5f, 0.0f, 0.0f},
+                   { 0.5f, 1.0f, 0.0f}, {-0.5f, 1.0f, 0.0f},
+                   {0.0f, 0.0f, 1.0f},
+                   {0.0f, 1.0f}, {1.0f, 1.0f}, {1.0f, 0.0f}, {0.0f, 0.0f},
+                   {1.0f, 1.0f, 1.0f});
+        batchHanoutFacade_ = UploadRawBatch(hv, hi);
+        batchHanoutFacade_.texSlot = TEX_HANOUT_OMAR;
+        batchHanoutFacade_.matKind = 7.0f;
+        batchHanoutFacade_.roughness = 0.56f;
+        batchHanoutFacade_.metallic = 0.0f;
+        batchHanoutFacade_.baseLinear = {0.96f, 0.94f, 0.90f};
+    }
+
+    // Helper: ensure strict off-road & no-existing-building overlap placement (ZERO road barriers!)
+    auto isSpotFree = [&](float x, float z, float radiusM, float roadMarginM) -> bool
+    {
+        if (x < -480.0f || x > 480.0f || z < -315.0f || z > 475.0f) return false;
+        if (IsPointOnRoadAsphalt(x, z, roadMarginM)) return false;
+        // Keep hero initial spawn (0, 46.5) & TMAX spawn (3.8, 40.5) & Maqam plinth (0, 0) spaciously open!
+        if (x * x + z * z < 26.0f * 26.0f) return false;
+        const float dxH = x - 0.0f, dzH = z - 46.5f;
+        if (dxH * dxH + dzH * dzH < (radiusM + 6.5f) * (radiusM + 6.5f)) return false;
+        for (const auto& ab : world_.GetStaticColliders())
+        {
+            if (x + radiusM > ab.min.x && x - radiusM < ab.max.x &&
+                z + radiusM > ab.min.z && z - radiusM < ab.max.z)
+                return false;
+        }
+        return true;
+    };
+
+    // Static batched geometry buckets (minimal draw calls, silky-smooth 60 FPS on Android!)
+    std::vector<GpuVertex> vBrick, vWall, vConcrete, vMetal, vTrashDark, vTrashCol, vCurbRed, vCurbWht, vBlueTank;
+    std::vector<uint32_t>  iBrick, iWall, iConcrete, iMetal, iTrashDark, iTrashCol, iCurbRed, iCurbWht, iBlueTank;
+
+    const Vec3 cWhite{0.84f, 0.82f, 0.78f};
+    const Vec3 cConc {0.42f, 0.41f, 0.39f};
+    const Vec3 cConcD{0.28f, 0.28f, 0.27f};
+    const Vec3 cRebar{0.22f, 0.13f, 0.09f};
+    const Vec3 cSteel{0.62f, 0.65f, 0.69f};
+    const Vec3 cGold {0.86f, 0.68f, 0.18f};
+    const Vec3 cShut {0.14f, 0.28f, 0.20f};
+    const Vec3 cDump {0.09f, 0.25f, 0.15f};
+    const Vec3 cBag  {0.04f, 0.04f, 0.05f};
+    const Vec3 cIron {0.14f, 0.14f, 0.16f};
+    const Vec3 cRed  {0.64f, 0.08f, 0.08f};
+    const Vec3 cWhtP {0.78f, 0.77f, 0.74f};
+    const Vec3 cTank {0.06f, 0.28f, 0.68f};
+    const Vec3 cYel  {0.78f, 0.60f, 0.07f};
+    const Vec3 cCard {0.44f, 0.32f, 0.19f};
+    const Vec3 cBotB {0.12f, 0.48f, 0.86f};
+    const Vec3 cBotO {0.84f, 0.38f, 0.08f};
+    const Vec3 cBotG {0.08f, 0.56f, 0.28f};
+
+    // 3. Place 5 Authentic Interactive 'حانوت عمي عمر' (Hanout Ammi Omar) Corner Grocery Shops!
+    //    Shop #0 sits right near spawn so player immediately discovers Ammi Omar + showcase bikes!
+    struct ShopSeed { float x, z, yawDeg; int tag; };
+    const ShopSeed shopSeeds[5] = {
+        { -14.5f,  34.5f,  42.0f, 0 }, // #0 Riadh El Feth / Spawn Esplanade (steps from hero!)
+        {-174.0f, -86.0f,  18.0f, 1 }, // #1 Bab El Oued — Trois Horloges
+        {  92.0f, -24.0f, -90.0f, 2 }, // #2 Didouche Mourad — Centre Ville
+        { 148.0f, 108.0f, 180.0f, 3 }, // #3 Belouizdad / El Hamma
+        {-112.0f, 168.0f,  90.0f, 4 }, // #4 El Harrach / Les Dunes
+    };
+    for (int si = 0; si < 5; ++si)
+    {
+        float sx = shopSeeds[si].x;
+        float sz = shopSeeds[si].z;
+        // For #1..#4 nudge outward slightly if overlapping road or static collider
+        if (si > 0 && !isSpotFree(sx, sz, 4.6f, 4.2f))
+        {
+            bool found = false;
+            for (int ring = 1; ring <= 6 && !found; ++ring)
+            {
+                for (int a = 0; a < 8 && !found; ++a)
+                {
+                    const float ang = a * (Core::kTwoPi / 8.0f);
+                    const float tx = sx + std::cos(ang) * (ring * 7.5f);
+                    const float tz = sz + std::sin(ang) * (ring * 7.5f);
+                    if (isSpotFree(tx, tz, 4.6f, 4.5f)) { sx = tx; sz = tz; found = true; }
+                }
+            }
+        }
+        const float sy = world_.SampleTerrainHeight(sx, sz);
+        const float yaw = DegToRad(shopSeeds[si].yawDeg);
+        const float cs = std::cos(yaw), sn = std::sin(yaw);
+        const float w = 7.4f, d = 5.4f, h = 4.25f;
+        hanoutShops_.push_back({{sx, sy, sz}, yaw, w, d, h, shopSeeds[si].tag});
+
+        auto xf = [&](float lx, float ly, float lz) -> Vec3 {
+            return {sx + lx * cs + lz * sn, sy + ly, sz - lx * sn + lz * cs};
+        };
+
+        // Main plastered concrete shop shell + raw red-brick upper parapet extension (classic Algiers hanout!)
+        AppendBoxRaw(vWall,     iWall,     xf(0, h * 0.5f - 0.15f, 0), {w, h + 0.3f, d}, yaw, {0.92f, 0.89f, 0.83f});
+        AppendBoxRaw(vConcrete, iConcrete, xf(0, h + 0.14f, 0), {w + 0.36f, 0.28f, d + 0.36f}, yaw, cConc);
+        AppendBoxRaw(vBrick,    iBrick,    xf(0, h + 0.68f, -0.15f), {w - 0.25f, 0.82f, d - 0.35f}, yaw, cWhite);
+        // Protruding rooftop rebar rods + blue water tank + satellite dish!
+        for (int rx = -1; rx <= 1; rx += 2)
+            for (int rz = -1; rz <= 1; rz += 2)
+                AppendBoxRaw(vMetal, iMetal, xf(rx * (w * 0.42f), h + 1.55f, rz * (d * 0.38f)), {0.06f, 1.05f, 0.06f}, yaw, cRebar);
+        AppendBoxRaw(vBlueTank, iBlueTank, xf(-w * 0.24f, h + 1.52f, -d * 0.18f), {1.12f, 1.18f, 1.12f}, yaw, cTank);
+        // Concrete sidewalk apron pad in front of shop door + alternating Red/White Algerian curb border!
+        AppendBoxRaw(vConcrete, iConcrete, xf(0, 0.06f, d * 0.5f + 1.35f), {w + 1.8f, 0.14f, 2.7f}, yaw, {0.52f, 0.50f, 0.47f});
+        for (int ci = 0; ci < 8; ++ci)
+        {
+            const float cx = -((w + 1.6f) * 0.5f) + (ci + 0.5f) * ((w + 1.6f) / 8.0f);
+            if (ci % 2 == 0) AppendBoxRaw(vCurbRed, iCurbRed, xf(cx, 0.11f, d * 0.5f + 2.72f), {1.08f, 0.20f, 0.24f}, yaw, cRed);
+            else             AppendBoxRaw(vCurbWht, iCurbWht, xf(cx, 0.11f, d * 0.5f + 2.72f), {1.08f, 0.20f, 0.24f}, yaw, cWhtP);
+        }
+        // Green corrugated awning hood above storefront + glowing sign frame rail
+        AppendBoxRaw(vMetal, iMetal, xf(0, 3.08f, d * 0.5f + 0.55f), {w * 0.68f, 0.10f, 1.15f}, yaw, cShut);
+        // 3D Physical HAMOUD (yellow) & IFRI (blue) outdoor glass fridges beside the door!
+        AppendBoxRaw(vTrashCol, iTrashCol, xf(-2.55f, 0.96f, d * 0.5f + 0.36f), {0.68f, 1.86f, 0.58f}, yaw, cYel);
+        AppendBoxRaw(vBlueTank, iBlueTank, xf(-1.82f, 0.96f, d * 0.5f + 0.36f), {0.68f, 1.86f, 0.58f}, yaw, cBotB);
+        // Stacked blue & yellow Algerian plastic produce crates + wooden khobz baguette crate!
+        AppendBoxRaw(vBlueTank, iBlueTank, xf( 2.15f, 0.22f, d * 0.5f + 0.42f), {0.62f, 0.36f, 0.44f}, yaw, cBotB);
+        AppendBoxRaw(vTrashCol, iTrashCol, xf( 2.15f, 0.56f, d * 0.5f + 0.40f), {0.60f, 0.32f, 0.42f}, yaw, cYel);
+        AppendBoxRaw(vTrashCol, iTrashCol, xf( 2.82f, 0.28f, d * 0.5f + 0.42f), {0.58f, 0.46f, 0.42f}, yaw, cCard);
+        // Sidewalk green wheelie trash bin beside the shop corner
+        AppendBoxRaw(vTrashDark, iTrashDark, xf(w * 0.5f + 0.65f, 0.48f, d * 0.35f), {0.64f, 0.92f, 0.58f}, yaw, cDump);
+        AppendBoxRaw(vTrashDark, iTrashDark, xf(w * 0.5f + 1.15f, 0.18f, d * 0.45f), {0.36f, 0.34f, 0.32f}, yaw + 0.5f, cBag);
+
+        // Solid building box collider so hero & vehicles smoothly collide with Hanout walls
+        colliders_.push_back({sx, sz, cs, sn, w * 0.5f + 0.22f, d * 0.5f + 0.22f});
+    }
+
+    // 3B. Park 3 Showcase Algerian Motorcycles right beside Hanout #0 (Driver 150, Coxi 115, Jockey 125!)
+    if (!hanoutShops_.empty())
+    {
+        const auto& h0 = hanoutShops_[0];
+        const float cs = std::cos(h0.yawRad), sn = std::sin(h0.yawRad);
+        auto placeMoto = [&](float lx, float lz, float relYawDeg, int kind) {
+            const float mx = h0.pos.x + lx * cs + lz * sn;
+            const float mz = h0.pos.z - lx * sn + lz * cs;
+            const float my = world_.SampleTerrainHeight(mx, mz);
+            showcaseMotos_.push_back({{mx, my, mz}, h0.yawRad + DegToRad(relYawDeg), kind});
+        };
+        placeMoto(-5.6f, 3.6f,  26.0f, 1); // VMS Driver 150 (Metallic Orange RR)
+        placeMoto(-7.3f, 2.7f,  18.0f, 2); // VMS Coxi 115   (Emerald & Cream Retro)
+        placeMoto(-9.0f, 1.8f,  10.0f, 3); // VMS Jockey 125 (Cobalt Blue & Black)
+    }
+
+    // 4. 14 Monumental & Neighborhood Waving 3D Algerian Flags (exact 3:2 proportion!)
+    struct FlagSeed { float x, z, poleH, w, h, yawDeg, phase; };
+    const FlagSeed flagSeeds[14] = {
+        { -16.0f,  18.0f, 15.5f, 4.5f, 3.0f,  25.0f, 0.0f }, // Monumental Maqam Esplanade West (visible on spawn!)
+        {  16.0f,  18.0f, 15.5f, 4.5f, 3.0f,  28.0f, 1.4f }, // Monumental Maqam Esplanade East (visible on spawn!)
+        { -19.5f,  37.5f, 11.0f, 3.3f, 2.2f,  22.0f, 2.6f }, // Right next to Hanout Ammi Omar #0!
+        {   0.0f, -34.0f, 18.0f, 5.4f, 3.6f,  30.0f, 0.8f }, // Grand Belvedere overlooking Algiers Bay!
+        { -92.0f, -68.0f, 13.0f, 3.9f, 2.6f,  24.0f, 3.1f }, // Place Audin / Centre
+        {-184.0f, -94.0f, 13.5f, 4.2f, 2.8f,  20.0f, 4.2f }, // Bab El Oued — Trois Horloges
+        {  84.0f, -32.0f, 12.5f, 3.6f, 2.4f,  26.0f, 5.0f }, // Didouche Mourad
+        {  18.0f,-225.0f, 16.5f, 4.8f, 3.2f,  18.0f, 1.9f }, // Port d'Alger Waterfront
+        { 140.0f, 114.0f, 12.5f, 3.6f, 2.4f,  29.0f, 2.2f }, // Belouizdad / El Hamma
+        {-122.0f, 162.0f, 12.5f, 3.6f, 2.4f,  21.0f, 3.8f }, // El Harrach / Les Dunes
+        {-255.0f,  42.0f, 13.0f, 3.9f, 2.6f,  25.0f, 4.7f }, // Climat de France
+        { 225.0f, -95.0f, 13.5f, 3.9f, 2.6f,  22.0f, 0.5f }, // Hussein Dey / Ruisseau
+        {  58.0f, 210.0f, 13.0f, 3.9f, 2.6f,  27.0f, 1.1f }, // Kouba Heights
+        {-155.0f,-210.0f, 14.0f, 4.2f, 2.8f,  19.0f, 5.6f }, // Casbah / Marine
+    };
+    for (const auto& fs : flagSeeds)
+    {
+        float fx = fs.x, fz = fs.z;
+        if (IsPointOnRoadAsphalt(fx, fz, 2.2f)) { fx += 8.0f; fz += 6.0f; }
+        const float fy = world_.SampleTerrainHeight(fx, fz);
+        algeriaFlags_.push_back({{fx, fy, fz}, fs.poleH, fs.w, fs.h, DegToRad(fs.yawDeg), fs.phase});
+        // Solid concrete octagonal base pedestal + tapered brushed stainless flagpole + gold finial ball!
+        AppendBoxRaw(vConcrete, iConcrete, {fx, fy + 0.42f, fz}, {1.25f, 0.88f, 1.25f}, 0.0f, cConc);
+        AppendBoxRaw(vConcrete, iConcrete, {fx, fy + 0.92f, fz}, {0.86f, 0.22f, 0.86f}, 0.78f, cConcD);
+        AppendBoxRaw(vMetal,    iMetal,    {fx, fy + fs.poleH * 0.5f, fz}, {0.14f, fs.poleH, 0.14f}, 0.0f, cSteel);
+        AppendBoxRaw(vTrashCol, iTrashCol, {fx, fy + fs.poleH + 0.18f, fz}, {0.28f, 0.28f, 0.28f}, 0.78f, cGold);
+    }
+
+    // 5. Authentic Unfinished Red-Terracotta Brick Algerian Houses ('بيوت ياجورية') — 26 solid houses!
+    //    Exposed grey reinforced-concrete corner columns, floor slabs, rooftop steel rebar rods,
+    //    blue plastic water tanks ('citernes'), satellite dishes ('paraboles') & dark metal roller shutters!
+    Core::DeterministicRng rng(9001616u);
+    int yajourBuilt = 0;
+    for (int attempt = 0; attempt < 260 && yajourBuilt < 26; ++attempt)
+    {
+        const float ang = rng.Range(0.0f, Core::kTwoPi);
+        const float rad = rng.Range(56.0f, 340.0f);
+        const float bx = std::cos(ang) * rad;
+        const float bz = std::sin(ang) * rad + 25.0f;
+        const float bw = rng.Range(8.5f, 13.5f);
+        const float bd = rng.Range(7.5f, 11.5f);
+        const float br = std::max(bw, bd) * 0.62f;
+        if (!isSpotFree(bx, bz, br + 2.5f, br + 4.0f)) continue;
+        // Avoid overlapping Hanout shops or previous yajour colliders
+        bool clash = false;
+        for (const auto& c : colliders_)
+        {
+            if (std::abs(bx - c.cx) < (br + c.hx + 3.0f) && std::abs(bz - c.cz) < (br + c.hz + 3.0f))
+            { clash = true; break; }
+        }
+        if (clash) continue;
+
+        const float by = world_.SampleTerrainHeight(bx, bz);
+        const float yaw = static_cast<float>(static_cast<int>(rng.Range(0.0f, 4.0f))) * Core::kHalfPi + rng.Range(-0.08f, 0.08f);
+        const float cs = std::cos(yaw), sn = std::sin(yaw);
+        const int floors = (attempt % 3 == 0) ? 4 : ((attempt % 2 == 0) ? 3 : 2);
+        const float fh = 3.15f;
+        const float totalH = floors * fh;
+        auto xf = [&](float lx, float ly, float lz) -> Vec3 {
+            return {bx + lx * cs + lz * sn, by + ly, bz - lx * sn + lz * cs};
+        };
+
+        // Main raw hollow red terracotta brick exterior body (sink -1.6m into hillside slopes!)
+        AppendBoxRaw(vBrick, iBrick, xf(0, totalH * 0.5f - 0.8f, 0), {bw, totalH + 1.6f, bd}, yaw, {0.98f, 0.94f, 0.90f});
+        // Ground-floor half-plastered wall strip on ~40% of houses (exact Algerian El Harrach / Bab El Oued look!)
+        if (yajourBuilt % 5 < 2)
+            AppendBoxRaw(vWall, iWall, xf(0, fh * 0.5f, 0), {bw + 0.08f, fh, bd + 0.08f}, yaw, {0.94f, 0.90f, 0.84f});
+
+        // Exposed grey reinforced concrete floor slabs & corner/mid columns ('dalles et poteaux')!
+        for (int fl = 1; fl <= floors; ++fl)
+            AppendBoxRaw(vConcrete, iConcrete, xf(0, fl * fh, 0), {bw + 0.28f, 0.26f, bd + 0.28f}, yaw, cConc);
+        for (int cx = -1; cx <= 1; ++cx)
+        {
+            for (int cz = -1; cz <= 1; ++cz)
+            {
+                if (cx == 0 && cz == 0) continue;
+                const float px = cx * (bw * 0.49f);
+                const float pz = cz * (bd * 0.49f);
+                AppendBoxRaw(vConcrete, iConcrete, xf(px, totalH * 0.5f, pz), {0.38f, totalH + 0.35f, 0.38f}, yaw, cConcD);
+                // Protruding vertical rooftop steel rebar rods ('fer à béton' waiting for next floor!)
+                for (int ri = 0; ri < 2; ++ri)
+                    AppendBoxRaw(vMetal, iMetal, xf(px + (ri == 0 ? -0.09f : 0.09f), totalH + 0.72f, pz), {0.045f, 1.25f, 0.045f}, yaw, cRebar);
+            }
+        }
+        // Unfinished low brick rooftop parapet + royal-blue 1000L water tank + parabolic satellite dish!
+        AppendBoxRaw(vBrick, iBrick, xf(0, totalH + 0.52f, -bd * 0.46f), {bw * 0.94f, 0.85f, 0.24f}, yaw, cWhite);
+        AppendBoxRaw(vBrick, iBrick, xf(-bw * 0.46f, totalH + 0.52f, 0), {0.24f, 0.85f, bd * 0.92f}, yaw, cWhite);
+        AppendBoxRaw(vBlueTank, iBlueTank, xf(bw * 0.22f, totalH + 0.82f, bd * 0.14f), {1.25f, 1.32f, 1.25f}, yaw, cTank);
+        AppendBoxRaw(vCurbWht, iCurbWht, xf(-bw * 0.22f, totalH + 0.96f, -bd * 0.20f), {0.95f, 0.85f, 0.14f}, yaw + 0.6f, cWhtP);
+        // Dark window cutouts + white/beige outdoor AC split units + ground-floor green iron garage shutter!
+        for (int fl = 1; fl < floors; ++fl)
+        {
+            const float wy = fl * fh + 1.55f;
+            for (int wx = -1; wx <= 1; wx += 2)
+            {
+                AppendBoxRaw(vTrashDark, iTrashDark, xf(wx * bw * 0.26f, wy,  bd * 0.505f), {1.45f, 1.35f, 0.12f}, yaw, cIron);
+                AppendBoxRaw(vTrashDark, iTrashDark, xf(wx * bw * 0.26f, wy, -bd * 0.505f), {1.45f, 1.35f, 0.12f}, yaw, cIron);
+            }
+            AppendBoxRaw(vCurbWht, iCurbWht, xf(bw * 0.36f, wy - 0.55f, bd * 0.54f), {0.72f, 0.52f, 0.30f}, yaw, {0.76f, 0.74f, 0.68f});
+        }
+        AppendBoxRaw(vMetal, iMetal, xf(-bw * 0.20f, 1.32f, bd * 0.51f), {2.55f, 2.55f, 0.12f}, yaw, cShut);
+        AppendBoxRaw(vMetal, iMetal, xf( bw * 0.24f, 1.20f, bd * 0.51f), {1.15f, 2.30f, 0.12f}, yaw, cIron);
+
+        colliders_.push_back({bx, bz, cs, sn, bw * 0.5f + 0.2f, bd * 0.5f + 0.2f});
+        ++yajourBuilt;
+    }
+
+    // 6. Authentic Weathered Peeling Plaster Algerian Street Compound Walls ('أسوار الحومة') +
+    //    Municipal Wheelie Dumpsters, Tied Garbage Bags ('نفايات'), Crushed Boxes & Bottles,
+    //    Red-White Painted Algerian Curbs & Flush Cast-Iron Sewer Manholes! (ZERO road barriers!)
+    int wallBuilt = 0, trashClusters = 0, manholes = 0, curbRuns = 0;
+    for (const auto& road : world_.GetRoads())
+    {
+        if (road.waypoints.size() < 2) continue;
+        for (size_t pi = 0; pi + 1 < road.waypoints.size(); ++pi)
+        {
+            const float halfW = road.waypoints[pi].halfWidthM;
+            const Vec2 a{road.waypoints[pi].pos.x, road.waypoints[pi].pos.z};
+            const Vec2 b{road.waypoints[pi + 1].pos.x, road.waypoints[pi + 1].pos.z};
+            const float dx = b.x - a.x, dz = b.y - a.y;
+            const float segLen = std::sqrt(dx * dx + dz * dz);
+            if (segLen < 8.0f) continue;
+            const Vec2 fwd{dx / segLen, dz / segLen};
+            const Vec2 rgt{-fwd.y, fwd.x};
+            const float yaw = std::atan2(fwd.x, fwd.y);
+
+            // A) Flush cast-iron sewer manholes embedded cleanly along road shoulder (+0.025m, drivable!)
+            if (manholes < 52 && (pi % 2 == 0))
+            {
+                const float mx = a.x + fwd.x * (segLen * 0.45f) + rgt.x * (halfW - 1.35f) * ((pi % 4 == 0) ? 1.0f : -1.0f);
+                const float mz = a.y + fwd.y * (segLen * 0.45f) + rgt.y * (halfW - 1.35f) * ((pi % 4 == 0) ? 1.0f : -1.0f);
+                const float my = world_.SampleTerrainHeight(mx, mz) + 0.035f;
+                AppendBoxRaw(vTrashDark, iTrashDark, {mx, my, mz}, {0.78f, 0.04f, 0.78f}, yaw, cIron);
+                AppendBoxRaw(vTrashDark, iTrashDark, {mx, my + 0.005f, mz}, {0.78f, 0.04f, 0.78f}, yaw + 0.785f, cIron);
+                ++manholes;
+            }
+
+            // B) Painted alternating Red & White Algerian curbs along sidewalk shoulders (strictly outside lanes!)
+            if (curbRuns < 36 && segLen >= 12.0f && (pi % 2 == 0))
+            {
+                const float side = (pi % 4 == 0) ? 1.0f : -1.0f;
+                const float off = halfW + 0.62f;
+                for (int ci = 0; ci < 6; ++ci)
+                {
+                    const float t = 2.0f + ci * 1.45f;
+                    if (t > segLen - 2.0f) break;
+                    const float cx = a.x + fwd.x * t + rgt.x * off * side;
+                    const float cz = a.y + fwd.y * t + rgt.y * off * side;
+                    if (IsPointOnRoadAsphalt(cx, cz, 0.05f)) continue;
+                    const float cy = world_.SampleTerrainHeight(cx, cz) + 0.11f;
+                    if (ci % 2 == 0) AppendBoxRaw(vCurbRed, iCurbRed, {cx, cy, cz}, {0.26f, 0.22f, 1.42f}, yaw, cRed);
+                    else             AppendBoxRaw(vCurbWht, iCurbWht, {cx, cy, cz}, {0.26f, 0.22f, 1.42f}, yaw, cWhtP);
+                }
+                ++curbRuns;
+            }
+
+            // C) Authentic sidewalk litter clusters: municipal green dumpster + black garbage bags + boxes + bottles!
+            if (trashClusters < 56 && (pi % 2 == 1))
+            {
+                const float side = ((trashClusters & 1) == 0) ? 1.0f : -1.0f;
+                const float off = halfW + 2.35f;
+                const float tx = a.x + fwd.x * (segLen * 0.55f) + rgt.x * off * side;
+                const float tz = a.y + fwd.y * (segLen * 0.55f) + rgt.y * off * side;
+                if (isSpotFree(tx, tz, 1.2f, 1.25f))
+                {
+                    const float ty = world_.SampleTerrainHeight(tx, tz);
+                    // Green/grey Algerian municipal wheelie dumpster every 2nd cluster
+                    if ((trashClusters % 2) == 0)
+                    {
+                        AppendBoxRaw(vTrashDark, iTrashDark, {tx, ty + 0.52f, tz}, {0.82f, 0.98f, 1.28f}, yaw, cDump);
+                        AppendBoxRaw(vTrashDark, iTrashDark, {tx, ty + 1.04f, tz}, {0.86f, 0.10f, 1.32f}, yaw + 0.06f, cBag);
+                    }
+                    // 3-5 tied black garbage bags clustered neatly beside curb/dumpster
+                    const int nBags = 3 + (trashClusters % 3);
+                    for (int bi = 0; bi < nBags; ++bi)
+                    {
+                        const float bx = tx + rng.Range(-1.15f, 1.15f);
+                        const float bz = tz + rng.Range(-1.15f, 1.15f);
+                        if (IsPointOnRoadAsphalt(bx, bz, 0.4f)) continue;
+                        const float by = world_.SampleTerrainHeight(bx, bz);
+                        const float bs = rng.Range(0.28f, 0.46f);
+                        AppendBoxRaw(vTrashDark, iTrashDark, {bx, by + bs * 0.45f, bz}, {bs, bs * 0.92f, bs * 0.95f}, rng.Range(0.0f, 3.14f), cBag);
+                        AppendBoxRaw(vTrashDark, iTrashDark, {bx, by + bs * 0.96f, bz}, {bs * 0.36f, bs * 0.24f, bs * 0.36f}, rng.Range(0.0f, 3.14f), cBag);
+                    }
+                    // Flattened discarded cardboard boxes + scattered miniature plastic bottles (Ifri/Ramy/Hamoud)
+                    for (int ki = 0; ki < 2; ++ki)
+                    {
+                        const float kx = tx + rng.Range(-1.8f, 1.8f);
+                        const float kz = tz + rng.Range(-1.8f, 1.8f);
+                        if (IsPointOnRoadAsphalt(kx, kz, 0.4f)) continue;
+                        const float ky = world_.SampleTerrainHeight(kx, kz);
+                        AppendBoxRaw(vTrashCol, iTrashCol, {kx, ky + 0.09f, kz}, {rng.Range(0.42f, 0.68f), rng.Range(0.08f, 0.26f), rng.Range(0.36f, 0.56f)}, rng.Range(0.0f, 3.14f), cCard);
+                    }
+                    for (int li = 0; li < 4; ++li)
+                    {
+                        const float lx = tx + rng.Range(-2.3f, 2.3f);
+                        const float lz = tz + rng.Range(-2.3f, 2.3f);
+                        if (IsPointOnRoadAsphalt(lx, lz, 0.3f)) continue;
+                        const float ly = world_.SampleTerrainHeight(lx, lz);
+                        const Vec3 bc = (li == 0) ? cBotB : (li == 1 ? cBotO : (li == 2 ? cBotG : cWhtP));
+                        AppendBoxRaw(vTrashCol, iTrashCol, {lx, ly + 0.055f, lz}, {0.09f, 0.09f, 0.26f}, rng.Range(0.0f, 3.14f), bc);
+                    }
+                    ++trashClusters;
+                }
+            }
+
+            // D) Weathered peeling plaster Algerian street compound walls lining vacant outer sidewalk edges!
+            if (wallBuilt < 30 && segLen >= 16.0f && (pi % 3 == 0))
+            {
+                const float side = ((wallBuilt & 1) == 0) ? 1.0f : -1.0f;
+                const float off = halfW + 5.2f;
+                const float wx = a.x + fwd.x * (segLen * 0.5f) + rgt.x * off * side;
+                const float wz = a.y + fwd.y * (segLen * 0.5f) + rgt.y * off * side;
+                const float wLen = rng.Range(7.5f, 12.5f);
+                const float wH   = rng.Range(2.15f, 2.95f);
+                if (isSpotFree(wx, wz, wLen * 0.45f, 3.6f))
+                {
+                    const float wy = world_.SampleTerrainHeight(wx, wz);
+                    AppendBoxRaw(vWall, iWall, {wx, wy + wH * 0.5f - 0.35f, wz}, {0.36f, wH + 0.7f, wLen}, yaw, {0.95f, 0.92f, 0.87f});
+                    AppendBoxRaw(vConcrete, iConcrete, {wx, wy + wH + 0.07f, wz}, {0.48f, 0.14f, wLen + 0.2f}, yaw, cConc);
+                    // End pilasters
+                    AppendBoxRaw(vConcrete, iConcrete, {wx + fwd.x * (wLen * 0.49f), wy + wH * 0.52f, wz + fwd.y * (wLen * 0.49f)}, {0.50f, wH + 0.22f, 0.50f}, yaw, cConcD);
+                    AppendBoxRaw(vConcrete, iConcrete, {wx - fwd.x * (wLen * 0.49f), wy + wH * 0.52f, wz - fwd.y * (wLen * 0.49f)}, {0.50f, wH + 0.22f, 0.50f}, yaw, cConcD);
+                    ++wallBuilt;
+                }
+            }
+        }
+    }
+
+    // Upload all static El Houma Realism geometry in just a handful of fast GPU draw batches!
+    auto pushBatch = [&](const std::vector<GpuVertex>& vv, const std::vector<uint32_t>& ii,
+                         int texSlot, float triFreq, float bump, float rough, float metal, float matK)
+    {
+        if (ii.empty()) return;
+        GpuDrawBatch b = UploadRawBatch(vv, ii);
+        b.texSlot = texSlot;
+        b.triplanarFreq = triFreq;
+        b.bumpStrength = bump;
+        b.roughness = rough;
+        b.metallic = metal;
+        b.matKind = matK;
+        b.baseLinear = {1.0f, 1.0f, 1.0f};
+        meshStreetRealismV9_.batches.push_back(b);
+    };
+    pushBatch(vBrick,     iBrick,     TEX_BRICK_YAJOUR, 0.36f, 0.64f, 0.88f, 0.0f, 2.0f);
+    pushBatch(vWall,      iWall,      TEX_WALL_STREET,  0.26f, 0.58f, 0.86f, 0.0f, 2.0f);
+    pushBatch(vConcrete,  iConcrete,  TEX_PLAZA_GRANITE,0.34f, 0.44f, 0.86f, 0.0f, 1.0f);
+    pushBatch(vMetal,     iMetal,     -1,               0.0f,  0.0f,  0.34f, 0.82f, 0.0f);
+    pushBatch(vTrashDark, iTrashDark, -1,               0.0f,  0.0f,  0.54f, 0.14f, 0.0f);
+    pushBatch(vTrashCol,  iTrashCol,  -1,               0.0f,  0.0f,  0.46f, 0.12f, 0.0f);
+    pushBatch(vCurbRed,   iCurbRed,   TEX_PLAZA_GRANITE,0.45f, 0.36f, 0.78f, 0.0f, 1.0f);
+    pushBatch(vCurbWht,   iCurbWht,   TEX_PLAZA_GRANITE,0.45f, 0.36f, 0.78f, 0.0f, 1.0f);
+    pushBatch(vBlueTank,  iBlueTank,  -1,               0.0f,  0.0f,  0.38f, 0.08f, 5.0f);
+
+    LOGI("v9.0.0 El Houma Realism built: %zu Hanout Ammi Omar shops, %zu waving Algerian flags, %d unfinished yajour houses, %d peeling street walls, %d trash/dumpster clusters, %d red-white curbs, %d flush manholes!",
+         hanoutShops_.size(), algeriaFlags_.size(), yajourBuilt, wallBuilt, trashClusters, curbRuns, manholes);
+}
+
+void NativeEngine::RenderAlgiersStreetRealismV9(bool shadowOnly, const Mat4* lightVP)
+{
+    const Vec3 pPos = (activeVehicleIdx_ == 0) ? tmax_.GetState().position
+                    : (activeVehicleIdx_ >= 1 && activeVehicleIdx_ <= static_cast<int>(cars_.size()))
+                        ? cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().position
+                        : hero_.GetState().position;
+
+    // 1. Static batched El Houma architecture, brick yajour houses, peeling walls, dumpsters, trash, curbs & manholes
+    RenderPbrMesh(meshStreetRealismV9_, Mat4::Identity(), nullptr, shadowOnly, lightVP);
+
+    // 2. Crisp edge-to-edge 'حانوت عمي عمر' storefront facades + LIVE Ammi Omar shopkeeper NPC!
+    for (size_t i = 0; i < hanoutShops_.size(); ++i)
+    {
+        const auto& hs = hanoutShops_[i];
+        const float dist = LengthXZ(hs.pos - pPos);
+        if (dist > 260.0f) continue;
+        const float cs = std::cos(hs.yawRad), sn = std::sin(hs.yawRad);
+
+        if (!shadowOnly)
+        {
+            const Vec3 fp{hs.pos.x + (hs.depthM * 0.5f + 0.045f) * sn, hs.pos.y,
+                          hs.pos.z + (hs.depthM * 0.5f + 0.045f) * cs};
+            const Mat4 fm = Mat4::Translate(fp) * Mat4::RotateY(hs.yawRad) * Mat4::Scale({hs.widthM, hs.heightM, 1.0f});
+            batchHanoutFacade_.emissive = {0.07f + 0.24f * nightFactor_, 0.07f + 0.21f * nightFactor_, 0.05f + 0.14f * nightFactor_};
+            RenderBatch(batchHanoutFacade_, fm);
+
+            // Subtle warm emerald-gold ground interaction halo right outside Ammi Omar's doorway
+            if (dist < 42.0f)
+            {
+                const Vec3 gp{hs.pos.x + (hs.depthM * 0.5f + 2.05f) * sn, hs.pos.y + 0.145f,
+                              hs.pos.z + (hs.depthM * 0.5f + 2.05f) * cs};
+                const float pulse = 0.86f + 0.14f * std::sin(worldTimeS_ * 3.2f);
+                const Vec3 ringCol = (nearHanoutOmar_ && nearHanoutIdx_ == static_cast<int>(i))
+                                   ? Vec3{0.10f, 0.92f, 0.48f}
+                                   : Vec3{0.92f, 0.72f, 0.18f};
+                batchUnitBox_.emissive = ringCol * (0.95f * pulse);
+                RenderBatch(batchUnitBox_, Mat4::Translate(gp) * Mat4::RotateY(hs.yawRad + worldTimeS_ * 0.6f) *
+                                           Mat4::Scale({1.35f * pulse, 0.04f, 1.35f * pulse}), &ringCol);
+                batchUnitBox_.emissive = {0, 0, 0};
+            }
+        }
+
+        // Live Ammi Omar shopkeeper NPC standing warmly in front of the doorway (faces LAMA when close!)
+        if (dist < 78.0f)
+        {
+            const Vec3 op{hs.pos.x + 1.05f * cs + (hs.depthM * 0.5f + 1.05f) * sn,
+                          hs.pos.y + 0.13f,
+                          hs.pos.z - 1.05f * sn + (hs.depthM * 0.5f + 1.05f) * cs};
+            float oYaw = hs.yawRad;
+            if (dist < 14.0f)
+                oYaw = std::atan2(pPos.x - op.x, pPos.z - op.z);
+            const Mat4 om = Mat4::Translate(op) * Mat4::RotateY(oYaw);
+            if (!shadowOnly) RenderGroundContactShadow(op, 0.34f, 0.34f, oYaw, 0.40f);
+            // Use downloaded photorealistic human GLB slot 61/62 if ready, else smooth anatomical grocer!
+            const int grocerSlot = extGlbs_[62].ready ? 62 : (extGlbs_[61].ready ? 61 : -1);
+            if (grocerSlot >= 0)
+            {
+                Core::HumanPoseParams pose{};
+                pose.move01 = 0.0f;
+                pose.actionPhase = worldTimeS_ * 2.1f + static_cast<float>(i);
+                pose.gaitPhase = 0.0f;
+                pose.headPitchRad = (nearHanoutOmar_ && nearHanoutIdx_ == static_cast<int>(i))
+                                  ? std::sin(worldTimeS_ * 4.5f) * 0.12f : 0.0f;
+                RenderExternalGlb(grocerSlot, om, 1.0f, nullptr, 8.0f, shadowOnly, lightVP, nullptr, -999.0f, &pose);
+            }
+            else
+            {
+                const Vec3 apron{0.08f, 0.42f, 0.24f};
+                const Vec3 pants{0.16f, 0.18f, 0.22f};
+                const Vec3 skin {0.62f, 0.45f, 0.34f};
+                const float bob = std::sin(worldTimeS_ * 2.1f + static_cast<float>(i)) * 0.015f;
+                RenderPbrMesh(meshHumanThigh_, om * Mat4::Translate({-0.10f, 0.46f, 0}), &pants, shadowOnly, lightVP);
+                RenderPbrMesh(meshHumanThigh_, om * Mat4::Translate({ 0.10f, 0.46f, 0}), &pants, shadowOnly, lightVP);
+                RenderPbrMesh(meshHumanCalf_,  om * Mat4::Translate({-0.10f, 0.08f, 0}), &pants, shadowOnly, lightVP);
+                RenderPbrMesh(meshHumanCalf_,  om * Mat4::Translate({ 0.10f, 0.08f, 0}), &pants, shadowOnly, lightVP);
+                RenderPbrMesh(meshHumanTorso_, om * Mat4::Translate({ 0.0f, 0.90f + bob, 0}), &apron, shadowOnly, lightVP);
+                RenderPbrMesh(meshHumanHead_[2], om * Mat4::Translate({0.0f, 1.48f + bob, 0}), &skin, shadowOnly, lightVP); // Traditional white chachia!
+            }
+        }
+    }
+
+    // 3. Three Parked Showcase Algerian Motorcycles (VMS Driver 150, Coxi 115, Jockey 125) beside Hanout #0!
+    for (const auto& pm : showcaseMotos_)
+    {
+        if (LengthXZ(pm.pos - pPos) > 120.0f) continue;
+        const Mat4 mm = Mat4::Translate(pm.pos) * Mat4::RotateY(pm.yawRad) * Mat4::RotateZ(DegToRad(5.5f)); // Side-stand lean!
+        if (!shadowOnly) RenderGroundContactShadow(pm.pos, 0.44f, 0.92f, pm.yawRad, 0.40f);
+        const GpuMesh& mRef = (pm.motoKind == 1) ? meshMotoDriver_ : (pm.motoKind == 2 ? meshMotoCoxi_ : meshMotoJockey_);
+        RenderPbrMesh(mRef, mm, nullptr, shadowOnly, lightVP);
+    }
+
+    // 4. 14 Live GPU-Waving 3D Algerian Flags (both backlit cloth pass AND live waving shadow pass!)
+    if (batchAlgeriaFlag_.vao && batchAlgeriaFlag_.indexCount > 0)
+    {
+        glDisable(GL_CULL_FACE);
+        for (const auto& fl : algeriaFlags_)
+        {
+            if (LengthXZ(fl.basePos - pPos) > (shadowOnly ? 140.0f : 380.0f)) continue;
+            const Vec3 attach{fl.basePos.x, fl.basePos.y + fl.poleH - fl.heightM - 0.14f, fl.basePos.z};
+            const Mat4 fm = Mat4::Translate(attach) * Mat4::RotateY(fl.yawRad) * Mat4::Scale({fl.widthM, fl.heightM, 1.0f});
+            if (shadowOnly && lightVP)
+            {
+                const Mat4 lmvp = (*lightVP) * fm;
+                if (shadowLoc_.uRigA >= 0) glUniform4f(shadowLoc_.uRigA, 1.0f, fl.phase, 0.0f, -2.0f);
+                if (shadowLoc_.uRigB >= 0) glUniform4f(shadowLoc_.uRigB, 0.0f, 0.0f, worldTimeS_, 0.0f);
+                glUniformMatrix4fv(shadowLoc_.uLightMVP >= 0 ? shadowLoc_.uLightMVP : glGetUniformLocation(progShadow_, "uLightMVP"),
+                                   1, GL_FALSE, lmvp.m);
+                glBindVertexArray(batchAlgeriaFlag_.vao);
+                glDrawElements(GL_TRIANGLES, batchAlgeriaFlag_.indexCount, GL_UNSIGNED_INT, nullptr);
+                glBindVertexArray(0);
+            }
+            else if (!shadowOnly)
+            {
+                if (pbrLoc_.uRigA >= 0) glUniform4f(pbrLoc_.uRigA, 1.0f, fl.phase, 0.0f, -2.0f);
+                if (pbrLoc_.uRigB >= 0) glUniform4f(pbrLoc_.uRigB, 0.0f, 0.0f, worldTimeS_, 0.0f);
+                RenderBatch(batchAlgeriaFlag_, fm);
+            }
+        }
+        glEnable(GL_CULL_FACE);
+        ResetGpuRigUniforms(shadowOnly);
+    }
+}
+
+void NativeEngine::StepRealismAudioAndHanout(float dt)
+{
+    const auto& hs = hero_.GetState();
+    const Vec3 pPos = (activeVehicleIdx_ == 0) ? tmax_.GetState().position
+                    : (activeVehicleIdx_ >= 1 && activeVehicleIdx_ <= static_cast<int>(cars_.size()))
+                        ? cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().position
+                        : hs.position;
+
+    // 1. Live proximity check to all 5 'حانوت عمي عمر' corner grocery shops (8.2 m doorway radius!)
+    nearHanoutOmar_ = false;
+    nearHanoutDistM_ = 999.0f;
+    nearHanoutIdx_ = -1;
+    for (size_t i = 0; i < hanoutShops_.size(); ++i)
+    {
+        const auto& shop = hanoutShops_[i];
+        const float cs = std::cos(shop.yawRad), sn = std::sin(shop.yawRad);
+        const Vec3 doorPos{shop.pos.x + (shop.depthM * 0.5f + 2.0f) * sn, shop.pos.y,
+                           shop.pos.z + (shop.depthM * 0.5f + 2.0f) * cs};
+        const float d = LengthXZ(pPos - doorPos);
+        if (d < nearHanoutDistM_)
+        {
+            nearHanoutDistM_ = d;
+            nearHanoutIdx_ = static_cast<int>(i);
+        }
+    }
+    nearHanoutOmar_ = (nearHanoutDistM_ <= 8.5f && activeVehicleIdx_ == -1);
+
+    // 2. Speedbump ('dodane') physical suspension thump SFX when riding moto or car over any bump!
+    if (dodaneSfxCdS_ > 0.0f) dodaneSfxCdS_ = std::max(0.0f, dodaneSfxCdS_ - dt);
+    if (activeVehicleIdx_ >= 0)
+    {
+        const float spd = (activeVehicleIdx_ == 0) ? std::abs(tmax_.GetState().speedMs)
+                                                   : std::abs(cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().speedMs);
+        const float bump = world_.SampleSpeedBumpOffset(pPos.x, pPos.z);
+        if (bump > 0.025f && prevDodaneLift_ <= 0.025f && spd > 2.8f && dodaneSfxCdS_ <= 0.0f)
+        {
+            PushAudio(AE_DODANE_THUMP);
+            dodaneSfxCdS_ = 0.55f;
+        }
+        prevDodaneLift_ = bump;
+    }
+    else
+    {
+        prevDodaneLift_ = 0.0f;
+    }
+
+    // 3. Crisp rhythmic Algiers concrete footstep SFX synced exactly to LAMA's walk/sprint cycle!
+    if (activeVehicleIdx_ == -1 && hs.grounded && hs.speedMs > 0.9f)
+    {
+        const int halfStep = static_cast<int>(std::floor(hs.walkCyclePhase / Core::kPi));
+        if (halfStep != lastFootstepHalf_)
+        {
+            lastFootstepHalf_ = halfStep;
+            PushAudio(AE_FOOTSTEP_CONCRETE);
+        }
+    }
+    else
+    {
+        lastFootstepHalf_ = -1;
+    }
+
+    // 4. Authentic street vendor call near any Hanout Ammi Omar & flag wind flap near monumental flags!
+    vendorVoiceCdS_ -= dt;
+    if (vendorVoiceCdS_ <= 0.0f && nearHanoutDistM_ > 9.0f && nearHanoutDistM_ < 34.0f)
+    {
+        PushAudio(AE_VENDOR_GARANTITA);
+        vendorVoiceCdS_ = 38.0f;
+    }
+    flagFlapCdS_ -= dt;
+    if (flagFlapCdS_ <= 0.0f)
+    {
+        for (const auto& fl : algeriaFlags_)
+        {
+            if (LengthXZ(pPos - fl.basePos) < 18.0f)
+            {
+                PushAudio(AE_FLAG_FLAP);
+                flagFlapCdS_ = 9.5f;
+                break;
+            }
+        }
+    }
+}
+
+void NativeEngine::HandleHanoutPurchase(int itemIdx)
+{
+    // 14 exact 100% Algerian everyday products stocked at 'حانوت عمي عمر'!
+    // kind: 0=drink, 1=hot food, 2=local snack/dairy, 3=cafe/atay, 4=rym cigarettes
+    struct ProdSpec { int priceDzd; float hpGain; float stamGain; int cigsAdd; int kind; };
+    static constexpr ProdSpec kCatalog[14] = {
+        { 150, 25.0f,  30.0f, 0, 0 }, // 0: Selecto Hamoud Boualem
+        { 140, 25.0f,  35.0f, 0, 0 }, // 1: Hamoud La Blanche
+        {  60, 20.0f,  45.0f, 0, 0 }, // 2: Ifri Mineral Water
+        { 130, 30.0f,  40.0f, 0, 0 }, // 3: Ramy Cocktail 1.25L
+        { 190, 40.0f,  35.0f, 0, 0 }, // 4: Candia Choco 1L
+        {  55, 25.0f,  20.0f, 0, 2 }, // 5: Soummam Yaourt Fraise
+        {  70, 20.0f,  30.0f, 0, 2 }, // 6: BIMO Gaufrette Chocolat
+        {  80, 22.0f,  22.0f, 0, 2 }, // 7: Chips DZ Mahboul
+        { 550, 85.0f,  80.0f, 0, 2 }, // 8: El Mordjene CEBON Hazelnut Cream
+        { 100, 55.0f,  35.0f, 0, 1 }, // 9: Garantita chaude + cumin & harissa
+        { 160, 70.0f,  45.0f, 0, 1 }, // 10: Mhajeb harine
+        { 150, 65.0f,  40.0f, 0, 1 }, // 11: Casse-croute Kachir & Fromage
+        { 120, 20.0f, 100.0f, 0, 3 }, // 12: Atay & Qahwa El Bahdja
+        { 320,  5.0f,  15.0f, 5, 4 }, // 13: RYM 16 Cigarettes (+5 cigs)
+    };
+    if (itemIdx < 0 || itemIdx >= 14) return;
+    const auto& p = kCatalog[itemIdx];
+    if (dinarScore_ < p.priceDzd)
+    {
+        PushAudio(AE_HANOUT_NO_MONEY);
+        return;
+    }
+    dinarScore_ -= p.priceDzd;
+    auto sd = missions_.GetSave();
+    sd.dinar = dinarScore_;
+    missions_.ApplySave(sd);
+    ++saveDirtyCounter_;
+
+    heroHealth_ = std::min(100.0f, heroHealth_ + p.hpGain);
+    auto& hs = hero_.MutableState();
+    hs.health = heroHealth_;
+    hs.stamina = std::min(100.0f, hs.stamina + p.stamGain);
+    if (p.cigsAdd > 0)
+        hs.smoking.cigarettesInPack = std::min(60, hs.smoking.cigarettesInPack + p.cigsAdd);
+
+    PushAudio(AE_CASH_REGISTER);
+    if (p.kind == 0) {
+        PushAudio(AE_SODA_OPEN);
+        PushAudio(AE_HANOUT_BUY_DRINK);
+    } else if (p.kind == 1) {
+        PushAudio(AE_FOOD_CRUNCH);
+        PushAudio(AE_HANOUT_BUY_FOOD);
+    } else if (p.kind == 2) {
+        PushAudio(AE_FOOD_CRUNCH);
+        PushAudio(AE_HANOUT_BUY_SNACK);
+    } else if (p.kind == 3) {
+        PushAudio(AE_SODA_OPEN);
+        PushAudio(AE_HANOUT_BUY_CAFE);
+    } else {
+        PushAudio(AE_LIGHTER_FLICK);
+        PushAudio(AE_HANOUT_BUY_CIG);
     }
 }
 

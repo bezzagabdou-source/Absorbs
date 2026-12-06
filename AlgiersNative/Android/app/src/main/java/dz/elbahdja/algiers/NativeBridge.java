@@ -58,6 +58,12 @@ public final class NativeBridge {
     public static final int TEX_DZ_SIDEWALK     = 44;
     public static final int TEX_DZ_PLASTER      = 45;
     public static final int TEX_LAMA_LACOSTE_BACK = 46;
+    // v9.0.0: EL HOUMA REALISM — Flag cloth, Hanout Ammi Omar, photoreal ground/asphalt/wall
+    public static final int TEX_ALGERIA_FLAG      = 47;
+    public static final int TEX_HANOUT_OMAR       = 48;
+    public static final int TEX_GROUND_REAL       = 49;
+    public static final int TEX_ASPHALT_CRACKED   = 50;
+    public static final int TEX_WALL_STREET       = 51;
 
     public static final int EXT_GLB_COUNT       = 96;
     public static final int HUD_TELEMETRY_SIZE  = 192;
@@ -116,6 +122,11 @@ public final class NativeBridge {
     public static final int SET_MISSION_SKIP_PARLEY = 37;
     public static final int SET_SAVE_RESPECT        = 38;
     public static final int SET_CLEAR_WANTED        = 39;
+    // v9.0.0: Hanout Ammi Omar interactive purchase, voice dialogue, visual armory & ammo
+    public static final int SET_HANOUT_BUY          = 40;
+    public static final int SET_HANOUT_EVENT        = 41;
+    public static final int SET_EQUIP_WEAPON        = 42;
+    public static final int SET_BUY_AMMO            = 43;
 
     // Audio event codes
     public static final int AE_LIGHTER_FLICK    = 1;
@@ -156,7 +167,31 @@ public final class NativeBridge {
     public static final int AE_PED_PANIC        = 122;
     public static final int AE_HIT_CONFIRM      = 123;
     public static final int AE_KILL_CONFIRM     = 124;
-    public static final int AE_MISSION_MEET_BASE = 200;
+    // v9.0.0: Physical street SFX (125..135) & offline human-voice Hanout Ammi Omar OGG clips (136..147)
+    public static final int AE_SHOP_BELL          = 125;
+    public static final int AE_CASH_REGISTER      = 126;
+    public static final int AE_SODA_OPEN          = 127;
+    public static final int AE_FOOD_CRUNCH        = 128;
+    public static final int AE_DODANE_THUMP       = 129;
+    public static final int AE_SCOOTER_REV        = 130;
+    public static final int AE_FLAG_FLAP          = 131;
+    public static final int AE_FOOTSTEP_CONCRETE  = 132;
+    public static final int AE_WEAPON_EQUIP       = 133;
+    public static final int AE_CAR_DOOR_SLAM      = 134;
+    public static final int AE_STREET_CROWD       = 135;
+    public static final int AE_HANOUT_LAMA_GREET  = 136;
+    public static final int AE_HANOUT_OMAR_GREET  = 137;
+    public static final int AE_HANOUT_BUY_DRINK   = 138;
+    public static final int AE_HANOUT_BUY_FOOD    = 139;
+    public static final int AE_HANOUT_BUY_SNACK   = 140;
+    public static final int AE_HANOUT_BUY_CIG     = 141;
+    public static final int AE_HANOUT_NO_MONEY    = 142;
+    public static final int AE_HANOUT_OMAR_BYE    = 143;
+    public static final int AE_HANOUT_LAMA_THANKS = 144;
+    public static final int AE_VENDOR_GARANTITA   = 145;
+    public static final int AE_HANOUT_BUY_CAFE    = 146;
+    public static final int AE_HANOUT_OMAR_GREET2 = 147;
+    public static final int AE_MISSION_MEET_BASE  = 200;
     public static final int AE_MISSION_DONE_BASE = 300;
 
     private NativeBridge() {}

@@ -98,6 +98,16 @@ public final class AlgiersAudioManager {
     private int sfxLighter, sfxInhale, sfxExhale, sfxKrondariClick, sfxKrondariSlash;
     private int sfxPistolShot, sfxPistolReload, sfxCasing, sfxHorn, sfxTmaxBeep;
     private int sfxTmaxIdle, sfxCarSedan, sfxCarGti, sfxTireScreech, sfxVoicePing, sfxMemePing;
+    // v9.0.0: 10 new crisp physical street, Hanout Ammi Omar, dodane, scooter & weapon SFX
+    private int sfxShopBell, sfxCashRegister, sfxSodaOpen, sfxFoodCrunch, sfxDodaneThump;
+    private int sfxScooterRev, sfxFlagFlap, sfxFootstepConcrete, sfxWeaponEquip, sfxCarDoorSlam;
+
+    /** Optional live listener for active Hanout Ammi Omar dialogue bubble inside the modal UI. */
+    public interface HanoutVoiceListener {
+        void onHanoutVoice(int eventCode, String speaker, String textAr, String textEn);
+    }
+    private volatile HanoutVoiceListener hanoutVoiceListener;
+    public void setHanoutVoiceListener(HanoutVoiceListener l) { this.hanoutVoiceListener = l; }
 
     // Active continuous SoundPool engine & tire streams
     private int tmaxStreamId = 0;
@@ -327,6 +337,90 @@ public final class AlgiersAudioManager {
             String ar = isDone ? ("🏆 " + ms.subDoneAr) : ("🎙 " + ms.speaker + ": " + ms.subMeetAr);
             String en = isDone ? ms.subDoneEn : ms.subMeetEn;
             subListener.onSubtitle(ar, en, isDone, isDone ? 7200L : 8600L);
+        }
+    }
+
+    /** v9.0.0: Plays bundled offline human-voice Arabic/Darija OGG clips for حانوت عمي عمر (136..147). */
+    public void playHanoutVoiceClip(int code) {
+        String file;
+        String speaker;
+        String ar;
+        String en;
+        long durMs = 5600L;
+        switch (code) {
+            case NativeBridge.AE_HANOUT_LAMA_GREET:
+                file = "hanout_greet_lama.ogg"; speaker = "لاما · LAMA";
+                ar = "السلام عليكم عمي عمر، واش راك لاباس؟ جيت نقضي شوية صوالح من الحانوت.";
+                en = "Salam Ammi Omar, how are you? Came to grab a few things from the shop.";
+                durMs = 4600L; break;
+            case NativeBridge.AE_HANOUT_OMAR_GREET:
+                file = "hanout_greet_omar.ogg"; speaker = "عمي عمر · AMMI OMAR";
+                ar = "وعليكم السلام وليدي لاما، مرحبا بيك في حانوت عمي عمر! اليوم كاين سيلكتو، حمود البيضاء، رامي، كانديا، بيمو، المرجان، والكارانطيطا والمحاجب سخونين!";
+                en = "Wa alaykum salam LAMA, welcome to Hanout Ammi Omar! Fresh Selecto, Hamoud, Ramy, Candia, Bimo, El Mordjene, hot Garantita & Mhajeb!";
+                durMs = 8200L; break;
+            case NativeBridge.AE_HANOUT_BUY_DRINK:
+                file = "hanout_buy_drink.ogg"; speaker = "عمي عمر · AMMI OMAR";
+                ar = "هاك وليدي، باردة كي الثلج من الفريجيدار! بصحتك، تروي العطش في هاد السخانة.";
+                en = "Ice-cold right from the fridge, son! Enjoy it in this Algiers heat.";
+                durMs = 4800L; break;
+            case NativeBridge.AE_HANOUT_BUY_FOOD:
+                file = "hanout_buy_food.ogg"; speaker = "عمي عمر · AMMI OMAR";
+                ar = "بصحتك وراحتك! راهي سخونة مزالها تفور بالكمون والهريسة، ترجعلك القوة تم تم.";
+                en = "Bon appetit! Still steaming hot with cumin & harissa — full energy right away.";
+                durMs = 5200L; break;
+            case NativeBridge.AE_HANOUT_BUY_SNACK:
+                file = "hanout_buy_snack.ogg"; speaker = "عمي عمر · AMMI OMAR";
+                ar = "يعطيك الصحة، هادي سلعة بلادنا مية بالمية! صومام وبيمو والمرجان ما يتبدلوش.";
+                en = "100% Algerian local goods! Soummam, Bimo & El Mordjene can't be beaten!";
+                durMs = 5000L; break;
+            case NativeBridge.AE_HANOUT_BUY_CIG:
+                file = "hanout_buy_cig.ogg"; speaker = "عمي عمر · AMMI OMAR";
+                ar = "هاك الباكي تاع الريم، بصح ما تكثرش من الدخان يا وليدي، تهلا في صحتك.";
+                en = "Here's the Rym pack, go easy on the smoking son — take care of your health!";
+                durMs = 5000L; break;
+            case NativeBridge.AE_HANOUT_NO_MONEY:
+                file = "hanout_no_money.ogg"; speaker = "عمي عمر · AMMI OMAR";
+                ar = "آه يا لاما، الصرف راه ناقصك شوية! اخدم مهمة ولا زوج وارواح عند عمي عمر.";
+                en = "Short on dinars LAMA! Finish a quick mission and come right back to Ammi Omar.";
+                durMs = 5200L; break;
+            case NativeBridge.AE_HANOUT_OMAR_BYE:
+                file = "hanout_bye_omar.ogg"; speaker = "عمي عمر · AMMI OMAR";
+                ar = "بسلامة وليدي لاما، طريق السلامة! رد بالك من الدودانة والزحمة تاع الحومة.";
+                en = "Safe ride LAMA! Watch out for the speedbumps and neighborhood traffic.";
+                durMs = 4800L; break;
+            case NativeBridge.AE_HANOUT_LAMA_THANKS:
+                file = "hanout_thanks_lama.ogg"; speaker = "لاما · LAMA";
+                ar = "يعطيك الصحة عمي عمر، ربي يباركلك في الحانوت! نتلاقاو غدوة إن شاء الله.";
+                en = "Thanks Ammi Omar, may your shop prosper! See you tomorrow inshallah.";
+                durMs = 4400L; break;
+            case NativeBridge.AE_VENDOR_GARANTITA:
+                file = "vendor_garantita.ogg"; speaker = "بائع الحومة · VENDOR";
+                ar = "كارانطيطا سخونة! محاجب حارين! أرواح عند حانوت عمي عمر!";
+                en = "Hot Garantita! Spicy Mhajeb! Stop by Hanout Ammi Omar!";
+                durMs = 4600L; break;
+            case NativeBridge.AE_HANOUT_BUY_CAFE:
+                file = "hanout_buy_cafe.ogg"; speaker = "عمي عمر · AMMI OMAR";
+                ar = "هاك كاس أتاي بالنعناع وقهوة البهجة مضبوطة! تولي طاير في شوارع العاصمة.";
+                en = "Mint tea & a proper El Bahdja espresso! You'll fly through Algiers streets.";
+                durMs = 4800L; break;
+            case NativeBridge.AE_HANOUT_OMAR_GREET2:
+                file = "hanout_greet_omar_2.ogg"; speaker = "عمي عمر · AMMI OMAR";
+                ar = "أهلا بوليد الحومة! الحانوت حانوتك، الفريجيدار راه معمر سيلكتو وحمود وإيفري.";
+                en = "Welcome neighborhood legend! Fridge is stacked with Selecto, Hamoud & Ifri.";
+                durMs = 5000L; break;
+            default:
+                return;
+        }
+        float v = Math.min(1.0f, (code == NativeBridge.AE_VENDOR_GARANTITA ? 0.62f : 1.0f) * volVoice * volMaster);
+        if (!playFullAssetFluent("audio/hanout/" + file, v)) {
+            playHumanAsset("voice_greet.ogg", v * 0.8f);
+        }
+        HanoutVoiceListener hl = hanoutVoiceListener;
+        if (hl != null && code != NativeBridge.AE_VENDOR_GARANTITA) {
+            hl.onHanoutVoice(code, speaker, ar, en);
+        }
+        if (subListener != null) {
+            subListener.onSubtitle("🏪 " + speaker + ": " + ar, en, false, durMs);
         }
     }
 
@@ -612,6 +706,17 @@ public final class AlgiersAudioManager {
         sfxCarSedan      = loadAssetSound("audio/sfx_car_sedan.wav");
         sfxCarGti        = loadAssetSound("audio/sfx_car_gti.wav");
         sfxTireScreech   = loadSoundPreferred("tire_drift_real.wav", "sfx_tire_screech.wav");
+        // v9.0.0: Physical Algerian street, Hanout Ammi Omar, dodane, scooter & weapon SFX
+        sfxShopBell         = loadAssetSound("audio/sfx_shop_bell.wav");
+        sfxCashRegister     = loadAssetSound("audio/sfx_cash_register.wav");
+        sfxSodaOpen         = loadAssetSound("audio/sfx_soda_open.wav");
+        sfxFoodCrunch       = loadAssetSound("audio/sfx_food_crunch.wav");
+        sfxDodaneThump      = loadAssetSound("audio/sfx_dodane_thump.wav");
+        sfxScooterRev       = loadAssetSound("audio/sfx_scooter_rev.wav");
+        sfxFlagFlap         = loadAssetSound("audio/sfx_flag_flap.wav");
+        sfxFootstepConcrete = loadAssetSound("audio/sfx_footstep_concrete.wav");
+        sfxWeaponEquip      = loadAssetSound("audio/sfx_weapon_equip.wav");
+        sfxCarDoorSlam      = loadAssetSound("audio/sfx_car_door_slam.wav");
         sfxVoicePing     = loadAssetSound("audio/voice_stinger_dz.wav");
         sfxMemePing      = loadAssetSound("audio/meme_stinger_dz.wav");
 
@@ -874,6 +979,55 @@ public final class AlgiersAudioManager {
                 break;
             case NativeBridge.AE_KILL_CONFIRM:
                 playOneShot(sfxKrondariClick, 0.92f * volMaster, 0.78f);
+                break;
+            // ---- v9.0.0 Physical Street, Hanout Ammi Omar, Speedbump, Scooter & Weapon SFX ----
+            case NativeBridge.AE_SHOP_BELL:
+                playOneShot(sfxShopBell, 0.85f * volMaster, 1.0f);
+                break;
+            case NativeBridge.AE_CASH_REGISTER:
+                playOneShot(sfxCashRegister, 0.88f * volMaster, 1.0f);
+                break;
+            case NativeBridge.AE_SODA_OPEN:
+                playOneShot(sfxSodaOpen, 0.86f * volMaster, 1.0f);
+                break;
+            case NativeBridge.AE_FOOD_CRUNCH:
+                playOneShot(sfxFoodCrunch, 0.82f * volMaster, 1.0f);
+                break;
+            case NativeBridge.AE_DODANE_THUMP:
+                playOneShot(sfxDodaneThump, 0.92f * volMaster, 0.96f + (float)(Math.random() * 0.08));
+                break;
+            case NativeBridge.AE_SCOOTER_REV:
+                playOneShot(sfxScooterRev, 0.84f * volEngine * volMaster, 0.95f + (float)(Math.random() * 0.12));
+                break;
+            case NativeBridge.AE_FLAG_FLAP:
+                playOneShot(sfxFlagFlap, 0.34f * volAmbience * volMaster, 0.92f + (float)(Math.random() * 0.16));
+                break;
+            case NativeBridge.AE_FOOTSTEP_CONCRETE:
+                playOneShot(sfxFootstepConcrete, 0.36f * volMaster, 0.90f + (float)(Math.random() * 0.20));
+                break;
+            case NativeBridge.AE_WEAPON_EQUIP:
+                playOneShot(sfxWeaponEquip, 0.82f * volMaster, 1.0f);
+                break;
+            case NativeBridge.AE_CAR_DOOR_SLAM:
+                playOneShot(sfxCarDoorSlam, 0.88f * volMaster, 0.98f);
+                break;
+            case NativeBridge.AE_STREET_CROWD:
+                playOneShot(sfxFlagFlap, 0.18f * volAmbience * volMaster, 0.76f);
+                break;
+            // ---- v9.0.0 Offline Human-Voice Hanout Ammi Omar Dialogue (zero Google TTS!) ----
+            case NativeBridge.AE_HANOUT_LAMA_GREET:
+            case NativeBridge.AE_HANOUT_OMAR_GREET:
+            case NativeBridge.AE_HANOUT_BUY_DRINK:
+            case NativeBridge.AE_HANOUT_BUY_FOOD:
+            case NativeBridge.AE_HANOUT_BUY_SNACK:
+            case NativeBridge.AE_HANOUT_BUY_CIG:
+            case NativeBridge.AE_HANOUT_NO_MONEY:
+            case NativeBridge.AE_HANOUT_OMAR_BYE:
+            case NativeBridge.AE_HANOUT_LAMA_THANKS:
+            case NativeBridge.AE_VENDOR_GARANTITA:
+            case NativeBridge.AE_HANOUT_BUY_CAFE:
+            case NativeBridge.AE_HANOUT_OMAR_GREET2:
+                if (!adhanPlayingCall) playHanoutVoiceClip(code);
                 break;
             default:
                 // ZERO singing, music, memes or voices while the Adhan is being called!

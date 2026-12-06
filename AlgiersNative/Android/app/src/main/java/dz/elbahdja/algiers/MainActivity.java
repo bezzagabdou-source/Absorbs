@@ -155,6 +155,17 @@ public final class MainActivity extends Activity {
         root.addView(glView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        final AlgiersShowroomDialogs.Host showroomHost = new AlgiersShowroomDialogs.Host() {
+            @Override public float[] getTelemetry() { return hudTelemetry; }
+            @Override public void applySetting(int key, float value) {
+                if (glView != null) glView.applySetting(key, value);
+            }
+            @Override public AlgiersAudioManager getAudio() { return audio; }
+            @Override public void showSubtitle(String ar, String en, boolean highlight, long durationMs) {
+                if (hudView != null) hudView.showSubtitle(ar, en, highlight, durationMs);
+            }
+        };
+
         // 3. 60 FPS Native Canvas RTL Arabic HUD & Multi-Touch Controls
         hudView = new AlgiersHudOverlay(this, new AlgiersHudOverlay.HudActionListener() {
             @Override public void onOpenMemeDrawer() {
@@ -179,6 +190,15 @@ public final class MainActivity extends Activity {
             }
             @Override public void onTogglePhoneCall() {
                 toggleHeroPhoneCall();
+            }
+            @Override public void onOpenHanoutOmar() {
+                AlgiersShowroomDialogs.openHanoutAmmiOmar(MainActivity.this, showroomHost);
+            }
+            @Override public void onOpenVehicleShowroom() {
+                AlgiersShowroomDialogs.openVehicleShowroom(MainActivity.this, showroomHost);
+            }
+            @Override public void onOpenWeaponArmory() {
+                AlgiersShowroomDialogs.openWeaponArmory(MainActivity.this, showroomHost);
             }
         });
         aiBrain = new AlgiersAiBrain(this);

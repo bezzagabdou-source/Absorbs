@@ -406,6 +406,187 @@ std::vector<float> SynthStinger(bool isMeme)
     return out;
 }
 
+using ElBahdja::Core::DeterministicRng;
+
+std::vector<float> SynthShopBell()
+{
+    const size_t n = static_cast<size_t>(0.78f * kSampleRate);
+    std::vector<float> out(n, 0.0f);
+    for (size_t i = 0; i < n; ++i)
+    {
+        const float t = static_cast<float>(i) / kSampleRate;
+        const float d1 = std::exp(-t * 6.2f) * (std::sin(kTwoPi * 1568.0f * t) * 0.55f + std::sin(kTwoPi * 3142.0f * t) * 0.25f + std::sin(kTwoPi * 4712.0f * t) * 0.12f);
+        const float t2 = t - 0.14f;
+        const float d2 = (t2 > 0.0f) ? std::exp(-t2 * 5.4f) * (std::sin(kTwoPi * 2093.0f * t2) * 0.58f + std::sin(kTwoPi * 4190.0f * t2) * 0.26f) : 0.0f;
+        out[i] = (d1 + d2) * 0.58f;
+    }
+    return out;
+}
+
+std::vector<float> SynthCashRegister()
+{
+    const size_t n = static_cast<size_t>(0.72f * kSampleRate);
+    std::vector<float> out(n, 0.0f);
+    DeterministicRng rng(9126u);
+    for (size_t i = 0; i < n; ++i)
+    {
+        const float t = static_cast<float>(i) / kSampleRate;
+        const float noise = rng.Range(-1.0f, 1.0f);
+        const float mech = (t < 0.14f) ? noise * std::exp(-t * 28.0f) * 0.45f + std::sin(kTwoPi * 320.0f * t) * std::exp(-t * 35.0f) * 0.35f : 0.0f;
+        const float tb = t - 0.11f;
+        const float bell = (tb > 0.0f) ? std::exp(-tb * 5.8f) * (std::sin(kTwoPi * 2349.3f * tb) * 0.50f + std::sin(kTwoPi * 3520.0f * tb) * 0.32f + std::sin(kTwoPi * 5873.0f * tb) * 0.16f) : 0.0f;
+        out[i] = std::tanh((mech + bell) * 1.15f) * 0.72f;
+    }
+    return out;
+}
+
+std::vector<float> SynthSodaOpen()
+{
+    const size_t n = static_cast<size_t>(0.68f * kSampleRate);
+    std::vector<float> out(n, 0.0f);
+    DeterministicRng rng(9127u);
+    float prev = 0.0f;
+    for (size_t i = 0; i < n; ++i)
+    {
+        const float t = static_cast<float>(i) / kSampleRate;
+        const float w = rng.Range(-1.0f, 1.0f);
+        const float hp = w - prev * 0.86f;
+        prev = w;
+        const float pop = (t < 0.05f) ? std::sin(kTwoPi * (680.0f + 900.0f * std::exp(-t * 80.0f)) * t) * std::exp(-t * 65.0f) * 0.65f : 0.0f;
+        const float tf = t - 0.03f;
+        const float fizz = (tf > 0.0f) ? hp * std::exp(-tf * 5.2f) * (0.42f + 0.18f * std::sin(kTwoPi * 22.0f * tf)) : 0.0f;
+        out[i] = std::tanh((pop + fizz) * 1.2f) * 0.68f;
+    }
+    return out;
+}
+
+std::vector<float> SynthFoodCrunch()
+{
+    const size_t n = static_cast<size_t>(0.55f * kSampleRate);
+    std::vector<float> out(n, 0.0f);
+    DeterministicRng rng(9128u);
+    float lp = 0.0f;
+    for (size_t i = 0; i < n; ++i)
+    {
+        const float t = static_cast<float>(i) / kSampleRate;
+        const float env = std::exp(-std::pow((t - 0.09f) / 0.055f, 2.0f))
+                        + 0.82f * std::exp(-std::pow((t - 0.27f) / 0.065f, 2.0f))
+                        + 0.55f * std::exp(-std::pow((t - 0.41f) / 0.050f, 2.0f));
+        const float w = rng.Range(-1.0f, 1.0f);
+        lp = lp * 0.45f + w * 0.55f;
+        const float grit = (w - lp * 0.6f) * (0.55f + 0.45f * std::sin(kTwoPi * 95.0f * t));
+        out[i] = std::tanh(grit * env * 1.35f) * 0.62f;
+    }
+    return out;
+}
+
+std::vector<float> SynthDodaneThump()
+{
+    const size_t n = static_cast<size_t>(0.44f * kSampleRate);
+    std::vector<float> out(n, 0.0f);
+    DeterministicRng rng(9129u);
+    for (size_t i = 0; i < n; ++i)
+    {
+        const float t = static_cast<float>(i) / kSampleRate;
+        auto hit = [&](float dt) -> float {
+            if (dt < 0.0f) return 0.0f;
+            const float f = 48.0f + 78.0f * std::exp(-dt * 28.0f);
+            return (std::sin(kTwoPi * f * dt) * 0.85f + rng.Range(-0.18f, 0.18f) * std::exp(-dt * 42.0f)) * std::exp(-dt * 18.0f);
+        };
+        // Front tire + rear tire realistic Algerian speedbump ba-dump!
+        out[i] = std::tanh((hit(t) + 0.82f * hit(t - 0.145f)) * 1.4f) * 0.84f;
+    }
+    return out;
+}
+
+std::vector<float> SynthScooterRev()
+{
+    const size_t n = static_cast<size_t>(1.15f * kSampleRate);
+    std::vector<float> out(n, 0.0f);
+    float ph = 0.0f;
+    for (size_t i = 0; i < n; ++i)
+    {
+        const float t = static_cast<float>(i) / kSampleRate;
+        const float env = std::min(1.0f, t * 14.0f) * std::exp(-std::max(0.0f, t - 0.42f) * 3.1f);
+        const float rpmHz = 54.0f + 92.0f * std::sin(std::min(1.0f, t * 1.45f) * 3.14159265f);
+        ph += rpmHz / kSampleRate;
+        const float s = std::sin(kTwoPi * ph) * 0.48f
+                      + std::sin(kTwoPi * ph * 2.0f) * 0.34f
+                      + std::sin(kTwoPi * ph * 3.0f) * 0.22f
+                      + std::sin(kTwoPi * ph * 5.0f) * 0.10f;
+        out[i] = std::tanh(s * 1.9f) * env * 0.64f;
+    }
+    return out;
+}
+
+std::vector<float> SynthFlagFlap()
+{
+    const size_t n = static_cast<size_t>(0.90f * kSampleRate);
+    std::vector<float> out(n, 0.0f);
+    DeterministicRng rng(9131u);
+    float lp = 0.0f;
+    for (size_t i = 0; i < n; ++i)
+    {
+        const float t = static_cast<float>(i) / kSampleRate;
+        lp = lp * 0.88f + rng.Range(-1.0f, 1.0f) * 0.12f;
+        const float env = std::sin(std::min(1.0f, t / 0.90f) * 3.14159265f);
+        const float flutter = 0.45f + 0.55f * std::abs(std::sin(kTwoPi * 7.8f * t + std::sin(kTwoPi * 2.1f * t)));
+        out[i] = lp * env * flutter * 1.45f;
+    }
+    return out;
+}
+
+std::vector<float> SynthFootstepConcrete()
+{
+    const size_t n = static_cast<size_t>(0.13f * kSampleRate);
+    std::vector<float> out(n, 0.0f);
+    DeterministicRng rng(9132u);
+    float lp = 0.0f;
+    for (size_t i = 0; i < n; ++i)
+    {
+        const float t = static_cast<float>(i) / kSampleRate;
+        const float w = rng.Range(-1.0f, 1.0f);
+        lp = lp * 0.72f + w * 0.28f;
+        const float heel = std::sin(kTwoPi * (145.0f * std::exp(-t * 48.0f) + 55.0f) * t) * std::exp(-t * 46.0f) * 0.52f;
+        const float grit = (w - lp * 0.5f) * std::exp(-t * 36.0f) * 0.34f;
+        out[i] = (heel + grit) * 0.55f;
+    }
+    return out;
+}
+
+std::vector<float> SynthWeaponEquip()
+{
+    const size_t n = static_cast<size_t>(0.28f * kSampleRate);
+    std::vector<float> out(n, 0.0f);
+    DeterministicRng rng(9133u);
+    for (size_t i = 0; i < n; ++i)
+    {
+        const float t = static_cast<float>(i) / kSampleRate;
+        const float c1 = std::exp(-t * 58.0f) * (std::sin(kTwoPi * 1920.0f * t) * 0.4f + rng.Range(-0.4f, 0.4f));
+        const float t2 = t - 0.095f;
+        const float c2 = (t2 > 0.0f) ? std::exp(-t2 * 48.0f) * (std::sin(kTwoPi * 2680.0f * t2) * 0.48f + std::sin(kTwoPi * 940.0f * t2) * 0.30f) : 0.0f;
+        out[i] = std::tanh((c1 + c2) * 1.4f) * 0.62f;
+    }
+    return out;
+}
+
+std::vector<float> SynthCarDoorSlam()
+{
+    const size_t n = static_cast<size_t>(0.34f * kSampleRate);
+    std::vector<float> out(n, 0.0f);
+    DeterministicRng rng(9134u);
+    for (size_t i = 0; i < n; ++i)
+    {
+        const float t = static_cast<float>(i) / kSampleRate;
+        const float latch = std::sin(kTwoPi * 880.0f * t) * std::exp(-t * 85.0f) * 0.38f;
+        const float td = t - 0.025f;
+        const float thud = (td > 0.0f) ? (std::sin(kTwoPi * (56.0f + 95.0f * std::exp(-td * 34.0f)) * td) * 0.90f
+                                        + rng.Range(-0.22f, 0.22f) * std::exp(-td * 38.0f)) * std::exp(-td * 21.0f) : 0.0f;
+        out[i] = std::tanh((latch + thud) * 1.5f) * 0.80f;
+    }
+    return out;
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -448,8 +629,19 @@ int main(int argc, char** argv)
     ok &= emit("amb_mosque_serenity.wav",  SynthMosqueSerenity());
     ok &= emit("voice_stinger_dz.wav",     SynthStinger(false));
     ok &= emit("meme_stinger_dz.wav",      SynthStinger(true));
+    // v9.0.0: 10 authentic physical street, Hanout Ammi Omar, dodane, scooter & weapon SFX!
+    ok &= emit("sfx_shop_bell.wav",        SynthShopBell());
+    ok &= emit("sfx_cash_register.wav",    SynthCashRegister());
+    ok &= emit("sfx_soda_open.wav",        SynthSodaOpen());
+    ok &= emit("sfx_food_crunch.wav",      SynthFoodCrunch());
+    ok &= emit("sfx_dodane_thump.wav",     SynthDodaneThump());
+    ok &= emit("sfx_scooter_rev.wav",      SynthScooterRev());
+    ok &= emit("sfx_flag_flap.wav",        SynthFlagFlap());
+    ok &= emit("sfx_footstep_concrete.wav",SynthFootstepConcrete());
+    ok &= emit("sfx_weapon_equip.wav",     SynthWeaponEquip());
+    ok &= emit("sfx_car_door_slam.wav",    SynthCarDoorSlam());
 
     if (!ok) return 1;
-    std::cout << "\n==> Synthesized 19 native 16-bit 44.1kHz PCM WAV assets in " << outDir << "\n";
+    std::cout << "\n==> Synthesized 29 native 16-bit 44.1kHz PCM WAV assets in " << outDir << "\n";
     return 0;
 }

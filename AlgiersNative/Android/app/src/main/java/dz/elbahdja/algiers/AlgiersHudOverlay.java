@@ -29,6 +29,9 @@ public final class AlgiersHudOverlay extends View {
         void onCycleQuality(int nextQuality);
         void onOpenSettings();
         void onTogglePhoneCall();
+        void onOpenHanoutOmar();
+        void onOpenVehicleShowroom();
+        void onOpenWeaponArmory();
     }
 
     private static final String[] MISSION_TITLES_AR = {
@@ -231,7 +234,10 @@ public final class AlgiersHudOverlay extends View {
         addPill("qual",   QUAL_LABELS[curQ], "", rx - 58f * dp, topY, 58f * dp, pillH, 0x990A1D33, 0xCC58E89A, false); rx -= 58f * dp + gap;
         addPill("dist",   "📍 حي", "", rx - 50f * dp, topY, 50f * dp, pillH, 0x990A2E24, 0xCC3AE892, false); rx -= 50f * dp + gap;
         if (ctxKey == 0 || ctxKey == 10 || ctxKey == 20) {
-            addPill("swapv", "🚗 مركبة", "", rx - 60f * dp, topY, 60f * dp, pillH, 0x9911243E, 0xCCF5BE16, false); rx -= 60f * dp + gap;
+            addPill("swapv", "🚘 سيارات", "", rx - 62f * dp, topY, 62f * dp, pillH, 0xCC0D3256, 0xFF3CE0FF, false); rx -= 62f * dp + gap;
+        }
+        if (ctxKey == 0) {
+            addPill("armory", "🔫 أسلحة", "", rx - 60f * dp, topY, 60f * dp, pillH, 0xCC4A141C, 0xFFFF7B7B, false); rx -= 60f * dp + gap;
         }
         if (ctxKey == 0 || ctxKey == 5) {
             addPill("lacoste", "🐊 بدلة", "", rx - 56f * dp, topY, 56f * dp, pillH, 0x99004A28, 0xCC18DC72, false);
@@ -270,6 +276,11 @@ public final class AlgiersHudOverlay extends View {
             addPill("w0", "✊ يد",       "", wx, wy, ww, wh, 0x990C1926, 0xAA88B0C8, false);
             addPill("w1", "🔪 كرونداري", "", wx + ww + gap, wy, ww + 12f * dp, wh, 0x992C1612, 0xCCF5BE16, false);
             addPill("w2", "🔫 9mm",      "", wx + (ww + gap) * 2 + 12f * dp, wy, ww, wh, 0x991A222E, 0xCCFF6B6B, false);
+
+            // v9.0.0 Floating glowing proximity button: حانوت عمي عمر (visible when tel[186] > 0.5f!)
+            float hw = 188f * dp, hh = 42f * dp;
+            addPill("hanout", "🏪 حانوت عمي عمر", "اضغط للدخول والشراء · 🔊 محادثة",
+                    w * 0.5f - hw * 0.5f, wy - hh - 12f * dp, hw, hh, 0xEE006A36, 0xFFFACA16, false);
         } else if (ctxKey == 3) {
             // === INSIDE MOSQUE (Auto-Qamis!) — Respectful minimal UI, ZERO weapon/combat/smoke/driving! ===
             addCircle("greet", "🕌", "سلام", w - pad - 24f * dp, topY + pillH + 34f * dp, 22f * dp, 0xCC005832, 0xFFFACA16, false);
@@ -324,6 +335,7 @@ public final class AlgiersHudOverlay extends View {
         for (int i = buttons.size() - 1; i >= 0; i--) {
             TouchBtn b = buttons.get(i);
             if (b.id.equals("mount") && Math.round(tel[8]) == 0 && tel[11] > 6.6f) continue;
+            if (b.id.equals("hanout") && !(Math.round(tel[8]) == 0 && tel.length > 186 && tel[186] > 0.5f)) continue;
             if ((b.id.equals("reload") || b.id.equals("aim")) && Math.round(tel[12]) != 2) continue;
             if (x >= b.rect.left - slop && x <= b.rect.right + slop &&
                 y >= b.rect.top - slop && y <= b.rect.bottom + slop) {
@@ -458,7 +470,16 @@ public final class AlgiersHudOverlay extends View {
             case "phone":
                 if (hudListener != null) hudListener.onTogglePhoneCall();
                 break;
-            case "swapv":   NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_VEHICLE, 0); break;
+            case "swapv":
+                if (hudListener != null) hudListener.onOpenVehicleShowroom();
+                else NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_VEHICLE, 0);
+                break;
+            case "armory":
+                if (hudListener != null) hudListener.onOpenWeaponArmory();
+                break;
+            case "hanout":
+                if (hudListener != null) hudListener.onOpenHanoutOmar();
+                break;
             case "lacoste": NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_LACOSTE, 0); break;
             case "time":    NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_TIME, 0); break;
             case "dist":    NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_DISTRICT, 0); break;
@@ -961,7 +982,9 @@ public final class AlgiersHudOverlay extends View {
             c.drawText(lean + "°", cx + 38f * dp, top + 27f * dp, pText);
             pSub.setColor(0xFFB4D4E6);
             pSub.setTextSize(8.5f * dp);
-            c.drawText(tel[24] > 6f ? "WHEELIE!" : "ميلان TMAX", cx + 38f * dp, top + 39f * dp, pSub);
+            int motoKind = tel.length > 189 ? Math.max(0, Math.min(3, Math.round(tel[189]))) : 0;
+            String[] motoTag = {"ميلان TMAX", "ميلان DRIVER", "ميلان COXI", "ميلان JOCKEY"};
+            c.drawText(tel[24] > 6f ? "WHEELIE!" : motoTag[motoKind], cx + 38f * dp, top + 39f * dp, pSub);
         } else {
             int g = Math.round(tel.length > 126 && tel[126] != 0f ? tel[126] : tel[7]);
             String gs = (g < 0) ? "R" : (g == 0 ? "N" : ("G" + g));
@@ -1004,6 +1027,7 @@ public final class AlgiersHudOverlay extends View {
 
         for (TouchBtn b : buttons) {
             if (b.id.equals("mount") && mode == 0 && tel[11] > 6.6f) continue;
+            if (b.id.equals("hanout") && !(mode == 0 && tel.length > 186 && tel[186] > 0.5f)) continue;
             if ((b.id.equals("reload") || b.id.equals("aim")) && weapon != 2) continue;
 
             boolean selected = (b.id.equals("w0") && weapon == 0) ||

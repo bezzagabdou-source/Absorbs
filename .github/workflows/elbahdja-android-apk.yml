@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build & Sign ALGER HOMTI Native C++20 APK v8.0.0 REALISM APEX (arm64 + armv7)
+    name: Build & Sign ALGER HOMTI Native C++20 APK v9.0.0 EL HOUMA REALISM (arm64 + armv7)
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -60,17 +60,23 @@ jobs:
           ./build/WorldValidator
           make clean
 
-      - name: Stage 46 2K HD Textures, Maqam Splash, Poly Haven PBR & 96 Realistic CC0 GLB Models (~184 MB)
+      - name: Stage 52 2K HD Textures, 26 Shop/Showroom Cards, Maqam Splash, Poly Haven PBR & 96 Realistic CC0 GLB Models
         run: |
           ASSETS="AlgiersNative/Android/app/src/main/assets"
           rm -rf "$ASSETS"
-          mkdir -p "$ASSETS/audio" "$ASSETS/textures" "$ASSETS/models_hd" "$ASSETS/video" "$ASSETS/splash" "$ASSETS/data"
+          mkdir -p "$ASSETS/audio" "$ASSETS/textures" "$ASSETS/textures/shop" "$ASSETS/models_hd" "$ASSETS/video" "$ASSETS/splash" "$ASSETS/data"
 
-          # Native C++ AudioSynth engine & mechanical foley loops
+          # Native C++ AudioSynth engine & mechanical foley + v9.0.0 physical street/Hanout SFX (29 WAVs)
           cp AlgiersNative/Content/Audio/*.wav "$ASSETS/audio/"
 
-          # Stage 42 2K HD textures (with clean framing crops) + Maqam splash drawable + logo + launcher icons + 96 CC0 GLBs
+          # Stage core 2K HD textures + Maqam splash drawable + logo + launcher icons + 96 CC0 GLBs
           python3 AlgiersNative/Tools/fetch_ultra_assets.py "$ASSETS"
+
+          # v9.0.0 EL HOUMA REALISM: 5 verified photoreal world textures + 26 shop/vehicle/weapon preview cards
+          for f in T_Algeria_Flag_Cloth_D.jpg T_Hanout_AmmiOmar_D.jpg T_Algiers_Ground_Real_D.jpg T_Algiers_Asphalt_Cracked_D.jpg T_Algiers_Wall_Street_D.jpg; do
+            cp -f "AlgiersNative/Content/Textures/$f" "$ASSETS/textures/$f"
+          done
+          cp -f AlgiersNative/Content/Textures/shop/*.jpg "$ASSETS/textures/shop/"
 
           # Authentic golden-hour Maqam Echahid HD fallback splash art
           if [ -f AlgiersNative/Content/Textures/T_Maqam_Splash_HD.jpg ]; then
@@ -118,6 +124,18 @@ jobs:
           test "$MCNT" -ge 48
           du -sh "$ASSETS/audio/missions"
 
+      - name: Generate 12 Offline Neural Arabic/Darija Voices for حانوت عمي عمر (Hanout Ammi Omar)
+        run: |
+          ASSETS="AlgiersNative/Android/app/src/main/assets"
+          mkdir -p "$ASSETS/audio/hanout"
+          python3 AlgiersNative/Tools/generate_hanout_voices.py \
+            "$ASSETS/audio/hanout" \
+            "$ASSETS/data/hanout_voices.json"
+          HCNT=$(ls -1 "$ASSETS/audio/hanout"/*.ogg 2>/dev/null | wc -l || true)
+          echo "[HANOUT AMMI OMAR VOICES] Generated ${HCNT} offline OGG dialogue clips"
+          test "$HCNT" -ge 12
+          du -sh "$ASSETS/audio/hanout"
+
       - name: Install Android NDK 26 & CMake 3.22.1
         run: |
           yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
@@ -152,10 +170,10 @@ jobs:
         run: |
           gradle assembleRelease --no-daemon --stacktrace
 
-      - name: Verify APK signature, ABIs, >150 MB payload, 47 HD textures, 96 GLBs, 48 AI mission voices & fastdecode MP4
+      - name: Verify APK signature, ABIs, >150 MB payload, 52 HD textures, 26 shop cards, 29 WAVs, 96 GLBs, 48 mission + 12 Hanout voices
         run: |
           SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
-          OUT_APK="Alger-Homti-v8.0.0-REALISM.apk"
+          OUT_APK="Alger-Homti-v9.0.0-EL-HOUMA.apk"
           cp "$SRC_APK" "$OUT_APK"
           ls -lh "$OUT_APK"
           BYTES=$(stat -c%s "$OUT_APK")
@@ -172,54 +190,75 @@ jobs:
           unzip -l "$OUT_APK" | grep -q "assets/audio/human/chaabi_playlist.json"
           unzip -l "$OUT_APK" | grep -q "assets/textures/T_Lama_Lacoste_Back.jpg"
           unzip -l "$OUT_APK" | grep -q "assets/textures/T_Algiers_PlazaGranite_D.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Algeria_Flag_Cloth_D.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Hanout_AmmiOmar_D.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Algiers_Ground_Real_D.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Algiers_Asphalt_Cracked_D.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Algiers_Wall_Street_D.jpg"
           unzip -l "$OUT_APK" | grep -q "assets/data/lama_missions_manifest.json"
+          unzip -l "$OUT_APK" | grep -q "assets/data/hanout_voices.json"
 
           CORE_TEX=$(unzip -l "$OUT_APK" | grep -cE "assets/textures/[^/]+\.(jpg|png)$")
+          SHOP_TEX=$(unzip -l "$OUT_APK" | grep -cE "assets/textures/shop/.*\.jpg$")
+          WAV_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/[^/]+\.wav$")
           GLB_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/models_hd/.*\.glb$")
           HUM_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/human/voice_.*\.ogg$")
           MISS_OGG=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/missions/m[0-9]{2}_(meet|done)\.ogg$")
+          HANOUT_OGG=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/hanout/.*\.ogg$")
           CHAABI_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/human/chaabi_.*\.ogg$" || true)
-          echo "[VERIFY] CoreTextures=$CORE_TEX | RealGLBs=$GLB_CNT | HumanVoices=$HUM_CNT | MissionVoices=$MISS_OGG | ChaabiTracks=$CHAABI_CNT | IntroMP4=OK"
-          test "$CORE_TEX" -ge 47
+          echo "[VERIFY] CoreTextures=$CORE_TEX | ShopCards=$SHOP_TEX | Wavs=$WAV_CNT | RealGLBs=$GLB_CNT | HumanVoices=$HUM_CNT | MissionVoices=$MISS_OGG | HanoutVoices=$HANOUT_OGG | ChaabiTracks=$CHAABI_CNT | IntroMP4=OK"
+          test "$CORE_TEX" -ge 52
+          test "$SHOP_TEX" -ge 26
+          test "$WAV_CNT" -ge 29
           test "$GLB_CNT" -ge 70
           test "$HUM_CNT" -ge 12
           test "$MISS_OGG" -ge 48
+          test "$HANOUT_OGG" -ge 12
           test "$CHAABI_CNT" -ge 1
 
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Alger-Homti-v8.0.0-REALISM-APK
-          path: Alger-Homti-v8.0.0-REALISM.apk
+          name: Alger-Homti-v9.0.0-EL-HOUMA-APK
+          path: Alger-Homti-v9.0.0-EL-HOUMA.apk
           retention-days: 30
 
-      - name: Publish Direct Download GitHub Release (elbahdja-v8.0.0)
+      - name: Publish Direct Download GitHub Release (elbahdja-v9.0.0)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="elbahdja-v8.0.0"
-          APK="Alger-Homti-v8.0.0-REALISM.apk"
+          TAG="elbahdja-v9.0.0"
+          APK="Alger-Homti-v9.0.0-EL-HOUMA.apk"
           SIZE=$(ls -lh "$APK" | awk '{print $5}')
           BYTES=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | awk '{print $1}')
           GLB_CNT=$(unzip -l "$APK" | grep -cE "assets/models_hd/.*\.glb$")
           CORE_TEX=$(unzip -l "$APK" | grep -cE "assets/textures/[^/]+\.(jpg|png)$")
+          SHOP_TEX=$(unzip -l "$APK" | grep -cE "assets/textures/shop/.*\.jpg$")
           MISS_OGG=$(unzip -l "$APK" | grep -cE "assets/audio/missions/m[0-9]{2}_(meet|done)\.ogg$")
+          HANOUT_OGG=$(unzip -l "$APK" | grep -cE "assets/audio/hanout/.*\.ogg$")
           CHAABI_CNT=$(unzip -l "$APK" | grep -cE "assets/audio/human/chaabi_.*\.ogg$" || true)
           TRIS=$(python3 -c "import json; m=json.load(open('AlgiersNative/Android/app/src/main/assets/models_hd/manifest.json')); print(f\"{m.get('totalTriangles',0):,}\")")
 
           cat <<'EOF' > /tmp/release_notes.md
-          ## 🇩🇿 ALGER HOMTI · الجزائر حومتي 16 (`v8.0.0 REALISM APEX` — Sky, Traffic, Weapons, Smoking & Lethal NPC Combat)
+          ## 🇩🇿 ALGER HOMTI · الجزائر حومتي 16 (`v9.0.0 EL HOUMA REALISM` — حانوت عمي عمر · تفاصيل الشارع الجزائري · Driver / Coxi / Jockey · أعلام ترفرف)
 
-          الإصدار الأكثر واقعية **`v8.0.0 REALISM APEX`** — **`__SIZE__`**، محرك أصلي نقي **`C++20 NDK + OpenGL ES 3.0 + Java/JNI`** (صفر WebView، صفر JS، صفر Google TTS، صفر مفاتيح API مدمجة، يعمل 100% بدون إنترنت!)، بـ **`__GLB_CNT__` مجسم CC0 واقعي** (**`__TRIS__`** مثلث)، **`__CORE_TEX__` خامة PBR 2K**، **`__MISS_OGG__` مقطع صوت عربي/جزائري فصيح بالذكاء الاصطناعي**، و**`__CHAABI_CNT__` مقاطع شعبي أصيل (BnF 1929)**!
+          أضخم تحديث واقعية جزائرية **`v9.0.0 EL HOUMA REALISM`** — **`__SIZE__`**، محرك أصلي نقي **`C++20 NDK + OpenGL ES 3.0 + Java/JNI`** (صفر WebView، صفر JS، صفر Google TTS، يعمل 100% بدون إنترنت!)، بـ **`__GLB_CNT__` مجسم CC0** (**`__TRIS__`** مثلث) + **30 مجسم داخلي (`AssetForge`)**، **`__CORE_TEX__` خامة PBR**، **`__SHOP_TEX__` صورة منتجات ومعرض مركبات وأسلحة**، **`29` مؤثر صوتي WAV فيزيائي**، **`__MISS_OGG__` صوت مهمة**، و**`__HANOUT_OGG__` مقطع صوتي بشري لحانوت عمي عمر**!
 
-          ### 🔥 الجديد في `v8.0.0 REALISM APEX`:
-          1. **سماء وغلاف جوي بمستوى ألعاب الموبايل الرائدة (`ShadersGLES.h`):** تشتّت فيزيائي Rayleigh + Chappuis Ozone، حزام Belt of Venus عند الغروب، تشتّت Mie ثنائي الفص + أشعة شمسية (god-rays)، سحب سمحاق عالية، سحب ركامية حجمية (**3-sample Beer-Lambert** + silver-lining)، قمر مفصّل + درب التبانة + نجوم متعددة الألوان، ACES Filmic + OLED dither، ضباب ساحلي مرتبط بالارتفاع، جلد SSS ثنائي الفص، ولمعان فولاذ مصقول للأسلحة.
-          2. **فحص وإصلاح شامل 100% للتصادمات والحواجز من الصفر:** نقل نقطتَي انطلاق (**ديدوش مراد #9**، **بوزريعة #21**) و**4 نقاط مهام (`#6/#7/#15/#16`)** ← **`0/24` أحياء و`0/47` مهام متداخلة**؛ توحيد حدود العالم الصلبة (`x ∈ [-512,512], z ∈ [-342,505]`)؛ OBBs المباني مطابقة للحجم الحقيقي؛ كاميرا spring-arm raymarch؛ anti-tunneling للسيارات والـ TMAX 560؛ حواجز للشرطة المطاردين والمجرمين والعصابات + فصل تصادمي بين سيارات الشرطة؛ **`RaycastBarriers()` للرصاص** (شرار وغبار حجري على الجدران، صفر إطلاق نار عبر الحوائط).
-          3. **حركة مرور منظّمة وواقعية (`TrafficSimulation`):** تباعد إنزال `>= 14.5m`، رادار IDM صارم، فك اختناق آمن، التفاف U-turn سلس، حارس صدام `4.15m`، **انعطاف العجلات الأمامية (`steerRad`) + إشارات كهرمانية LED وامضة (`turnSignal`)** + استجابة ذعر عند إطلاق النار. (فحص **6,000 خطوة / 28 سيارة:** **`0` تداخل، `0` قفزات دوران، `0` اصطدام مبانٍ، `0` عالق**).
-          4. **قبضة أسلحة حقيقية، كرونداري وتدخين واقعي (`ComputeHumanSockets14`):** ربط مباشر بعظام اليد والفم (`0.000mm` فراغ) وإزالة آخر 132 سطرًا ميتًا من الروبوت القديم. **مسدس 9mm** بكلتا اليدين + ارتداد + وميض نجمي + ظروف نحاسية دوارة؛ **كرونداري** بمقبض داخل راحة اليد وضربة قطرية قاتلة (`< 3.0m`)؛ **تدخين 3 مراحل** (ولاعة نحاسية بلهب مزدوج متمايل + سيجارة متناقصة بجمرة ورماد + رمي العقب المشتعل!).
-          5. **ردود فعل واقعية للبوتات عند إطلاق النار وقتال قاتل (`NpcCombatState`):** في نطاق `58m` **~38% ينبطحون أرضاً ويغطّون رؤوسهم (`ProneDuck`)** و**~62% يركضون مذعورين بعيداً (`PanicFlee`)** مع تفادي الجدران والسيارات؛ إصابات رأس (`120` ضرر فوري) وجسم (`56` ضرر) وسكين ودهس سريع ← ترنّح (`WoundedStagger`) ← **انهيار وسقوط واقعي على الأرض (`RagdollFall`)** يبقى `28` ثانية مع بقعة داكنة مسطّحة ومكافأة دج!
-          6. **HUD تكتيكي وصوتيات:** مؤشر تصويب ديناميكي، علامات `X` (أبيض/ذهبي للرأس/أحمر للقتل)، عدّاد قتل، مرحلة التدخين، وتنبيهات صوتية للذعر والإصابة والقتل (صفر Google TTS).
+          ### 🔥 الجديد في `v9.0.0 EL HOUMA REALISM`:
+          1. **🏪 حانوت عمي عمر (`حانوت عمي عمر`) التفاعلي بصوت بشري حقيقي:** 5 حوانيت موزعة في شوارع العاصمة (أقربها عند نقطة الانطلاق `(-14.5, 34.5)`!) مع لافتة عربية أصلية، ثلاجات مشروبات، مظلة، وبائع متحرك (`عمي عمر`). الاقتراب منه يُظهر زر **`🏪 حانوت عمي عمر`**؛ الضغط عليه يبدأ **محادثة صوتية حقيقية بالدارجة الجزائرية** بين **لاما** و**عمي عمر** (`12` مقطع OGG بدون إنترنت + ترجمة عربية/إنجليزية) مع متجر بـ **14 منتج جزائري 100%** بصور واقعية وتأثيرات حقيقية (صحة، طاقة، رصيد دج، سجائر RYM):
+             - **سيلكتو (150 دج)** · **حمود البيضاء (140 دج)** · **إيفري (60 دج)** · **عصير رامي (130 دج)** · **كانديا شوكو (190 دج)** · **ياغورت صومام (55 دج)** · **بيمو (70 دج)** · **شيبس (80 دج)** · **كريمة المرجان CEBON (550 دج)** · **كارانطيطا سخونة (100 دج)** · **محاجب حارين (160 دج)** · **كاشير وفرماج (150 دج)** · **أتاي وقهوة (120 دج)** · **دخان ريم 16 (320 دج · +5 سجائر)**.
+          2. **🛵 تحديث ضخم لـ Yamaha TMAX 560 + 3 دراجات جزائرية جديدة قابلة للقيادة (`AlgiersBuilders.h`):**
+             - ترقية **Yamaha TMAX 560** بزجاج أمامي منحني مزدوج (`14×6`) وبنية فائقة النعومة (`11,473` رأس / `10,770` مثلث).
+             - **VMS Driver 150 (درايفر 150)** — `7,088` رأس / `7,208` مثلث (مجسم أملس بحلقات `MakeScooterRing` ورفارف منحنية).
+             - **VMS Coxi / Cuxi 115 (كوكسي 115)** — `6,944` رأس / `8,596` مثلث.
+             - **VMS Jockey / JOC-i 125 (جوكي 125)** — `5,717` رأس / `6,180` مثلث.
+          3. **🚘 واجهات بصرية احترافية للمركبات والأسلحة (`AlgiersShowroomDialogs.java`):**
+             - زر **`🚘 سيارات`** يفتح معرض **37 مركبة ودراجة** (تبويبات: الكل / الدراجات 7 / السيارات 30) بصور معاينة ومؤشرات سرعة/تسارع/تحكم واستدعاء بضغطة واحدة!
+             - زر **`🔫 أسلحة`** يفتح قائمة **الأسلحة والمعدات** (كرونداري، مسدس 9mm + **شراء +15 رصاصة بـ 400 دج**، دخان RYM 16، يدين) بصور معاينة وتجهيز فوري!
+          4. **🇩🇿 أعلام جزائرية ترفرف بفيزياء قماش GPU واقعية (`ShadersGLES.h`):** 14 علماً جزائرياً عالياً بنسيج قماش حقيقي (`3:2`)، تموّج متعدد الترددات مع ظلال حقيقية وشفافية شمسية (`uMatKind = 12`).
+          5. **🧱 تفاصيل الشارع الجزائري 100% + إزالة الأرضية الكرتونية:** خامات واقعية جديدة للأرضية والأسفلت المشقق والجدران المتقشرة، anti-tiling دوّار، حصى دقيقة وبرك رطبة، **26 بيت ياجوري أحمر غير مكتمل (أعمدة حديدية ظاهرة)**، **30 جداراً جزائرياً متقشراً**، **مطبات/دودانة (أصفر/أسود) مع هزّة وصوت ارتطام الإطارات**، **36 رصيفاً أحمر وأبيض**، **52 بالوعة حديدية**، و**56 تجمع حاويات ونفايات شارع** (مع الحفاظ التام على طرق مفتوحة بدون حواجز).
+          6. **🔊 10 مؤثرات صوتية فيزيائية جديدة (`AudioSynth`):** جرس الحانوت، آلة الصرف، فتح قارورة غازية فوارة، قرمشة الأكل، دودانة بإطارين، هدير السكوتر، رفرفة العلم، خطوات على الإسمنت، تجهيز السلاح، وإغلاق باب السيارة.
 
           ---
           - **المعمارية:** `arm64-v8a` + `armeabi-v7a` (Android 7.0+ / OpenGL ES 3.0)
@@ -230,7 +269,9 @@ jobs:
           sed -i \
             -e "s/__GLB_CNT__/${GLB_CNT}/g" \
             -e "s/__CORE_TEX__/${CORE_TEX}/g" \
+            -e "s/__SHOP_TEX__/${SHOP_TEX}/g" \
             -e "s/__MISS_OGG__/${MISS_OGG}/g" \
+            -e "s/__HANOUT_OGG__/${HANOUT_OGG}/g" \
             -e "s/__CHAABI_CNT__/${CHAABI_CNT}/g" \
             -e "s/__TRIS__/${TRIS}/g" \
             -e "s/__SIZE__/${SIZE}/g" \
@@ -244,7 +285,7 @@ jobs:
           else
             gh release create "$TAG" "$APK" \
               --target "${GITHUB_SHA}" \
-              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v8.0.0 REALISM APEX)" \
+              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v9.0.0 EL HOUMA REALISM)" \
               --notes-file /tmp/release_notes.md \
               --prerelease \
               --latest=false

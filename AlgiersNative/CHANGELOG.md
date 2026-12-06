@@ -4,6 +4,36 @@ All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** 
 
 ---
 
+## `v9.0.0 EL HOUMA REALISM` (2026-12-05) — *Authentic Algerian Street Details, Interactive حانوت عمي عمر + Human Voice, Waving Flags, Smooth-Lofted Driver/Coxi/Jockey & Visual Showrooms*
+
+### Wave 1 — Photorealistic World Textures & Authentic Algerian Product Photography
+- Added **5 high-detail world textures** in `Content/Textures/`: `T_Algeria_Flag_Cloth_D.jpg` (`1024×682` 3:2 woven flag), `T_Hanout_AmmiOmar_D.jpg` (`1280×720` Arabic storefront **`حانوت عمي عمر`**), `T_Algiers_Ground_Real_D.jpg` (`1024²`), `T_Algiers_Asphalt_Cracked_D.jpg` (`1024²`), and `T_Algiers_Wall_Street_D.jpg` (`1024²`).
+- Added **14 `560×315` authentic Algerian product photos** (`Content/Textures/shop/prod_*.jpg`): *Selecto, Hamoud La Blanche, Ifri, Ramy, Candia Choco, Soummam, BIMO, Chips DZ, El Mordjene CEBON, Garantita, Mhajeb, Kachir & Cheese, Atay & Qahwa, RYM 16*.
+- Added **12 `560×315` 2x-SSAA studio preview cards** (`moto_*`×4, `car_*`×6, `wpn_*`×2).
+
+### Wave 2 — Upgraded Yamaha TMAX 560 & 3 New Drivable Algerian Scooters (`AlgiersBuilders.h`, `AssetForge`)
+- Upgraded **`YamahaTMAX560.glb`** (`11,473` verts / `10,770` tris) with a smooth `14×6` double-bubble curved windscreen and refined sculpted fairings.
+- Added smooth-lofted **`MakeScooterRing()` / `AddCurvedFender()` / `AddSmoothLoft()`** builders for **3 iconic Algerian motorcycles** (bringing `AssetForge` to **30 `.glb` models**, 0 warnings):
+  - **`Moto_Driver150.glb`** (`VMS Driver 150`, slot `34`: `7,088`v / `7,208`t)
+  - **`Moto_Coxi115.glb`** (`VMS Coxi / Cuxi 115`, slot `35`: `6,944`v / `8,596`t)
+  - **`Moto_Jockey125.glb`** (`VMS Jockey / JOC-i 125`, slot `36`: `5,717`v / `6,180`t)
+
+### Wave 3 — GPU Cloth Waving Flags & Photoreal Anti-Tiled Terrain (`ShadersGLES.h`)
+- Added `mode < -1.5` multi-frequency traveling GPU cloth wave displacement + analytic normals + animated shadow casting in `kPbrVert` / `kShadowVert`, plus `uMatKind > 11.5` ripstop weave and warm backlit translucency in `kPbrFrag`.
+- Eliminated cartoony ground appearance in `kTerrainFrag` using dual-scale rotated UV anti-tiling, desaturated Mediterranean earth micro-variation, pebble grain, `0.54` normal relief, and damp asphalt/earth micro-puddles.
+
+### Wave 4 — Full Algerian Street Realism, Native Hanout Logic & 10+12 New Audio Assets (`NativeEngine`, `AudioSynth`, `generate_hanout_voices.py`)
+- **`BuildAlgiersStreetRealismV9()`:** **14 GPU-animated waving Algerian flags**, **5 interactive `حانوت عمي عمر` grocery shops** (closest at `(-14.5, 34.5)` near hero spawn, with animated Ammi Omar grocer, coolers, awning & crates), **3 showcase parked scooters**, **26 unfinished red-brick yajour houses** with exposed rooftop rebar, **30 weathered peeling-plaster walls**, **speedbumps (*دودانة*)** with tire-thump impulse & sound, **36 red-white curbs**, **52 cast-iron manholes**, and **56 trash/dumpster clusters** — strictly preserving `kNoRoadBarriers = true`.
+- **`AudioSynth` (29 native 44.1 kHz WAVs):** Added 10 physical DSP SFX (`125..134`): `sfx_shop_bell`, `sfx_cash_register`, `sfx_soda_open`, `sfx_food_crunch`, `sfx_dodane_thump`, `sfx_scooter_rev`, `sfx_flag_flap`, `sfx_footstep_concrete`, `sfx_weapon_equip`, `sfx_car_door_slam`.
+- **`Tools/generate_hanout_voices.py`:** Synthesizes **12 offline Arabic/Darija human-voice OGG clips (`136..147`, `-16 LUFS`)** for live LAMA ↔ عمي عمر shopkeeper conversations + street vendor calls (zero Google TTS SDK).
+
+### Wave 5 — Native Visual Android UIs (`AlgiersShowroomDialogs.java`, `AlgiersHudOverlay.java`, `MainActivity.java`)
+- Added pulsing proximity HUD button **`🏪 حانوت عمي عمر`** (within `8.5 m` on foot) opening the interactive **14-product Algerian shop dialog** with live LAMA ↔ Ammi Omar human-voice conversation bar, bilingual AR/EN subtitles, category filters, live DZD/HP/Stamina/RYM strip, and real gameplay boosts.
+- Added visual **Algiers Vehicle Showroom (`🚘 سيارات`)** displaying all 37 motorcycles & cars with preview cards, speed/accel/handling bars & 1-tap spawn.
+- Added visual **Weapon Armory (`🔫 أسلحة`)** displaying Krondari Knife, 9mm Tactical Pistol (+ 1-tap `+15` ammo buy for `400` DZD), RYM 16 Cigarettes & Unarmed with 1-tap equip.
+
+---
+
 ## `v8.0.0 REALISM APEX` (2026-12-05) — *Flagship Mobile Photorealism, Deep Collision Audit, Exact Weapon/Smoking Grips & Lethal NPC Combat*
 
 ### Wave 1 — Full-World Audit & Orderly AI Traffic (`AlgiersWorldData`, `MissionSystem`, `TrafficSimulation`)

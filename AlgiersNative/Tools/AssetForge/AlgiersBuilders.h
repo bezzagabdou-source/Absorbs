@@ -1768,16 +1768,33 @@ inline SceneModel BuildYamahaTMAX560()
         b.AddBox(matBlack, {s * 0.268f, 0.60f, -0.52f}, {0.065f, 0.42f, 0.22f}, 0, Core::DegToRad(-38.0f));
     }
 
-    // Tall Sculpted Smooth 7-Segment Curved Electric Double-Bubble Windscreen!
-    b.AddBox(matGlossBk, {0, 1.07f, -0.64f}, {0.28f, 0.24f, 0.04f}, 0, Core::DegToRad(-46.0f));
-    for (int w = 0; w < 7; ++w)
+    // Tall Sculpted Smooth Double-Bubble Smoked Electric Windscreen (seamless curved loft!)
+    b.AddBox(matGlossBk, {0, 1.07f, -0.64f}, {0.26f, 0.22f, 0.035f}, 0, Core::DegToRad(-46.0f));
     {
-        const float u = (static_cast<float>(w) / 6.0f) * 2.0f - 1.0f;
-        const float x = u * 0.205f;
-        const float yaw = u * Core::DegToRad(-24.0f);
-        const float zCurve = -0.495f + u * u * 0.052f;
-        const float hPane = 0.50f - u * u * 0.07f;
-        b.AddBox(matGlass, {x, 1.29f - u * u * 0.02f, zCurve}, {0.078f, hPane, 0.013f}, yaw, Core::DegToRad(-41.0f));
+        constexpr int NX = 14, NY = 6;
+        auto screenPt = [](int ix, int iy, float thickOff) -> Vec3 {
+            const float u = (static_cast<float>(ix) / (NX - 1)) * 2.0f - 1.0f;
+            const float v = static_cast<float>(iy) / (NY - 1);
+            const float halfW = Core::Lerp(0.245f, 0.165f, std::pow(v, 1.25f));
+            const float x = u * halfW;
+            const float arch = (1.0f - u * u) * (0.068f * (1.0f - 0.25f * v));
+            const float bubble = std::exp(-u * u * 3.2f) * std::sin(v * Core::kPi) * 0.028f;
+            const float y = Core::Lerp(1.05f, 1.46f - u * u * 0.065f, v);
+            const float z = Core::Lerp(-0.70f, -0.35f, v) - arch - bubble + thickOff;
+            return {x, y, z};
+        };
+        for (int iy = 0; iy < NY - 1; ++iy)
+        {
+            for (int ix = 0; ix < NX - 1; ++ix)
+            {
+                const Vec3 p00 = screenPt(ix, iy, 0.0f),     p10 = screenPt(ix + 1, iy, 0.0f);
+                const Vec3 p11 = screenPt(ix + 1, iy + 1, 0),p01 = screenPt(ix, iy + 1, 0.0f);
+                b.AddQuad(matGlass, p00, p10, p11, p01, {0, 0}, {1, 0}, {1, 1}, {0, 1});
+                const Vec3 q00 = screenPt(ix, iy, 0.011f),     q10 = screenPt(ix + 1, iy, 0.011f);
+                const Vec3 q11 = screenPt(ix + 1, iy + 1, 0.011f), q01 = screenPt(ix, iy + 1, 0.011f);
+                b.AddQuad(matGlass, q01, q11, q10, q00, {0, 0}, {1, 0}, {1, 1}, {0, 1});
+            }
+        }
     }
 
     // Cockpit: UV-mapped 7-inch Full-Color Garmin TFT Dash + Switchgear Cubes + Brake Master Cylinders + Levers!
@@ -1892,6 +1909,23 @@ inline SceneModel BuildYamahaTMAX560()
     b.AddCylinderX(matChrome, {0.320f, 0.52f, 0.67f}, 0.009f, 0.008f, 8);
     b.AddCylinderX(matChrome, {0.320f, 0.65f, 0.85f}, 0.009f, 0.008f, 8);
 
+    // v9.0.0: Refined 2026 Tech MAX detailing — flush radiator louver, red Brembo pin, keyless dial & clean pillion grab rails!
+    const int matSilverBoom = m.AddMaterial({"TMAX_SilverBoomerang", ColorRGBA::FromSRGB8(206, 212, 220), 0.90f, 0.18f});
+    const int matBremboRed  = m.AddMaterial({"TMAX_BrakeAccent",     ColorRGBA::FromSRGB8(216, 30, 36),   0.48f, 0.24f});
+    // Flush honeycomb radiator intake grille recessed behind front wheel
+    b.AddBox(matDarkGr, {0, 0.50f, -0.56f}, {0.25f, 0.17f, 0.04f}, 0, Core::DegToRad(-18.0f));
+    for (int gi = 0; gi < 5; ++gi)
+        b.AddBox(matBlack, {0, 0.44f + gi * 0.030f, -0.582f}, {0.22f, 0.010f, 0.014f});
+    // Brushed chrome nose emblem & keyless smart-ignition dial
+    b.AddCylinderBetween(matChrome, {0, 0.945f, -0.92f}, {0, 0.950f, -0.955f}, 0.022f, 0.022f, 14);
+    b.AddCylinderBetween(matChrome, {0, 0.72f, -0.35f},  {0, 0.74f, -0.33f},  0.025f, 0.025f, 14);
+    for (int s = -1; s <= 1; s += 2)
+    {
+        // Sculpted cast-aluminum pillion grab rails hugging the ceramic-grey tail!
+        b.AddCylinderBetween(matSilverBoom, {s * 0.212f, 0.875f, 0.56f}, {s * 0.195f, 0.925f, 0.93f}, 0.016f, 0.014f, 10);
+        // Anodized red radial Brembo caliper accent badge
+        b.AddBox(matBremboRed, {s * 0.118f, 0.285f, -0.715f}, {0.018f, 0.032f, 0.022f});
+    }
     // Razor-sharp 3D Split T-Shaped Glowing LED Taillight + Recessed Amber Turn Slits + Yellow Wilaya 16 Plate!
     b.AddBox(matGlossBk, {0, 0.895f, 1.035f}, {0.33f, 0.15f, 0.15f}, 0, Core::DegToRad(-14.0f));
     b.AddBox(matTail,    {0, 0.932f, 1.112f}, {0.30f, 0.042f, 0.032f});
@@ -1901,6 +1935,485 @@ inline SceneModel BuildYamahaTMAX560()
     b.AddBox(matBlack,   {0, 0.65f, 1.05f}, {0.13f, 0.36f, 0.036f}, 0, Core::DegToRad(26.0f));
     b.AddBox(matPlateY,  {0, 0.58f, 1.11f}, {0.275f, 0.200f, 0.016f}, 0, Core::DegToRad(26.0f));
 
+    return m;
+}
+
+// Helper: superellipse smooth curved ring for sculpted organic motorcycle fairings!
+inline std::vector<Vec3> MakeScooterRing(float z, float yBot, float yTop, float halfW,
+                                         float power = 2.6f, float nosePull = 0.0f, int segs = 18)
+{
+    std::vector<Vec3> rg;
+    rg.reserve(segs);
+    const float yc = 0.5f * (yBot + yTop);
+    const float ry = 0.5f * (yTop - yBot);
+    const float expP = 2.0f / std::max(1.2f, power);
+    for (int i = 0; i < segs; ++i)
+    {
+        const float a = static_cast<float>(i) / segs * Core::kTwoPi;
+        const float sa = std::sin(a);
+        const float ca = -std::cos(a);
+        const float sx = (sa >= 0.0f ? 1.0f : -1.0f) * std::pow(std::abs(sa), expP);
+        const float sy = (ca >= 0.0f ? 1.0f : -1.0f) * std::pow(std::abs(ca), expP);
+        const float zp = nosePull * (1.0f - std::abs(sx));
+        rg.push_back({sx * halfW, yc + sy * ry, z + zp});
+    }
+    return rg;
+}
+
+// Helper: continuous curved arc mudguard/fender tightly hugging a wheel tire!
+inline void AddCurvedFender(MeshBuilder& b, int mat, const Vec3& wheelC, float r,
+                            float halfW, float startDeg, float endDeg, int steps = 10)
+{
+    constexpr int WSEGS = 6;
+    auto pt = [&](int is, int iw, float dr) -> Vec3 {
+        const float t = static_cast<float>(is) / steps;
+        const float ang = Core::DegToRad(Core::Lerp(startDeg, endDeg, t));
+        const float u = (static_cast<float>(iw) / WSEGS) * 2.0f - 1.0f;
+        const float taper = 1.0f - 0.24f * std::pow(std::abs(t * 2.0f - 1.0f), 1.8f);
+        const float rr = r + dr - u * u * 0.022f;
+        return {wheelC.x + u * halfW * taper, wheelC.y + std::cos(ang) * rr, wheelC.z + std::sin(ang) * rr};
+    };
+    for (int is = 0; is < steps; ++is)
+    {
+        for (int iw = 0; iw < WSEGS; ++iw)
+        {
+            b.AddQuad(mat, pt(is, iw, 0.012f), pt(is, iw + 1, 0.012f), pt(is + 1, iw + 1, 0.012f), pt(is + 1, iw, 0.012f), {0,0},{1,0},{1,1},{0,1});
+            b.AddQuad(mat, pt(is + 1, iw, 0.0f), pt(is + 1, iw + 1, 0.0f), pt(is, iw + 1, 0.0f), pt(is, iw, 0.0f), {0,0},{1,0},{1,1},{0,1});
+        }
+    }
+}
+
+// ============================================================================
+// 8B. VMS DRIVER 150 (دراجة درايفر — Algeria's #1 Sport Scooter, Bejaia VMS Industrie!)
+//     Smooth-lofted organic 2025 RR bi-tone Metallic Orange & Gunmetal Grey, 13" dual-disc wheels!
+// ============================================================================
+inline SceneModel BuildMotoDriver150()
+{
+    SceneModel m;
+    m.name = "Moto_Driver150";
+    MeshBuilder b(m);
+
+    const int matOrange  = m.AddMaterial({"DRV_MetallicOrange", ColorRGBA::FromSRGB8(236, 86, 14),   0.64f, 0.16f});
+    const int matGrey    = m.AddMaterial({"DRV_GunmetalGrey",   ColorRGBA::FromSRGB8(48, 54, 62),    0.62f, 0.24f});
+    const int matBlack   = m.AddMaterial({"DRV_MattePlastic",   ColorRGBA::FromSRGB8(22, 24, 29),    0.08f, 0.68f});
+    const int matSeat    = m.AddMaterial({"DRV_StitchedSeat",   ColorRGBA::FromSRGB8(26, 28, 32),    0.04f, 0.66f});
+    const int matWhite   = m.AddMaterial({"DRV_SportStripe",    ColorRGBA::FromSRGB8(242, 244, 248), 0.16f, 0.22f});
+    const int matTire    = m.AddMaterial({"DRV_RadialTire",     ColorRGBA::FromSRGB8(18, 20, 24),    0.0f,  0.86f});
+    const int matRim     = m.AddMaterial({"DRV_AlloyRim",       ColorRGBA::FromSRGB8(36, 40, 46),    0.86f, 0.20f});
+    const int matDisc    = m.AddMaterial({"DRV_BrakeDisc",      ColorRGBA::FromSRGB8(202, 208, 214), 0.94f, 0.18f});
+    const int matChrome  = m.AddMaterial({"DRV_Chrome",         ColorRGBA::FromSRGB8(226, 232, 238), 0.96f, 0.12f});
+    const int matRedCal  = m.AddMaterial({"DRV_RedCaliper",     ColorRGBA::FromSRGB8(220, 30, 32),   0.54f, 0.22f});
+    const int matLED     = m.AddMaterial({"DRV_DualOpticLED",   ColorRGBA::FromSRGB8(242, 250, 255), 0.0f,  0.04f, {1.45f, 1.60f, 1.85f}});
+    const int matAmber   = m.AddMaterial({"DRV_BlinkerAmber",   ColorRGBA::FromSRGB8(248, 132, 16),  0.10f, 0.16f, {0.55f, 0.22f, 0.02f}});
+    const int matTail    = m.AddMaterial({"DRV_TailLED",        ColorRGBA::FromSRGB8(248, 22, 26),   0.0f,  0.06f, {1.45f, 0.10f, 0.08f}});
+    const int matDash    = m.AddMaterial({"DRV_LCDPod",         ColorRGBA::FromSRGB8(28, 178, 248),  0.0f,  0.08f, {0.28f, 0.78f, 1.20f}});
+    const int matPlateY  = m.AddMaterial({"DZ_RearPlateYellow", ColorRGBA::FromSRGB8(244, 194, 18),  0.08f, 0.30f});
+
+    auto buildWheel13 = [&](const Vec3& c, float outerR, float w)
+    {
+        const float rimR = outerR * 0.66f;
+        const float minR = (outerR - rimR) * 0.54f;
+        b.AddTorusX(matTire, c, outerR - minR, std::min(minR, w * 0.49f), 28, 12);
+        b.AddCylinderX(matTire, c, outerR * 0.99f, w * 0.60f, 26);
+        b.AddTorusX(matOrange, c + Vec3{ w * 0.32f, 0, 0}, rimR * 0.98f, 0.010f, 24, 6);
+        b.AddTorusX(matOrange, c + Vec3{-w * 0.32f, 0, 0}, rimR * 0.98f, 0.010f, 24, 6);
+        b.AddCylinderX(matRim, c, rimR * 0.92f, w * 0.52f, 22);
+        b.AddCylinderX(matRim, c, rimR * 0.26f, w * 0.86f, 14);
+        b.AddCylinderX(matChrome, c, rimR * 0.11f, w * 1.02f, 10);
+        for (int s = 0; s < 5; ++s)
+        {
+            const float a = (static_cast<float>(s) / 5.0f) * Core::kTwoPi;
+            for (int pair = -1; pair <= 1; pair += 2)
+            {
+                const float ap = a + pair * 0.16f;
+                const Vec3 p0{0, std::cos(a) * rimR * 0.22f, std::sin(a) * rimR * 0.22f};
+                const Vec3 p1{0, std::cos(ap) * rimR * 0.92f, std::sin(ap) * rimR * 0.92f};
+                for (int sx = -1; sx <= 1; sx += 2)
+                    b.AddCylinderBetween(matRim, c + Vec3{sx * w * 0.24f, 0, 0} + p0, c + Vec3{sx * w * 0.27f, 0, 0} + p1, 0.011f, 0.008f, 6);
+            }
+        }
+        b.AddCylinderX(matDisc, c + Vec3{-w * 0.48f, 0, 0}, rimR * 0.80f, 0.008f, 22);
+        b.AddBox(matRedCal,     c + Vec3{-w * 0.52f, 0.03f, rimR * 0.56f}, {0.038f, 0.072f, 0.050f});
+    };
+
+    buildWheel13({0, 0.248f, -0.665f}, 0.248f, 0.126f);
+    buildWheel13({0, 0.254f,  0.655f}, 0.254f, 0.140f);
+
+    // Hydraulic front forks + sleek curved arc mudguard hugging the 13" tire!
+    for (int s = -1; s <= 1; s += 2)
+    {
+        const float fx = s * 0.094f;
+        b.AddCylinderBetween(matGrey,   {fx, 0.248f, -0.665f}, {fx, 0.50f, -0.565f}, 0.022f, 0.022f, 12);
+        b.AddCylinderBetween(matChrome, {fx, 0.48f,  -0.575f}, {fx, 0.89f, -0.410f}, 0.016f, 0.016f, 12);
+    }
+    AddCurvedFender(b, matOrange, {0, 0.248f, -0.665f}, 0.268f, 0.084f, -46.0f, 38.0f, 12);
+
+    // Sculpted sleek smooth-lofted VMS Driver 150 V-nose aerodynamic front shield!
+    {
+        std::vector<std::vector<Vec3>> nose = {
+            MakeScooterRing(-0.80f, 0.57f, 0.67f, 0.065f, 2.2f, -0.045f, 18),
+            MakeScooterRing(-0.74f, 0.52f, 0.78f, 0.155f, 2.3f, -0.055f, 18),
+            MakeScooterRing(-0.66f, 0.46f, 0.88f, 0.215f, 2.4f, -0.050f, 18),
+            MakeScooterRing(-0.56f, 0.40f, 0.94f, 0.232f, 2.5f, -0.032f, 18),
+            MakeScooterRing(-0.46f, 0.34f, 0.96f, 0.220f, 2.6f, -0.012f, 18),
+            MakeScooterRing(-0.37f, 0.30f, 0.92f, 0.192f, 2.7f,  0.008f, 18),
+        };
+        b.AddSmoothLoft(matOrange, nose, true, true);
+        // Dark gunmetal inner legshield & central V-intake aero mask!
+        std::vector<std::vector<Vec3>> mask = {
+            MakeScooterRing(-0.815f, 0.59f, 0.65f, 0.048f, 2.1f, -0.03f, 14),
+            MakeScooterRing(-0.750f, 0.62f, 0.79f, 0.115f, 2.2f, -0.04f, 14),
+            MakeScooterRing(-0.655f, 0.72f, 0.90f, 0.125f, 2.3f, -0.03f, 14),
+            MakeScooterRing(-0.555f, 0.82f, 0.95f, 0.100f, 2.3f, -0.01f, 14),
+        };
+        b.AddSmoothLoft(matGrey, mask, true, true);
+        // Sleek slanted lower keel connecting front apron to floorboard
+        std::vector<std::vector<Vec3>> keel = {
+            MakeScooterRing(-0.54f, 0.24f, 0.42f, 0.195f, 3.0f, 0.0f, 14),
+            MakeScooterRing(-0.34f, 0.19f, 0.33f, 0.212f, 3.4f, 0.0f, 14),
+            MakeScooterRing( 0.08f, 0.19f, 0.33f, 0.216f, 3.4f, 0.0f, 14),
+            MakeScooterRing( 0.28f, 0.24f, 0.40f, 0.205f, 3.0f, 0.0f, 14),
+        };
+        b.AddSmoothLoft(matGrey, keel, true, true);
+    }
+    // Flat ribbed matte-black grip floorboard + white VMS racing side pinstripes + recessed dual-optic eyes!
+    b.AddBox(matBlack, {0, 0.326f, -0.11f}, {0.37f, 0.024f, 0.50f});
+    for (int ri = 0; ri < 6; ++ri)
+        b.AddBox(matGrey, {0, 0.340f, -0.30f + ri * 0.075f}, {0.32f, 0.007f, 0.020f});
+    for (int s = -1; s <= 1; s += 2)
+    {
+        // Angry recessed twin LED headlights + corner amber eyebrow blinkers + sporty white racing flash
+        b.AddSphere(matLED,   {s * 0.105f, 0.635f, -0.768f}, 0.068f, 0.032f, 0.026f, 10, 14);
+        b.AddBox(matAmber,    {s * 0.165f, 0.735f, -0.708f}, {0.062f, 0.020f, 0.042f}, Core::DegToRad(s * 28.0f), Core::DegToRad(-18.0f));
+        b.AddCylinderBetween(matWhite, {s * 0.228f, 0.56f, -0.60f}, {s * 0.222f, 0.78f, -0.45f}, 0.011f, 0.008f, 6);
+    }
+
+    // Smooth sculpted handlebar cowl + smoked flyscreen + glowing cyan digital dash + mirrors + levers!
+    {
+        std::vector<std::vector<Vec3>> hc = {
+            MakeScooterRing(-0.56f, 0.96f, 1.05f, 0.115f, 2.2f, -0.025f, 14),
+            MakeScooterRing(-0.46f, 0.94f, 1.09f, 0.178f, 2.3f, -0.015f, 14),
+            MakeScooterRing(-0.36f, 0.95f, 1.06f, 0.155f, 2.4f,  0.005f, 14),
+        };
+        b.AddSmoothLoft(matOrange, hc, true, true);
+    }
+    b.AddSphere(matBlack, {0, 1.11f, -0.50f}, 0.135f, 0.085f, 0.024f, 10, 14); // Smoked bubble flyscreen!
+    b.AddBox(matDash,     {0, 1.068f,-0.39f}, {0.145f, 0.068f, 0.018f}, 0, Core::DegToRad(26.0f));
+    for (int s = -1; s <= 1; s += 2)
+    {
+        b.AddCylinderBetween(matBlack,  {s * 0.16f, 1.01f, -0.42f}, {s * 0.35f, 1.00f, -0.34f}, 0.018f, 0.021f, 10);
+        b.AddCylinderBetween(matChrome, {s * 0.18f, 1.00f, -0.45f}, {s * 0.32f, 0.99f, -0.39f}, 0.006f, 0.005f, 6);
+        b.AddCylinderBetween(matBlack,  {s * 0.16f, 1.07f, -0.43f}, {s * 0.28f, 1.19f, -0.41f}, 0.008f, 0.007f, 6);
+        b.AddSphere(matBlack,           {s * 0.31f, 1.21f, -0.41f}, 0.068f, 0.038f, 0.018f, 10, 14);
+    }
+
+    // Sleek tapered smooth-lofted sport rear tail bodywork (gunmetal under-belly + metallic orange upper shell!)
+    {
+        std::vector<std::vector<Vec3>> rearBody = {
+            MakeScooterRing(0.06f, 0.31f, 0.64f, 0.195f, 2.5f, 0.0f, 18),
+            MakeScooterRing(0.24f, 0.37f, 0.72f, 0.228f, 2.4f, 0.0f, 18),
+            MakeScooterRing(0.46f, 0.46f, 0.76f, 0.222f, 2.3f, 0.0f, 18),
+            MakeScooterRing(0.68f, 0.56f, 0.78f, 0.188f, 2.2f, 0.0f, 18),
+            MakeScooterRing(0.86f, 0.65f, 0.78f, 0.132f, 2.1f, 0.025f, 18),
+        };
+        b.AddSmoothLoft(matOrange, rearBody, true, true);
+        // Sculpted lower dark-grey fairing skirt blending into rear wheel well
+        std::vector<std::vector<Vec3>> under = {
+            MakeScooterRing(0.08f, 0.27f, 0.46f, 0.198f, 2.8f, 0.0f, 14),
+            MakeScooterRing(0.32f, 0.34f, 0.52f, 0.205f, 2.6f, 0.0f, 14),
+            MakeScooterRing(0.58f, 0.44f, 0.58f, 0.175f, 2.4f, 0.0f, 14),
+        };
+        b.AddSmoothLoft(matGrey, under, true, true);
+        // Smooth sculpted contoured stepped saddle (10-ring ergonomic loft!)
+        std::vector<std::vector<Vec3>> saddle = {
+            MakeScooterRing(0.04f, 0.61f, 0.70f, 0.125f, 2.2f, 0.0f, 16),
+            MakeScooterRing(0.18f, 0.66f, 0.77f, 0.178f, 2.2f, 0.0f, 16),
+            MakeScooterRing(0.36f, 0.69f, 0.79f, 0.188f, 2.3f, 0.0f, 16),
+            MakeScooterRing(0.54f, 0.72f, 0.83f, 0.176f, 2.3f, 0.0f, 16),
+            MakeScooterRing(0.72f, 0.74f, 0.83f, 0.145f, 2.2f, 0.0f, 16),
+            MakeScooterRing(0.82f, 0.74f, 0.80f, 0.095f, 2.0f, 0.0f, 16),
+        };
+        b.AddSmoothLoft(matSeat, saddle, true, true);
+    }
+    for (int s = -1; s <= 1; s += 2)
+    {
+        b.AddCylinderBetween(matWhite,  {s * 0.228f, 0.58f, 0.24f}, {s * 0.185f, 0.70f, 0.72f}, 0.011f, 0.008f, 6);
+        b.AddCylinderBetween(matGrey,   {s * 0.168f, 0.79f, 0.58f}, {s * 0.135f, 0.82f, 0.89f}, 0.015f, 0.013f, 8);
+        b.AddCylinderBetween(matChrome, {s * 0.185f, 0.37f, 0.24f}, {s * 0.270f, 0.37f, 0.26f}, 0.012f, 0.010f, 6);
+    }
+    b.AddCylinderBetween(matGrey, {-0.135f, 0.82f, 0.89f}, {0.135f, 0.82f, 0.89f}, 0.014f, 0.014f, 8);
+    // Left CVT aluminum engine case + red rear shock + right upswept muffler + heat shield + DZ plate!
+    b.AddBox(matGrey,   {-0.145f, 0.28f, 0.47f}, {0.105f, 0.14f, 0.42f});
+    b.AddSphere(matBlack,{-0.175f, 0.41f, 0.52f}, 0.052f, 0.068f, 0.14f, 8, 12);
+    b.AddCylinderBetween(matRedCal, {-0.135f, 0.34f, 0.60f}, {-0.115f, 0.58f, 0.48f}, 0.026f, 0.026f, 10);
+    b.AddCylinderBetween(matChrome, {0.13f, 0.24f, 0.24f}, {0.185f, 0.30f, 0.46f}, 0.021f, 0.025f, 10);
+    b.AddCylinderBetween(matBlack,  {0.185f,0.31f, 0.45f}, {0.212f, 0.45f, 0.85f}, 0.054f, 0.062f, 14);
+    b.AddBox(matChrome,             {0.248f,0.38f, 0.65f}, {0.014f, 0.082f,0.30f}, 0, Core::DegToRad(-20.0f));
+    b.AddCylinderBetween(matChrome, {0.210f,0.45f, 0.84f}, {0.218f, 0.47f, 0.89f}, 0.024f, 0.022f, 10);
+    b.AddBox(matTail,   {0, 0.72f, 0.88f}, {0.19f, 0.082f, 0.036f});
+    b.AddBox(matAmber,  {-0.125f, 0.71f, 0.86f}, {0.048f, 0.055f, 0.030f});
+    b.AddBox(matAmber,  { 0.125f, 0.71f, 0.86f}, {0.048f, 0.055f, 0.030f});
+    b.AddBox(matBlack,  {0, 0.50f, 0.87f}, {0.16f, 0.28f, 0.024f}, 0, Core::DegToRad(22.0f));
+    b.AddBox(matPlateY, {0, 0.48f, 0.90f}, {0.21f, 0.15f, 0.014f}, 0, Core::DegToRad(22.0f));
+    return m;
+}
+
+// ============================================================================
+// 8C. VMS COXI / CUXI 115 (دراجة كوكسي — Iconic Soft-Rounded Retro-Square Algerian Scooter!)
+//     Smooth pillowed-superellipse Emerald Metallic & Pearl Cream shell, stitched tan bench, 10" whitewalls!
+// ============================================================================
+inline SceneModel BuildMotoCoxi115()
+{
+    SceneModel m;
+    m.name = "Moto_Coxi115";
+    MeshBuilder b(m);
+
+    const int matEmerald = m.AddMaterial({"CX_EmeraldMet",  ColorRGBA::FromSRGB8(12, 118, 86),   0.62f, 0.15f});
+    const int matCream   = m.AddMaterial({"CX_PearlCream",  ColorRGBA::FromSRGB8(244, 237, 222), 0.24f, 0.18f});
+    const int matTanSeat = m.AddMaterial({"CX_TanLeather",  ColorRGBA::FromSRGB8(136, 74, 34),   0.04f, 0.58f});
+    const int matBlack   = m.AddMaterial({"CX_MatteBlack",  ColorRGBA::FromSRGB8(24, 26, 30),    0.08f, 0.68f});
+    const int matChrome  = m.AddMaterial({"CX_MirrorChrome",ColorRGBA::FromSRGB8(232, 236, 242), 0.98f, 0.08f});
+    const int matTire    = m.AddMaterial({"CX_Tire10",      ColorRGBA::FromSRGB8(19, 21, 25),    0.0f,  0.86f});
+    const int matRim     = m.AddMaterial({"CX_SilverAlloy", ColorRGBA::FromSRGB8(198, 204, 212), 0.90f, 0.18f});
+    const int matLED     = m.AddMaterial({"CX_RetroLamp",   ColorRGBA::FromSRGB8(255, 248, 226), 0.0f,  0.04f, {1.45f, 1.42f, 1.25f}});
+    const int matAmber   = m.AddMaterial({"CX_Amber",       ColorRGBA::FromSRGB8(248, 146, 20),  0.10f, 0.16f, {0.50f, 0.24f, 0.04f}});
+    const int matTail    = m.AddMaterial({"CX_RubyTail",    ColorRGBA::FromSRGB8(242, 24, 34),   0.0f,  0.06f, {1.40f, 0.10f, 0.10f}});
+    const int matPlateY  = m.AddMaterial({"DZ_RearPlateYellow", ColorRGBA::FromSRGB8(244, 194, 18), 0.08f, 0.30f});
+
+    auto buildWheel10 = [&](const Vec3& c, float outerR, float w)
+    {
+        const float rimR = outerR * 0.62f;
+        const float minR = (outerR - rimR) * 0.56f;
+        b.AddTorusX(matTire, c, outerR - minR, std::min(minR, w * 0.49f), 26, 12);
+        b.AddCylinderX(matTire, c, outerR * 0.99f, w * 0.58f, 24);
+        b.AddTorusX(matCream, c + Vec3{ w * 0.35f, 0, 0}, rimR * 1.12f, 0.013f, 24, 6);
+        b.AddTorusX(matCream, c + Vec3{-w * 0.35f, 0, 0}, rimR * 1.12f, 0.013f, 24, 6);
+        b.AddCylinderX(matRim, c, rimR * 0.92f, w * 0.56f, 22);
+        b.AddCylinderX(matChrome, c, rimR * 0.22f, w * 0.92f, 14);
+        for (int s = 0; s < 5; ++s)
+        {
+            const float a = (static_cast<float>(s) / 5.0f) * Core::kTwoPi;
+            b.AddCylinderBetween(matChrome,
+                c + Vec3{0, std::cos(a) * rimR * 0.20f, std::sin(a) * rimR * 0.20f},
+                c + Vec3{0, std::cos(a) * rimR * 0.88f, std::sin(a) * rimR * 0.88f}, 0.014f, 0.011f, 8);
+        }
+    };
+
+    buildWheel10({0, 0.212f, -0.595f}, 0.212f, 0.108f);
+    buildWheel10({0, 0.212f,  0.595f}, 0.212f, 0.114f);
+
+    for (int s = -1; s <= 1; s += 2)
+        b.AddCylinderBetween(matChrome, {s * 0.080f, 0.212f, -0.595f}, {s * 0.080f, 0.80f, -0.40f}, 0.017f, 0.017f, 12);
+    // Smooth retro dome curved front fender + chrome bird crest!
+    AddCurvedFender(b, matEmerald, {0, 0.212f, -0.595f}, 0.232f, 0.082f, -52.0f, 44.0f, 12);
+    b.AddSphere(matChrome, {0, 0.456f, -0.680f}, 0.018f, 0.016f, 0.052f, 8, 12);
+
+    // Pillowed soft-rounded superellipse CUXI front shield (emerald metallic + pearl-cream center inlay!)
+    {
+        std::vector<std::vector<Vec3>> shield = {
+            MakeScooterRing(-0.62f, 0.50f, 0.78f, 0.145f, 3.2f, -0.025f, 20),
+            MakeScooterRing(-0.56f, 0.43f, 0.85f, 0.208f, 3.4f, -0.028f, 20),
+            MakeScooterRing(-0.46f, 0.36f, 0.88f, 0.218f, 3.5f, -0.015f, 20),
+            MakeScooterRing(-0.37f, 0.30f, 0.86f, 0.198f, 3.4f,  0.005f, 20),
+        };
+        b.AddSmoothLoft(matEmerald, shield, true, true);
+        std::vector<std::vector<Vec3>> inlay = {
+            MakeScooterRing(-0.635f, 0.54f, 0.76f, 0.105f, 3.2f, -0.02f, 16),
+            MakeScooterRing(-0.585f, 0.48f, 0.82f, 0.142f, 3.3f, -0.02f, 16),
+            MakeScooterRing(-0.535f, 0.47f, 0.82f, 0.132f, 3.3f, -0.01f, 16),
+        };
+        b.AddSmoothLoft(matCream, inlay, true, true);
+        // Smooth rounded step-through floorboard deck
+        std::vector<std::vector<Vec3>> deck = {
+            MakeScooterRing(-0.39f, 0.20f, 0.30f, 0.212f, 3.8f, 0.0f, 16),
+            MakeScooterRing( 0.14f, 0.20f, 0.30f, 0.218f, 3.8f, 0.0f, 16),
+        };
+        b.AddSmoothLoft(matEmerald, deck, true, true);
+        // Classic curved Vespa/Cuxi wide pillowed rear body shell!
+        std::vector<std::vector<Vec3>> rear = {
+            MakeScooterRing(0.08f, 0.30f, 0.64f, 0.205f, 3.2f, 0.0f, 20),
+            MakeScooterRing(0.24f, 0.34f, 0.68f, 0.236f, 3.2f, 0.0f, 20),
+            MakeScooterRing(0.46f, 0.37f, 0.69f, 0.238f, 3.2f, 0.0f, 20),
+            MakeScooterRing(0.64f, 0.42f, 0.68f, 0.205f, 3.0f, 0.015f, 20),
+            MakeScooterRing(0.75f, 0.49f, 0.66f, 0.148f, 2.8f, 0.030f, 20),
+        };
+        b.AddSmoothLoft(matEmerald, rear, true, true);
+        // Plush pillowed stitched tan leather bench seat (seamless rounded top!)
+        std::vector<std::vector<Vec3>> bench = {
+            MakeScooterRing(0.10f, 0.65f, 0.74f, 0.145f, 2.5f, 0.0f, 18),
+            MakeScooterRing(0.22f, 0.67f, 0.78f, 0.188f, 2.8f, 0.0f, 18),
+            MakeScooterRing(0.52f, 0.68f, 0.79f, 0.192f, 2.8f, 0.0f, 18),
+            MakeScooterRing(0.68f, 0.67f, 0.77f, 0.158f, 2.5f, 0.0f, 18),
+            MakeScooterRing(0.74f, 0.66f, 0.73f, 0.105f, 2.2f, 0.0f, 18),
+        };
+        b.AddSmoothLoft(matTanSeat, bench, true, true);
+    }
+    b.AddBox(matBlack, {0, 0.304f, -0.12f}, {0.36f, 0.016f, 0.44f});
+    // Iconic rounded-square chrome headlamp bezel + side cream racing ovals & chrome trim strips!
+    b.AddSphere(matChrome, {0, 0.68f, -0.635f}, 0.095f, 0.072f, 0.038f, 12, 18);
+    b.AddSphere(matLED,    {0, 0.68f, -0.660f}, 0.076f, 0.056f, 0.018f, 12, 18);
+    b.AddBox(matChrome,    {0, 0.55f, -0.642f}, {0.115f, 0.022f, 0.018f});
+    for (int s = -1; s <= 1; s += 2)
+    {
+        b.AddSphere(matChrome, {s * 0.158f, 0.68f, -0.605f}, 0.032f, 0.034f, 0.024f, 8, 12);
+        b.AddSphere(matAmber,  {s * 0.158f, 0.68f, -0.622f}, 0.024f, 0.026f, 0.014f, 8, 12);
+        b.AddSphere(matCream,  {s * 0.232f, 0.52f,  0.40f},  0.016f, 0.095f, 0.225f, 10, 16);
+        b.AddCylinderBetween(matChrome, {s * 0.244f, 0.52f, 0.22f}, {s * 0.244f, 0.52f, 0.58f}, 0.008f, 0.008f, 8);
+    }
+
+    // Exposed chrome handlebar risers + oval retro chrome speedo + iconic round chrome mirrors!
+    b.AddCylinderBetween(matChrome, {0, 0.85f, -0.43f}, {0, 0.97f, -0.39f}, 0.022f, 0.020f, 14);
+    b.AddCylinderBetween(matChrome, {-0.26f, 0.97f, -0.35f}, {0.26f, 0.97f, -0.35f}, 0.015f, 0.015f, 12);
+    b.AddSphere(matChrome, {0, 1.00f, -0.42f}, 0.075f, 0.048f, 0.042f, 10, 16);
+    for (int s = -1; s <= 1; s += 2)
+    {
+        b.AddCylinderBetween(matTanSeat,{s * 0.21f, 0.97f, -0.35f}, {s * 0.33f, 0.96f, -0.31f}, 0.020f, 0.020f, 12);
+        b.AddCylinderBetween(matChrome, {s * 0.17f, 0.98f, -0.36f}, {s * 0.26f, 1.14f, -0.36f}, 0.007f, 0.007f, 8);
+        b.AddSphere(matChrome,          {s * 0.28f, 1.17f, -0.36f}, 0.056f, 0.056f, 0.016f, 12, 18);
+    }
+    b.AddCylinderBetween(matChrome, {-0.16f, 0.72f, 0.60f}, {-0.15f, 0.76f, 0.82f}, 0.013f, 0.013f, 8);
+    b.AddCylinderBetween(matChrome, { 0.16f, 0.72f, 0.60f}, { 0.15f, 0.76f, 0.82f}, 0.013f, 0.013f, 8);
+    b.AddCylinderBetween(matChrome, {-0.15f, 0.76f, 0.82f}, { 0.15f, 0.76f, 0.82f}, 0.013f, 0.013f, 8);
+    b.AddCylinderBetween(matBlack,  {0.16f, 0.24f, 0.36f}, {0.19f, 0.30f, 0.74f}, 0.048f, 0.052f, 14);
+    b.AddBox(matChrome,             {0.228f,0.28f, 0.55f}, {0.014f,0.076f,0.28f}, 0, Core::DegToRad(-10.0f));
+    b.AddBox(matRim,                {-0.14f,0.24f, 0.42f}, {0.095f,0.13f, 0.38f});
+    b.AddSphere(matChrome,          {0, 0.58f, 0.765f}, 0.086f, 0.052f, 0.026f, 10, 14);
+    b.AddSphere(matTail,            {0, 0.58f, 0.784f}, 0.068f, 0.040f, 0.014f, 10, 14);
+    b.AddBox(matBlack,              {0, 0.40f, 0.76f}, {0.15f, 0.22f, 0.022f}, 0, Core::DegToRad(16.0f));
+    b.AddBox(matPlateY,             {0, 0.39f, 0.78f}, {0.20f, 0.14f, 0.014f}, 0, Core::DegToRad(16.0f));
+    return m;
+}
+
+// ============================================================================
+// 8D. VMS JOCKEY / JOC-i 125 (دراجة جوكي — Legendary Agile Algerian Youth Scooter!)
+//     Smooth-lofted sharp V-beak Cobalt Blue & Gloss Black aero fairing, crystal bar lamp & spoiler!
+// ============================================================================
+inline SceneModel BuildMotoJockey125()
+{
+    SceneModel m;
+    m.name = "Moto_Jockey125";
+    MeshBuilder b(m);
+
+    const int matCobalt  = m.AddMaterial({"JCK_CobaltBlue", ColorRGBA::FromSRGB8(16, 86, 208),   0.66f, 0.15f});
+    const int matBlack   = m.AddMaterial({"JCK_GlossBlack", ColorRGBA::FromSRGB8(18, 20, 25),    0.36f, 0.18f});
+    const int matMatteBk = m.AddMaterial({"JCK_MatteTrim",  ColorRGBA::FromSRGB8(26, 28, 34),    0.08f, 0.68f});
+    const int matSilver  = m.AddMaterial({"JCK_SilverTrim", ColorRGBA::FromSRGB8(208, 214, 222), 0.90f, 0.18f});
+    const int matChrome  = m.AddMaterial({"JCK_Chrome",     ColorRGBA::FromSRGB8(228, 234, 240), 0.96f, 0.10f});
+    const int matRedShk  = m.AddMaterial({"JCK_RedShock",   ColorRGBA::FromSRGB8(226, 28, 34),   0.50f, 0.22f});
+    const int matSeat    = m.AddMaterial({"JCK_SportSeat",  ColorRGBA::FromSRGB8(24, 26, 30),    0.04f, 0.64f});
+    const int matTire    = m.AddMaterial({"JCK_Tire10",     ColorRGBA::FromSRGB8(18, 20, 24),    0.0f,  0.86f});
+    const int matLED     = m.AddMaterial({"JCK_CrystalLED", ColorRGBA::FromSRGB8(240, 248, 255), 0.0f,  0.04f, {1.50f, 1.62f, 1.85f}});
+    const int matAmber   = m.AddMaterial({"JCK_Amber",      ColorRGBA::FromSRGB8(248, 134, 18),  0.10f, 0.16f, {0.55f, 0.24f, 0.02f}});
+    const int matTail    = m.AddMaterial({"JCK_TailRed",    ColorRGBA::FromSRGB8(248, 22, 28),   0.0f,  0.06f, {1.45f, 0.10f, 0.08f}});
+    const int matPlateY  = m.AddMaterial({"DZ_RearPlateYellow", ColorRGBA::FromSRGB8(244, 194, 18), 0.08f, 0.30f});
+
+    auto buildJckWheel = [&](const Vec3& c, float outerR, float w, bool hasDisc)
+    {
+        const float rimR = outerR * 0.64f;
+        const float minR = (outerR - rimR) * 0.56f;
+        b.AddTorusX(matTire, c, outerR - minR, std::min(minR, w * 0.49f), 26, 12);
+        b.AddCylinderX(matTire, c, outerR * 0.99f, w * 0.60f, 24);
+        b.AddTorusX(matCobalt, c + Vec3{ w * 0.32f, 0, 0}, rimR * 0.97f, 0.010f, 22, 6);
+        b.AddTorusX(matCobalt, c + Vec3{-w * 0.32f, 0, 0}, rimR * 0.97f, 0.010f, 22, 6);
+        b.AddCylinderX(matBlack, c, rimR * 0.90f, w * 0.56f, 22);
+        b.AddCylinderX(matSilver, c, rimR * 0.24f, w * 0.88f, 14);
+        for (int s = 0; s < 6; ++s)
+        {
+            const float a = (static_cast<float>(s) / 6.0f) * Core::kTwoPi;
+            b.AddCylinderBetween(matSilver,
+                c + Vec3{0, std::cos(a) * rimR * 0.22f, std::sin(a) * rimR * 0.22f},
+                c + Vec3{0, std::cos(a) * rimR * 0.88f, std::sin(a) * rimR * 0.88f}, 0.012f, 0.009f, 6);
+        }
+        if (hasDisc)
+        {
+            b.AddCylinderX(matSilver, c + Vec3{-w * 0.48f, 0, 0}, rimR * 0.80f, 0.008f, 22);
+            b.AddBox(matRedShk,       c + Vec3{-w * 0.52f, 0.02f, rimR * 0.55f}, {0.036f, 0.068f, 0.048f});
+        }
+    };
+
+    buildJckWheel({0, 0.226f, -0.665f}, 0.226f, 0.116f, true);
+    buildJckWheel({0, 0.226f,  0.665f}, 0.226f, 0.118f, false);
+
+    for (int s = -1; s <= 1; s += 2)
+    {
+        b.AddCylinderBetween(matBlack,  {s * 0.086f, 0.226f, -0.665f}, {s * 0.086f, 0.46f, -0.57f}, 0.020f, 0.020f, 12);
+        b.AddCylinderBetween(matChrome, {s * 0.086f, 0.44f,  -0.58f},  {s * 0.086f, 0.84f, -0.42f}, 0.015f, 0.015f, 12);
+    }
+    AddCurvedFender(b, matCobalt, {0, 0.226f, -0.665f}, 0.246f, 0.080f, -46.0f, 38.0f, 12);
+
+    // Smooth-lofted sharp aerodynamic JOC-i triangular V-beak apron + sleek tail + handlebar diamond pod!
+    {
+        std::vector<std::vector<Vec3>> beak = {
+            MakeScooterRing(-0.79f, 0.56f, 0.64f, 0.055f, 1.9f, -0.050f, 18),
+            MakeScooterRing(-0.71f, 0.50f, 0.77f, 0.145f, 2.0f, -0.058f, 18),
+            MakeScooterRing(-0.61f, 0.43f, 0.85f, 0.205f, 2.2f, -0.046f, 18),
+            MakeScooterRing(-0.50f, 0.36f, 0.89f, 0.212f, 2.4f, -0.022f, 18),
+            MakeScooterRing(-0.39f, 0.30f, 0.86f, 0.185f, 2.5f,  0.005f, 18),
+        };
+        b.AddSmoothLoft(matCobalt, beak, true, true);
+        // Gloss-black central sporty V-tie nose shield
+        std::vector<std::vector<Vec3>> tie = {
+            MakeScooterRing(-0.80f, 0.58f, 0.63f, 0.040f, 1.9f, -0.04f, 12),
+            MakeScooterRing(-0.70f, 0.62f, 0.79f, 0.082f, 2.0f, -0.04f, 12),
+            MakeScooterRing(-0.58f, 0.72f, 0.88f, 0.092f, 2.1f, -0.02f, 12),
+        };
+        b.AddSmoothLoft(matBlack, tie, true, true);
+        // Sculpted flat sport floorboard deck with cobalt aero skirts
+        std::vector<std::vector<Vec3>> deck = {
+            MakeScooterRing(-0.42f, 0.20f, 0.29f, 0.202f, 3.2f, 0.0f, 16),
+            MakeScooterRing( 0.16f, 0.20f, 0.29f, 0.206f, 3.2f, 0.0f, 16),
+        };
+        b.AddSmoothLoft(matCobalt, deck, true, true);
+        // Smooth handlebar diamond headlamp cowl!
+        std::vector<std::vector<Vec3>> hc = {
+            MakeScooterRing(-0.56f, 0.90f, 0.99f, 0.125f, 2.1f, -0.030f, 16),
+            MakeScooterRing(-0.45f, 0.88f, 1.03f, 0.188f, 2.2f, -0.015f, 16),
+            MakeScooterRing(-0.35f, 0.90f, 1.00f, 0.152f, 2.3f,  0.005f, 16),
+        };
+        b.AddSmoothLoft(matCobalt, hc, true, true);
+        // Swept angular-smooth rear tail body!
+        std::vector<std::vector<Vec3>> tail = {
+            MakeScooterRing(0.08f, 0.29f, 0.62f, 0.186f, 2.4f, 0.0f, 18),
+            MakeScooterRing(0.28f, 0.36f, 0.69f, 0.214f, 2.3f, 0.0f, 18),
+            MakeScooterRing(0.50f, 0.45f, 0.73f, 0.204f, 2.2f, 0.0f, 18),
+            MakeScooterRing(0.70f, 0.56f, 0.74f, 0.165f, 2.1f, 0.015f, 18),
+            MakeScooterRing(0.84f, 0.63f, 0.74f, 0.112f, 2.0f, 0.025f, 18),
+        };
+        b.AddSmoothLoft(matCobalt, tail, true, true);
+        // Sculpted slim ergonomic sport seat
+        std::vector<std::vector<Vec3>> seat = {
+            MakeScooterRing(0.08f, 0.60f, 0.69f, 0.118f, 2.2f, 0.0f, 16),
+            MakeScooterRing(0.26f, 0.65f, 0.75f, 0.172f, 2.2f, 0.0f, 16),
+            MakeScooterRing(0.54f, 0.68f, 0.78f, 0.168f, 2.2f, 0.0f, 16),
+            MakeScooterRing(0.74f, 0.70f, 0.78f, 0.132f, 2.1f, 0.0f, 16),
+            MakeScooterRing(0.82f, 0.70f, 0.75f, 0.082f, 2.0f, 0.0f, 16),
+        };
+        b.AddSmoothLoft(matSeat, seat, true, true);
+    }
+    b.AddBox(matMatteBk, {0, 0.294f, -0.13f}, {0.35f, 0.018f, 0.50f});
+    // Signature JOCKEY crystal diamond headlamp + vertical boomerang side blinkers + silver accents!
+    b.AddSphere(matLED, {0, 0.945f, -0.578f}, 0.092f, 0.044f, 0.024f, 10, 16);
+    for (int s = -1; s <= 1; s += 2)
+    {
+        b.AddSphere(matAmber, {s * 0.142f, 0.635f, -0.718f}, 0.028f, 0.058f, 0.022f, 8, 12);
+        b.AddCylinderBetween(matSilver, {s * 0.214f, 0.55f, 0.26f}, {s * 0.165f, 0.67f, 0.72f}, 0.010f, 0.008f, 6);
+        b.AddCylinderBetween(matMatteBk,{s * 0.17f, 0.95f, -0.42f}, {s * 0.36f, 0.94f, -0.34f}, 0.018f, 0.020f, 10);
+        b.AddCylinderBetween(matChrome, {s * 0.19f, 0.94f, -0.45f}, {s * 0.33f, 0.93f, -0.39f}, 0.006f, 0.005f, 6);
+        b.AddCylinderBetween(matBlack,  {s * 0.16f, 1.02f, -0.43f}, {s * 0.28f, 1.14f, -0.41f}, 0.007f, 0.006f, 6);
+        b.AddSphere(matBlack,           {s * 0.31f, 1.16f, -0.41f}, 0.064f, 0.036f, 0.016f, 10, 14);
+    }
+    // Signature JOCKEY swept silver rear sport spoiler wing + red coil shock + exhaust + DZ plate!
+    b.AddSphere(matSilver, {0, 0.805f, 0.83f}, 0.155f, 0.018f, 0.088f, 8, 16);
+    b.AddCylinderBetween(matSilver, {-0.12f, 0.72f, 0.72f}, {-0.12f, 0.80f, 0.82f}, 0.016f, 0.014f, 8);
+    b.AddCylinderBetween(matSilver, { 0.12f, 0.72f, 0.72f}, { 0.12f, 0.80f, 0.82f}, 0.016f, 0.014f, 8);
+    b.AddBox(matSilver,  {-0.14f, 0.26f, 0.46f}, {0.095f, 0.13f, 0.42f});
+    b.AddCylinderBetween(matRedShk, {-0.13f, 0.30f, 0.62f}, {-0.11f, 0.56f, 0.50f}, 0.026f, 0.026f, 10);
+    b.AddCylinderBetween(matChrome, {0.12f, 0.22f, 0.26f}, {0.175f, 0.29f, 0.48f}, 0.020f, 0.024f, 10);
+    b.AddCylinderBetween(matBlack,  {0.175f,0.30f, 0.46f}, {0.205f, 0.46f, 0.84f}, 0.052f, 0.058f, 14);
+    b.AddBox(matSilver,             {0.238f,0.38f, 0.65f}, {0.014f, 0.078f,0.28f}, 0, Core::DegToRad(-24.0f));
+    b.AddSphere(matTail,            {0, 0.68f, 0.848f}, 0.092f, 0.042f, 0.022f, 8, 14);
+    b.AddBox(matMatteBk,            {0, 0.45f, 0.83f}, {0.15f, 0.26f, 0.022f}, 0, Core::DegToRad(24.0f));
+    b.AddBox(matPlateY,             {0, 0.43f, 0.86f}, {0.20f, 0.14f, 0.014f}, 0, Core::DegToRad(24.0f));
     return m;
 }
 

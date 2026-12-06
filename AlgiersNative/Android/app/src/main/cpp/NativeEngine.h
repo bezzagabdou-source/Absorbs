@@ -82,7 +82,13 @@ enum TextureSlot : int
     TEX_DZ_SIDEWALK_TILE = 44,
     TEX_DZ_WEATHERED_PLASTER = 45,
     TEX_LAMA_LACOSTE_BACK = 46,
-    TEX_COUNT          = 47
+    // v9.0.0: El Houma Realism — Waving Algerian Flag, Hanout Ammi Omar, Real Ground/Asphalt/Peeling Wall!
+    TEX_ALGERIA_FLAG      = 47,
+    TEX_HANOUT_OMAR       = 48,
+    TEX_GROUND_REAL       = 49,
+    TEX_ASPHALT_CRACKED   = 50,
+    TEX_WALL_STREET       = 51,
+    TEX_COUNT             = 52
 };
 
 inline constexpr int EXT_GLB_COUNT = 96;
@@ -131,7 +137,12 @@ enum SettingKey : int
     SET_MISSION_SELECT  = 36, // 0..23 jump to any LAMA gang mission chapter!
     SET_MISSION_SKIP_PARLEY = 37, // 1=skip active gang parley dialogue straight to action
     SET_SAVE_RESPECT    = 38, // Restore saved LAMA respect XP
-    SET_CLEAR_WANTED    = 39  // Pay off heat / reset wanted stars
+    SET_CLEAR_WANTED    = 39, // Pay off heat / reset wanted stars
+    // v9.0.0: Hanout Ammi Omar grocery shop & visual weapon armory commands!
+    SET_HANOUT_BUY      = 40, // 0..13 authentic 100% Algerian product purchase
+    SET_HANOUT_EVENT    = 41, // 1=open(bell+LAMA greet), 2=Ammi Omar reply, 3=close(bye), 4=LAMA thanks
+    SET_EQUIP_WEAPON    = 42, // 0=Unarmed, 1=Krondari, 2=Pistol9mm, 3=Smoke Rym cigarette
+    SET_BUY_AMMO        = 43  // +15 rounds 9mm ammo (400 DZD)
 };
 
 struct ExternalGlbSlot
@@ -210,6 +221,30 @@ enum AudioEventCode : int
     AE_PED_PANIC        = 122,
     AE_HIT_CONFIRM      = 123,
     AE_KILL_CONFIRM     = 124,
+    // v9.0.0: Authentic Algerian street SFX + Hanout Ammi Omar (حانوت عمي عمر) neural human Arabic voices!
+    AE_SHOP_BELL        = 125,
+    AE_CASH_REGISTER    = 126,
+    AE_SODA_OPEN        = 127,
+    AE_FOOD_CRUNCH      = 128,
+    AE_DODANE_THUMP     = 129,
+    AE_SCOOTER_REV      = 130,
+    AE_FLAG_FLAP        = 131,
+    AE_FOOTSTEP_CONCRETE = 132,
+    AE_WEAPON_EQUIP     = 133,
+    AE_CAR_DOOR_SLAM    = 134,
+    AE_STREET_CROWD     = 135,
+    AE_HANOUT_LAMA_GREET = 136,
+    AE_HANOUT_OMAR_GREET = 137,
+    AE_HANOUT_BUY_DRINK  = 138,
+    AE_HANOUT_BUY_FOOD   = 139,
+    AE_HANOUT_BUY_SNACK  = 140,
+    AE_HANOUT_BUY_CIG    = 141,
+    AE_HANOUT_NO_MONEY   = 142,
+    AE_HANOUT_OMAR_BYE   = 143,
+    AE_HANOUT_LAMA_THANKS = 144,
+    AE_VENDOR_GARANTITA  = 145,
+    AE_HANOUT_BUY_CAFE   = 146,
+    AE_HANOUT_OMAR_GREET2 = 147,
     // v7.0.0: 24 neural AI Arabic mission voices (200+id = parley meet, 300+id = mission complete!)
     AE_MISSION_MEET_BASE = 200,
     AE_MISSION_DONE_BASE = 300
@@ -731,6 +766,14 @@ private:
     GpuMesh meshWheel3d_;
     GpuMesh meshQamisPart_[4]; // 0=torso, 1=skirt, 2=sleeve, 3=thigh-drape
     GpuMesh meshTmax_;
+    // v9.0.0: 3 iconic drivable smooth-lofted Algerian motorcycles (VMS Driver 150, Coxi 115, Jockey 125)!
+    GpuMesh meshMotoDriver_;
+    GpuMesh meshMotoCoxi_;
+    GpuMesh meshMotoJockey_;
+    // v9.0.0: El Houma Realism static batches (yajour brick houses, peeling walls, trash/dumpsters, curbs, manholes)
+    GpuMesh meshStreetRealismV9_;
+    GpuDrawBatch batchAlgeriaFlag_;   // 16x10 subdivided double-sided GPU-waving cloth mesh!
+    GpuDrawBatch batchHanoutFacade_;  // Crisp front-facing Hanout Ammi Omar UV quad!
     std::vector<GpuMesh> meshCars_; // 7 Algerian cars!
     GpuMesh meshKrondari_;
     GpuMesh meshPistol_;
@@ -786,6 +829,11 @@ private:
     void StepPoliceAndGangEntities(float dt);
     void SpawnMissionRivals(int count, float targetX, float targetZ);
     void RenderGangMissionWorld(bool shadowOnly, const Mat4* lightVP);
+    void BuildAlgiersStreetRealismV9();
+    void RenderAlgiersStreetRealismV9(bool shadowOnly, const Mat4* lightVP);
+    void StepRealismAudioAndHanout(float dt);
+    void HandleHanoutPurchase(int itemIdx);
+    const GpuMesh& GetActiveMotoMesh() const noexcept;
     void SnapCameraImmediate();
     float SampleWalkableFloorY(float x, float z, bool& outInsideMosque) const;
     bool IsPointOnRoadAsphalt(float x, float z, float extraMarginM = 0.0f) const;
@@ -813,8 +861,24 @@ private:
     bool waterUltra_ = true;
     bool useExtHumans_ = true;
     bool insideMosque_ = false;
-    int activeMotoGlbSlot_ = -1; // -1 = signature 2026 Yamaha TMAX 560, 22..24 = bonus Mint motos
+    int activeMotoGlbSlot_ = -1; // -1 = native smooth-lofted moto (see activeCustomMoto_), 22..24 = CC0 motos
+    int activeCustomMoto_ = 0;   // v9.0.0: 0=TMAX 560, 1=VMS Driver 150, 2=VMS Coxi 115, 3=VMS Jockey 125
     int customCarGlbOverride_ = -1; // 0..21 or 72..79 when picked directly in Garage
+    struct FlagInst { Core::Vec3 basePos; float poleH = 12.0f; float widthM = 3.9f; float heightM = 2.6f; float yawRad = 0.0f; float phase = 0.0f; };
+    struct HanoutShopInst { Core::Vec3 pos; float yawRad = 0.0f; float widthM = 7.4f; float depthM = 5.4f; float heightM = 4.2f; int districtTag = 0; };
+    struct ParkedMotoShowcase { Core::Vec3 pos; float yawRad = 0.0f; int motoKind = 1; }; // 1=Driver, 2=Coxi, 3=Jockey
+    std::vector<FlagInst> algeriaFlags_;
+    std::vector<HanoutShopInst> hanoutShops_;
+    std::vector<ParkedMotoShowcase> showcaseMotos_;
+    bool nearHanoutOmar_ = false;
+    float nearHanoutDistM_ = 999.0f;
+    int nearHanoutIdx_ = -1;
+    float prevDodaneLift_ = 0.0f;
+    float dodaneSfxCdS_ = 0.0f;
+    int lastFootstepHalf_ = -1;
+    float vendorVoiceCdS_ = 9.0f;
+    float flagFlapCdS_ = 4.0f;
+    bool hanoutGreetToggle_ = false;
     int heroGlbStyle_ = 0;       // 0=slot88(tracksuit), 1=slot60(young man), 2=slot89(street), 3=slot61(casual)
     Core::Vec3 camFwdCache_{0, 0, -1};
     float camCosHalfCone_ = 0.25f;
