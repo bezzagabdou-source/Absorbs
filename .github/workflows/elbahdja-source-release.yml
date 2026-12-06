@@ -32,7 +32,8 @@ jobs:
           OUT_DIR="$RUNNER_TEMP/src_release"
           mkdir -p "$OUT_DIR"
 
-          # Verify target tag exists
+          # Verify target tag exists (fetch latest release tags published by APK workflow)
+          git fetch --tags --force
           git rev-parse --verify "refs/tags/${TARGET_TAG}"
 
           VER="${TARGET_TAG#elbahdja-}"
