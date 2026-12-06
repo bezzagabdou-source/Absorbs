@@ -30,7 +30,6 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         void onSettingChanged(int key, float value);
         void onQualityPresetChanged(int qualityLevel);
         void onCloseSettings();
-        void onReplayIntroVideo();
         void onMasterVol(float v);
         void onEngineVol(float v);
         void onVoiceVol(float v);
@@ -621,7 +620,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
     }
 
     private void buildSystemTab() {
-        addSectionTitle("⚙️  اللغة، التشخيص وفيديو البداية");
+        addSectionTitle("⚙️  اللغة والتشخيص");
         addChoiceRow("لغة الواجهة (Language)",
                 new String[]{"العربية (DZ)", "Français", "English"},
                 langMode, idx -> langMode = idx);
@@ -641,9 +640,6 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
 
         LinearLayout row = new LinearLayout(getContext());
         row.setOrientation(LinearLayout.HORIZONTAL);
-        Button replay = makeGlassPill("🎬  إعادة فيديو البداية MP4", 0xBB104A7A, 0xFFFACA16, Color.WHITE);
-        replay.setOnClickListener(v -> cb.onReplayIntroVideo());
-        row.addView(replay, wrapLp(0, 0, (int)(8 * dp), 0));
 
         Button reset = makeGlassPill("↺  استعادة الإعدادات الافتراضية", 0x99582626, 0xFFFF9898, Color.WHITE);
         reset.setOnClickListener(v -> {

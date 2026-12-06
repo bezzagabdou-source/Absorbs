@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build & Sign ALGER HOMTI Native C++20 APK v10.0.0 RISE OF LAMA (arm64 + armv7)
+    name: Build & Sign ALGER HOMTI Native C++20 APK v10.0.1 FIX (arm64 + armv7)
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -28,11 +28,15 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install ffmpeg, Pillow, NumPy, edge-tts & gTTS for 2K PBR, MP4 intro & fluent AI Arabic voices
+      - name: Install ffmpeg, glslang-tools, Pillow, NumPy, edge-tts & gTTS for 2K PBR, shader checks & fluent AI Arabic voices
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg python3-pil python3-numpy python3-pip fonts-dejavu-core
+          sudo apt-get install -y -qq ffmpeg glslang-tools python3-pil python3-numpy python3-pip fonts-dejavu-core
           python3 -m pip install --break-system-packages -q edge-tts gTTS || python3 -m pip install -q edge-tts gTTS || true
+
+      - name: Validate ALL 12 OpenGL ES 3.00 shaders with Khronos glslangValidator (compile + link gate)
+        run: |
+          python3 AlgiersNative/Tools/validate_shaders.py
 
       - name: Audit zero Google TTS, zero hardcoded API keys & zero WebView/JS inside AlgiersNative
         run: |
@@ -64,7 +68,7 @@ jobs:
         run: |
           ASSETS="AlgiersNative/Android/app/src/main/assets"
           rm -rf "$ASSETS"
-          mkdir -p "$ASSETS/audio" "$ASSETS/textures" "$ASSETS/textures/shop" "$ASSETS/models_hd" "$ASSETS/video" "$ASSETS/splash" "$ASSETS/data"
+          mkdir -p "$ASSETS/audio" "$ASSETS/textures" "$ASSETS/textures/shop" "$ASSETS/models_hd" "$ASSETS/splash" "$ASSETS/data"
 
           # Native C++ AudioSynth engine & mechanical foley + v9.0.0 physical street/Hanout SFX (29 WAVs)
           cp AlgiersNative/Content/Audio/*.wav "$ASSETS/audio/"
@@ -72,13 +76,13 @@ jobs:
           # Stage core 2K HD textures + Maqam splash drawable + logo + launcher icons + 96 CC0 GLBs
           python3 AlgiersNative/Tools/fetch_ultra_assets.py "$ASSETS"
 
-          # v9.0.0 + v10.0.0: 5 photoreal world textures + GTA 6 Algiers lobby key art + 26 shop/vehicle/weapon preview cards
-          for f in T_Algeria_Flag_Cloth_D.jpg T_Hanout_AmmiOmar_D.jpg T_Algiers_Ground_Real_D.jpg T_Algiers_Asphalt_Cracked_D.jpg T_Algiers_Wall_Street_D.jpg T_Lobby_GTA6_Algiers.jpg; do
+          # v9.0.0: 5 photoreal world textures + 26 shop/vehicle/weapon preview cards (zero intro videos!)
+          for f in T_Algeria_Flag_Cloth_D.jpg T_Hanout_AmmiOmar_D.jpg T_Algiers_Ground_Real_D.jpg T_Algiers_Asphalt_Cracked_D.jpg T_Algiers_Wall_Street_D.jpg; do
             cp -f "AlgiersNative/Content/Textures/$f" "$ASSETS/textures/$f"
           done
           cp -f AlgiersNative/Content/Textures/shop/*.jpg "$ASSETS/textures/shop/"
 
-          # Authentic golden-hour Maqam Echahid HD fallback splash art
+          # Authentic golden-hour Maqam Echahid HD splash art
           if [ -f AlgiersNative/Content/Textures/T_Maqam_Splash_HD.jpg ]; then
             ffmpeg -y -v error -i AlgiersNative/Content/Textures/T_Maqam_Splash_HD.jpg \
               -vf "scale='min(1920,iw)':-2:flags=lanczos" -q:v 2 "$ASSETS/splash/ElBahdja_Splash.jpg"
@@ -90,25 +94,6 @@ jobs:
           cp AlgiersNative/Data/*.json "$ASSETS/data/"
           du -sh "$ASSETS" "$ASSETS/textures" "$ASSETS/models_hd"
           ls -lh "$ASSETS/textures/" | head -n 55
-
-      - name: Build Fullscreen 1080p Cinematic MP4 Launch Intro Video (intro_alger_homti.mp4)
-        run: |
-          ASSETS="AlgiersNative/Android/app/src/main/assets"
-          python3 AlgiersNative/Tools/build_intro_video.py "$ASSETS/video/intro_alger_homti.mp4"
-          ls -lh "$ASSETS/video/intro_alger_homti.mp4"
-          ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 "$ASSETS/video/intro_alger_homti.mp4"
-
-      - name: Build 62-Second Full-HD Story Intro Film — LAMA vs AMMAR (Clear Algerian Darija Voices + Gunfire + VFX)
-        run: |
-          ASSETS="AlgiersNative/Android/app/src/main/assets"
-          python3 AlgiersNative/Tools/build_story_intro_video.py \
-            "$ASSETS/video/intro_story_lama.mp4" \
-            "$ASSETS/data/story_intro_subtitles.json"
-          ls -lh "$ASSETS/video/intro_story_lama.mp4" "$ASSETS/data/story_intro_subtitles.json"
-          SDUR=$(ffprobe -v error -select_streams v:0 -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$ASSETS/video/intro_story_lama.mp4")
-          echo "[STORY FILM CHECK] intro_story_lama.mp4 duration = ${SDUR}s"
-          python3 -c "d=float('${SDUR}'); assert 55.0 <= d <= 70.0, f'Unexpected story duration: {d}s'"
-          python3 -m json.tool "$ASSETS/data/story_intro_subtitles.json" > /dev/null
 
       - name: Fetch, validate & normalize COMPLETE real human Algerian Adhan, Chaabi cafe singing, voices, memes & SFX
         run: |
@@ -182,10 +167,10 @@ jobs:
         run: |
           gradle assembleRelease --no-daemon --stacktrace
 
-      - name: Verify APK signature, ABIs, >150 MB payload, 53 HD textures, 26 shop cards, 29 WAVs, 96 GLBs, 48 mission + 12 Hanout voices & 62s Story Film
+      - name: Verify APK signature, ABIs, >150 MB payload, ZERO MP4 videos, 52 HD textures, 26 shop cards, 29 WAVs, 96 GLBs, 48 mission + 12 Hanout voices
         run: |
           SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
-          OUT_APK="Alger-Homti-v10.0.0-RISE-OF-LAMA.apk"
+          OUT_APK="Alger-Homti-v10.0.1-FIX.apk"
           cp "$SRC_APK" "$OUT_APK"
           ls -lh "$OUT_APK"
           BYTES=$(stat -c%s "$OUT_APK")
@@ -196,10 +181,6 @@ jobs:
 
           unzip -l "$OUT_APK" | grep -q "lib/arm64-v8a/libelbahdja_native.so"
           unzip -l "$OUT_APK" | grep -q "lib/armeabi-v7a/libelbahdja_native.so"
-          unzip -l "$OUT_APK" | grep -q "assets/video/intro_alger_homti.mp4"
-          unzip -l "$OUT_APK" | grep -q "assets/video/intro_story_lama.mp4"
-          unzip -l "$OUT_APK" | grep -q "assets/data/story_intro_subtitles.json"
-          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Lobby_GTA6_Algiers.jpg"
           unzip -l "$OUT_APK" | grep -q "assets/models_hd/manifest.json"
           unzip -l "$OUT_APK" | grep -q "assets/audio/human/adhan_algiers.ogg"
           unzip -l "$OUT_APK" | grep -q "assets/audio/human/chaabi_playlist.json"
@@ -213,6 +194,9 @@ jobs:
           unzip -l "$OUT_APK" | grep -q "assets/data/lama_missions_manifest.json"
           unzip -l "$OUT_APK" | grep -q "assets/data/hanout_voices.json"
 
+          MP4_CNT=$(unzip -l "$OUT_APK" | grep -cE "\.mp4$" || true)
+          test "$MP4_CNT" -eq 0
+
           CORE_TEX=$(unzip -l "$OUT_APK" | grep -cE "assets/textures/[^/]+\.(jpg|png)$")
           SHOP_TEX=$(unzip -l "$OUT_APK" | grep -cE "assets/textures/shop/.*\.jpg$")
           WAV_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/[^/]+\.wav$")
@@ -221,8 +205,8 @@ jobs:
           MISS_OGG=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/missions/m[0-9]{2}_(meet|done)\.ogg$")
           HANOUT_OGG=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/hanout/.*\.ogg$")
           CHAABI_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/human/chaabi_.*\.ogg$" || true)
-          echo "[VERIFY] CoreTextures=$CORE_TEX | ShopCards=$SHOP_TEX | Wavs=$WAV_CNT | RealGLBs=$GLB_CNT | HumanVoices=$HUM_CNT | MissionVoices=$MISS_OGG | HanoutVoices=$HANOUT_OGG | ChaabiTracks=$CHAABI_CNT | StoryMP4=OK"
-          test "$CORE_TEX" -ge 53
+          echo "[VERIFY] CoreTextures=$CORE_TEX | ShopCards=$SHOP_TEX | Wavs=$WAV_CNT | RealGLBs=$GLB_CNT | HumanVoices=$HUM_CNT | MissionVoices=$MISS_OGG | HanoutVoices=$HANOUT_OGG | ChaabiTracks=$CHAABI_CNT | MP4Videos=$MP4_CNT"
+          test "$CORE_TEX" -ge 52
           test "$SHOP_TEX" -ge 26
           test "$WAV_CNT" -ge 29
           test "$GLB_CNT" -ge 70
@@ -234,16 +218,16 @@ jobs:
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Alger-Homti-v10.0.0-RISE-OF-LAMA-APK
-          path: Alger-Homti-v10.0.0-RISE-OF-LAMA.apk
+          name: Alger-Homti-v10.0.1-FIX-APK
+          path: Alger-Homti-v10.0.1-FIX.apk
           retention-days: 30
 
-      - name: Publish Direct Download GitHub Release (elbahdja-v10.0.0)
+      - name: Publish Direct Download GitHub Release (elbahdja-v10.0.1)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="elbahdja-v10.0.0"
-          APK="Alger-Homti-v10.0.0-RISE-OF-LAMA.apk"
+          TAG="elbahdja-v10.0.1"
+          APK="Alger-Homti-v10.0.1-FIX.apk"
           SIZE=$(ls -lh "$APK" | awk '{print $5}')
           BYTES=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | awk '{print $1}')
@@ -256,30 +240,15 @@ jobs:
           TRIS=$(python3 -c "import json; m=json.load(open('AlgiersNative/Android/app/src/main/assets/models_hd/manifest.json')); print(f\"{m.get('totalTriangles',0):,}\")")
 
           cat <<'EOF' > /tmp/release_notes.md
-          ## 🇩🇿 ALGER HOMTI · الجزائر حومتي 16 (`v10.0.0 RISE OF LAMA` — لوبي GTA 6 متوهج · فيلم القصة 62 ثانية: لاما ضد عمّار بالدارجة · بدلة لاكوست محسّنة)
+          ## 🇩🇿 ALGER HOMTI · الجزائر حومتي 16 (`v10.0.1 FIX` — إصلاح الشاشة السوداء 0 FPS · حذف واجهة الدخول والفيديو نهائياً)
 
-          الإصدار السينمائي الأسطوري **`v10.0.0 — LAMA: RISE OF ALGIERS`** — **`__SIZE__`**، محرك أصلي نقي **`C++20 NDK + OpenGL ES 3.0 + Java/JNI`** (صفر WebView، صفر JS، صفر Google TTS، يعمل 100% بدون إنترنت!)، يضم **كل ميزات `v9.0.0 EL HOUMA REALISM`** بالإضافة إلى **واجهة دخول ولوبي بمستوى GTA 6** و**فيلم قصة كامل بدقة `1920×1080` (`62` ثانية)** عند أول دخول للعبة!
+          تحديث إصلاحي مباشر (**`__SIZE__`**) يحل مشكلة الشاشة السوداء (`0 FPS`) ويحذف واجهة دخول لاما/العصابات وجميع الفيديوهات نهائياً، **مع الإبقاء على كل ميزات اللعبة كما هي تماماً بدون تغيير**:
 
-          ### 🔥 الجديد في `v10.0.0 RISE OF LAMA`:
-          1. **🌆 لوبي وواجهة دخول أسطورية بطابع GTA 6 في الجزائر (`AlgiersLobbyView.java`):**
-             - غلاف فني حصري بدقة فائقة **`T_Lobby_GTA6_Algiers.jpg`** عند غروب الشمس الذهبي-البنفسجي على خليج الجزائر ومقام الشهيد، يتوسط يمينه البطل **لاما** ببدلة **Lacoste** الأصلية ودراجته **Yamaha TMAX 560** مع حركة تنفّس بارالاكس ناعمة، وإمكانية التبديل بضغطة زر بين الغلاف وفيديو العاصمة **`1080p`**.
-             - **شعار متوهج بتأثير بصري حي (`60 FPS`):** توهّج هالة ذهبية/زمردية نابض (`BlurMaskFilter`)، تدرّج كروم-ذهب معدني لـ **`الجزائر حومتي`** و**`ALGER HOMTI [16]`**، وشعاع لمعان ضوئي قطري يمسح الشعار كل 3 ثوانٍ!
-             - **تأثيرات خيالية حية (`LobbyFxCanvas`):** أشعة شمس حجمية تنبعث من مقام الشهيد، `56` جمرة ذهبية وبوكيه متصاعد، وميض عدسة أنامورفيك أفقي.
-             - **أزرار عصرية احترافية:** زر رئيسي ضخم **`▶ ابدأ اللعب الآن`** بلمعان متحرك وحركة ضغط نابضية (Spring)، زر **`🎬 فيلم القصة: لاما ضد عمّار (62s HD)`**، وشبكة 2×2 زجاجية (**معرض 37 مركبة** · **حانوت عمي عمر** · **مقهى الشعبي** · **الإعدادات**)، وشريط تحميل مباشر + بطاقة ملف اللاعب (رصيد دج والمهام).
-          2. **🎬 فيلم القصة الكامل عند أول دخول (`intro_story_lama.mp4` — 62 ثانية Full HD 1080p @ 24fps + صوت ستيريو AAC 192k):**
-             - يشتغل **تلقائياً عند أول ضغط على «ابدأ اللعب»** (ويمكن إعادة مشاهدته في أي وقت من اللوبي أو الإعدادات، مع زر **`تخطي ⏭`** أنيق بعد ثانيتين).
-             - **9 مشاهد سينمائية متناسقة بالكامل** بتحريك كاميرا، اهتزاز إطلاق النار، ومضات فوهة المسدس، مطر ليلي، شرار وجمر متصاعد، دخان سيغار متحرك، هالة حمراء نابضة مع دقات القلب، وأشرطة سينما **`2.39:1`** تفتح بسلاسة في الختام:
-               - كمين عصابة **عمّار** ليلاً بسيارات سوداء ومصابيح ساطعة في زقاق باب الوادي/القصبة.
-               - اشتباك ناري احترافي لـ **لاما** بمسدس `9mm` خلف عمود حجري ثم في المطر بحركة بطيئة.
-               - نفاد الرصاص (*كليك-كليك*) ← إصابة **لاما** وسقوطه على الأسفلت المبلل مع آثار جروح خفيفة و**صوت لهث وتنفّس متعب** ودقات قلب.
-               - دخول زعيم العصابة **عمّار** مع **سيغار مشتعل متوهج في فمه** ودخان متصاعد ← يجثو أمام **لاما** ويهينه ببرود.
-               - انسحاب العصابة ← **نهوض لاما متألماً وصرخة غضب وانتقام عظيمة** أمام شروق الشمس الذهبي خلف **مقام الشهيد** ← **انتقال سينمائي ذهبي-أبيض فوري داخل اللعب الحي!**
-             - **لهجة جزائرية واضحة جداً 100% (`9` مقاطع صوتية عصبية مدمجة بدون إنترنت):** **لاما** (`ar-DZ-IsmaelNeural`)، **عمّار** بصوت عميق فخم (`ar-TN-HediNeural -7Hz`) مع عزل صوتي تلقائي (`sidechain ducking`) + **ترجمة عربية HarfBuzz RTL وإنجليزية متزامنة بدقة** (`story_intro_subtitles.json`).
-          3. **🐊 ترقية بدلة Lacoste على شخصية لاما ذات 14 عظمة (`ShadersGLES.h` + `NativeEngine.cpp`):**
-             - تغطية كاملة 100% للسروال الأسود (`|nx| < 0.26`) لمنع ظهور أي قماش قديم عند الجري أو الوقفة الواسعة، مع خطوط جانبية بيضاء/زرقاء/خضراء.
-             - إضافة **شعار تمساح Lacoste الأخضر المطرز على الصدر الأمامي الأيسر** (مأخوذ مباشرة من `T_Lama_Lacoste_Back.jpg`) + سحّاب معدني فضي + ياقة وحاشية مطاطية وجيوب أمامية مطابقة تماماً للّوبي وفيلم القصة!
-             - تفعيل التبديل الفوري لـ **6 ألوان بدلة Lacoste** عبر زر **`🐊 بدلة`** مع الحفاظ الكامل على نقاء لون الوجه واليدين.
-          4. **✅ جميع ميزات `v9.0.0` مدمجة بالكامل:** **`حانوت عمي عمر`** (14 منتجاً جزائرياً + 12 صوتاً بشرياً)، **TMAX 560** المطورة + **Driver 150 / Coxi 115 / Jockey 125**، معرض **37 مركبة** وقائمة **الأسلحة**، **14 علماً جزائرياً يرفرف**، بيوت ياجورية ودودانة ونفايات، **29 مؤثر WAV**، و`__GLB_CNT__` مجسم CC0 (**`__TRIS__`** مثلث).
+          ### ✅ الإصلاحات في `v10.0.1`:
+          1. **إصلاح الشاشة السوداء (`0 FPS`):** إضافة تعريف `layout(location = 2) in vec2 aUV;` المفقود داخل شادر الظلال `kShadowVert` (`ShadersGLES.h`)، والذي كان يوقف تجميع الشادر في OpenGL ES 3.0 على الهواتف الحقيقية فيبقى المشهد ثلاثي الأبعاد أسوداً على `0 FPS`.
+          2. **تفعيل فحص `glslangValidator` الرسمي من Khronos:** التحقق التلقائي من تجميع وربط جميع الـ 12 شادر (`6` برامج OpenGL ES 3.00) في الـ CI قبل بناء الـ APK.
+          3. **حذف واجهة دخول لاما والعصابات والفيديوهات نهائياً:** إزالة `AlgiersLobbyView` و`AlgiersStoryIntroOverlay` و`intro_story_lama.mp4` و`intro_alger_homti.mp4` (`0` ملفات `.mp4` داخل الـ APK!)، واستبدالها بشاشة بداية **مقام الشهيد** الثابتة البسيطة بدون أي فيديو.
+          4. **بدون تغيير أي شيء في اللعبة:** بقيت بدلة **Lacoste** المحسّنة (6 ألوان)، **`حانوت عمي عمر`** (14 منتجاً جزائرياً + 12 صوتاً بشرياً)، **TMAX 560** + **Driver 150 / Coxi 115 / Jockey 125**، معرض **37 مركبة** وقائمة **الأسلحة**، **14 علماً جزائرياً يرفرف**، تفاصيل الشارع الجزائري، و`__GLB_CNT__` مجسم (**`__TRIS__`** مثلث) كما هي بالكامل.
 
           ---
           - **المعمارية:** `arm64-v8a` + `armeabi-v7a` (Android 7.0+ / OpenGL ES 3.0)
@@ -306,7 +275,7 @@ jobs:
           else
             gh release create "$TAG" "$APK" \
               --target "${GITHUB_SHA}" \
-              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v10.0.0 RISE OF LAMA)" \
+              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v10.0.1 FIX)" \
               --notes-file /tmp/release_notes.md \
               --prerelease \
               --latest=false

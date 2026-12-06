@@ -4,6 +4,15 @@ All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** 
 
 ---
 
+## `v10.0.1 FIX` (2026-12-06) — *Black Screen (`0 FPS`) Shader Fix + Permanent Removal of LAMA/Gangs Entry Screen & All Intro Videos*
+
+- **Fixed black `0 FPS` 3D screen on real Android GPUs (`ShadersGLES.h`):** Added missing `layout(location = 2) in vec2 aUV;` attribute declaration in `kShadowVert` (introduced in `v9.0.0` waving flag cloth shadow code, which caused `CompileAllShaders()` → `NativeEngine::InitGL()` to return `false` on every device).
+- **Added mandatory Khronos `glslangValidator` compile + link gate (`Tools/validate_shaders.py`):** Compiles & links all 12 OpenGL ES 3.00 shaders (`6` programs) in both `elbahdja-native-ci.yml` and `elbahdja-android-apk.yml` before packaging any APK.
+- **Permanently removed LAMA/gangs entry screen & ALL MP4 videos:** Deleted `AlgiersLobbyView.java`, `AlgiersStoryIntroOverlay.java`, `T_Lobby_GTA6_Algiers.jpg`, `Content/Textures/story/`, `Tools/build_story_intro_video.py`, and `Tools/build_intro_video.py`; restored the clean static Maqam Echahid HD splash screen in `MainActivity.java` with zero `TextureView`/`MediaPlayer` video playback, removed the video replay button from `AlgiersSettingsOverlay.java`, and enforced `0` `.mp4` files inside the APK.
+- **Zero gameplay changes:** Kept upgraded 6-preset 14-bone Lacoste tracksuit, `حانوت عمي عمر` (14 Algerian products + 12 voices), 37 vehicles, weapon menu, 14 waving Algerian flags, and all street realism intact.
+
+---
+
 ## `v10.0.0 RISE OF LAMA` (2026-12-05) — *GTA 6-Style Glowing Algiers Lobby, 62s Full-HD First-Launch Story Intro Film (LAMA vs AMMAR in Clear Algerian Darija) & Upgraded 14-Bone Skeletal Lacoste Tracksuit*
 
 ### GTA 6-Style Algiers Lobby & Glowing Logo (`AlgiersLobbyView.java`, `T_Lobby_GTA6_Algiers.jpg`)

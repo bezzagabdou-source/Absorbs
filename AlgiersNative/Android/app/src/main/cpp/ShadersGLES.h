@@ -9,6 +9,7 @@ namespace ElBahdja::Android::Shaders
 inline constexpr const char* kShadowVert = R"(#version 300 es
 precision highp float;
 layout(location = 0) in vec3 aPos;
+layout(location = 2) in vec2 aUV;
 layout(location = 4) in vec4 aJoints;
 layout(location = 5) in vec4 aWeights;
 uniform mat4 uLightMVP;
