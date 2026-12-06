@@ -6700,8 +6700,9 @@ void NativeEngine::RenderArticulatedHero(bool seatedOnTmax, const Mat4& seatTran
     }
     if (chosenSlot < 0) return; // Wait briefly for GLB stream instead of EVER flashing a robot!
 
-    // Apply exact IMG_2728-2730 Lacoste tracksuit shader (matKind=11) for protagonist LAMA!
-    constexpr float heroMatKind = 11.0f;
+    // v10.0.0: Upgraded Lacoste tracksuit shader (matKind = 11.00 .. 11.40) on 14-bone skeletal hero LAMA!
+    // Preset 0 = iconic royal cobalt/white/black + green croc matching lobby & story intro film; 1..5 switch live!
+    const float heroMatKind = 11.0f + static_cast<float>(Clamp(currentLacostePreset_, 0, 5)) * 0.08f;
 
     if (seatedOnTmax)
     {

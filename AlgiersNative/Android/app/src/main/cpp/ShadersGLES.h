@@ -400,63 +400,125 @@ void main() {
         rough = clamp(max(rough, 0.46), 0.44, 0.72);
         metal = min(metal, 0.04);
     } else if (uMatKind > 10.5 && uMatKind < 11.5) {
-        // 11: EXACT LAMA LACOSTE TRACKSUIT (matches Dzair The Game IMG_2728-2730!)
-        //     Preserves real 20k-tri GLB head, fade haircut, ears, neck & hands 100% untouched!
+        // 11.xx: v10.0.0 UPGRADED LAMA LACOSTE TRACKSUIT ON 14-BONE SKELETAL RIG!
+        //   Preserves real ~20k-tri GLB head, fade haircut, ears, neck & hands 100% untouched (zero tint bleed!).
+        //   Fractional part selects live colorway preset (0..5 via HUD/Settings button):
+        //     0 = Iconic Royal Cobalt / White / Black (matches lobby & story film!)
+        //     1 = Algeria Emerald Green, 2 = Pearl White, 3 = Midnight Black, 4 = Royal Burgundy, 5 = Med Sky.
+        float pIdx = clamp(floor((uMatKind - 11.0) * 12.5 + 0.5), 0.0, 5.0);
         float nx = vRestPos.x;
         float ny = vRestPos.y;
         float nz = vRestPos.z;
-        float knit = 0.95 + 0.05 * sin(nx * 420.0) * cos(ny * 420.0);
-        // Subtle fold shading borrowed from original GLB luminance so natural clothing creases stay real!
-        float foldShade = mix(0.84, 1.10, clamp(microH, 0.15, 0.95));
-        vec3 cWhite = vec3(0.76, 0.77, 0.78) * knit * foldShade; // crisp cotton white (linear)
-        vec3 cBlue  = vec3(0.008, 0.092, 0.44) * knit * foldShade; // iconic royal cobalt blue (#0B4FA8)
-        vec3 cBlack = vec3(0.015, 0.016, 0.020) * knit * foldShade; // jet-black athletic fabric
-        vec3 cLime  = vec3(0.32, 0.56, 0.06) * knit;                // right leg lime accent pip
+        // Micro cotton-pique Lacoste waffle knit texture + real GLB clothing crease shading
+        float knit = 0.945 + 0.055 * sin(nx * 520.0) * cos(ny * 520.0);
+        float foldShade = mix(0.82, 1.12, clamp(microH, 0.14, 0.96));
+        vec3 cWhite = vec3(0.79, 0.80, 0.81) * knit * foldShade;
+        vec3 cBlack = vec3(0.014, 0.016, 0.022) * knit * foldShade;
+        vec3 cLime  = vec3(0.30, 0.58, 0.06) * knit;
+        vec3 cGold  = vec3(0.68, 0.50, 0.10) * knit;
+        vec3 cAccent = vec3(0.008, 0.098, 0.48); // Preset 0: Iconic Royal Cobalt (#0B4FA8)
+        if (pIdx > 0.5 && pIdx < 1.5)      cAccent = vec3(0.006, 0.185, 0.068); // 1: Algeria Emerald Lacoste
+        else if (pIdx > 1.5 && pIdx < 2.5) cAccent = vec3(0.62, 0.64, 0.66);    // 2: Pearl White / Silver
+        else if (pIdx > 2.5 && pIdx < 3.5) cAccent = vec3(0.032, 0.036, 0.045); // 3: Midnight Obsidian
+        else if (pIdx > 3.5 && pIdx < 4.5) cAccent = vec3(0.24, 0.018, 0.042);  // 4: Royal Burgundy
+        else if (pIdx > 4.5)               cAccent = vec3(0.024, 0.24, 0.48);   // 5: Mediterranean Sky
+        vec3 cBlue = cAccent * knit * foldShade;
+
+        bool isLowHand = (ny > 0.432 && ny < 0.548 && abs(nx) > 0.145);
 
         if (ny > 0.818) {
-            // Head, face, hair fade & neck — keep 100% authentic photorealistic human GLB!
+            // Head, face, fade haircut & neck — 100% authentic photorealistic human GLB skin!
             rough = clamp(max(rough, 0.48), 0.45, 0.72);
             metal = 0.0;
-        } else if (ny < 0.062) {
-            // Clean white-soled dark athletic trainers
-            albedo = (ny < 0.022) ? vec3(0.66, 0.66, 0.65) : vec3(0.032, 0.035, 0.042);
-            rough = 0.62; metal = 0.0;
-        } else if (ny >= 0.062 && ny < 0.495 && abs(nx) < 0.125) {
-            // Jet-black Lacoste track pants + exact white/cobalt-blue/lime stripe down outer right thigh/leg!
+        } else if (ny < 0.068) {
+            // Crisp athletic TN-style trainers (white sculpted midsole + dark mesh upper + colorway heel tab)
+            if (ny < 0.024)      albedo = vec3(0.72, 0.72, 0.71);
+            else if (nz > 0.04 && ny < 0.050) albedo = cAccent * 1.15;
+            else                 albedo = vec3(0.025, 0.028, 0.036);
+            rough = 0.58; metal = 0.02;
+        } else if (ny >= 0.068 && ny < 0.495 && abs(nx) < 0.26 && !isLowHand) {
+            // Full-wrap jet-black Lacoste track pants (covers wide stances seamlessly — ZERO old pants bleed!)
             vec3 pants = cBlack;
-            if (nx > 0.068 && abs(nz) < 0.058) {
-                if (ny > 0.31 && ny < 0.485) pants = (ny < 0.345) ? cLime : cWhite;
-                else if (ny <= 0.31 && ny > 0.08) pants = cBlue;
+            bool onOuterR = (nx > 0.066 && abs(nz) < 0.062);
+            bool onOuterL = (nx < -0.066 && abs(nz) < 0.048);
+            if (onOuterR) {
+                if (ny > 0.315 && ny < 0.486)      pants = (ny < 0.346) ? ((pIdx > 3.5 && pIdx < 4.5) ? cGold : cLime) : cWhite;
+                else if (ny <= 0.315 && ny > 0.078) pants = cBlue;
+            } else if (onOuterL && abs(nz) < 0.024 && ny > 0.085 && ny < 0.482) {
+                // Sleek twin outer side-piping on left track pant leg
+                pants = (ny > 0.315) ? cWhite : cBlue;
             }
+            // Subtle white thigh crocodile dot badge on right front hip
+            if (nz < -0.015 && nx > 0.032 && nx < 0.062 && ny > 0.415 && ny < 0.436) {
+                float cu = clamp(0.38 + (nx - 0.032) / 0.030 * 0.24, 0.0, 1.0);
+                float cv = clamp(0.11 + (0.436 - ny) / 0.021 * 0.26, 0.0, 1.0);
+                vec3 ct = pow(max(texture(uLacosteTex, vec2(cu, cv)).rgb, vec3(0.0)), vec3(2.2));
+                if (ct.g > ct.r + 0.02 && ct.g < 0.42) pants = ct * 1.25;
+            }
+            // Elasticated ankle cuff rib
+            if (ny < 0.088) pants *= 0.85;
             albedo = pants;
             rough = 0.78; metal = 0.0;
         } else if (ny >= 0.495 && ny <= 0.818) {
-            bool isHand = (ny < 0.548 && abs(nx) > 0.122);
+            bool isHand = (ny < 0.548 && abs(nx) > 0.128);
+            bool isZipMetal = false;
             if (!isHand) {
-                if (nx < -0.104) {
-                    // LEFT SLEEVE: CRISP WHITE (with slim dark cuff rib)
-                    albedo = (ny < 0.568) ? vec3(0.05, 0.05, 0.06) : cWhite;
-                } else if (nx > 0.104) {
-                    // RIGHT SLEEVE: JET BLACK!
-                    albedo = cBlack;
+                if (nx < -0.098) {
+                    // LEFT SLEEVE: Crisp white cotton pique + sleek dark outer athletic stripe + dark ribbed cuff
+                    if (ny < 0.568) albedo = vec3(0.022, 0.024, 0.030);
+                    else if (abs(nz) < 0.018 && ny > 0.59 && ny < 0.78) albedo = cBlack;
+                    else albedo = cWhite;
+                } else if (nx > 0.098) {
+                    // RIGHT SLEEVE: Jet-black Lacoste jacket sleeve + crisp white shoulder stripe & cuff rim
+                    if (ny < 0.568 && ny > 0.558) albedo = cWhite * 0.85;
+                    else if (ny > 0.755 && abs(nz) < 0.024) albedo = cWhite;
+                    else albedo = cBlack;
                 } else {
-                    // TORSO: Back samples T_Lama_Lacoste_Back.jpg (green croc + LACOSTE + cobalt blue lower!)
+                    // TORSO: Back samples T_Lama_Lacoste_Back.jpg (embroidered green croc + LACOSTE + color block!)
                     if (nz > 0.008) {
-                        float bu = clamp(0.50 + nx / 0.215, 0.02, 0.98);
+                        float bu = clamp(0.50 + nx / 0.212, 0.02, 0.98);
                         float bv = clamp(1.0 - (ny - 0.500) / 0.312, 0.02, 0.98);
                         vec3 lac = pow(max(texture(uLacosteTex, vec2(bu, bv)).rgb, vec3(0.0)), vec3(2.2));
-                        // Crisp shoulder white collar above texture seam
-                        if (ny > 0.792) lac = vec3(0.76, 0.77, 0.78);
-                        // White trim piping at waist hem
+                        // Re-tint ONLY the royal cobalt lower block when player switches colorway presets (1..5)
+                        if (pIdx > 0.5 && bv > 0.57 && lac.b > lac.r * 1.8 && lac.b > lac.g * 1.2) {
+                            float lumaB = clamp(lac.b / 0.46, 0.45, 1.25);
+                            lac = cAccent * lumaB;
+                        }
+                        if (ny > 0.790) lac = cWhite / max(foldShade, 0.1);
+                        if (ny < 0.518) lac = mix(lac, cBlack / max(foldShade, 0.1), 0.78); // ribbed waist hem
                         albedo = lac * foldShade;
                     } else {
-                        // Front jacket: crisp white upper yoke & stand collar + royal cobalt blue body + zip line
-                        vec3 front = (ny > 0.692) ? cWhite : cBlue;
-                        if (abs(nx) < 0.006) front *= 0.22; // central zip seam
+                        // FRONT JACKET: Crisp white upper yoke & stand-up collar + colorway body + zip + CHEST CROC!
+                        vec3 front = (ny > 0.688) ? cWhite : cBlue;
+                        // Thin horizontal contrast stitch piping between white yoke and lower body
+                        if (abs(ny - 0.688) < 0.0045) front = cBlack * 1.4;
+                        // Stand-up collar inner dark rim
+                        if (ny > 0.802) front = cBlack;
+                        // Ribbed elastic waist hem at bottom of jacket
+                        if (ny < 0.518) front = mix(front, cBlack, 0.72);
+                        // Diagonal zip hand-pocket trim on lower front panels
+                        float pLine = abs((ny - 0.565) - (abs(nx) - 0.048) * 1.35);
+                        if (abs(nx) > 0.046 && abs(nx) < 0.082 && pLine < 0.0032) front = mix(front, cWhite, 0.55);
+                        // Real embroidered GREEN LACOSTE CROCODILE sampled onto left front chest!
+                        if (nx > 0.022 && nx < 0.072 && ny > 0.712 && ny < 0.752) {
+                            float cu = clamp(0.375 + (nx - 0.022) / 0.050 * 0.250, 0.0, 1.0);
+                            float cv = clamp(0.115 + (0.752 - ny) / 0.040 * 0.265, 0.0, 1.0);
+                            vec3 croc = pow(max(texture(uLacosteTex, vec2(cu, cv)).rgb, vec3(0.0)), vec3(2.2));
+                            // Blend green crocodile embroidery crisply onto white cotton chest yoke
+                            float isCroc = smoothstep(0.55, 0.28, (croc.r + croc.b) * 0.5);
+                            front = mix(front, croc * foldShade * 1.15, isCroc);
+                        }
+                        // Central metallic silver Lacoste zipper + slider pull
+                        if (abs(nx) < 0.0042) {
+                            front = (ny > 0.772 && ny < 0.790) ? vec3(0.75, 0.77, 0.80) : vec3(0.55, 0.57, 0.60);
+                            isZipMetal = true; metal = 0.78; rough = 0.24;
+                        } else if (abs(nx) < 0.0075) {
+                            front *= 0.26;
+                        }
                         albedo = front;
                     }
                 }
-                rough = 0.76; metal = 0.0;
+                if (!isZipMetal) { rough = 0.76; metal = 0.0; }
             } else {
                 rough = 0.52; metal = 0.0;
             }

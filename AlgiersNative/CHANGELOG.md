@@ -4,6 +4,23 @@ All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** 
 
 ---
 
+## `v10.0.0 RISE OF LAMA` (2026-12-05) — *GTA 6-Style Glowing Algiers Lobby, 62s Full-HD First-Launch Story Intro Film (LAMA vs AMMAR in Clear Algerian Darija) & Upgraded 14-Bone Skeletal Lacoste Tracksuit*
+
+### GTA 6-Style Algiers Lobby & Glowing Logo (`AlgiersLobbyView.java`, `T_Lobby_GTA6_Algiers.jpg`)
+- Generated official-grade **`T_Lobby_GTA6_Algiers.jpg`** (`1376×768` 16:9 golden-violet Mediterranean sunset over Algiers Bay & Maqam Echahid featuring LAMA in his signature white/cobalt-blue/black Lacoste tracksuit next to his matte-black Yamaha TMAX 560).
+- Built **`AlgiersLobbyView`** with smooth breathing parallax zoom, optional looping 1080p skyline MP4 backdrop toggle, **60 FPS `LobbyFxCanvas`** (volumetric sunset god-rays, 56 glowing rising embers & bokeh orbs, horizontal anamorphic lens flare), **60 FPS `GlowingLogoView`** (`BlurMaskFilter` pulsing gold/emerald neon corona, liquid-gold metallic gradient Arabic title **`الجزائر حومتي`**, chrome **`ALGER HOMTI [16]`**, periodic diagonal specular glint sweep), and **ultra-modern spring-animated frosted-glass pro buttons** with continuous sheen shimmer on **`▶ ابدأ اللعب الآن`**.
+
+### 62-Second Full-HD First-Launch Story Intro Film (`build_story_intro_video.py`, `AlgiersStoryIntroOverlay.java`)
+- Generated **9 ultra-consistent `1376×768` photorealistic 16:9 story keyframe plates** (`Content/Textures/story/s01..s09.jpg`) telling LAMA's betrayal by gang boss **AMMAR (عمّار)** — Algiers twilight alley → black sedan ambush → tactical 9mm cover gunfight → rain slow-motion crossfire → out-of-ammo hit & slow-mo fall → wounded panting LAMA on wet asphalt (light cinematic blood scuffs) → AMMAR striding through smoke with a **glowing lit cigar** → AMMAR crouching & insulting LAMA → bruised LAMA rising in agony with a climactic roaring scream of vengeance as golden dawn breaks behind **Maqam Echahid**.
+- **`Tools/build_story_intro_video.py`** synthesizes **9 crystal-clear offline Algerian Darija voice lines** (`ar-DZ-IsmaelNeural` for LAMA, deep `-7Hz` `ar-TN-HediNeural` for AMMAR, `ar-MA-JamalNeural` for the gang; zero Google TTS SDK) mixed with sidechain ducking over a **62.0s stereo cinematic score + gunfire/ricochet/dry-click/bass-drop/heartbeat/labored-panting/boot-steps/cigar-crackle Foley**, procedural rain, embers, cigar smoke, crimson pulse vignette, synchronized muzzle flashes, camera recoil shakes, and sliding `2.39:1` anamorphic letterbox bars (`1920×1080 @ 24fps` `fastdecode` H.264 + AAC 192kbps stereo).
+- **`AlgiersStoryIntroOverlay.java`** auto-plays on **first launch** (`SharedPreferences` `story_intro_v10_seen`), is replayable anytime from the lobby (**`🎬 فيلم القصة: لاما ضد عمّار`**) or Settings, renders crisp **native Android HarfBuzz RTL dual subtitles** (`story_intro_subtitles.json`), speaker color badges, timeline timer, mute & skip pills, and finishes with a **golden-white cinematic flash transition** straight into live 3D gameplay.
+
+### Upgraded 14-Bone Skeletal Lacoste Tracksuit (`ShadersGLES.h`, `NativeEngine.cpp`)
+- Expanded track-pant wrap (`|nx| < 0.26`) to eliminate any old GLB clothing peeking through in wide stances; added twin outer side-piping, front hip crocodile dot, ribbed ankle cuffs & white-midsole trainers.
+- Added **real embroidered green Lacoste crocodile badge sampled directly onto LAMA's front left chest** (from `T_Lama_Lacoste_Back.jpg`), metallic silver central zipper + slider pull, yoke seam piping, diagonal pocket trim, and live **6-preset colorway switching** encoded cleanly in `uMatKind` (`11.00..11.40`) with zero face/hand skin tint bleed.
+
+---
+
 ## `v9.0.0 EL HOUMA REALISM` (2026-12-05) — *Authentic Algerian Street Details, Interactive حانوت عمي عمر + Human Voice, Waving Flags, Smooth-Lofted Driver/Coxi/Jockey & Visual Showrooms*
 
 ### Wave 1 — Photorealistic World Textures & Authentic Algerian Product Photography
