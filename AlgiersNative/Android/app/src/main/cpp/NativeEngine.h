@@ -206,6 +206,10 @@ enum AudioEventCode : int
     AE_POLICE_ALERT     = 119,
     AE_POLICE_BUSTED    = 120,
     AE_POLICE_ESCAPED   = 121,
+    // v8.0.0: Tactical gunshot panic, crisp hit & lethal kill confirmation SFX!
+    AE_PED_PANIC        = 122,
+    AE_HIT_CONFIRM      = 123,
+    AE_KILL_CONFIRM     = 124,
     // v7.0.0: 24 neural AI Arabic mission voices (200+id = parley meet, 300+id = mission complete!)
     AE_MISSION_MEET_BASE = 200,
     AE_MISSION_DONE_BASE = 300
@@ -382,6 +386,19 @@ struct AlgerianNpc
     float downedTimerS = 0.0f;
     float fireCooldownS = 0.0f;
     int chaseTargetNpc = -1;
+    // v8.0.0 Realistic Gunfire Reaction & Lethal Ragdoll Combat fields!
+    enum class CombatState : uint8_t { Calm = 0, Startled = 1, Fleeing = 2, ProneDuck = 3, WoundedStagger = 4, Dying = 5, Dead = 6 };
+    CombatState combatState = CombatState::Calm;
+    float panicTimerS = 0.0f;      // Time left fleeing or holding prone duck after gunfire
+    float staggerTimerS = 0.0f;    // Brief bullet-impact stagger before resuming flee/collapse
+    float fall01 = 0.0f;           // Smooth collapse progress [0=standing .. 1=flat dead on ground]
+    float fallDirSign = 1.0f;      // +1 = backward onto back, -1 = face-down forward
+    float duckBlend01 = 0.0f;      // Smooth drop into prone duck position
+    float bloodPool01 = 0.0f;      // Flat dark-crimson pool expansion beneath collapsed body
+    float threatX = 0.0f;
+    float threatZ = 0.0f;
+    bool cashDropped = false;
+    bool prefersProne = false;     // ~38% drop prone covering head; ~62% sprint away fleeing!
 };
 
 struct HumanPalette
@@ -528,6 +545,11 @@ private:
     void RenderWater(const Mat4& viewProj);
     void AddBarrierObb(float cx, float cz, float yawRad, float hx, float hz);
     bool ResolveCircleBarriers(Core::Vec3& pos, Core::Vec3& vel, float radius, float& outImpactMs) const;
+    bool RaycastBarriers(const Core::Vec3& origin, const Core::Vec3& dirUnit, float maxDist,
+                         float& outDist, Core::Vec3& outHitPos, Core::Vec3& outHitNorm) const;
+    void BroadcastGunshotPanic(const Core::Vec3& origin, float radiusM);
+    void DamageNpc(AlgerianNpc& np, float dmg, const Core::Vec3& hitPos, const Core::Vec3& shotDir, bool isHeadshot);
+    void SpawnImpactSparksAndDust(const Core::Vec3& pos, const Core::Vec3& norm, bool isBlood);
     void SpawnImpactSparks(const Core::Vec3& pos, int count);
     void RenderPbrMesh(const GpuMesh& mesh, const Mat4& model, const Core::Vec3* paintOverride = nullptr,
                        bool castShadowOnly = false, const Mat4* lightVP = nullptr, float emissiveBoost = 1.0f);
@@ -879,12 +901,31 @@ private:
         float move01 = 0.0f;
         float fireCdS = 1.2f;
         float actionPhase = 0.0f;
+        // v8.0.0: Realistic lethal ragdoll death persistence on pavement!
+        bool isDead = false;
+        float fall01 = 0.0f;
+        float fallDirSign = 1.0f;
+        float deadTimerS = 0.0f;
+        float bloodPool01 = 0.0f;
+        float staggerTimerS = 0.0f;
     };
     RivalGangBot missionRivals_[6]{};
     float activeRivalFlashT_ = 0.0f;
     int currentGangDialogMissionId_ = -1;
     bool currentGangDialogIsDone_ = false;
     float currentGangDialogTimerS_ = 0.0f;
+
+    // v8.0.0: Tactical hit/kill/headshot reticle feedback, recoil & panic audio cooldown!
+    float hitMarkerTimerS_ = 0.0f;
+    float killMarkerTimerS_ = 0.0f;
+    float headshotMarkerTimerS_ = 0.0f;
+    int totalKills_ = 0;
+    float heroRecoilKick01_ = 0.0f;
+    float panicAudioCdS_ = 0.0f;
+    Core::Vec3 heroExactMuzzlePos_{0, 1.35f, 0};
+    Core::Vec3 heroExactTipPos_{0, 1.48f, 0};
+    Core::Vec3 heroExactMouthPos_{0, 1.56f, 0};
+    bool hasExactHeroSockets_ = false;
 
     struct GardenPropInst { Core::Vec3 pos; float yaw = 0.0f; int slot = 84; float scale = 1.0f; };
     std::vector<GardenPropInst> gardenProps_;

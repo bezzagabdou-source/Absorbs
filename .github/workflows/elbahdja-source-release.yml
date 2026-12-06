@@ -9,7 +9,7 @@ on:
       tag:
         description: 'Release tag to package and upload source archives to'
         required: false
-        default: 'elbahdja-v7.0.0'
+        default: 'elbahdja-v8.0.0'
 
 permissions:
   contents: write
@@ -26,7 +26,7 @@ jobs:
 
       - name: Build FullSource.zip, CodeOnly.zip, and ALL-CODE.txt
         env:
-          TARGET_TAG: ${{ inputs.tag || 'elbahdja-v7.0.0' }}
+          TARGET_TAG: ${{ inputs.tag || 'elbahdja-v8.0.0' }}
         run: |
           set -euo pipefail
           OUT_DIR="$RUNNER_TEMP/src_release"
@@ -111,7 +111,7 @@ jobs:
       - name: Upload source bundles to GitHub Release (exact Content-Length, resume-capable)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TARGET_TAG: ${{ inputs.tag || 'elbahdja-v7.0.0' }}
+          TARGET_TAG: ${{ inputs.tag || 'elbahdja-v8.0.0' }}
         run: |
           set -euo pipefail
           OUT_DIR="$RUNNER_TEMP/src_release"
@@ -126,6 +126,6 @@ jobs:
       - name: Verify non-zero asset sizes on GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TARGET_TAG: ${{ inputs.tag || 'elbahdja-v6.0.0' }}
+          TARGET_TAG: ${{ inputs.tag || 'elbahdja-v8.0.0' }}
         run: |
           gh release view "$TARGET_TAG" --json assets --jq '.assets[] | "\(.name)\t\(.size) bytes\t\(.url)"'

@@ -2,6 +2,7 @@
 #include "HumanSkin.h"
 #include "MissionSystem.h"
 #include "PedestrianAI.h"
+#include "TrafficSimulation.h"
 
 #include <cmath>
 #include <iostream>
@@ -255,6 +256,169 @@ int main()
             }
         }
         Expect(mosqueCount == 0, "Zero mosques spawned anywhere in AlgiersWorldData buildings");
+
+        // v8.0.0: Verify all 24 district spawns & all 47 mission waypoints are strictly clear of building OBBs!
+        auto pointInAnyBldg = [&](float x, float z, float pad) {
+            for (const auto& b : w.GetBuildings()) {
+                const float dx = x - b.position.x, dz = z - b.position.z;
+                const float c = std::cos(-b.yawRad), s = std::sin(-b.yawRad);
+                const float lx = dx * c + dz * s;
+                const float lz = -dx * s + dz * c;
+                float hx = std::max(7.85f, b.sizeM.x * 0.49f);
+                float hz = std::max(6.45f, b.sizeM.z * 0.49f);
+                if (b.archetype == BuildingArchetype::CasbahTerracedHouse) {
+                    hx = std::max(5.1f, b.sizeM.x * 0.49f);
+                    hz = std::max(5.8f, b.sizeM.z * 0.49f);
+                } else if (b.archetype == BuildingArchetype::KioskNewsstand) {
+                    hx = std::max(2.0f, b.sizeM.x * 0.49f);
+                    hz = std::max(1.5f, b.sizeM.z * 0.49f);
+                }
+                if (std::abs(lx) < hx + pad && std::abs(lz) < hz + pad) return true;
+            }
+            return false;
+        };
+        int badSpawns = 0;
+        for (int i = 0; i < AlgiersWorldData::kDistrictCount; ++i) {
+            const auto& sp = AlgiersWorldData::GetDistrictSpawns()[i];
+            if (pointInAnyBldg(sp.spawnX, sp.spawnZ, 0.5f)) ++badSpawns;
+        }
+        Expect(badSpawns == 0, "v8.0.0: All 24 district spawns are strictly clear of building OBBs");
+
+        AlgiersMissionSystem ms;
+        int badMissionPts = 0;
+        for (const auto& m : ms.GetAllMissions()) {
+            if (!m.skipMeetStage && pointInAnyBldg(m.meetX, m.meetZ, 0.4f)) ++badMissionPts;
+            if (pointInAnyBldg(m.targetX, m.targetZ, 0.4f)) ++badMissionPts;
+        }
+        Expect(badMissionPts == 0, "v8.0.0: All 24 LAMA mission meet/target waypoints clear of buildings");
+    }
+
+    // 10. v8.0.0: New LBS14 combat/smoking/panic/ragdoll modes & exact hand/mouth sockets!
+    {
+        std::vector<Vec3> verts;
+        for (int iy = 0; iy <= 20; ++iy) {
+            const float y = static_cast<float>(iy) * 0.09f; // 0..1.80m
+            verts.push_back({-0.24f, y, -0.10f});
+            verts.push_back({ 0.24f, y,  0.10f});
+        }
+        const auto sk = AutoFitHumanSkeleton(verts.data(), verts.size(), 1.80f);
+
+        // Two-handed PistolAim brings right hand forward (-Z) and left hand close underneath supporting!
+        HumanPoseParams pAim{};
+        pAim.heightM = sk.heightM;
+        pAim.mode = HumanAnimMode::Locomotion;
+        pAim.rightArm = RightArmAction::PistolAim;
+        pAim.armActionBlend = 1.0f;
+        const auto sAim = ComputeHumanSockets14(sk, pAim);
+        Expect(sAim.rightHandPos.z < -0.32f, "v8.0.0: PistolAim extends right hand forward (-Z)");
+        Expect(sAim.rightHandPos.y > sk.pelvisY + 0.25f, "v8.0.0: PistolAim raises pistol to chest/eye height");
+        const float handGap = (sAim.leftHandPos - sAim.rightHandPos).Length();
+        Expect(handGap < 0.36f, "v8.0.0: Two-handed PistolAim brings left support hand close to right grip");
+
+        // Recoil kick elevates right hand cleanly
+        HumanPoseParams pRec = pAim;
+        pRec.recoilKick01 = 1.0f;
+        const auto sRec = ComputeHumanSockets14(sk, pRec);
+        Expect(sRec.rightHandPos.y > sAim.rightHandPos.y + 0.03f, "v8.0.0: Pistol recoil kicks muzzle upward");
+
+        // SmokeInhale brings right hand close to exact mouth socket
+        HumanPoseParams pSmk{};
+        pSmk.heightM = sk.heightM;
+        pSmk.mode = HumanAnimMode::Locomotion;
+        pSmk.rightArm = RightArmAction::SmokeInhale;
+        pSmk.armActionBlend = 1.0f;
+        pSmk.smokeDrag01 = 1.0f;
+        const auto sSmk = ComputeHumanSockets14(sk, pSmk);
+        Expect((sSmk.rightHandPos - sSmk.mouthPos).Length() < 0.38f, "v8.0.0: SmokeInhale brings cigarette hand near mouth");
+
+        // SmokeLight brings BOTH hands near mouth
+        HumanPoseParams pLit = pSmk;
+        pLit.rightArm = RightArmAction::SmokeLight;
+        const auto sLit = ComputeHumanSockets14(sk, pLit);
+        Expect((sLit.leftHandPos - sLit.mouthPos).Length() < 0.42f, "v8.0.0: SmokeLight raises left lighter hand near mouth");
+
+        // KnifeSlash moves right hand dynamically across slash arc
+        HumanPoseParams pK0{}, pK1{};
+        pK0.heightM = pK1.heightM = sk.heightM;
+        pK0.rightArm = pK1.rightArm = RightArmAction::KnifeSlash;
+        pK0.armActionBlend = pK1.armActionBlend = 1.0f;
+        pK0.slashPhase01 = 0.05f;
+        pK1.slashPhase01 = 0.70f;
+        const auto sK0 = ComputeHumanSockets14(sk, pK0);
+        const auto sK1 = ComputeHumanSockets14(sk, pK1);
+        Expect((sK1.rightHandPos - sK0.rightHandPos).Length() > 0.20f, "v8.0.0: Krondari KnifeSlash sweeps full arc");
+
+        // ProneDuck drops head low near pavement without sinking below y=0!
+        HumanPoseParams pDuck{};
+        pDuck.heightM = sk.heightM;
+        pDuck.mode = HumanAnimMode::ProneDuck;
+        pDuck.crouch01 = 1.0f;
+        const auto sDuck = ComputeHumanSockets14(sk, pDuck);
+        Expect(sDuck.headPos.y > 0.08f && sDuck.headPos.y < 0.72f, "v8.0.0: ProneDuck drops head low safely above pavement");
+
+        // RagdollFall collapses flat onto ground (both backward +1 and face-down -1) with zero underground sink!
+        for (float sign : {1.0f, -1.0f}) {
+            HumanPoseParams pDead{};
+            pDead.heightM = sk.heightM;
+            pDead.mode = HumanAnimMode::RagdollFall;
+            pDead.fall01 = 1.0f;
+            pDead.fallDirSign = sign;
+            const auto gDead = SolveHumanBoneGlobalPoses(sk, pDead);
+            float minJointY = 99.0f, maxJointY = -99.0f;
+            for (int bi = 0; bi < kLbsBoneCount; ++bi) {
+                const float jy = gDead[bi].m[13];
+                Expect(std::isfinite(jy), "v8.0.0: RagdollFall joint finite");
+                minJointY = std::min(minJointY, jy);
+                maxJointY = std::max(maxJointY, jy);
+            }
+            Expect(minJointY >= 0.01f, "v8.0.0: RagdollFall never sinks below pavement");
+            Expect(maxJointY < 0.62f, "v8.0.0: RagdollFall lies realistically flat");
+        }
+
+        // PanicFlee matrices stay finite & preserve rigid head integrity
+        HumanPoseParams pFlee{};
+        pFlee.heightM = sk.heightM;
+        pFlee.mode = HumanAnimMode::PanicFlee;
+        pFlee.gaitPhase = 1.1f;
+        pFlee.actionPhase = 2.3f;
+        const auto mFlee = SolveHumanBoneMatrices(sk, pFlee);
+        const Vec3 hA = mFlee[LBS_HEAD].TransformPoint({0.0f, 1.65f, 0.0f});
+        const Vec3 hB = mFlee[LBS_HEAD].TransformPoint({0.0f, 1.65f, -0.10f});
+        Expect(std::abs((hB - hA).Length() - 0.10f) < 1e-4f, "v8.0.0: PanicFlee preserves exact rigid head geometry");
+    }
+
+    // 11. v8.0.0: Orderly AI Traffic (zero overlap, zero yaw snaps, panic boost)
+    {
+        AlgiersWorldData w;
+        AlgiersTrafficSimulation sim;
+        sim.Initialize(w, 24, 1608u);
+        std::vector<float> prevYaw(sim.GetAgents().size(), 0.0f);
+        for (size_t i = 0; i < sim.GetAgents().size(); ++i) prevYaw[i] = sim.GetAgents()[i].yawRad;
+        int overlaps = 0, yawSnaps = 0;
+        std::vector<int> honks;
+        for (int t = 0; t < 1500; ++t) {
+            if (t == 750) {
+                const auto& p0 = sim.GetAgents()[0].position;
+                sim.NotifyGunshotPanic(p0.x, p0.z, 60.0f);
+            }
+            honks.clear();
+            sim.Step(w, {9999.0f, 0.0f, 9999.0f}, 0.05f, honks);
+            const auto& ag = sim.GetAgents();
+            for (size_t i = 0; i < ag.size(); ++i) {
+                float dy = ag[i].yawRad - prevYaw[i];
+                while (dy > kPi) dy -= kTwoPi;
+                while (dy < -kPi) dy += kTwoPi;
+                if (std::abs(dy) > 0.35f) ++yawSnaps;
+                prevYaw[i] = ag[i].yawRad;
+                for (size_t j = i + 1; j < ag.size(); ++j) {
+                    const float dx = ag[i].position.x - ag[j].position.x;
+                    const float dz = ag[i].position.z - ag[j].position.z;
+                    if (dx * dx + dz * dz < 3.6f * 3.6f) ++overlaps;
+                }
+            }
+        }
+        Expect(overlaps == 0, "v8.0.0: 1500-tick traffic sim has ZERO car overlaps (<3.6m)");
+        Expect(yawSnaps == 0, "v8.0.0: 1500-tick traffic sim has ZERO yaw snaps (>20 deg/tick)");
     }
 
     std::cout << "Result: " << gPassed << " passed, " << gFailed << " failed.\n";

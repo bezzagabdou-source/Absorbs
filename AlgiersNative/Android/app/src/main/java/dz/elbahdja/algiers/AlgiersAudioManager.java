@@ -857,6 +857,24 @@ public final class AlgiersAudioManager {
                     }
                 }
                 break;
+            case NativeBridge.AE_PED_PANIC:
+                if (!adhanPlayingCall) {
+                    // Subtle startled crowd gasp/commotion ping + crisp panic warning subtitle
+                    playOneShot(sfxHorn, 0.28f * volMaster, 1.42f);
+                    if (subListener != null) {
+                        subListener.onSubtitle(
+                                "😱 حالة ذعر في الشارع! السكان يركضون وينبطحون أرضاً!",
+                                "STREET PANIC! Pedestrians are fleeing and dropping prone for cover!",
+                                false, 2400L);
+                    }
+                }
+                break;
+            case NativeBridge.AE_HIT_CONFIRM:
+                playOneShot(sfxCasing, 0.72f * volMaster, 1.72f);
+                break;
+            case NativeBridge.AE_KILL_CONFIRM:
+                playOneShot(sfxKrondariClick, 0.92f * volMaster, 0.78f);
+                break;
             default:
                 // ZERO singing, music, memes or voices while the Adhan is being called!
                 if (adhanPlayingCall) return;

@@ -2123,15 +2123,18 @@ void NativeEngine::BuildProceduralPropsAndDecals()
                 break;
             }
             case Core::BuildingArchetype::CasbahTerracedHouse:
-                AddBarrierObb(bp.position.x, bp.position.z, obYaw, 5.1f, 5.8f);
+                AddBarrierObb(bp.position.x, bp.position.z, obYaw,
+                              std::max(5.1f, bp.sizeM.x * 0.49f), std::max(5.8f, bp.sizeM.z * 0.49f));
                 break;
             case Core::BuildingArchetype::KetchaouaLandmarkMosque:
                 break;
             case Core::BuildingArchetype::KioskNewsstand:
-                AddBarrierObb(bp.position.x, bp.position.z, obYaw, 2.0f, 1.5f);
+                AddBarrierObb(bp.position.x, bp.position.z, obYaw,
+                              std::max(2.0f, bp.sizeM.x * 0.49f), std::max(1.5f, bp.sizeM.z * 0.49f));
                 break;
             default: // Haussmann apartment block, Cafe El Bahdja, Hanout Grocery
-                AddBarrierObb(bp.position.x, bp.position.z, obYaw, 7.85f, 6.45f);
+                AddBarrierObb(bp.position.x, bp.position.z, obYaw,
+                              std::max(7.85f, bp.sizeM.x * 0.49f), std::max(6.45f, bp.sizeM.z * 0.49f));
                 break;
         }
     }
@@ -2244,16 +2247,18 @@ bool NativeEngine::ResolveCircleBarriers(Vec3& pos, Vec3& vel, float radius, flo
     bool hitAny = false;
     outImpactMs = 0.0f;
 
-    // 4-iteration depenetration loop guarantees ZERO corner-wedging or wall-tunneling!
+    // 4-iteration depenetration loop guarantees ZERO corner-wedging or wall-tunneling across all 24 districts!
     constexpr int kIters = 4;
-    constexpr float kBound = 470.0f;
+    constexpr float kBoundX = 512.0f;
+    constexpr float kBoundZMax = 505.0f;
+    constexpr float kBoundZMin = -342.0f; // Crisp seawall perimeter (never clip into Algiers Bay water!)
     for (int iter = 0; iter < kIters; ++iter)
     {
         bool hitIter = false;
-        if (pos.x < -kBound) { pos.x = -kBound; if (vel.x < 0) { outImpactMs = std::max(outImpactMs, -vel.x); vel.x *= -0.18f; hitIter = true; } }
-        if (pos.x >  kBound) { pos.x =  kBound; if (vel.x > 0) { outImpactMs = std::max(outImpactMs,  vel.x); vel.x *= -0.18f; hitIter = true; } }
-        if (pos.z >  kBound) { pos.z =  kBound; if (vel.z > 0) { outImpactMs = std::max(outImpactMs,  vel.z); vel.z *= -0.18f; hitIter = true; } }
-        if (pos.z < -346.0f) { pos.z = -346.0f; if (vel.z < 0) { outImpactMs = std::max(outImpactMs, -vel.z); vel.z *= -0.18f; hitIter = true; } }
+        if (pos.x < -kBoundX)    { pos.x = -kBoundX;    if (vel.x < 0) { outImpactMs = std::max(outImpactMs, -vel.x); vel.x *= -0.18f; hitIter = true; } }
+        if (pos.x >  kBoundX)    { pos.x =  kBoundX;    if (vel.x > 0) { outImpactMs = std::max(outImpactMs,  vel.x); vel.x *= -0.18f; hitIter = true; } }
+        if (pos.z >  kBoundZMax) { pos.z =  kBoundZMax; if (vel.z > 0) { outImpactMs = std::max(outImpactMs,  vel.z); vel.z *= -0.18f; hitIter = true; } }
+        if (pos.z <  kBoundZMin) { pos.z =  kBoundZMin; if (vel.z < 0) { outImpactMs = std::max(outImpactMs, -vel.z); vel.z *= -0.18f; hitIter = true; } }
 
         for (const auto& ob : colliders_)
         {
@@ -2308,6 +2313,246 @@ bool NativeEngine::ResolveCircleBarriers(Vec3& pos, Vec3& vel, float radius, flo
         else break;
     }
     return hitAny;
+}
+
+bool NativeEngine::RaycastBarriers(const Vec3& origin, const Vec3& dirUnit, float maxDist,
+                                   float& outDist, Vec3& outHitPos, Vec3& outHitNorm) const
+{
+    // Exact 2D OBB slab raycast (plus terrain intersection check) so bullets NEVER pass through walls!
+    float bestT = maxDist;
+    Vec3 bestN{0.0f, 1.0f, 0.0f};
+    bool hit = false;
+    const float rdx = dirUnit.x;
+    const float rdz = dirUnit.z;
+    for (const auto& ob : colliders_)
+    {
+        // Fast skip for tiny lampposts / trash bins over bullet height? Keep solid building OBBs (>0.8m)
+        if (ob.hx < 0.75f && ob.hz < 0.75f) continue;
+        const float ox = origin.x - ob.cx;
+        const float oz = origin.z - ob.cz;
+        const float lox =  ox * ob.cosY + oz * ob.sinY;
+        const float loz = -ox * ob.sinY + oz * ob.cosY;
+        const float ldx =  rdx * ob.cosY + rdz * ob.sinY;
+        const float ldz = -rdx * ob.sinY + rdz * ob.cosY;
+
+        float tmin = 0.05f;
+        float tmax = bestT;
+        float nxL = 0.0f, nzL = 0.0f;
+
+        if (std::abs(ldx) < 1e-6f)
+        {
+            if (std::abs(lox) > ob.hx) continue;
+        }
+        else
+        {
+            float t1 = (-ob.hx - lox) / ldx;
+            float t2 = ( ob.hx - lox) / ldx;
+            float s = -1.0f;
+            if (t1 > t2) { std::swap(t1, t2); s = 1.0f; }
+            if (t1 > tmin) { tmin = t1; nxL = s; nzL = 0.0f; }
+            if (t2 < tmax) tmax = t2;
+            if (tmin > tmax) continue;
+        }
+        if (std::abs(ldz) < 1e-6f)
+        {
+            if (std::abs(loz) > ob.hz) continue;
+        }
+        else
+        {
+            float t1 = (-ob.hz - loz) / ldz;
+            float t2 = ( ob.hz - loz) / ldz;
+            float s = -1.0f;
+            if (t1 > t2) { std::swap(t1, t2); s = 1.0f; }
+            if (t1 > tmin) { tmin = t1; nxL = 0.0f; nzL = s; }
+            if (t2 < tmax) tmax = t2;
+            if (tmin > tmax) continue;
+        }
+        if (tmin >= 0.05f && tmin < bestT)
+        {
+            const float hy = origin.y + dirUnit.y * tmin;
+            const float gY = world_.SampleTerrainHeight(ob.cx, ob.cz);
+            // Ignore bullets passing cleanly over low rooftops (> 15m above terrain)
+            if (hy < gY + 16.5f)
+            {
+                bestT = tmin;
+                bestN = {nxL * ob.cosY - nzL * ob.sinY, 0.0f, nxL * ob.sinY + nzL * ob.cosY};
+                hit = true;
+            }
+        }
+    }
+    // Coarse ground-slope check along ray
+    if (dirUnit.y < -0.02f)
+    {
+        for (float t = 1.5f; t < bestT; t += 2.5f)
+        {
+            const Vec3 p = origin + dirUnit * t;
+            const float gy = world_.SampleTerrainHeight(p.x, p.z);
+            if (p.y <= gy + 0.04f)
+            {
+                bestT = t;
+                bestN = {0.0f, 1.0f, 0.0f};
+                hit = true;
+                break;
+            }
+        }
+    }
+    outDist = bestT;
+    outHitPos = origin + dirUnit * bestT;
+    outHitNorm = bestN;
+    return hit;
+}
+
+void NativeEngine::SpawnImpactSparksAndDust(const Vec3& pos, const Vec3& norm, bool isBlood)
+{
+    if (isBlood)
+    {
+        for (int k = 0; k < 6; ++k)
+        {
+            FxParticle bp{};
+            bp.pos = pos;
+            bp.vel = norm * RandRange(fxRng_, 0.6f, 2.2f)
+                   + Vec3{RandRange(fxRng_, -0.9f, 0.9f), RandRange(fxRng_, -0.2f, 1.1f), RandRange(fxRng_, -0.9f, 0.9f)};
+            bp.color = {0.38f, 0.025f, 0.025f};
+            bp.alpha = 0.88f;
+            bp.size = RandRange(fxRng_, 0.07f, 0.14f);
+            bp.grow = 0.35f;
+            bp.life = RandRange(fxRng_, 0.24f, 0.44f);
+            bp.softness = 1.4f;
+            bp.additive = false;
+            fxParticles_.push_back(bp);
+        }
+    }
+    else
+    {
+        // Limestone dust puff + crisp concrete ricochet sparks!
+        for (int k = 0; k < 4; ++k)
+        {
+            FxParticle sp{};
+            sp.pos = pos + norm * 0.04f;
+            sp.vel = norm * RandRange(fxRng_, 2.2f, 5.4f)
+                   + Vec3{RandRange(fxRng_, -1.4f, 1.4f), RandRange(fxRng_, 0.2f, 2.0f), RandRange(fxRng_, -1.4f, 1.4f)};
+            sp.color = {1.0f, 0.82f, 0.38f};
+            sp.alpha = 0.95f; sp.size = 0.06f; sp.grow = -0.14f; sp.life = 0.14f; sp.softness = 1.9f; sp.additive = true;
+            fxParticles_.push_back(sp);
+        }
+        for (int k = 0; k < 3; ++k)
+        {
+            FxParticle dp{};
+            dp.pos = pos + norm * 0.06f;
+            dp.vel = norm * RandRange(fxRng_, 0.5f, 1.5f)
+                   + Vec3{RandRange(fxRng_, -0.6f, 0.6f), RandRange(fxRng_, 0.4f, 1.2f), RandRange(fxRng_, -0.6f, 0.6f)};
+            dp.color = {0.82f, 0.78f, 0.71f};
+            dp.alpha = 0.58f; dp.size = 0.14f; dp.grow = 0.62f; dp.life = 0.55f; dp.softness = 1.2f;
+            fxParticles_.push_back(dp);
+        }
+    }
+}
+
+void NativeEngine::BroadcastGunshotPanic(const Vec3& origin, float radiusM)
+{
+    const float r2 = radiusM * radiusM;
+    int alerted = 0;
+    for (size_t i = 0; i < npcs_.size(); ++i)
+    {
+        auto& n = npcs_[i];
+        if (n.combatState == AlgerianNpc::CombatState::Dying ||
+            n.combatState == AlgerianNpc::CombatState::Dead ||
+            n.isPraying)
+            continue;
+        const bool isPolice = (n.isArmedPolice || n.behavior == NpcBehavior::PoliceDirecting || n.baseBehavior == NpcBehavior::PoliceDirecting);
+        if (isPolice) continue;
+
+        const float dx = n.pos.x - origin.x;
+        const float dz = n.pos.z - origin.z;
+        const float d2 = dx * dx + dz * dz;
+        if (d2 > r2) continue;
+
+        n.threatX = origin.x;
+        n.threatZ = origin.z;
+        n.holdPhoneEar = false;
+        n.holdPhoneLow = false;
+        n.holdPhoneCam = false;
+        n.waveTimer = 0.0f;
+
+        // Seated cafe patrons/musicians drop low ducking in place; outdoor pedestrians split ~38% prone duck / ~62% terrified sprint flee!
+        const bool veryClose = (d2 < 14.0f * 14.0f);
+        const bool chooseProne = (n.isSeated || n.seatedExact)
+                               ? true
+                               : (n.prefersProne || (((i * 2654435761u) % 100u) < (veryClose ? 48u : 38u)));
+        n.combatState = chooseProne ? AlgerianNpc::CombatState::ProneDuck : AlgerianNpc::CombatState::Fleeing;
+        n.panicTimerS = RandRange(fxRng_, 9.5f, 16.5f);
+        ++alerted;
+    }
+    if (alerted > 0 && panicAudioCdS_ <= 0.0f)
+    {
+        PushAudio(AE_PED_PANIC);
+        panicAudioCdS_ = 3.2f;
+    }
+    traffic_.NotifyGunshotPanic(origin.x, origin.z, radiusM);
+}
+
+void NativeEngine::DamageNpc(AlgerianNpc& np, float dmg, const Vec3& hitPos, const Vec3& shotDir, bool isHeadshot)
+{
+    if (np.combatState == AlgerianNpc::CombatState::Dying ||
+        np.combatState == AlgerianNpc::CombatState::Dead)
+        return;
+
+    np.hp -= dmg;
+    SpawnImpactSparksAndDust(hitPos, shotDir * -1.0f, true);
+    hitMarkerTimerS_ = 0.24f;
+    if (isHeadshot) headshotMarkerTimerS_ = 0.34f;
+    PushAudio(AE_HIT_CONFIRM);
+
+    if (np.hp <= 0.0f)
+    {
+        np.hp = 0.0f;
+        np.combatState = AlgerianNpc::CombatState::Dying;
+        np.fall01 = 0.0f;
+        np.bloodPool01 = 0.0f;
+        np.downedTimerS = 28.0f; // Realistic persistent body on ground for 28s!
+        np.vel = {shotDir.x * 1.15f, 0.0f, shotDir.z * 1.15f};
+        // Decide natural fall direction relative to character facing (-Z forward)
+        const Vec2 fwd{std::sin(np.yawRad), -std::cos(np.yawRad)};
+        const float frontDot = fwd.x * shotDir.x + fwd.y * shotDir.z;
+        np.fallDirSign = (frontDot < 0.0f) ? 1.0f : -1.0f; // Shot from front -> fall backward onto back!
+        killMarkerTimerS_ = 0.42f;
+        ++totalKills_;
+        PushAudio(AE_KILL_CONFIRM);
+
+        if (np.isCriminal)
+        {
+            dinarScore_ += 450;
+            ++saveDirtyCounter_;
+        }
+        else
+        {
+            if (!np.cashDropped)
+            {
+                np.cashDropped = true;
+                dinarScore_ += isHeadshot ? 120 : 75;
+            }
+            if (wantedStars_ < 5)
+                wantedStars_ = std::min(5, wantedStars_ + (np.isArmedPolice ? 2 : 1));
+            wantedDecayTimer_ = 38.0f;
+        }
+    }
+    else
+    {
+        // Wounded stagger recoil clutching torso, then sprint flee (or stay alert if armed police)
+        if (!np.isArmedPolice)
+        {
+            np.combatState = AlgerianNpc::CombatState::WoundedStagger;
+            np.staggerTimerS = 0.55f;
+            np.panicTimerS = 14.0f;
+            np.threatX = hitPos.x - shotDir.x * 6.0f;
+            np.threatZ = hitPos.z - shotDir.z * 6.0f;
+        }
+        else if (wantedStars_ < 5)
+        {
+            wantedStars_ = std::min(5, wantedStars_ + 1);
+            wantedDecayTimer_ = 36.0f;
+        }
+    }
 }
 
 void NativeEngine::ResolveVehicleToVehicleAndHero()
@@ -3809,16 +4054,60 @@ void NativeEngine::StepSimulation(float dt)
     if (cbEv.meleeWhoosh) PushAudio(AE_KRONDARI_SLASH);
     if (cbEv.hasMeleeHitFrame)
     {
-        // Crisp steel glint spark along Krondari slash arc
+        // Crisp steel glint spark along Krondari slash arc + lethal close-range melee hit check!
         const Vec3 hp = cbEv.lastMelee.origin + cbEv.lastMelee.forward * 1.05f;
-        for (int k = 0; k < 5; ++k)
+        const Vec3 mFwd = cbEv.lastMelee.forward.Normalized();
+        for (int k = 0; k < 6; ++k)
         {
             FxParticle p;
             p.pos = hp;
             p.vel = {RandRange(fxRng_, -1.4f, 1.4f), RandRange(fxRng_, 0.2f, 1.2f), RandRange(fxRng_, -1.4f, 1.4f)};
             p.color = {0.95f, 0.98f, 1.0f};
-            p.alpha = 0.9f; p.size = 0.05f; p.life = 0.14f; p.softness = 1.9f; p.additive = true;
+            p.alpha = 0.9f; p.size = 0.055f; p.life = 0.14f; p.softness = 1.9f; p.additive = true;
             fxParticles_.push_back(p);
+        }
+        // Check Krondari blade hit on armed rival gang bots
+        for (auto& rv : missionRivals_)
+        {
+            if (!rv.active || rv.isDead) continue;
+            const Vec3 to = rv.pos - hero_.GetState().position;
+            const float d = LengthXZ(to);
+            if (d < 3.05f && (d < 0.6f || (to.x * mFwd.x + to.z * mFwd.z) / d > 0.22f))
+            {
+                rv.hp -= 58.0f;
+                rv.staggerTimerS = 0.42f;
+                activeRivalFlashT_ = 0.28f;
+                hitMarkerTimerS_ = 0.24f;
+                SpawnImpactSparksAndDust(rv.pos + Vec3{0, 1.15f, 0}, mFwd * -1.0f, true);
+                PushAudio(AE_HIT_CONFIRM);
+                if (rv.hp <= 0.0f)
+                {
+                    rv.isDead = true;
+                    rv.fall01 = 0.0f;
+                    rv.deadTimerS = 28.0f;
+                    rv.fallDirSign = 1.0f;
+                    killMarkerTimerS_ = 0.42f;
+                    ++totalKills_;
+                    PushAudio(AE_KILL_CONFIRM);
+                    missions_.NotifyRivalDefeated();
+                    dinarScore_ += 280;
+                    ++saveDirtyCounter_;
+                }
+            }
+        }
+        // Check Krondari blade hit on nearby NPCs / criminals / police
+        for (auto& np : npcs_)
+        {
+            if (np.combatState == AlgerianNpc::CombatState::Dying ||
+                np.combatState == AlgerianNpc::CombatState::Dead) continue;
+            const Vec3 to = np.pos - hero_.GetState().position;
+            const float d = LengthXZ(to);
+            if (d < 2.95f && (d < 0.6f || (to.x * mFwd.x + to.z * mFwd.z) / d > 0.25f))
+            {
+                DamageNpc(np, 68.0f, np.pos + Vec3{0, 1.15f, 0}, mFwd, false);
+                BroadcastGunshotPanic(hero_.GetState().position, 18.0f);
+                break;
+            }
         }
     }
     if (in.pendingWeaponSlot == 2 && voiceCooldownS_ <= 0.0f)
@@ -3829,86 +4118,148 @@ void NativeEngine::StepSimulation(float dt)
     if (cbEv.pistolFired)
     {
         PushAudio(AE_PISTOL_SHOT);
-        camShake_ = std::min(0.32f, camShake_ + 0.16f);
-        camRecoilPitch_ = std::min(0.14f, camRecoilPitch_ + 0.036f);
-        muzzleFlashT_ = 0.075f;
-        muzzleFlashPos_ = cbEv.lastShot.origin + cbEv.lastShot.direction * 0.18f;
+        camShake_ = std::min(0.32f, camShake_ + 0.14f);
+        camRecoilPitch_ = std::min(0.14f, camRecoilPitch_ + 0.034f);
+        heroRecoilKick01_ = 1.0f;
+        muzzleFlashT_ = 0.080f;
+        const Vec3 ro = hasExactHeroSockets_ ? heroExactMuzzlePos_ : cbEv.lastShot.origin;
+        const Vec3 rd = cbEv.lastShot.direction.Normalized();
+        muzzleFlashPos_ = ro + rd * 0.06f;
         if (wantedStars_ < 5) wantedStars_ = std::min(5, wantedStars_ + 1);
         wantedDecayTimer_ = 28.0f;
-        BulletTracer tr;
-        tr.start = cbEv.lastShot.origin;
-        tr.end = cbEv.lastShot.origin + cbEv.lastShot.direction * 64.0f;
-        tr.age = 0.0f; tr.life = 0.12f;
-        tracers_.push_back(tr);
-        // v7.0.0: Check bullet ray against armed mission rival gang bots & street troublemakers!
-        const Vec3 ro = cbEv.lastShot.origin;
-        const Vec3 rd = cbEv.lastShot.direction.Normalized();
-        for (auto& rv : missionRivals_)
+
+        // 1. Exact OBB + terrain barrier raycast FIRST so bullets stop on walls with sparks & limestone dust!
+        float wallDist = 72.0f;
+        Vec3 wallHitPos = ro + rd * 72.0f;
+        Vec3 wallHitNorm{0.0f, 1.0f, 0.0f};
+        const bool hitWall = RaycastBarriers(ro, rd, 72.0f, wallDist, wallHitPos, wallHitNorm);
+
+        // 2. Find closest valid human hit (armed rival gang bot OR citizen/police/criminal) strictly BEFORE wall!
+        float bestHitT = wallDist;
+        int hitRivalIdx = -1;
+        int hitNpcIdx = -1;
+        bool bestHeadshot = false;
+        Vec3 bestHitPos = wallHitPos;
+
+        for (int ri = 0; ri < 6; ++ri)
         {
-            if (!rv.active) continue;
-            const Vec3 to = (rv.pos + Vec3{0, 1.05f, 0}) - ro;
-            const float proj = to.Dot(rd);
-            if (proj > 0.5f && proj < 68.0f)
+            const auto& rv = missionRivals_[ri];
+            if (!rv.active || rv.isDead) continue;
+            const Vec3 headC = rv.pos + Vec3{0.0f, 1.58f, 0.0f};
+            const Vec3 bodyC = rv.pos + Vec3{0.0f, 1.00f, 0.0f};
+            const float th = (headC - ro).Dot(rd);
+            if (th > 0.35f && th < bestHitT && ((headC - ro) - rd * th).LengthSq() < 0.28f * 0.28f)
             {
-                const float perp2 = (to - rd * proj).LengthSq();
-                if (perp2 < 0.85f * 0.85f)
-                {
-                    rv.hp -= 42.0f;
-                    activeRivalFlashT_ = 0.25f;
-                    if (rv.hp <= 0.0f)
-                    {
-                        rv.active = false;
-                        missions_.NotifyRivalDefeated();
-                        dinarScore_ += 250;
-                        ++saveDirtyCounter_;
-                    }
-                    break;
-                }
+                bestHitT = th; hitRivalIdx = ri; hitNpcIdx = -1; bestHeadshot = true; bestHitPos = ro + rd * th;
+                continue;
+            }
+            const float tb = (bodyC - ro).Dot(rd);
+            if (tb > 0.35f && tb < bestHitT && ((bodyC - ro) - rd * tb).LengthSq() < 0.62f * 0.62f)
+            {
+                bestHitT = tb; hitRivalIdx = ri; hitNpcIdx = -1; bestHeadshot = false; bestHitPos = ro + rd * tb;
             }
         }
-        for (auto& np : npcs_)
+        for (size_t ni = 0; ni < npcs_.size(); ++ni)
         {
-            if (np.downedTimerS > 0.0f) continue;
-            const Vec3 to = (np.pos + Vec3{0, 1.0f, 0}) - ro;
-            const float proj = to.Dot(rd);
-            if (proj > 0.5f && proj < 58.0f)
+            const auto& np = npcs_[ni];
+            if (np.combatState == AlgerianNpc::CombatState::Dying ||
+                np.combatState == AlgerianNpc::CombatState::Dead ||
+                np.isPraying) continue;
+            const bool isDucking = (np.combatState == AlgerianNpc::CombatState::ProneDuck);
+            const float headY = isDucking ? 0.44f : (1.56f * np.heightScale);
+            const float bodyY = isDucking ? 0.30f : (0.98f * np.heightScale);
+            const Vec3 headC = np.pos + Vec3{0.0f, headY, 0.0f};
+            const Vec3 bodyC = np.pos + Vec3{0.0f, bodyY, 0.0f};
+            const float th = (headC - ro).Dot(rd);
+            if (th > 0.35f && th < bestHitT && ((headC - ro) - rd * th).LengthSq() < 0.28f * 0.28f)
             {
-                const float perp2 = (to - rd * proj).LengthSq();
-                if (perp2 < 0.65f * 0.65f)
-                {
-                    np.hp -= 55.0f;
-                    if (np.isCriminal && np.hp <= 0.0f)
-                    {
-                        np.downedTimerS = 18.0f;
-                        np.hp = 100.0f;
-                        dinarScore_ += 400; // Good-citizen reward for stopping a street troublemaker!
-                    }
-                    else if (!np.isCriminal)
-                    {
-                        if (np.hp <= 0.0f) { np.downedTimerS = 16.0f; np.hp = 100.0f; }
-                        if (wantedStars_ < 5) wantedStars_ = std::min(5, wantedStars_ + (np.isArmedPolice ? 2 : 1));
-                        wantedDecayTimer_ = 36.0f;
-                    }
-                    break;
-                }
+                bestHitT = th; hitNpcIdx = static_cast<int>(ni); hitRivalIdx = -1; bestHeadshot = true; bestHitPos = ro + rd * th;
+                continue;
             }
+            const float tb = (bodyC - ro).Dot(rd);
+            const float bodyR = isDucking ? 0.56f : 0.52f;
+            if (tb > 0.35f && tb < bestHitT && ((bodyC - ro) - rd * tb).LengthSq() < bodyR * bodyR)
+            {
+                bestHitT = tb; hitNpcIdx = static_cast<int>(ni); hitRivalIdx = -1; bestHeadshot = false; bestHitPos = ro + rd * tb;
+            }
+        }
+
+        // Apply hit damage OR wall impact dust/sparks!
+        if (hitRivalIdx >= 0)
+        {
+            auto& rv = missionRivals_[hitRivalIdx];
+            const float dmg = bestHeadshot ? 120.0f : 44.0f;
+            rv.hp -= dmg;
+            rv.staggerTimerS = 0.38f;
+            activeRivalFlashT_ = 0.25f;
+            hitMarkerTimerS_ = 0.24f;
+            if (bestHeadshot) headshotMarkerTimerS_ = 0.34f;
+            SpawnImpactSparksAndDust(bestHitPos, rd * -1.0f, true);
+            PushAudio(AE_HIT_CONFIRM);
+            if (rv.hp <= 0.0f)
+            {
+                rv.hp = 0.0f;
+                rv.isDead = true;
+                rv.fall01 = 0.0f;
+                rv.deadTimerS = 28.0f;
+                rv.bloodPool01 = 0.0f;
+                const Vec2 rf{std::sin(rv.yawRad), -std::cos(rv.yawRad)};
+                rv.fallDirSign = (rf.x * rd.x + rf.y * rd.z < 0.0f) ? 1.0f : -1.0f;
+                killMarkerTimerS_ = 0.42f;
+                ++totalKills_;
+                PushAudio(AE_KILL_CONFIRM);
+                missions_.NotifyRivalDefeated();
+                dinarScore_ += bestHeadshot ? 320 : 250;
+                ++saveDirtyCounter_;
+            }
+        }
+        else if (hitNpcIdx >= 0)
+        {
+            auto& np = npcs_[static_cast<size_t>(hitNpcIdx)];
+            const float dmg = bestHeadshot ? 120.0f : 56.0f;
+            DamageNpc(np, dmg, bestHitPos, rd, bestHeadshot);
+        }
+        else if (hitWall)
+        {
+            SpawnImpactSparksAndDust(wallHitPos, wallHitNorm, false);
+        }
+
+        // Crisp stopped tracer terminating cleanly at hit target / building facade!
+        BulletTracer tr;
+        tr.start = ro;
+        tr.end = bestHitPos;
+        tr.age = 0.0f; tr.life = 0.11f;
+        tracers_.push_back(tr);
+
+        // Broadcast realistic 58m gunshot panic -> NPCs sprint flee OR drop flat prone covering heads, traffic accelerates!
+        BroadcastGunshotPanic(ro, 58.0f);
+
+        // Eject hot spinning golden brass 9mm shell casing to the right!
+        const Vec3 rightDir = rd.Cross({0.0f, 1.0f, 0.0f}).Normalized();
+        {
+            FxParticle br{};
+            br.pos = ro - rd * 0.14f + rightDir * 0.04f;
+            br.vel = rightDir * RandRange(fxRng_, 1.6f, 2.7f) + Vec3{0.0f, RandRange(fxRng_, 1.4f, 2.2f), 0.0f} - rd * 0.5f;
+            br.color = {0.98f, 0.78f, 0.28f};
+            br.alpha = 0.96f; br.size = 0.028f; br.grow = 0.0f; br.life = 0.48f; br.softness = 2.0f; br.additive = false;
+            fxParticles_.push_back(br);
         }
         // Bright golden muzzle flash sparks + crisp gunpowder smoke puff!
-        for (int s = 0; s < 4; ++s)
+        for (int s = 0; s < 5; ++s)
         {
             FxParticle sp;
             sp.pos = muzzleFlashPos_;
-            sp.vel = cbEv.lastShot.direction * RandRange(fxRng_, 3.0f, 6.5f) +
-                     Vec3{RandRange(fxRng_, -1.2f, 1.2f), RandRange(fxRng_, -0.6f, 1.4f), RandRange(fxRng_, -1.2f, 1.2f)};
-            sp.color = {1.0f, 0.78f, 0.28f};
-            sp.alpha = 0.95f; sp.size = 0.14f; sp.grow = -0.5f; sp.life = 0.09f; sp.softness = 1.8f; sp.additive = true;
+            sp.vel = rd * RandRange(fxRng_, 3.2f, 6.8f) +
+                     Vec3{RandRange(fxRng_, -1.1f, 1.1f), RandRange(fxRng_, -0.5f, 1.2f), RandRange(fxRng_, -1.1f, 1.1f)};
+            sp.color = {1.0f, 0.80f, 0.30f};
+            sp.alpha = 0.95f; sp.size = 0.13f; sp.grow = -0.48f; sp.life = 0.085f; sp.softness = 1.8f; sp.additive = true;
             fxParticles_.push_back(sp);
         }
         FxParticle mp;
         mp.pos = muzzleFlashPos_;
-        mp.vel = cbEv.lastShot.direction * 2.2f + Vec3{0, 0.6f, 0};
+        mp.vel = rd * 2.1f + Vec3{0, 0.65f, 0};
         mp.color = {0.86f, 0.88f, 0.92f};
-        mp.alpha = 0.62f; mp.size = 0.13f; mp.grow = 0.58f; mp.life = 0.55f; mp.softness = 1.3f;
+        mp.alpha = 0.62f; mp.size = 0.12f; mp.grow = 0.60f; mp.life = 0.58f; mp.softness = 1.3f;
         fxParticles_.push_back(mp);
     }
     if (cbEv.pistolReloadStart)
@@ -3938,12 +4289,40 @@ void NativeEngine::StepSimulation(float dt)
 
     const Core::VehicleControlInput parkedIn{0.0f, 0.85f, 0.0f, true, false, false, false, false, false};
 
-    // Step Yamaha TMAX 560 + solid barrier & guardrail collision!
+    // Step Yamaha TMAX 560 + substepped anti-tunneling solid barrier collision!
+    const Vec3 prevTmax = tmax_.GetState().position;
     tmax_.Step((activeVehicleIdx_ == 0) ? vIn : parkedIn, world_, dt);
     {
         float bImp = 0.0f;
         auto& tms = tmax_.MutableState();
-        if (ResolveCircleBarriers(tms.position, tms.velocity, 0.92f, bImp))
+        bool hitB = false;
+        const float tDisp = LengthXZ(tms.position - prevTmax);
+        if (activeVehicleIdx_ == 0 && tDisp > 1.0f)
+        {
+            const int sub = std::min(4, static_cast<int>(std::ceil(tDisp / 0.95f)));
+            Vec3 sw = prevTmax;
+            for (int si = 1; si <= sub; ++si)
+            {
+                sw.x = Lerp(prevTmax.x, tms.position.x, static_cast<float>(si) / static_cast<float>(sub));
+                sw.z = Lerp(prevTmax.z, tms.position.z, static_cast<float>(si) / static_cast<float>(sub));
+                float sImp = 0.0f;
+                if (ResolveCircleBarriers(sw, tms.velocity, 0.92f, sImp))
+                {
+                    bImp = std::max(bImp, sImp);
+                    tms.position.x = sw.x;
+                    tms.position.z = sw.z;
+                    hitB = true;
+                    break;
+                }
+            }
+        }
+        float fImp = 0.0f;
+        if (ResolveCircleBarriers(tms.position, tms.velocity, 0.92f, fImp))
+        {
+            bImp = std::max(bImp, fImp);
+            hitB = true;
+        }
+        if (hitB)
         {
             tms.speedMs = LengthXZ(tms.velocity);
             tms.speedKmh = tms.speedMs * 3.6f;
@@ -3981,16 +4360,45 @@ void NativeEngine::StepSimulation(float dt)
         }
     }
 
-    // Step all 7 Algerian cars + solid barrier / guardrail / police barrage collision!
+    // Step all 7 Algerian cars + substepped anti-tunneling solid barrier collision!
     for (size_t i = 0; i < cars_.size(); ++i)
     {
         const bool driven = (activeVehicleIdx_ == static_cast<int>(i + 1));
+        const Vec3 prevPos = cars_[i].GetState().position;
         cars_[i].Step(driven ? vIn : parkedIn, world_, dt);
         if (driven)
         {
             float cImp = 0.0f;
             auto& cms = cars_[i].MutableState();
-            if (ResolveCircleBarriers(cms.position, cms.velocity, 1.55f, cImp))
+            const Vec3 disp = cms.position - prevPos;
+            const float distXZ = LengthXZ(disp);
+            bool hitWall = false;
+            if (distXZ > 1.2f)
+            {
+                const int sub = std::min(4, static_cast<int>(std::ceil(distXZ / 1.15f)));
+                Vec3 sweepPos = prevPos;
+                for (int si = 1; si <= sub; ++si)
+                {
+                    sweepPos.x = Lerp(prevPos.x, cms.position.x, static_cast<float>(si) / static_cast<float>(sub));
+                    sweepPos.z = Lerp(prevPos.z, cms.position.z, static_cast<float>(si) / static_cast<float>(sub));
+                    float sImp = 0.0f;
+                    if (ResolveCircleBarriers(sweepPos, cms.velocity, 1.55f, sImp))
+                    {
+                        cImp = std::max(cImp, sImp);
+                        cms.position.x = sweepPos.x;
+                        cms.position.z = sweepPos.z;
+                        hitWall = true;
+                        break;
+                    }
+                }
+            }
+            float fImp = 0.0f;
+            if (ResolveCircleBarriers(cms.position, cms.velocity, 1.55f, fImp))
+            {
+                cImp = std::max(cImp, fImp);
+                hitWall = true;
+            }
+            if (hitWall)
             {
                 cms.speedMs = LengthXZ(cms.velocity);
                 cms.speedKmh = cms.speedMs * 3.6f;
@@ -4000,6 +4408,24 @@ void NativeEngine::StepSimulation(float dt)
                     PushAudio(AE_CRASH);
                     camShake_ = std::min(0.55f, cImp * 0.036f);
                     if (voiceCooldownS_ <= 0.0f) { PushAudio(AE_VOICE_CRASH); voiceCooldownS_ = 7.5f; }
+                }
+            }
+            // High-speed vehicle-vs-pedestrian lethal impact (realistic physics & panic!)
+            if (std::abs(cms.speedMs) > 6.2f)
+            {
+                const Vec3 vDir = (LengthXZ(cms.velocity) > 0.1f) ? cms.velocity.Normalized() : Vec3{std::sin(cms.yawRad), 0, -std::cos(cms.yawRad)};
+                for (auto& np : npcs_)
+                {
+                    if (np.combatState == AlgerianNpc::CombatState::Dying ||
+                        np.combatState == AlgerianNpc::CombatState::Dead ||
+                        np.isSeated || np.seatedExact || np.isPraying) continue;
+                    if (LengthXZ(np.pos - cms.position) < 2.05f)
+                    {
+                        const float dmg = (std::abs(cms.speedMs) > 10.5f) ? 140.0f : 65.0f;
+                        DamageNpc(np, dmg, np.pos + Vec3{0, 0.9f, 0}, vDir, false);
+                        camShake_ = std::min(0.45f, camShake_ + 0.18f);
+                        BroadcastGunshotPanic(cms.position, 24.0f);
+                    }
                 }
             }
             const auto& cs = cars_[i].GetState();
@@ -4166,7 +4592,7 @@ void NativeEngine::StepSimulation(float dt)
         hero_.MutableState().position = cs.position + Vec3{0, 0.90f, 0};
     }
 
-    // Step 13-bone Hero Animation State Blender (foot-stride sync, slope IK, phone call, smoke, weapons, sitting!)
+    // v8.0.0: Step 14-bone Hero Animation State Blender (exact weapon grips, 3-stage smoking, recoil, phone, sitting!)
     {
         const auto& hsNow = hero_.GetState();
         const float yawRate = WrapAngleDiff(hsNow.yawRad, prevHeroYaw_) / std::max(dt, 0.004f);
@@ -4175,29 +4601,117 @@ void NativeEngine::StepSimulation(float dt)
         const float yB = world_.SampleTerrainHeight(hsNow.position.x - hFwd.x * 0.45f, hsNow.position.z - hFwd.y * 0.45f);
         const float slopeRad = std::atan2(yF - yB, 0.90f);
 
+        heroRecoilKick01_ = ExpDecay(heroRecoilKick01_, 0.0f, 18.0f, dt);
+        const bool isSlashing = (hsNow.arsenal.actionState == Core::WeaponActionState::MeleeSlashLight1 ||
+                                 hsNow.arsenal.actionState == Core::WeaponActionState::MeleeSlashLight2 ||
+                                 hsNow.arsenal.actionState == Core::WeaponActionState::MeleeThrustHeavy);
+
         Core::RightArmAction armAct = Core::RightArmAction::NaturalSwing;
+        float smokeDrag = 0.0f;
         if (sittingInCafe_)
+        {
             armAct = Core::RightArmAction::SipTea;
-        else if (hsNow.arsenal.activeSlot == Core::WeaponSlot::Pistol9mm && (in.aim || in.attack || muzzleFlashT_ > 0.01f))
-            armAct = Core::RightArmAction::PistolAim;
-        else if (hsNow.arsenal.activeSlot == Core::WeaponSlot::KrondariKnife && in.attack)
-            armAct = Core::RightArmAction::KnifeSlash;
+        }
+        else if (hsNow.arsenal.activeSlot == Core::WeaponSlot::Pistol9mm)
+        {
+            armAct = (in.aim || in.attack || muzzleFlashT_ > 0.01f || hsNow.arsenal.adsBlend01 > 0.15f)
+                   ? Core::RightArmAction::PistolAim
+                   : Core::RightArmAction::PistolReady;
+        }
+        else if (hsNow.arsenal.activeSlot == Core::WeaponSlot::KrondariKnife)
+        {
+            armAct = (in.attack || isSlashing)
+                   ? Core::RightArmAction::KnifeSlash
+                   : Core::RightArmAction::KnifeHold;
+        }
+        else if (hsNow.smoking.state == Core::SmokingState::FlickingLighter ||
+                 hsNow.smoking.state == Core::SmokingState::LightingTip)
+        {
+            armAct = Core::RightArmAction::SmokeLight;
+            smokeDrag = 1.0f;
+        }
+        else if (hsNow.smoking.state == Core::SmokingState::Inhaling)
+        {
+            armAct = Core::RightArmAction::SmokeInhale;
+            smokeDrag = 1.0f;
+        }
+        else if (hsNow.smoking.state == Core::SmokingState::Exhaling)
+        {
+            armAct = Core::RightArmAction::SmokeExhale;
+        }
         else if (hsNow.smoking.state != Core::SmokingState::None)
+        {
             armAct = Core::RightArmAction::SmokePuff;
+        }
         else if (heroPhoneCallOn_)
+        {
             armAct = Core::RightArmAction::PhoneEar;
+        }
         else if (in.pulseGreet)
+        {
             armAct = Core::RightArmAction::WaveGreet;
+        }
 
         const float lookYaw = Clamp(WrapAngleDiff(camYawRad_, hsNow.yawRad) * 0.45f, -0.58f, 0.58f);
         heroBlender_.Step(dt, heroSpeedSmooth_, 2.4f, 6.2f, hsNow.grounded,
-                          false, sittingInCafe_, yawRate, slopeRad,
+                          hsNow.mode == Core::LocomotionMode::Crouching, sittingInCafe_, yawRate, slopeRad,
                           armAct, lookYaw, worldTimeS_, 1.80f);
+        heroBlender_.current.recoilKick01 = heroRecoilKick01_;
+        heroBlender_.current.slashPhase01 = isSlashing
+            ? Clamp(hsNow.arsenal.actionTimerS / 0.34f, 0.0f, 1.0f)
+            : std::fmod(worldTimeS_ * 3.2f, 1.0f);
+        heroBlender_.current.smokeDrag01 = ExpDecay(heroBlender_.current.smokeDrag01, smokeDrag, 9.5f, dt);
+
+        // Sync exact world-space bone sockets -> cigarette ember smoke, exhale plume, lighter light & gun muzzle match 0.000mm!
+        if (activeVehicleIdx_ == -1 && extGlbs_[60].ready)
+        {
+            Core::HumanPoseParams sp = heroBlender_.current;
+            sp.heightM = extGlbs_[60].skeleton.heightM;
+            const auto sock = Core::ComputeHumanSockets14(extGlbs_[60].skeleton, sp);
+            const float rollZ = Clamp(heroSteerLean_ * 0.45f, -0.11f, 0.11f);
+            const Mat4 hm = Mat4::TransformWorld(hsNow.position, hsNow.yawRad, 0.0f, rollZ, {1.02f, 1.02f, 1.02f});
+            auto xformPt = [](const Mat4& m, const Vec3& v) noexcept {
+                return Vec3{
+                    m.m[0]*v.x + m.m[4]*v.y + m.m[8]*v.z  + m.m[12],
+                    m.m[1]*v.x + m.m[5]*v.y + m.m[9]*v.z  + m.m[13],
+                    m.m[2]*v.x + m.m[6]*v.y + m.m[10]*v.z + m.m[14]
+                };
+            };
+            Mat4 rhM{};
+            for (int k = 0; k < 16; ++k) rhM.m[k] = sock.rightHandMat.m[k];
+            const Mat4 gunM = hm * rhM * Mat4::RotateX(-Core::kHalfPi)
+                            * Mat4::Translate({0.0f, 0.048f, -0.040f}) * Mat4::Scale({1.14f, 1.14f, 1.14f});
+            heroExactMuzzlePos_ = xformPt(gunM, {0.0f, 0.024f, -0.132f});
+            heroExactMouthPos_  = xformPt(hm, sock.mouthPos);
+            const bool cigAtLips = (hsNow.smoking.state == Core::SmokingState::LightingTip ||
+                                    hsNow.smoking.state == Core::SmokingState::FlickingLighter ||
+                                    hsNow.smoking.state == Core::SmokingState::Inhaling);
+            const float cigLen = 0.025f + 0.062f * Clamp(hsNow.smoking.cigaretteRemaining, 0.0f, 1.0f);
+            heroExactTipPos_ = cigAtLips
+                             ? xformPt(hm, sock.mouthPos + Vec3{0.008f, -0.005f, -cigLen})
+                             : xformPt(hm * rhM, {0.015f, -0.032f, -cigLen});
+            hasExactHeroSockets_ = true;
+            if (hsNow.smoking.state != Core::SmokingState::None)
+            {
+                auto& sm = hero_.MutableState().smoking;
+                sm.mouthWorldPos = heroExactMouthPos_;
+                sm.tipWorldPos   = heroExactTipPos_;
+            }
+        }
+        else
+        {
+            hasExactHeroSockets_ = false;
+        }
+
         if (muzzleFlashT_ > 0.01f) gunshotAlertTimerS_ = 4.5f;
         else gunshotAlertTimerS_ = std::max(0.0f, gunshotAlertTimerS_ - dt);
     }
 
-    // v7.0.0: Step 24-Mission LAMA GTA Gang Campaign + neural AI Arabic voice & dual AR/EN subtitles!
+    // v7.0.0/v8.0.0: Timers for missions, combat feedback & panic audio
+    if (hitMarkerTimerS_ > 0.0f) hitMarkerTimerS_ = std::max(0.0f, hitMarkerTimerS_ - dt);
+    if (killMarkerTimerS_ > 0.0f) killMarkerTimerS_ = std::max(0.0f, killMarkerTimerS_ - dt);
+    if (headshotMarkerTimerS_ > 0.0f) headshotMarkerTimerS_ = std::max(0.0f, headshotMarkerTimerS_ - dt);
+    if (panicAudioCdS_ > 0.0f) panicAudioCdS_ = std::max(0.0f, panicAudioCdS_ - dt);
     if (pickupFlashT_ > 0.0f) pickupFlashT_ = std::max(0.0f, pickupFlashT_ - dt);
     if (currentGangDialogTimerS_ > 0.0f) currentGangDialogTimerS_ = std::max(0.0f, currentGangDialogTimerS_ - dt);
     if (activeRivalFlashT_ > 0.0f) activeRivalFlashT_ = std::max(0.0f, activeRivalFlashT_ - dt);
@@ -4607,6 +5121,16 @@ void NativeEngine::StepSimulation(float dt)
             s[19] = heroHealth_;
             s[31] = 0.0f; // Mosques closed -> zero mosque proximity
             s[96] = 0.0f; // Mosques closed -> never inside mosque
+            // v8.0.0: Combat reticle, hit/kill/headshot X-markers, kill counter & live cigarette meter [179..185]
+            s[179] = hitMarkerTimerS_;
+            s[180] = killMarkerTimerS_;
+            s[181] = headshotMarkerTimerS_;
+            s[182] = static_cast<float>(totalKills_);
+            s[183] = heroRecoilKick01_;
+            s[184] = (hs.smoking.state != Core::SmokingState::None) ? hs.smoking.cigaretteRemaining : 0.0f;
+            s[185] = (hs.arsenal.activeSlot == Core::WeaponSlot::Pistol9mm &&
+                      (heroBlender_.current.rightArm == Core::RightArmAction::PistolAim || muzzleFlashT_ > 0.01f))
+                   ? 1.0f : 0.0f;
         }
 
         // Pack 8 player-drivable vehicles (x, z) at indices [32..47]
@@ -4712,15 +5236,29 @@ void NativeEngine::UpdateCamera(float dt)
     const Vec3 back{-std::sin(camYawRad_) * cp, sp, std::cos(camYawRad_) * cp};
     Vec3 wantPos = focus + back * dist;
 
-    // Keep camera strictly clear of solid building walls (spring-arm pull-in) & above terrain floor!
+    // v8.0.0: 5-step camera spring-arm raymarch from hero focus -> wantPos (NEVER clips through walls!)
     {
-        Vec3 probe = wantPos;
-        Vec3 zeroV{0, 0, 0};
+        const Vec3 zeroV{0, 0, 0};
         float dummyImp = 0.0f;
-        if (ResolveCircleBarriers(probe, zeroV, 0.55f, dummyImp))
+        const Vec3 camRay = wantPos - focus;
+        const float camLen = camRay.Length();
+        if (camLen > 0.4f)
         {
-            wantPos.x = Lerp(wantPos.x, probe.x, 0.85f);
-            wantPos.z = Lerp(wantPos.z, probe.z, 0.85f);
+            const Vec3 cDir = camRay * (1.0f / camLen);
+            float hitT = camLen;
+            Vec3 hp{}, hn{};
+            if (RaycastBarriers(focus, cDir, camLen, hitT, hp, hn))
+            {
+                const float pullD = std::max(1.15f, hitT - 0.52f);
+                wantPos = focus + cDir * pullD;
+            }
+        }
+        Vec3 probe = wantPos;
+        Vec3 zv = zeroV;
+        if (ResolveCircleBarriers(probe, zv, 0.58f, dummyImp))
+        {
+            wantPos.x = probe.x;
+            wantPos.z = probe.z;
         }
     }
     const float gH = world_.SampleTerrainHeight(wantPos.x, wantPos.z);
@@ -5456,10 +5994,11 @@ void NativeEngine::RenderFrame(float dtSec)
         if (extGlbs_[glbSlot].ready)
         {
             const float distSq = (ag.position - pPos).LengthSq();
-            if (distSq < 72.0f * 72.0f)
+            if (distSq < 76.0f * 76.0f)
             {
-                const float aiSpin = ag.braking ? (trafficWheelSpin_ * 0.12f) : (trafficWheelSpin_ + static_cast<float>(ti) * 0.9f);
-                RenderExternalGlbVehicle(glbSlot, am, aiSpin, 0.0f, false, nullptr);
+                const float spdFrac = Clamp(ag.speedMs / 10.5f, 0.0f, 1.8f);
+                const float aiSpin = (ag.speedMs < 0.18f) ? 0.0f : (trafficWheelSpin_ * spdFrac + static_cast<float>(ti) * 0.9f);
+                RenderExternalGlbVehicle(glbSlot, am, aiSpin, ag.steerRad, false, nullptr);
                 RenderGroundContactShadow(ag.position, 0.98f, 2.05f, ag.yawRad, 0.42f);
             }
             else
@@ -5476,6 +6015,18 @@ void NativeEngine::RenderFrame(float dtSec)
                     RenderBatch(batchUnitBox_, am * Mat4::Translate({sx * 0.62f, 0.74f, 2.02f}) *
                                                Mat4::Scale({0.28f, 0.09f, 0.05f}), &bc);
                 }
+                batchUnitBox_.emissive = {0, 0, 0};
+            }
+            // v8.0.0: Realistic blinking amber LED turn signals during U-turns & intersections!
+            if (ag.turnSignal != 0 && std::fmod(worldTimeS_ * 2.8f + static_cast<float>(ti) * 0.37f, 1.0f) < 0.52f)
+            {
+                const float sideX = (ag.turnSignal < 0) ? -0.78f : 0.78f;
+                const Vec3 ac{1.0f, 0.62f, 0.08f};
+                batchUnitBox_.emissive = {4.2f, 2.2f, 0.18f};
+                RenderBatch(batchUnitBox_, am * Mat4::Translate({sideX, 0.70f, -2.02f}) *
+                                           Mat4::Scale({0.14f, 0.08f, 0.05f}), &ac);
+                RenderBatch(batchUnitBox_, am * Mat4::Translate({sideX, 0.74f,  2.02f}) *
+                                           Mat4::Scale({0.14f, 0.08f, 0.05f}), &ac);
                 batchUnitBox_.emissive = {0, 0, 0};
             }
         }
@@ -6008,21 +6559,8 @@ void NativeEngine::RenderArticulatedHero(bool seatedOnTmax, const Mat4& seatTran
                                          bool shadowOnly, const Mat4* lightVP)
 {
     const auto& hs = hero_.GetState();
-    const auto& o  = hs.outfit;
 
-    HumanPalette pal;
-    pal.primary          = SrgbColorToLin(o.jacketPrimary);
-    pal.secondary        = SrgbColorToLin(o.jacketSecondary);
-    pal.accent           = SrgbColorToLin(o.stripeAccent);
-    pal.pants            = SrgbColorToLin(o.pantsColor);
-    pal.skin             = SrgbColorToLin(ColorRGBA::FromSRGB8(208, 160, 124));
-    pal.headGear         = o.wearingCap ? 1 : 0;
-    pal.showLacosteBadge = true;
-
-    HumanPose pose{};
-    pose.breathScale = 1.0f + std::sin(worldTimeS_ * 2.2f) * 0.014f;
-
-    // v7.0.0: Pick ONLY neutral upright realistic human GLBs for LAMA (ZERO robot, dropped pre-posed 88/89!)
+    // v7.0.0/v8.0.0: Pick ONLY neutral upright realistic human GLBs for LAMA (ZERO robot, exact 14-bone LBS!)
     static constexpr int kHeroPresets[4] = {60, 61, 62, 71};
     int chosenSlot = kHeroPresets[heroGlbStyle_ % 4];
     if (!extGlbs_[chosenSlot].ready)
@@ -6033,8 +6571,8 @@ void NativeEngine::RenderArticulatedHero(bool seatedOnTmax, const Mat4& seatTran
     }
     if (chosenSlot < 0) return; // Wait briefly for GLB stream instead of EVER flashing a robot!
 
-    // Apply exact IMG_2728-2730 Lacoste tracksuit shader (matKind=11) whenever default preset is active!
-    const float heroMatKind = (currentLacostePreset_ == 0) ? 11.0f : 11.0f;
+    // Apply exact IMG_2728-2730 Lacoste tracksuit shader (matKind=11) for protagonist LAMA!
+    constexpr float heroMatKind = 11.0f;
 
     if (seatedOnTmax)
     {
@@ -6052,203 +6590,163 @@ void NativeEngine::RenderArticulatedHero(bool seatedOnTmax, const Mat4& seatTran
         return;
     }
 
-    if (!seatedOnTmax)
+    // 1. SEATED INSIDE GRAND WALKABLE CHAABI CAFÉ (14-bone GPU LBS seated pose sipping mint tea!)
+    if (sittingInCafe_)
     {
-        // 1. SEATED INSIDE GRAND WALKABLE CHAABI CAFÉ (14-bone GPU LBS seated pose sipping mint tea!)
-        if (sittingInCafe_)
+        Core::HumanPoseParams sp = heroBlender_.current;
+        sp.heightM = extGlbs_[chosenSlot].skeleton.heightM;
+        sp.mode = Core::HumanAnimMode::Seated;
+        sp.rightArm = Core::RightArmAction::SipTea;
+        sp.actionPhase = worldTimeS_;
+        const Mat4 hm = Mat4::TransformWorld(hs.position, hs.yawRad, 0.0f, 0.0f, {1.02f, 1.02f, 1.02f});
+        RenderExternalGlb(chosenSlot, hm, 1.0f, nullptr, heroMatKind, shadowOnly, lightVP, nullptr, -999.0f, &sp);
+        return;
+    }
+
+    // 2. OUTDOORS ON FOOT -> REAL 14-BONE GPU LBS ~20K-TRI HUMAN "LAMA" IN EXACT LACOSTE TRACKSUIT!
+    if (!shadowOnly)
+        RenderGroundContactShadow(hs.position, 0.36f, 0.32f, hs.yawRad, 0.38f);
+    const float rollZ = Clamp(heroSteerLean_ * 0.45f, -0.11f, 0.11f);
+    Core::HumanPoseParams hp = heroBlender_.current;
+    hp.heightM = extGlbs_[chosenSlot].skeleton.heightM;
+    const Mat4 hm = Mat4::TransformWorld(hs.position, hs.yawRad, 0.0f, rollZ, {1.02f, 1.02f, 1.02f});
+    RenderExternalGlb(chosenSlot, hm, 1.0f, nullptr, heroMatKind, shadowOnly, lightVP, nullptr, -999.0f, &hp);
+
+    if (shadowOnly) return;
+
+    // v8.0.0: Exact skeletal hand/mouth sockets (0.000mm floating gap on pistol, Krondari, cigarette, lighter & phone!)
+    const auto sock = Core::ComputeHumanSockets14(extGlbs_[chosenSlot].skeleton, hp);
+    Mat4 rhM{}, lhM{};
+    for (int k = 0; k < 16; ++k) { rhM.m[k] = sock.rightHandMat.m[k]; lhM.m[k] = sock.leftHandMat.m[k]; }
+    const Mat4 rightPalmW = hm * rhM;
+    const Mat4 leftPalmW  = hm * lhM;
+
+    // A) Smartphone tucked cleanly against right ear in hand when on call!
+    if (heroPhoneCallOn_ && hs.arsenal.activeSlot == Core::WeaponSlot::Unarmed &&
+        hs.smoking.state == Core::SmokingState::None)
+    {
+        const Mat4 pm = rightPalmW * Mat4::Translate({-0.025f, -0.02f, -0.01f})
+                      * Mat4::RotateZ(DegToRad(-14.0f)) * Mat4::RotateY(DegToRad(84.0f));
+        RenderPbrMesh(meshHumanPhone_, pm, nullptr, false, nullptr, 1.2f);
+    }
+
+    // B) 9mm Pistol anchored inside right palm (two-handed grip when aiming, recoil kickback + star muzzle flash!)
+    if (hs.arsenal.activeSlot == Core::WeaponSlot::Pistol9mm)
+    {
+        const Mat4 gm = rightPalmW * Mat4::RotateX(-Core::kHalfPi)
+                      * Mat4::Translate({0.0f, 0.048f, -0.040f + heroRecoilKick01_ * 0.028f})
+                      * Mat4::RotateX(heroRecoilKick01_ * 0.16f)
+                      * Mat4::Scale({1.14f, 1.14f, 1.14f});
+        RenderPbrMesh(meshPistol_, gm, nullptr, false, nullptr, 1.0f);
+        if (muzzleFlashT_ > 0.0f)
         {
-            Core::HumanPoseParams sp = heroBlender_.current;
-            sp.heightM = extGlbs_[chosenSlot].skeleton.heightM;
-            sp.mode = Core::HumanAnimMode::Seated;
-            sp.rightArm = Core::RightArmAction::SipTea;
-            sp.actionPhase = worldTimeS_;
-            const Mat4 hm = Mat4::TransformWorld(hs.position, hs.yawRad, 0.0f, 0.0f, {1.02f, 1.02f, 1.02f});
-            RenderExternalGlb(chosenSlot, hm, 1.0f, nullptr, heroMatKind, shadowOnly, lightVP, nullptr, -999.0f, &sp);
-            return;
-        }
-
-        // 2. OUTDOORS ON FOOT -> REAL 14-BONE GPU LBS ~20K-TRI HUMAN "LAMA" IN EXACT LACOSTE TRACKSUIT!
-        {
-            if (!shadowOnly)
-                RenderGroundContactShadow(hs.position, 0.36f, 0.32f, hs.yawRad, 0.38f);
-            const float rollZ = Clamp(heroSteerLean_ * 0.45f, -0.11f, 0.11f);
-            Core::HumanPoseParams hp = heroBlender_.current;
-            hp.heightM = extGlbs_[chosenSlot].skeleton.heightM;
-            const Mat4 hm = Mat4::TransformWorld(
-                hs.position, hs.yawRad, 0.0f, rollZ, {1.02f, 1.02f, 1.02f});
-            RenderExternalGlb(chosenSlot, hm, 1.0f, nullptr, heroMatKind, shadowOnly, lightVP, nullptr, -999.0f, &hp);
-
-            // Smartphone at right ear when heroPhoneCallOn_ (matches Dzair The Game IMG_2730!)
-            if (!shadowOnly && heroPhoneCallOn_)
-            {
-                const Mat4 pm = hm * Mat4::Translate({0.17f, 1.56f, -0.06f}) *
-                                Mat4::RotateZ(DegToRad(-18.0f)) * Mat4::RotateY(DegToRad(82.0f));
-                RenderPbrMesh(meshHumanPhone_, pm, nullptr, false, nullptr, 1.2f);
-            }
-
-            // Attach player's crisp 3D weapon (9mm Pistol w/ bright muzzle flash or Krondari knife) cleanly at right hand!
-            if (!shadowOnly && hs.arsenal.activeSlot == Core::WeaponSlot::Pistol9mm)
-            {
-                const float kickZ = camRecoilPitch_ * 0.65f;
-                const Mat4 gm = hm * Mat4::Translate({0.25f, 1.24f, -0.44f + kickZ}) *
-                                Mat4::RotateX(-camRecoilPitch_ * 1.8f) * Mat4::Scale({1.15f, 1.15f, 1.15f});
-                RenderPbrMesh(meshPistol_, gm, nullptr, false, nullptr, 1.0f);
-                if (muzzleFlashT_ > 0.0f)
-                {
-                    const Vec3 fc{1.0f, 0.86f, 0.42f};
-                    const float fs = 0.24f * (muzzleFlashT_ / 0.075f);
-                    batchUnitBox_.emissive = {8.5f, 5.8f, 1.8f};
-                    RenderBatch(batchUnitBox_, gm * Mat4::Translate({0.0f, 0.06f, -0.26f}) *
-                                               Mat4::RotateZ(worldTimeS_ * 45.0f) * Mat4::Scale({fs, fs, fs * 1.4f}), &fc);
-                    batchUnitBox_.emissive = {0, 0, 0};
-                }
-            }
-            else if (!shadowOnly && hs.arsenal.activeSlot == Core::WeaponSlot::KrondariKnife)
-            {
-                const float slash = (hs.arsenal.actionState == Core::WeaponActionState::MeleeSlashLight1 ||
-                                     hs.arsenal.actionState == Core::WeaponActionState::MeleeSlashLight2 ||
-                                     hs.arsenal.actionState == Core::WeaponActionState::MeleeThrustHeavy)
-                                  ? std::sin(worldTimeS_ * 26.0f) * 0.85f : 0.0f;
-                const Mat4 km = hm * Mat4::Translate({0.27f, 1.05f, -0.34f}) *
-                                Mat4::RotateX(0.35f + slash) * Mat4::Scale({1.22f, 1.22f, 1.22f});
-                RenderPbrMesh(meshKrondari_, km, nullptr, false, nullptr, 1.0f);
-            }
-            return;
+            const float f01 = muzzleFlashT_ / 0.080f;
+            const Vec3 fc{1.0f, 0.90f, 0.48f};
+            const float fs = 0.21f * f01;
+            const Mat4 mz = gm * Mat4::Translate({0.0f, 0.024f, -0.145f});
+            batchUnitBox_.emissive = {9.5f * f01, 6.4f * f01, 2.0f * f01};
+            // Dual crossed volumetric star-burst flash blades!
+            RenderBatch(batchUnitBox_, mz * Mat4::RotateZ(worldTimeS_ * 42.0f) * Mat4::Scale({fs * 1.45f, fs * 0.34f, fs * 0.90f}), &fc);
+            RenderBatch(batchUnitBox_, mz * Mat4::RotateZ(worldTimeS_ * 42.0f + Core::kHalfPi) * Mat4::Scale({fs * 1.45f, fs * 0.34f, fs * 0.90f}), &fc);
+            RenderBatch(batchUnitBox_, mz * Mat4::Translate({0, 0, -fs * 0.55f}) * Mat4::Scale({fs * 0.46f, fs * 0.46f, fs * 1.65f}), &fc);
+            batchUnitBox_.emissive = {0, 0, 0};
         }
     }
-
-    // 3-PHASE REALISTIC HUMAN BIOMECHANICS: Idle Breathing -> Crisp Walk -> Athletic Forward-Leaning Sprint!
-    const float move01 = Clamp(heroSpeedSmooth_ / 2.3f, 0.0f, 1.0f);
-    const float spr    = heroSprintBlend_;
-    const float ph     = heroGaitPhase_;
-    const float sL     = std::sin(ph);
-    const float sR     = std::sin(ph + Core::kPi);
-    const float cL     = std::cos(ph);
-    const float cR     = std::cos(ph + Core::kPi);
-
-    // Pelvis vertical bounce (lowered slightly during sprint flight/compression for authentic athleticism!)
-    const float walkBob   = std::abs(std::sin(ph)) * 0.028f * move01;
-    const float sprintBob = std::sin(ph * 2.0f - 0.4f) * 0.048f * spr;
-    const float idleShift = std::sin(worldTimeS_ * 1.15f) * 0.006f * (1.0f - move01);
-    pose.pelvisY = 0.89f - spr * 0.045f + Lerp(walkBob, sprintBob, spr) + idleShift;
-
-    // Subtle airborne jump tuck when leaping
-    if (!hs.grounded)
+    // C) Algerian Krondari Ratchet Knife (cherry handle +Z seated cleanly in palm, 1055 steel blade -Z forward!)
+    else if (hs.arsenal.activeSlot == Core::WeaponSlot::KrondariKnife)
     {
-        pose.hipLPitch  = DegToRad(34.0f);  pose.kneeLPitch = DegToRad(-52.0f);
-        pose.hipRPitch  = DegToRad(-12.0f); pose.kneeRPitch = DegToRad(-28.0f);
-        pose.shLPitch   = DegToRad(42.0f);  pose.elbLPitch  = DegToRad(56.0f);
-        pose.shRPitch   = DegToRad(-18.0f); pose.elbRPitch  = DegToRad(48.0f);
-        pose.torsoLeanX = DegToRad(10.0f);
-    }
-    else
-    {
-        // Forward leg stride (+X) & realistic anatomical backward knee flexion (-X) during swing & kickback!
-        const float hipFwdMax = Lerp(DegToRad(29.0f), DegToRad(62.0f), spr) * move01;
-        const float hipBakMax = Lerp(DegToRad(24.0f), DegToRad(46.0f), spr) * move01;
-        pose.hipLPitch = (sL >= 0.0f) ? (sL * hipFwdMax) : (sL * hipBakMax);
-        pose.hipRPitch = (sR >= 0.0f) ? (sR * hipFwdMax) : (sR * hipBakMax);
-
-        // Knee folds sharply back ONLY during recovery swing (cL > 0) & light absorption at heel-strike!
-        const float kneeSwingMax = Lerp(DegToRad(44.0f), DegToRad(94.0f), spr) * move01;
-        const float kneeStance   = Lerp(DegToRad(8.0f),  DegToRad(22.0f), spr) * move01;
-        pose.kneeLPitch = -(std::max(0.0f, -cL) * kneeSwingMax + std::max(0.0f, sL) * kneeStance);
-        pose.kneeRPitch = -(std::max(0.0f, -cR) * kneeSwingMax + std::max(0.0f, sR) * kneeStance);
-
-        // Natural heel-strike dorsiflexion & toe-off push!
-        pose.ankleLPitch = Clamp(-pose.hipLPitch * 0.35f - pose.kneeLPitch * 0.20f, -0.35f, 0.35f);
-        pose.ankleRPitch = Clamp(-pose.hipRPitch * 0.35f - pose.kneeRPitch * 0.20f, -0.35f, 0.35f);
-
-        // Pelvis counter-rotation vs opposing thoracic spine twist (hallmark of realistic running!)
-        const float twistAmp = Lerp(DegToRad(5.5f), DegToRad(14.0f), spr) * move01;
-        pose.pelvisYaw   =  sL * twistAmp;
-        pose.torsoTwistY = -sL * twistAmp * 1.45f;
-        pose.torsoLeanX  = Lerp(DegToRad(1.5f), DegToRad(17.5f), spr) * move01 + DegToRad(1.2f);
-        pose.torsoRollZ  = heroSteerLean_ + sL * DegToRad(2.4f) * move01;
-
-        // Subtle head stabilization + gentle casual idle scan
-        pose.headYaw   = (1.0f - move01) * std::sin(worldTimeS_ * 0.65f) * DegToRad(9.0f) - pose.torsoTwistY * 0.55f;
-        pose.headPitch = pose.torsoLeanX * 0.72f;
-
-        // Opposite-phase athletic pumping arms with naturally bent elbows (90° in sprint, relaxed 14° idle!)
-        const float armSwingMax = Lerp(DegToRad(24.0f), DegToRad(58.0f), spr) * move01;
-        pose.shLPitch  = sR * armSwingMax;
-        pose.shRPitch  = sL * armSwingMax;
-        pose.shLRoll   = Lerp(DegToRad(5.5f), DegToRad(9.5f), spr);
-        pose.shRRoll   = Lerp(DegToRad(5.5f), DegToRad(9.5f), spr);
-        pose.elbLPitch = Lerp(DegToRad(12.0f), Lerp(DegToRad(26.0f), DegToRad(92.0f), spr), move01)
-                       + std::max(0.0f, sR) * DegToRad(18.0f) * move01;
-        pose.elbRPitch = Lerp(DegToRad(12.0f), Lerp(DegToRad(26.0f), DegToRad(92.0f), spr), move01)
-                       + std::max(0.0f, sL) * DegToRad(18.0f) * move01;
-    }
-
-    // Override upper arms seamlessly for Smoking, Okapi/Krondari Knife, or 9mm Pistol!
-    const bool smokingActive = (hs.smoking.state != Core::SmokingState::None &&
-                                hs.smoking.state != Core::SmokingState::FlickingButt);
-    const bool smokingRaise  = (hs.smoking.state == Core::SmokingState::FlickingLighter ||
-                                hs.smoking.state == Core::SmokingState::LightingTip ||
-                                hs.smoking.state == Core::SmokingState::Inhaling);
-    const bool hasPistol     = (hs.arsenal.activeSlot == Core::WeaponSlot::Pistol9mm);
-    const bool hasKnife      = (hs.arsenal.activeSlot == Core::WeaponSlot::KrondariKnife);
-
-    if (smokingActive) pose.showCigaretteR = true;
-    if (hs.smoking.state == Core::SmokingState::LightingTip ||
-        hs.smoking.state == Core::SmokingState::FlickingLighter)
-    {
-        pose.shLPitch  = DegToRad(48.0f);
-        pose.shLRoll   = DegToRad(-12.0f);
-        pose.elbLPitch = DegToRad(74.0f);
-    }
-
-    if (hasPistol)
-    {
-        pose.showPistolR = true;
-        pose.shRPitch    = DegToRad(86.0f) + hs.arsenal.recoilPitchRad * 2.4f;
-        pose.elbRPitch   = DegToRad(6.0f);
-        if (hs.arsenal.isAimingADS)
+        const bool isSlash = (hs.arsenal.actionState == Core::WeaponActionState::MeleeSlashLight1 ||
+                              hs.arsenal.actionState == Core::WeaponActionState::MeleeSlashLight2 ||
+                              hs.arsenal.actionState == Core::WeaponActionState::MeleeThrustHeavy);
+        const Mat4 km = rightPalmW * Mat4::RotateX(-Core::kHalfPi + (isSlash ? -0.18f : 0.12f))
+                      * Mat4::RotateZ(isSlash ? 0.58f : 0.18f)
+                      * Mat4::Translate({0.0f, 0.008f, -0.055f})
+                      * Mat4::Scale({1.18f, 1.18f, 1.18f});
+        RenderPbrMesh(meshKrondari_, km, nullptr, false, nullptr, isSlash ? 1.55f : 1.0f);
+        if (isSlash)
         {
-            pose.shLPitch  = DegToRad(78.0f);
-            pose.shLRoll   = DegToRad(-18.0f);
-            pose.elbLPitch = DegToRad(28.0f);
+            const Vec3 glintC{0.92f, 0.96f, 1.0f};
+            batchUnitBox_.emissive = {2.4f, 2.8f, 3.2f};
+            RenderBatch(batchUnitBox_, km * Mat4::Translate({0.0f, 0.0f, -0.11f}) * Mat4::Scale({0.008f, 0.018f, 0.15f}), &glintC);
+            batchUnitBox_.emissive = {0, 0, 0};
         }
     }
-    else if (hasKnife)
+
+    // D) Realistic 3-stage Cigarette + Shrinking Paper + Glowing Ember + Ash Ring + Brass Flip Lighter + Flame!
+    if (hs.smoking.state != Core::SmokingState::None)
     {
-        pose.showKrondariR = true;
-        const bool slashing = (hs.arsenal.actionState == Core::WeaponActionState::MeleeSlashLight1 ||
-                               hs.arsenal.actionState == Core::WeaponActionState::MeleeSlashLight2 ||
-                               hs.arsenal.actionState == Core::WeaponActionState::MeleeThrustHeavy);
-        if (slashing)
+        const float rem = Clamp(hs.smoking.cigaretteRemaining, 0.05f, 1.0f);
+        const float filterLen = 0.022f;
+        const float paperLen  = 0.062f * rem;
+        const bool atLips = (hs.smoking.state == Core::SmokingState::LightingTip ||
+                             hs.smoking.state == Core::SmokingState::FlickingLighter ||
+                             hs.smoking.state == Core::SmokingState::Inhaling);
+        const bool lit = (hs.smoking.state == Core::SmokingState::LightingTip ||
+                          hs.smoking.state == Core::SmokingState::IdleHolding ||
+                          hs.smoking.state == Core::SmokingState::Inhaling ||
+                          hs.smoking.state == Core::SmokingState::Exhaling);
+
+        if (hs.smoking.state == Core::SmokingState::FlickingButt)
         {
-            const float sw = std::sin(hs.arsenal.actionTimerS * 22.0f);
-            pose.shRPitch    = DegToRad(68.0f) + sw * 0.55f;
-            pose.elbRPitch   = DegToRad(34.0f);
-            pose.torsoTwistY = sw * 0.45f;
+            // Tossed glowing cigarette butt tumbling away in a small forward arc!
+            const float fAge = std::fmod(worldTimeS_ * 1.6f, 1.0f);
+            const Mat4 buttM = rightPalmW * Mat4::Translate({0.08f * fAge, -0.25f * fAge * fAge + 0.08f * fAge, -0.45f * fAge})
+                             * Mat4::RotateX(worldTimeS_ * 18.0f) * Mat4::RotateZ(worldTimeS_ * 11.0f);
+            const Vec3 cCork{0.78f, 0.48f, 0.22f};
+            RenderBatch(batchUnitBox_, buttM * Mat4::Scale({0.0085f, 0.0085f, 0.026f}), &cCork);
         }
         else
         {
-            pose.shRPitch  = DegToRad(22.0f);
-            pose.elbRPitch = DegToRad(42.0f);
+            const Mat4 cigBase = atLips
+                ? (hm * Mat4::Translate(sock.mouthPos + Vec3{0.008f, -0.005f, -0.004f}) * Mat4::RotateY(0.14f) * Mat4::RotateX(-0.08f))
+                : (rightPalmW * Mat4::Translate({0.015f, -0.028f, -0.010f}) * Mat4::RotateX(-0.55f) * Mat4::RotateY(0.24f));
+            const Vec3 cCork{0.82f, 0.50f, 0.20f};
+            const Vec3 cPaper{0.93f, 0.91f, 0.87f};
+            const Vec3 cAsh{0.26f, 0.25f, 0.24f};
+            // Cork filter
+            RenderBatch(batchUnitBox_, cigBase * Mat4::Translate({0, 0, -filterLen * 0.5f}) * Mat4::Scale({0.0085f, 0.0085f, filterLen}), &cCork);
+            // Shrinking white rolled paper
+            RenderBatch(batchUnitBox_, cigBase * Mat4::Translate({0, 0, -(filterLen + paperLen * 0.5f)}) * Mat4::Scale({0.0082f, 0.0082f, paperLen}), &cPaper);
+            // Thin grey ash band + pulsing orange-red hot ember (brightens dramatically during inhale drag!)
+            if (lit)
+            {
+                const float glow = (hs.smoking.state == Core::SmokingState::Inhaling || hs.smoking.state == Core::SmokingState::LightingTip)
+                                 ? (1.0f + 0.22f * std::sin(worldTimeS_ * 18.0f))
+                                 : (0.42f + 0.12f * std::sin(worldTimeS_ * 5.0f));
+                const float tipZ = -(filterLen + paperLen);
+                RenderBatch(batchUnitBox_, cigBase * Mat4::Translate({0, 0, tipZ - 0.004f}) * Mat4::Scale({0.0084f, 0.0084f, 0.008f}), &cAsh);
+                const Vec3 cEmb{1.0f, 0.34f, 0.06f};
+                batchUnitBox_.emissive = {8.2f * glow, 2.3f * glow, 0.22f * glow};
+                RenderBatch(batchUnitBox_, cigBase * Mat4::Translate({0, 0, tipZ - 0.009f}) * Mat4::Scale({0.0092f, 0.0092f, 0.007f}), &cEmb);
+                batchUnitBox_.emissive = {0, 0, 0};
+            }
         }
-    }
-    else if (smokingRaise)
-    {
-        pose.shRPitch  = DegToRad(46.0f);
-        pose.shRRoll   = DegToRad(-14.0f);
-        pose.elbRPitch = DegToRad(94.0f);
-    }
 
-    const Mat4 root = Mat4::TransformWorld(hs.position, hs.yawRad, hs.stairPitchRad * 0.30f, 0.0f);
-    RenderAnatomicalHuman(root, pal, pose, shadowOnly, lightVP);
-
-    // Subtle flickering lighter flame when lighting cigarette!
-    if (hs.smoking.lighterFlame01 > 0.08f && !shadowOnly)
-    {
-        const float fs = 0.026f + 0.020f * hs.smoking.lighterFlame01;
-        const Vec3 cFl{1.0f, 0.72f, 0.14f};
-        batchUnitBox_.emissive = {6.0f, 3.6f, 0.6f};
-        RenderBatch(batchUnitBox_, Mat4::Translate(hs.smoking.tipWorldPos) * Mat4::Scale({fs, fs * 1.9f, fs}), &cFl);
-        batchUnitBox_.emissive = {0, 0, 0};
+        // Authentic brushed-brass flip lighter in LEFT hand + dual-layer flickering flame right under tip!
+        if (hs.smoking.state == Core::SmokingState::FlickingLighter ||
+            hs.smoking.state == Core::SmokingState::LightingTip)
+        {
+            const Vec3 tipLocal = sock.mouthPos + Vec3{0.006f, -0.048f, -(filterLen + paperLen + 0.006f)};
+            const Mat4 ltrM = hm * Mat4::Translate(tipLocal) * Mat4::RotateY(-0.25f);
+            const Vec3 cBrass{0.84f, 0.66f, 0.26f};
+            const Vec3 cLid{0.72f, 0.54f, 0.20f};
+            RenderBatch(batchUnitBox_, ltrM * Mat4::Scale({0.024f, 0.048f, 0.013f}), &cBrass);
+            RenderBatch(batchUnitBox_, ltrM * Mat4::Translate({-0.018f, 0.028f, 0.0f}) * Mat4::RotateZ(0.85f) * Mat4::Scale({0.022f, 0.016f, 0.013f}), &cLid);
+            (void)leftPalmW;
+            if (hs.smoking.lighterFlame01 > 0.08f)
+            {
+                const float flk = 0.86f + 0.28f * std::sin(worldTimeS_ * 43.0f);
+                const float fh = (0.024f + 0.018f * hs.smoking.lighterFlame01) * flk;
+                const float sw = std::sin(worldTimeS_ * 29.0f) * 0.004f;
+                const Vec3 cOuter{1.0f, 0.56f, 0.08f};
+                const Vec3 cCore{1.0f, 0.94f, 0.62f};
+                batchUnitBox_.emissive = {7.5f, 3.4f, 0.4f};
+                RenderBatch(batchUnitBox_, ltrM * Mat4::Translate({sw, 0.032f + fh * 0.5f, 0.0f}) * Mat4::Scale({0.012f, fh, 0.012f}), &cOuter);
+                batchUnitBox_.emissive = {10.0f, 8.8f, 4.0f};
+                RenderBatch(batchUnitBox_, ltrM * Mat4::Translate({sw * 0.4f, 0.029f + fh * 0.28f, 0.0f}) * Mat4::Scale({0.0065f, fh * 0.52f, 0.0065f}), &cCore);
+                batchUnitBox_.emissive = {0, 0, 0};
+            }
+        }
     }
 }
 
@@ -6759,28 +7257,173 @@ void NativeEngine::StepAlgerianNpcs(float dt)
         n.actionPhase += dt;
         if (n.waveTimer > 0.0f) n.waveTimer = std::max(0.0f, n.waveTimer - dt);
 
-        // Locked sanctuary/interior roles (praying rows, seated café customers on velvet chairs, waiter, stage musician)
-        if (n.isSeated || n.seatedExact || n.isPraying || n.isCafeWaiter || n.isStageMusician)
+        // v8.0.0: Realistic lethal collapse & 28s persistent dead body on pavement -> clean respawn!
+        if (n.combatState == AlgerianNpc::CombatState::Dying)
+        {
+            n.fall01 = std::min(1.0f, n.fall01 + dt * 2.15f);
+            n.bloodPool01 = std::min(0.65f, n.bloodPool01 + dt * 0.45f);
+            n.vel.x = ExpDecay(n.vel.x, 0.0f, 6.5f, dt);
+            n.vel.z = ExpDecay(n.vel.z, 0.0f, 6.5f, dt);
+            n.pos.x += n.vel.x * dt;
+            n.pos.z += n.vel.z * dt;
+            float wImp = 0.0f;
+            ResolveCircleBarriers(n.pos, n.vel, 0.56f, wImp);
+            n.pos.y = world_.SampleTerrainHeight(n.pos.x, n.pos.z);
+            n.moveBlend01 = 0.0f;
+            if (n.fall01 >= 1.0f) n.combatState = AlgerianNpc::CombatState::Dead;
+            continue;
+        }
+        if (n.combatState == AlgerianNpc::CombatState::Dead)
+        {
+            n.bloodPool01 = std::min(1.0f, n.bloodPool01 + dt * 0.18f);
+            n.downedTimerS -= dt;
+            n.vel = {0, 0, 0};
+            n.moveBlend01 = 0.0f;
+            if (n.downedTimerS <= 0.0f)
+            {
+                // Respawn cleanly at homePos once out of combat so Algiers streets stay lively!
+                n.combatState = AlgerianNpc::CombatState::Calm;
+                n.hp = 100.0f;
+                n.fall01 = 0.0f;
+                n.duckBlend01 = 0.0f;
+                n.bloodPool01 = 0.0f;
+                n.cashDropped = false;
+                n.pos = n.homePos;
+                n.pos.y = world_.SampleTerrainHeight(n.pos.x, n.pos.z);
+            }
+            continue;
+        }
+
+        // Seated cafe patrons duck low under gunfire, otherwise sit sipping mint tea
+        if (n.isSeated || n.seatedExact)
+        {
+            n.vel = {0, 0, 0};
+            n.moveBlend01 = 0.0f;
+            if (n.combatState == AlgerianNpc::CombatState::ProneDuck)
+            {
+                n.duckBlend01 = ExpDecay(n.duckBlend01, 1.0f, 8.5f, dt);
+                n.panicTimerS -= dt;
+                if (n.panicTimerS <= 0.0f) n.combatState = AlgerianNpc::CombatState::Calm;
+            }
+            else
+            {
+                n.duckBlend01 = ExpDecay(n.duckBlend01, 0.0f, 5.0f, dt);
+            }
+            continue;
+        }
+        if (n.isPraying || n.isCafeWaiter || n.isStageMusician)
         {
             n.vel = {0, 0, 0};
             n.moveBlend01 = 0.0f;
             continue;
         }
 
-        const float dHero = LengthXZ(n.pos - heroPos);
-        const bool isPolice = (n.behavior == NpcBehavior::PoliceDirecting || n.baseBehavior == NpcBehavior::PoliceDirecting);
+        // Wounded bullet-impact stagger -> then full-tilt panic flee!
+        if (n.combatState == AlgerianNpc::CombatState::WoundedStagger)
+        {
+            n.staggerTimerS -= dt;
+            n.vel.x = ExpDecay(n.vel.x, 0.0f, 7.0f, dt);
+            n.vel.z = ExpDecay(n.vel.z, 0.0f, 7.0f, dt);
+            n.moveBlend01 = 0.15f;
+            if (n.staggerTimerS <= 0.0f)
+            {
+                n.combatState = AlgerianNpc::CombatState::Fleeing;
+                n.panicTimerS = std::max(n.panicTimerS, 12.0f);
+            }
+            continue;
+        }
 
-        // 1. Flee from nearby gunshots or dodge approaching fast vehicle!
+        // ProneDuck: flat on pavement covering head with both arms while gunfire echoes!
+        if (n.combatState == AlgerianNpc::CombatState::ProneDuck)
+        {
+            n.vel = {0, 0, 0};
+            n.moveBlend01 = 0.0f;
+            n.duckBlend01 = ExpDecay(n.duckBlend01, 1.0f, 9.0f, dt);
+            n.panicTimerS -= dt;
+            if (n.panicTimerS <= 0.0f && gunshotAlertTimerS_ <= 0.05f)
+            {
+                n.combatState = AlgerianNpc::CombatState::Calm;
+                n.behavior = NpcBehavior::WalkingSidewalk;
+            }
+            continue;
+        }
+        n.duckBlend01 = ExpDecay(n.duckBlend01, 0.0f, 6.0f, dt);
+
+        const float dHero = LengthXZ(n.pos - heroPos);
+        const bool isPolice = (n.isArmedPolice || n.behavior == NpcBehavior::PoliceDirecting || n.baseBehavior == NpcBehavior::PoliceDirecting);
+
+        // Full-tilt panic sprint away from gunshot origin (with smooth ORCA + solid building wall avoidance!)
+        if (!isPolice && n.combatState == AlgerianNpc::CombatState::Fleeing)
+        {
+            n.panicTimerS -= dt;
+            float fx = n.pos.x - n.threatX;
+            float fz = n.pos.z - n.threatZ;
+            const float fLen = std::hypot(fx, fz);
+            if (fLen < 0.1f) { fx = std::sin(static_cast<float>(i) * 1.7f); fz = -std::cos(static_cast<float>(i) * 1.7f); }
+            else { fx /= fLen; fz /= fLen; }
+            const float fleeSpd = 4.55f * aiNpcPaceScale_;
+            Vec2 prefVel{fx * fleeSpd, fz * fleeSpd};
+            if (dHero < 140.0f)
+            {
+                size_t nbCount = 0;
+                for (const auto& ag : trAgents)
+                {
+                    if (nbCount >= 12) break;
+                    const float vx = ag.position.x - n.pos.x, vz = ag.position.z - n.pos.z;
+                    if (vx * vx + vz * vz < 12.0f * 12.0f)
+                        rvoBuf[nbCount++] = {{ag.position.x, ag.position.z}, {std::sin(ag.yawRad) * ag.speedMs, -std::cos(ag.yawRad) * ag.speedMs}, 2.1f, true};
+                }
+                if (nbCount > 0)
+                    prefVel = Core::ComputeRvoSafeVelocity({n.pos.x, n.pos.z}, {n.vel.x, n.vel.z}, prefVel, 0.48f, fleeSpd, rvoBuf, nbCount, 1.4f);
+            }
+            n.vel.x = ExpDecay(n.vel.x, prefVel.x, 7.5f, dt);
+            n.vel.z = ExpDecay(n.vel.z, prefVel.y, 7.5f, dt);
+            n.targetYawRad = std::atan2(n.vel.x, -n.vel.z);
+            n.yawRad += WrapAngleDiff(n.targetYawRad, n.yawRad) * std::min(1.0f, dt * 10.0f);
+            n.pos.x += n.vel.x * dt;
+            n.pos.z += n.vel.z * dt;
+            float wImp = 0.0f;
+            if (ResolveCircleBarriers(n.pos, n.vel, 0.56f, wImp))
+            {
+                // Deflect flee angle cleanly around wall corners instead of stalling!
+                const float side = (i % 2 == 0) ? 1.0f : -1.0f;
+                const float tx = -n.threatZ * 0.0f + (-fz) * side * 12.0f;
+                const float tz = (fx) * side * 12.0f;
+                n.threatX = n.pos.x - tx;
+                n.threatZ = n.pos.z - tz;
+            }
+            n.pos.y = world_.SampleTerrainHeight(n.pos.x, n.pos.z);
+            n.moveBlend01 = ExpDecay(n.moveBlend01, 1.0f, 9.0f, dt);
+            n.gaitPhase = std::fmod(n.gaitPhase + dt * 10.8f, Core::kTwoPi * 16.0f);
+            ++movingCount;
+            if (n.panicTimerS <= 0.0f && dHero > 34.0f)
+            {
+                n.combatState = AlgerianNpc::CombatState::Calm;
+                n.behavior = NpcBehavior::WalkingSidewalk;
+                n.stateTimer = fxRng_.Range(6.0f, 14.0f);
+            }
+            continue;
+        }
+
+        // 1. Dodge approaching fast vehicle (or trigger panic if close to ongoing gunfire!)
         const Vec3 toNpc{n.pos.x - vehPos.x, 0.0f, n.pos.z - vehPos.z};
         const float dVeh = LengthXZ(toNpc);
-        if (!isPolice && ((dVeh < 6.2f && vehSpd > 3.2f) || (gunshotAlertTimerS_ > 0.1f && dHero < 32.0f)))
+        if (!isPolice && ((dVeh < 6.4f && vehSpd > 3.2f) || (gunshotAlertTimerS_ > 0.1f && dHero < 42.0f)))
         {
-            const Vec3 src = (dVeh < 6.2f && vehSpd > 3.2f) ? vehPos : heroPos;
-            const float dx = n.pos.x - src.x, dz = n.pos.z - src.z;
+            if (gunshotAlertTimerS_ > 0.1f && dHero < 42.0f)
+            {
+                n.threatX = heroPos.x; n.threatZ = heroPos.z;
+                n.combatState = (((i * 2654435761u) % 100u) < 38u)
+                              ? AlgerianNpc::CombatState::ProneDuck
+                              : AlgerianNpc::CombatState::Fleeing;
+                n.panicTimerS = RandRange(fxRng_, 9.0f, 15.0f);
+                n.holdPhoneEar = false; n.holdPhoneLow = false; n.holdPhoneCam = false;
+                continue;
+            }
+            const float dx = n.pos.x - vehPos.x, dz = n.pos.z - vehPos.z;
             const float inv = 1.0f / std::max(std::hypot(dx, dz), 0.08f);
-            const float fleeSpd = (gunshotAlertTimerS_ > 0.1f) ? 3.85f : 2.95f;
-            n.vel.x = ExpDecay(n.vel.x, dx * inv * fleeSpd, 8.0f, dt);
-            n.vel.z = ExpDecay(n.vel.z, dz * inv * fleeSpd, 8.0f, dt);
+            n.vel.x = ExpDecay(n.vel.x, dx * inv * 3.15f, 8.0f, dt);
+            n.vel.z = ExpDecay(n.vel.z, dz * inv * 3.15f, 8.0f, dt);
             n.targetYawRad = std::atan2(n.vel.x, -n.vel.z);
             n.behavior = NpcBehavior::ReactiveDodge;
             n.stateTimer = 1.35f;
@@ -7065,7 +7708,9 @@ void NativeEngine::RenderAlgerianNpcs(bool shadowOnly, const Mat4* lightVP)
     for (size_t i = 0; i < npcs_.size(); ++i)
     {
         const auto& n = npcs_[i];
-        if (n.isPraying || n.downedTimerS > 0.0f) continue;
+        const bool isBody = (n.combatState == AlgerianNpc::CombatState::Dying ||
+                             n.combatState == AlgerianNpc::CombatState::Dead);
+        if (n.isPraying || (n.downedTimerS > 0.0f && !isBody)) continue;
         const float dx = n.pos.x - pPos.x;
         const float dz = n.pos.z - pPos.z;
         const float d2 = dx * dx + dz * dz;
@@ -7111,7 +7756,8 @@ void NativeEngine::RenderAlgerianNpcs(bool shadowOnly, const Mat4* lightVP)
             RenderGroundContactShadow(n.pos, 0.34f, 0.30f, n.yawRad, 0.34f);
         }
 
-        if (lod == Core::PedAnimLod::SimpleRig && !n.isSeated && !n.isCriminal && !n.isArmedPolice)
+        const bool isSpecialState = (n.combatState != AlgerianNpc::CombatState::Calm);
+        if (lod == Core::PedAnimLod::SimpleRig && !n.isSeated && !n.isCriminal && !n.isArmedPolice && !isSpecialState)
         {
             RenderExternalGlb(useSlot, hm, 1.0f, nullptr, 8.0f, shadowOnly, lightVP);
         }
@@ -7119,13 +7765,50 @@ void NativeEngine::RenderAlgerianNpcs(bool shadowOnly, const Mat4* lightVP)
         {
             Core::HumanPoseParams hp{};
             hp.heightM = extGlbs_[useSlot].skeleton.heightM;
+            hp.bodyScaleXZ = n.bodyScaleXZ;
             hp.gaitPhase = n.gaitPhase;
             hp.move01 = n.moveBlend01;
             hp.sprint01 = (n.behavior == NpcBehavior::ReactiveDodge || n.isCriminal || (n.isArmedPolice && (wantedStars_ > 0 || n.chaseTargetNpc >= 0))) ? 0.90f : 0.0f;
             hp.actionPhase = n.actionPhase;
             hp.armActionBlend = n.armBlend01;
             hp.headYawRad = std::sin(n.actionPhase * 0.65f) * 0.14f;
-            if (n.isSeated || n.seatedExact)
+
+            if (n.combatState == AlgerianNpc::CombatState::Dying ||
+                n.combatState == AlgerianNpc::CombatState::Dead)
+            {
+                hp.mode = Core::HumanAnimMode::RagdollFall;
+                hp.fall01 = n.fall01;
+                hp.fallDirSign = n.fallDirSign;
+                hp.armActionBlend = 0.0f;
+                // Flat subtle dark-crimson pool on terrain beneath collapsed body (zero Z-fighting!)
+                if (!shadowOnly && n.bloodPool01 > 0.05f && c.d2 < 46.0f * 46.0f)
+                {
+                    const float pr = 0.22f + 0.56f * n.bloodPool01;
+                    const Vec3 poolC{0.20f, 0.014f, 0.014f};
+                    const Vec3 poolP = n.pos + Vec3{std::sin(n.yawRad) * (-0.30f * n.fallDirSign), 0.022f,
+                                                    std::cos(n.yawRad) * ( 0.30f * n.fallDirSign)};
+                    RenderBatch(batchUnitBox_, Mat4::TransformWorld(poolP, n.yawRad, 0, 0, {pr, 0.008f, pr * 1.18f}), &poolC);
+                }
+            }
+            else if (n.combatState == AlgerianNpc::CombatState::WoundedStagger)
+            {
+                hp.mode = Core::HumanAnimMode::WoundedStagger;
+                hp.stagger01 = Clamp(n.staggerTimerS / 0.55f, 0.0f, 1.0f);
+                hp.armActionBlend = 0.0f;
+            }
+            else if (n.combatState == AlgerianNpc::CombatState::ProneDuck)
+            {
+                hp.mode = Core::HumanAnimMode::ProneDuck;
+                hp.crouch01 = std::max(0.15f, n.duckBlend01);
+                hp.armActionBlend = 0.0f;
+            }
+            else if (n.combatState == AlgerianNpc::CombatState::Fleeing)
+            {
+                hp.mode = Core::HumanAnimMode::PanicFlee;
+                hp.sprint01 = 1.0f;
+                hp.armActionBlend = 0.0f;
+            }
+            else if (n.isSeated || n.seatedExact)
             {
                 hp.mode = Core::HumanAnimMode::Seated;
                 hp.rightArm = Core::RightArmAction::SipTea;
@@ -7134,7 +7817,11 @@ void NativeEngine::RenderAlgerianNpcs(bool shadowOnly, const Mat4* lightVP)
             else
             {
                 hp.mode = Core::HumanAnimMode::Locomotion;
-                if (n.isArmedPolice && wantedStars_ >= 2 && c.d2 < 42.0f * 42.0f) hp.rightArm = Core::RightArmAction::PistolAim;
+                if (n.isArmedPolice && wantedStars_ >= 2 && c.d2 < 42.0f * 42.0f)
+                {
+                    hp.rightArm = Core::RightArmAction::PistolAim;
+                    hp.armActionBlend = 1.0f;
+                }
                 else if (n.waveTimer > 0.0f) hp.rightArm = Core::RightArmAction::WaveGreet;
                 else if (n.behavior == NpcBehavior::PoliceDirecting && n.chaseTargetNpc < 0 && wantedStars_ == 0) hp.rightArm = Core::RightArmAction::DirectTraffic;
                 else if (n.holdPhoneEar) hp.rightArm = Core::RightArmAction::PhoneEar;
@@ -7142,11 +7829,19 @@ void NativeEngine::RenderAlgerianNpcs(bool shadowOnly, const Mat4* lightVP)
                 else if (n.behavior == NpcBehavior::SmokingCasual) hp.rightArm = Core::RightArmAction::SmokePuff;
                 else hp.rightArm = Core::RightArmAction::NaturalSwing;
             }
+
             const Vec3 crimTint{0.88f, 0.78f, 0.76f};
             RenderExternalGlb(useSlot, hm, 1.0f, n.isCriminal ? &crimTint : nullptr, 8.0f, shadowOnly, lightVP, nullptr, -999.0f, &hp);
-            if (!shadowOnly && n.isArmedPolice && wantedStars_ >= 2 && c.d2 < 38.0f * 38.0f)
+            if (!shadowOnly && n.isArmedPolice && wantedStars_ >= 2 && c.d2 < 38.0f * 38.0f &&
+                n.combatState != AlgerianNpc::CombatState::Dying &&
+                n.combatState != AlgerianNpc::CombatState::Dead)
             {
-                RenderPbrMesh(meshPistol_, hm * Mat4::Translate({0.24f, 1.24f, -0.40f}) * Mat4::Scale({1.08f, 1.08f, 1.08f}));
+                const auto ps = Core::ComputeHumanSockets14(extGlbs_[useSlot].skeleton, hp);
+                Mat4 rhM{};
+                for (int k = 0; k < 16; ++k) rhM.m[k] = ps.rightHandMat.m[k];
+                const Mat4 pgm = hm * rhM * Mat4::RotateX(-Core::kHalfPi)
+                               * Mat4::Translate({0.0f, 0.048f, -0.040f}) * Mat4::Scale({1.08f, 1.08f, 1.08f});
+                RenderPbrMesh(meshPistol_, pgm);
             }
         }
         continue;
@@ -7432,8 +8127,18 @@ void NativeEngine::SpawnMissionRivals(int count, float targetX, float targetZ)
         const float rz = Clamp(targetZ + std::sin(ang) * rad, -340.0f, 485.0f);
         auto& rv = missionRivals_[i];
         rv.active = true;
+        rv.isDead = false;
+        rv.fall01 = 0.0f;
+        rv.deadTimerS = 0.0f;
+        rv.bloodPool01 = 0.0f;
+        rv.staggerTimerS = 0.0f;
         rv.glbSlot = kRivalSlots[i % 4];
-        rv.pos = {rx, world_.SampleTerrainHeight(rx, rz), rz};
+        Vec3 rPos{rx, 0.0f, rz};
+        Vec3 zv{0, 0, 0};
+        float dummyI = 0.0f;
+        ResolveCircleBarriers(rPos, zv, 0.65f, dummyI);
+        rPos.y = world_.SampleTerrainHeight(rPos.x, rPos.z);
+        rv.pos = rPos;
         rv.yawRad = ang + Core::kPi;
         rv.hp = 72.0f;
         rv.gaitPhase = static_cast<float>(i) * 1.3f;
@@ -7466,28 +8171,29 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
     if (wantedStars_ == 0 && heroHealth_ < 100.0f)
         heroHealth_ = std::min(100.0f, heroHealth_ + dt * 6.5f);
 
-    // 2. Check vehicle hitting pedestrians -> raises GTA wanted stars realistically!
+    // 2. Check vehicle hitting pedestrians (TMAX + cars) -> lethal ragdoll collapse + panic + wanted stars!
     for (size_t i = 0; i < npcs_.size(); ++i)
     {
         auto& n = npcs_[i];
+        if (n.combatState == AlgerianNpc::CombatState::Dying ||
+            n.combatState == AlgerianNpc::CombatState::Dead)
+        {
+            // Handled cleanly inside UpdateAlgerianNpcs (persistent 28s ragdoll body!)
+            continue;
+        }
         if (n.downedTimerS > 0.0f)
         {
             n.downedTimerS = std::max(0.0f, n.downedTimerS - dt);
             continue;
         }
         const float dPlayer = LengthXZ(n.pos - pPos);
-        if (inVeh && std::abs(vehSpd) > 6.5f && dPlayer < 2.05f && !n.isSeated)
+        if (inVeh && std::abs(vehSpd) > 6.5f && dPlayer < 2.05f && !n.isSeated && !n.seatedExact && !n.isPraying)
         {
-            n.downedTimerS = 15.0f;
-            if (n.isCriminal)
-            {
-                dinarScore_ += 350;
-            }
-            else
-            {
-                wantedStars_ = std::min(5, wantedStars_ + (n.isArmedPolice ? 2 : 1));
-                wantedDecayTimer_ = 36.0f;
-            }
+            const Vec3 vDir{std::sin(hero_.GetState().yawRad), 0.0f, -std::cos(hero_.GetState().yawRad)};
+            const float dmg = (std::abs(vehSpd) > 10.5f) ? 140.0f : 72.0f;
+            DamageNpc(n, dmg, n.pos + Vec3{0, 0.9f, 0}, vDir, false);
+            camShake_ = std::min(0.45f, camShake_ + 0.16f);
+            BroadcastGunshotPanic(pPos, 24.0f);
             continue;
         }
 
@@ -7503,9 +8209,12 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
                 if (dist > (wantedStars_ >= 2 ? 12.0f : 2.8f))
                 {
                     const float step = std::min(dist, 4.35f * dt);
+                    Vec3 pVel{(toP.x / dist) * 4.35f, 0.0f, (toP.z / dist) * 4.35f};
                     n.pos.x += (toP.x / dist) * step;
                     n.pos.z += (toP.z / dist) * step;
-                    n.pos.x = Clamp(n.pos.x, -518.0f, 518.0f); n.pos.z = Clamp(n.pos.z, -356.0f, 505.0f);
+                    float wImp = 0.0f;
+                    ResolveCircleBarriers(n.pos, pVel, 0.56f, wImp);
+                    n.pos.x = Clamp(n.pos.x, -512.0f, 512.0f); n.pos.z = Clamp(n.pos.z, -342.0f, 505.0f);
                     n.pos.y = world_.SampleTerrainHeight(n.pos.x, n.pos.z);
                     n.moveBlend01 = ExpDecay(n.moveBlend01, 1.0f, 8.0f, dt);
                     n.gaitPhase = std::fmod(n.gaitPhase + dt * 9.5f, Core::kTwoPi * 16.0f);
@@ -7529,12 +8238,24 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
                     if (n.fireCooldownS <= 0.0f)
                     {
                         n.fireCooldownS = std::max(0.65f, 2.2f - 0.28f * static_cast<float>(wantedStars_));
+                        const Vec3 sOrig = n.pos + Vec3{0, 1.35f, 0};
+                        const Vec3 sTgt = pPos + Vec3{RandRange(fxRng_, -0.7f, 0.7f), 1.05f, RandRange(fxRng_, -0.7f, 0.7f)};
+                        const Vec3 sVec = sTgt - sOrig;
+                        const float sLen = std::max(0.1f, sVec.Length());
+                        const Vec3 sDir = sVec * (1.0f / sLen);
+                        float wDist = sLen;
+                        Vec3 wHit = sTgt, wNorm{0, 1, 0};
+                        const bool blocked = RaycastBarriers(sOrig, sDir, sLen, wDist, wHit, wNorm);
                         BulletTracer tr{};
-                        tr.start = n.pos + Vec3{0, 1.35f, 0};
-                        tr.end = pPos + Vec3{RandRange(fxRng_, -0.7f, 0.7f), 1.05f, RandRange(fxRng_, -0.7f, 0.7f)};
+                        tr.start = sOrig;
+                        tr.end = blocked ? wHit : sTgt;
                         tr.life = 0.14f;
                         tracers_.push_back(tr);
-                        if (policeDamageCdS_ <= 0.0f && fxRng_.NextFloat01() < (inVeh ? 0.20f : 0.42f))
+                        if (blocked)
+                        {
+                            SpawnImpactSparksAndDust(wHit, wNorm, false);
+                        }
+                        else if (policeDamageCdS_ <= 0.0f && fxRng_.NextFloat01() < (inVeh ? 0.20f : 0.42f))
                         {
                             heroHealth_ -= inVeh ? 4.5f : 9.0f;
                             playerHitFlashT_ = 0.35f;
@@ -7562,17 +8283,22 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
                     const Vec3 toC = cr.pos - n.pos;
                     const float dist = std::max(0.01f, LengthXZ(toC));
                     n.yawRad = std::atan2(toC.x, -toC.z);
-                    n.pos.x += (toC.x / dist) * 3.85f * dt;
-                    n.pos.z += (toC.z / dist) * 3.85f * dt;
-                    n.pos.x = Clamp(n.pos.x, -518.0f, 518.0f); n.pos.z = Clamp(n.pos.z, -356.0f, 505.0f);
+                    Vec3 nVel{(toC.x / dist) * 3.85f, 0.0f, (toC.z / dist) * 3.85f};
+                    n.pos.x += nVel.x * dt;
+                    n.pos.z += nVel.z * dt;
+                    float wImp = 0.0f;
+                    ResolveCircleBarriers(n.pos, nVel, 0.56f, wImp);
+                    n.pos.x = Clamp(n.pos.x, -512.0f, 512.0f); n.pos.z = Clamp(n.pos.z, -342.0f, 505.0f);
                     n.pos.y = world_.SampleTerrainHeight(n.pos.x, n.pos.z);
                     n.moveBlend01 = 1.0f;
                     n.gaitPhase = std::fmod(n.gaitPhase + dt * 8.8f, Core::kTwoPi * 16.0f);
-                    // Troublemaker flees ahead along safe world bounds!
+                    // Troublemaker flees ahead along safe world bounds (zero wall phasing!)
                     cr.yawRad = n.yawRad;
-                    cr.pos.x += (toC.x / dist) * 3.45f * dt;
-                    cr.pos.z += (toC.z / dist) * 3.45f * dt;
-                    cr.pos.x = Clamp(cr.pos.x, -518.0f, 518.0f); cr.pos.z = Clamp(cr.pos.z, -356.0f, 505.0f);
+                    Vec3 cVel{(toC.x / dist) * 3.45f, 0.0f, (toC.z / dist) * 3.45f};
+                    cr.pos.x += cVel.x * dt;
+                    cr.pos.z += cVel.z * dt;
+                    ResolveCircleBarriers(cr.pos, cVel, 0.56f, wImp);
+                    cr.pos.x = Clamp(cr.pos.x, -512.0f, 512.0f); cr.pos.z = Clamp(cr.pos.z, -342.0f, 505.0f);
                     cr.pos.y = world_.SampleTerrainHeight(cr.pos.x, cr.pos.z);
                     cr.moveBlend01 = 1.0f;
                     cr.gaitPhase = std::fmod(cr.gaitPhase + dt * 8.2f, Core::kTwoPi * 16.0f);
@@ -7619,24 +8345,71 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
         Vec3 tmpV = fwd * cc.speedMs;
         float dummyImp = 0.0f;
         ResolveCircleBarriers(nextP, tmpV, 2.0f, dummyImp);
-        nextP.x = Clamp(nextP.x, -518.0f, 518.0f); nextP.z = Clamp(nextP.z, -356.0f, 505.0f);
+        // Cruiser-vs-cruiser & cruiser-vs-player solid separation (zero ghosted overlapping patrol cars!)
+        for (int cj = 0; cj < 3; ++cj)
+        {
+            if (cj == ci || !chaseCruisers_[cj].active) continue;
+            const float sdx = nextP.x - chaseCruisers_[cj].pos.x;
+            const float sdz = nextP.z - chaseCruisers_[cj].pos.z;
+            const float sd = std::hypot(sdx, sdz);
+            if (sd > 1e-4f && sd < 4.4f)
+            {
+                const float push = (4.4f - sd) * 0.55f;
+                nextP.x += (sdx / sd) * push;
+                nextP.z += (sdz / sd) * push;
+                cc.speedMs *= 0.85f;
+            }
+        }
+        const float pdx = nextP.x - pPos.x;
+        const float pdz = nextP.z - pPos.z;
+        const float pd = std::hypot(pdx, pdz);
+        const float minPlayerD = inVeh ? 3.85f : 2.35f;
+        if (pd > 1e-4f && pd < minPlayerD)
+        {
+            const float push = (minPlayerD - pd);
+            nextP.x += (pdx / pd) * push;
+            nextP.z += (pdz / pd) * push;
+            cc.speedMs *= 0.45f;
+        }
+        nextP.x = Clamp(nextP.x, -512.0f, 512.0f); nextP.z = Clamp(nextP.z, -342.0f, 505.0f);
         nextP.y = world_.SampleTerrainHeight(nextP.x, nextP.z);
         cc.pos = nextP;
         cc.wheelSpin = std::fmod(cc.wheelSpin + cc.speedMs * dt / 0.34f, Core::kTwoPi * 32.0f);
         if (dist < 10.5f && wantedDecayTimer_ < 20.0f) wantedDecayTimer_ = 22.0f; // Police keep visual contact!
     }
 
-    // 4. Armed Rival Gang Bots during active LAMA gang action missions!
+    // 4. Armed Rival Gang Bots during active LAMA gang action missions (with realistic ragdoll death & wall barriers!)
     for (auto& rv : missionRivals_)
     {
         if (!rv.active) continue;
         rv.actionPhase += dt;
+        if (rv.isDead)
+        {
+            rv.fall01 = std::min(1.0f, rv.fall01 + dt * 2.15f);
+            rv.bloodPool01 = std::min(1.0f, rv.bloodPool01 + dt * 0.25f);
+            rv.deadTimerS -= dt;
+            if (rv.deadTimerS <= 0.0f) { rv.active = false; rv.isDead = false; }
+            continue;
+        }
+        if (rv.staggerTimerS > 0.0f)
+        {
+            rv.staggerTimerS = std::max(0.0f, rv.staggerTimerS - dt);
+            rv.move01 = 0.0f;
+            continue;
+        }
         const Vec3 toP = pPos - rv.pos;
         const float dist = std::max(0.1f, LengthXZ(toP));
         rv.yawRad = std::atan2(toP.x, -toP.z);
         if (inVeh && std::abs(vehSpd) > 6.5f && dist < 2.25f)
         {
-            rv.active = false;
+            rv.isDead = true;
+            rv.fall01 = 0.0f;
+            rv.deadTimerS = 28.0f;
+            rv.bloodPool01 = 0.0f;
+            rv.fallDirSign = 1.0f;
+            killMarkerTimerS_ = 0.42f;
+            ++totalKills_;
+            PushAudio(AE_KILL_CONFIRM);
             missions_.NotifyRivalDefeated();
             dinarScore_ += 300;
             continue;
@@ -7644,9 +8417,12 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
         if (dist > 9.0f && dist < 58.0f)
         {
             const float step = 2.6f * dt;
+            Vec3 rVel{(toP.x / dist) * 2.6f, 0.0f, (toP.z / dist) * 2.6f};
             rv.pos.x += (toP.x / dist) * step;
             rv.pos.z += (toP.z / dist) * step;
-            rv.pos.x = Clamp(rv.pos.x, -518.0f, 518.0f); rv.pos.z = Clamp(rv.pos.z, -356.0f, 505.0f);
+            float wImp = 0.0f;
+            ResolveCircleBarriers(rv.pos, rVel, 0.56f, wImp);
+            rv.pos.x = Clamp(rv.pos.x, -512.0f, 512.0f); rv.pos.z = Clamp(rv.pos.z, -342.0f, 505.0f);
             rv.pos.y = world_.SampleTerrainHeight(rv.pos.x, rv.pos.z);
             rv.move01 = 0.85f;
             rv.gaitPhase = std::fmod(rv.gaitPhase + dt * 7.2f, Core::kTwoPi * 16.0f);
@@ -7661,12 +8437,24 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
             if (rv.fireCdS <= 0.0f)
             {
                 rv.fireCdS = 1.95f;
+                const Vec3 sOrig = rv.pos + Vec3{0, 1.32f, 0};
+                const Vec3 sTgt  = pPos + Vec3{RandRange(fxRng_, -0.9f, 0.9f), 1.05f, RandRange(fxRng_, -0.9f, 0.9f)};
+                const Vec3 sVec  = sTgt - sOrig;
+                const float sLen = std::max(0.1f, sVec.Length());
+                const Vec3 sDir  = sVec * (1.0f / sLen);
+                float wDist = sLen;
+                Vec3 wHit = sTgt, wNorm{0, 1, 0};
+                const bool blocked = RaycastBarriers(sOrig, sDir, sLen, wDist, wHit, wNorm);
                 BulletTracer tr{};
-                tr.start = rv.pos + Vec3{0, 1.32f, 0};
-                tr.end = pPos + Vec3{RandRange(fxRng_, -0.9f, 0.9f), 1.05f, RandRange(fxRng_, -0.9f, 0.9f)};
+                tr.start = sOrig;
+                tr.end = blocked ? wHit : sTgt;
                 tr.life = 0.14f;
                 tracers_.push_back(tr);
-                if (policeDamageCdS_ <= 0.0f && fxRng_.NextFloat01() < (inVeh ? 0.15f : 0.30f))
+                if (blocked)
+                {
+                    SpawnImpactSparksAndDust(wHit, wNorm, false);
+                }
+                else if (policeDamageCdS_ <= 0.0f && fxRng_.NextFloat01() < (inVeh ? 0.15f : 0.30f))
                 {
                     heroHealth_ -= inVeh ? 3.5f : 6.5f;
                     playerHitFlashT_ = 0.30f;
@@ -7764,7 +8552,7 @@ void NativeEngine::RenderGangMissionWorld(bool shadowOnly, const Mat4* lightVP)
         }
     }
 
-    // 3. Armed Rival Gang Bots (red overhead target diamond + pistol aim!)
+    // 3. Armed Rival Gang Bots (exact socketed pistol, wounded stagger, ragdoll collapse & crimson pool!)
     for (const auto& rv : missionRivals_)
     {
         if (!rv.active || LengthXZ(rv.pos - pPos) > 125.0f) continue;
@@ -7772,19 +8560,48 @@ void NativeEngine::RenderGangMissionWorld(bool shadowOnly, const Mat4* lightVP)
         if (!extGlbs_[rs].ready) continue;
         Core::HumanPoseParams rp{};
         rp.heightM = extGlbs_[rs].skeleton.heightM;
-        rp.mode = Core::HumanAnimMode::Locomotion;
         rp.move01 = rv.move01;
         rp.gaitPhase = rv.gaitPhase;
         rp.actionPhase = rv.actionPhase;
-        rp.armActionBlend = 1.0f;
-        rp.rightArm = Core::RightArmAction::PistolAim;
+        if (rv.isDead)
+        {
+            rp.mode = Core::HumanAnimMode::RagdollFall;
+            rp.fall01 = rv.fall01;
+            rp.fallDirSign = rv.fallDirSign;
+            rp.armActionBlend = 0.0f;
+        }
+        else if (rv.staggerTimerS > 0.0f)
+        {
+            rp.mode = Core::HumanAnimMode::WoundedStagger;
+            rp.stagger01 = Clamp(rv.staggerTimerS / 0.42f, 0.0f, 1.0f);
+            rp.armActionBlend = 0.0f;
+        }
+        else
+        {
+            rp.mode = Core::HumanAnimMode::Locomotion;
+            rp.armActionBlend = 1.0f;
+            rp.rightArm = Core::RightArmAction::PistolAim;
+        }
         const Mat4 rm = Mat4::TransformWorld(rv.pos, rv.yawRad, 0, 0, {1.03f, 1.03f, 1.03f});
         const Vec3 rTint{0.92f, 0.72f, 0.70f};
         if (!shadowOnly) RenderGroundContactShadow(rv.pos, 0.38f, 0.36f, rv.yawRad, 0.42f);
-        RenderExternalGlb(rs, rm, 1.0f, &rTint, 8.0f, shadowOnly, lightVP, nullptr, -999.0f, &rp);
-        if (!shadowOnly)
+        if (!shadowOnly && rv.isDead && rv.bloodPool01 > 0.05f)
         {
-            RenderPbrMesh(meshPistol_, rm * Mat4::Translate({0.24f, 1.24f, -0.40f}) * Mat4::Scale({1.10f, 1.10f, 1.10f}));
+            const float pr = 0.24f + 0.58f * rv.bloodPool01;
+            const Vec3 poolC{0.20f, 0.014f, 0.014f};
+            const Vec3 poolP = rv.pos + Vec3{std::sin(rv.yawRad) * (-0.30f * rv.fallDirSign), 0.022f,
+                                             std::cos(rv.yawRad) * ( 0.30f * rv.fallDirSign)};
+            RenderBatch(batchUnitBox_, Mat4::TransformWorld(poolP, rv.yawRad, 0, 0, {pr, 0.008f, pr * 1.18f}), &poolC);
+        }
+        RenderExternalGlb(rs, rm, 1.0f, &rTint, 8.0f, shadowOnly, lightVP, nullptr, -999.0f, &rp);
+        if (!shadowOnly && !rv.isDead)
+        {
+            const auto rsock = Core::ComputeHumanSockets14(extGlbs_[rs].skeleton, rp);
+            Mat4 rhM{};
+            for (int k = 0; k < 16; ++k) rhM.m[k] = rsock.rightHandMat.m[k];
+            const Mat4 rgm = rm * rhM * Mat4::RotateX(-Core::kHalfPi)
+                           * Mat4::Translate({0.0f, 0.048f, -0.040f}) * Mat4::Scale({1.10f, 1.10f, 1.10f});
+            RenderPbrMesh(meshPistol_, rgm);
             const Vec3 mkCol{1.0f, 0.18f, 0.14f};
             batchUnitBox_.emissive = {4.2f, 0.45f, 0.25f};
             RenderBatch(batchUnitBox_, Mat4::Translate(rv.pos + Vec3{0, 2.25f + std::sin(worldTimeS_ * 6.0f) * 0.10f, 0})

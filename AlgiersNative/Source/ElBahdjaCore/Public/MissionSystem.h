@@ -150,13 +150,13 @@ public:
             {  6, MissionType::VipEscort,
                "إخراج الشاهد من كليما دو فرانس", "Extract Witness from Climat de France",
                "YASMINE HYDRA", "amina", "كليما دو فرانس",
-               -415.0f, -135.0f, -218.0f, 62.0f, 14.0f, 0, 5500, 240, 0, 2, 0.0f, true, false, 8.0f },
+               -415.0f, -135.0f, -228.5f, 62.0f, 14.0f, 0, 5500, 240, 0, 2, 0.0f, true, false, 8.0f },
 
             // 7 — Didouche Mourad midnight-style turbo street race
             {  7, MissionType::StreetRace,
                "سباق شارع ديدوش مراد الناري", "Didouche Mourad Turbo Duel",
                "SOFIANE TELEMLY", "hamed", "ديدوش مراد",
-               -218.0f, 62.0f, 0.0f, -328.0f, 16.0f, 0, 6200, 260, 0, 1, 90.0f, true, false, 7.5f },
+               -228.5f, 62.0f, 0.0f, -328.0f, 16.0f, 0, 6200, 260, 0, 1, 90.0f, true, false, 7.5f },
 
             // 8 — Port d'Alger & Sablettes dock smuggling heist
             {  8, MissionType::PortSmuggling,
@@ -204,13 +204,13 @@ public:
             { 15, MissionType::StreetRace,
                "انجراف منحدرات تيليملي", "Telemly Cliffside Drift Run",
                "SOFIANE TELEMLY", "hamed", "تيليملي",
-               -185.0f, 158.0f, -405.0f, 68.0f, 16.0f, 0, 10500, 450, 0, 0, 95.0f, true, false, 7.5f },
+               -185.0f, 158.0f, -418.5f, 68.0f, 16.0f, 0, 10500, 450, 0, 0, 95.0f, true, false, 7.5f },
 
             // 16 — Bouzareah mountain radio relay briefcase
             { 16, MissionType::BriefcaseHeist,
                "شيفرة مرتفعات بوزريعة", "Bouzareah Crest Cipher Case",
                "NABIL BEO", "jamal", "بوزريعة",
-               -405.0f, 68.0f, -375.0f, 295.0f, 15.0f, 0, 11200, 480, 3, 2, 0.0f, true, false, 8.0f },
+               -418.5f, 68.0f, -375.0f, 295.0f, 15.0f, 0, 11200, 480, 3, 2, 0.0f, true, false, 8.0f },
 
             // 17 — Cheraga west strip rival ambush
             { 17, MissionType::AmbushDefense,

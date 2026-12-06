@@ -522,16 +522,32 @@ void main() {
         float backLit = pow(max(dot(-L, V), 0.0), 3.0) * 0.42;
         direct += albedo * vec3(1.1, 1.38, 0.48) * uSunColor * backLit * 0.34;
     } else if (uMatKind > 7.5 && uMatKind < 8.5) {
-        // Subsurface skin scattering (warm rose-amber wrap-diffuse eliminates harsh robot terminator lines!)
-        float wrap = clamp((dot(N, L) + 0.42) / 1.42, 0.0, 1.0);
+        // v8.0.0: Dual-lobe photographic subsurface skin scattering + realistic hair/shoulder rim light!
+        float wrap = clamp((dot(N, L) + 0.48) / 1.48, 0.0, 1.0);
         float sssBand = clamp(wrap - ndl, 0.0, 1.0);
-        direct += albedo * vec3(1.18, 0.56, 0.38) * uSunColor * sssBand * 0.24 * mix(0.22, 1.0, shadow);
-        float rimSkin = pow(1.0 - ndv, 3.0) * max(dot(V, -L) * 0.5 + 0.5, 0.0);
-        direct += albedo * vec3(1.05, 0.68, 0.52) * uSunColor * rimSkin * 0.14;
+        float skinMask = clamp((albedo.r - albedo.b) * 2.8, 0.0, 1.0);
+        vec3 sssTint = mix(vec3(0.92, 0.90, 0.88), vec3(1.24, 0.54, 0.36), skinMask);
+        direct += albedo * sssTint * uSunColor * sssBand * mix(0.14, 0.28, skinMask) * mix(0.24, 1.0, shadow);
+        // Subtle natural oil/pore skin specularity + crisp backlit silhouette separation
+        float rimLit = pow(1.0 - ndv, 3.2) * (0.35 + 0.65 * max(dot(V, -L), 0.0));
+        direct += mix(uSkyColor * 0.55, uSunColor * vec3(1.04, 0.78, 0.62), max(dot(V, -L), 0.0)) * rimLit * 0.19 * mix(0.35, 1.0, shadow);
     } else if (uMatKind > 8.5) {
-        // Cotton pique velvet grazing-angle sheen (authentic Lacoste tracksuit textile feel!)
-        float sheen = pow(1.0 - ndv, 3.2) * 0.16;
-        direct += mix(albedo, vec3(0.95), 0.30) * uSkyColor * sheen;
+        // v8.0.0: LAMA Lacoste cotton pique micro-sheen on clothes + warm skin SSS on face/hands!
+        float isHeadSkin = smoothstep(0.80, 0.84, vRestPos.y);
+        float sheen = pow(1.0 - ndv, 3.1) * mix(0.20, 0.08, isHeadSkin);
+        direct += mix(albedo, vec3(0.96), 0.28) * uSkyColor * sheen;
+        if (isHeadSkin > 0.05) {
+            float wrapH = clamp((dot(N, L) + 0.48) / 1.48, 0.0, 1.0);
+            float sssH = clamp(wrapH - ndl, 0.0, 1.0);
+            direct += albedo * vec3(1.22, 0.56, 0.38) * uSunColor * sssH * 0.26 * isHeadSkin * mix(0.25, 1.0, shadow);
+        }
+        float heroRim = pow(1.0 - ndv, 3.4) * (0.28 + 0.72 * max(dot(V, -L), 0.0));
+        direct += uSunColor * vec3(1.0, 0.88, 0.72) * heroRim * 0.16 * mix(0.30, 1.0, shadow);
+    }
+    // Crisp brushed-steel glint for 9mm Pistol slide & 1055 steel Krondari ratchet blade
+    if (metal > 0.72 && rough < 0.34) {
+        float steelStreak = pow(max(dot(normalize(N + vec3(0.0, 0.14 * sin(vLocalPos.z * 90.0), 0.0)), H), 0.0), 96.0);
+        direct += uSunColor * mix(vec3(0.88, 0.92, 0.98), albedo, 0.4) * steelStreak * 0.38 * mix(0.25, 1.0, shadow);
     }
 
     // Energy-conserving hemisphere GI with cool dusty-slate shadow fill (matches IMG_2728-2730!)
@@ -583,13 +599,15 @@ void main() {
     float hiLum = max(dot(color, vec3(0.2126, 0.7152, 0.0722)) - 1.05, 0.0);
     color += vec3(1.05, 0.86, 0.60) * min(hiLum * 0.16, 0.38) * mix(1.0, 0.45, uNightFactor);
 
-    // Dzair-style warm dusty Mediterranean aerial haze + volumetric Mie sun-shaft forward glow!
+    // v8.0.0: Height-aware Mediterranean coastal valley mist + directional Mie aerial perspective!
     float camDist = length(uCamPos - vWorldPos);
-    float fogT = clamp((camDist - uFogStart * 0.42) / max(uFogEnd - uFogStart * 0.42, 1.0), 0.0, 1.0);
-    fogT = smoothstep(0.0, 1.0, fogT) * 0.82;
-    float sunAlign = pow(max(dot(-V, L), 0.0), 5.0);
-    vec3 dustyHazeCol = mix(uFogColor, vec3(0.96, 0.83, 0.64), 0.28 * (1.0 - uNightFactor))
-                      + uSunColor * sunAlign * (0.48 * (1.0 - uNightFactor));
+    float fogLinear = clamp((camDist - uFogStart * 0.38) / max(uFogEnd - uFogStart * 0.38, 1.0), 0.0, 1.0);
+    float heightMist = exp(-max(vWorldPos.y - 2.0, 0.0) * 0.022) * (1.0 - exp(-camDist * 0.0026)) * 0.24;
+    float fogT = clamp(smoothstep(0.0, 1.0, fogLinear) * 0.80 + heightMist, 0.0, 0.88);
+    float sunAlign = pow(max(dot(-V, L), 0.0), 4.2);
+    vec3 coolDist = mix(uFogColor, uSkyColor * 0.92, 0.22 * (1.0 - uNightFactor));
+    vec3 dustyHazeCol = mix(coolDist, vec3(0.97, 0.84, 0.65), (0.24 + 0.42 * sunAlign) * (1.0 - uNightFactor))
+                      + uSunColor * sunAlign * (0.44 * (1.0 - uNightFactor));
     color = mix(color, dustyHazeCol, fogT);
 
     // Warm desaturated photorealistic Algiers Filmic ACES grade (zero cartoony neon!)
@@ -816,8 +834,14 @@ void main() {
 
     vec3 color = direct + ambient + pt;
     float camDist = length(uCamPos - vWorldPos);
-    float fogT = clamp((camDist - uFogStart) / max(uFogEnd - uFogStart, 1.0), 0.0, 1.0);
-    color = mix(color, uFogColor, fogT * fogT * 0.78);
+    float fogT = clamp((camDist - uFogStart * 0.40) / max(uFogEnd - uFogStart * 0.40, 1.0), 0.0, 1.0);
+    float valleyMist = exp(-max(vWorldPos.y - 2.0, 0.0) * 0.022) * (1.0 - exp(-camDist * 0.0024)) * 0.22;
+    float fMix = clamp(fogT * fogT * 0.78 + valleyMist, 0.0, 0.86);
+    float sunIn = pow(max(dot(-V, L), 0.0), 4.0);
+    float isDay = clamp(uSunDir.y * 4.0 + 0.2, 0.0, 1.0);
+    vec3 tFogCol = mix(uFogColor, vec3(0.96, 0.83, 0.64), (0.20 + 0.40 * sunIn) * isDay)
+                 + uSunColor * sunIn * (0.36 * isDay);
+    color = mix(color, tFogCol, fMix);
 
     fragColor = vec4(filmicGrade(color, uExposure, uVibrance), 1.0);
 }
@@ -880,74 +904,131 @@ void main() {
     float elev = clamp(dir.y, 0.0, 1.0);
     vec3 L = normalize(uSunDir);
     float sunCos = max(dot(dir, L), 0.0);
-    float sunsetBand = clamp(1.0 - abs(L.y - 0.16) * 3.2, 0.0, 1.0) * (1.0 - uNightFactor * 0.7);
+    float antiSunCos = max(dot(dir, -L), 0.0);
+    float dayAmt = 1.0 - uNightFactor;
+    float sunsetBand = clamp(1.0 - abs(L.y - 0.16) * 3.1, 0.0, 1.0) * (1.0 - uNightFactor * 0.72);
 
-    // Physical Rayleigh-inspired deep sapphire zenith -> vivid cerulean mid -> warm coastal horizon
-    vec3 midSky = mix(uHorizonCol, uZenithCol, 0.48);
-    vec3 sky = mix(uHorizonCol, midSky, smoothstep(0.0, 0.24, elev));
-    sky = mix(sky, uZenithCol, pow(elev, 0.56));
-    // Golden-violet Mediterranean sunset horizon ribbon
-    vec3 sunsetGlow = mix(vec3(0.95, 0.42, 0.16), vec3(0.46, 0.22, 0.48), smoothstep(0.02, 0.26, elev));
-    sky = mix(sky, sky + sunsetGlow * (0.28 + 0.52 * pow(sunCos, 2.2)), sunsetBand * (1.0 - smoothstep(0.0, 0.42, elev)));
+    // v8.0.0: Physical Rayleigh + Chappuis ozone optical air-mass sky gradient
+    float airMass = 1.0 / (elev + 0.115 * pow(elev * 90.0 + 6.8, -1.253) + 0.06);
+    float rayT = clamp(exp(-airMass * 0.26), 0.0, 1.0);
+    vec3 ozoneZenith = uZenithCol * mix(vec3(0.90, 0.96, 1.12), vec3(0.68, 0.76, 1.04), uNightFactor);
+    vec3 midSky = mix(uHorizonCol, uZenithCol, 0.54);
+    vec3 sky = mix(uHorizonCol, midSky, smoothstep(0.0, 0.20, elev));
+    sky = mix(sky, ozoneZenith, clamp(mix(pow(elev, 0.54), rayT, 0.55), 0.0, 1.0));
 
-    // Henyey-Greenstein Mie forward sun scattering + razor-sharp golden solar disc
-    float mieG = 0.78;
-    float miePhase = (1.0 - mieG * mieG) / (4.0 * 3.14159 * pow(max(1.0 + mieG * mieG - 2.0 * mieG * sunCos, 0.02), 1.5));
-    sky += uSunDiscCol * (min(miePhase, 3.2) * 0.11 + pow(sunCos, 160.0) * 0.55) * (1.0 - uNightFactor * 0.85);
-    sky += uSunDiscCol * smoothstep(0.9989, 0.9997, sunCos) * 2.10 * (1.0 - uNightFactor);
+    // Delicate humid Mediterranean marine horizon band (grounds distant buildings & sea!)
+    float marineBand = exp(-elev * 14.0);
+    vec3 marineTint = mix(vec3(0.86, 0.90, 0.94), vec3(0.06, 0.10, 0.18), uNightFactor);
+    marineTint = mix(marineTint, vec3(0.98, 0.74, 0.48), sunsetBand * 0.72);
+    sky = mix(sky, marineTint * (0.78 + 0.24 * sunCos), marineBand * 0.36);
 
-    // High-altitude silky Mediterranean cirrus wisps (sharp & delicate!)
-    if (dir.y > 0.04) {
-        vec2 cuv = dir.xz / (dir.y + 0.16) * 0.85 + vec2(uTime * 0.0022, uTime * 0.0011);
-        float ci = fbm(cuv * vec2(1.0, 2.4) + vec2(fbm(cuv * 1.4) * 0.8, 0.0));
-        float ciMask = smoothstep(0.60, 0.84, ci) * smoothstep(0.04, 0.22, dir.y) * (1.0 - smoothstep(0.55, 0.96, dir.y));
-        vec3 ciCol = mix(vec3(0.84, 0.89, 0.96), vec3(0.16, 0.22, 0.36), uNightFactor);
-        ciCol = mix(ciCol, uSunDiscCol, sunsetBand * 0.65);
-        sky = mix(sky, ciCol, ciMask * 0.28);
+    // Golden-crimson sunset arc + subtle anti-solar Belt of Venus (Earth's shadow rise!)
+    vec3 sunsetGlow = mix(vec3(1.04, 0.44, 0.15), vec3(0.48, 0.23, 0.52), smoothstep(0.02, 0.28, elev));
+    sky += sunsetGlow * (0.24 + 0.58 * pow(sunCos, 2.0)) * sunsetBand * (1.0 - smoothstep(0.0, 0.46, elev));
+    float venusBand = smoothstep(0.01, 0.09, elev) * (1.0 - smoothstep(0.09, 0.26, elev)) * pow(antiSunCos, 1.6);
+    sky += vec3(0.44, 0.22, 0.34) * venusBand * sunsetBand * 0.38;
+
+    // Dual-lobe Henyey-Greenstein Mie forward sun scattering + delicate radial crepuscular god-rays!
+    float g1 = 0.84, g2 = 0.36;
+    float mie1 = (1.0 - g1 * g1) / (4.0 * 3.14159 * pow(max(1.0 + g1 * g1 - 2.0 * g1 * sunCos, 0.016), 1.5));
+    float mie2 = (1.0 - g2 * g2) / (4.0 * 3.14159 * pow(max(1.0 + g2 * g2 - 2.0 * g2 * sunCos, 0.05), 1.5));
+    vec3 sunRight = normalize(cross(vec3(0.0, 1.0, 0.0), L + vec3(0.0001, 0.0, 0.0)));
+    vec3 sunUp = cross(L, sunRight);
+    float rayAng = atan(dot(dir, sunUp), dot(dir, sunRight));
+    float godRays = (0.55 + 0.45 * sin(rayAng * 9.0 + uTime * 0.08) * cos(rayAng * 5.0 - uTime * 0.05))
+                  * pow(sunCos, 6.0) * smoothstep(0.0, 0.12, elev);
+    sky += uSunDiscCol * (min(mie1, 4.2) * 0.095 + mie2 * 0.18 + godRays * 0.16 + pow(sunCos, 220.0) * 0.72) * (1.0 - uNightFactor * 0.88);
+    // Razor-crisp photospheric solar disc with subtle limb darkening
+    float discMask = smoothstep(0.9989, 0.99965, sunCos);
+    sky += uSunDiscCol * vec3(1.12, 1.04, 0.92) * discMask * 2.85 * dayAmt;
+
+    // Layer 1: High-altitude silky jetstream Mediterranean cirrus filaments
+    if (dir.y > 0.025) {
+        vec2 cuv = dir.xz / (dir.y + 0.14) * 0.78 + vec2(uTime * 0.0018, uTime * 0.0009);
+        float cWarp = fbm(cuv * 1.35 + vec2(1.7, -2.4));
+        float ci = fbm(cuv * vec2(0.95, 2.75) + vec2(cWarp * 0.92, cWarp * 0.25));
+        float ciMask = smoothstep(0.58, 0.84, ci) * smoothstep(0.025, 0.20, dir.y) * (1.0 - smoothstep(0.62, 0.98, dir.y));
+        vec3 ciCol = mix(vec3(0.92, 0.95, 0.99), vec3(0.14, 0.20, 0.34), uNightFactor);
+        ciCol = mix(ciCol, uSunDiscCol * 1.06, clamp(sunsetBand * 0.78 + pow(sunCos, 3.0) * 0.32, 0.0, 0.90));
+        sky = mix(sky, ciCol, ciMask * 0.32);
     }
 
-    // Dual-lit volumetric Mediterranean cumulus clouds with crisp silver sun-lining!
-    if (dir.y > 0.05) {
-        vec2 uv = dir.xz / (dir.y + 0.21) * 1.45 + vec2(uTime * 0.0052, -uTime * 0.0024);
-        float warp = fbm(uv * 0.65 + 3.1);
-        float c = fbm(uv + vec2(warp * 0.32, -warp * 0.22));
-        float cShade = fbm(uv + vec2(warp * 0.32, -warp * 0.22) - L.xz * 0.14);
-        float cloudMask = smoothstep(0.55, 0.77, c) * smoothstep(0.05, 0.24, dir.y);
-        float rim = smoothstep(0.54, 0.64, c) * (1.0 - smoothstep(0.64, 0.78, c)) * pow(sunCos, 4.0);
-        vec3 litCloud  = mix(vec3(0.86, 0.89, 0.94), vec3(0.13, 0.19, 0.32), uNightFactor);
-        vec3 darkCloud = mix(vec3(0.28, 0.41, 0.60), vec3(0.04, 0.07, 0.15), uNightFactor);
-        litCloud = mix(litCloud, uSunDiscCol * 0.95, clamp(pow(sunCos, 2.5) * 0.45 + sunsetBand * 0.48, 0.0, 0.85));
-        float lightAmt = clamp((c - cShade) * 2.8 + 0.56, 0.0, 1.0);
-        vec3 cloudCol = mix(darkCloud, litCloud, lightAmt) + uSunDiscCol * rim * 0.75 * (1.0 - uNightFactor);
-        sky = mix(sky, cloudCol, cloudMask * 0.58);
+    // Layer 2: Volumetric 3-sample Beer-Lambert Mediterranean cumulus clouds w/ powder silver-lining!
+    if (dir.y > 0.035) {
+        vec2 baseUv = dir.xz / (dir.y + 0.19) * 1.38 + vec2(uTime * 0.0046, -uTime * 0.0021);
+        float w1 = fbm(baseUv * 0.62 + 3.1);
+        vec2 pUv = baseUv + vec2(w1 * 0.36, -w1 * 0.26);
+        float c0 = fbm(pUv);
+        // 2 marching density taps toward the sun for realistic self-shadowed cloud volume!
+        vec2 sunStep = L.xz * (0.11 / max(L.y + 0.32, 0.32));
+        float cS1 = fbm(pUv + sunStep * 0.55);
+        float cS2 = fbm(pUv + sunStep * 1.35);
+        float dens = smoothstep(0.51, 0.80, c0);
+        float horizFade = smoothstep(0.035, 0.22, dir.y);
+        float cloudAlpha = dens * horizFade;
+        if (cloudAlpha > 0.005) {
+            float optDepth = max(0.0, (cS1 - 0.46) * 1.65 + (cS2 - 0.46) * 1.25);
+            float beer = exp(-optDepth * 1.45);
+            // Multi-scatter powder curve brightens fluffy sunlit edges naturally!
+            float powder = 1.0 - exp(-dens * 3.2);
+            float hgCloud = 0.35 + 0.65 * pow(sunCos, 3.5);
+            float litFactor = clamp(mix(beer, beer * powder * 1.65, 0.52) * 0.88 + 0.22, 0.0, 1.0);
+            float silverRim = smoothstep(0.49, 0.60, c0) * (1.0 - smoothstep(0.60, 0.76, c0)) * pow(sunCos, 4.5);
+
+            vec3 litCol  = mix(vec3(0.98, 0.97, 0.95), vec3(0.15, 0.21, 0.34), uNightFactor);
+            vec3 ambBase = mix(mix(uZenithCol * 0.68, vec3(0.46, 0.56, 0.70), 0.55), vec3(0.035, 0.06, 0.13), uNightFactor);
+            litCol  = mix(litCol,  uSunDiscCol * 1.12, clamp(pow(sunCos, 2.2) * 0.48 + sunsetBand * 0.68, 0.0, 0.92));
+            ambBase = mix(ambBase, vec3(0.52, 0.30, 0.36), sunsetBand * 0.52);
+
+            vec3 cloudCol = mix(ambBase, litCol, litFactor)
+                          + uSunDiscCol * (silverRim * 1.05 + dens * (1.0 - dens) * hgCloud * 0.22) * dayAmt;
+            // Subtle aerial haze blending distant low-elevation clouds smoothly into horizon
+            cloudCol = mix(uHorizonCol, cloudCol, smoothstep(0.035, 0.30, dir.y));
+            sky = mix(sky, cloudCol, cloudAlpha * 0.68);
+        }
     }
 
-    // Crisp luminous moon + multi-magnitude twinkling stars over Algiers Bay at night!
-    if (uNightFactor > 0.15 && dir.y > 0.03) {
+    // Layer 3: Textured luminous lunar mare moon + subtle Milky Way + multi-temperature twinkling stars!
+    if (uNightFactor > 0.12 && dir.y > 0.025) {
         vec3 moonDir = normalize(vec3(-0.42, 0.52, -0.74));
         float moonCos = max(dot(dir, moonDir), 0.0);
-        float moonDisc = smoothstep(0.9990, 0.9995, moonCos);
-        float moonHalo = pow(moonCos, 48.0) * 0.22 + pow(moonCos, 8.0) * 0.04;
-        sky += vec3(0.84, 0.90, 1.0) * (moonDisc * 1.45 + moonHalo) * uNightFactor;
+        float moonDisc = smoothstep(0.9988, 0.99945, moonCos);
+        if (moonDisc > 0.001) {
+            vec2 mUv = (dir.xz - moonDir.xz) * 42.0;
+            float mare = 0.72 + 0.28 * noise2(mUv * 2.6 + 4.2) * noise2(mUv * 5.8 - 1.3);
+            sky += vec3(0.92, 0.95, 1.0) * mare * moonDisc * 1.75 * uNightFactor;
+        }
+        float moonHalo = pow(moonCos, 64.0) * 0.28 + pow(moonCos, 10.0) * 0.055;
+        sky += vec3(0.76, 0.85, 1.0) * moonHalo * uNightFactor;
 
-        vec2 sg = floor(dir.xz / (dir.y + 0.28) * 190.0);
+        // Subtle tilted Milky Way dust band over Algiers Bay
+        float mwCoord = dir.x * 0.72 + dir.z * 0.48 - dir.y * 0.50;
+        float mwBand = exp(-mwCoord * mwCoord * 18.0) * smoothstep(0.10, 0.48, dir.y);
+        float mwTex = fbm(dir.xz / (dir.y + 0.42) * 3.8 + 7.2);
+        sky += vec3(0.055, 0.072, 0.125) * mwBand * smoothstep(0.38, 0.78, mwTex) * uNightFactor;
+
+        vec2 sg = floor(dir.xz / (dir.y + 0.28) * 210.0);
         float st = hash21(sg);
-        if (st > 0.992) {
-            float tw = 0.60 + 0.40 * sin(uTime * 2.8 + st * 120.0);
-            float mag = mix(0.45, 1.25, fract(st * 137.5));
-            sky += vec3(0.88, 0.94, 1.0) * tw * mag * uNightFactor * smoothstep(0.04, 0.28, dir.y);
+        if (st > 0.9905) {
+            float tw = 0.58 + 0.42 * sin(uTime * 3.1 + st * 140.0);
+            float mag = mix(0.38, 1.42, fract(st * 137.5));
+            float temp = fract(st * 519.3);
+            vec3 starCol = mix(vec3(0.76, 0.86, 1.0), vec3(1.0, 0.88, 0.74), temp);
+            sky += starCol * tw * mag * uNightFactor * smoothstep(0.03, 0.26, dir.y);
         }
     }
 
     // Below horizon: deep sapphire Mediterranean sea backdrop (NEVER blank white void!)
     if (dir.y < 0.0) {
         vec3 seaDeep = mix(vec3(0.012, 0.11, 0.30), vec3(0.008, 0.022, 0.075), uNightFactor);
-        sky = mix(uHorizonCol * 0.74, seaDeep, clamp(-dir.y * 5.8, 0.0, 1.0));
+        sky = mix(uHorizonCol * 0.76, seaDeep, clamp(-dir.y * 5.8, 0.0, 1.0));
     }
 
-    // Subtle 8-bit dither eliminates concentric sky gradient banding on mobile OLED screens
+    // Smooth ACES filmic rolloff + 8-bit dither eliminates harsh clipping & concentric OLED banding!
+    vec3 x = max(sky, vec3(0.0)) * 0.96;
+    vec3 mapped = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
     float dither = (hash21(gl_FragCoord.xy) - 0.5) / 255.0;
-    vec3 outSky = clamp(pow(clamp(sky, 0.0, 0.96), vec3(1.0 / 2.2)) + vec3(dither), 0.0, 0.96);
+    vec3 outSky = clamp(pow(mapped, vec3(1.0 / 2.2)) + vec3(dither), 0.0, 0.98);
     fragColor = vec4(outSky, 1.0);
 }
 )";

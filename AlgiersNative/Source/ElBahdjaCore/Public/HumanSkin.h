@@ -44,7 +44,11 @@ enum class HumanAnimMode : uint8_t
     Rigid = 0,
     Locomotion = 1,
     Seated = 2,
-    Prayer = 3
+    Prayer = 3,
+    PanicFlee = 4,      // v8.0.0: Terrified sprint away from gunshots (arms pumping/shielding, glance back)
+    ProneDuck = 5,      // v8.0.0: Drop flat prone / cower covering head with both hands under gunfire!
+    WoundedStagger = 6, // v8.0.0: Bullet-impact stagger recoil clutching torso
+    RagdollFall = 7     // v8.0.0: Smooth lethal collapse onto pavement (fall01: 0=hit -> 1=dead flat!)
 };
 
 enum class RightArmAction : uint8_t
@@ -52,12 +56,17 @@ enum class RightArmAction : uint8_t
     NaturalSwing = 0,
     PhoneEar = 1,
     CheckPhone = 2,
-    PistolAim = 3,
-    KnifeSlash = 4,
+    PistolAim = 3,      // v8.0.0: Authentic two-handed Isosceles/Weaver aiming stance + recoil!
+    KnifeSlash = 4,     // v8.0.0: Full-body kinetic diagonal Krondari slash arc!
     WaveGreet = 5,
     DirectTraffic = 6,
-    SmokePuff = 7,
-    SipTea = 8
+    SmokePuff = 7,      // Casual cigarette puff (NPCs / idle holding)
+    SipTea = 8,
+    PistolReady = 9,    // v8.0.0: Low-ready tactical pistol carry when equipped
+    KnifeHold = 10,     // v8.0.0: Alert street forward sabre-grip carry for Krondari
+    SmokeLight = 11,    // v8.0.0: Left hand raises flip lighter to mouth, right hand holds cigarette to lips!
+    SmokeInhale = 12,   // v8.0.0: Right hand glides lit cigarette smoothly to lips during inhale drag
+    SmokeExhale = 13    // v8.0.0: Right hand lowers to chest/hip while head tilts up exhaling smoke plume
 };
 
 struct HumanBoneDef
@@ -111,6 +120,13 @@ struct HumanPoseParams
     HumanAnimMode mode = HumanAnimMode::Locomotion;
     RightArmAction rightArm = RightArmAction::NaturalSwing;
     float armActionBlend = 0.0f;  // Smooth [0..1] blend into rightArm pose
+    // v8.0.0 Realism fields (zero-defaulted -> 100% backward compatible!)
+    float recoilKick01 = 0.0f;    // Crisp pistol recoil wrist/shoulder kickback [0..1]
+    float slashPhase01 = 0.0f;    // Normalized Krondari slash sweep progress [0..1]
+    float fall01 = 0.0f;          // Lethal collapse progress [0=standing .. 1=dead flat on pavement]
+    float fallDirSign = 1.0f;     // +1 = fall backward onto back, -1 = fall forward face-down
+    float stagger01 = 0.0f;       // Wounded recoil flinch weight [0..1]
+    float smokeDrag01 = 0.0f;     // Smooth hand-to-mouth cigarette drag blend [0..1]
 };
 
 // Packed 3x vec4 shader uniforms consumed verbatim by ShadersGLES.h (kPbrVert & kShadowVert)
@@ -1015,8 +1031,8 @@ inline void ComputePerVertexLbsWeights(const Vec3* positions, size_t count,
     }
 }
 
-// Hierarchical forward kinematics -> returns final skinning matrices: globalPose[i] * invBind[i]
-inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneMatrices(
+// Hierarchical forward kinematics -> returns global bone pose matrices (used for BOTH GPU skinning AND exact hand/mouth sockets!)
+inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneGlobalPoses(
     const FittedHumanSkeleton& sk, const HumanPoseParams& p) noexcept
 {
     static constexpr int kParent[kLbsBoneCount] = {
@@ -1045,6 +1061,7 @@ inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneMatrices(
     const float jt = Clamp(p.jumpTuck01, 0.0f, 1.0f);
     const float ab = Clamp(p.armActionBlend, 0.0f, 1.0f);
     const float t  = p.actionPhase;
+    const float rec = Clamp(p.recoilKick01, 0.0f, 1.0f);
 
     const float sL = std::sin(ph);
     const float cL = std::cos(ph);
@@ -1053,7 +1070,117 @@ inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneMatrices(
     Vec3  rootOffset{0.0f, 0.0f, 0.0f};
     LbsMat4 localRot[kLbsBoneCount];
 
-    if (p.mode == HumanAnimMode::Seated)
+    if (p.mode == HumanAnimMode::RagdollFall)
+    {
+        // Smooth gravity-driven lethal collapse flat onto the pavement (zero sinking below y=0!)
+        const float f = Clamp(p.fall01, 0.0f, 1.0f);
+        const float e = (f < 0.80f)
+            ? (f / 0.80f) * (f / 0.80f)
+            : (1.0f - 0.045f * std::sin(((f - 0.80f) / 0.20f) * kPi));
+        const float dirS = (p.fallDirSign >= 0.0f) ? 1.0f : -1.0f; // +1 back, -1 face-down
+        const float targetPelvisY = 0.20f;
+        rootOffset.y = (targetPelvisY - sk.pelvisY) * e;
+        rootOffset.z = dirS * 0.28f * H * e;
+
+        // Slight asymmetrical body twist so bodies never look like cloned statues
+        const float asym = std::sin(p.bodyScaleXZ * 17.3f);
+        localRot[LBS_PELVIS]    = LbsMat4::RotX(dirS * 1.50f * e) * LbsMat4::RotZ(0.08f * asym * e);
+        localRot[LBS_SPINE]     = LbsMat4::RotX(-dirS * 0.08f * e) * LbsMat4::RotY(0.12f * asym * e);
+        localRot[LBS_CHEST]     = LbsMat4::RotX(dirS * 0.05f * e);
+        localRot[LBS_HEAD]      = LbsMat4::RotY(0.42f * asym * e) * LbsMat4::RotX(-dirS * 0.14f * e);
+
+        localRot[LBS_THIGH_L]   = LbsMat4::RotZ(-0.18f * e) * LbsMat4::RotX((dirS > 0 ? 0.22f : -0.06f) * e);
+        localRot[LBS_SHIN_L]    = LbsMat4::RotX(-0.28f * e);
+        localRot[LBS_FOOT_L]    = LbsMat4::RotX(-0.18f * e);
+        localRot[LBS_THIGH_R]   = LbsMat4::RotZ( 0.26f * e) * LbsMat4::RotX((dirS > 0 ? 0.10f : -0.10f) * e);
+        localRot[LBS_SHIN_R]    = LbsMat4::RotX(-0.16f * e);
+        localRot[LBS_FOOT_R]    = LbsMat4::RotX(-0.14f * e);
+
+        // Limp splayed arms settling flush on pavement
+        localRot[LBS_UPARM_L]   = LbsMat4::RotZ(-0.62f * e) * LbsMat4::RotX(0.32f * e);
+        localRot[LBS_FOREARM_L] = LbsMat4::RotX(0.42f * e);
+        localRot[LBS_UPARM_R]   = LbsMat4::RotZ( 0.84f * e) * LbsMat4::RotX(0.18f * e);
+        localRot[LBS_FOREARM_R] = LbsMat4::RotX(0.26f * e);
+    }
+    else if (p.mode == HumanAnimMode::ProneDuck)
+    {
+        // Realistic survival drop flat prone / low duck covering head with BOTH hands during gunfire!
+        const float tremble = std::sin(t * 24.0f) * 0.018f;
+        const float drop = Clamp(p.crouch01 > 0.01f ? p.crouch01 : 1.0f, 0.0f, 1.0f);
+        rootOffset.y = (0.31f - sk.pelvisY) * drop;
+        rootOffset.z = -0.10f * H * drop;
+
+        localRot[LBS_PELVIS]    = LbsMat4::RotX(-1.32f * drop) * LbsMat4::RotZ(tremble);
+        localRot[LBS_SPINE]     = LbsMat4::RotX(-0.12f * drop + 0.018f * std::sin(t * 5.2f));
+        localRot[LBS_CHEST]     = LbsMat4::RotX(-0.08f * drop);
+        localRot[LBS_HEAD]      = LbsMat4::RotX(-0.18f * drop) * LbsMat4::RotY(0.18f * std::sin(t * 1.9f));
+
+        // Legs stretched back flat behind pelvis with slight defensive knee tuck
+        localRot[LBS_THIGH_L]   = LbsMat4::RotZ(-0.12f * drop) * LbsMat4::RotX(0.04f * drop);
+        localRot[LBS_SHIN_L]    = LbsMat4::RotX(-0.18f * drop);
+        localRot[LBS_FOOT_L]    = LbsMat4::RotX(0.24f * drop);
+        localRot[LBS_THIGH_R]   = LbsMat4::RotZ( 0.14f * drop) * LbsMat4::RotX(0.10f * drop);
+        localRot[LBS_SHIN_R]    = LbsMat4::RotX(-0.22f * drop);
+        localRot[LBS_FOOT_R]    = LbsMat4::RotX(0.24f * drop);
+
+        // Both arms folded tightly up over ears & head shielding from stray bullets!
+        localRot[LBS_UPARM_L]   = LbsMat4::RotZ( 0.36f * drop) * LbsMat4::RotX(2.18f * drop);
+        localRot[LBS_FOREARM_L] = LbsMat4::RotZ( 0.48f * drop) * LbsMat4::RotX(1.22f * drop);
+        localRot[LBS_UPARM_R]   = LbsMat4::RotZ(-0.36f * drop) * LbsMat4::RotX(2.18f * drop);
+        localRot[LBS_FOREARM_R] = LbsMat4::RotZ(-0.48f * drop) * LbsMat4::RotX(1.22f * drop);
+    }
+    else if (p.mode == HumanAnimMode::WoundedStagger)
+    {
+        // Dramatic bullet-impact recoil stagger clutching wounded torso
+        const float st = Clamp(p.stagger01 > 0.01f ? p.stagger01 : 0.85f, 0.0f, 1.0f);
+        rootOffset.y = -0.055f * H * st;
+        rootOffset.z = 0.08f * H * st;
+        localRot[LBS_PELVIS]    = LbsMat4::RotX(0.14f * st) * LbsMat4::RotY(-0.18f * st);
+        localRot[LBS_SPINE]     = LbsMat4::RotX(0.22f * st) * LbsMat4::RotZ(0.10f * st);
+        localRot[LBS_CHEST]     = LbsMat4::RotX(0.14f * st) * LbsMat4::RotY(-0.20f * st);
+        localRot[LBS_HEAD]      = LbsMat4::RotX(0.24f * st) * LbsMat4::RotY(0.18f * st);
+        localRot[LBS_THIGH_L]   = LbsMat4::RotX(0.32f * st);
+        localRot[LBS_SHIN_L]    = LbsMat4::RotX(-0.48f * st);
+        localRot[LBS_THIGH_R]   = LbsMat4::RotX(-0.24f * st);
+        localRot[LBS_SHIN_R]    = LbsMat4::RotX(-0.26f * st);
+        // Left hand clutches chest/ribcage, right arm flings outward in pain
+        localRot[LBS_UPARM_L]   = LbsMat4::RotY(-0.42f * st) * LbsMat4::RotX(0.88f * st);
+        localRot[LBS_FOREARM_L] = LbsMat4::RotX(1.38f * st);
+        localRot[LBS_UPARM_R]   = LbsMat4::RotZ( 0.58f * st) * LbsMat4::RotX(0.45f * st);
+        localRot[LBS_FOREARM_R] = LbsMat4::RotX(0.55f * st);
+    }
+    else if (p.mode == HumanAnimMode::PanicFlee)
+    {
+        // Full-tilt terrified sprint away from gunshot (high knee lift, frantic pumping / ducking head!)
+        const float hipAmp  = 0.88f * d;
+        const float kneeAmp = 1.15f * d;
+        const float shield  = std::max(0.0f, std::sin(t * 2.1f));
+        rootOffset.y = (std::abs(sL) * 0.038f * d - 0.032f) * H;
+        localRot[LBS_PELVIS] = LbsMat4::RotY(0.095f * sL * d) * LbsMat4::RotZ(0.04f * cL * d);
+        localRot[LBS_SPINE]  = LbsMat4::RotY(-0.07f * sL * d) * LbsMat4::RotX(-0.15f);
+        localRot[LBS_CHEST]  = LbsMat4::RotY(-0.08f * sL * d) * LbsMat4::RotX(-0.13f);
+        // Periodic frantic over-the-shoulder glance back!
+        const float glance = std::sin(t * 1.45f) > 0.68f ? 0.58f : 0.0f;
+        localRot[LBS_HEAD]   = LbsMat4::RotY(glance + 0.08f * std::sin(t * 8.0f)) * LbsMat4::RotX(0.16f);
+
+        const float hipL  =  sL * hipAmp + 0.14f;
+        const float kneeL = -(std::max(0.0f,  cL) * kneeAmp + 0.18f * d);
+        const float hipR  = -sL * hipAmp + 0.14f;
+        const float kneeR = -(std::max(0.0f, -cL) * kneeAmp + 0.18f * d);
+        localRot[LBS_THIGH_L] = LbsMat4::RotX(hipL);
+        localRot[LBS_SHIN_L]  = LbsMat4::RotX(kneeL);
+        localRot[LBS_FOOT_L]  = LbsMat4::RotX(Clamp(-(hipL + kneeL) * 0.45f, -0.45f, 0.45f));
+        localRot[LBS_THIGH_R] = LbsMat4::RotX(hipR);
+        localRot[LBS_SHIN_R]  = LbsMat4::RotX(kneeR);
+        localRot[LBS_FOOT_R]  = LbsMat4::RotX(Clamp(-(hipR + kneeR) * 0.45f, -0.45f, 0.45f));
+
+        // High flared panic arms pumping rapidly (periodically shielding head!)
+        localRot[LBS_UPARM_L]   = LbsMat4::RotZ(-0.22f) * LbsMat4::RotX(Lerp(-sL * 0.92f + 0.25f, 1.95f, shield * 0.45f));
+        localRot[LBS_FOREARM_L] = LbsMat4::RotX(Lerp(1.05f, 1.45f, shield * 0.45f));
+        localRot[LBS_UPARM_R]   = LbsMat4::RotZ( 0.22f) * LbsMat4::RotX(Lerp( sL * 0.92f + 0.25f, 1.85f, shield * 0.30f));
+        localRot[LBS_FOREARM_R] = LbsMat4::RotX(Lerp(1.05f, 1.38f, shield * 0.30f));
+    }
+    else if (p.mode == HumanAnimMode::Seated)
     {
         // Clean cafe chair / TMAX seated kinematics with feet flat near ground
         rootOffset.y = -0.22f * H;
@@ -1082,38 +1209,70 @@ inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneMatrices(
     }
     else
     {
-        const float hipAmp  = Lerp(0.44f, 0.78f, sp) * mv * d;
-        const float kneeAmp = Lerp(0.56f, 1.02f, sp) * mv * d;
-        const float armAmp  = Lerp(0.38f, 0.76f, sp) * mv * (0.45f + 0.55f * d);
-        const float idleSway = (1.0f - mv) * 0.012f * std::sin(t * 1.15f);
+        const float hipAmp  = Lerp(0.44f, 0.80f, sp) * mv * d;
+        const float kneeAmp = Lerp(0.58f, 1.05f, sp) * mv * d;
+        const float armAmp  = Lerp(0.38f, 0.78f, sp) * mv * (0.45f + 0.55f * d);
+        const float idleSway = (1.0f - mv) * 0.014f * std::sin(t * 1.15f);
 
-        // Pelvis bob, subtle drop on crouch, lift on jump
-        rootOffset.y = (std::abs(sL) * Lerp(0.018f, 0.032f, sp) * mv * d
-                        - 0.014f * sp * mv
-                        + 0.003f * breath
+        // Pelvis bob, subtle drop on crouch, athletic weight shift at idle, lift on jump
+        rootOffset.y = (std::abs(sL) * Lerp(0.018f, 0.034f, sp) * mv * d
+                        - 0.015f * sp * mv
+                        + 0.0035f * breath
                         - 0.115f * cr
                         + 0.055f * jt) * H;
+        rootOffset.x = (1.0f - mv) * 0.008f * std::sin(t * 0.85f);
 
-        localRot[LBS_PELVIS] = LbsMat4::RotY(0.065f * sL * mv * d) * LbsMat4::RotZ(idleSway + 0.025f * cL * mv * d);
+        localRot[LBS_PELVIS] = LbsMat4::RotY(0.068f * sL * mv * d)
+                             * LbsMat4::RotZ(idleSway + 0.025f * cL * mv * d + Clamp(p.turnBankRad * 0.25f, -0.06f, 0.06f));
 
-        const float leanX = -(Lerp(0.03f, 0.17f, sp) * mv + 0.22f * cr);
-        const float twistY = -0.095f * sL * mv * d;
-        localRot[LBS_SPINE] = LbsMat4::RotY(twistY * 0.45f) * LbsMat4::RotX(leanX * 0.55f + 0.008f * breath);
-        localRot[LBS_CHEST] = LbsMat4::RotY(twistY * 0.55f) * LbsMat4::RotX(leanX * 0.45f + 0.012f * breath);
+        // Combat/smoking expressive upper-body modifiers
+        float extraTwist = 0.0f;
+        float extraLeanX = 0.0f;
+        float extraHeadPitch = 0.0f;
+        if (ab > 0.01f)
+        {
+            if (p.rightArm == RightArmAction::PistolAim)
+            {
+                // Slight Weaver combat twist & crisp recoil kick!
+                extraTwist = -0.14f * ab;
+                extraLeanX = (-0.06f + rec * 0.08f) * ab;
+            }
+            else if (p.rightArm == RightArmAction::KnifeSlash)
+            {
+                const float sw = std::sin(p.slashPhase01 * kPi * 1.35f - 0.55f);
+                extraTwist = sw * 0.36f * ab;
+                extraLeanX = -0.12f * ab;
+            }
+            else if (p.rightArm == RightArmAction::SmokeLight)
+            {
+                extraLeanX = -0.05f * ab;
+                extraHeadPitch = -0.14f * ab; // Chin tucked subtly shielding lighter flame!
+            }
+            else if (p.rightArm == RightArmAction::SmokeExhale)
+            {
+                extraLeanX = 0.035f * ab;
+                extraHeadPitch = 0.16f * ab;  // Relaxed head tilt back blowing smoke upward!
+            }
+        }
 
-        // Counter-stabilize head so gaze stays natural and steady while moving
-        const float headYaw = Clamp(p.headYawRad, -0.75f, 0.75f) - twistY * 0.55f;
-        const float headPitch = -leanX * 0.42f + 0.015f * std::sin(t * 0.9f);
+        const float leanX = -(Lerp(0.03f, 0.18f, sp) * mv + 0.22f * cr) + extraLeanX;
+        const float twistY = -0.098f * sL * mv * d + extraTwist;
+        localRot[LBS_SPINE] = LbsMat4::RotY(twistY * 0.44f) * LbsMat4::RotX(leanX * 0.54f + 0.009f * breath);
+        localRot[LBS_CHEST] = LbsMat4::RotY(twistY * 0.56f) * LbsMat4::RotX(leanX * 0.46f + 0.013f * breath);
+
+        // Counter-stabilize head so gaze locks steadily on target/horizon (100% rigid skull above neckY!)
+        const float headYaw = Clamp(p.headYawRad, -0.75f, 0.75f) - twistY * 0.58f;
+        const float headPitch = -leanX * 0.40f + extraHeadPitch + p.headPitchRad + 0.014f * std::sin(t * 0.9f);
         localRot[LBS_HEAD] = LbsMat4::RotY(headYaw) * LbsMat4::RotX(headPitch);
 
         // Left & Right Legs (anatomical forward hip swing + backward knee flexion during recovery!)
         const float hipL  =  sL * hipAmp + 0.46f * cr + 0.58f * jt;
         const float kneeL = -(std::max(0.0f,  cL) * kneeAmp + 0.08f * mv * d + 0.84f * cr + 0.98f * jt);
-        const float footL = Clamp(-(hipL + kneeL) * 0.45f + std::max(0.0f, -sL) * 0.16f * mv * d, -0.45f, 0.45f);
+        const float footL = Clamp(-(hipL + kneeL) * 0.45f + std::max(0.0f, -sL) * 0.17f * mv * d, -0.45f, 0.45f);
 
         const float hipR  = -sL * hipAmp + 0.46f * cr + 0.42f * jt;
         const float kneeR = -(std::max(0.0f, -cL) * kneeAmp + 0.08f * mv * d + 0.84f * cr + 0.72f * jt);
-        const float footR = Clamp(-(hipR + kneeR) * 0.45f + std::max(0.0f,  sL) * 0.16f * mv * d, -0.45f, 0.45f);
+        const float footR = Clamp(-(hipR + kneeR) * 0.45f + std::max(0.0f,  sL) * 0.17f * mv * d, -0.45f, 0.45f);
 
         localRot[LBS_THIGH_L] = LbsMat4::RotX(hipL);
         localRot[LBS_SHIN_L]  = LbsMat4::RotX(kneeL);
@@ -1123,51 +1282,118 @@ inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneMatrices(
         localRot[LBS_SHIN_R]  = LbsMat4::RotX(kneeR);
         localRot[LBS_FOOT_R]  = LbsMat4::RotX(footR);
 
-        // Left Arm natural counter-swing
-        const float shLP = -sL * armAmp + 0.45f * jt + 0.03f * breath;
-        const float elLP = Lerp(0.14f, 0.78f, sp) * mv + 0.06f + 0.25f * jt;
-        localRot[LBS_UPARM_L]   = LbsMat4::RotZ(0.04f + 0.06f * sp * mv) * LbsMat4::RotX(shLP);
-        localRot[LBS_FOREARM_L] = LbsMat4::RotX(elLP);
+        // Left Arm: natural counter-swing OR coordinated TWO-HANDED pistol support / lighter hand / slash guard!
+        float shLP = -sL * armAmp + 0.45f * jt + 0.03f * breath;
+        float shLY = 0.0f;
+        float shLR = -(0.04f + 0.06f * sp * mv);
+        float elLP = Lerp(0.14f, 0.80f, sp) * mv + 0.07f + 0.25f * jt;
+        float elLY = 0.0f;
 
-        // Right Arm counter-swing blended cleanly with context actions (Phone / Aim / Knife / Wave / Smoke)
+        if (ab > 0.001f)
+        {
+            if (p.rightArm == RightArmAction::PistolAim)
+            {
+                // Left hand wraps smoothly forward & inward to support 9mm pistol grip!
+                shLP = Lerp(shLP, 1.42f + rec * 0.22f, ab);
+                shLY = Lerp(shLY, -0.44f, ab);
+                shLR = Lerp(shLR,  0.14f, ab);
+                elLP = Lerp(elLP,  0.34f + rec * 0.08f, ab);
+                elLY = Lerp(elLY, -0.18f, ab);
+            }
+            else if (p.rightArm == RightArmAction::SmokeLight)
+            {
+                // Left hand raises flickering brass lighter directly up to mouth to ignite cigarette!
+                shLP = Lerp(shLP, 0.96f, ab);
+                shLY = Lerp(shLY, -0.32f, ab);
+                shLR = Lerp(shLR,  0.18f, ab);
+                elLP = Lerp(elLP,  1.42f, ab);
+            }
+            else if (p.rightArm == RightArmAction::KnifeSlash)
+            {
+                // Athletic counter-balance guard with left arm during diagonal slash
+                shLP = Lerp(shLP, 0.48f, ab);
+                shLR = Lerp(shLR, -0.26f, ab);
+                elLP = Lerp(elLP, 0.95f, ab);
+            }
+        }
+        localRot[LBS_UPARM_L]   = LbsMat4::RotY(shLY) * LbsMat4::RotZ(shLR) * LbsMat4::RotX(shLP);
+        localRot[LBS_FOREARM_L] = LbsMat4::RotY(elLY) * LbsMat4::RotX(elLP);
+
+        // Right Arm: exact realistic grips for Pistol, Krondari knife, Smoking, Phone, Tea, Wave!
         float shRP = sL * armAmp + 0.45f * jt + 0.03f * breath;
-        float shRR = -(0.04f + 0.06f * sp * mv);
-        float elRP = Lerp(0.14f, 0.78f, sp) * mv + 0.06f + 0.25f * jt;
+        float shRY = 0.0f;
+        float shRR =  (0.04f + 0.06f * sp * mv);
+        float elRP = Lerp(0.14f, 0.80f, sp) * mv + 0.07f + 0.25f * jt;
+        float elRY = 0.0f;
 
         if (ab > 0.001f && p.rightArm != RightArmAction::NaturalSwing)
         {
-            float tShP = shRP, tShR = shRR, tElP = elRP;
+            float tShP = shRP, tShY = 0.0f, tShR = shRR, tElP = elRP, tElY = 0.0f;
             switch (p.rightArm)
             {
                 case RightArmAction::PhoneEar:
-                    tShP = 0.86f; tShR = -0.28f; tElP = 1.62f; break;
+                    tShP = 0.88f; tShY = 0.16f; tShR = -0.18f; tElP = 1.66f; break;
                 case RightArmAction::CheckPhone:
-                    tShP = 0.56f; tShR = -0.14f; tElP = 0.92f; break;
+                    tShP = 0.58f; tShY = 0.22f; tShR = -0.10f; tElP = 0.96f; break;
+                case RightArmAction::PistolReady:
+                    // Alert low-ready carry at side-front (muzzle safely down-forward)
+                    tShP = 0.56f; tShY = 0.12f; tShR = 0.04f; tElP = 0.74f; break;
                 case RightArmAction::PistolAim:
-                    tShP = 1.48f; tShR = -0.05f; tElP = 0.14f; break;
+                    // Crisp eye-level Isosceles aiming arm + muzzle-flip recoil kick!
+                    tShP = 1.54f + rec * 0.26f; tShY = 0.20f; tShR = -0.06f; tElP = 0.10f + rec * 0.12f; break;
+                case RightArmAction::KnifeHold:
+                    // Confident street sabre grip with Krondari ready forward
+                    tShP = 0.44f; tShY = 0.08f; tShR = 0.10f; tElP = 0.82f; break;
                 case RightArmAction::KnifeSlash:
-                    tShP = 1.05f + std::sin(t * 20.0f) * 0.52f; tShR = -0.32f; tElP = 0.48f; break;
+                {
+                    // Dynamic wind-up -> rapid diagonal cross-slash -> follow-through!
+                    const float sw = std::sin(p.slashPhase01 * kPi * 1.45f - 0.60f);
+                    tShP = 1.18f + sw * 0.52f;
+                    tShY = -0.25f + sw * 0.78f;
+                    tShR = 0.34f - sw * 0.28f;
+                    tElP = 0.46f + (1.0f - std::abs(sw)) * 0.36f;
+                    tElY = sw * 0.24f;
+                    break;
+                }
                 case RightArmAction::WaveGreet:
-                    tShP = 1.72f; tShR = -0.45f + std::sin(t * 8.5f) * 0.22f; tElP = 0.78f; break;
+                    tShP = 1.72f; tShR = 0.42f + std::sin(t * 8.5f) * 0.22f; tElP = 0.78f; break;
                 case RightArmAction::DirectTraffic:
-                    tShP = 1.42f + std::sin(t * 2.8f) * 0.28f; tShR = -0.22f; tElP = 0.46f; break;
+                    tShP = 1.42f + std::sin(t * 2.8f) * 0.28f; tShR = 0.22f; tElP = 0.46f; break;
+                case RightArmAction::SmokeLight:
+                    tShP = 0.94f; tShY = 0.34f; tShR = -0.14f; tElP = 1.48f; break;
+                case RightArmAction::SmokeInhale:
+                {
+                    const float dr = Clamp(p.smokeDrag01 > 0.01f ? p.smokeDrag01 : 1.0f, 0.0f, 1.0f);
+                    tShP = Lerp(0.46f, 0.96f, dr);
+                    tShY = Lerp(0.10f, 0.36f, dr);
+                    tShR = Lerp(0.08f, -0.16f, dr);
+                    tElP = Lerp(0.88f, 1.54f, dr);
+                    break;
+                }
+                case RightArmAction::SmokeExhale:
+                    tShP = 0.42f; tShY = 0.06f; tShR = 0.14f; tElP = 0.86f; break;
                 case RightArmAction::SmokePuff:
-                    tShP = 0.65f + 0.24f * std::max(0.0f, std::sin(t * 1.4f)); tShR = -0.18f; tElP = 1.18f; break;
+                {
+                    const float pf = std::max(0.0f, std::sin(t * 1.25f));
+                    tShP = 0.48f + 0.44f * pf; tShY = 0.12f + 0.22f * pf; tShR = -0.08f * pf; tElP = 0.92f + 0.56f * pf;
+                    break;
+                }
                 case RightArmAction::SipTea:
-                    tShP = 0.74f + 0.28f * std::max(0.0f, std::sin(t * 1.1f)); tShR = -0.16f; tElP = 1.24f; break;
+                    tShP = 0.74f + 0.28f * std::max(0.0f, std::sin(t * 1.1f)); tShY = 0.22f; tShR = -0.10f; tElP = 1.24f; break;
                 default: break;
             }
             shRP = Lerp(shRP, tShP, ab);
+            shRY = Lerp(shRY, tShY, ab);
             shRR = Lerp(shRR, tShR, ab);
             elRP = Lerp(elRP, tElP, ab);
+            elRY = Lerp(elRY, tElY, ab);
         }
-        localRot[LBS_UPARM_R]   = LbsMat4::RotZ(shRR) * LbsMat4::RotX(shRP);
-        localRot[LBS_FOREARM_R] = LbsMat4::RotX(elRP);
+        localRot[LBS_UPARM_R]   = LbsMat4::RotY(shRY) * LbsMat4::RotZ(shRR) * LbsMat4::RotX(shRP);
+        localRot[LBS_FOREARM_R] = LbsMat4::RotY(elRY) * LbsMat4::RotX(elRP);
     }
 
-    // Forward kinematics world matrices
+    // Forward kinematics world matrices (character-local normalized space: feet at y=0, facing -Z)
     std::array<LbsMat4, kLbsBoneCount> globalPose{};
-    std::array<LbsMat4, kLbsBoneCount> skinMats{};
     for (int i = 0; i < kLbsBoneCount; ++i)
     {
         const int par = kParent[i];
@@ -1180,9 +1406,48 @@ inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneMatrices(
             const Vec3 rel = sk.jointRest[i] - sk.jointRest[par];
             globalPose[i] = globalPose[par] * LbsMat4::Translate(rel) * localRot[i];
         }
+    }
+    return globalPose;
+}
+
+// Hierarchical forward kinematics -> returns final skinning matrices: globalPose[i] * invBind[i]
+inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneMatrices(
+    const FittedHumanSkeleton& sk, const HumanPoseParams& p) noexcept
+{
+    const auto globalPose = SolveHumanBoneGlobalPoses(sk, p);
+    std::array<LbsMat4, kLbsBoneCount> skinMats{};
+    for (int i = 0; i < kLbsBoneCount; ++i)
+    {
         skinMats[i] = globalPose[i] * LbsMat4::Translate(sk.jointRest[i] * -1.0f);
     }
     return skinMats;
+}
+
+struct HumanSockets14
+{
+    LbsMat4 rightHandMat{};       // Exact character-local transform of right hand palm (LBS_FOREARM_R tip)
+    LbsMat4 leftHandMat{};        // Exact character-local transform of left hand palm (LBS_FOREARM_L tip)
+    Vec3    rightHandPos{0.21f, 0.90f, -0.04f};
+    Vec3    leftHandPos{-0.21f, 0.90f, -0.04f};
+    Vec3    mouthPos{0.0f, 1.56f, -0.11f};
+    Vec3    headPos{0.0f, 1.62f, 0.0f};
+};
+
+// Compute exact character-local right-hand palm, left-hand palm & mouth transforms directly from solved bones!
+// Guarantees pistols, Krondari knife, cigarette, lighter & smartphone NEVER float off the hands!
+inline HumanSockets14 ComputeHumanSockets14(const FittedHumanSkeleton& sk, const HumanPoseParams& p) noexcept
+{
+    const auto g = SolveHumanBoneGlobalPoses(sk, p);
+    const float forearmLen = Clamp((sk.shoulderY - sk.elbowY) * 0.92f, 0.21f, 0.30f);
+    HumanSockets14 out{};
+    out.rightHandMat = g[LBS_FOREARM_R] * LbsMat4::Translate({0.0f, -forearmLen, 0.0f});
+    out.leftHandMat  = g[LBS_FOREARM_L] * LbsMat4::Translate({0.0f, -forearmLen, 0.0f});
+    out.rightHandPos = {out.rightHandMat.m[12], out.rightHandMat.m[13], out.rightHandMat.m[14]};
+    out.leftHandPos  = {out.leftHandMat.m[12],  out.leftHandMat.m[13],  out.leftHandMat.m[14]};
+    const float headH = std::max(0.18f, sk.heightM - sk.neckY);
+    out.mouthPos = g[LBS_HEAD].TransformPoint({0.0f, headH * 0.28f, -0.105f});
+    out.headPos  = g[LBS_HEAD].TransformPoint({0.0f, headH * 0.52f,  0.0f});
+    return out;
 }
 
 inline Vec3 SkinPointLbsCpu(const Vec3& p, const VertexLbsWeight& vw,

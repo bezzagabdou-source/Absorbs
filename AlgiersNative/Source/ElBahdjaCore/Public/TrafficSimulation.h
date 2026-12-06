@@ -48,11 +48,16 @@ struct TrafficAgent
     float speedMs = 0.0f;
     float targetSpeedMs = 11.0f;
     float wheelSpinRad = 0.0f;
+    float steerRad = 0.0f;      // v8.0.0: Real front-wheel steering angle derived smoothly from turn yaw delta!
     float pitchRad = 0.0f;
     float blockedTimeS = 0.0f;
+    float uturnBlend = 0.0f;    // >0 while executing smooth continuous U-turn arc at open-road terminus
+    float lateralPosM = 2.6f;   // Smoothed signed lateral offset along road right vector (prevents 1-frame teleport on U-turn!)
+    int8_t turnSignal = 0;      // -1 = left amber blinker, 0 = off, +1 = right amber blinker
     bool braking = false;
     bool honking = false;
     float honkCooldownS = 0.0f;
+    float panicTimerS = 0.0f;   // Brief speed-away/alertness reaction when player fires gunshots nearby
 };
 
 class ELBAHDJA_API AlgiersTrafficSimulation
@@ -66,6 +71,7 @@ public:
     void SetDynamicObstacles(const std::vector<TrafficObstacle>& obstacles) { dynamicObstacles_ = obstacles; }
     void Step(const AlgiersWorldData& world, const Vec3& playerPos, float dt, std::vector<int>& outHonkingAgentIds);
     void NotifyBump(int agentIndex, float stopDurationScale = 1.0f) noexcept;
+    void NotifyGunshotPanic(float originX, float originZ, float radiusM = 36.0f) noexcept;
 
     const std::vector<TrafficAgent>& GetAgents() const noexcept { return agents_; }
     std::vector<TrafficAgent>& MutableAgents() noexcept { return agents_; }

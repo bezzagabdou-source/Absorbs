@@ -40,7 +40,7 @@
     {"id": 5,  "name_ar": "كورنيش خليج الجزائر",          "name_en": "Bay of Algiers Corniche",           "narrow_alley": false, "x": 0.0,    "z": -312.0},
     {"id": 6,  "name_ar": "بلوزداد · بلكور",              "name_en": "Belouizdad · Belcourt",             "narrow_alley": false, "x": -115.0, "z": -55.0},
     {"id": 7,  "name_ar": "حديقة التجارب الحامة",         "name_en": "Jardin d'Essai du Hamma",           "narrow_alley": false, "x": 148.0,  "z": -145.0},
-    {"id": 8,  "name_ar": "ديدوش مراد · ساحة أودان",      "name_en": "Didouche Mourad · Place Audin",     "narrow_alley": false, "x": -218.0, "z": 62.0},
+    {"id": 8,  "name_ar": "ديدوش مراد · ساحة أودان",      "name_en": "Didouche Mourad · Place Audin",     "narrow_alley": false, "x": -228.5, "z": 62.0},
     {"id": 9,  "name_ar": "باب الوادي الساحلي",           "name_en": "Bab El Oued Seafront",              "narrow_alley": false, "x": -308.0, "z": -195.0},
     {"id": 10, "name_ar": "حيدرة · الأبيار",              "name_en": "Hydra · El Biar Heights",           "narrow_alley": false, "x": -15.0,  "z": 248.0},
     {"id": 11, "name_ar": "ميناء الجزائر · الصابلات",     "name_en": "Port d'Alger · Les Sablettes",      "narrow_alley": false, "x": 288.0,  "z": -248.0},

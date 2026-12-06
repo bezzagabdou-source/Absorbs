@@ -153,6 +153,9 @@ public final class NativeBridge {
     public static final int AE_POLICE_ALERT     = 119;
     public static final int AE_POLICE_BUSTED    = 120;
     public static final int AE_POLICE_ESCAPED   = 121;
+    public static final int AE_PED_PANIC        = 122;
+    public static final int AE_HIT_CONFIRM      = 123;
+    public static final int AE_KILL_CONFIRM     = 124;
     public static final int AE_MISSION_MEET_BASE = 200;
     public static final int AE_MISSION_DONE_BASE = 300;
 

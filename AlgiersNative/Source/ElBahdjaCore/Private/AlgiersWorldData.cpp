@@ -225,7 +225,7 @@ const std::vector<DistrictSpawnInfo>& AlgiersWorldData::GetDistrictSpawns()
         { AlgiersDistrict::ElHammaGarden,      "الحامة — حديقة التجارب",      "Jardin d'Essai Hamma",      148.0f, -145.0f,    0.0f, false },
         { AlgiersDistrict::BoisDesArcades,     "غابة الأقواس — مقر الأمن",    "Bois des Arcades · DGSN",    30.0f,   18.0f,  -85.0f, false },
         { AlgiersDistrict::AlgiersBayHorizon,  "خليج الجزائر — الواجهة",      "Bay of Algiers Waterfront",   0.0f, -328.0f,    0.0f, false },
-        { AlgiersDistrict::DidoucheMourad,     "ديدوش مراد — ساحة أودان",     "Didouche Mourad · Audin",  -218.0f,   62.0f,   12.0f, false },
+        { AlgiersDistrict::DidoucheMourad,     "ديدوش مراد — ساحة أودان",     "Didouche Mourad · Audin",  -228.5f,   62.0f,   12.0f, false },
         { AlgiersDistrict::BabElOued,          "باب الوادي — الكورنيش",       "Bab El Oued Seafront",     -308.0f, -195.0f,  180.0f, true  },
         { AlgiersDistrict::ClimatDeFrance,     "كليما دو فرانس (أزقة)",       "Climat de France Alleys",  -415.0f, -135.0f,   90.0f, true  },
         { AlgiersDistrict::HydraElBiar,        "حيدرة — الأبيار",             "Hydra · El Biar Heights",   -15.0f,  265.0f,    0.0f, false },
@@ -237,7 +237,7 @@ const std::vector<DistrictSpawnInfo>& AlgiersWorldData::GetDistrictSpawns()
         { AlgiersDistrict::Telemly,            "تيليملي — طريق المنحدرات",    "Telemly Panoramic Ridge",  -185.0f,  158.0f,   45.0f, true  },
         { AlgiersDistrict::BirMouradRais,      "بئر مراد رايس — الساحة",      "Bir Mourad Rais Square",     10.0f,  378.0f,    0.0f, false },
         { AlgiersDistrict::Birkhadem,          "بئر خادم — الحي الجنوبي",     "Birkhadem South Quarter",   248.0f,  358.0f,  -45.0f, true  },
-        { AlgiersDistrict::Bouzareah,          "بوزريعة — المرتفعات",         "Bouzareah Mountain Crest", -405.0f,   68.0f,   85.0f, false },
+        { AlgiersDistrict::Bouzareah,          "بوزريعة — المرتفعات",         "Bouzareah Mountain Crest", -418.5f,   68.0f,   85.0f, false },
         { AlgiersDistrict::Cheraga,            "الشراقة — الشارع الغربي",     "Cheraga West Strip",       -375.0f,  295.0f,   35.0f, false },
         { AlgiersDistrict::OuledFayet,         "أولاد فايت — حي الشباب",      "Ouled Fayet Avenue",       -190.0f,  388.0f,   10.0f, false },
     };

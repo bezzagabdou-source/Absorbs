@@ -551,18 +551,39 @@ public final class AlgiersHudOverlay extends View {
             drawVehicleTelemetry(c, w, h, mode);
         }
 
-        // 4. Center Crosshair ONLY when outdoors on foot carrying 9mm pistol!
-        if (ctxKey == 0 && weapon == 2) {
+        // 4. Dynamic 9mm Crosshair + Crisp Tactical Hit / Headshot / Kill X-Marker (v8.0.0!)
+        {
             float cx = w * 0.5f, cy = h * 0.5f;
-            float r = isPressed("aim") ? 6f * dp : 11f * dp;
-            pStroke.setColor(0xEEFFFFFF);
-            pStroke.setStrokeWidth(2f * dp);
-            c.drawLine(cx - r - 5f * dp, cy, cx - r, cy, pStroke);
-            c.drawLine(cx + r, cy, cx + r + 5f * dp, cy, pStroke);
-            c.drawLine(cx, cy - r - 5f * dp, cx, cy - r, pStroke);
-            c.drawLine(cx, cy + r, cx, cy + r + 5f * dp, pStroke);
-            pFill.setColor(0xFFFF3838);
-            c.drawCircle(cx, cy, 2.2f * dp, pFill);
+            if (ctxKey == 0 && weapon == 2) {
+                float recoilSpread = (tel.length > 183 ? Math.max(0f, tel[183]) : 0f) * 14f * dp;
+                float r = (isPressed("aim") ? 5.5f * dp : 10.5f * dp) + recoilSpread;
+                pStroke.setColor(0xEEFFFFFF);
+                pStroke.setStrokeWidth(2f * dp);
+                c.drawLine(cx - r - 6f * dp, cy, cx - r, cy, pStroke);
+                c.drawLine(cx + r, cy, cx + r + 6f * dp, cy, pStroke);
+                c.drawLine(cx, cy - r - 6f * dp, cx, cy - r, pStroke);
+                c.drawLine(cx, cy + r, cx, cy + r + 6f * dp, pStroke);
+                pFill.setColor(isPressed("aim") ? 0xFFFFD84D : 0xFFFF3838);
+                c.drawCircle(cx, cy, 2.2f * dp, pFill);
+            }
+            float hitT  = (tel.length > 179) ? tel[179] : 0f;
+            float killT = (tel.length > 180) ? tel[180] : 0f;
+            float headT = (tel.length > 181) ? tel[181] : 0f;
+            if (hitT > 0.01f || killT > 0.01f) {
+                boolean isKill = killT > 0.01f;
+                boolean isHead = headT > 0.01f;
+                float tNorm = Math.min(1f, isKill ? (killT / 0.42f) : (hitT / 0.24f));
+                int a = Math.max(0, Math.min(255, (int)(tNorm * 255f)));
+                int rgb = isKill ? 0xFF2828 : (isHead ? 0xFFD93B : 0xFFFFFF);
+                float inner = (isKill ? 6f : 4.5f) * dp + (1f - tNorm) * 4f * dp;
+                float outer = inner + (isKill ? 10.5f : 7.5f) * dp;
+                pStroke.setColor((a << 24) | rgb);
+                pStroke.setStrokeWidth((isKill ? 3.2f : 2.3f) * dp);
+                c.drawLine(cx - outer, cy - outer, cx - inner, cy - inner, pStroke);
+                c.drawLine(cx + inner, cy - inner, cx + outer, cy - outer, pStroke);
+                c.drawLine(cx - outer, cy + outer, cx - inner, cy + inner, pStroke);
+                c.drawLine(cx + inner, cy + inner, cx + outer, cy + outer, pStroke);
+            }
         }
 
         // 5. Virtual Analog Thumbstick (On Foot when walking — hidden while sitting or praying!)
@@ -732,25 +753,28 @@ public final class AlgiersHudOverlay extends View {
         // Stamina bar (azure)
         drawBar(c, x, y + 12f * dp, bw, 6f * dp, tel[20] / 100f, 0xFF38B8FF);
 
-        // Active cigarette glow bar when smoking!
+        // Active cigarette glow bar + stage label when smoking!
         int smSt = Math.round(tel[15]);
+        int kills = (tel.length > 182) ? Math.round(tel[182]) : 0;
+        String killBadge = (kills > 0) ? ("  ·  ☠ " + kills) : "";
         if (smSt != 0) {
             drawBar(c, x, y + 22f * dp, bw, 6f * dp, tel[16], 0xFFFF8824);
             pSub.setTextAlign(Paint.Align.LEFT);
             pSub.setColor(0xFFFFCA78);
             pSub.setTextSize(9.5f * dp);
-            c.drawText("🚬 دخان 3D (" + Math.round(tel[28]) + ") · علبة " + Math.round(tel[17]), x, y + 39f * dp, pSub);
+            String stageAr = (smSt == 2 || smSt == 3) ? "إشعال" : (smSt == 5 ? "سحب" : (smSt == 6 ? "نفث" : "سيجارة"));
+            c.drawText("🚬 " + stageAr + " · " + Math.round(tel[16] * 100f) + "% · علبة " + Math.round(tel[17]), x, y + 39f * dp, pSub);
         } else if (mode == 0 && weapon == 2) {
             pSub.setTextAlign(Paint.Align.LEFT);
             pSub.setColor(0xFFFFE28A);
             pSub.setTextSize(10.5f * dp);
-            String ammo = (tel[29] > 0.5f) ? "جاري التعبئة..." : ("🔫 " + Math.round(tel[13]) + " / " + Math.round(tel[14]));
+            String ammo = (tel[29] > 0.5f) ? "جاري التعبئة..." : ("🔫 " + Math.round(tel[13]) + " / " + Math.round(tel[14]) + killBadge);
             c.drawText(ammo, x, y + 34f * dp, pSub);
         } else {
             pSub.setTextAlign(Paint.Align.LEFT);
             pSub.setColor(0xFFD6E6F2);
             pSub.setTextSize(9.5f * dp);
-            c.drawText(vehNameAr, x, y + 33f * dp, pSub);
+            c.drawText(vehNameAr + killBadge, x, y + 33f * dp, pSub);
         }
 
         // Compact FPS & synced Quality pill (FIX: never % 3, reads exact 0..3 Ultra4K state!)

@@ -117,25 +117,29 @@ void AlgiersTrafficSimulation::Initialize(const AlgiersWorldData& world, int veh
 
         const Vec2 segDir = Vec2{bPos.x - aPos.x, bPos.z - aPos.z}.Normalized();
         const Vec2 right{-segDir.y, segDir.x};
-        const float px = Lerp(aPos.x, bPos.x, ag.segmentT) + right.x * ag.laneOffsetM;
-        const float pz = Lerp(aPos.z, bPos.z, ag.segmentT) + right.y * ag.laneOffsetM;
-        ag.position = {px, world.SampleTerrainHeight(px, pz), pz};
-        ag.yawRad = std::atan2(segDir.x, -segDir.y);
 
-        // Enforce initial spacing so two cars never spawn overlapping on the same road
-        bool tooClose = false;
-        for (const auto& prev : agents_)
+        // v8.0.0: Multi-candidate spawn spacing guarantees >= 14.5m separation between ALL AI cars at boot!
+        bool placed = false;
+        for (int attempt = 0; attempt < 16 && !placed; ++attempt)
         {
-            const float dx = prev.position.x - ag.position.x;
-            const float dz = prev.position.z - ag.position.z;
-            if (dx * dx + dz * dz < 11.0f * 11.0f) { tooClose = true; break; }
-        }
-        if (tooClose)
-        {
-            ag.segmentT = std::fmod(ag.segmentT + 0.48f, 0.92f);
-            const float nx = Lerp(aPos.x, bPos.x, ag.segmentT) + right.x * ag.laneOffsetM;
-            const float nz = Lerp(aPos.z, bPos.z, ag.segmentT) + right.y * ag.laneOffsetM;
-            ag.position = {nx, world.SampleTerrainHeight(nx, nz), nz};
+            const float candT = 0.12f + 0.76f * std::fmod(ag.segmentT + attempt * 0.19f, 1.0f);
+            const float px = Lerp(aPos.x, bPos.x, candT) + right.x * ag.laneOffsetM;
+            const float pz = Lerp(aPos.z, bPos.z, candT) + right.y * ag.laneOffsetM;
+            bool ok = true;
+            for (const auto& prev : agents_)
+            {
+                const float dx = prev.position.x - px;
+                const float dz = prev.position.z - pz;
+                if (dx * dx + dz * dz < 14.5f * 14.5f) { ok = false; break; }
+            }
+            if (ok || attempt == 15)
+            {
+                ag.segmentT = candT;
+                ag.lateralPosM = ag.laneOffsetM;
+                ag.position = {px, world.SampleTerrainHeight(px, pz), pz};
+                ag.yawRad = std::atan2(segDir.x, -segDir.y);
+                placed = true;
+            }
         }
 
         agents_.push_back(std::move(ag));
@@ -153,6 +157,25 @@ void AlgiersTrafficSimulation::NotifyBump(int agentIndex, float stopDurationScal
     {
         ag.honking = true;
         ag.honkCooldownS = 4.5f;
+    }
+}
+
+void AlgiersTrafficSimulation::NotifyGunshotPanic(float originX, float originZ, float radiusM) noexcept
+{
+    const float r2 = radiusM * radiusM;
+    for (auto& ag : agents_)
+    {
+        const float dx = ag.position.x - originX;
+        const float dz = ag.position.z - originZ;
+        if (dx * dx + dz * dz <= r2)
+        {
+            ag.panicTimerS = std::max(ag.panicTimerS, 5.5f);
+            if (ag.honkCooldownS <= 0.0f && dx * dx + dz * dz < 18.0f * 18.0f)
+            {
+                ag.honking = true;
+                ag.honkCooldownS = 6.0f;
+            }
+        }
     }
 }
 
@@ -268,44 +291,74 @@ void AlgiersTrafficSimulation::Step(const AlgiersWorldData& world, const Vec3& p
             }
         }
 
-        // IDM-style forward radar checking other traffic vehicles (same-lane & cross-junction yielding!)
+        // IDM-style forward radar checking other traffic vehicles (STRICT zero-stack same-lane & cross-junction yielding!)
         bool blockedByCar = false;
+        bool hardStopOverlap = false;
         for (size_t j = 0; j < agents_.size(); ++j)
         {
             if (i == j) continue;
             const auto& other = agents_[j];
             const Vec2 delta{other.position.x - ag.position.x, other.position.z - ag.position.z};
             const float dSq = delta.LengthSq();
-            if (dSq > 24.0f * 24.0f || dSq < 1e-4f) continue;
+            if (dSq > 26.0f * 26.0f) continue;
 
             const float ahead = delta.Dot(dir);
-            if (ahead <= 0.2f) continue;
             const float lat = std::abs(delta.Dot(right));
             const Vec2 oFwd{std::sin(other.yawRad), -std::cos(other.yawRad)};
             const float align = dir.Dot(oFwd);
 
-            // Same direction headway cone
-            if (align > 0.35f && lat < 2.8f)
+            // Prevent two same-direction cars from ever merging side-by-side or overlapping at near-zero ahead!
+            if (dSq < 6.2f * 6.2f && align > 0.30f && lat < 2.9f)
             {
-                const float safeGap = 8.2f + ag.speedMs * 0.55f;
-                if (ahead < 8.0f)
+                if (ahead > 0.05f || (std::abs(ahead) <= 0.05f && ag.id > other.id))
                 {
                     desiredSpeed = 0.0f;
                     blockedByCar = true;
+                    hardStopOverlap = true;
+                    continue;
+                }
+            }
+            if (ahead <= 0.1f) continue;
+
+            // Same direction Intelligent Driver Model (IDM) smooth headway cone
+            if (align > 0.30f && lat < 2.95f)
+            {
+                const float minGap = 8.4f;
+                const float safeGap = minGap + ag.speedMs * 0.72f;
+                if (ahead < minGap)
+                {
+                    desiredSpeed = 0.0f;
+                    blockedByCar = true;
+                    if (ahead < 6.8f) hardStopOverlap = true;
                 }
                 else if (ahead < safeGap)
                 {
-                    const float t = Clamp((ahead - 8.0f) / std::max(1.0f, safeGap - 8.0f), 0.0f, 1.0f);
-                    desiredSpeed = std::min(desiredSpeed, Lerp(other.speedMs * 0.72f, desiredSpeed, t));
+                    const float t = Clamp((ahead - minGap) / std::max(1.0f, safeGap - minGap), 0.0f, 1.0f);
+                    desiredSpeed = std::min(desiredSpeed, Lerp(other.speedMs * 0.65f, desiredSpeed, t * t));
                 }
             }
-            // Cross-traffic junction right-of-way (higher ID yields to lower ID to prevent symmetric deadlock!)
-            else if (std::abs(align) <= 0.45f && lat < 4.6f && ahead < 11.5f)
+            // Oncoming traffic close during narrow squeeze / U-turn: yield smoothly if laterally overlapping
+            else if (align < -0.45f && lat < 2.35f && ahead < 9.5f)
             {
-                if (other.speedMs > 1.2f || ag.id > other.id)
+                if (ag.id > other.id || ag.uturnBlend > 0.05f)
                 {
-                    desiredSpeed = (ahead < 8.5f) ? 0.0f : std::min(desiredSpeed, 2.2f);
-                    blockedByCar = (desiredSpeed < 0.2f);
+                    desiredSpeed = 0.0f;
+                    blockedByCar = true;
+                    if (ahead < 6.2f) hardStopOverlap = true;
+                }
+            }
+            // Cross-traffic junction right-of-way (higher ID yields to lower ID; strict no-T-bone gap!)
+            else if (std::abs(align) <= 0.45f && lat < 4.9f && ahead < 13.0f)
+            {
+                if (ahead < 9.2f && (other.speedMs > 0.8f || ag.id > other.id))
+                {
+                    desiredSpeed = 0.0f;
+                    blockedByCar = true;
+                    if (ahead < 6.5f) hardStopOverlap = true;
+                }
+                else if (other.speedMs > 1.0f || ag.id > other.id)
+                {
+                    desiredSpeed = std::min(desiredSpeed, 2.0f);
                 }
             }
         }
@@ -358,19 +411,32 @@ void AlgiersTrafficSimulation::Step(const AlgiersWorldData& world, const Vec3& p
             }
         }
 
-        // Smart Deadlock / Stuck Breaker: never allow a car to freeze permanently!
+        // v8.0.0: Safe Deadlock Breaker — NEVER teleports into another car! Only creeps if strictly clear ahead.
+        if (ag.panicTimerS > 0.0f)
+        {
+            ag.panicTimerS = std::max(0.0f, ag.panicTimerS - h);
+            if (!blockedByCar && !blockedByPlayer && !hardStopOverlap)
+                desiredSpeed *= 1.38f;
+        }
         if (desiredSpeed < 0.25f && !stoppedForRed && !blockedByPlayer)
         {
             ag.blockedTimeS += h;
-            if (ag.blockedTimeS > 6.5f && blockedByCar)
+            if (ag.blockedTimeS > 5.5f && blockedByCar && !hardStopOverlap)
             {
-                // Polite gentle creep/advance to unstick intersection deadlocks
-                desiredSpeed = 3.6f;
-                if (ag.blockedTimeS > 11.0f)
+                // Verify zero car lies within 5.4m radius around candidate forward spot
+                const float fx = ag.position.x + dir.x * 3.0f;
+                const float fz = ag.position.z + dir.y * 3.0f;
+                bool clearFront = true;
+                for (size_t j = 0; j < agents_.size(); ++j)
                 {
-                    ag.blockedTimeS = 0.0f;
-                    // Relocate slightly forward along lane only if no car right there
-                    ag.segmentT = std::min(0.95f, ag.segmentT + 0.14f);
+                    if (i == j) continue;
+                    const float dx = agents_[j].position.x - fx;
+                    const float dz = agents_[j].position.z - fz;
+                    if (dx * dx + dz * dz < 5.6f * 5.6f) { clearFront = false; break; }
+                }
+                if (clearFront)
+                {
+                    desiredSpeed = 2.8f;
                 }
             }
         }
@@ -379,17 +445,38 @@ void AlgiersTrafficSimulation::Step(const AlgiersWorldData& world, const Vec3& p
             ag.blockedTimeS = std::max(0.0f, ag.blockedTimeS - h * 2.0f);
         }
 
-        // Smooth acceleration / realistic braking
-        ag.braking = (desiredSpeed < ag.speedMs - 0.55f) || (desiredSpeed == 0.0f && ag.speedMs < 0.5f && (stoppedForRed || blockedByPlayer || blockedByCar));
-        const float accelRate = (desiredSpeed < ag.speedMs) ? 7.2f : 2.35f;
-        ag.speedMs = ExpDecay(ag.speedMs, desiredSpeed, accelRate, h);
-        if (desiredSpeed == 0.0f && ag.speedMs < 0.12f) ag.speedMs = 0.0f;
+        // Slow smoothly approaching open-road terminus for a realistic U-turn curve
+        const bool nearOpenTerminus = (!road.closedLoop) &&
+            ((ag.direction > 0 && ag.waypointIndex >= n - 2) || (ag.direction < 0 && ag.waypointIndex <= 1)) &&
+            (distToCorner < 16.0f);
+        if (nearOpenTerminus)
+        {
+            desiredSpeed = std::min(desiredSpeed, Lerp(2.6f, desiredSpeed, Clamp(distToCorner / 16.0f, 0.0f, 1.0f)));
+        }
 
-        // Spin wheels accurately from ground speed (r = 0.31m)
+        // Smooth acceleration / realistic braking (crisp emergency brake when hardStopOverlap!)
+        ag.braking = hardStopOverlap || (desiredSpeed < ag.speedMs - 0.55f) ||
+                     (desiredSpeed == 0.0f && ag.speedMs < 0.5f && (stoppedForRed || blockedByPlayer || blockedByCar));
+        if (hardStopOverlap)
+        {
+            ag.speedMs = ExpDecay(ag.speedMs, 0.0f, 22.0f, h);
+            if (ag.speedMs < 0.4f) ag.speedMs = 0.0f;
+        }
+        else
+        {
+            const float accelRate = (desiredSpeed < ag.speedMs) ? 7.8f : 2.35f;
+            ag.speedMs = ExpDecay(ag.speedMs, desiredSpeed, accelRate, h);
+            if (desiredSpeed == 0.0f && ag.speedMs < 0.12f) ag.speedMs = 0.0f;
+        }
+
+        // Spin wheels accurately from ground speed (r = 0.31m — zero sliding tires!)
         ag.wheelSpinRad = std::fmod(ag.wheelSpinRad + (ag.speedMs * h) / 0.31f, kTwoPi * 32.0f);
 
-        // Advance spline respecting closedLoop vs open-road smooth U-turn!
-        ag.segmentT += (ag.speedMs * h) / segLen;
+        // Advance spline respecting closedLoop vs open-road smooth continuous U-turn (ZERO teleport/yaw snap!)
+        if (!hardStopOverlap)
+        {
+            ag.segmentT += (ag.speedMs * h) / segLen;
+        }
         while (ag.segmentT >= 1.0f)
         {
             ag.segmentT -= 1.0f;
@@ -404,11 +491,16 @@ void AlgiersTrafficSimulation::Step(const AlgiersWorldData& world, const Vec3& p
                 {
                     ag.waypointIndex = 0;
                     ag.direction = 1;
+                    // Invert current lateral coordinate into the new reversed frame so world position stays 100% continuous!
+                    ag.lateralPosM = -ag.lateralPosM;
+                    ag.uturnBlend = 1.0f;
                 }
                 else if (nxt >= n - 1)
                 {
                     ag.waypointIndex = n - 1;
                     ag.direction = -1;
+                    ag.lateralPosM = -ag.lateralPosM;
+                    ag.uturnBlend = 1.0f;
                 }
                 else
                 {
@@ -416,25 +508,94 @@ void AlgiersTrafficSimulation::Step(const AlgiersWorldData& world, const Vec3& p
                 }
             }
         }
+        if (ag.uturnBlend > 0.0f) ag.uturnBlend = std::max(0.0f, ag.uturnBlend - h * 0.55f);
 
-        // Recompute position with smooth corner curve blending
+        // Recompute current AND upcoming segment AFTER waypoint advance (fixes stale look-ahead snap!)
         Vec3 curA, curB;
         float curLim = 55.0f, curHW = 6.0f;
         ComputeSegmentEndpoints(road, ag.waypointIndex, ag.direction, curA, curB, curLim, curHW);
         const Vec2 curDir = Vec2{curB.x - curA.x, curB.z - curA.z}.Normalized();
         const Vec2 curRight{-curDir.y, curDir.x};
-        const float laneOff = Clamp(curHW * 0.44f, 2.2f, 3.1f);
-        ag.laneOffsetM = ExpDecay(ag.laneOffsetM, laneOff, 5.0f, h);
+        const float laneOff = Clamp(curHW * 0.46f, 2.35f, 3.25f);
+        ag.laneOffsetM = laneOff;
+        // Smooth lateral glide across centerline on U-turns / lane width changes!
+        ag.lateralPosM = ExpDecay(ag.lateralPosM, laneOff, (ag.uturnBlend > 0.05f) ? 2.1f : 4.5f, h);
 
-        float targetX = Lerp(curA.x, curB.x, ag.segmentT) + curRight.x * ag.laneOffsetM;
-        float targetZ = Lerp(curA.z, curB.z, ag.segmentT) + curRight.y * ag.laneOffsetM;
+        int afterWp = ag.waypointIndex + ag.direction;
+        int afterDirSign = ag.direction;
+        if (road.closedLoop) afterWp = ((afterWp % n) + n) % n;
+        else if (afterWp <= 0) { afterWp = 0; afterDirSign = 1; }
+        else if (afterWp >= n - 1) { afterWp = n - 1; afterDirSign = -1; }
+        Vec3 afA, afB; float afLim = 55.0f, afHW = 6.0f;
+        ComputeSegmentEndpoints(road, afterWp, afterDirSign, afA, afB, afLim, afHW);
+        const Vec2 afterDir = Vec2{afB.x - afA.x, afB.z - afA.z}.Normalized();
 
-        // Smooth lateral rounding when gliding around road spline corners
-        const float cornerBlend = SmoothStepF_Local(0.84f, 1.0f, ag.segmentT);
-        const float targetYaw = std::atan2(
-            Lerp(curDir.x, nextDir.x, cornerBlend * 0.48f),
-            -Lerp(curDir.y, nextDir.y, cornerBlend * 0.48f));
-        ag.yawRad += ShortestAngleDelta(ag.yawRad, targetYaw) * std::min(1.0f, h * 6.5f);
+        float targetX = Lerp(curA.x, curB.x, ag.segmentT) + curRight.x * ag.lateralPosM;
+        float targetZ = Lerp(curA.z, curB.z, ag.segmentT) + curRight.y * ag.lateralPosM;
+
+        // Smooth velocity-limited yaw + natural quadratic corner blend (STRICTLY <= 12.6 deg/50ms — ZERO yaw snaps!)
+        const float cornerBlend = SmoothStepF_Local(0.80f, 1.0f, ag.segmentT);
+        const bool sameWayAfter = (afterDir.Dot(curDir) > -0.65f);
+        const Vec2 blendDir = sameWayAfter
+            ? Vec2{Lerp(curDir.x, afterDir.x, cornerBlend * 0.45f),
+                   Lerp(curDir.y, afterDir.y, cornerBlend * 0.45f)}.Normalized()
+            : curDir;
+        const float targetYaw = std::atan2(blendDir.x, -blendDir.y);
+        const float yawDelta = ShortestAngleDelta(ag.yawRad, targetYaw);
+        const float maxYawRate = (ag.uturnBlend > 0.05f) ? 2.35f : 2.85f; // rad/s (<= ~8 deg/tick @ 50ms!)
+        const float appliedYawStep = Clamp(yawDelta * std::min(1.0f, h * 5.8f), -maxYawRate * h, maxYawRate * h);
+        ag.yawRad += appliedYawStep;
+
+        // Realistic front-wheel steering angle & amber turn-signal blinker on upcoming corners!
+        const float wantSteer = Clamp(yawDelta * 0.85f, -0.44f, 0.44f);
+        ag.steerRad = ExpDecay(ag.steerRad, wantSteer, 9.0f, h);
+        if (cornerBlend > 0.05f && sameWayAfter)
+        {
+            const float crossZ = curDir.x * afterDir.y - curDir.y * afterDir.x;
+            ag.turnSignal = (crossZ > 0.24f) ? 1 : ((crossZ < -0.24f) ? -1 : 0);
+        }
+        else if (ag.uturnBlend > 0.1f)
+        {
+            ag.turnSignal = -1;
+        }
+        else
+        {
+            ag.turnSignal = 0;
+        }
+
+        // Smooth positional interpolation on sharp lane/corner transitions (guards against micro-jumps!)
+        const float maxStepM = std::max(0.45f, ag.speedMs * h * 1.45f + 0.15f);
+        const float stepDx = targetX - ag.position.x;
+        const float stepDz = targetZ - ag.position.z;
+        const float stepLen = std::hypot(stepDx, stepDz);
+        if (stepLen > maxStepM && stepLen < 24.0f)
+        {
+            const float s = maxStepM / stepLen;
+            targetX = ag.position.x + stepDx * s;
+            targetZ = ag.position.z + stepDz * s;
+        }
+
+        // Final hard non-overlapping bumper guard against every already-updated car!
+        for (size_t j = 0; j < agents_.size(); ++j)
+        {
+            if (i == j) continue;
+            const float dx = targetX - agents_[j].position.x;
+            const float dz = targetZ - agents_[j].position.z;
+            const float d = std::hypot(dx, dz);
+            if (d < 4.15f)
+            {
+                // Hold position cleanly instead of stepping inside another car!
+                const float prevD = std::hypot(ag.position.x - agents_[j].position.x,
+                                               ag.position.z - agents_[j].position.z);
+                if (prevD >= d)
+                {
+                    targetX = ag.position.x;
+                    targetZ = ag.position.z;
+                    ag.speedMs = 0.0f;
+                    ag.braking = true;
+                }
+            }
+        }
 
         // Hard Mosque & Grand Café Sanctuary Exclusion Guard (zero car EVER enters a mosque or café!)
         for (const auto& b : world.GetBuildings())

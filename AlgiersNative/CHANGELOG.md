@@ -4,6 +4,35 @@ All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** 
 
 ---
 
+## `v8.0.0 REALISM APEX` (2026-12-05) — *Flagship Mobile Photorealism, Deep Collision Audit, Exact Weapon/Smoking Grips & Lethal NPC Combat*
+
+### Wave 1 — Full-World Audit & Orderly AI Traffic (`AlgiersWorldData`, `MissionSystem`, `TrafficSimulation`)
+- **Zero Spawn & Mission Collisions:** Relocated 2 overlapping district spawns (`#9 DidoucheMourad` → `(-228.5, 62.0)` `10.24m` clear, `#21 Bouzareah` → `(-418.5, 68.0)` `10.86m` clear), 4 overlapping mission waypoints (`#6`, `#7`, `#15`, `#16`), and `algiers_districts.json` id `8` — **`0/24` spawn hits, `0/47` mission hits**.
+- **Orderly Lane-Disciplined Traffic (`TrafficSimulation.{h,cpp}`):** 16-attempt `>= 14.5m` spawn spacing, strict IDM radar (`hardStopOverlap`, oncoming/cross-junction yield), occupancy-checked safe deadlock breaker (no blind teleport), continuous open-road U-turn arcs (`lateralPosM` inversion + `ExpDecay`), post-advance tangent heading, yaw-rate caps (`2.35`/`2.85 rad/s`), `steerRad`, `turnSignal`, `4.15m` hard bumper separation guard, and `NotifyGunshotPanic()`.
+- **6,000-Tick 28-Car Audit:** Car overlaps reduced from `1,732` → **`0`** (`minCarDist = 4.1501m`), yaw snaps from `321` → **`0`** (`maxDyDeg = 8.16°`), `0` building hits, `0` stuck vehicles (`minMoved = 1175.44m`).
+
+### Wave 2 — Next-Gen 14-Bone Skeletal Rig & Exact Hand/Mouth Sockets (`HumanSkin.h`)
+- Added `HumanAnimMode::{PanicFlee, ProneDuck, WoundedStagger, RagdollFall}` (backward & face-down collapse keeping all joints strictly `>= 0.01m` above pavement).
+- Added `RightArmAction::{PistolReady, KnifeHold, SmokeLight, SmokeInhale, SmokeExhale}`, authentic two-handed Isosceles/Weaver `PistolAim` (+ `recoilKick01` kickback), and kinetic full-body diagonal `KnifeSlash` (`slashPhase01`).
+- Added `SolveHumanBoneGlobalPoses()` & `ComputeHumanSockets14()` returning exact character-local right-hand palm, left-hand palm, mouth, and head transforms (`0.000 mm` floating gap).
+
+### Wave 3 — Flagship Mobile Atmosphere, Clouds & PBR Materials (`ShadersGLES.h`)
+- **`kSkyFrag`:** Physical Rayleigh + Chappuis ozone air-mass gradient, marine coastal horizon band, anti-solar Belt of Venus dusk arc, dual-lobe Henyey-Greenstein Mie sun scattering, radial crepuscular god-rays, silky high-altitude cirrus, **3-sample Beer-Lambert volumetric cumulus** with multi-scatter powder silver-lining, textured lunar mare moon, subtle Milky Way band, multi-temperature twinkling stars, and ACES filmic rolloff + 8-bit OLED dither.
+- **`kPbrFrag` & `kTerrainFrag`:** Height-aware coastal valley mist + directional Mie aerial perspective fog, dual-lobe skin subsurface scattering (`matKind` `8` & `11`), woven cotton piqué sheen on `LAMA`'s Lacoste tracksuit, and crisp brushed-steel glints on high-metallic weapons.
+
+### Wave 4 — Complete Collision Hardening, Socketed Weapons/Smoking & Lethal NPC AI (`NativeEngine.{h,cpp}`)
+- **Collision & Barrier Hardening:** Unified world perimeter (`x ∈ [-512, 512]`, `z ∈ [-342, 505]` seawall, removing stale `470m`/`-356m` clamps); building OBBs matched to `std::max(fixed, sizeM * 0.49f)`; substepped anti-tunneling collision on player cars & Yamaha TMAX 560; camera spring-arm OBB raymarch (`UpdateCamera`); `ResolveCircleBarriers` added to pursuing DGSN police, fleeing criminals, and `missionRivals_`; cruiser-vs-cruiser & cruiser-vs-player separation; `RaycastBarriers()` stopping both player & enemy bullets on solid walls with concrete dust & ricochet sparks.
+- **Exact Socketed Weapons, Krondari & 3-Stage Smoking:** Removed 132 lines of dead legacy hero robot code; attached smartphone, 9mm pistol (with crossed star muzzle flash + spinning brass shell casings + gunpowder smoke), Krondari knife (cherry wood handle in palm, steel blade forward, slash glint), shrinking cigarette (cork filter + burning paper + ash ring + pulsing ember + tossed butt), and left-hand brass flip lighter + dual-layer flickering flame via `ComputeHumanSockets14()`. Synced live smoke particles & lighter dynamic light to exact socket coordinates.
+- **Traffic Visual Realism:** AI traffic front wheels steer live with `ag.steerRad`, speed-accurate rolling spin, red brake strips, and blinking amber front/rear LED turn signals (`ag.turnSignal`).
+- **Realistic Gunfire Panic & Lethal Ragdoll Combat (`NpcCombatState`):** `58m` `BroadcastGunshotPanic()` drives ~38% of outdoor pedestrians (`~48%` `<14m`, `100%` of seated café patrons) into `ProneDuck` covering their heads, and ~62% into terrified `PanicFlee` away from the shooter with ORCA + wall deflection. Added capsule headshots (`120 dmg` instant kill), torso bodyshots (`56 dmg`), close-range Krondari slashes (`< 3.0m`), and high-speed vehicle lethality (`WoundedStagger` → `Dying` → `Dead` `28s` persistent flat collapsed body + subtle dark-crimson pool + DZD reward; rival gang bots also collapse with ragdoll physics).
+
+### Wave 5 — Tactical HUD, Audio SFX, Tests & Release (`versionCode 8`, `"8.0.0"`)
+- Dynamic recoil-expanding 9mm crosshair, white/gold(headshot)/crimson(kill) tactical `X` hitmarkers (`hudSnapshot_[179..181]`), kill counter (`[182]`), and Arabic smoking stage pill (`إشعال / سحب / نفث`).
+- Added `AE_PED_PANIC (122)`, `AE_HIT_CONFIRM (123)`, and `AE_KILL_CONFIRM (124)` via native `SoundPool` (zero network, zero Google TTS).
+- Expanded `test_humanskin.cpp` & updated release workflow to `elbahdja-v8.0.0` (`--prerelease --latest=false`).
+
+---
+
 ## `v7.0.0 ULTRA` (2026-12-05) — *"LAMA — ALGER HOMTI" 20-Point Overhaul*
 
 ### Wave 1 — Core C++20 Architecture, 14-Bone LBS, 24 Districts & 24 Gang Missions
