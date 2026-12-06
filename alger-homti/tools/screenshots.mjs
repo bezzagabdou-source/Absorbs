@@ -49,9 +49,9 @@ const CAMS = [
   { name: '04-maqam', kind: 'play', x: -176, z: 120, yaw: Math.PI, pitch: 0.14,
     eye: [-212, 34, 262], look: [-176, 52, 182], fov: 48 },
   { name: '05-cafe', kind: 'play', x: -118, z: 42, yaw: -0.72, pitch: 0.16,
-    eye: [-126, 6.5, 56], look: [-104, 2.5, 20], fov: 62 },
+    eye: [-126, 4.2, 52], look: [-104, 1.6, 20], fov: 62 },
   { name: '06-souk', kind: 'play', x: -26, z: 54, yaw: 0.0, pitch: 0.19,
-    eye: [-26, 5.5, 54], look: [-26, 2.0, 16], fov: 64 },
+    eye: [-26, 6.0, 42], look: [-26, 1.8, 12], fov: 64 },
   { name: '07-drive', kind: 'drive', x: -64, z: 40 },
   { name: '08-settings', kind: 'settings' },
 ];
@@ -124,7 +124,10 @@ async function main() {
     if (cam.eye) {
       await page.evaluate((c) => {
         const g = window.__ALGER;
-        g.camera.position.set(c.eye[0], c.eye[1], c.eye[2]);
+        // eye height is given as "metres above the terrain at that spot"
+        g.player.teleport(c.eye[0], c.eye[2], g.player.heading);
+        const ey = g.player.position.y + c.eye[1];
+        g.camera.position.set(c.eye[0], ey, c.eye[2]);
         g.camera.lookAt(c.look[0], c.look[1], c.look[2]);
         g.camera.fov = c.fov || 60;
         g.camera.updateProjectionMatrix();
