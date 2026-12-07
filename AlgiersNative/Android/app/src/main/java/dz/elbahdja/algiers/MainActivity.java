@@ -876,6 +876,11 @@ public final class MainActivity extends Activity {
 
     private Bitmap loadAssetBitmap(String path) {
         try (InputStream is = getAssets().open(path)) {
+            if (path != null && (path.endsWith(".jpg") || path.endsWith(".jpeg"))) {
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inPreferredConfig = Bitmap.Config.RGB_565;
+                return BitmapFactory.decodeStream(is, null, o);
+            }
             return BitmapFactory.decodeStream(is);
         } catch (Throwable ignored) {
             return null;

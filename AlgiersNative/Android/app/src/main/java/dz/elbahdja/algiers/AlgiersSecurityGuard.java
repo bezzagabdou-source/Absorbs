@@ -578,7 +578,7 @@ public final class AlgiersSecurityGuard {
             String chStr = NativeBridge.nativeGetShieldChallenge();
             if (chStr == null || chStr.isEmpty()) return;
             int flagsNow = cachedJavaFlags | stickyInputFlags;
-            String msg = chStr + "|" + Integer.toUnsignedString(flagsNow) + "|"
+            String msg = chStr + "|" + Long.toString(flagsNow & 0xFFFFFFFFL) + "|"
                     + certSha256Hex + "|" + assetRootHex;
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(deriveChallengeKey(), "HmacSHA256"));

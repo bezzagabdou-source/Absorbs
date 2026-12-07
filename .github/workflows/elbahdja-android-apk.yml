@@ -234,7 +234,18 @@ jobs:
           ELBAHDJA_KEY_ALIAS: elbahdja16
           ELBAHDJA_KEY_PASS: elbahdja16dz
         run: |
-          gradle assembleRelease --no-daemon --stacktrace
+          set -o pipefail
+          if ! gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/gradle.log; then
+            python3 - << 'PY'
+          import re
+          txt = open('/tmp/gradle.log', errors='replace').read().splitlines()
+          hits = [l.strip() for l in txt if re.search(r'(FAILURE:|What went wrong:|^\* |> Task .* FAILED|error:|ERROR:|Exception:|OutOfMemory|cannot find symbol|Caused by:|ld\.lld:|undefined symbol)', l)]
+          for chunk in [hits[i:i+5] for i in range(0, min(len(hits), 40), 5)]:
+              msg = " | ".join(chunk).replace('%', '%25').replace('\r', '').replace('\n', ' ')
+              print(f"::error::{msg[:900]}")
+          PY
+            exit 1
+          fi
 
       - name: Verify APK signature (V1+V2+V3, minSdk 24), zipalign, binary hardening (RELRO/NX/strip), ZERO plaintext sigs & full assets
         run: |
