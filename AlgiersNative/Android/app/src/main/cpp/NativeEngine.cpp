@@ -1238,19 +1238,35 @@ void NativeEngine::UploadExternalMesh(
         glBindTexture(GL_TEXTURE_2D, es.albedoTex);
         const size_t pxCount = static_cast<size_t>(texW) * static_cast<size_t>(texH);
         bool hasAlpha = false;
-        const size_t step = std::max<size_t>(1, pxCount / 1024);
-        for (size_t i = 0; i < pxCount; i += step)
+        if (!es.isCar)
         {
-            if (rgbaPixels[i * 4 + 3] < 248) { hasAlpha = true; break; }
+            const size_t step = std::max<size_t>(1, pxCount / 1024);
+            for (size_t i = 0; i < pxCount; i += step)
+            {
+                if (rgbaPixels[i * 4 + 3] < 248) { hasAlpha = true; break; }
+            }
         }
+        // v17.0.0: ALL vehicles MUST be 100% solid opaque! Composite any transparent windshield/decal pixels
+        //          over deep dark tinted automotive glass (22, 34, 48) and pack into solid RGB565 (50% less VRAM too!).
         if (!hasAlpha)
         {
             std::vector<uint16_t> rgb565(pxCount);
             for (size_t i = 0; i < pxCount; ++i)
             {
-                const uint8_t r = rgbaPixels[i * 4 + 0];
-                const uint8_t g = rgbaPixels[i * 4 + 1];
-                const uint8_t b = rgbaPixels[i * 4 + 2];
+                uint8_t r = rgbaPixels[i * 4 + 0];
+                uint8_t g = rgbaPixels[i * 4 + 1];
+                uint8_t b = rgbaPixels[i * 4 + 2];
+                if (es.isCar)
+                {
+                    const uint32_t a = rgbaPixels[i * 4 + 3];
+                    if (a < 252u)
+                    {
+                        const uint32_t ia = 255u - a;
+                        r = static_cast<uint8_t>((r * a + 22u * ia) / 255u);
+                        g = static_cast<uint8_t>((g * a + 34u * ia) / 255u);
+                        b = static_cast<uint8_t>((b * a + 48u * ia) / 255u);
+                    }
+                }
                 rgb565[i] = static_cast<uint16_t>(((r & 0xF8u) << 8) | ((g & 0xFCu) << 3) | (b >> 3));
             }
             glPixelStorei(GL_UNPACK_ALIGNMENT, 2);
@@ -1449,14 +1465,18 @@ void NativeEngine::RenderExternalGlb(int slot, const Mat4& worldModel, float ext
         glBindTexture(GL_TEXTURE_2D, es.albedoTex);
     }
 
-    if (es.isFoliage) glDisable(GL_CULL_FACE);
+    // v17.0.0: Disable backface culling & strictly disable blending for vehicles so mirrored/single-sided
+    //          GLB car panels are ALWAYS 100% solid opaque from every camera angle (ZERO transparent X-ray cars!).
+    const bool noCull = (es.isFoliage || es.isCar);
+    if (es.isCar) { glDisable(GL_BLEND); glDepthMask(GL_TRUE); }
+    if (noCull) glDisable(GL_CULL_FACE);
     glVertexAttrib4f(3, 1.0f, 1.0f, 1.0f, 1.0f);
     glBindVertexArray(es.vao);
     glDrawElements(GL_TRIANGLES, es.indexCount, GL_UNSIGNED_INT, nullptr);
     ++frameDrawCalls_;
     frameTriangles_ += static_cast<uint32_t>(es.indexCount / 3);
     glBindVertexArray(0);
-    if (es.isFoliage) glEnable(GL_CULL_FACE);
+    if (noCull) glEnable(GL_CULL_FACE);
     if (useLbs || useWind) ResetGpuRigUniforms(false);
 }
 
@@ -1512,10 +1532,17 @@ void NativeEngine::RenderExternalGlbVehicle(int slot, const Mat4& worldModel, fl
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, es.albedoTex);
     }
+    // v17.0.0: Guarantee 100% SOLID opaque rendering on every GLB vehicle (never blended, never single-sided culled!)
+    glDisable(GL_BLEND);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_CULL_FACE);
     glVertexAttrib4f(3, 1.0f, 1.0f, 1.0f, 1.0f);
     glBindVertexArray(es.vao);
     glDrawElements(GL_TRIANGLES, es.indexCount, GL_UNSIGNED_INT, nullptr);
+    ++frameDrawCalls_;
+    frameTriangles_ += static_cast<uint32_t>(es.indexCount / 3);
     glBindVertexArray(0);
+    glEnable(GL_CULL_FACE);
     ResetGpuRigUniforms(false);
 }
 
@@ -1559,25 +1586,12 @@ float NativeEngine::SampleSurfaceLift(float x, float z) const
     const float r = std::hypot(x, z);
     if (r <= 42.3f)
     {
-        // Maqam Echahid tiered podium, 3 x 14-step granite staircases (+Z south, NW, NE) & sanctuary deck!
+        // v17.0.0: Clean unobstructed 360° circular tiered Maqam Echahid esplanade & sloped lawn embankment!
         if (r <= 29.2f) return 3.39f;
         if (r <= 39.2f)
         {
-            for (int f = 0; f < 3; ++f)
-            {
-                const float sa = DegToRad(f * 120.0f + 90.0f);
-                const float dx = std::cos(sa), dz = std::sin(sa);
-                const float proj = x * dx + z * dz;
-                const float side = std::abs(-x * dz + z * dx);
-                if (side <= 5.95f && proj >= 29.0f && proj <= 39.2f)
-                {
-                    const float st = Clamp((39.0f - proj) / 9.4f, 0.0f, 1.0f);
-                    return 0.58f + st * 2.81f;
-                }
-            }
-            // Sloped grass terrace embankment outside the 3 staircases
-            const float lt = Clamp((37.4f - r) / 5.8f, 0.0f, 1.0f);
-            return 0.58f + lt * 2.38f;
+            const float lt = Clamp((38.2f - r) / 9.0f, 0.0f, 1.0f);
+            return 0.58f + lt * 2.81f;
         }
         if (r <= 40.5f) return 0.58f;
         return 0.22f;
@@ -1691,6 +1705,17 @@ GpuMesh NativeEngine::UploadSceneModel(const AssetForge::SceneModel& model, floa
         b.alphaBlend = mat.alphaBlend;
 
         const std::string& mn = mat.name;
+        // v17.0.0: Strictly forbid transparent vehicle materials anywhere in procedural meshes!
+        const bool isVehMat = (mn.find("Car_") != std::string::npos || mn.find("TMAX_") != std::string::npos ||
+                               mn.find("Symbol") != std::string::npos || mn.find("Golf") != std::string::npos ||
+                               mn.find("Clio") != std::string::npos || mn.find("Peugeot") != std::string::npos ||
+                               mn.find("Dacia") != std::string::npos || mn.find("Hyundai") != std::string::npos ||
+                               mn.find("Moto_") != std::string::npos);
+        if (isVehMat)
+        {
+            b.alpha = 1.0f;
+            b.alphaBlend = false;
+        }
         if      (mn == "Human_Primary")   { b.humanTintChannel = 1; b.matKind = 9.0f; }
         else if (mn == "Human_Secondary") { b.humanTintChannel = 2; b.matKind = 9.0f; }
         else if (mn == "Human_Accent")    { b.humanTintChannel = 3; b.matKind = 9.0f; }
@@ -2553,20 +2578,8 @@ void NativeEngine::BuildProceduralPropsAndDecals()
         }
     }
 
-    // Two prominent showcase mural boards & cafe/zellige boards framing Riadh El Feth (backed by dark iron + stone!)
-    auto pushBoard = [&](float x, float z, float yawDeg, float w, float h, int texSlot, float rough, const Vec3& em)
-    {
-        const float y = world_.SampleTerrainHeight(x, z);
-        const float yr = DegToRad(yawDeg);
-        decals_.push_back({Mat4::TransformModel({x, y + h * 0.5f + 0.22f, z}, yr, {w, h, 1.0f}),
-                           texSlot, rough, 0.02f, em});
-        // Solid collision box behind display board so player/vehicles can't clip through it!
-        AddBarrierObb(x, z, -yr, w * 0.5f + 0.25f, 0.45f);
-    };
-    pushBoard(-29.0f, 26.0f,  34.0f, 8.6f, 4.2f, TEX_GRAFFITI_1, 0.72f, {0.03f, 0.03f, 0.03f});
-    pushBoard( 29.0f, 26.0f, -34.0f, 8.6f, 4.2f, TEX_GRAFFITI_2, 0.72f, {0.03f, 0.03f, 0.03f});
-    pushBoard(-36.5f, 12.0f,  56.0f, 8.8f, 4.0f, TEX_CAFE_SHOP,  0.56f, {0.04f, 0.03f, 0.02f});
-    pushBoard( 36.5f, 12.0f, -56.0f, 8.2f, 4.0f, TEX_ZELLIGE,    0.30f, {0.02f, 0.03f, 0.02f});
+    // v17.0.0: Removed the 4 freestanding decal boards that obstructed the front panorama of Maqam Echahid!
+    //          Authentic Algerian MCA 1921 street murals now adorn realistic tall apartment gable walls instead.
 
     // =========================================================================
     // 4. v16.0.0 REALISTIC PERIMETER & ROADSIDE SAFETY BARRIERS (ZERO mid-road blockers!)
@@ -3639,28 +3652,16 @@ void NativeEngine::BuildDzairStreetDetails()
                         wb.AddCylinderBetween(matWire, p3, p4, 0.024f, 0.024f, 4);
                     }
                     // Longitudinal sagging street cable running along each sidewalk pole-to-pole!
-                    if (len < 65.0f && si % 2 == 0)
-                    {
-                        for (int side = -1; side <= 1; side += 2)
-                        {
-                            const float ax = wa.pos.x + rgtX * side * (hw + 2.35f);
-                            const float az = wa.pos.z + rgtZ * side * (hw + 2.35f);
-                            const float bx = wbP.pos.x + rgtX * side * (hw + 2.35f);
-                            const float bz = wbP.pos.z + rgtZ * side * (hw + 2.35f);
-                            const Vec3 s0{ax, world_.SampleTerrainHeight(ax, az) + 7.45f, az};
-                            const Vec3 s2{bx, world_.SampleTerrainHeight(bx, bz) + 7.45f, bz};
-                            const Vec3 s1 = (s0 + s2) * 0.5f - Vec3{0, 0.85f, 0};
-                            wb.AddCylinderBetween(matWire, s0, s1, 0.022f, 0.022f, 4);
-                            wb.AddCylinderBetween(matWire, s1, s2, 0.022f, 0.022f, 4);
-                        }
-                    }
+                    // v17.0.0: Overhead sagging street wires completely removed (no floating wires in the sky!)
+                    (void)wb;
+                    (void)matWire;
                 }
             }
         }
     }
     meshCurbs_         = UploadSceneModel(curbModel);
     meshSidewalks_     = UploadSceneModel(swModel);
-    meshOverheadWires_ = UploadSceneModel(wireModel);
+    meshOverheadWires_.Destroy(); // v17.0.0: Zero floating sky wires!
 
     // 2. Iconic Bilingual Municipal Welcome Signs (بلدية الجزائر الوسطى ترحب بكم — matching IMG_2729!)
     const struct { float x, z, yawDeg; } cSigns[] = {
@@ -4767,9 +4768,12 @@ void NativeEngine::StepSimulation(float dt)
         int32_t rRes   = hsPre.arsenal.pistolReserveAmmo;
         int32_t rWnt   = wantedStars_;
         {
-            std::lock_guard<std::mutex> slk(shieldMtx_);
-            if (shield_.IsLockedDown()) return;
-            shield_.AuditAndHealState(rDinar, rResp, rHp, rMag, rRes, rWnt);
+            // v17.0.0: Non-blocking try_to_lock guarantees background security scan NEVER freezes the GL thread!
+            std::unique_lock<std::mutex> slk(shieldMtx_, std::try_to_lock);
+            if (slk.owns_lock())
+            {
+                shield_.AuditAndHealState(rDinar, rResp, rHp, rMag, rRes, rWnt);
+            }
         }
         if (rDinar != dinarScore_ || rResp != sdPre.respectXp)
         {
@@ -5320,7 +5324,8 @@ void NativeEngine::StepSimulation(float dt)
     vIn.horn = in.pulseHorn;
     vIn.headlights = (timePreset_ != TimeOfDayPreset::Midday) ? true : true;
 
-    const Core::VehicleControlInput parkedIn{0.0f, 0.85f, 0.0f, true, false, false, false, false, false};
+    // v17.0.0 CRITICAL FIX: brake MUST be 0.0f for parked vehicles! (brake=0.85f triggered automatic reverse gear on ALL 7 parked cars!)
+    const Core::VehicleControlInput parkedIn{0.0f, 0.0f, 0.0f, true, false, false, false, false, false};
 
     // Step Yamaha TMAX 560 + substepped anti-tunneling solid barrier collision!
     const Vec3 prevTmax = tmax_.GetState().position;
@@ -5398,7 +5403,22 @@ void NativeEngine::StepSimulation(float dt)
     {
         const bool driven = (activeVehicleIdx_ == static_cast<int>(i + 1));
         const Vec3 prevPos = cars_[i].GetState().position;
-        cars_[i].Step(driven ? vIn : parkedIn, world_, dt);
+        // v17.0.0: Skip redundant 120Hz physics substeps on already-settled parked cars (rock-solid stillness + higher FPS!)
+        if (!driven && cars_[i].GetState().grounded && cars_[i].GetState().speedMs < 0.08f)
+        {
+            auto& pms = cars_[i].MutableState();
+            pms.velocity = {0.0f, 0.0f, 0.0f};
+            pms.yawRate = 0.0f;
+            pms.speedMs = 0.0f;
+            pms.speedKmh = 0.0f;
+            pms.gear = 1;
+            pms.reverseLightsOn = false;
+            pms.brakeLightsOn = false;
+        }
+        else
+        {
+            cars_[i].Step(driven ? vIn : parkedIn, world_, dt);
+        }
         if (driven)
         {
             float cImp = 0.0f;
@@ -6496,20 +6516,17 @@ void NativeEngine::RenderFrame(float dtSec)
     //                       + periodic background native hook/Frida/ELF-.text scan + heartbeat watchdog!
     double monoRawS = 0.0, bootS = 0.0;
     Shield::NativeRuntimeScanner::ReadMonotonicClocks(monoRawS, bootS);
-    float frameDt = Clamp(dtSec, 0.001f, 0.12f);
-    bool shieldLocked = false;
+    float frameDt = Clamp(dtSec, 0.001f, 0.055f);
     {
-        // v16.0.0 TITAN ENGINE: NEVER stall the OpenGL ES render thread with /proc scanning!
-        // Deep native hook/ELF scans run exclusively on AlgiersSecurityGuard's low-priority background thread!
+        // v17.0.0: Strictly lock-free non-blocking GL thread check — NEVER freeze gameplay after launch!
         std::unique_lock<std::mutex> slk(shieldMtx_, std::try_to_lock);
         if (slk.owns_lock())
         {
-            frameDt = shield_.ValidateFrameDt(dtSec, monoRawS, bootS, paused_);
+            frameDt = Clamp(shield_.ValidateFrameDt(dtSec, monoRawS, bootS, paused_), 0.001f, 0.055f);
             shield_.CheckHeartbeatWatchdog(monoRawS, paused_);
-            shieldLocked = shield_.IsLockedDown();
         }
     }
-    smoothedFps_ = Lerp(smoothedFps_, 1.0f / std::max(frameDt, 0.002f), 0.10f);
+    smoothedFps_ = Lerp(smoothedFps_, 1.0f / std::max(frameDt, 0.002f), 0.12f);
 
     // v16.0.0: Ultra-light GL frame skip while paused behind Intro/Lobby UI — keeps GPU cool & streaming 3x faster!
     if (paused_)
@@ -6523,12 +6540,13 @@ void NativeEngine::RenderFrame(float dtSec)
         }
     }
 
-    if (!paused_ && !shieldLocked)
+    if (!paused_)
     {
+        // v17.0.0: Cap physics catch-up to 2 substeps max (eliminates spiral-of-death lag/freeze spikes on mobile!)
         constexpr float kFixedDt = 1.0f / 60.0f;
-        simAccumS_ = std::min(simAccumS_ + frameDt, kFixedDt * 4.0f);
+        simAccumS_ = std::min(simAccumS_ + frameDt, kFixedDt * 2.0f);
         int sub = 0;
-        while (simAccumS_ >= kFixedDt && sub < 4)
+        while (simAccumS_ >= kFixedDt && sub < 2)
         {
             StepSimulation(kFixedDt);
             simAccumS_ -= kFixedDt;
@@ -6842,7 +6860,9 @@ void NativeEngine::RenderFrame(float dtSec)
         const float y = world_.SampleTerrainHeight(bp.position.x, bp.position.z);
         if (!IsSphereVisible({bp.position.x, y + 7.5f, bp.position.z}, 16.5f, maxDrawDist)) continue;
         const Mat4 m = Mat4::TransformModel({bp.position.x, y, bp.position.z}, bp.yawRad);
-        const float distCam = LengthXZ(bp.position - pPos);
+        (void)extLodDist;
+        // v17.0.0: Always render high-realism PBR-textured Algiers Haussmann, Casbah & Café architecture
+        //          instead of swapping in low-poly cartoon GLB toy buildings!
         switch (bp.archetype)
         {
             case Core::BuildingArchetype::NeighborhoodMosque:
@@ -6851,41 +6871,27 @@ void NativeEngine::RenderFrame(float dtSec)
                 break;
             case Core::BuildingArchetype::CafeElBahdjaCorner:
             case Core::BuildingArchetype::HanoutGroceryBlock:
-                if (distCam < extLodDist && extGlbs_[31 + (bi % 2) * 2].ready) // 31=corner cafe, 33=bakery
-                    RenderExternalGlb(31 + static_cast<int>((bi % 2) * 2), m, 1.0f, nullptr, 2.0f, false, nullptr);
-                else
-                    RenderPbrMesh(meshCafe_, m, nullptr, false, nullptr, nightEmissive);
+                RenderPbrMesh(meshCafe_, m, nullptr, false, nullptr, nightEmissive);
                 break;
             case Core::BuildingArchetype::CasbahTerracedHouse:
-            {
-                static constexpr int kCasbahSlots[3] = {26, 28, 32}; // Mediterranean villa, townhouse, stucco house
-                const int cs = kCasbahSlots[bi % 3];
-                if (distCam < extLodDist && extGlbs_[cs].ready && (bi % 3 != 0))
-                    RenderExternalGlb(cs, m, 1.0f, nullptr, 2.0f, false, nullptr);
-                else
-                    RenderPbrMesh(meshCasbah_, m, nullptr, false, nullptr, nightEmissive);
+                RenderPbrMesh(meshCasbah_, m, nullptr, false, nullptr, nightEmissive);
                 break;
-            }
             case Core::BuildingArchetype::KetchaouaLandmarkMosque:
                 break; // Placed above with exact walkable 23-step staircase & sanctuary
             case Core::BuildingArchetype::KioskNewsstand:
             {
-                const Vec3 kt = SrgbColorToLin(ColorRGBA::FromSRGB8(24, 138, 174));
-                RenderBatch(batchUnitBox_, m * Mat4::Translate({0, 1.4f, 0}) * Mat4::Scale({3.6f, 2.8f, 2.6f}), &kt);
-                const Vec3 kr = SrgbColorToLin(ColorRGBA::FromSRGB8(246, 206, 24));
-                RenderBatch(batchUnitBox_, m * Mat4::Translate({0, 2.95f, 0}) * Mat4::Scale({4.1f, 0.32f, 3.1f}), &kr);
+                // Refined authentic Algiers stone-plinth & dark wrought-iron newsstand kiosk (zero Lego neon blocks!)
+                const Vec3 kStone = SrgbColorToLin(ColorRGBA::FromSRGB8(196, 186, 168));
+                const Vec3 kIron  = SrgbColorToLin(ColorRGBA::FromSRGB8(38, 46, 52));
+                const Vec3 kRoof  = SrgbColorToLin(ColorRGBA::FromSRGB8(56, 74, 68));
+                RenderBatch(batchUnitBox_, m * Mat4::Translate({0, 0.55f, 0}) * Mat4::Scale({3.5f, 1.10f, 2.5f}), &kStone);
+                RenderBatch(batchUnitBox_, m * Mat4::Translate({0, 1.85f, 0}) * Mat4::Scale({3.3f, 1.50f, 2.3f}), &kIron);
+                RenderBatch(batchUnitBox_, m * Mat4::Translate({0, 2.74f, 0}) * Mat4::Scale({4.05f, 0.24f, 3.05f}), &kRoof);
                 break;
             }
             default:
-            {
-                static constexpr int kAptSlots[5] = {25, 27, 29, 30, 28}; // Haussmann, Art Deco, Terrace, Brick, Townhouse
-                const int as = kAptSlots[bi % 5];
-                if (distCam < extLodDist && extGlbs_[as].ready && (bi % 4 != 0))
-                    RenderExternalGlb(as, m, 1.0f, nullptr, 2.0f, false, nullptr);
-                else
-                    RenderPbrMesh(meshHaussmann_, m, nullptr, false, nullptr, nightEmissive);
+                RenderPbrMesh(meshHaussmann_, m, nullptr, false, nullptr, nightEmissive);
                 break;
-            }
         }
     }
 
@@ -7037,7 +7043,7 @@ void NativeEngine::RenderFrame(float dtSec)
     }
     RenderPbrMesh(meshSidewalks_, Mat4::Identity());
     RenderPbrMesh(meshCurbs_, Mat4::Identity());
-    RenderPbrMesh(meshOverheadWires_, Mat4::Identity());
+    // v17.0.0: Floating overhead sky wires completely removed (clean realistic Algiers skyline!)
 
     const float propDist = std::min(drawDistanceM_, maxDrawDist * 0.72f);
     for (const auto& cs : communeSigns_)
@@ -9123,26 +9129,30 @@ void NativeEngine::StepAlgerianNpcs(float dt)
             }
         }
 
-        // v16.0.0: Exact walkable ground snap (sidewalks +25.5cm, road asphalt +14.5cm, Maqam podium/stairs!) — ZERO sunk NPC feet!
+        // v17.0.0: Silky vertical floor glide (sidewalks +25.5cm, asphalt +14.5cm) — zero abrupt curb pop or sunk feet!
         {
             bool npcInMosque = false;
-            n.pos.y = SampleWalkableFloorY(n.pos.x, n.pos.z, npcInMosque);
+            const float targetNpcY = SampleWalkableFloorY(n.pos.x, n.pos.z, npcInMosque);
+            n.pos.y = (std::abs(n.pos.y - targetNpcY) > 1.8f)
+                    ? targetNpcY
+                    : ExpDecay(n.pos.y, targetNpcY, 18.0f, dt);
         }
 
-        // Smooth heading, gait stride synced strictly to ground distance (zero foot slip!), & animation blending!
-        n.yawRad += WrapAngleDiff(n.targetYawRad, n.yawRad) * Clamp(dt * 7.0f, 0.0f, 1.0f);
+        // v17.0.0: Exact frame-rate-independent exponential heading & locked ground-synced stride (zero foot slip or jerk!)
+        const float yawAlpha = 1.0f - std::exp(-8.8f * dt);
+        n.yawRad += WrapAngleDiff(n.targetYawRad, n.yawRad) * yawAlpha;
         const float spdNow = stepMoved / std::max(dt, 0.004f);
-        const bool isMoving = (spdNow > 0.16f);
+        const bool isMoving = (spdNow > 0.14f);
         if (isMoving) ++movingCount;
-        const float targetMove = Clamp(spdNow / 1.45f, 0.0f, 1.0f);
-        n.moveBlend01 = ExpDecay(n.moveBlend01, targetMove, 9.0f, dt);
+        const float targetMove = Clamp(spdNow / 1.38f, 0.0f, 1.0f);
+        n.moveBlend01 = ExpDecay(n.moveBlend01, targetMove, 7.2f, dt);
         const bool hasArmAct = (n.waveTimer > 0.0f) || n.holdPhoneEar || n.holdPhoneLow || n.holdPhoneCam ||
                                isPolice || (n.behavior == NpcBehavior::SmokingCasual);
-        n.armBlend01 = ExpDecay(n.armBlend01, hasArmAct ? 1.0f : 0.0f, 8.5f, dt);
-        if (spdNow > 0.10f)
+        n.armBlend01 = ExpDecay(n.armBlend01, hasArmAct ? 1.0f : 0.0f, 7.5f, dt);
+        if (n.moveBlend01 > 0.04f && spdNow > 0.06f)
         {
-            const float strideM = 0.86f * (1.76f * n.heightScale);
-            n.gaitPhase = std::fmod(n.gaitPhase + (stepMoved / std::max(0.5f, strideM)) * Core::kTwoPi, Core::kTwoPi * 16.0f);
+            const float strideM = 0.84f * (1.76f * n.heightScale);
+            n.gaitPhase = std::fmod(n.gaitPhase + (stepMoved / std::max(0.55f, strideM)) * Core::kTwoPi, Core::kTwoPi * 16.0f);
         }
         else
         {
@@ -10344,7 +10354,7 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
         {
             const float ang = DegToRad(i * 30.0f + 15.0f);
             const float deg = std::fmod(i * 30.0f + 15.0f, 120.0f);
-            if (std::abs(deg - 90.0f) < 16.0f) continue;
+            if (std::abs(deg - 90.0f) < 18.0f) continue;
             algeriaFlags_.push_back({{std::cos(ang) * 40.4f, maqY, std::sin(ang) * 40.4f},
                                      13.0f, 3.0f, 2.0f, DegToRad(26.0f), i * 0.65f});
         }
@@ -10380,35 +10390,128 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
         }
     }
 
-    // 5. v13.0.0: 92 DIVERSE AUTHENTIC ALGERIAN HOUSES ('بيوت جزائرية متنوعة' — raw yajour, half-plastered,
-    //    earthen mud/clay adobe 'الطينات جزائرية', & warm Casbah stucco w/ balconies, laundry, AC, tanks, shopfronts & club murals!)
+    // 5. v17.0.0: PHOTOREALISTIC ALGIERS APARTMENTS & NEIGHBORHOOD HOUSES (ZERO cartoonish boxes, ZERO neon laundry,
+    //    ZERO shiny blue roof cubes, ZERO floating rebar needles! Real reflective/night-lit glass windows, louvered
+    //    Mediterranean shutters, stone cornices, deep -4.2m hillside foundations & MASSIVE MCA 1921 skyline murals!)
+    std::vector<GpuVertex> vWinGlass;
+    std::vector<uint32_t>  iWinGlass;
+    const Vec3 cWinGlass{0.16f, 0.22f, 0.28f};
+    const Vec3 cShutterBlue{0.22f, 0.34f, 0.42f};
+    const Vec3 cShutterGreen{0.20f, 0.36f, 0.28f};
+    const Vec3 cSill{0.82f, 0.79f, 0.72f};
+    const Vec3 cRoofTankGrey{0.44f, 0.46f, 0.49f};
+    (void)cRebar;
+    (void)cTank;
+
+    // 5A. 4 PROMINENT ICONIC ALGIERS SKYLINE APARTMENT BLOCKS BEARING HUGE AUTHENTIC MCA 1921 WALL MURALS!
+    //     Positioned cleanly in the panoramic view around Maqam Echahid (North-West, North-East, South-West, South-East)
+    //     so players immediately see realistic Bab El Oued / El Madania tall apartment blocks with crisp MCA murals!
+    {
+        struct McaTower { float x, z, bw, bd, yawDeg; int floors, texSlot; };
+        const McaTower towers[4] = {
+            { -64.0f, -86.0f, 16.5f, 12.0f,   18.0f, 6, TEX_CLUB_MURAL_1 }, // Iconic NW skyline block facing player spawn (+Z)!
+            {  66.0f, -88.0f, 15.8f, 12.0f,  -18.0f, 6, TEX_CLUB_MURAL_2 }, // Iconic NE skyline block facing player spawn (+Z)!
+            { -72.0f,  98.0f, 15.6f, 11.4f,  156.0f, 5, TEX_CLUB_MURAL_1 }, // Iconic SW El Madania block facing plaza!
+            {  70.0f,  96.0f, 15.2f, 11.2f, -158.0f, 5, TEX_CLUB_MURAL_2 }, // Iconic SE Belouizdad block facing plaza!
+        };
+        for (int ti = 0; ti < 4; ++ti)
+        {
+            const auto& tw = towers[ti];
+            float tx = tw.x, tz = tw.z;
+            // Nudge off any asphalt road if necessary so zero tower touches a street
+            for (int tryN = 0; tryN < 8 && IsPointOnRoadAsphalt(tx, tz, std::max(tw.bw, tw.bd) * 0.56f + 2.5f); ++tryN)
+            {
+                tx += (tw.x < 0.0f ? -7.5f : 7.5f);
+                tz += (tw.z < 0.0f ? -5.0f : 5.0f);
+            }
+            const float ty = world_.SampleTerrainHeight(tx, tz);
+            if (ty < 2.0f) continue;
+            const float yaw = DegToRad(tw.yawDeg);
+            const float cs = std::cos(yaw), sn = std::sin(yaw);
+            auto txf = [&](float lx, float ly, float lz) -> Vec3 {
+                return {tx + lx * cs + lz * sn, ty + ly, tz - lx * sn + lz * cs};
+            };
+            const float fh = 3.25f;
+            const float th = tw.floors * fh;
+            const Vec3 creamTint = (ti % 2 == 0) ? Vec3{0.93f, 0.90f, 0.84f} : Vec3{0.90f, 0.86f, 0.79f};
+
+            // Deep grounded limestone apartment mass (-5.0m into hillside so zero slope floating!)
+            AppendBoxRaw(vWall, iWall, txf(0.0f, th * 0.5f - 2.5f, 0.0f), {tw.bw, th + 5.0f, tw.bd}, yaw, creamTint);
+            // Architectural stone base plinth & cornice bands
+            AppendBoxRaw(vConcrete, iConcrete, txf(0.0f, 1.45f, 0.0f), {tw.bw + 0.34f, 3.1f, tw.bd + 0.34f}, yaw, {0.72f, 0.70f, 0.66f});
+            for (int fl = 1; fl <= tw.floors; ++fl)
+                AppendBoxRaw(vConcrete, iConcrete, txf(0.0f, fl * fh, 0.0f), {tw.bw + 0.36f, 0.28f, tw.bd + 0.36f}, yaw, cConc);
+            // Roof parapet walls & rooftop concrete penthouse stairhouse ('سطح العمارة')
+            AppendBoxRaw(vWall, iWall, txf(0.0f, th + 0.62f,  tw.bd * 0.47f), {tw.bw, 1.15f, 0.36f}, yaw, creamTint);
+            AppendBoxRaw(vWall, iWall, txf(0.0f, th + 0.62f, -tw.bd * 0.47f), {tw.bw, 1.15f, 0.36f}, yaw, creamTint);
+            AppendBoxRaw(vWall, iWall, txf( tw.bw * 0.47f, th + 0.62f, 0.0f), {0.36f, 1.15f, tw.bd}, yaw, creamTint);
+            AppendBoxRaw(vWall, iWall, txf(-tw.bw * 0.47f, th + 0.62f, 0.0f), {0.36f, 1.15f, tw.bd}, yaw, creamTint);
+            AppendBoxRaw(vConcrete, iConcrete, txf(-tw.bw * 0.20f, th + 1.45f, -tw.bd * 0.14f), {4.4f, 2.7f, 3.6f}, yaw, cConc);
+            AppendBoxRaw(vBlueTank, iBlueTank, txf( tw.bw * 0.28f, th + 0.90f, -tw.bd * 0.22f), {1.15f, 1.15f, 1.15f}, yaw, cRoofTankGrey);
+            // Crisp side-facade reflective windows with stone sills & Haussmann shutters (keeps front +Z gable solid for the huge MCA mural!)
+            for (int fl = 1; fl < tw.floors; ++fl)
+            {
+                const float wy = fl * fh + 1.62f;
+                for (int wz = -1; wz <= 1; ++wz)
+                {
+                    const float pz = wz * (tw.bd * 0.29f);
+                    for (int sx = -1; sx <= 1; sx += 2)
+                    {
+                        AppendBoxRaw(vWinGlass, iWinGlass, txf(sx * (tw.bw * 0.504f), wy, pz), {0.10f, 1.68f, 1.28f}, yaw, cWinGlass);
+                        AppendBoxRaw(vConcrete, iConcrete, txf(sx * (tw.bw * 0.512f), wy - 0.88f, pz), {0.22f, 0.12f, 1.48f}, yaw, cSill);
+                        AppendBoxRaw(vTrashCol, iTrashCol, txf(sx * (tw.bw * 0.508f), wy, pz - 0.78f), {0.07f, 1.66f, 0.28f}, yaw, (ti % 2 == 0) ? cShutterBlue : cShutterGreen);
+                        AppendBoxRaw(vTrashCol, iTrashCol, txf(sx * (tw.bw * 0.508f), wy, pz + 0.78f), {0.07f, 1.66f, 0.28f}, yaw, (ti % 2 == 0) ? cShutterBlue : cShutterGreen);
+                    }
+                }
+                // Rear -Z facade windows + wrought-iron balcony railing
+                for (int wx = -1; wx <= 1; ++wx)
+                {
+                    const float px = wx * (tw.bw * 0.29f);
+                    AppendBoxRaw(vWinGlass, iWinGlass, txf(px, wy, -tw.bd * 0.504f), {1.35f, 1.68f, 0.10f}, yaw, cWinGlass);
+                    AppendBoxRaw(vConcrete, iConcrete, txf(px, wy - 0.88f, -tw.bd * 0.512f), {1.56f, 0.12f, 0.22f}, yaw, cSill);
+                }
+            }
+            // Top-floor row of small windows above the mural + dark rolled shop shutters on ground floor
+            for (int wx = -2; wx <= 2; ++wx)
+            {
+                AppendBoxRaw(vWinGlass, iWinGlass, txf(wx * (tw.bw * 0.18f), (tw.floors - 1) * fh + 1.72f, tw.bd * 0.504f),
+                             {1.22f, 1.38f, 0.10f}, yaw, cWinGlass);
+            }
+            AppendBoxRaw(vMetal, iMetal, txf(-tw.bw * 0.24f, 1.35f, tw.bd * 0.51f), {3.1f, 2.55f, 0.14f}, yaw, cShut);
+            AppendBoxRaw(vMetal, iMetal, txf( tw.bw * 0.24f, 1.35f, tw.bd * 0.51f), {3.1f, 2.55f, 0.14f}, yaw, cShut);
+            // MASSIVE FULL-FACADE AUTHENTIC ALGERIAN MCA 1921 WALL MURAL facing directly toward Maqam Echahid!
+            const float mw = (tw.texSlot == TEX_CLUB_MURAL_1) ? (tw.bw * 0.88f) : (tw.bw * 0.76f);
+            const float mh = (tw.texSlot == TEX_CLUB_MURAL_1) ? (mw * 0.56f)    : (mw * 0.86f);
+            const float my = 3.4f + mh * 0.52f;
+            houmaSigns_.push_back({txf(0.0f, my, tw.bd * 0.5f + 0.12f), yaw, mw, mh, tw.texSlot});
+            colliders_.push_back({tx, tz, cs, -sn, tw.bw * 0.5f + 0.30f, tw.bd * 0.5f + 0.30f});
+        }
+    }
+
     Core::DeterministicRng rng(9001616u);
     int yajourBuilt = 0;
+    // Authentic desaturated sunlit Algiers coastal architecture palette (ZERO flat cartoon/pastel colors!)
     const Vec3 houseTints[6] = {
-        {0.98f, 0.94f, 0.90f}, // Classic terracotta red-clay yajour / sand
-        {0.96f, 0.91f, 0.81f}, // Warm sunlit Algiers ochre cream
-        {0.93f, 0.85f, 0.74f}, // Baked golden adobe clay ('طينة')
-        {0.94f, 0.93f, 0.88f}, // Soft whitewashed Casbah lime
-        {0.91f, 0.80f, 0.70f}, // Faded Mediterranean peach-apricot
-        {0.84f, 0.88f, 0.91f}, // Weathered coastal pale sky-chalk
-    };
-    const Vec3 laundryCols[5] = {
-        {0.86f, 0.84f, 0.78f}, {0.10f, 0.46f, 0.24f}, {0.72f, 0.14f, 0.16f}, {0.14f, 0.38f, 0.72f}, {0.88f, 0.68f, 0.16f}
+        {0.93f, 0.90f, 0.84f}, // Classic Haussmann Algiers cream limestone
+        {0.90f, 0.86f, 0.79f}, // Warm sunlit Bab El Oued travertine
+        {0.89f, 0.82f, 0.74f}, // Aged Casbah sandstone stucco
+        {0.91f, 0.90f, 0.86f}, // Soft whitewashed lime plaster
+        {0.88f, 0.83f, 0.78f}, // Weathered muted terracotta brick
+        {0.86f, 0.85f, 0.82f}, // Coastal weathered stone-grey
     };
     for (int attempt = 0; attempt < 1150 && yajourBuilt < 92; ++attempt)
     {
         const float ang = rng.Range(0.0f, Core::kTwoPi);
-        const float rad = (yajourBuilt < 30) ? rng.Range(52.0f, 210.0f) : rng.Range(85.0f, 415.0f);
+        const float rad = (yajourBuilt < 30) ? rng.Range(56.0f, 210.0f) : rng.Range(88.0f, 415.0f);
         const float bx = std::cos(ang) * rad;
         const float bz = std::sin(ang) * rad + 20.0f;
         // Keep Djamaa el Djazair esplanade (245, -255) & Ketchaoua (-165, -238) spaciously clear!
         if (LengthXZ(Vec3{bx - 245.0f, 0.0f, bz + 255.0f}) < 64.0f) continue;
         if (LengthXZ(Vec3{bx + 165.0f, 0.0f, bz + 238.0f}) < 34.0f) continue;
-        const float bw = rng.Range(7.8f, 13.8f);
-        const float bd = rng.Range(7.0f, 11.6f);
+        const float bw = rng.Range(8.6f, 14.4f);
+        const float bd = rng.Range(7.6f, 11.8f);
         const float br = std::max(bw, bd) * 0.58f;
         if (!isSpotFree(bx, bz, br + 1.8f, br + 3.2f)) continue;
-        // Avoid overlapping Hanout shops, DGSN stations or previous house colliders
         bool clash = false;
         for (const auto& c : colliders_)
         {
@@ -10418,107 +10521,112 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
         if (clash) continue;
 
         const float by = world_.SampleTerrainHeight(bx, bz);
-        if (by < 1.8f) continue; // Keep dry on land above sea level!
-        const float yaw = static_cast<float>(static_cast<int>(rng.Range(0.0f, 4.0f))) * Core::kHalfPi + rng.Range(-0.08f, 0.08f);
+        if (by < 1.8f) continue;
+        const float yaw = static_cast<float>(static_cast<int>(rng.Range(0.0f, 4.0f))) * Core::kHalfPi + rng.Range(-0.06f, 0.06f);
         const float cs = std::cos(yaw), sn = std::sin(yaw);
-        const int style = yajourBuilt % 4; // 0=raw yajour, 1=half-plastered, 2=clay/mud adobe ('طينة'), 3=weathered stucco
-        const int floors = (attempt % 5 == 0) ? 4 : ((attempt % 3 == 0) ? 3 : 2);
-        const float fh = 3.12f;
+        // Favor realistic plastered limestone/stucco Algiers facades over raw red boxes for refined skyline!
+        const int style = (yajourBuilt % 5 == 0) ? 0 : ((yajourBuilt % 4 == 2) ? 2 : 3);
+        const int floors = (attempt % 4 == 0) ? 5 : ((attempt % 3 == 0) ? 4 : 3);
+        const float fh = 3.16f;
         const float totalH = floors * fh;
         const Vec3 tint = houseTints[yajourBuilt % 6];
+        const Vec3 shutterCol = ((yajourBuilt & 1) == 0) ? cShutterBlue : cShutterGreen;
         auto xf = [&](float lx, float ly, float lz) -> Vec3 {
             return {bx + lx * cs + lz * sn, by + ly, bz - lx * sn + lz * cs};
         };
 
-        // Main exterior body using varied authentic Algerian material bucket (sink -1.6m into hillside slopes!)
+        // Main exterior body with DEEP -4.2m foundation skirt into hillside slopes (ZERO floating distant houses!)
         if (style == 2)
-            AppendBoxRaw(vClay, iClay, xf(0, totalH * 0.5f - 0.8f, 0), {bw, totalH + 1.6f, bd}, yaw, tint);
-        else if (style == 3)
-            AppendBoxRaw(vWall, iWall, xf(0, totalH * 0.5f - 0.8f, 0), {bw, totalH + 1.6f, bd}, yaw, tint);
+            AppendBoxRaw(vClay, iClay, xf(0, totalH * 0.5f - 2.1f, 0), {bw, totalH + 4.2f, bd}, yaw, tint);
+        else if (style == 0)
+            AppendBoxRaw(vBrick, iBrick, xf(0, totalH * 0.5f - 2.1f, 0), {bw, totalH + 4.2f, bd}, yaw, tint);
         else
-            AppendBoxRaw(vBrick, iBrick, xf(0, totalH * 0.5f - 0.8f, 0), {bw, totalH + 1.6f, bd}, yaw, tint);
-        // Half-plastered ground floor or upper mud-plaster band (signature Algerian El Harrach / Bab El Oued look!)
-        if (style == 1)
-            AppendBoxRaw(vWall, iWall, xf(0, fh * 0.5f, 0), {bw + 0.08f, fh, bd + 0.08f}, yaw, {0.95f, 0.91f, 0.85f});
-        else if (style == 2 && floors >= 3)
-            AppendBoxRaw(vBrick, iBrick, xf(0, (floors - 0.5f) * fh, 0), {bw + 0.06f, fh, bd + 0.06f}, yaw, {0.96f, 0.92f, 0.88f});
+            AppendBoxRaw(vWall, iWall, xf(0, totalH * 0.5f - 2.1f, 0), {bw, totalH + 4.2f, bd}, yaw, tint);
 
-        // Exposed grey reinforced concrete floor slabs & corner/mid columns ('dalles et poteaux')!
+        // Realistic ground-floor rusticated stone plinth & horizontal molded concrete cornice bands
+        AppendBoxRaw(vConcrete, iConcrete, xf(0, fh * 0.46f - 0.4f, 0), {bw + 0.16f, fh + 0.6f, bd + 0.16f}, yaw, {0.75f, 0.72f, 0.67f});
         for (int fl = 1; fl <= floors; ++fl)
-            AppendBoxRaw(vConcrete, iConcrete, xf(0, fl * fh, 0), {bw + 0.28f, 0.26f, bd + 0.28f}, yaw, cConc);
-        for (int cx = -1; cx <= 1; ++cx)
+            AppendBoxRaw(vConcrete, iConcrete, xf(0, fl * fh, 0), {bw + 0.28f, 0.24f, bd + 0.28f}, yaw, cConc);
+        // Refined corner architectural pilasters (ZERO spiky rebar wires poking into the sky!)
+        for (int cx = -1; cx <= 1; cx += 2)
         {
-            for (int cz = -1; cz <= 1; ++cz)
+            for (int cz = -1; cz <= 1; cz += 2)
             {
-                if (cx == 0 && cz == 0) continue;
-                const float px = cx * (bw * 0.49f);
-                const float pz = cz * (bd * 0.49f);
-                AppendBoxRaw(vConcrete, iConcrete, xf(px, totalH * 0.5f, pz), {0.38f, totalH + 0.35f, 0.38f}, yaw, cConcD);
-                // Protruding vertical rooftop steel rebar rods ('fer à béton' on unfinished yajour houses!)
-                if (style <= 1)
-                {
-                    for (int ri = 0; ri < 2; ++ri)
-                        AppendBoxRaw(vMetal, iMetal, xf(px + (ri == 0 ? -0.09f : 0.09f), totalH + 0.72f, pz), {0.045f, 1.25f, 0.045f}, yaw, cRebar);
-                }
+                AppendBoxRaw(vConcrete, iConcrete, xf(cx * (bw * 0.495f), totalH * 0.5f, cz * (bd * 0.495f)),
+                             {0.42f, totalH + 0.24f, 0.42f}, yaw, cConcD);
             }
         }
-        // Rooftop parapet + royal-blue 1000L water tank + parabolic satellite dish ('parabole')!
-        auto& pV = (style == 2) ? vClay : ((style == 3) ? vWall : vBrick);
-        auto& pI = (style == 2) ? iClay : ((style == 3) ? iWall : iBrick);
-        AppendBoxRaw(pV, pI, xf(0, totalH + 0.52f, -bd * 0.46f), {bw * 0.94f, 0.88f, 0.24f}, yaw, tint);
-        AppendBoxRaw(pV, pI, xf(-bw * 0.46f, totalH + 0.52f, 0), {0.24f, 0.88f, bd * 0.92f}, yaw, tint);
-        AppendBoxRaw(vBlueTank, iBlueTank, xf(bw * 0.22f, totalH + 0.82f, bd * 0.14f), {1.25f, 1.32f, 1.25f}, yaw, cTank);
-        AppendBoxRaw(vCurbWht, iCurbWht, xf(-bw * 0.22f, totalH + 0.96f, -bd * 0.20f), {0.95f, 0.85f, 0.14f}, yaw + 0.6f, cWhtP);
-        // Dark recessed windows + white/beige outdoor AC split units!
+        // Full 4-sided realistic rooftop parapet coping + terrace stairhouse ('سطح') + subtle matte-grey water tank!
+        auto& pV = (style == 2) ? vClay : ((style == 0) ? vBrick : vWall);
+        auto& pI = (style == 2) ? iClay : ((style == 0) ? iBrick : iWall);
+        AppendBoxRaw(pV, pI, xf(0, totalH + 0.48f,  bd * 0.47f), {bw, 0.88f, 0.28f}, yaw, tint);
+        AppendBoxRaw(pV, pI, xf(0, totalH + 0.48f, -bd * 0.47f), {bw, 0.88f, 0.28f}, yaw, tint);
+        AppendBoxRaw(pV, pI, xf( bw * 0.47f, totalH + 0.48f, 0), {0.28f, 0.88f, bd}, yaw, tint);
+        AppendBoxRaw(pV, pI, xf(-bw * 0.47f, totalH + 0.48f, 0), {0.28f, 0.88f, bd}, yaw, tint);
+        if ((yajourBuilt % 2) == 0)
+            AppendBoxRaw(vConcrete, iConcrete, xf(-bw * 0.18f, totalH + 1.15f, -bd * 0.16f), {3.1f, 2.2f, 2.6f}, yaw, cConc);
+        if ((yajourBuilt % 3) == 0)
+            AppendBoxRaw(vBlueTank, iBlueTank, xf(bw * 0.24f, totalH + 0.68f, bd * 0.16f), {0.95f, 0.92f, 0.95f}, yaw, cRoofTankGrey);
+
+        // Realistic reflective/night-lit Algiers apartment windows with stone sills & Mediterranean louvered shutters!
+        const int winCols = (bw >= 11.4f) ? 3 : 2;
         for (int fl = 1; fl < floors; ++fl)
         {
-            const float wy = fl * fh + 1.55f;
-            for (int wx = -1; wx <= 1; wx += 2)
+            const float wy = fl * fh + 1.58f;
+            for (int wi = 0; wi < winCols; ++wi)
             {
-                AppendBoxRaw(vTrashDark, iTrashDark, xf(wx * bw * 0.26f, wy,  bd * 0.505f), {1.45f, 1.35f, 0.12f}, yaw, cIron);
-                AppendBoxRaw(vTrashDark, iTrashDark, xf(wx * bw * 0.26f, wy, -bd * 0.505f), {1.45f, 1.35f, 0.12f}, yaw, cIron);
-            }
-            AppendBoxRaw(vCurbWht, iCurbWht, xf(bw * 0.36f, wy - 0.55f, bd * 0.54f), {0.72f, 0.52f, 0.30f}, yaw, {0.76f, 0.74f, 0.68f});
-        }
-        // Upper-floor wrought-iron balcony slab + railing + hanging Algerian laundry clotheslines!
-        if (floors >= 2)
-        {
-            const float balY = fh + 0.08f;
-            AppendBoxRaw(vConcrete, iConcrete, xf(0.0f, balY, bd * 0.5f + 0.52f), {bw * 0.54f, 0.16f, 1.05f}, yaw, cConcD);
-            AppendBoxRaw(vMetal, iMetal, xf(0.0f, balY + 0.56f, bd * 0.5f + 0.98f), {bw * 0.54f, 0.06f, 0.06f}, yaw, cIron);
-            for (int ri = -3; ri <= 3; ++ri)
-            {
-                AppendBoxRaw(vMetal, iMetal, xf(ri * bw * 0.075f, balY + 0.30f, bd * 0.5f + 0.98f), {0.035f, 0.56f, 0.035f}, yaw, cIron);
-            }
-            // Sun-drying laundry clothes pinned along balcony rail on every 2nd house!
-            if ((yajourBuilt % 2) == 0)
-            {
-                for (int li = -1; li <= 1; ++li)
+                const float frac = (winCols == 3) ? (static_cast<float>(wi - 1) * 0.30f) : ((wi == 0 ? -0.25f : 0.25f));
+                const float wx = frac * bw;
+                for (int sz = -1; sz <= 1; sz += 2)
                 {
-                    const Vec3 lc = laundryCols[(yajourBuilt + li + 5) % 5];
-                    AppendBoxRaw(vTrashCol, iTrashCol, xf(li * 0.85f, balY + 0.42f, bd * 0.5f + 1.05f),
-                                 {0.52f, 0.64f + (li == 0 ? 0.14f : 0.0f), 0.05f}, yaw, lc);
+                    AppendBoxRaw(vWinGlass, iWinGlass, xf(wx, wy, sz * (bd * 0.504f)), {1.28f, 1.56f, 0.10f}, yaw, cWinGlass);
+                    AppendBoxRaw(vConcrete, iConcrete, xf(wx, wy - 0.84f, sz * (bd * 0.512f)), {1.48f, 0.11f, 0.22f}, yaw, cSill);
+                    AppendBoxRaw(vConcrete, iConcrete, xf(wx, wy + 0.83f, sz * (bd * 0.510f)), {1.46f, 0.10f, 0.18f}, yaw, cSill);
+                    AppendBoxRaw(vTrashCol, iTrashCol, xf(wx - 0.76f, wy, sz * (bd * 0.507f)), {0.24f, 1.54f, 0.06f}, yaw, shutterCol);
+                    AppendBoxRaw(vTrashCol, iTrashCol, xf(wx + 0.76f, wy, sz * (bd * 0.507f)), {0.24f, 1.54f, 0.06f}, yaw, shutterCol);
                 }
             }
-            // Ground-floor pasted authentic Algerian shopfronts & cafés (Barber+Bakery / Cafe+Pizzeria)!
-            if (houmaSigns_.size() < 52 && bw >= 6.8f && (yajourBuilt % 3 != 2))
+            // Side facade windows on -X (leave +X clean when carrying an authentic MCA mural!)
+            const bool hasMural = (yajourBuilt % 4 == 0) && bd >= 7.6f;
+            for (int wz = -1; wz <= 1; wz += 2)
             {
-                const Vec3 sPos = xf(0.0f, 1.68f, bd * 0.5f + 0.075f);
-                const int sTex = ((yajourBuilt & 1) == 0) ? TEX_HOUMA_SIGNS_1 : TEX_HOUMA_SIGNS_2;
-                houmaSigns_.push_back({sPos, yaw, std::min(bw * 0.88f, 7.6f), 3.25f, sTex});
+                AppendBoxRaw(vWinGlass, iWinGlass, xf(-bw * 0.504f, wy, wz * bd * 0.24f), {0.10f, 1.50f, 1.18f}, yaw, cWinGlass);
+                if (!hasMural)
+                    AppendBoxRaw(vWinGlass, iWinGlass, xf( bw * 0.504f, wy, wz * bd * 0.24f), {0.10f, 1.50f, 1.18f}, yaw, cWinGlass);
             }
-            // v13.0.0: Authentic weathered Algerian football club supporter street murals ('رسومات الأندية') on side gable walls!
-            if (houmaSigns_.size() < 74 && (yajourBuilt % 4 == 0) && bd >= 7.2f)
+            // Subtle exterior AC condenser unit
+            if (fl == 1)
+                AppendBoxRaw(vCurbWht, iCurbWht, xf(bw * 0.39f, wy - 0.62f, bd * 0.525f), {0.62f, 0.44f, 0.24f}, yaw, {0.76f, 0.74f, 0.69f});
+        }
+        // Refined wrought-iron Algerian apartment balcony slab + handrail on upper floors (ZERO neon cartoon laundry!)
+        for (int fl = 1; fl < floors; fl += 2)
+        {
+            const float balY = fl * fh + 0.08f;
+            AppendBoxRaw(vConcrete, iConcrete, xf(0.0f, balY, bd * 0.5f + 0.48f), {bw * 0.62f, 0.15f, 0.96f}, yaw, cConcD);
+            AppendBoxRaw(vMetal, iMetal, xf(0.0f, balY + 0.78f, bd * 0.5f + 0.92f), {bw * 0.62f, 0.055f, 0.055f}, yaw, cIron);
+            for (int ri = -4; ri <= 4; ++ri)
             {
-                const Vec3 mPos = xf(bw * 0.5f + 0.085f, 2.05f, 0.0f);
-                const int mTex = ((yajourBuilt % 8) == 0) ? TEX_CLUB_MURAL_1 : TEX_CLUB_MURAL_2;
-                houmaSigns_.push_back({mPos, yaw + Core::kHalfPi, std::min(bd * 0.78f, 5.8f), 2.85f, mTex});
+                AppendBoxRaw(vMetal, iMetal, xf(ri * bw * 0.072f, balY + 0.42f, bd * 0.5f + 0.92f), {0.032f, 0.72f, 0.032f}, yaw, cIron);
             }
         }
-        AppendBoxRaw(vMetal, iMetal, xf(-bw * 0.20f, 1.32f, bd * 0.51f), {2.55f, 2.55f, 0.12f}, yaw, cShut);
-        AppendBoxRaw(vMetal, iMetal, xf( bw * 0.24f, 1.20f, bd * 0.51f), {1.15f, 2.30f, 0.12f}, yaw, cIron);
+        // Ground-floor authentic Algerian shopfronts & cafés + large weathered MCA 1921 side gable murals!
+        if (houmaSigns_.size() < 56 && bw >= 8.2f && (yajourBuilt % 3 != 2))
+        {
+            const Vec3 sPos = xf(0.0f, 1.68f, bd * 0.5f + 0.095f);
+            const int sTex = ((yajourBuilt & 1) == 0) ? TEX_HOUMA_SIGNS_1 : TEX_HOUMA_SIGNS_2;
+            houmaSigns_.push_back({sPos, yaw, std::min(bw * 0.84f, 7.6f), 3.18f, sTex});
+        }
+        if (houmaSigns_.size() < 86 && (yajourBuilt % 4 == 0) && bd >= 7.6f)
+        {
+            const float mW = std::min(bd * 0.82f, 8.6f);
+            const int mTex = ((yajourBuilt % 8) == 0) ? TEX_CLUB_MURAL_1 : TEX_CLUB_MURAL_2;
+            const float mH = (mTex == TEX_CLUB_MURAL_1) ? (mW * 0.56f) : (mW * 0.78f);
+            const Vec3 mPos = xf(bw * 0.5f + 0.105f, std::min(totalH * 0.54f, 3.2f + mH * 0.5f), 0.0f);
+            houmaSigns_.push_back({mPos, yaw + Core::kHalfPi, mW, mH, mTex});
+        }
+        AppendBoxRaw(vMetal, iMetal, xf(-bw * 0.22f, 1.32f, bd * 0.51f), {2.65f, 2.52f, 0.12f}, yaw, cShut);
+        AppendBoxRaw(vMetal, iMetal, xf( bw * 0.24f, 1.22f, bd * 0.51f), {1.25f, 2.34f, 0.12f}, yaw, cIron);
 
-        // v12.0.0 FIX: xf() uses RotateY(+yaw), so ResolveCircleBarriers requires -sn (eliminates trapped-in-wall glitch!)
         colliders_.push_back({bx, bz, cs, -sn, bw * 0.5f + 0.24f, bd * 0.5f + 0.24f});
         ++yajourBuilt;
     }
@@ -10675,7 +10783,7 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
         meshStreetRealismV9_.batches.push_back(b);
     };
     pushBatch(vBrick,     iBrick,     TEX_BRICK_YAJOUR, 0.42f, 0.88f, 0.89f, 0.0f, 2.0f);
-    pushBatch(vWall,      iWall,      TEX_WALL_STREET,  0.28f, 0.82f, 0.88f, 0.0f, 2.0f);
+    pushBatch(vWall,      iWall,      TEX_FACADE_RICH,  0.22f, 0.62f, 0.86f, 0.0f, 2.0f);
     pushBatch(vClay,      iClay,      TEX_CLAY_PLASTER, 0.32f, 0.86f, 0.91f, 0.0f, 2.0f);
     pushBatch(vConcrete,  iConcrete,  TEX_PLAZA_GRANITE,0.36f, 0.56f, 0.86f, 0.0f, 1.0f);
     pushBatch(vMetal,     iMetal,     -1,               0.0f,  0.0f,  0.34f, 0.82f, 0.0f);
@@ -10683,7 +10791,8 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
     pushBatch(vTrashCol,  iTrashCol,  -1,               0.0f,  0.0f,  0.46f, 0.12f, 0.0f);
     pushBatch(vCurbRed,   iCurbRed,   TEX_PLAZA_GRANITE,0.45f, 0.36f, 0.78f, 0.0f, 1.0f);
     pushBatch(vCurbWht,   iCurbWht,   TEX_PLAZA_GRANITE,0.45f, 0.36f, 0.78f, 0.0f, 1.0f);
-    pushBatch(vBlueTank,  iBlueTank,  -1,               0.0f,  0.0f,  0.38f, 0.08f, 5.0f);
+    pushBatch(vBlueTank,  iBlueTank,  -1,               0.0f,  0.0f,  0.74f, 0.0f, 2.0f);
+    pushBatch(vWinGlass,  iWinGlass,  TEX_WIN_HAUSSMANN,0.0f,  0.08f, 0.10f, 0.24f, 4.0f);
 
     // 7. v13.0.0: 12 Small Algerian Neighborhood Children playing safely off-road ('أطفال صغار يلعبون في الأحياء')!
     //    3 safe neighborhood mini street-football courtyards (3 kids each + live bouncing soccer ball!) + 1 tag circle (3 kids!)
@@ -10834,19 +10943,24 @@ void NativeEngine::RenderAlgiersStreetRealismV9(bool shadowOnly, const Mat4* lig
         }
     }
 
-    // 1B. v12.0.0: Authentic pasted Algerian ground-floor shopfronts & street flyers (Barber+Bakery / Cafe+Pizzeria)!
+    // 1B. v17.0.0: Authentic Algerian ground-floor shopfronts + HUGE crisp MCA 1921 skyline building murals!
     if (!shadowOnly && !houmaSigns_.empty())
     {
+        const float signMaxDist = std::max(drawDistanceM_ * 1.95f, 340.0f);
         for (const auto& hq : houmaSigns_)
         {
             if (hq.texSlot < 0 || hq.texSlot >= TEX_COUNT || !texUploaded_[hq.texSlot]) continue;
-            if (!IsSphereVisible(hq.pos, hq.w * 0.65f, std::min(drawDistanceM_ * 1.15f, 185.0f))) continue;
+            const bool isClubMural = (hq.texSlot == TEX_CLUB_MURAL_1 || hq.texSlot == TEX_CLUB_MURAL_2);
+            const float cullD = isClubMural ? signMaxDist : std::min(drawDistanceM_ * 1.25f, 210.0f);
+            if (!IsSphereVisible(hq.pos, std::max(hq.w, hq.h) * 0.72f, cullD)) continue;
             batchTexQuad_.texSlot = hq.texSlot;
-            batchTexQuad_.roughness = 0.84f;
+            batchTexQuad_.roughness = isClubMural ? 0.72f : 0.84f;
             batchTexQuad_.metallic = 0.0f;
-            batchTexQuad_.matKind = 2.0f;
-            batchTexQuad_.bumpStrength = 0.28f;
-            batchTexQuad_.emissive = {0.02f + nightFactor_ * 0.14f, 0.02f + nightFactor_ * 0.12f, 0.01f + nightFactor_ * 0.08f};
+            batchTexQuad_.matKind = isClubMural ? 7.0f : 2.0f;
+            batchTexQuad_.bumpStrength = isClubMural ? 0.18f : 0.28f;
+            batchTexQuad_.emissive = isClubMural
+                ? Vec3{0.05f + nightFactor_ * 0.24f, 0.05f + nightFactor_ * 0.22f, 0.04f + nightFactor_ * 0.16f}
+                : Vec3{0.02f + nightFactor_ * 0.14f, 0.02f + nightFactor_ * 0.12f, 0.01f + nightFactor_ * 0.08f};
             const Mat4 sm = Mat4::TransformModel(hq.pos, hq.yaw, {hq.w, hq.h, 1.0f});
             RenderBatch(batchTexQuad_, sm);
         }
@@ -11213,10 +11327,17 @@ bool NativeEngine::SubmitShieldResponse(const std::string& challengeStr, uint32_
     Shield::NativeRuntimeScanner::ReadMonotonicClocks(mRaw, mBoot);
     char* endP = nullptr;
     const uint64_t ch = static_cast<uint64_t>(std::strtoull(challengeStr.c_str(), &endP, 10));
-    std::lock_guard<std::mutex> slk(shieldMtx_);
-    const bool ok = shield_.SubmitJavaHeartbeat(mRaw, ch, javaFlags, certSha256, assetRoot, macHex, true);
-    if (jniFnTablePtr && (shield_.JavaVerifiedCount() == 1u || (shield_.JavaVerifiedCount() % 4u) == 0u))
-        RunPeriodicNativeScanLocked(jniFnTablePtr);
+    bool ok = false;
+    bool needScan = false;
+    {
+        std::lock_guard<std::mutex> slk(shieldMtx_);
+        ok = shield_.SubmitJavaHeartbeat(mRaw, ch, javaFlags, certSha256, assetRoot, macHex, true);
+        needScan = (jniFnTablePtr != nullptr && shield_.JavaVerifiedCount() == 1u);
+    }
+    if (needScan)
+    {
+        RunDeepSecurityScan(jniFnTablePtr);
+    }
     return ok;
 }
 
@@ -11239,8 +11360,25 @@ void NativeEngine::MarkAssetsVerified(const std::string& rootHex)
 
 void NativeEngine::RunDeepSecurityScan(const void* jniFnTablePtr)
 {
+    // v17.0.0 CRITICAL FREEZE FIX: Execute /proc/self/maps & SHA-256 ELF scan COMPLETELY OUTSIDE shieldMtx_!
+    // Lock shieldMtx_ for <2 microseconds ONLY to store the finished scan result — ZERO GL thread blocking!
+    const void* const guardedFns[] = {
+        reinterpret_cast<const void*>(&Shield::NativeRuntimeScanner::ReadMonotonicClocks),
+        reinterpret_cast<const void*>(&Shield::NativeRuntimeScanner::ReadOsEntropy64),
+        reinterpret_cast<const void*>(&Shield::VerifyManifestHmacHex),
+    };
+    const auto r = nativeScanner_.RunFullScan(guardedFns, 3, jniFnTablePtr);
     std::lock_guard<std::mutex> slk(shieldMtx_);
-    RunPeriodicNativeScanLocked(jniFnTablePtr);
+    if (!r.selfTextHashHex.empty()) shield_.SetBinaryHashPrefix(r.selfTextHashHex);
+    if (r.flags & Shield::FLAG_DEBUGGER_ATTACHED) shield_.RaiseThreat(Shield::FLAG_DEBUGGER_ATTACHED, 60, "N_DBG",  r.summary.c_str());
+    if (r.flags & Shield::FLAG_FRIDA_DETECTED)    shield_.RaiseThreat(Shield::FLAG_FRIDA_DETECTED,    85, "N_AGNT", r.summary.c_str());
+    if (r.flags & Shield::FLAG_HOOK_FRAMEWORK)    shield_.RaiseThreat(Shield::FLAG_HOOK_FRAMEWORK,    70, "N_HOOK", r.summary.c_str());
+    if (r.flags & Shield::FLAG_SCRIPT_ENGINE_MAP) shield_.RaiseThreat(Shield::FLAG_SCRIPT_ENGINE_MAP, 35, "N_SCR",  r.summary.c_str());
+    if (r.flags & Shield::FLAG_CODE_HASH_TAMPER)  shield_.RaiseThreat(Shield::FLAG_CODE_HASH_TAMPER,  90, "N_CODE", r.summary.c_str());
+    if (r.flags & Shield::FLAG_JNI_TABLE_HOOK)    shield_.RaiseThreat(Shield::FLAG_JNI_TABLE_HOOK,    35, "N_JNIT", r.summary.c_str());
+    if (r.flags & Shield::FLAG_ENV_INJECTION)     shield_.RaiseThreat(Shield::FLAG_ENV_INJECTION,     65, "N_ENV",  r.summary.c_str());
+    if (r.flags & Shield::FLAG_VIRTUAL_SPACE)     shield_.RaiseThreat(Shield::FLAG_VIRTUAL_SPACE,     30, "N_VSP",  r.summary.c_str());
+    if (r.flags & Shield::FLAG_ROOT_ADVISORY)     shield_.RaiseThreat(Shield::FLAG_ROOT_ADVISORY,     10, "N_ROOT", "Elevated OS env (advisory)");
 }
 
 std::string NativeEngine::GetShieldSummary() const

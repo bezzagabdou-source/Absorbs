@@ -4,6 +4,33 @@ All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** 
 
 ---
 
+## `v17.0.0` (2026-12-05) — *REALISM EDITION: Solid 100% Opaque Cars, Fixed Parked Cars Reversing, Zero Post-Launch Freeze, No Floating Sky Wires, Clean Maqam Echahid Plaza, Realistic Algiers Skyline & MCA 1921 Bab El Oued Murals, Silky Character & Bot Locomotion*
+
+- **Fixed All Parked Cars Reversing Together (`NativeEngine.cpp`, `VehiclePhysics.cpp`):**
+  - Root cause: `parkedIn` passed `brake = 0.85f`, tripping automatic transmission reverse shift (`gear = -1`) and applying 85% reverse engine torque to all 7 parked cars simultaneously.
+  - Set `parkedIn` to `{0, 0, 0, handbrake=true}`; blocked reverse gear & torque while handbrake is engaged; added rock-solid parked slope lock (`velocity = 0`, no brake/reverse lamps on) and sleeping optimization for settled parked cars.
+- **100% Solid Opaque Vehicles — Zero Transparency (`NativeEngine.cpp`, `ShadersGLES.h`, `AlgiersBuilders.h`):**
+  - `UploadExternalMesh`: forces `GL_RGB565` opaque upload on all `es.isCar` slots, compositing any low-alpha atlas pixel (windshields/edges) onto deep solid dark-tinted automotive glass `RGB(22, 34, 48)`.
+  - `RenderExternalGlb` & `RenderExternalGlbVehicle`: explicitly disables `GL_BLEND`, forces `glDepthMask(GL_TRUE)`, and disables `GL_CULL_FACE` on vehicles so single-sided or mirrored GLB panels never appear hollow/X-ray.
+  - `kPbrFrag` (`uMatKind == 5`): hard-locks `alpha = 1.0` with zero `discard`, removes washed-out additive sky-blue ghost reflection, replaces `TMAX_Windscreen` with solid glossy dark smoked glass, and guarantees `alpha = 1.0` / `alphaBlend = false` for all procedural vehicle materials.
+- **Eliminated Total Freeze Seconds After Launch (`NativeEngine.cpp`, `NativeShield.cpp`, `AlgiersSecurityGuard.java`, `AlgiersGLSurfaceView.java`):**
+  - Moved `nativeScanner_.RunFullScan()` (`/proc/self/maps` + 8 MB ELF `.text` SHA-256) **completely outside `shieldMtx_`**, locking for `<2 µs` only to commit results; switched `StepSimulation` and `RenderFrame` checks to non-blocking `std::try_to_lock` and removed hard simulation lockout on heuristic false positives.
+  - Raised anonymous `rwxp` JIT page threshold (`12 -> 64`) and excluded `/apex/`, `/system/`, `pvr`, `adreno`, `jit`, `shader`, `scudo` to stop false triggers on real MediaTek/Mali/PowerVR/Exynos Android 12–15 devices.
+  - Capped `simAccumS_` to `2` fixed substeps max (prevents spiral-of-death lag/freeze), throttled GL streaming to `1` texture/frame (`<5 ms` budget) + `1` GLB per 2 frames, and deferred manifest SHA-256 sweep to 22s with `14 ms` yields.
+- **Removed Floating Wires in the Sky (`NativeEngine.cpp`):**
+  - Disabled building and drawing `meshOverheadWires_` completely and removed thin protruding rooftop steel rebar sticks.
+- **Removed Stair/Chair-Like Shape in Front of Maqam Echahid (`AlgiersBuilders.h`, `NativeEngine.cpp`):**
+  - Deleted the blocky striped staircases + cheek balustrade armrests, protruding cedar benches, oversized 5.82m entrance pylons, and 4 freestanding front decal boards — leaving a clean, iconic, unobstructed 360° circular walkable marble & emerald-lawn Maqam Echahid esplanade (`SampleSurfaceLift` updated to match smoothly).
+- **Overhauled Distant Houses & Added Authentic Algerian MCA 1921 Murals (`NativeEngine.cpp`, `ShadersGLES.h`, `AlgiersGLSurfaceView.java`, `T_Dz_Club_Mural_1.jpg`, `T_Dz_Club_Mural_2.jpg`):**
+  - Disabled low-poly cartoon GLB toy house swaps (`slots 25..33`) in favor of textured Algiers Haussmann, Casbah & Café PBR architecture; replaced neon cyan/yellow Lego kiosks with refined cream-stone & charcoal-iron Algiers kiosks.
+  - Rebuilt all 92 neighborhood/distant houses with `T_Algiers_Facade_Rich_D` carved limestone, reflective/night-lit glass windows (`TEX_WIN_HAUSSMANN`, `matKind=4`), stone sills, Mediterranean louvered shutters, full rooftop parapets + stairhouses, muted matte-grey tanks, `-4.2m` hillside foundations, and zero neon cartoon laundry boxes.
+  - Created two crisp orthographic PBR wall mural textures derived from real Bab El Oued / Casbah Algiers MCA 1921 street murals (`MCA 1921 · مولودية الجزائر · 16 ALGER` and `DEPUIS 1921 MCA · العميد · EL BAHDJA`), preloaded on frame 1 at full hero resolution, and mounted on **4 prominent Algiers skyline apartment towers** framing Maqam Echahid plus side gable walls (visible out to `340m+` with reduced fog washout `fogT <= 0.62`).
+- **Silky-Smooth Hero & Bot Locomotion + Higher FPS (`CharacterMechanics.cpp`, `NativeEngine.cpp`, `GraphicsConfig.h`):**
+  - Frame-rate-independent exponential yaw rotation (`1 - exp(-k * dt)`) and weighted acceleration for hero LAMA and all walking NPCs; smooth vertical `ExpDecay` floor glide across curbs/slopes; locked ground-distance stride matching.
+  - Balanced `Medium` shadow map (`1024×1024 DEPTH16`, 4× faster shadow pass!) with wider `210m` skyline draw distance (`260m` High, `350m` Ultra4K).
+
+---
+
 ## `v16.0.0` (2026-12-05) — *TITAN ENGINE: Massive Performance & RAM Overhaul, 2048 HD Fast-Z Shadows, Zero Underground Feet/Tires, Realistic Grey Maqam Echahid, Organized Parking, Solid Barriers, 100% Articulated Bots, Zero-Zoom Cinematic Intro & Andalusi-Orchestral Music*
 
 - **Eliminated Freezes, Auto-Stops & Heavy Lag (`NativeEngine.{h,cpp}`, `AlgiersGLSurfaceView.java`, `AlgiersSecurityGuard.java`, `CMakeLists.txt`):**

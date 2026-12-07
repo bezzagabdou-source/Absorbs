@@ -377,8 +377,14 @@ void main() {
     // sRGB -> linear
     vec3 texLin = pow(max(tex.rgb, vec3(0.0)), vec3(2.2));
     vec3 albedo = uBaseColor.rgb * vColor.rgb * texLin;
-    float alpha = uBaseColor.a * vColor.a * tex.a;
-    if (alpha < 0.02) discard;
+    bool isVehicleMat = (uMatKind > 4.5 && uMatKind < 5.5);
+    // v17.0.0: STRICTLY FORBID transparent car colors! Blend any low-alpha atlas pixel onto solid dark tinted glass & force alpha=1.0!
+    if (isVehicleMat) {
+        vec3 darkGlassLin = vec3(0.014, 0.022, 0.036);
+        albedo = mix(darkGlassLin, albedo, clamp(tex.a, 0.0, 1.0));
+    }
+    float alpha = isVehicleMat ? 1.0 : (uBaseColor.a * vColor.a * tex.a);
+    if (!isVehicleMat && alpha < 0.02) discard;
 
     // Subtle procedural world-space variation breaks up uniformity on EVERY surface
     float macroN = sin(vWorldPos.x * 0.11 + cos(vWorldPos.z * 0.09)) *
@@ -422,11 +428,11 @@ void main() {
         rough = 0.08;
         metal = 0.22;
     } else if (uMatKind > 4.5 && uMatKind < 5.5) {
-        // 5: v13.0.0 Showroom-grade Automotive Metallic Clearcoat + subtle lower-body Mediterranean street dust!
-        float dustH = 1.0 - smoothstep(0.10, 0.54, max(vLocalPos.y, 0.0));
-        albedo = mix(albedo, vec3(0.34, 0.29, 0.23), dustH * 0.12);
-        rough = clamp(mix(rough * 0.72, 0.72, dustH * 0.30), 0.06, 0.58);
-        metal = max(metal, 0.26 * (1.0 - dustH * 0.65));
+        // 5: v17.0.0 Deep, Solid, 100% OPAQUE Automotive Paint & Clearcoat (zero washed-out ghost sky bleed!)
+        float dustH = 1.0 - smoothstep(0.08, 0.42, max(vLocalPos.y, 0.0));
+        albedo = mix(albedo, vec3(0.24, 0.21, 0.18), dustH * 0.10);
+        rough = clamp(mix(rough * 0.78, 0.66, dustH * 0.25), 0.12, 0.56);
+        metal = clamp(metal, 0.10, 0.42);
     } else if (uMatKind > 6.5 && uMatKind < 7.5) {
         // 7: Crisp Printed Algerian Billboards, Road Signs, Graffiti Murals, Mosque Calligraphy & TFT Dash!
         emissive += albedo * mix(0.08, 0.58, uNightFactor);
@@ -697,10 +703,10 @@ void main() {
         spec += vec3(ccSpec);
         float fresRim = (0.04 + 0.96 * pow(1.0 - ndv, 4.4)) * uClearcoat;
         vec3 ccCube = textureLod(uEnvMap, R, 0.25).rgb * 3.0;
-        // Neutralize excessive sky-blue cast so white Algerian cars stay crisp warm-ivory!
+        // Keep automotive clearcoat crisp & solid without washing out into sky-blue ghost tint!
         float ccLuma = dot(ccCube, vec3(0.299, 0.587, 0.114));
-        vec3 ccBalanced = mix(vec3(ccLuma), ccCube, 0.58);
-        clearcoatEnv = ccBalanced * fresRim * mix(0.46, 0.22, uNightFactor);
+        vec3 ccBalanced = mix(vec3(ccLuma), ccCube, 0.35);
+        clearcoatEnv = ccBalanced * fresRim * mix(isVehicleMat ? 0.18 : 0.40, 0.12, uNightFactor);
     }
     spec = min(spec, vec3(1.85));
 
@@ -716,14 +722,13 @@ void main() {
         direct += winRefl * fresWin * (1.0 - uNightFactor * 0.72) * 0.55;
         direct += uSunColor * pow(ndh, 160.0) * mix(0.1, 1.0, shadow) * 0.95;
     } else if (uMatKind > 4.5 && uMatKind < 5.5) {
-        float fresCar = 0.08 + 0.92 * pow(1.0 - ndv, 3.4);
-        float coatSpec = pow(ndh, 160.0) * 1.15 + pow(ndh, 28.0) * 0.24;
-        direct += uSunColor * coatSpec * mix(0.08, 1.0, shadow) * 0.78;
+        // v17.0.0: Crisp solid automotive clearcoat sun glint WITHOUT sky-colored transparency illusion!
+        float fresCar = 0.03 + 0.42 * pow(1.0 - ndv, 4.2);
+        float coatSpec = pow(ndh, 190.0) * 0.92 + pow(ndh, 34.0) * 0.16;
+        direct += uSunColor * coatSpec * mix(0.08, 1.0, shadow) * 0.62;
         vec3 rDir = reflect(-V, N);
-        float horizRefl = exp(-abs(rDir.y) * 5.2);
-        vec3 reflTint = mix(uSkyColor * 1.42, uFogColor * 1.24, horizRefl);
-        reflTint = mix(reflTint, uSunColor * vec3(1.0, 0.90, 0.74), pow(max(dot(rDir, L), 0.0), 4.0) * 0.55);
-        direct += reflTint * fresCar * (1.0 - uNightFactor * 0.55) * 0.46;
+        vec3 groundedRefl = mix(vec3(0.16, 0.16, 0.17), mix(uFogColor * 0.55, uSkyColor * 0.62, clamp(rDir.y * 1.4, 0.0, 1.0)), step(0.0, rDir.y));
+        direct += groundedRefl * fresCar * (1.0 - uNightFactor * 0.55) * 0.22;
     }
     // Backlit palm foliage translucency / Human skin SSS wrap / Woven cloth velvet grazing sheen!
     if (uMatKind > 5.5 && uMatKind < 6.5) {
@@ -831,11 +836,12 @@ void main() {
     float hiLum = max(dot(color, vec3(0.2126, 0.7152, 0.0722)) - 0.98, 0.0);
     color += vec3(1.06, 0.87, 0.62) * min(hiLum * 0.20, 0.44) * mix(1.0, 0.48, uNightFactor);
 
-    // v11.0: Height-aware Mediterranean coastal mist + directional Mie aerial sun shafts!
+    // v17.0.0: Crisp Mediterranean aerial perspective — distant realistic Algiers buildings & MCA murals stay vivid & clear!
     float camDist = length(uCamPos - vWorldPos);
-    float fogLinear = clamp((camDist - uFogStart * 0.36) / max(uFogEnd - uFogStart * 0.36, 1.0), 0.0, 1.0);
-    float heightMist = exp(-max(vWorldPos.y - 2.0, 0.0) * 0.022) * (1.0 - exp(-camDist * 0.0028)) * 0.25;
-    float fogT = clamp(smoothstep(0.0, 1.0, fogLinear) * 0.80 + heightMist, 0.0, 0.88);
+    float fogLinear = clamp((camDist - uFogStart * 0.56) / max(uFogEnd - uFogStart * 0.56, 1.0), 0.0, 1.0);
+    float heightMist = exp(-max(vWorldPos.y - 2.0, 0.0) * 0.028) * (1.0 - exp(-camDist * 0.0020)) * 0.16;
+    float fogT = clamp(smoothstep(0.0, 1.0, fogLinear) * 0.58 + heightMist, 0.0, 0.62);
+    if (isVehicleMat) fogT *= 0.68; // Keep cars crisp, punchy, and unmistakably solid at distance!
     float sunAlign = pow(max(dot(-V, L), 0.0), 4.0);
     float dayAmt = 1.0 - uNightFactor;
     float shaftGlow = 0.0;
@@ -860,7 +866,7 @@ void main() {
         float grain = (hash12(gl_FragCoord.xy + fract(uTime) * 37.0) - 0.5) * (1.2 / 255.0);
         outCol = clamp(outCol + vec3(grain), 0.0, 0.98);
     }
-    fragColor = vec4(outCol, alpha);
+    fragColor = vec4(outCol, isVehicleMat ? 1.0 : alpha);
 }
 )";
 

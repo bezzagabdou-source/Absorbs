@@ -359,12 +359,17 @@ NativeScanResult NativeRuntimeScanner::RunFullScan(const void* const* guardedFnA
         if (ContainsAnyLower(maps, scriptSigs)) { res.flags |= FLAG_SCRIPT_ENGINE_MAP; res.summary += "M_SCR "; }
         if (ContainsAnyLower(maps, vspaceSigs)) { res.flags |= FLAG_VIRTUAL_SPACE;   res.summary += "M_VSP "; }
 
-        // Count suspicious anonymous rwxp pages (non-ART/non-dalvik/non-GPU shellcode!)
-        const std::string rwxTok = DZ_OBF(" rwxp ");
-        const std::string dalvik = DZ_OBF("dalvik");
-        const std::string kgsl   = DZ_OBF("kgsl");
-        const std::string mali   = DZ_OBF("mali");
-        const std::string memfd  = DZ_OBF("memfd:jit");
+        // Count suspicious anonymous rwxp pages (excluding ART/dalvik/GPU/Vulkan/PowerVR/Adreno/Mali/JIT/scudo!)
+        const std::string rwxTok  = DZ_OBF(" rwxp ");
+        const std::string dalvik  = DZ_OBF("dalvik");
+        const std::string kgsl    = DZ_OBF("kgsl");
+        const std::string mali    = DZ_OBF("mali");
+        const std::string pvr     = DZ_OBF("pvr");
+        const std::string adreno  = DZ_OBF("adreno");
+        const std::string jitTok  = DZ_OBF("jit");
+        const std::string shader  = DZ_OBF("shader");
+        const std::string scudo   = DZ_OBF("scudo");
+        const std::string memfd   = DZ_OBF("memfd:");
         int rwxCount = 0;
         size_t pos = 0;
         while (pos < maps.size())
@@ -373,19 +378,24 @@ NativeScanResult NativeRuntimeScanner::RunFullScan(const void* const* guardedFnA
             if (eol == std::string::npos) eol = maps.size();
             const std::string_view line(maps.data() + pos, eol - pos);
             pos = eol + 1;
-            if (line.find(rwxTok) != std::string_view::npos &&
-                line.find(dalvik) == std::string_view::npos &&
-                line.find(kgsl)   == std::string_view::npos &&
-                line.find(mali)   == std::string_view::npos &&
-                line.find(memfd)  == std::string_view::npos &&
-                line.find('/')    == std::string_view::npos)
+            if (line.find(rwxTok)  != std::string_view::npos &&
+                line.find(dalvik)  == std::string_view::npos &&
+                line.find(kgsl)    == std::string_view::npos &&
+                line.find(mali)    == std::string_view::npos &&
+                line.find(pvr)     == std::string_view::npos &&
+                line.find(adreno)  == std::string_view::npos &&
+                line.find(jitTok)  == std::string_view::npos &&
+                line.find(shader)  == std::string_view::npos &&
+                line.find(scudo)   == std::string_view::npos &&
+                line.find(memfd)   == std::string_view::npos &&
+                line.find('/')     == std::string_view::npos)
             {
                 ++rwxCount;
             }
         }
         res.rwxAnonPages = rwxCount;
-        // High threshold avoids legitimate GPU shader compilers/JITs
-        if (rwxCount >= 12)
+        // v17.0.0: Very high threshold (64+) eliminates false-positive freeze on MediaTek/Exynos/Mali/PowerVR shader JITs!
+        if (rwxCount >= 64)
         {
             res.flags |= FLAG_SCRIPT_ENGINE_MAP;
             res.summary += "M_RWX ";
@@ -447,7 +457,9 @@ NativeScanResult NativeRuntimeScanner::RunFullScan(const void* const* guardedFnA
         if (!low.empty() &&
             low.find(DZ_OBF("libart")) == std::string::npos &&
             low.find(DZ_OBF("libdvm")) == std::string::npos &&
-            low.find(DZ_OBF("libandroid")) == std::string::npos)
+            low.find(DZ_OBF("libandroid")) == std::string::npos &&
+            low.find(DZ_OBF("/apex/")) == std::string::npos &&
+            low.find(DZ_OBF("/system/")) == std::string::npos)
         {
             res.flags |= FLAG_JNI_TABLE_HOOK;
             res.summary += "JNI_TBL ";

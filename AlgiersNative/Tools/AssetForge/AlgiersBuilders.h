@@ -92,54 +92,33 @@ inline SceneModel BuildMaqamEchahid()
         b.AddBox(matGoldBrass,   {std::cos(midAng) * 22.4f, 3.372f, std::sin(midAng) * 22.4f}, {0.72f, 0.014f, 0.72f}, -midAng + 0.785f);
     }
 
-    // 3 Monumental 14-step alternating cream/golden marble staircases ascending between the 3 palm fins
-    for (int f = 0; f < 3; ++f)
-    {
-        const float sa = Core::DegToRad(f * 120.0f + 90.0f); // Facing directly +Z (South player spawn!), NW, NE!
-        const Vec3 dir{std::cos(sa), 0, std::sin(sa)};
-        const Vec3 tan{-std::sin(sa), 0, std::cos(sa)};
-        const int steps = 14;
-        for (int s = 0; s < steps; ++s)
-        {
-            const float u = static_cast<float>(s) / steps;
-            const float dist = Core::Lerp(38.6f, 29.8f, u);
-            const float sy = 0.55f + (s + 0.5f) * (2.76f / steps);
-            b.AddBox((s % 2 == 0) ? matMarbleCream : matMarbleGold,
-                     dir * dist + Vec3{0, sy, 0}, {0.76f, (2.76f / steps) + 0.04f, 11.8f}, -sa);
-        }
-        // Stepped travertine stair cheek balustrade walls with brass handrail cap
-        for (int side = -1; side <= 1; side += 2)
-        {
-            b.AddBox(matTravInner,   dir * 34.2f + tan * (side * 6.2f) + Vec3{0, 2.0f, 0}, {9.6f, 2.75f, 0.72f}, -sa);
-            b.AddBox(matMarbleCream, dir * 34.2f + tan * (side * 6.2f) + Vec3{0, 3.45f, 0},{9.8f, 0.22f, 0.90f}, -sa);
-            b.AddBox(matGoldBrass,   dir * 34.2f + tan * (side * 6.2f) + Vec3{0, 3.59f, 0},{9.8f, 0.06f, 0.28f}, -sa);
-        }
-    }
+    // v17.0.0: CLEAN, UNOBSTRUCTED, ICONIC CIRCULAR MAQAM ECHAHID ESPLANADE!
+    //   Removed the blocky staircase + cheek-wall "stair/chair" protrusions, protruding cedar benches,
+    //   and oversized front pylons directly facing the monument — matching the real wide circular Algiers
+    //   granite & manicured grass sanctuary base! (All 360° of the smooth sloped terrace remain walkable.)
 
-    // Low perimeter parapet bollards & 40 architectural bronze floodlights ringing the monument
+    // Low perimeter parapet bollards & 36 architectural bronze floodlights ringing the monument deck cleanly
     for (int i = 0; i < 36; ++i)
     {
         const float ang = i * (Core::kTwoPi / 36.0f);
         const float deg = std::fmod(i * 10.0f, 120.0f);
-        // Leave openings for the 3 monumental staircases
-        if (std::abs(deg - 90.0f) < 13.0f) continue;
+        // Leave wide grand open walkway entries at +Z south, NW, NE
+        if (std::abs(deg - 90.0f) < 16.0f) continue;
         const Vec3 bp{std::cos(ang) * 30.8f, 3.25f, std::sin(ang) * 30.8f};
-        b.AddBox(matGraniteWarm, bp + Vec3{0, 0.42f, 0}, {0.42f, 0.84f, 0.42f}, -ang);
-        b.AddBox(matBronze,      bp + Vec3{0, 0.90f, 0}, {0.48f, 0.14f, 0.48f}, -ang);
+        b.AddBox(matGraniteWarm, bp + Vec3{0, 0.40f, 0}, {0.38f, 0.78f, 0.38f}, -ang);
+        b.AddBox(matBronze,      bp + Vec3{0, 0.84f, 0}, {0.44f, 0.12f, 0.44f}, -ang);
         // Floodlight pod angled inward toward palm fins
         const Vec3 fp{std::cos(ang) * 26.8f, 3.30f, std::sin(ang) * 26.8f};
         b.AddBox(matBronze,  fp, {0.55f, 0.34f, 0.45f}, -ang);
         b.AddBox(matUplight, fp + Vec3{0, 0.19f, 0}, {0.36f, 0.06f, 0.28f}, -ang);
     }
 
-    // v13.0.0: MAJOR MAQAM ECHAHID PLAZA REDESIGN (تعديل كبير في ساحة مقام الشهيد)
-    //   1) Clean brushed-steel ceremonial flagpoles (ZERO old procedural red-dot box flags!
-    //      Real GPU-waving embroidered T_Algeria_Flag_Cloth_D.jpg cloth flags attach at exact coordinates in NativeEngine!)
+    // 1) Clean brushed-steel ceremonial flagpoles (GPU-waving T_Algeria_Flag_Cloth_D.jpg attaches in NativeEngine!)
     for (int i = 0; i < 12; ++i)
     {
         const float ang = Core::DegToRad(i * 30.0f + 15.0f);
         const float deg = std::fmod(i * 30.0f + 15.0f, 120.0f);
-        if (std::abs(deg - 90.0f) < 16.0f) continue;
+        if (std::abs(deg - 90.0f) < 18.0f) continue;
         const Vec3 fp{std::cos(ang) * 40.4f, 0.0f, std::sin(ang) * 40.4f};
         b.AddCylinderY(matMarbleCream, fp, 0.56f, 0.46f, 0.42f, 8);
         b.AddCylinderY(matGraniteDark, fp + Vec3{0, 0.42f, 0}, 0.34f, 0.26f, 0.48f, 8);
@@ -147,56 +126,31 @@ inline SceneModel BuildMaqamEchahid()
         b.AddSphere(matGoldBrass,      fp + Vec3{0, 13.18f, 0}, 0.16f, 0.16f, 0.16f, 6, 8);
     }
 
-    //   2) 6 Outer Turquoise Zellige Reflecting Pools + 12 Carved Marble/Cedar Benches + 12 Olive Planter Troughs!
+    // 2) Flush Low Outer Turquoise Zellige Reflecting Basins & Trimmed Olive Planters (NO chair/bench clutter in front!)
     for (int i = 0; i < 12; ++i)
     {
         const float ang = Core::DegToRad(i * 30.0f);
         const float deg = std::fmod(i * 30.0f, 120.0f);
-        if (std::abs(deg - 90.0f) < 18.0f) continue; // Keep all 3 grand staircases 100% open!
+        if (std::abs(deg - 90.0f) < 28.0f) continue; // Keep entire front view (+Z south) & NW/NE axes 100% open!
         const Vec3 dir{std::cos(ang), 0.0f, std::sin(ang)};
         if (i % 2 == 0)
         {
-            // Sculpted marble & turquoise zellige reflecting fountain basin
             const Vec3 bp = dir * 43.8f;
-            b.AddBox(matMarbleCream, bp + Vec3{0, 0.26f, 0}, {2.65f, 0.52f, 6.40f}, -ang);
-            b.AddBox(matZelligeTurq, bp + Vec3{0, 0.40f, 0}, {2.22f, 0.28f, 5.95f}, -ang);
-            b.AddBox(matPoolWater,   bp + Vec3{0, 0.50f, 0}, {2.10f, 0.08f, 5.82f}, -ang);
-            b.AddCylinderY(matGoldBrass, bp + Vec3{0, 0.52f, 0}, 0.16f, 0.08f, 0.62f, 8);
-            b.AddSphere(matUplight,  bp + Vec3{0, 1.18f, 0}, 0.12f, 0.16f, 0.12f, 6, 8);
+            b.AddBox(matMarbleCream, bp + Vec3{0, 0.18f, 0}, {2.55f, 0.36f, 6.20f}, -ang);
+            b.AddBox(matZelligeTurq, bp + Vec3{0, 0.29f, 0}, {2.14f, 0.22f, 5.75f}, -ang);
+            b.AddBox(matPoolWater,   bp + Vec3{0, 0.38f, 0}, {2.02f, 0.06f, 5.62f}, -ang);
         }
         else
         {
-            // Carved travertine planter box with trimmed Mediterranean greenery + heritage cedar bench facing monument!
-            const Vec3 pp = dir * 43.2f;
-            b.AddBox(matMarbleCream, pp + Vec3{0, 0.34f, 0}, {1.65f, 0.68f, 4.20f}, -ang);
-            b.AddBox(matMarbleGold,  pp + Vec3{0, 0.70f, 0}, {1.76f, 0.10f, 4.32f}, -ang);
-            b.AddBox(matHedge,       pp + Vec3{0, 1.02f, 0}, {1.32f, 0.66f, 3.85f}, -ang);
-            const Vec3 benchP = dir * 39.2f;
-            b.AddBox(matGraniteDark, benchP + Vec3{0, 0.68f, 0}, {0.58f, 0.26f, 2.35f}, -ang);
-            b.AddBox(matCedarBench,  benchP + Vec3{0, 0.86f, 0}, {0.64f, 0.09f, 2.55f}, -ang);
-            b.AddBox(matCedarBench,  benchP + dir * 0.28f + Vec3{0, 1.18f, 0}, {0.09f, 0.46f, 2.55f}, -ang);
+            const Vec3 pp = dir * 43.4f;
+            b.AddBox(matMarbleCream, pp + Vec3{0, 0.26f, 0}, {1.55f, 0.52f, 4.00f}, -ang);
+            b.AddBox(matMarbleGold,  pp + Vec3{0, 0.54f, 0}, {1.66f, 0.08f, 4.12f}, -ang);
+            b.AddBox(matHedge,       pp + Vec3{0, 0.80f, 0}, {1.26f, 0.52f, 3.68f}, -ang);
         }
     }
+    (void)matCedarBench;
 
-    //   3) Dual Ceremonial Triumphal Entrance Pylons flanking the 3 monumental staircases!
-    for (int f = 0; f < 3; ++f)
-    {
-        const float sa = Core::DegToRad(f * 120.0f + 90.0f);
-        const Vec3 dir{std::cos(sa), 0.0f, std::sin(sa)};
-        const Vec3 tan{-std::sin(sa), 0.0f, std::cos(sa)};
-        for (int side = -1; side <= 1; side += 2)
-        {
-            const Vec3 gp = dir * 40.6f + tan * (side * 6.95f);
-            b.AddBox(matGraniteDark, gp + Vec3{0, 0.45f, 0}, {1.85f, 0.90f, 1.85f}, -sa);
-            b.AddBox(matMarbleCream, gp + Vec3{0, 2.65f, 0}, {1.42f, 3.60f, 1.42f}, -sa);
-            b.AddBox(matZelligeTurq, gp + Vec3{0, 2.70f, 0}, {1.48f, 1.80f, 0.85f}, -sa);
-            b.AddBox(matMarbleGold,  gp + Vec3{0, 4.58f, 0}, {1.64f, 0.28f, 1.64f}, -sa);
-            b.AddCylinderY(matBronze,gp + Vec3{0, 4.72f, 0}, 0.34f, 0.18f, 0.95f, 8);
-            b.AddSphere(matUplight,  gp + Vec3{0, 5.82f, 0}, 0.28f, 0.34f, 0.28f, 8, 10);
-        }
-    }
-
-    //   4) Ornate 12-post marble & brass ceremonial balustrade framing the Eternal Flame sanctuary
+    //   3) Ornate 12-post marble & brass ceremonial balustrade framing the Eternal Flame sanctuary
     for (int r = 0; r < 12; ++r)
     {
         const float a = r * (Core::kTwoPi / 12.0f) + 0.26f;
@@ -1855,7 +1809,7 @@ inline SceneModel BuildYamahaTMAX560()
     const int matDisc    = m.AddMaterial({"TMAX_BrakeDisc",     ColorRGBA::FromSRGB8(196, 202, 208), 0.92f, 0.24f});
     const int matChrome  = m.AddMaterial({"TMAX_ChromeRing",    ColorRGBA::FromSRGB8(216, 222, 228), 0.96f, 0.14f});
     const int matReflect = m.AddMaterial({"TMAX_AmberRefl",     ColorRGBA::FromSRGB8(244, 112, 16),  0.15f, 0.18f, {0.42f, 0.14f, 0.02f}});
-    const int matGlass   = m.AddMaterial({"TMAX_Windscreen",    ColorRGBA::FromSRGB8(186, 208, 224, 115), 0.12f, 0.04f, {0,0,0}, true, true});
+    const int matGlass   = m.AddMaterial({"TMAX_Windscreen",    ColorRGBA::FromSRGB8(24, 34, 48, 255), 0.28f, 0.06f, {0,0,0}, true, false});
     const int matLED     = m.AddMaterial({"TMAX_HeadlightLED",  ColorRGBA::FromSRGB8(236, 248, 255), 0.0f, 0.04f, {1.45f, 1.62f, 1.85f}});
     const int matTail    = m.AddMaterial({"TMAX_TaillightT",    ColorRGBA::FromSRGB8(252, 22, 26),   0.0f, 0.06f, {1.55f, 0.10f, 0.08f}});
     const int matTFT     = m.AddMaterial({"TMAX_TFTDash",       ColorRGBA::FromSRGB8(24, 164, 248),  0.0f, 0.08f, {0.22f, 0.78f, 1.25f}});

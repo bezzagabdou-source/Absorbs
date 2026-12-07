@@ -97,7 +97,9 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
         private byte[] pooledTexBuf = null;
         private boolean[] texDone = null;
         private int cachedMaxWorldTexDim = 1024;
-        private static final int[] CRITICAL_TEX_SLOTS = { 0, 8, 9, 10, 11, 49 }; // asphalt, travertine, granite, grass, limestone, real ground
+        private int glFrameCounter = 0;
+        // v17.0.0: Preload core terrain + Algiers limestone facade (35) + crisp MCA 1921 skyline murals (55, 56) on frame 1!
+        private static final int[] CRITICAL_TEX_SLOTS = { 0, 8, 9, 10, 11, 24, 35, 49, 55, 56 };
 
         private static long detectTotalRamMb(Context ctx) {
             try {
@@ -236,9 +238,10 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
         }
 
         private int computeSlotTexCap(int slot) {
-            // Keep hero surface/road/Maqam/terrain crisp; cap secondary ads/signs/stickers to 512px on <=6GB devices!
+            // Keep hero surface/road/Maqam/facade/window/MCA mural textures razor-sharp!
             boolean heroSlot = (slot == 0 || slot == 8 || slot == 9 || slot == 10 || slot == 11 ||
-                                slot == 49 || slot == 50 || slot == 51 || slot == 54 || slot == 55);
+                                slot == 24 || slot == 35 || slot == 49 || slot == 50 || slot == 51 ||
+                                slot == 54 || slot == 55 || slot == 56);
             if (heroSlot) return cachedMaxWorldTexDim;
             return Math.min(cachedMaxWorldTexDim, currentQuality <= 2 ? 512 : 1024);
         }
@@ -315,11 +318,15 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
         @Override
         public void onDrawFrame(GL10 gl) {
             if (!initialized) return;
-            // v16.0.0: Stream remaining world PBR textures progressively (2-3/frame, zero startup freeze!)
-            streamNextTextures(currentQuality <= 1 ? 2 : 3);
-            if (glbLoader != null) {
-                // On <=4GB devices upload 1 GLB/frame to guarantee zero frame-time spike while streaming!
-                glbLoader.uploadPendingOnGLThread(currentQuality <= 1 ? 1 : 2);
+            glFrameCounter++;
+            // v17.0.0: Smooth time-budgeted streaming (1 texture/frame + 1 GLB every 2 frames = ZERO stutter/freeze spikes!)
+            long streamStartNs = System.nanoTime();
+            streamNextTextures(1);
+            if (glbLoader != null && ((glFrameCounter & 1) == 0 || currentQuality >= 3)) {
+                long elapsedMs = (System.nanoTime() - streamStartNs) / 1_000_000L;
+                if (elapsedMs < 5L) {
+                    glbLoader.uploadPendingOnGLThread(1);
+                }
             }
             long now = System.nanoTime();
             float dt = (lastNs == 0L) ? (1f / 60f) : (float) ((now - lastNs) * 1e-9);

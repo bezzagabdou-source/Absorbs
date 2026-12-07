@@ -112,17 +112,19 @@ void HeroControllerCore::UpdateLocomotion(const HeroInput& input, const AlgiersW
     }
 
     const Vec3 targetVelXZ = wishDir * (maxSpeed * wishMag);
-    const float accelRate = state_.grounded ? (wishMag > 0.08f ? 19.5f : 22.0f) : 5.2f;
+    // v17.0.0: Ultra-smooth weighted GTA-style acceleration & braking (frame-rate independent ExpDecay, zero snappy jitter!)
+    const float accelRate = state_.grounded ? (wishMag > 0.08f ? 13.8f : 16.2f) : 4.8f;
     state_.velocity.x = ExpDecay(state_.velocity.x, targetVelXZ.x, accelRate, dt);
     state_.velocity.z = ExpDecay(state_.velocity.z, targetVelXZ.z, accelRate, dt);
 
-    // Rotate character crisply toward travel direction (or camera forward while ADS / attacking)
+    // Frame-rate-independent exponential heading rotation toward travel direction (or camera forward while ADS / attacking)
     if (state_.arsenal.isAimingADS || state_.arsenal.actionState == WeaponActionState::Firing)
     {
         float diff = input.cameraYawRad - state_.yawRad;
         while (diff >  kPi) diff -= kTwoPi;
         while (diff < -kPi) diff += kTwoPi;
-        state_.yawRad += diff * Clamp(20.0f * dt, 0.0f, 1.0f);
+        const float kRot = 1.0f - std::exp(-18.0f * dt);
+        state_.yawRad += diff * kRot;
     }
     else if (wishMag > 0.06f)
     {
@@ -130,7 +132,9 @@ void HeroControllerCore::UpdateLocomotion(const HeroInput& input, const AlgiersW
         float diff = targetYaw - state_.yawRad;
         while (diff >  kPi) diff -= kTwoPi;
         while (diff < -kPi) diff += kTwoPi;
-        state_.yawRad += diff * Clamp(15.5f * dt, 0.0f, 1.0f);
+        const float turnRate = (wishMag > 0.65f) ? 13.5f : 10.5f;
+        const float kRot = 1.0f - std::exp(-turnRate * dt);
+        state_.yawRad += diff * kRot;
     }
 
     // Crisp jump impulse

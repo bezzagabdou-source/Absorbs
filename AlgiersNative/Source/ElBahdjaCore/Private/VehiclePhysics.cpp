@@ -452,14 +452,35 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
         state_.wheels[1].steerRad = 0.0f;
     }
 
-    // Automatic transmission shifting & crisp responsive reverse gear transition
+    // v17.0.0: Rock-solid parked handbrake lock — parked cars NEVER creep, roll backward on slopes, or shift to reverse!
+    if (input.handbrake && throttle < 0.02f && brake < 0.02f && speedAbs < 0.35f && state_.grounded)
+    {
+        state_.gear = 1;
+        state_.velocity.x = 0.0f;
+        state_.velocity.z = 0.0f;
+        state_.yawRate = 0.0f;
+        state_.speedMs = 0.0f;
+        state_.speedKmh = 0.0f;
+        state_.absActive = false;
+        state_.reverseLightsOn = false;
+        state_.brakeLightsOn = false;
+        state_.engineRPM = Clamp(ExpDecay(state_.engineRPM, spec_.idleRPM, 10.0f, h), spec_.idleRPM, spec_.redlineRPM);
+        state_.bodyPitchRad = ExpDecay(state_.bodyPitchRad, 0.0f, 10.0f, h);
+        state_.bodyRollRad  = ExpDecay(state_.bodyRollRad,  0.0f, 10.0f, h);
+        const float safeGY = std::max(world.SampleTerrainHeight(state_.position.x, state_.position.z), -0.20f);
+        state_.position.y = safeGY;
+        state_.velocity.y = 0.0f;
+        return;
+    }
+
+    // Automatic transmission shifting & crisp responsive reverse gear transition (NEVER enter reverse while handbrake held!)
     state_.shiftCooldownS = std::max(0.0f, state_.shiftCooldownS - h);
-    if (state_.gear >= 1 && vFwd < 0.65f && brake > 0.32f && throttle < 0.05f)
+    if (!input.handbrake && state_.gear >= 1 && vFwd < 0.65f && brake > 0.32f && throttle < 0.05f)
     {
         state_.gear = -1;
         state_.shiftCooldownS = 0.20f;
     }
-    else if (state_.gear == -1 && throttle > 0.08f && vFwd > -0.95f)
+    else if (state_.gear == -1 && (input.handbrake || (throttle > 0.08f && vFwd > -0.95f)))
     {
         state_.gear = 1;
         state_.shiftCooldownS = 0.20f;
@@ -530,7 +551,7 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
             const float maxTraction = staticNormal * 0.58f * surfaceMu * spec_.pacejkaD;
             fLong += std::min(wheelT / spec_.wheelRadiusM, maxTraction);
         }
-        else if (state_.gear == -1 && brake > 0.01f && vFwd > -12.0f)
+        else if (!input.handbrake && state_.gear == -1 && brake > 0.01f && vFwd > -12.0f)
         {
             const float engT = EvaluateEngineTorqueNm(state_.engineRPM) * brake;
             const float wheelT = engT * std::abs(spec_.reverseRatio) * spec_.finalDrive * 0.82f;
@@ -550,17 +571,27 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
             state_.absActive = false;
         }
 
-        if (input.handbrake && std::abs(vFwd) > 0.2f)
+        if (input.handbrake)
         {
-            fLong -= (vFwd > 0.0f ? 1.0f : -1.0f) * staticNormal * 0.36f * surfaceMu;
+            if (std::abs(vFwd) > 0.06f)
+            {
+                fLong -= (vFwd > 0.0f ? 1.0f : -1.0f) * staticNormal * 0.68f * surfaceMu;
+            }
+            else if (throttle < 0.02f)
+            {
+                vFwd = 0.0f;
+            }
         }
 
-        // Rolling resistance + engine braking + hill slope
+        // Rolling resistance + engine braking + hill slope (handbrake cancels slope rollback!)
         if (std::abs(vFwd) > 0.05f)
         {
             fLong -= (vFwd > 0.0f ? 1.0f : -1.0f) * (staticNormal * 0.015f + (throttle < 0.02f ? 280.0f : 0.0f));
         }
-        fLong -= staticNormal * std::sin(state_.terrainPitchRad);
+        if (!input.handbrake || std::abs(vFwd) > 0.25f)
+        {
+            fLong -= staticNormal * std::sin(state_.terrainPitchRad);
+        }
     }
 
     // Aerodynamic drag

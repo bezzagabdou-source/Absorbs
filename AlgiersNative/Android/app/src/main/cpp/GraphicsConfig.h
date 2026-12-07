@@ -44,32 +44,33 @@ inline constexpr QualityProfile kQualityProfiles[4] = {
         false, 1.0f, 256,
         false, false
     },
-    // 1: Medium — 4GB RAM TITAN preset! TRUE 2048x2048 HD Fast-Z shadow (8 MB DEPTH16, 1 tight cascade = HALF draw calls!),
-    //             4x Aniso, bilinear mipmaps (2x less Mali/Adreno bandwidth!), crisp sun shafts & film grade!
+    // 1: Medium — v17.0.0 SILKY 60FPS preset! Wide 210m skyline (shows distant Algiers buildings & MCA murals clearly!),
+    //             fast 1024x1024 DEPTH16 shadow (4x lighter GPU bandwidth = locked silky framerate on all Android phones!),
+    //             4x Aniso, bilinear mipmaps, crisp sun shafts & film grade!
     {
         "Medium",
-        185.0f,
-        2048, 1, 1,
-        48.0f, 0.0f,
-        62.0f, 0.0f,
+        210.0f,
+        1024, 1, 1,
+        44.0f, 0.0f,
+        58.0f, 0.0f,
         false, 4.0f, 384,
         true, true
     },
-    // 2: High — 6GB phones: TRUE 2048x2048 x 2 Fast-Z CSM (4096x2048 DEPTH16 = 16 MB), far updated every 4 frames!
+    // 2: High — 6GB phones: TRUE 2048x2048 Fast-Z HD shadow (1 tight cascade = HALF shadow draw calls, crisp shadows!), 260m skyline!
     {
         "High",
-        235.0f,
-        2048, 2, 4,
-        32.0f, 128.0f,
-        46.0f, 146.0f,
+        260.0f,
+        2048, 1, 1,
+        52.0f, 0.0f,
+        68.0f, 0.0f,
         false, 4.0f, 512,
         true, true
     },
-    // 3: Ultra4K — 8GB+ flagship phones: 2048x2048 x 2 Fast-Z CSM, 8x Aniso, trilinear mipmaps, long skyline!
+    // 3: Ultra4K — 8GB+ flagship phones: 2048x2048 x 2 Fast-Z CSM, 8x Aniso, trilinear mipmaps, 350m skyline!
     {
         "Ultra4K",
-        340.0f,
-        2048, 2, 2,
+        350.0f,
+        2048, 2, 3,
         34.0f, 152.0f,
         50.0f, 174.0f,
         true, 8.0f, 768,

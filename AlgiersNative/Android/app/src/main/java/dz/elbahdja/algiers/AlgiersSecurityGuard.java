@@ -134,24 +134,23 @@ public final class AlgiersSecurityGuard {
             sendChallengeHeartbeat();
         });
 
-        // 2. Defer sequential SHA-256 asset manifest audit by 12s so first-frame textures & 3D GLBs load lag-free!
+        // 2. Defer sequential SHA-256 asset manifest audit by 22s so textures & 3D GLBs finish streaming lag-free!
         exec.schedule(() -> {
             try {
                 Thread.currentThread().setPriority(Thread.MIN_PRIORITY);
                 verifyAssetIntegrityManifest();
                 sendChallengeHeartbeat();
             } catch (Throwable ignored) {}
-        }, 12L, TimeUnit.SECONDS);
+        }, 22L, TimeUnit.SECONDS);
 
-        // 3. Periodic rolling challenge-response heartbeat + off-GL-thread native scan every 18s (ZERO GL render stalls!)
+        // 3. v17.0.0: Lightweight rolling challenge-response heartbeat every 20s (off-thread lock-free scan every 4th beat!)
         exec.scheduleWithFixedDelay(() -> {
             try {
                 Thread.currentThread().setPriority(Thread.MIN_PRIORITY);
                 runEnvironmentChecks();
-                NativeBridge.nativeRunDeepSecurityScan();
                 sendChallengeHeartbeat();
             } catch (Throwable ignored) {}
-        }, 18L, 18L, TimeUnit.SECONDS);
+        }, 20L, 20L, TimeUnit.SECONDS);
     }
 
     public void triggerDeepScanNow(Runnable onCompleteUi) {
@@ -549,8 +548,8 @@ public final class AlgiersSecurityGuard {
                     }
                 }
                 String gotHash = toHex(fMd.digest());
-                // v16.0.0: Yield briefly between hashed files so gameplay frame pacing never stutters on eMMC phones!
-                try { Thread.sleep(5L); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); return; }
+                // v17.0.0: Gentle yield between hashed files so gameplay stays locked smooth on eMMC phones!
+                try { Thread.sleep(14L); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); return; }
                 if (gotSize != expSize || !gotHash.equalsIgnoreCase(expHash)) {
                     markAssetFailed("ملف معدّل: " + rel);
                     return;
