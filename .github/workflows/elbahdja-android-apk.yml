@@ -154,6 +154,12 @@ jobs:
           echo "[ADHAN CHECK] Full duration = ${ADHAN_DUR}s"
           python3 -c "d=float('${ADHAN_DUR}'); assert 95.0 <= d <= 340.0, f'Truncated/invalid Adhan duration: {d}s'"
           CHAABI_CNT=$(ls -1 "$ASSETS/audio/human"/chaabi_*.ogg 2>/dev/null | wc -l || true)
+          if [ "$CHAABI_CNT" -lt 1 ]; then
+            echo "[CHAABI RETRY] Transient audio fetch miss — retrying once after 5s..."
+            sleep 5
+            python3 AlgiersNative/Tools/fetch_real_human_audio.py "$ASSETS/audio"
+            CHAABI_CNT=$(ls -1 "$ASSETS/audio/human"/chaabi_*.ogg 2>/dev/null | wc -l || true)
+          fi
           echo "[CHAABI CHECK] Real CC0/PD Chaabi tracks bundled = ${CHAABI_CNT}"
           du -sh "$ASSETS" "$ASSETS"/* "$ASSETS/audio/human" "$ASSETS/audio/sfx_real"
           cat "$ASSETS/audio/human/audio_manifest.json"
@@ -255,6 +261,7 @@ jobs:
 
       - name: Verify APK signature (V1+V2+V3, minSdk 24), zipalign, binary hardening (RELRO/NX/strip), ZERO plaintext sigs & full assets
         run: |
+          trap 'rc=$?; echo "::error::Step18 verify failed (rc=$rc) line=$LINENO cmd=$BASH_COMMAND | BYTES=${BYTES:-?} CORE=${CORE_TEX:-?} SHOP=${SHOP_TEX:-?} WAV=${WAV_CNT:-?} GLB=${GLB_CNT:-?} HUM=${HUM_CNT:-?} MISS=${MISS_OGG:-?} HAN=${HANOUT_OGG:-?} CHAABI=${CHAABI_CNT:-?}"; exit $rc' ERR
           SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
           OUT_APK="Alger-Homti-v17.0.0-RealismAlgiers.apk"
           cp "$SRC_APK" "$OUT_APK"
@@ -311,13 +318,13 @@ jobs:
           MP4_CNT=$(unzip -l "$OUT_APK" | grep -cE "\.mp4$" || true)
           test "$MP4_CNT" -eq 0
 
-          CORE_TEX=$(unzip -l "$OUT_APK" | grep -cE "assets/textures/[^/]+\.(jpg|png)$")
-          SHOP_TEX=$(unzip -l "$OUT_APK" | grep -cE "assets/textures/shop/.*\.jpg$")
-          WAV_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/[^/]+\.wav$")
-          GLB_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/models_hd/.*\.glb$")
-          HUM_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/human/voice_.*\.ogg$")
-          MISS_OGG=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/missions/m[0-9]{2}_(meet|done)\.ogg$")
-          HANOUT_OGG=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/hanout/.*\.ogg$")
+          CORE_TEX=$(unzip -l "$OUT_APK" | grep -cE "assets/textures/[^/]+\.(jpg|png)$" || true)
+          SHOP_TEX=$(unzip -l "$OUT_APK" | grep -cE "assets/textures/shop/.*\.jpg$" || true)
+          WAV_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/[^/]+\.wav$" || true)
+          GLB_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/models_hd/.*\.glb$" || true)
+          HUM_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/human/voice_.*\.ogg$" || true)
+          MISS_OGG=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/missions/m[0-9]{2}_(meet|done)\.ogg$" || true)
+          HANOUT_OGG=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/hanout/.*\.ogg$" || true)
           CHAABI_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/human/chaabi_.*\.ogg$" || true)
           echo "[VERIFY] CoreTextures=$CORE_TEX | ShopCards=$SHOP_TEX | Wavs=$WAV_CNT | RealGLBs=$GLB_CNT | HumanVoices=$HUM_CNT | MissionVoices=$MISS_OGG | HanoutVoices=$HANOUT_OGG | ChaabiTracks=$CHAABI_CNT | MP4Videos=$MP4_CNT"
           test "$CORE_TEX" -ge 55
