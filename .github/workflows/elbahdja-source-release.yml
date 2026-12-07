@@ -9,7 +9,7 @@ on:
       tag:
         description: 'Release tag to package and upload source archives to'
         required: false
-        default: 'elbahdja-v12.0.0'
+        default: 'elbahdja-v13.0.0'
 
 permissions:
   contents: write
@@ -26,7 +26,7 @@ jobs:
 
       - name: Build FullSource.zip, CodeOnly.zip, and ALL-CODE.txt
         env:
-          TARGET_TAG: ${{ inputs.tag || 'elbahdja-v12.0.0' }}
+          TARGET_TAG: ${{ inputs.tag || 'elbahdja-v13.0.0' }}
         run: |
           set -euo pipefail
           OUT_DIR="$RUNNER_TEMP/src_release"
@@ -41,7 +41,7 @@ jobs:
           CODE_ZIP="$OUT_DIR/Alger-Homti-${VER}-ULTRA-CodeOnly.zip"
           CODE_TXT="$OUT_DIR/Alger-Homti-${VER}-ULTRA-ALL-CODE.txt"
 
-          # 1. Complete game repository bundle (code + 54 HD textures + 33 GLBs + 29 WAVs + UE5 + Android + CI)
+          # 1. Complete game repository bundle (code + 57 HD textures + 34 GLBs + 29 WAVs + UE5 + Android + CI)
           git archive --format=zip -9 --prefix="Alger-Homti-${VER}-ULTRA/" \
             -o "$FULL_ZIP" "$TARGET_TAG" \
             AlgiersNative \
@@ -112,7 +112,7 @@ jobs:
       - name: Upload source bundles to GitHub Release (exact Content-Length, resume-capable)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TARGET_TAG: ${{ inputs.tag || 'elbahdja-v12.0.0' }}
+          TARGET_TAG: ${{ inputs.tag || 'elbahdja-v13.0.0' }}
         run: |
           set -euo pipefail
           OUT_DIR="$RUNNER_TEMP/src_release"
@@ -127,6 +127,6 @@ jobs:
       - name: Verify non-zero asset sizes on GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TARGET_TAG: ${{ inputs.tag || 'elbahdja-v12.0.0' }}
+          TARGET_TAG: ${{ inputs.tag || 'elbahdja-v13.0.0' }}
         run: |
           gh release view "$TARGET_TAG" --json assets --jq '.assets[] | "\(.name)\t\(.size) bytes\t\(.url)"'
