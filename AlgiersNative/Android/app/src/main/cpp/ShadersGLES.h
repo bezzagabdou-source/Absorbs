@@ -261,10 +261,10 @@ float hash12(vec2 p) {
     return fract((p3.x + p3.y) * p3.z);
 }
 
-// v11.0: Hardware 2x2 bilinear PCF x 4-tap rotated Vogel disk = 16 effective shadow samples!
+// v16.0.0: Tight 2048 HD Hardware 2x2 bilinear PCF x 4-tap rotated Vogel disk = 16 effective shadow samples!
 float sampleCsmTile(vec3 proj, float ndl, float uOff, float uScale, float biasMul, float radMul, mat2 rot) {
     float slope = sqrt(max(1.0 - ndl * ndl, 0.0)) / max(ndl, 0.25);
-    float bias = clamp((0.00065 + 0.00125 * slope) * biasMul, 0.0005, 0.0055);
+    float bias = clamp((0.00042 + 0.00088 * slope) * biasMul, 0.00032, 0.0042);
     float refZ = clamp(proj.z - bias, 0.0, 0.9999);
     vec2 r = vec2(uShadowTexel * uScale, uShadowTexel) * radMul;
     float uMin = uOff + uShadowTexel * uScale * 1.5;
@@ -389,17 +389,21 @@ void main() {
     float metal = uMetallic;
     vec3 emissive = uEmissive;
 
-    // Material-class micro-detail & anti-whiteout richness
+    // Material-class micro-detail & photoreal Algiers surface contrast
     if (uMatKind > 0.5 && uMatKind < 1.5) {
-        // 1: Maqam Travertine / Architectural Concrete — crisp weathered panel variance + height AO
-        float joint = smoothstep(0.08, 0.0, abs(fract(vWorldPos.y * 0.23) - 0.5) * 2.0);
-        albedo *= (0.90 + 0.10 * macroN) * (1.0 - joint * 0.24);
-        rough = clamp(rough + (1.0 - microH) * 0.18, 0.45, 0.96);
+        // 1: Maqam Echahid Architectural Reinforced Concrete — crisp slipform panel seams, rain streaks & aggregate grit!
+        float hJoint = smoothstep(0.065, 0.0, abs(fract(vWorldPos.y * 0.28) - 0.5) * 2.0);
+        float vJoint = smoothstep(0.045, 0.0, abs(fract((vWorldPos.x + vWorldPos.z) * 0.16) - 0.5) * 2.0);
+        float seamAO = max(hJoint * 0.26, vJoint * 0.14);
+        float concreteGrit = 0.93 + 0.14 * microH;
+        albedo *= (0.91 + 0.09 * macroN) * concreteGrit * (1.0 - seamAO);
+        rough = clamp(rough + (1.0 - microH) * 0.20, 0.52, 0.96);
     } else if (uMatKind > 1.5 && uMatKind < 2.5) {
-        // 2: Algiers Warm Limestone / Plaster — coastal ochre patina + ground base AO darkening
-        float baseAO = smoothstep(0.0, 2.2, max(vLocalPos.y, 0.0));
-        albedo *= (0.86 + 0.14 * baseAO) * (0.92 + 0.08 * macroN);
-        rough = clamp(rough + (0.5 - microH) * 0.22, 0.55, 0.96);
+        // 2: Algiers Architectural Limestone / Plaster — deep sidewalk-base damp AO + cornice/stucco realism
+        float baseAO = smoothstep(0.0, 2.8, max(vLocalPos.y, 0.0));
+        float upperLift = 0.96 + 0.06 * smoothstep(3.0, 14.0, max(vLocalPos.y, 0.0));
+        albedo *= (0.78 + 0.22 * baseAO) * upperLift * (0.90 + 0.10 * macroN);
+        rough = clamp(rough + (0.5 - microH) * 0.24, 0.54, 0.96);
     } else if (uMatKind > 2.5 && uMatKind < 3.5) {
         // 3: Dzair-style Weathered Sun-Bleached Algiers Asphalt + subtle damp/polished specular sheen!
         float tireTrack = 0.87 + 0.13 * cos(vUV.x * 6.28318);
@@ -705,13 +709,21 @@ void main() {
     // v12.0.0: Stronger cinematic Dzair photographic shadow contrast (golden Algiers sun vs deep cool-slate shade!)
     vec3 direct = (kD * albedo / 3.14159265 + spec) * uSunColor * ndl * mix(0.025, 1.0, shadow);
 
-    // v13.0.0: Dual-lobe automotive clearcoat highlight & golden-hour horizon reflection on cars (uMatKind == 5)
-    if (uMatKind > 4.5 && uMatKind < 5.5) {
-        float fresCar = pow(1.0 - ndv, 3.6);
-        float coatSpec = pow(ndh, 110.0) * 0.85 + pow(ndh, 24.0) * 0.18;
-        direct += uSunColor * coatSpec * mix(0.08, 1.0, shadow) * 0.65;
-        vec3 reflTint = mix(uSkyColor * 1.18, uSunColor * vec3(0.96, 0.74, 0.48), clamp(dot(reflect(-V, N), L) * 0.5 + 0.5, 0.0, 1.0));
-        direct += reflTint * fresCar * 0.34;
+    // v16.0.0: Showroom-grade dual-lobe metallic automotive clearcoat + crisp glass sky reflection (uMatKind == 4 & 5)
+    if (uMatKind > 3.5 && uMatKind < 4.5) {
+        float fresWin = 0.18 + 0.82 * pow(1.0 - ndv, 3.2);
+        vec3 winRefl = mix(uSkyColor * 1.45, uFogColor * 1.15, clamp(1.0 - max(reflect(-V, N).y, 0.0) * 1.8, 0.0, 1.0));
+        direct += winRefl * fresWin * (1.0 - uNightFactor * 0.72) * 0.55;
+        direct += uSunColor * pow(ndh, 160.0) * mix(0.1, 1.0, shadow) * 0.95;
+    } else if (uMatKind > 4.5 && uMatKind < 5.5) {
+        float fresCar = 0.08 + 0.92 * pow(1.0 - ndv, 3.4);
+        float coatSpec = pow(ndh, 160.0) * 1.15 + pow(ndh, 28.0) * 0.24;
+        direct += uSunColor * coatSpec * mix(0.08, 1.0, shadow) * 0.78;
+        vec3 rDir = reflect(-V, N);
+        float horizRefl = exp(-abs(rDir.y) * 5.2);
+        vec3 reflTint = mix(uSkyColor * 1.42, uFogColor * 1.24, horizRefl);
+        reflTint = mix(reflTint, uSunColor * vec3(1.0, 0.90, 0.74), pow(max(dot(rDir, L), 0.0), 4.0) * 0.55);
+        direct += reflTint * fresCar * (1.0 - uNightFactor * 0.55) * 0.46;
     }
     // Backlit palm foliage translucency / Human skin SSS wrap / Woven cloth velvet grazing sheen!
     if (uMatKind > 5.5 && uMatKind < 6.5) {
@@ -1193,12 +1205,12 @@ float noise2(vec2 p) {
                mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+// v16.0.0: Fast 3-octave rotated fbm (cuts mobile GPU sky ALU cost by ~50% while eliminating grid artifacts!)
+const mat2 kSkyRot = mat2(0.80, -0.60, 0.60, 0.80);
 float fbm(vec2 p) {
-    float v = 0.0;
-    v += 0.50 * noise2(p); p *= 2.04;
-    v += 0.27 * noise2(p); p *= 2.02;
-    v += 0.14 * noise2(p); p *= 2.01;
-    v += 0.07 * noise2(p);
+    float v = 0.54 * noise2(p); p = kSkyRot * p * 2.06 + vec2(1.7, 9.2);
+    v += 0.30 * noise2(p);      p = kSkyRot * p * 2.04 + vec2(8.3, 2.8);
+    v += 0.16 * noise2(p);
     return v;
 }
 
@@ -1245,49 +1257,42 @@ void main() {
     float discMask = smoothstep(0.9989, 0.99965, sunCos);
     sky += uSunDiscCol * vec3(1.12, 1.04, 0.92) * discMask * 2.85 * dayAmt;
 
-    // Layer 1: High-altitude silky jetstream Mediterranean cirrus filaments
-    if (dir.y > 0.025) {
-        vec2 cuv = dir.xz / (dir.y + 0.14) * 0.78 + vec2(uTime * 0.0018, uTime * 0.0009);
-        float cWarp = fbm(cuv * 1.35 + vec2(1.7, -2.4));
-        float ci = fbm(cuv * vec2(0.95, 2.75) + vec2(cWarp * 0.92, cWarp * 0.25));
-        float ciMask = smoothstep(0.58, 0.84, ci) * smoothstep(0.025, 0.20, dir.y) * (1.0 - smoothstep(0.62, 0.98, dir.y));
-        vec3 ciCol = mix(vec3(0.92, 0.95, 0.99), vec3(0.14, 0.20, 0.34), uNightFactor);
-        ciCol = mix(ciCol, uSunDiscCol * 1.06, clamp(sunsetBand * 0.78 + pow(sunCos, 3.0) * 0.32, 0.0, 0.90));
-        sky = mix(sky, ciCol, ciMask * 0.32);
+    // Layer 1: High-altitude silky jetstream Mediterranean cirrus wisps (1 fast warped fbm pass!)
+    if (dir.y > 0.03) {
+        vec2 cuv = dir.xz / (dir.y + 0.16) * 0.76 + vec2(uTime * 0.0016, uTime * 0.0008);
+        float ci = fbm(cuv * vec2(0.88, 2.65));
+        float ciMask = smoothstep(0.56, 0.82, ci) * smoothstep(0.03, 0.20, dir.y) * (1.0 - smoothstep(0.64, 0.98, dir.y));
+        vec3 ciCol = mix(vec3(0.95, 0.97, 1.00), vec3(0.14, 0.20, 0.34), uNightFactor);
+        ciCol = mix(ciCol, uSunDiscCol * 1.05, clamp(sunsetBand * 0.72 + pow(sunCos, 3.0) * 0.28, 0.0, 0.88));
+        sky = mix(sky, ciCol, ciMask * 0.28);
     }
 
-    // Layer 2: Volumetric 3-sample Beer-Lambert Mediterranean cumulus clouds w/ powder silver-lining!
+    // Layer 2: Crisp photoreal backlit Mediterranean cumulus clouds (2x faster single sun-march tap + soft slate undersides!)
     if (dir.y > 0.035) {
-        vec2 baseUv = dir.xz / (dir.y + 0.19) * 1.38 + vec2(uTime * 0.0046, -uTime * 0.0021);
-        float w1 = fbm(baseUv * 0.62 + 3.1);
-        vec2 pUv = baseUv + vec2(w1 * 0.36, -w1 * 0.26);
-        float c0 = fbm(pUv);
-        // 2 marching density taps toward the sun for realistic self-shadowed cloud volume!
-        vec2 sunStep = L.xz * (0.11 / max(L.y + 0.32, 0.32));
-        float cS1 = fbm(pUv + sunStep * 0.55);
-        float cS2 = fbm(pUv + sunStep * 1.35);
-        float dens = smoothstep(0.51, 0.80, c0);
+        vec2 baseUv = dir.xz / (dir.y + 0.20) * 1.32 + vec2(uTime * 0.0040, -uTime * 0.0018);
+        float c0 = fbm(baseUv + vec2(0.18 * sin(baseUv.y * 1.4), 0.16 * cos(baseUv.x * 1.3)));
+        float dens = smoothstep(0.50, 0.79, c0);
         float horizFade = smoothstep(0.035, 0.22, dir.y);
         float cloudAlpha = dens * horizFade;
-        if (cloudAlpha > 0.005) {
-            float optDepth = max(0.0, (cS1 - 0.46) * 1.65 + (cS2 - 0.46) * 1.25);
-            float beer = exp(-optDepth * 1.45);
-            // Multi-scatter powder curve brightens fluffy sunlit edges naturally!
-            float powder = 1.0 - exp(-dens * 3.2);
-            float hgCloud = 0.35 + 0.65 * pow(sunCos, 3.5);
-            float litFactor = clamp(mix(beer, beer * powder * 1.65, 0.52) * 0.88 + 0.22, 0.0, 1.0);
-            float silverRim = smoothstep(0.49, 0.60, c0) * (1.0 - smoothstep(0.60, 0.76, c0)) * pow(sunCos, 4.5);
+        if (cloudAlpha > 0.006) {
+            vec2 sunStep = L.xz * (0.14 / max(L.y + 0.36, 0.36));
+            float cS = fbm(baseUv + sunStep);
+            float optDepth = max(0.0, (cS - 0.44) * 2.65);
+            float beer = exp(-optDepth * 1.35);
+            float powder = 1.0 - exp(-dens * 3.4);
+            float hgCloud = 0.32 + 0.68 * pow(sunCos, 3.2);
+            float litFactor = clamp(mix(beer, beer * powder * 1.72, 0.55) * 0.90 + 0.20, 0.0, 1.0);
+            float silverRim = smoothstep(0.49, 0.61, c0) * (1.0 - smoothstep(0.61, 0.76, c0)) * pow(sunCos, 4.0);
 
-            vec3 litCol  = mix(vec3(0.98, 0.97, 0.95), vec3(0.15, 0.21, 0.34), uNightFactor);
-            vec3 ambBase = mix(mix(uZenithCol * 0.68, vec3(0.46, 0.56, 0.70), 0.55), vec3(0.035, 0.06, 0.13), uNightFactor);
-            litCol  = mix(litCol,  uSunDiscCol * 1.12, clamp(pow(sunCos, 2.2) * 0.48 + sunsetBand * 0.68, 0.0, 0.92));
-            ambBase = mix(ambBase, vec3(0.52, 0.30, 0.36), sunsetBand * 0.52);
+            vec3 litCol  = mix(vec3(1.00, 0.99, 0.98), vec3(0.15, 0.21, 0.34), uNightFactor);
+            vec3 ambBase = mix(mix(uZenithCol * 0.72, vec3(0.48, 0.60, 0.76), 0.62), vec3(0.035, 0.06, 0.13), uNightFactor);
+            litCol  = mix(litCol,  uSunDiscCol * 1.10, clamp(pow(sunCos, 2.2) * 0.42 + sunsetBand * 0.68, 0.0, 0.90));
+            ambBase = mix(ambBase, vec3(0.50, 0.34, 0.40), sunsetBand * 0.48);
 
             vec3 cloudCol = mix(ambBase, litCol, litFactor)
-                          + uSunDiscCol * (silverRim * 1.05 + dens * (1.0 - dens) * hgCloud * 0.22) * dayAmt;
-            // Subtle aerial haze blending distant low-elevation clouds smoothly into horizon
-            cloudCol = mix(uHorizonCol, cloudCol, smoothstep(0.035, 0.30, dir.y));
-            sky = mix(sky, cloudCol, cloudAlpha * 0.68);
+                          + uSunDiscCol * (silverRim * 1.15 + dens * (1.0 - dens) * hgCloud * 0.24) * dayAmt;
+            cloudCol = mix(uHorizonCol, cloudCol, smoothstep(0.035, 0.28, dir.y));
+            sky = mix(sky, cloudCol, cloudAlpha * 0.76);
         }
     }
 

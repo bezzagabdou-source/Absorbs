@@ -247,23 +247,23 @@ NativeEngine::NativeEngine()
         cars_.emplace_back(spec);
     }
 
-    // Spawn Hero cleanly on sunlit Riadh El Feth esplanade facing monumental 92m Maqam Echahid (-Z)!
-    hero_.Reset({0.0f, 42.0f, 46.5f}, 0.0f, world_);
+    // v16.0.0: Spawn Hero cleanly on sunlit Riadh El Feth promenade (r=48m, well south of 42.2m Maqam outer curb!)
+    hero_.Reset({0.0f, 42.0f, 48.0f}, 0.0f, world_);
     hero_.MutableState().outfit = GetLacostePreset(0);
 
-    // Park Yamaha TMAX 560 Tech MAX right beside the hero in the spotlight
-    tmax_.Reset({3.8f, 42.0f, 40.5f}, DegToRad(-38.0f), world_);
+    // v16.0.0: Yamaha TMAX 560 parked cleanly beside hero on flat granite promenade (r=48.7m — NEVER inside Maqam stairs!)
+    tmax_.Reset({4.8f, 42.0f, 48.5f}, DegToRad(-24.0f), world_);
 
-    // Park all 7 authentic Algerian street cars cleanly along the south esplanade ring (well clear of cafe tables & mosques!)
+    // v16.0.0: All 7 Algerian street cars parked neatly in crisp symmetrical 6m parking bays facing Maqam Echahid!
     struct ParkSpot { float x, z, yawDeg; };
     const ParkSpot spots[7] = {
-        { -5.0f,  42.0f,   32.0f}, // 0: Renault Symbol Taxi (Yellow!)
-        { 11.2f,  43.0f,  -55.0f}, // 1: Renault Symbol Civilian (Pearl White — matching IMG_2728!)
-        {-12.0f,  46.5f,   52.0f}, // 2: VW Golf 7 GTI (Lapiz Blue!)
-        { 18.5f,  46.5f,  -78.0f}, // 3: Renault Clio 4 GT-Line (Flame Red)
-        {-20.5f,  52.0f,   76.0f}, // 4: Peugeot 208 Allure (Teal Blue)
-        { 26.0f,  50.0f,  -90.0f}, // 5: Dacia Sandero Stepway (Orange)
-        {-28.0f,  54.0f,   90.0f}, // 6: Hyundai Accent RB (Emerald)
+        { -7.5f,  54.2f,  0.0f}, // 0: Renault Symbol Taxi (Yellow!) — West Bay 1
+        {  7.5f,  54.2f,  0.0f}, // 1: Renault Symbol Civilian (Pearl White) — East Bay 1
+        {-13.5f,  54.2f,  0.0f}, // 2: VW Golf 7 GTI (Lapiz Blue!) — West Bay 2
+        { 13.5f,  54.2f,  0.0f}, // 3: Renault Clio 4 GT-Line (Flame Red) — East Bay 2
+        {-19.5f,  54.2f,  0.0f}, // 4: Peugeot 208 Allure (Teal Blue) — West Bay 3
+        { 19.5f,  54.2f,  0.0f}, // 5: Dacia Sandero Stepway (Orange) — East Bay 3
+        {-25.5f,  54.2f,  0.0f}, // 6: Hyundai Accent RB (Emerald) — West Bay 4
     };
     Core::DeterministicRng plateRng(202616ULL, 16ULL);
     for (size_t i = 0; i < cars_.size() && i < 7; ++i)
@@ -401,11 +401,11 @@ bool NativeEngine::InitGL()
     {
         uint8_t px[4] = {160, 152, 138, 255};
         if (i == TEX_ASPHALT)       { px[0] = 44;  px[1] = 48;  px[2] = 54;  }
-        else if (i == TEX_PLAZA_GRANITE) { px[0] = 118; px[1] = 116; px[2] = 112; }
+        else if (i == TEX_PLAZA_GRANITE) { px[0] = 172; px[1] = 175; px[2] = 179; }
         else if (i == TEX_MED_GRASS)     { px[0] = 42;  px[1] = 112; px[2] = 46;  }
-        else if (i == TEX_LIMESTONE)     { px[0] = 178; px[1] = 158; px[2] = 126; }
-        else if (i == TEX_TRAVERTINE)    { px[0] = 186; px[1] = 162; px[2] = 122; }
-        else if (i == TEX_MASHRABIYA)    { px[0] = 148; px[1] = 132; px[2] = 104; }
+        else if (i == TEX_LIMESTONE)     { px[0] = 178; px[1] = 164; px[2] = 140; }
+        else if (i == TEX_TRAVERTINE)    { px[0] = 174; px[1] = 177; px[2] = 181; }
+        else if (i == TEX_MASHRABIYA)    { px[0] = 136; px[1] = 140; px[2] = 146; }
         else if (i == TEX_ZELLIGE)       { px[0] = 24;  px[1] = 132; px[2] = 124; }
         else if (i == TEX_AD_SODA)       { px[0] = 18;  px[1] = 132; px[2] = 64;  }
         else if (i == TEX_AD_TELECOM)    { px[0] = 205; px[1] = 28;  px[2] = 36;  }
@@ -779,11 +779,12 @@ void NativeEngine::BuildShadowFBO(int size, int cascades)
     glGenFramebuffers(1, &shadowFbo_);
     glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo_);
 
-    // v11.0 Hardware Fast-Z Depth-Only Shadow Atlas + native ES 3.0 2x2 bilinear PCF!
+    // v16.0.0 TITAN Fast-Z Depth-Only 2048 HD Shadow Atlas:
+    // Use GL_DEPTH_COMPONENT16 for crisp 2048px tiles -> HALF VRAM (8 MB single / 16 MB dual) & 2x faster mobile bandwidth!
     glGenTextures(1, &shadowDepthTex_);
     glBindTexture(GL_TEXTURE_2D, shadowDepthTex_);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, atlasW, atlasH, 0,
-                 GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT16, atlasW, atlasH, 0,
+                 GL_DEPTH_COMPONENT, GL_UNSIGNED_SHORT, nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -798,9 +799,9 @@ void NativeEngine::BuildShadowFBO(int size, int cascades)
 
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
     {
-        // Graceful fallback to 16-bit hardware depth texture for legacy mobile GPUs
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT16, atlasW, atlasH, 0,
-                     GL_DEPTH_COMPONENT, GL_UNSIGNED_SHORT, nullptr);
+        // Fallback to 24-bit hardware depth texture if driver requires it
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, atlasW, atlasH, 0,
+                     GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
     }
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
     {
@@ -969,8 +970,38 @@ void NativeEngine::UploadTextureRGBA(int slot, int width, int height, const uint
 {
     if (!glReady_ || slot < 0 || slot >= TEX_COUNT || !rgbaPixels || width <= 0 || height <= 0) return;
     glBindTexture(GL_TEXTURE_2D, textures_[slot]);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgbaPixels);
+
+    // v16.0.0 TITAN VRAM OPTIMIZER: Automatically pack opaque textures into 16-bit GL_RGB565
+    // (2 bytes/px vs 4 bytes/px = INSTANT 50% GPU RAM & texture bandwidth reduction on 4GB/6GB phones!)
+    const size_t pxCount = static_cast<size_t>(width) * static_cast<size_t>(height);
+    const bool keepAlphaSlot = (slot == TEX_LACOSTE_LOGO || slot == TEX_TMAX_TFT);
+    bool hasAlpha = keepAlphaSlot;
+    if (!hasAlpha)
+    {
+        const size_t step = std::max<size_t>(1, pxCount / 2048);
+        for (size_t i = 0; i < pxCount; i += step)
+        {
+            if (rgbaPixels[i * 4 + 3] < 248) { hasAlpha = true; break; }
+        }
+    }
+    if (!hasAlpha)
+    {
+        std::vector<uint16_t> rgb565(pxCount);
+        for (size_t i = 0; i < pxCount; ++i)
+        {
+            const uint8_t r = rgbaPixels[i * 4 + 0];
+            const uint8_t g = rgbaPixels[i * 4 + 1];
+            const uint8_t b = rgbaPixels[i * 4 + 2];
+            rgb565[i] = static_cast<uint16_t>(((r & 0xF8u) << 8) | ((g & 0xFCu) << 3) | (b >> 3));
+        }
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 2);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB565, width, height, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, rgb565.data());
+    }
+    else
+    {
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgbaPixels);
+    }
     glGenerateMipmap(GL_TEXTURE_2D);
     const auto& prof = GfxConfig::GetQualityProfile(static_cast<int>(quality_));
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, prof.trilinearMipmaps ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR_MIPMAP_NEAREST);
@@ -991,10 +1022,11 @@ void NativeEngine::UploadTextureRGBA(int slot, int width, int height, const uint
     }
     glBindTexture(GL_TEXTURE_2D, 0);
     estTexVramMB_ -= texSlotVramMB_[slot];
-    texSlotVramMB_[slot] = GfxConfig::EstimateRgbaMipBytesMB(width, height);
+    texSlotVramMB_[slot] = GfxConfig::EstimateRgbaMipBytesMB(width, height) * (hasAlpha ? 1.0f : 0.5f);
     estTexVramMB_ += texSlotVramMB_[slot];
     texUploaded_[slot] = true;
-    LOGI("Uploaded texture slot %d (%dx%d, repeat=%d, aniso=%.1f, estVram=%.1fMB)", slot, width, height, repeat ? 1 : 0, activeAniso_, estTexVramMB_);
+    LOGI("Uploaded texture slot %d (%dx%d %s, repeat=%d, estVram=%.1fMB)",
+         slot, width, height, hasAlpha ? "RGBA8" : "RGB565", repeat ? 1 : 0, estTexVramMB_);
 }
 
 void NativeEngine::UploadExternalMesh(
@@ -1204,8 +1236,31 @@ void NativeEngine::UploadExternalMesh(
     {
         glGenTextures(1, &es.albedoTex);
         glBindTexture(GL_TEXTURE_2D, es.albedoTex);
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, texW, texH, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgbaPixels);
+        const size_t pxCount = static_cast<size_t>(texW) * static_cast<size_t>(texH);
+        bool hasAlpha = false;
+        const size_t step = std::max<size_t>(1, pxCount / 1024);
+        for (size_t i = 0; i < pxCount; i += step)
+        {
+            if (rgbaPixels[i * 4 + 3] < 248) { hasAlpha = true; break; }
+        }
+        if (!hasAlpha)
+        {
+            std::vector<uint16_t> rgb565(pxCount);
+            for (size_t i = 0; i < pxCount; ++i)
+            {
+                const uint8_t r = rgbaPixels[i * 4 + 0];
+                const uint8_t g = rgbaPixels[i * 4 + 1];
+                const uint8_t b = rgbaPixels[i * 4 + 2];
+                rgb565[i] = static_cast<uint16_t>(((r & 0xF8u) << 8) | ((g & 0xFCu) << 3) | (b >> 3));
+            }
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 2);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB565, texW, texH, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, rgb565.data());
+        }
+        else
+        {
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, texW, texH, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgbaPixels);
+        }
         glGenerateMipmap(GL_TEXTURE_2D);
         const auto& prof = GfxConfig::GetQualityProfile(static_cast<int>(quality_));
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, prof.trilinearMipmaps ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR_MIPMAP_NEAREST);
@@ -1216,7 +1271,7 @@ void NativeEngine::UploadExternalMesh(
             glTexParameterf(GL_TEXTURE_2D, 0x84FE, activeAniso_);
         glBindTexture(GL_TEXTURE_2D, 0);
         estTexVramMB_ -= extGlbVramMB_[slot];
-        extGlbVramMB_[slot] = GfxConfig::EstimateRgbaMipBytesMB(texW, texH);
+        extGlbVramMB_[slot] = GfxConfig::EstimateRgbaMipBytesMB(texW, texH) * (hasAlpha ? 1.0f : 0.5f);
         estTexVramMB_ += extGlbVramMB_[slot];
         es.hasTex = true;
     }
@@ -1497,10 +1552,49 @@ void NativeEngine::RenderGroundContactShadow(const Vec3& worldPos, float radiusX
     glDisable(GL_BLEND);
 }
 
+float NativeEngine::SampleSurfaceLift(float x, float z) const
+{
+    // v16.0.0: Exact height offset between rendered 3D road/sidewalk/Maqam meshes and raw terrain height
+    //          so NO hero sneaker, NPC foot, kid, TMAX wheel, or car tire EVER sinks below the surface!
+    const float r = std::hypot(x, z);
+    if (r <= 42.3f)
+    {
+        // Maqam Echahid tiered podium, 3 x 14-step granite staircases (+Z south, NW, NE) & sanctuary deck!
+        if (r <= 29.2f) return 3.39f;
+        if (r <= 39.2f)
+        {
+            for (int f = 0; f < 3; ++f)
+            {
+                const float sa = DegToRad(f * 120.0f + 90.0f);
+                const float dx = std::cos(sa), dz = std::sin(sa);
+                const float proj = x * dx + z * dz;
+                const float side = std::abs(-x * dz + z * dx);
+                if (side <= 5.95f && proj >= 29.0f && proj <= 39.2f)
+                {
+                    const float st = Clamp((39.0f - proj) / 9.4f, 0.0f, 1.0f);
+                    return 0.58f + st * 2.81f;
+                }
+            }
+            // Sloped grass terrace embankment outside the 3 staircases
+            const float lt = Clamp((37.4f - r) / 5.8f, 0.0f, 1.0f);
+            return 0.58f + lt * 2.38f;
+        }
+        if (r <= 40.5f) return 0.58f;
+        return 0.22f;
+    }
+    if (r <= 56.0f) return 0.0f; // Flat Riadh El Feth granite promenade at exact terrain y=42.0m
+
+    const auto surf = world_.SampleSurfaceType(x, z);
+    if (surf == Core::SurfaceType::Asphalt) return 0.145f;
+    if (surf == Core::SurfaceType::SpeedBumpRubber) return 0.145f + world_.SampleSpeedBumpOffset(x, z);
+    if (surf == Core::SurfaceType::ConcreteSidewalk) return 0.255f;
+    return 0.0f;
+}
+
 float NativeEngine::SampleWalkableFloorY(float x, float z, bool& outInsideMosque) const
 {
     outInsideMosque = false;
-    float floorY = world_.SampleTerrainHeight(x, z);
+    float floorY = world_.SampleTerrainHeight(x, z) + SampleSurfaceLift(x, z);
     for (const auto& mz : mosqueZones_)
     {
         const float dx = x - mz.cx;
@@ -1849,14 +1943,29 @@ GpuMesh NativeEngine::UploadSceneModel(const AssetForge::SceneModel& model, floa
                  mn.find("Maqam_ConcreteVault") != std::string::npos ||
                  mn.find("Maqam_ConcreteFlute") != std::string::npos ||
                  mn.find("Turret_CarvedLimestone") != std::string::npos ||
-                 mn.find("Djamaa_Stone") != std::string::npos ||
+                 mn.find("Turret_Mashrabiya") != std::string::npos ||
                  mn.find("Barrier_Concrete") != std::string::npos)
         {
-            b.texSlot = TEX_TRAVERTINE;
-            b.triplanarFreq = (mn.find("Barrier") != std::string::npos) ? 0.55f : 0.11f;
-            b.bumpStrength = 0.52f;
+            // v16.0.0: Authentic cool weathered reinforced-concrete GREY (real-life Maqam Echahid El Madania!)
+            //          Use neutral granite/concrete grain texture — ZERO yellow-beige travertine tint!
+            b.texSlot = TEX_PLAZA_GRANITE;
+            b.triplanarFreq = (mn.find("Barrier") != std::string::npos) ? 0.52f : 0.14f;
+            b.bumpStrength = 0.58f;
             b.matKind = 1.0f;
-            b.baseLinear = b.baseLinear * 1.08f;
+            if (mn.find("ConcreteFlute") != std::string::npos)
+                b.baseLinear = {0.20f, 0.215f, 0.235f};
+            else if (mn.find("ConcreteVault") != std::string::npos || mn.find("Mashrabiya") != std::string::npos)
+                b.baseLinear = {0.42f, 0.44f, 0.465f};
+            else
+                b.baseLinear = {0.68f, 0.70f, 0.725f};
+        }
+        else if (mn.find("Djamaa_Stone") != std::string::npos)
+        {
+            b.texSlot = TEX_TRAVERTINE;
+            b.triplanarFreq = 0.11f;
+            b.bumpStrength = 0.50f;
+            b.matKind = 1.0f;
+            b.baseLinear = b.baseLinear * 1.06f;
         }
         else if (mn.find("Plaza") != std::string::npos ||
                  mn.find("Granite") != std::string::npos ||
@@ -2460,21 +2569,69 @@ void NativeEngine::BuildProceduralPropsAndDecals()
     pushBoard( 36.5f, 12.0f, -56.0f, 8.2f, 4.0f, TEX_ZELLIGE,    0.30f, {0.02f, 0.03f, 0.02f});
 
     // =========================================================================
-    // 4. ROAD BARRIERS STRICTLY DISABLED (kNoRoadBarriers = true -> ZERO jerseys/guardrails/barrages/bollards!)
-    //    Keep ONLY real Maqam Echahid monument structural piers & eternal flame core!
+    // 4. v16.0.0 REALISTIC PERIMETER & ROADSIDE SAFETY BARRIERS (ZERO mid-road blockers!)
+    //    - Carved grey stone Maqam Echahid promenade bollards (r=44.6m, wide open staircases!)
+    //    - Algiers Bay Corniche seawall concrete Jersey barriers along z=-332m
+    //    - Galvanized steel W-beam guardrails flanking south terrace parking drop-offs
+    //    - Solid concrete Maqam pier & eternal flame colliders
     // =========================================================================
+    jerseys_.clear();
+    guardrails_.clear();
+    barrages_.clear();
+    bollards_.clear();
+
     if constexpr (!kNoRoadBarriers)
     {
+        // A) Maqam Echahid carved stone perimeter bollards (r=44.6m) — wide clear portals at all 3 staircases!
         for (int i = 0; i < 36; ++i)
         {
             const float deg = i * 10.0f;
-            if (std::abs(deg - 30.0f) < 12.0f || std::abs(deg - 150.0f) < 12.0f ||
-                std::abs(deg - 270.0f) < 12.0f || std::abs(deg - 90.0f) < 16.0f) continue;
+            // Leave generous 32-deg open pedestrian entries at the 3 stairs (90=+Z south, 210=NW, 330=NE)
+            if (std::abs(deg - 90.0f) < 18.0f || std::abs(deg - 210.0f) < 18.0f ||
+                std::abs(deg - 330.0f) < 18.0f) continue;
             const float a = DegToRad(deg);
-            const float bx = std::cos(a) * 44.5f;
-            const float bz = std::sin(a) * 44.5f;
+            const float bx = std::cos(a) * 44.6f;
+            const float bz = std::sin(a) * 44.6f;
             bollards_.push_back({{bx, world_.SampleTerrainHeight(bx, bz), bz}, -a, 1.0f});
-            AddBarrierObb(bx, bz, -a, 0.28f, 0.28f);
+            AddBarrierObb(bx, bz, -a, 0.30f, 0.30f);
+        }
+
+        // B) Organized South Parking Esplanade decorative stone curb-stop bollards (z=57.6m behind bays!)
+        for (int k = -4; k <= 4; ++k)
+        {
+            if (k == 0) continue; // Keep central Riadh El Feth promenade wide open!
+            const float bx = k * 6.0f - 1.5f;
+            const float bz = 57.6f;
+            bollards_.push_back({{bx, world_.SampleTerrainHeight(bx, bz), bz}, 0.0f, 1.0f});
+            AddBarrierObb(bx, bz, 0.0f, 0.28f, 0.28f);
+        }
+
+        // C) South Riadh El Feth terrace flanking steel W-beam safety guardrails (clear of all roads!)
+        for (int s = 0; s < 4; ++s)
+        {
+            const float gxW = -31.5f - s * 4.2f;
+            const float gxE =  29.5f + s * 4.2f;
+            const float gz  =  58.2f;
+            if (!IsPointOnRoadAsphalt(gxW, gz, 2.2f))
+            {
+                guardrails_.push_back({{gxW, world_.SampleTerrainHeight(gxW, gz), gz}, 0.0f, 1.0f});
+                AddBarrierObb(gxW, gz, 0.0f, 2.05f, 0.32f);
+            }
+            if (!IsPointOnRoadAsphalt(gxE, gz, 2.2f))
+            {
+                guardrails_.push_back({{gxE, world_.SampleTerrainHeight(gxE, gz), gz}, 0.0f, 1.0f});
+                AddBarrierObb(gxE, gz, 0.0f, 2.05f, 0.32f);
+            }
+        }
+
+        // D) Mediterranean Corniche seawall concrete Jersey barriers (prevents plunging off Bay cliff!)
+        for (float cx = -180.0f; cx <= 180.0f; cx += 4.2f)
+        {
+            const float cz = -332.0f;
+            if (std::abs(cx) < 12.0f) continue; // Scenic harbor viewpoint opening
+            if (IsPointOnRoadAsphalt(cx, cz, 1.5f)) continue;
+            jerseys_.push_back({{cx, world_.SampleTerrainHeight(cx, cz), cz}, 0.0f, 1.0f});
+            AddBarrierObb(cx, cz, 0.0f, 1.95f, 0.42f);
         }
     }
 
@@ -2488,12 +2645,6 @@ void NativeEngine::BuildProceduralPropsAndDecals()
     }
     // Eternal flame central sanctuary low ring collider
     AddBarrierObb(0.0f, 0.0f, 0.0f, 3.8f, 3.8f);
-
-    // Strictly empty barrier vectors (zero concrete Jersey barriers, zero W-beam guardrails, zero checkpoints!)
-    jerseys_.clear();
-    guardrails_.clear();
-    barrages_.clear();
-    bollards_.clear();
 
     // F) UNIVERSAL SOLID OBB COLLIDERS — WITH PHYSICALLY WALKABLE HOLLOW MOSQUE INTERIORS!
     mosqueZones_.clear();
@@ -3680,10 +3831,16 @@ void NativeEngine::Resize(int width, int height)
 
 void NativeEngine::SetQuality(int qualityLevel)
 {
-    quality_ = static_cast<GraphicsQuality>(Clamp(qualityLevel, 0, 3));
-    const auto& prof = GfxConfig::GetQualityProfile(static_cast<int>(quality_));
+    const int ql = Clamp(qualityLevel, 0, 3);
+    quality_ = static_cast<GraphicsQuality>(ql);
+    const auto& prof = GfxConfig::GetQualityProfile(ql);
     drawDistanceM_ = prof.drawDistanceM;
     activeAniso_ = std::min(maxAniso_, prof.anisoCap);
+    // v16.0.0 TITAN ENGINE: Scale GPU-skinned NPC & AI traffic density cleanly with RAM/GPU tier!
+    static constexpr int kNpcCap[4]     = {10, 16, 24, 34};
+    static constexpr int kTrafficCap[4] = {10, 14, 18, 24};
+    maxNpcDraw_ = kNpcCap[ql];
+    maxTrafficDraw_ = kTrafficCap[ql];
     if (glReady_)
     {
         if (prof.shadowCascadeSize != shadowSize_ || prof.cascadeCount != shadowCascades_)
@@ -3731,8 +3888,9 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
             }
             else if (glReady_)
             {
-                const int clamped = (sz < 640) ? 512 : (sz < 896) ? 768 : (sz < 1280) ? 1024 : 1536;
-                const int casc = (clamped <= 512) ? 1 : 2;
+                // v16.0.0: Always allow crisp 2048 HD (and 3072/4096 UHD on capable GPUs, clamped to GL_MAX_TEXTURE_SIZE!)
+                const int clamped = (sz < 1280) ? 1024 : (sz < 2560) ? 2048 : (sz < 3584) ? 3072 : 4096;
+                const int casc = (clamped >= 3072 || quality_ <= GraphicsQuality::Medium) ? 1 : 2;
                 if (clamped != shadowSize_ || casc != shadowCascades_) BuildShadowFBO(clamped, casc);
             }
             break;
@@ -4571,7 +4729,14 @@ void NativeEngine::TeleportToDistrict(int idx)
         hero_.MutableState().outfit = GetLacostePreset(currentLacostePreset_);
         if (inM) hero_.MutableState().arsenal.activeSlot = Core::WeaponSlot::Unarmed;
         if (!inM)
-            tmax_.Reset({sp.x + 3.6f, world_.SampleTerrainHeight(sp.x + 3.6f, sp.z - 4.0f), sp.z - 4.0f}, yaw - 0.5f, world_);
+        {
+            // v16.0.0: Keep Yamaha TMAX parked cleanly beside hero (+4.8m E, +1.5m S) — NEVER inside Maqam stairs!
+            const float tx = sp.x + 4.8f;
+            const float tz = (std::hypot(sp.x, sp.z) < 52.0f) ? std::max(sp.z + 1.5f, 48.5f) : (sp.z + 2.2f);
+            bool dummyM = false;
+            const float ty = SampleWalkableFloorY(tx, tz, dummyM);
+            tmax_.Reset({tx, ty, tz}, yaw - 0.42f, world_);
+        }
     }
     else if (activeVehicleIdx_ == 0)
     {
@@ -5895,30 +6060,31 @@ void NativeEngine::StepSimulation(float dt)
         }
     }
 
-    // v15.0.0: Universal anti-fall-through grounding safety net for Hero, TMAX & ALL vehicles!
+    // v16.0.0: Exact walkable-surface grounding safety net (includes road +14.5cm, sidewalk +25.5cm & Maqam podium/stairs!)
     {
         auto& hsG = hero_.MutableState();
         if (activeVehicleIdx_ < 0)
         {
             if (!std::isfinite(hsG.position.x) || !std::isfinite(hsG.position.y) || !std::isfinite(hsG.position.z))
             {
-                hsG.position = {0.0f, world_.SampleTerrainHeight(0.0f, 46.5f), 46.5f};
+                hsG.position = {0.0f, world_.SampleTerrainHeight(0.0f, 48.0f), 48.0f};
                 hsG.velocity = {0.0f, 0.0f, 0.0f};
             }
-            const float gY = std::max(world_.SampleTerrainHeight(hsG.position.x, hsG.position.z), -0.25f);
+            bool inM = false;
+            const float gY = std::max(SampleWalkableFloorY(hsG.position.x, hsG.position.z, inM), -0.25f);
             if (hsG.position.y < gY) { hsG.position.y = gY; if (hsG.velocity.y < 0.0f) hsG.velocity.y = 0.0f; hsG.grounded = true; }
         }
         auto& tsG = tmax_.MutableState();
         if (std::isfinite(tsG.position.x) && std::isfinite(tsG.position.z))
         {
-            const float tY = std::max(world_.SampleTerrainHeight(tsG.position.x, tsG.position.z), -0.20f);
+            const float tY = std::max(world_.SampleTerrainHeight(tsG.position.x, tsG.position.z) + SampleSurfaceLift(tsG.position.x, tsG.position.z), -0.20f);
             if (!std::isfinite(tsG.position.y) || tsG.position.y < tY) { tsG.position.y = tY; tsG.velocity.y = std::max(0.0f, tsG.velocity.y); tsG.grounded = true; }
         }
         for (auto& car : cars_)
         {
             auto& csG = car.MutableState();
             if (!std::isfinite(csG.position.x) || !std::isfinite(csG.position.z)) continue;
-            const float cY = std::max(world_.SampleTerrainHeight(csG.position.x, csG.position.z), -0.20f);
+            const float cY = std::max(world_.SampleTerrainHeight(csG.position.x, csG.position.z) + SampleSurfaceLift(csG.position.x, csG.position.z), -0.20f);
             if (!std::isfinite(csG.position.y) || csG.position.y < cY) { csG.position.y = cY; csG.velocity.y = std::max(0.0f, csG.velocity.y); csG.grounded = true; }
         }
     }
@@ -6333,19 +6499,29 @@ void NativeEngine::RenderFrame(float dtSec)
     float frameDt = Clamp(dtSec, 0.001f, 0.12f);
     bool shieldLocked = false;
     {
-        std::lock_guard<std::mutex> slk(shieldMtx_);
-        frameDt = shield_.ValidateFrameDt(dtSec, monoRawS, bootS, paused_);
-        shield_.CheckHeartbeatWatchdog(monoRawS, paused_);
-        if (monoRawS >= nextNativeScanS_)
+        // v16.0.0 TITAN ENGINE: NEVER stall the OpenGL ES render thread with /proc scanning!
+        // Deep native hook/ELF scans run exclusively on AlgiersSecurityGuard's low-priority background thread!
+        std::unique_lock<std::mutex> slk(shieldMtx_, std::try_to_lock);
+        if (slk.owns_lock())
         {
-            RunPeriodicNativeScanLocked(nullptr);
-            // Jittered 4.2s..6.4s scan cadence (<0.3ms overhead, defeats fixed-timer hook bypass!)
-            const double jitter = 4.2 + static_cast<double>((shield_.Tick() * 37u) & 31u) * 0.07;
-            nextNativeScanS_ = monoRawS + jitter;
+            frameDt = shield_.ValidateFrameDt(dtSec, monoRawS, bootS, paused_);
+            shield_.CheckHeartbeatWatchdog(monoRawS, paused_);
+            shieldLocked = shield_.IsLockedDown();
         }
-        shieldLocked = shield_.IsLockedDown();
     }
     smoothedFps_ = Lerp(smoothedFps_, 1.0f / std::max(frameDt, 0.002f), 0.10f);
+
+    // v16.0.0: Ultra-light GL frame skip while paused behind Intro/Lobby UI — keeps GPU cool & streaming 3x faster!
+    if (paused_)
+    {
+        ++pausedFrameSkip_;
+        if ((pausedFrameSkip_ % 3) != 1)
+        {
+            glClearColor(0.03f, 0.05f, 0.09f, 1.0f);
+            glClear(GL_COLOR_BUFFER_BIT);
+            return;
+        }
+    }
 
     if (!paused_ && !shieldLocked)
     {
@@ -6503,7 +6679,7 @@ void NativeEngine::RenderFrame(float dtSec)
     ++shadowFrameCounter_;
 
     const auto tShStart = SteadyClock::now();
-    if (shadowFbo_ != 0)
+    if (shadowFbo_ != 0 && !paused_)
     {
         RenderShadowPass(lightVP, lightVP1, updateFar);
     }
@@ -6771,6 +6947,44 @@ void NativeEngine::RenderFrame(float dtSec)
         RenderPbrMesh(meshBusShelter_, Mat4::TransformModel(bs.pos, bs.yaw), nullptr, false, nullptr, nightEmissive);
     }
 
+    // v16.0.0: Realistic Maqam perimeter stone bollards, steel W-beam terrace guardrails, Corniche seawall barriers
+    //          + crisp white painted parking-bay stall lines around our 7 neatly organized Riadh El Feth cars!
+    if constexpr (!kNoRoadBarriers)
+    {
+        for (const auto& bl : bollards_)
+        {
+            if (LengthXZ(bl.pos - pPos) > std::min(maxDrawDist * 0.65f, 130.0f)) continue;
+            if (!IsSphereVisible(bl.pos + Vec3{0, 0.55f, 0}, 0.9f, maxDrawDist)) continue;
+            RenderPbrMesh(meshBollard_, Mat4::TransformModel(bl.pos, -bl.yaw));
+        }
+        for (const auto& gr : guardrails_)
+        {
+            if (LengthXZ(gr.pos - pPos) > std::min(maxDrawDist * 0.78f, 165.0f)) continue;
+            if (!IsSphereVisible(gr.pos + Vec3{0, 0.5f, 0}, 2.6f, maxDrawDist)) continue;
+            RenderPbrMesh(meshGuardrail_, Mat4::TransformModel(gr.pos, -gr.yaw));
+        }
+        for (const auto& jb : jerseys_)
+        {
+            if (LengthXZ(jb.pos - pPos) > std::min(maxDrawDist * 0.85f, 190.0f)) continue;
+            if (!IsSphereVisible(jb.pos + Vec3{0, 0.5f, 0}, 2.4f, maxDrawDist)) continue;
+            RenderPbrMesh(meshJersey_, Mat4::TransformModel(jb.pos, -jb.yaw));
+        }
+    }
+    if (LengthXZ(Vec3{0.0f, 42.0f, 54.2f} - pPos) < 95.0f)
+    {
+        const Vec3 paintW{0.84f, 0.86f, 0.88f};
+        static constexpr float kBayEdges[10] = {-28.5f, -22.5f, -16.5f, -10.5f, -4.5f, 4.5f, 10.5f, 16.5f, 22.5f, 28.5f};
+        for (float ex : kBayEdges)
+        {
+            RenderBatch(batchUnitBox_,
+                        Mat4::Translate({ex, 42.022f, 54.2f}) * Mat4::Scale({0.14f, 0.018f, 5.2f}),
+                        &paintW);
+        }
+        // Subtle front bumper stop stripes for West & East rows
+        RenderBatch(batchUnitBox_, Mat4::Translate({-16.5f, 42.022f, 51.55f}) * Mat4::Scale({24.1f, 0.018f, 0.14f}), &paintW);
+        RenderBatch(batchUnitBox_, Mat4::Translate({ 16.5f, 42.022f, 51.55f}) * Mat4::Scale({24.1f, 0.018f, 0.14f}), &paintW);
+    }
+
     // Textured Algerian Billboards, Road Signs, Graffiti Murals, Zellige Panels & Cafe El Bahdja Storefronts!
     glEnable(GL_POLYGON_OFFSET_FILL);
     glPolygonOffset(-1.0f, -1.5f);
@@ -6911,8 +7125,11 @@ void NativeEngine::RenderFrame(float dtSec)
     {
         const auto& ts = tmax_.GetState();
         const float totalPitch = ts.pitchRad + ts.wheelieAngleRad;
-        const Mat4 tm = Mat4::TransformWorld(ts.position, ts.yawRad, totalPitch, ts.leanRad);
-        RenderGroundContactShadow(ts.position, 0.56f, 1.18f, ts.yawRad, 0.44f);
+        const Vec3 tRenderPos{ts.position.x,
+                              std::max(ts.position.y, world_.SampleTerrainHeight(ts.position.x, ts.position.z) + SampleSurfaceLift(ts.position.x, ts.position.z)),
+                              ts.position.z};
+        const Mat4 tm = Mat4::TransformWorld(tRenderPos, ts.yawRad, totalPitch, ts.leanRad);
+        RenderGroundContactShadow(tRenderPos, 0.56f, 1.18f, ts.yawRad, 0.44f);
         if (activeMotoGlbSlot_ >= 22 && activeMotoGlbSlot_ <= 24 && extGlbs_[activeMotoGlbSlot_].ready)
         {
             RenderExternalGlbVehicle(activeMotoGlbSlot_, tm, tmaxWheelSpin_, Clamp(-ts.leanRad * 0.55f, -0.45f, 0.45f), false, nullptr);
@@ -6948,8 +7165,11 @@ void NativeEngine::RenderFrame(float dtSec)
         const auto& cs = cars_[i].GetState();
         const auto& sp = carCatalog_[i];
         if (!IsSphereVisible(cs.position + Vec3{0, 0.8f, 0}, 3.2f, maxDrawDist)) continue;
+        const Vec3 cRenderPos{cs.position.x,
+                              std::max(cs.position.y, world_.SampleTerrainHeight(cs.position.x, cs.position.z) + SampleSurfaceLift(cs.position.x, cs.position.z)),
+                              cs.position.z};
         const Mat4 cm = Mat4::TransformWorld(
-            cs.position, cs.yawRad,
+            cRenderPos, cs.yawRad,
             cs.terrainPitchRad + cs.bodyPitchRad,
             cs.terrainRollRad + cs.bodyRollRad);
         static constexpr int kDefaultPlayerCarGlb[7] = {0, 1, 2, 3, 4, 5, 8};
@@ -6958,7 +7178,7 @@ void NativeEngine::RenderFrame(float dtSec)
                           : kDefaultPlayerCarGlb[i % 7];
         // Keep persistent GLB active out to maxDrawDist when it is already ready, so a white parked car never pops to a different colored mesh!
         const bool usedGlb = extGlbs_[glbSlot].ready && LengthXZ(cs.position - pPos) < std::max(extLodDist * 1.45f, 190.0f);
-        RenderGroundContactShadow(cs.position, sp.trackWidthM * 0.64f, sp.lengthM * 0.50f, cs.yawRad, 0.54f);
+        RenderGroundContactShadow(cRenderPos, sp.trackWidthM * 0.64f, sp.lengthM * 0.50f, cs.yawRad, 0.54f);
         if (usedGlb)
         {
             const float spin = isActiveCar ? wheelSpinRad_ : carWheelSpin_[i];
@@ -6986,7 +7206,7 @@ void NativeEngine::RenderFrame(float dtSec)
             const float halfW = sp.wheelbaseM * 0.5f;
             if (!usedGlb)
             {
-                RenderDrivenCarWheels(cs.position, cs.yawRad,
+                RenderDrivenCarWheels(cRenderPos, cs.yawRad,
                                       cs.terrainPitchRad + cs.bodyPitchRad,
                                       cs.terrainRollRad + cs.bodyRollRad,
                                       halfT, -halfW, halfW, 0.34f,
@@ -7052,7 +7272,9 @@ void NativeEngine::RenderFrame(float dtSec)
     {
         const auto& ag = trAgents[ti];
         if (!IsSphereVisible(ag.position + Vec3{0, 0.9f, 0}, 3.6f, propDist)) continue;
-        const Mat4 am = Mat4::TransformWorld(ag.position, ag.yawRad, ag.pitchRad, 0.0f);
+        // v16.0.0: Exact road asphalt lift (+14.5cm) so AI traffic car tires rest solidly ON TOP of asphalt!
+        const Vec3 agPos{ag.position.x, ag.position.y + 0.145f, ag.position.z};
+        const Mat4 am = Mat4::TransformWorld(agPos, ag.yawRad, ag.pitchRad, 0.0f);
         static constexpr int kTrafficCarSlots[32] = {
             1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,
             72,73,74,75,76,77,78,79, // Sports, coupe, rally, luxury & armored SUVs
@@ -7070,7 +7292,7 @@ void NativeEngine::RenderFrame(float dtSec)
                 const float spdFrac = Clamp(ag.speedMs / 10.5f, 0.0f, 1.8f);
                 const float aiSpin = (ag.speedMs < 0.18f) ? 0.0f : (trafficWheelSpin_ * spdFrac + static_cast<float>(ti) * 0.9f);
                 RenderExternalGlbVehicle(glbSlot, am, aiSpin, ag.steerRad, false, nullptr);
-                RenderGroundContactShadow(ag.position, 0.98f, 2.05f, ag.yawRad, 0.42f);
+                RenderGroundContactShadow(agPos, 0.98f, 2.05f, ag.yawRad, 0.42f);
             }
             else
             {
@@ -7225,6 +7447,16 @@ void NativeEngine::RenderShadowCasters(const Mat4& lightVP, float shCull, bool f
             {
                 if (LengthXZ(jb.pos - pPos) < shCull)
                     RenderPbrMesh(meshJersey_, Mat4::TransformModel(jb.pos, -jb.yaw), nullptr, true, &lightVP);
+            }
+            for (const auto& gr : guardrails_)
+            {
+                if (LengthXZ(gr.pos - pPos) < shCull)
+                    RenderPbrMesh(meshGuardrail_, Mat4::TransformModel(gr.pos, -gr.yaw), nullptr, true, &lightVP);
+            }
+            for (const auto& bl : bollards_)
+            {
+                if (LengthXZ(bl.pos - pPos) < std::min(shCull, 44.0f))
+                    RenderPbrMesh(meshBollard_, Mat4::TransformModel(bl.pos, -bl.yaw), nullptr, true, &lightVP);
             }
             for (const auto& br : barrages_)
             {
@@ -8325,7 +8557,7 @@ void NativeEngine::InitAlgerianNpcs()
             if (!IsPointClearForNpc(px, pz, 0.65f, false, -1)) continue;
             AlgerianNpc po{};
             po.extGlbSlot = (op == 1) ? 93 : 64;
-            po.pos = po.homePos = po.walkGoal = {px, world_.SampleTerrainHeight(px, pz), pz};
+            po.pos = po.homePos = po.walkGoal = {px, world_.SampleTerrainHeight(px, pz) + SampleSurfaceLift(px, pz), pz};
             po.yawRad = po.targetYawRad = polPos[op][2];
             po.behavior = po.baseBehavior = NpcBehavior::PoliceDirecting;
             po.heightScale = 1.0f;
@@ -8373,7 +8605,7 @@ void NativeEngine::InitAlgerianNpcs()
 
         AlgerianNpc c{};
         c.extGlbSlot = pickedSlot;
-        c.pos = {nx, world_.SampleTerrainHeight(nx, nz), nz};
+        c.pos = {nx, world_.SampleTerrainHeight(nx, nz) + SampleSurfaceLift(nx, nz), nz};
         c.homePos = c.pos;
         c.prevCheckX = nx;
         c.prevCheckZ = nz;
@@ -8891,8 +9123,11 @@ void NativeEngine::StepAlgerianNpcs(float dt)
             }
         }
 
-        // Ground snap flush to Algiers terrain
-        n.pos.y = world_.SampleTerrainHeight(n.pos.x, n.pos.z);
+        // v16.0.0: Exact walkable ground snap (sidewalks +25.5cm, road asphalt +14.5cm, Maqam podium/stairs!) — ZERO sunk NPC feet!
+        {
+            bool npcInMosque = false;
+            n.pos.y = SampleWalkableFloorY(n.pos.x, n.pos.z, npcInMosque);
+        }
 
         // Smooth heading, gait stride synced strictly to ground distance (zero foot slip!), & animation blending!
         n.yawRad += WrapAngleDiff(n.targetYawRad, n.yawRad) * Clamp(dt * 7.0f, 0.0f, 1.0f);
@@ -8921,9 +9156,9 @@ void NativeEngine::StepAlgerianNpcs(float dt)
 void NativeEngine::RenderAlgerianNpcs(bool shadowOnly, const Mat4* lightVP)
 {
     const Vec3 pPos = hero_.GetState().position;
-    const float maxDist = shadowOnly ? 44.0f : std::min(drawDistanceM_ * 0.62f, 132.0f);
+    const float maxDist = shadowOnly ? 36.0f : std::min(drawDistanceM_ * 0.56f, 118.0f);
     const float maxDistSq = maxDist * maxDist;
-    const size_t drawLim = std::min<size_t>(npcs_.size(), static_cast<size_t>(shadowOnly ? std::min(maxNpcDraw_, 16) : maxNpcDraw_));
+    const size_t drawLim = std::min<size_t>(npcs_.size(), static_cast<size_t>(shadowOnly ? std::min(maxNpcDraw_, 10) : maxNpcDraw_));
 
     // Zero-allocation reusable candidate cache (prevents per-frame heap churn!)
     npcVisCache_.clear();
@@ -8975,12 +9210,8 @@ void NativeEngine::RenderAlgerianNpcs(bool shadowOnly, const Mat4* lightVP)
 
         // v13.0.0: Real CSM shadow casts crisp silhouette beneath pedestrians (no square box!)
 
-        const bool isSpecialState = (n.combatState != AlgerianNpc::CombatState::Calm);
-        if (lod == Core::PedAnimLod::SimpleRig && !n.isSeated && !n.isCriminal && !n.isArmedPolice && !isSpecialState)
-        {
-            RenderExternalGlb(useSlot, hm, 1.0f, nullptr, 8.0f, shadowOnly, lightVP);
-        }
-        else
+        // v16.0.0: Real articulated 14-bone skeletal animation on EVERY visible bot — ZERO frozen/boneless statues!
+        (void)lod;
         {
             Core::HumanPoseParams hp{};
             hp.heightM = extGlbs_[useSlot].skeleton.heightM;
@@ -8990,7 +9221,7 @@ void NativeEngine::RenderAlgerianNpcs(bool shadowOnly, const Mat4* lightVP)
             hp.sprint01 = (n.behavior == NpcBehavior::ReactiveDodge || n.isCriminal || (n.isArmedPolice && (wantedStars_ > 0 || n.chaseTargetNpc >= 0))) ? 0.90f : 0.0f;
             hp.actionPhase = n.actionPhase;
             hp.armActionBlend = n.armBlend01;
-            hp.headYawRad = std::sin(n.actionPhase * 0.65f) * 0.14f;
+            hp.headYawRad = std::sin(n.actionPhase * 0.72f + static_cast<float>(c.idx) * 1.1f) * 0.18f;
 
             if (n.combatState == AlgerianNpc::CombatState::Dying ||
                 n.combatState == AlgerianNpc::CombatState::Dead)
@@ -10546,7 +10777,8 @@ void NativeEngine::RenderAlgiersStreetRealismV9(bool shadowOnly, const Mat4* lig
             kYaw = std::atan2(bx - kx, -(bz - kz));
             stride = 0.34f + 0.28f * std::abs(std::cos(worldTimeS_ * pk.speed + pk.phase));
         }
-        const float ky = world_.SampleTerrainHeight(kx, kz);
+        bool kidInM = false;
+        const float ky = SampleWalkableFloorY(kx, kz, kidInM);
         const int kidSlot = (pk.slotInGroup == 0 && extGlbs_[60].ready) ? 60
                           : (pk.slotInGroup == 1 && extGlbs_[61].ready) ? 61
                           : (extGlbs_[62].ready ? 62 : -1);

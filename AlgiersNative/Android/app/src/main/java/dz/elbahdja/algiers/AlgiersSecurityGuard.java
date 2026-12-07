@@ -126,21 +126,32 @@ public final class AlgiersSecurityGuard {
         if (started) return;
         started = true;
 
-        // 1. Immediate startup static + environment integrity + asset SHA-256 manifest audit (async, 0 UI lag!)
+        // 1. v16.0.0 TITAN ENGINE: Fast lightweight startup checks (ZERO disk contention while intro/textures/GLBs stream!)
         exec.execute(() -> {
+            try { Thread.currentThread().setPriority(Thread.MIN_PRIORITY); } catch (Throwable ignored) {}
             runEnvironmentChecks();
             verifyDexHash();
-            verifyAssetIntegrityManifest();
             sendChallengeHeartbeat();
         });
 
-        // 2. Periodic rolling challenge-response heartbeat every 5 seconds (defeats smali patching!)
-        exec.scheduleWithFixedDelay(() -> {
+        // 2. Defer sequential SHA-256 asset manifest audit by 12s so first-frame textures & 3D GLBs load lag-free!
+        exec.schedule(() -> {
             try {
-                runEnvironmentChecks();
+                Thread.currentThread().setPriority(Thread.MIN_PRIORITY);
+                verifyAssetIntegrityManifest();
                 sendChallengeHeartbeat();
             } catch (Throwable ignored) {}
-        }, 5L, 5L, TimeUnit.SECONDS);
+        }, 12L, TimeUnit.SECONDS);
+
+        // 3. Periodic rolling challenge-response heartbeat + off-GL-thread native scan every 18s (ZERO GL render stalls!)
+        exec.scheduleWithFixedDelay(() -> {
+            try {
+                Thread.currentThread().setPriority(Thread.MIN_PRIORITY);
+                runEnvironmentChecks();
+                NativeBridge.nativeRunDeepSecurityScan();
+                sendChallengeHeartbeat();
+            } catch (Throwable ignored) {}
+        }, 18L, 18L, TimeUnit.SECONDS);
     }
 
     public void triggerDeepScanNow(Runnable onCompleteUi) {
@@ -538,6 +549,8 @@ public final class AlgiersSecurityGuard {
                     }
                 }
                 String gotHash = toHex(fMd.digest());
+                // v16.0.0: Yield briefly between hashed files so gameplay frame pacing never stutters on eMMC phones!
+                try { Thread.sleep(5L); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); return; }
                 if (gotSize != expSize || !gotHash.equalsIgnoreCase(expHash)) {
                     markAssetFailed("ملف معدّل: " + rel);
                     return;

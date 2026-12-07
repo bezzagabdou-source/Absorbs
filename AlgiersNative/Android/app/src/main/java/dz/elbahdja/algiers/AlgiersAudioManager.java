@@ -118,6 +118,8 @@ public final class AlgiersAudioManager {
 
     // Real recorded streaming MediaPlayers (city ambience, real human Algerian Adhan, active voice/meme)
     private MediaPlayer ambPlayer;
+    private MediaPlayer introMusicPlayer;
+    private volatile boolean gameplayActive = false; // v16.0.0: Street chatter/city noise strictly ONLY inside gameplay!
     private MediaPlayer adhanPlayer;
     private MediaPlayer voicePlayer;
 
@@ -545,7 +547,7 @@ public final class AlgiersAudioManager {
     public void updateCafeChaabiAudio(float cafeProx01) {
         lastCafeProx01 = Math.max(0f, Math.min(1f, cafeProx01));
         if (chaabiTracks.isEmpty()) return;
-        if (muted || paused || adhanPlayingCall || chaabiUserPaused || lastCafeProx01 < 0.04f) {
+        if (!gameplayActive || muted || paused || adhanPlayingCall || chaabiUserPaused || lastCafeProx01 < 0.04f) {
             if (chaabiPlayer != null) {
                 try {
                     chaabiPlayer.setVolume(0f, 0f);
@@ -730,10 +732,11 @@ public final class AlgiersAudioManager {
 
     private void initAmbientAndAdhanPlayers() {
         // 1. REAL recorded coastal Mediterranean city street ambience (cars, mopeds, seagulls, voices!)
+        //    v16.0.0: Prepared PAUSED & SILENT (autoStart=false) — starts ONLY after user enters gameplay!
         String ambPath = availableHuman.contains("amb_city_real.ogg")
                 ? "audio/human/amb_city_real.ogg"
                 : "audio/amb_algiers_city.wav";
-        ambPlayer = createLoopingPlayer(ambPath, 0.24f);
+        ambPlayer = createLoopingPlayer(ambPath, 0f, false);
 
         // 2. COMPLETE UNTRUNCATED human Algerian Adhan — always begins cleanly at 00:00 ("Allahu Akbar")
         //    and finishes completely through closing "La ilaha illa Allah" with a respectful pause before replay!
@@ -741,6 +744,53 @@ public final class AlgiersAudioManager {
                 ? "audio/human/adhan_algiers.ogg"
                 : "audio/amb_mosque_serenity.wav";
         adhanPlayer = createAdhanPlayer(adhanPath);
+    }
+
+    /** v16.0.0: Plays original cinematic Andalusi-Orchestral theme strictly during Intro & Lobby screens! */
+    public void startIntroMusic() {
+        if (gameplayActive) return;
+        if (introMusicPlayer == null) {
+            introMusicPlayer = createLoopingPlayer("audio/intro_theme.ogg", muted ? 0f : 0.42f * volMaster, !muted && !paused);
+            if (introMusicPlayer == null) {
+                introMusicPlayer = createLoopingPlayer("audio/intro_theme.wav", muted ? 0f : 0.42f * volMaster, !muted && !paused);
+            }
+        } else if (!muted && !paused) {
+            try {
+                float v = 0.42f * volMaster;
+                introMusicPlayer.setVolume(v, v);
+                if (!introMusicPlayer.isPlaying()) introMusicPlayer.start();
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    /** v16.0.0: Releases intro/lobby music completely (0 RAM!) when entering live Algiers streets. */
+    public void stopAndReleaseIntroMusic() {
+        if (introMusicPlayer != null) {
+            try { if (introMusicPlayer.isPlaying()) introMusicPlayer.stop(); } catch (Throwable ignored) {}
+            try { introMusicPlayer.release(); } catch (Throwable ignored) {}
+            introMusicPlayer = null;
+        }
+    }
+
+    /** v16.0.0: Gates ALL Algerian street chatter, city noise, engine loops, radio & voices strictly to gameplay! */
+    public void setGameplayActive(boolean active) {
+        this.gameplayActive = active;
+        if (active) {
+            stopAndReleaseIntroMusic();
+            if (ambPlayer != null && !muted && !paused) {
+                try {
+                    float v = 0.24f * volMaster * volAmbience;
+                    ambPlayer.setVolume(v, v);
+                    if (!ambPlayer.isPlaying()) ambPlayer.start();
+                } catch (Throwable ignored) {}
+            }
+        } else {
+            if (ambPlayer != null) try { ambPlayer.setVolume(0f, 0f); if (ambPlayer.isPlaying()) ambPlayer.pause(); } catch (Throwable ignored) {}
+            if (adhanPlayer != null) try { adhanPlayer.setVolume(0f, 0f); if (adhanPlayer.isPlaying()) adhanPlayer.pause(); } catch (Throwable ignored) {}
+            if (chaabiPlayer != null) try { chaabiPlayer.setVolume(0f, 0f); if (chaabiPlayer.isPlaying()) chaabiPlayer.pause(); chaabiPlayingNow = false; } catch (Throwable ignored) {}
+            synchronized (playerLock) { releaseVoicePlayerLocked(); }
+            startIntroMusic();
+        }
     }
 
     private MediaPlayer createAdhanPlayer(String assetPath) {
@@ -769,7 +819,7 @@ public final class AlgiersAudioManager {
         }
     }
 
-    private MediaPlayer createLoopingPlayer(String assetPath, float initVol) {
+    private MediaPlayer createLoopingPlayer(String assetPath, float initVol, boolean autoStart) {
         try {
             AssetFileDescriptor afd = assets.openFd(assetPath);
             MediaPlayer mp = new MediaPlayer();
@@ -782,7 +832,7 @@ public final class AlgiersAudioManager {
             mp.setLooping(true);
             mp.setVolume(muted ? 0f : initVol, muted ? 0f : initVol);
             mp.prepare();
-            mp.start();
+            if (autoStart) mp.start();
             return mp;
         } catch (Throwable t) {
             Log.w(TAG, "Looping asset skipped: " + assetPath + " (" + t.getMessage() + ")");
@@ -909,6 +959,7 @@ public final class AlgiersAudioManager {
     }
 
     public void handleEvent(int code) {
+        if (!gameplayActive) return; // v16.0.0: Zero street chatter/SFX while on Intro or Lobby!
         switch (code) {
             case NativeBridge.AE_LIGHTER_FLICK:  playOneShot(sfxLighter, 0.85f, 1.0f); break;
             case NativeBridge.AE_SMOKE_INHALE:   playOneShot(sfxInhale, 0.75f, 1.0f); break;
@@ -1090,6 +1141,7 @@ public final class AlgiersAudioManager {
     }
 
     public void updateEngineAudio(int mode, int vehIdx, float speedKmh, float rpm, float tireSqueal01, float mosqueProx01) {
+        if (!gameplayActive) return; // v16.0.0: Never play city/engine/street ambience before entering game!
         if (!loopsStarted) ensureEngineLoopsStarted();
         if (muted || paused) {
             setLoopVol(tmaxStreamId, 0f, 1f);
@@ -1183,9 +1235,18 @@ public final class AlgiersAudioManager {
         muted = !muted;
         if (muted) {
             synchronized (playerLock) { releaseVoicePlayerLocked(); }
+            if (introMusicPlayer != null) try { introMusicPlayer.setVolume(0f, 0f); } catch (Throwable ignored) {}
             if (ambPlayer != null) try { ambPlayer.setVolume(0f, 0f); } catch (Throwable ignored) {}
             if (adhanPlayer != null) try { adhanPlayer.setVolume(0f, 0f); } catch (Throwable ignored) {}
             if (chaabiPlayer != null) try { chaabiPlayer.setVolume(0f, 0f); if (chaabiPlayer.isPlaying()) chaabiPlayer.pause(); chaabiPlayingNow = false; } catch (Throwable ignored) {}
+        } else if (!gameplayActive && !paused) {
+            startIntroMusic();
+        } else if (gameplayActive && !paused && ambPlayer != null) {
+            try {
+                float v = 0.24f * volMaster * volAmbience;
+                ambPlayer.setVolume(v, v);
+                if (!ambPlayer.isPlaying()) ambPlayer.start();
+            } catch (Throwable ignored) {}
         }
         return muted;
     }
@@ -1197,6 +1258,7 @@ public final class AlgiersAudioManager {
     public void onPause() {
         paused = true;
         soundPool.autoPause();
+        if (introMusicPlayer != null) try { if (introMusicPlayer.isPlaying()) introMusicPlayer.pause(); } catch (Throwable ignored) {}
         if (ambPlayer != null) try { if (ambPlayer.isPlaying()) ambPlayer.pause(); } catch (Throwable ignored) {}
         if (adhanPlayer != null) try { if (adhanPlayer.isPlaying()) adhanPlayer.pause(); } catch (Throwable ignored) {}
         if (chaabiPlayer != null) try { if (chaabiPlayer.isPlaying()) chaabiPlayer.pause(); chaabiPlayingNow = false; } catch (Throwable ignored) {}
@@ -1208,6 +1270,11 @@ public final class AlgiersAudioManager {
     public void onResume() {
         paused = false;
         soundPool.autoResume();
+        if (!gameplayActive) {
+            // v16.0.0: Only intro/lobby music resumes on menus — NEVER Algerian street chatter!
+            if (introMusicPlayer != null && !muted) try { introMusicPlayer.start(); } catch (Throwable ignored) {}
+            return;
+        }
         if (ambPlayer != null && !muted) try { ambPlayer.start(); } catch (Throwable ignored) {}
         if (adhanPlayer != null && !muted && adhanPlayingCall) try { adhanPlayer.start(); } catch (Throwable ignored) {}
         synchronized (playerLock) {
@@ -1216,6 +1283,7 @@ public final class AlgiersAudioManager {
     }
 
     public void release() {
+        stopAndReleaseIntroMusic();
         synchronized (playerLock) { releaseVoicePlayerLocked(); }
         releaseChaabiPlayer();
         if (ambPlayer != null) {

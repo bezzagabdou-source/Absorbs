@@ -1225,21 +1225,22 @@ inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneGlobalPoses(
     }
     else
     {
-        const float hipAmp  = Lerp(0.44f, 0.80f, sp) * mv * d;
-        const float kneeAmp = Lerp(0.58f, 1.05f, sp) * mv * d;
-        const float armAmp  = Lerp(0.38f, 0.78f, sp) * mv * (0.45f + 0.55f * d);
-        const float idleSway = (1.0f - mv) * 0.014f * std::sin(t * 1.15f);
+        // v16.0.0: Expressive natural 14-bone skeletal gait & lifelike idle presence (zero stiff mannequins!)
+        const float hipAmp  = Lerp(0.52f, 0.88f, sp) * mv * d;
+        const float kneeAmp = Lerp(0.68f, 1.14f, sp) * mv * d;
+        const float armAmp  = Lerp(0.46f, 0.86f, sp) * mv * (0.48f + 0.52f * d);
+        const float idleSway = (1.0f - mv) * 0.022f * std::sin(t * 1.25f);
 
         // Pelvis bob, deep authentic tactical crouch/cover drop, athletic weight shift at idle, lift on jump
-        rootOffset.y = (std::abs(sL) * Lerp(0.018f, 0.034f, sp) * mv * d
-                        - 0.015f * sp * mv
-                        + 0.0035f * breath
+        rootOffset.y = (std::abs(sL) * Lerp(0.022f, 0.038f, sp) * mv * d
+                        - 0.014f * sp * mv
+                        + 0.0055f * breath
                         - 0.185f * cr
                         + 0.055f * jt) * H;
-        rootOffset.x = (1.0f - mv) * 0.008f * std::sin(t * 0.85f);
+        rootOffset.x = (1.0f - mv) * 0.012f * std::sin(t * 0.90f);
 
-        localRot[LBS_PELVIS] = LbsMat4::RotY(0.068f * sL * mv * d - 0.12f * cr * (1.0f - mv))
-                             * LbsMat4::RotZ(idleSway + 0.025f * cL * mv * d + Clamp(p.turnBankRad * 0.25f, -0.06f, 0.06f));
+        localRot[LBS_PELVIS] = LbsMat4::RotY(0.088f * sL * mv * d + (1.0f - mv) * 0.032f * std::sin(t * 0.72f) - 0.12f * cr * (1.0f - mv))
+                             * LbsMat4::RotZ(idleSway + 0.032f * cL * mv * d + Clamp(p.turnBankRad * 0.28f, -0.07f, 0.07f));
 
         // Combat/smoking expressive upper-body modifiers
         float extraTwist = 0.0f;
@@ -1425,8 +1426,7 @@ inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneGlobalPoses(
         }
     }
 
-    // v12.0.0: Exact FK Lowest-Foot Ground Anchor — mathematically guarantees zero floating or sinking
-    //          sneaker soles during idle, walk, sprint, tactical crouch/cover, pistol aim & knife slash!
+    // v16.0.0: Exact FK Lowest-Foot Ground Anchor (+1.2cm sole cushion so sneakers sit solidly ON TOP of terrain/roads!)
     if (p.mode != HumanAnimMode::RagdollFall &&
         p.mode != HumanAnimMode::ProneDuck &&
         p.mode != HumanAnimMode::Seated &&
@@ -1436,7 +1436,7 @@ inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneGlobalPoses(
         const float yL = globalPose[LBS_FOOT_L].TransformPoint({0.0f, -soleDrop, 0.0f}).y;
         const float yR = globalPose[LBS_FOOT_R].TransformPoint({0.0f, -soleDrop, 0.0f}).y;
         const float minSoleY = std::min(yL, yR);
-        const float lift = Clamp(-minSoleY, -0.22f * H, 0.22f * H) * (1.0f - jt);
+        const float lift = Clamp(0.012f - minSoleY, -0.22f * H, 0.24f * H) * (1.0f - jt);
         for (int i = 0; i < kLbsBoneCount; ++i)
         {
             globalPose[i].m[13] += lift;

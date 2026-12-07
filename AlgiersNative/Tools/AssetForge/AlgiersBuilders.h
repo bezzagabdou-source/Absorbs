@@ -28,19 +28,20 @@ inline SceneModel BuildMaqamEchahid()
     m.name = "MaqamEchahid";
     MeshBuilder b(m);
 
-    // v7.0.0: Royal honed Algerian cream travertine, warm golden marble, slate-charcoal borders & zellige medallion!
-    const int matTravOuter    = m.AddMaterial({"Maqam_WarmConcrete",     ColorRGBA::FromSRGB8(216, 194, 154), 0.0f, 0.68f});
-    const int matTravInner    = m.AddMaterial({"Maqam_ConcreteVault",    ColorRGBA::FromSRGB8(178, 156, 118), 0.0f, 0.76f});
-    const int matTravSeam     = m.AddMaterial({"Maqam_ConcreteFlute",    ColorRGBA::FromSRGB8(122, 104, 76),  0.0f, 0.84f});
-    const int matGraniteDark  = m.AddMaterial({"Plaza_SlateGranite",     ColorRGBA::FromSRGB8(74, 80, 86),    0.06f, 0.44f});
-    const int matGraniteWarm  = m.AddMaterial({"Plaza_OchreGranite",     ColorRGBA::FromSRGB8(226, 208, 174), 0.04f, 0.36f});
-    const int matMarbleCream  = m.AddMaterial({"Plaza_CreamMarble",      ColorRGBA::FromSRGB8(240, 230, 208), 0.05f, 0.28f});
-    const int matMarbleGold   = m.AddMaterial({"Plaza_GoldenMarble",     ColorRGBA::FromSRGB8(204, 170, 114), 0.06f, 0.32f});
+    // v16.0.0: Authentic real-life Maqam Echahid (El Madania, Algiers) cool weathered reinforced-concrete GREY,
+    //          deep recessed formwork flute ribs, honed pale/mid/charcoal granite plaza & patinated bronze statues!
+    const int matTravOuter    = m.AddMaterial({"Maqam_WarmConcrete",     ColorRGBA::FromSRGB8(184, 188, 193), 0.0f, 0.72f});
+    const int matTravInner    = m.AddMaterial({"Maqam_ConcreteVault",    ColorRGBA::FromSRGB8(142, 147, 154), 0.0f, 0.78f});
+    const int matTravSeam     = m.AddMaterial({"Maqam_ConcreteFlute",    ColorRGBA::FromSRGB8(88, 94, 102),   0.0f, 0.86f});
+    const int matGraniteDark  = m.AddMaterial({"Plaza_SlateGranite",     ColorRGBA::FromSRGB8(68, 74, 82),    0.06f, 0.46f});
+    const int matGraniteWarm  = m.AddMaterial({"Plaza_OchreGranite",     ColorRGBA::FromSRGB8(162, 166, 171), 0.04f, 0.40f});
+    const int matMarbleCream  = m.AddMaterial({"Plaza_CreamMarble",      ColorRGBA::FromSRGB8(204, 207, 211), 0.05f, 0.34f});
+    const int matMarbleGold   = m.AddMaterial({"Plaza_GoldenMarble",     ColorRGBA::FromSRGB8(136, 141, 148), 0.06f, 0.38f});
     const int matLawn         = m.AddMaterial({"Maqam_TerraceLawn",      ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.88f});
-    const int matTurretStone  = m.AddMaterial({"Turret_CarvedLimestone", ColorRGBA::FromSRGB8(222, 202, 164), 0.0f, 0.60f});
-    const int matMashrabiya   = m.AddMaterial({"Turret_Mashrabiya",      ColorRGBA::FromSRGB8(202, 176, 130), 0.0f, 0.68f});
-    const int matZelligeTurq  = m.AddMaterial({"Turret_ZelligeTeal",     ColorRGBA::FromSRGB8(14, 124, 128),  0.14f, 0.24f});
-    const int matBronze       = m.AddMaterial({"Statue_AgedBronze",      ColorRGBA::FromSRGB8(52, 58, 46),    0.84f, 0.34f});
+    const int matTurretStone  = m.AddMaterial({"Turret_CarvedLimestone", ColorRGBA::FromSRGB8(168, 173, 179), 0.0f, 0.66f});
+    const int matMashrabiya   = m.AddMaterial({"Turret_Mashrabiya",      ColorRGBA::FromSRGB8(126, 132, 140), 0.0f, 0.74f});
+    const int matZelligeTurq  = m.AddMaterial({"Turret_ZelligeTeal",     ColorRGBA::FromSRGB8(16, 122, 130),  0.14f, 0.24f});
+    const int matBronze       = m.AddMaterial({"Statue_AgedBronze",      ColorRGBA::FromSRGB8(52, 58, 50),    0.84f, 0.34f});
     const int matSteelMast    = m.AddMaterial({"Mast_LatticeSteel",      ColorRGBA::FromSRGB8(84, 88, 92),    0.82f, 0.38f});
     const int matGoldBrass    = m.AddMaterial({"Finial_PolishedBrass",   ColorRGBA::FromSRGB8(218, 172, 50),  0.94f, 0.18f});
     const int matFlameCore    = m.AddMaterial({"EternalFlame_Emissive",  ColorRGBA::FromSRGB8(255, 144, 22),  0.0f, 0.10f, {1.8f, 0.72f, 0.10f}});
@@ -1190,7 +1191,9 @@ inline SceneModel BuildAlgiersHaussmannBuilding(bool withCafeGround = false)
     const float groundH = 4.1f;
     const float totalH = groundH + (floors - 1) * floorH;
 
-    // Core facade block + heavy ground stone wainscot + horizontal floor stringcourses + terracotta roof cornice
+    // Core facade block + deep -3.2m underground foundation skirt (ZERO floating buildings on Algiers slopes!)
+    // + heavy ground stone wainscot + horizontal floor stringcourses + terracotta roof cornice
+    b.AddBox(matPlinth, {0, -1.60f, 0}, {W + 0.32f, 3.20f, D + 0.32f});
     b.AddBox(matPlaster, {0, totalH * 0.5f, 0}, {W, totalH, D});
     b.AddBox(withCafeGround ? matZellige : matPlinth, {0, 0.90f, 0}, {W + 0.22f, 1.80f, D + 0.22f});
     b.AddBox(matCream, {0, groundH, 0}, {W + 0.44f, 0.36f, D + 0.44f});
@@ -1374,6 +1377,8 @@ inline SceneModel BuildAlgiersCasbahHouse()
     const int matDark  = m.AddMaterial({"Casbah_WinDark",    ColorRGBA::FromSRGB8(26, 32, 40),    0.1f, 0.40f});
     const int matStone = m.AddMaterial({"Casbah_StepStone",  ColorRGBA::FromSRGB8(148, 138, 120), 0.0f, 0.84f});
 
+    // Deep -3.0m Casbah hillside stone retaining skirt so stepped-hill houses NEVER float!
+    b.AddBox(matStone, {0, -1.50f, 0}, {9.64f, 3.00f, 9.84f});
     b.AddBox(matLime, {0, 1.9f, 0}, {9.4f, 3.8f, 9.6f});
     b.AddBox(matBase, {0, 0.72f,0}, {9.56f, 1.44f, 9.76f});
     b.AddBox(matLime, {0, 5.4f, 0.65f}, {9.6f, 3.3f, 11.0f});

@@ -369,6 +369,8 @@ public final class MainActivity extends Activity {
         root.addView(introView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         introView.startIntro();
+        // v16.0.0: Play ONLY original cinematic Andalusi-Orchestral music during Intro & Lobby (ZERO street chatter!)
+        if (audio != null) audio.startIntroMusic();
 
         setContentView(root);
         applyImmersiveFullscreen();
@@ -428,7 +430,7 @@ public final class MainActivity extends Activity {
         topBar.setPadding((int)(20 * dp), (int)(14 * dp), (int)(20 * dp), 0);
 
         TextView brandPill = new TextView(this);
-        brandPill.setText("🇩🇿  DZ · 16   |   v15.0 APEX");
+        brandPill.setText("🇩🇿  DZ · 16   |   v16.0 TITAN");
         brandPill.setTextColor(0xFFFFE07A);
         brandPill.setTextSize(10.0f);
         brandPill.setTypeface(Typeface.DEFAULT_BOLD);
@@ -669,6 +671,8 @@ public final class MainActivity extends Activity {
             restoreProgress();
         }
         NativeBridge.nativeSetPaused(false);
+        // v16.0.0: Release intro music (0 RAM!) & activate authentic Algerian street ambience/chatter ONLY now inside gameplay!
+        if (audio != null) audio.setGameplayActive(true);
         if (glInitError != null) {
             hudView.showSubtitle("⚠️ خطأ في تشغيل الرسوميات: " + glInitError,
                     "GLES 3.0 Error: " + glInitError, true, 12000L);
@@ -676,8 +680,8 @@ public final class MainActivity extends Activity {
             openSettingsPanel(initialTab);
         } else {
             hudView.showSubtitle(
-                    "🇩🇿 مرحباً بك في الجزائر حومتي 16 (v15 APEX) · 41 مركبة · 🛡️ DZAIR-SHIELD مفعّل!",
-                    "Welcome to ALGER HOMTI 16 v15 APEX · 41 Vehicles · DZAIR-SHIELD Active",
+                    "🇩🇿 مرحباً بك في الجزائر حومتي 16 (v16 TITAN) · ظلال 2048 HD · 🛡️ DZAIR-SHIELD!",
+                    "Welcome to ALGER HOMTI 16 v16 TITAN · 2048 HD Shadows · DZAIR-SHIELD Active",
                     false, 4800L);
         }
     }

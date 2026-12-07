@@ -31,45 +31,47 @@ struct QualityProfile
 };
 
 // Index: 0 = Low, 1 = Medium, 2 = High, 3 = Ultra4K
+// v16.0.0 TITAN ENGINE: Always-crisp 2048 HD Fast-Z hardware shadows (8 MB DEPTH16 single-cascade on 4GB,
+//                       16 MB dual-cascade 4096x2048 on 6GB/8GB+) with staggered far refresh & tight cull!
 inline constexpr QualityProfile kQualityProfiles[4] = {
-    // 0: Low — battery / entry-level phones (fast 1-cascade depth-only shadow, bilinear mipmaps)
+    // 0: Low — battery / 2-3GB phones (crisp 1024 Fast-Z shadow, bilinear mipmaps, ultra-light draw radius)
     {
         "Low",
-        130.0f,
-        512, 1, 1,
-        34.0f, 0.0f,
-        46.0f, 0.0f,
+        135.0f,
+        1024, 1, 1,
+        36.0f, 0.0f,
+        48.0f, 0.0f,
         false, 1.0f, 256,
         false, false
     },
-    // 1: Medium — 4GB RAM APEX-Tuned preset! Full 2-cascade Fast-Z CSM + 4x Aniso + golden shafts + film grade,
-    //             bilinear mipmaps (2x less GPU bandwidth on Mali/Adreno) & staggered far-cascade update!
+    // 1: Medium — 4GB RAM TITAN preset! TRUE 2048x2048 HD Fast-Z shadow (8 MB DEPTH16, 1 tight cascade = HALF draw calls!),
+    //             4x Aniso, bilinear mipmaps (2x less Mali/Adreno bandwidth!), crisp sun shafts & film grade!
     {
         "Medium",
-        210.0f,
-        768, 2, 3,
-        24.0f, 114.0f,
-        36.0f, 132.0f,
+        185.0f,
+        2048, 1, 1,
+        48.0f, 0.0f,
+        62.0f, 0.0f,
         false, 4.0f, 384,
         true, true
     },
-    // 2: High — crisp UE5 look on standard 4–6 GB phones, 1024x2048 Fast-Z CSM + 4x Aniso
+    // 2: High — 6GB phones: TRUE 2048x2048 x 2 Fast-Z CSM (4096x2048 DEPTH16 = 16 MB), far updated every 4 frames!
     {
         "High",
-        250.0f,
-        1024, 2, 2,
-        24.0f, 124.0f,
-        38.0f, 145.0f,
-        true, 4.0f, 512,
+        235.0f,
+        2048, 2, 4,
+        32.0f, 128.0f,
+        46.0f, 146.0f,
+        false, 4.0f, 512,
         true, true
     },
-    // 3: Ultra4K — flagship 8+ GB phones & emulators, 1536x3072 Fast-Z CSM + 8x Aniso
+    // 3: Ultra4K — 8GB+ flagship phones: 2048x2048 x 2 Fast-Z CSM, 8x Aniso, trilinear mipmaps, long skyline!
     {
         "Ultra4K",
-        380.0f,
-        1536, 2, 1,
-        26.0f, 148.0f,
-        42.0f, 172.0f,
+        340.0f,
+        2048, 2, 2,
+        34.0f, 152.0f,
+        50.0f, 174.0f,
         true, 8.0f, 768,
         true, true
     }
@@ -111,31 +113,32 @@ struct TimeOfDayPalette
 
 // Index matches TimeOfDayPreset: 0=Midday, 1=GoldenSunset, 2=AlgiersNight, 3=FajrDawn
 inline constexpr TimeOfDayPalette kTimeOfDayPalettes[4] = {
-    // 0: Midday (v13.0.0: Warm Algiers afternoon sun at ~29 deg elev — crisp long diagonal street shadows!)
+    // 0: Midday (v16.0.0 DEFAULT: Crisp sunlit Mediterranean Algiers afternoon — true sapphire blue sky,
+    //            pure clean sunlight so grey reinforced-concrete Maqam Echahid, white Casbah & cars pop realistically!)
     {
-        {0.72f, 0.44f, 0.53f},
-        {2.68f, 2.12f, 1.50f},
-        {0.25f, 0.38f, 0.58f},
-        {0.36f, 0.28f, 0.20f},
-        {0.73f, 0.63f, 0.50f},
-        {0.11f, 0.25f, 0.54f},
-        {0.82f, 0.69f, 0.52f},
-        {1.00f, 0.87f, 0.64f},
-        142.0f, 840.0f,
-        0.97f, 0.93f, 0.0f
+        {0.62f, 0.56f, 0.54f},
+        {3.10f, 2.94f, 2.66f},
+        {0.34f, 0.52f, 0.80f},
+        {0.30f, 0.29f, 0.27f},
+        {0.64f, 0.76f, 0.88f},
+        {0.065f, 0.24f, 0.62f},
+        {0.68f, 0.82f, 0.94f},
+        {1.00f, 0.96f, 0.86f},
+        165.0f, 920.0f,
+        0.96f, 1.04f, 0.0f
     },
-    // 1: GoldenSunset (v13.0.0 DEFAULT: Exact IMG_2729 Dzair late-afternoon golden sunset — dusty warm honey haze + long crisp diagonal shadows + luminous cool-slate shade!)
+    // 1: GoldenSunset (Warm Mediterranean late-afternoon Algiers sunset — rich golden sun + crisp blue-slate shade, zero muddy wash!)
     {
-        {-0.76f, 0.34f, -0.55f},
-        {2.94f, 1.84f, 0.98f},
-        {0.23f, 0.31f, 0.52f},
-        {0.34f, 0.24f, 0.16f},
-        {0.78f, 0.58f, 0.39f},
-        {0.095f, 0.205f, 0.46f},
-        {0.94f, 0.64f, 0.38f},
-        {1.00f, 0.78f, 0.42f},
-        122.0f, 780.0f,
-        0.99f, 0.95f, 0.10f
+        {-0.74f, 0.36f, -0.56f},
+        {3.05f, 2.22f, 1.48f},
+        {0.26f, 0.39f, 0.64f},
+        {0.32f, 0.26f, 0.21f},
+        {0.76f, 0.66f, 0.54f},
+        {0.08f, 0.21f, 0.50f},
+        {0.92f, 0.72f, 0.50f},
+        {1.00f, 0.86f, 0.58f},
+        142.0f, 840.0f,
+        0.98f, 1.02f, 0.08f
     },
     // 2: AlgiersNight (Crisp blue-silver Mediterranean moonlight + rich warm streetlamp/window contrast!)
     {

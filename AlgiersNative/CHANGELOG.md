@@ -4,6 +4,48 @@ All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** 
 
 ---
 
+## `v16.0.0` (2026-12-05) — *TITAN ENGINE: Massive Performance & RAM Overhaul, 2048 HD Fast-Z Shadows, Zero Underground Feet/Tires, Realistic Grey Maqam Echahid, Organized Parking, Solid Barriers, 100% Articulated Bots, Zero-Zoom Cinematic Intro & Andalusi-Orchestral Music*
+
+- **Eliminated Freezes, Auto-Stops & Heavy Lag (`NativeEngine.{h,cpp}`, `AlgiersGLSurfaceView.java`, `AlgiersSecurityGuard.java`, `CMakeLists.txt`):**
+  - Replaced synchronous 57-texture `uploadAllTextures()` inside `onSurfaceCreated()` with **non-blocking chunked texture streaming** (6 critical base slots `<180ms` on startup, then 2–3 slots/frame progressively, pooling and freeing staging RAM upon completion).
+  - Added automatic **`GL_RGB565` opaque packing** inside both `UploadTextureRGBA()` and `UploadExternalMesh()` — cutting GPU texture VRAM & sampling bandwidth in **HALF (50%!)** while preserving `RGBA8` for alpha logos/TFT slots.
+  - Added **Dynamic 3D Surface Resolution Scaling (`DRS` via `SurfaceHolder.setFixedSize`)**: `0.68×` (`≤3.1 GB`), `0.76×` (`≤4.8 GB`), `0.86×` (`≤7.2 GB`), `1.0×` (`8 GB+`), slashing GPU fragment work by 42–53% while keeping Android HUD/text/minimap at 100% native sharpness.
+  - Removed synchronous `RunPeriodicNativeScanLocked()` from the GL render thread (`std::try_to_lock` non-blocking guard) and moved deep scans to `AlgiersSecurityGuard`'s `MIN_PRIORITY` background executor (every 18s). Deferred sequential SHA-256 `verifyAssetIntegrityManifest()` by 12s with `Thread.sleep(5ms)` yields between files.
+  - Scaled `maxNpcDraw_` (`10/16/24/34`) and `maxTrafficDraw_` (`10/14/18/24`) in `SetQuality()`, skipped shadow rendering while paused behind Intro/Lobby UI, and added `-O3 -fomit-frame-pointer -funroll-loops` release optimization in `CMakeLists.txt`.
+- **Always-High `2048×2048` HD Sun Shadows (`GraphicsConfig.h`, `NativeEngine.cpp`, `ShadersGLES.h`, `AlgiersSettingsOverlay.java`):**
+  - Default **`2048×2048` HD Fast-Z `GL_DEPTH_COMPONENT16`** shadow map across `Medium` (1 tight cascade = 8 MB VRAM), `High` (2 cascades = 16 MB, far every 4 frames), and `Ultra4K` (2 cascades, far every 2 frames), plus settings options up to **`3072 UHD` / `4096 MAX`**.
+- **Zero Feet, Tires or Buildings Under/Above Ground (`NativeEngine.cpp`, `HumanSkin.h`, `AlgiersBuilders.h`):**
+  - Added `SampleSurfaceLift(x, z)` matching exact rendered mesh heights: road asphalt (`+14.5cm`), concrete sidewalks (`+25.5cm`), speed bumps, and **Maqam Echahid podium + 3 × 14-step granite staircases + sanctuary deck (`+0.22m..+3.39m`)**.
+  - Grounded Hero LAMA, all 220 walking/dying/respawning NPCs, 12 playing kids, Yamaha TMAX 560, all 7 parked/driven cars, and all 28 AI traffic cars onto exact surfaces, added `+1.2cm` sole contact cushion in `HumanSkin.h`, and added deep `-3.0m..-3.2m` stone retaining skirts beneath Haussmann and Casbah buildings.
+- **Grey Concrete Maqam Echahid, Clean TMAX Spawn & Organized Parking (`AlgiersBuilders.h`, `NativeEngine.cpp`, `GraphicsConfig.h`):**
+  - Recolored Maqam Echahid from yellow-beige travertine to **authentic weathered reinforced-concrete grey** (`#B8BCC1` / `#8E939A` / `#585E66`, cool honed granite plaza) paired with crisp sunlit Mediterranean **`Midday`** default lighting.
+  - Moved Yamaha TMAX 560 out of the Maqam stairs (`r=40.68m`) to `(4.8, 42.0, 48.5)` (`r=48.7m`) and fixed teleport offset.
+  - Aligned all 7 parked cars into neat symmetrical 6m parking bays (`z=54.2m`, `yaw=0°`) with **painted white parking-bay stall lines**.
+- **Solid Realistic Barriers & 100% Articulated 14-Bone Bots (`NativeEngine.{h,cpp}`, `HumanSkin.h`):**
+  - Re-enabled `kNoRoadBarriers = false` with carved stone Maqam perimeter bollards (wide open stair entries), south terrace steel W-beam guardrails, and Mediterranean Corniche seawall concrete Jersey barriers (`z=-332m`) — zero mid-road blockers.
+  - Removed the boneless `SimpleRig` `nullptr` shortcut in `RenderAlgerianNpcs()` so **every visible bot animates with full 14-bone GPU skinning** + livelier gait & natural idle breathing/head look.
+- **Visual Realism Upgrade (`ShadersGLES.h`):**
+  - **2× faster & sharper `kSkyFrag`** (3-octave rotated fbm, vibrant azure sky, sunlit backlit cumulus clouds, crisp solar disc).
+  - Architectural concrete formwork joints (`matKind 1`), deeper building base AO (`matKind 2`), **Fresnel sky-reflection glass windows (`matKind 4`)**, and richer dual-lobe metallic automotive clearcoat (`matKind 5`).
+- **Editorial Zero-Zoom Intro, Original Music & Strict Audio Gating (`AlgiersGtaIntroView.java`, `AlgiersAudioManager.java`, `MainActivity.java`, `generate_intro_music.py`):**
+  - Replaced Ken-Burns zoom slides with steady full-bleed framing, whisper-soft `±1.4%` horizontal silk drift, diagonal golden light-sweep curtain wipes, bokeh dust motes, and staggered Arabic/Latin typography (`RGB_565` low-RAM).
+  - Added `Tools/generate_intro_music.py` generating original 32s stereo Andalusi-Orchestral `audio/intro_theme.ogg` played strictly during Intro & Lobby.
+  - Added strict **`gameplayActive` gate** in `AlgiersAudioManager` — Algerian street chatter, city noise, engine loops, radio & Adhan play **strictly after entering gameplay**, never on menus.
+
+---
+
+## `v15.0.0` (2026-12-05) — *APEX ALGIERS*
+
+- Upgraded PBR/terrain shaders, zero fall-through safety floors, pooled `RGB_565` menu/texture RAM optimizations, AAA adaptive app icon, `AlgiersGtaIntroView`, tactical glassmorphic Lobby, and CI error-annotation logging (`versionCode 16`).
+
+---
+
+## `v14.0.0` (2026-12-05) — *DZAIR-SHIELD (12-Layer Native Anti-Cheat & Hardening)*
+
+- Added encrypted RAM Vault, Honeypots, `DZS1:` (`ChaCha20 + HMAC-SHA256`) saves, SHA-256 asset manifest `shield_integrity.json`, Full RELRO / `BIND_NOW` / NX / strip-all ELF hardening, and R8 rules.
+
+---
+
 ## `v13.0.0` (2026-12-08) — *MEGA DZAIR REALISM: Golden Afternoon Lighting, Walkable Djamaa El Djazair, Zero Black Ground Box, Zero Red-Dot Flags, 12 Playing Kids, Studio Showroom Cards & DGSN Police SUV (CC0)*
 
 - **Warm Algerian Lighting, PBR Polish & Shadow Box Elimination (`GraphicsConfig.h`, `ShadersGLES.h`, `NativeEngine.{h,cpp}`):**

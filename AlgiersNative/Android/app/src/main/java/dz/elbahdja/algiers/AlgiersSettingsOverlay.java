@@ -369,8 +369,8 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
                 new String[]{"منخفض", "متوسط", "عالي", "4K فائق ✓"},
                 curQuality, idx -> {
                     curQuality = idx;
-                    curDrawDist = idx == 0 ? 135 : idx == 1 ? 185 : idx == 2 ? 250 : 380;
-                    curShadow = idx == 0 ? 512 : idx == 1 ? 1024 : idx == 2 ? 1536 : 2048;
+                    curDrawDist = idx == 0 ? 135 : idx == 1 ? 185 : idx == 2 ? 235 : 340;
+                    curShadow = idx == 0 ? 1024 : 2048;
                     cb.onQualityPresetChanged(idx);
                     rebuildTabContent();
                 });
@@ -380,11 +380,11 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
             cb.onSettingChanged(NativeBridge.SET_DRAW_DIST, v);
         });
 
-        int shIdx = curShadow == 0 ? 0 : curShadow <= 512 ? 1 : curShadow <= 1024 ? 2 : curShadow <= 1536 ? 3 : 4;
-        addChoiceRow("دقة الظلال الديناميكية (Shadow Map)",
-                new String[]{"إيقاف", "512", "1024", "1536", "2048 HD"},
+        int shIdx = curShadow == 0 ? 0 : curShadow <= 1024 ? 1 : curShadow <= 2048 ? 2 : curShadow <= 3072 ? 3 : 4;
+        addChoiceRow("دقة الظلال الديناميكية (2048+ HD)",
+                new String[]{"إيقاف", "1024", "2048 HD", "3072 UHD", "4096 MAX"},
                 shIdx, idx -> {
-                    int[] vals = {0, 512, 1024, 1536, 2048};
+                    int[] vals = {0, 1024, 2048, 3072, 4096};
                     curShadow = vals[idx];
                     cb.onSettingChanged(NativeBridge.SET_SHADOW_SIZE, curShadow);
                 });
@@ -771,7 +771,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         refreshDiagnostics();
 
         TextView credits = new TextView(getContext());
-        credits.setText("\nALGER HOMTI · الجزائر حومتي 16 (v15.0.0 APEX ALGIERS + DZAIR-SHIELD)\nمحرك أصلي نقي C++20 NDK + OpenGL ES 3.0 · شيدرات PBR محسّنة (تفاصيل دقيقة للطينة والإسفلت، ظل أوراق النخيل، التحام أرضي SSAO، HDR Bloom و ACES) · فيزياء وتصادمات معزّزة 60Hz+ لمنع السقوط تحت الأرض والتصاق الزوايا وحماية الكاميرا من اختراق الجدران · تحسين ذكي لهواتف 4GB RAM (تقليص استهلاك الذاكرة ~65% عبر تجميع خامات مكيّف ومؤقت رفع موحّد) · أيقونة حديثة ومقدمة GTA سينمائية 60FPS ولوبي تكتيكي عصري · نظام حماية DZAIR-SHIELD (12 طبقة) · جامع الجزائر الأعظم مفتوح + 19 مصلّيًا + أذان تلقائي · 3 مراكز شرطة DGSN 1548 · 92 منزلاً جزائرياً + 12 طفلاً يلعبون · 100 مجسم GLB · 41 مركبة بصور استوديو · 60 صوت ذكاء اصطناعي جزائري نقي.");
+        credits.setText("\nALGER HOMTI · الجزائر حومتي 16 (v16.0.0 TITAN ENGINE + DZAIR-SHIELD)\nمحرك أصلي نقي C++20 NDK (-O3) + OpenGL ES 3.0 · تخفيف شامل للذاكرة والـ GPU (ضغط الخامات تلقائياً GL_RGB565 لتقليص VRAM بالنصف، بث تدريجي غير حاجز للخامات 57 خامة + 100 مجسم GLB، قياس دقة ذكي DRS، نقل فحوص الحماية خارج خيط الرسم لمنع التجمد) · ظلال شمس حقيقية بدقة 2048 HD (Fast-Z DEPTH16 خفيفة وحادة) مع خيار 3072/4096 · تصحيح تام لارتفاع الطرقات والأرصفة ودرج مقام الشهيد (صفر أقدام أو عجلات تحت الأرض!) · إعادة تلوين مقام الشهيد بالرمادي الخرساني الواقعي · إخراج الدراجة من الدرج وتنظيم مواقف السيارات الـ 7 بخطوط بيضاء · تفعيل الحواجز الواقعية (أعمدة حجرية، حواجز معدنية، حواجز الكورنيش) · تحريك عظمي كامل 14 عظمة لجميع البوتات والبطل LAMA · سماء متوسطية صافية وأسرع بضعفين + زجاج عاكس وطلاء سيارات واضح · مقدمة سينمائية سلسة بدون زوم مع موسيقى أندلسية-أوركسترالية أصلية · صوت الشارع الجزائري يعمل فقط داخل اللعبة وليس في الواجهة.");
         credits.setTextColor(0xFFAECAE0);
         credits.setTextSize(11f);
         contentCol.addView(credits);

@@ -38,7 +38,7 @@ target_compile_options(elbahdja_native PRIVATE
     -ffunction-sections
     -fdata-sections
     -fno-asynchronous-unwind-tables
-    $<$<NOT:$<CONFIG:Debug>>:-D_FORTIFY_SOURCE=2>
+    $<$<NOT:$<CONFIG:Debug>>:-O3 -fomit-frame-pointer -funroll-loops -D_FORTIFY_SOURCE=2>
 )
 
 target_link_options(elbahdja_native PRIVATE

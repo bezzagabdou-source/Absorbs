@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build & Sign ALGER HOMTI Native C++20 APK v15.0.0 APEX ALGIERS (arm64 + armv7)
+    name: Build & Sign ALGER HOMTI Native C++20 APK v16.0.0 TITAN ENGINE (arm64 + armv7)
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -214,10 +214,16 @@ jobs:
           echo "ELBAHDJA_CERT_SHA256=${CERT_SHA}" >> "$GITHUB_ENV"
           echo "[DZAIR-SHIELD] Pinned release certificate SHA-256 = ${CERT_SHA:0:16}..."
 
-      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v15.0.0)
+      - name: Synthesize Original Cinematic Andalusi-Orchestral Intro & Lobby Theme (intro_theme.ogg)
+        run: |
+          python3 AlgiersNative/Tools/generate_intro_music.py \
+            AlgiersNative/Android/app/src/main/assets/audio/intro_theme.ogg
+          ls -lh AlgiersNative/Android/app/src/main/assets/audio/intro_theme.ogg
+
+      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v16.0.0)
         run: |
           python3 AlgiersNative/Tools/generate_integrity_manifest.py \
-            AlgiersNative/Android/app/src/main/assets 15.0.0
+            AlgiersNative/Android/app/src/main/assets 16.0.0
           python3 AlgiersNative/Tools/generate_integrity_manifest.py \
             AlgiersNative/Android/app/src/main/assets --verify
 
@@ -250,7 +256,7 @@ jobs:
       - name: Verify APK signature (V1+V2+V3, minSdk 24), zipalign, binary hardening (RELRO/NX/strip), ZERO plaintext sigs & full assets
         run: |
           SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
-          OUT_APK="Alger-Homti-v15.0.0-ApexAlgiers.apk"
+          OUT_APK="Alger-Homti-v16.0.0-TitanAlgiers.apk"
           cp "$SRC_APK" "$OUT_APK"
           ls -lh "$OUT_APK"
           BYTES=$(stat -c%s "$OUT_APK")
@@ -278,6 +284,7 @@ jobs:
           unzip -l "$OUT_APK" | grep -q "assets/textures/intro_04_djamaa.jpg"
           unzip -l "$OUT_APK" | grep -q "assets/textures/lobby_hero_bg.jpg"
           unzip -l "$OUT_APK" | grep -q "assets/models_hd/manifest.json"
+          unzip -l "$OUT_APK" | grep -q "assets/audio/intro_theme.ogg"
           unzip -l "$OUT_APK" | grep -q "assets/audio/human/adhan_algiers.ogg"
           unzip -l "$OUT_APK" | grep -q "assets/audio/human/chaabi_playlist.json"
           unzip -l "$OUT_APK" | grep -q "assets/textures/T_Lama_Lacoste_Back.jpg"
@@ -325,16 +332,16 @@ jobs:
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Alger-Homti-v15.0.0-ApexAlgiers-APK
-          path: Alger-Homti-v15.0.0-ApexAlgiers.apk
+          name: Alger-Homti-v16.0.0-TitanAlgiers-APK
+          path: Alger-Homti-v16.0.0-TitanAlgiers.apk
           retention-days: 30
 
-      - name: Publish Direct Download GitHub Release (elbahdja-v15.0.0 — Latest)
+      - name: Publish Direct Download GitHub Release (elbahdja-v16.0.0 — Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="elbahdja-v15.0.0"
-          APK="Alger-Homti-v15.0.0-ApexAlgiers.apk"
+          TAG="elbahdja-v16.0.0"
+          APK="Alger-Homti-v16.0.0-TitanAlgiers.apk"
           SIZE=$(ls -lh "$APK" | awk '{print $5}')
           BYTES=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | awk '{print $1}')
@@ -347,38 +354,43 @@ jobs:
           TRIS=$(python3 -c "import json; m=json.load(open('AlgiersNative/Android/app/src/main/assets/models_hd/manifest.json')); print(f\"{m.get('totalTriangles',0):,}\")")
 
           cat <<'EOF' > /tmp/release_notes.md
-          ## 🇩🇿🔥 ALGER HOMTI · الجزائر حومتي 16 (`v15.0.0` — APEX ALGIERS · جرافيك وشيدرات مطوّرة، صفر سقوط تحت الأرض، أداء 4GB RAM، لوبي وأيقونة جديدة، مقدمة GTA 60FPS، وحماية DZAIR-SHIELD!)
+          ## 🇩🇿🔥 ALGER HOMTI · الجزائر حومتي 16 (`v16.0.0` — TITAN ENGINE · أضخم تحديث للتخفيف، السلاسة، ظلال 2048 HD، والواقعية!)
 
-          أكمل وأقوى إصدار في تاريخ اللعبة (**`__SIZE__`**):
+          تحديث جذري مبني مباشرة على الاختبار الفعلي على الهاتف (**`__SIZE__`**) على محرك **C++20 NDK (`-O3`) + OpenGL ES 3.0**:
 
-          ### 1️⃣ الجرافيك والشيدرات (Algiers Realism):
-          - **تفاصيل سطحية دقيقة قريبة (`kPbrFrag` + `kTerrainFrag`):** حبيبات وتكسير إسفلت شوارع الجزائر، ملمس الطينة والجص والقماش بدون مظهر بلاستيكي.
-          - **إضاءة أوراق النخيل المتلألئة (`dappled sunlight`)** نهاراً + **التحام أرضي أقوى (`contactAO`)** لثبات الشخصيات والعجلات والمباني واللافتات على الأرض بدون طفو.
-          - **HDR Warm Highlight Bloom** + **ACES Filmic Tone Mapping** + ضباب بحري ساحلي دافئ.
+          ### 1️⃣ تخفيف هائل ومنع التجمد والتوقف التلقائي (Zero Freeze & Ultra-Light):
+          - **بث تدريجي غير حاجز للخامات (`AlgiersGLSurfaceView`):** رفع 6 خامات أساسية فقط عند التشغيل (`<180ms` بدون شاشة سوداء أو ANR!) ثم 2–3 خامات/إطار أثناء عرض المقدمة مع تحرير فوري لمخزن الرفع.
+          - **تقليص ذاكرة GPU VRAM بالنصف (50%!) عبر ضغط تلقائي `GL_RGB565`** داخل المحرك لكل الخامات المعتمة (57 خامة عالم + 100 خامة مجسمات GLB) مع إبقاء `RGBA8` للشعارات الشفافة فقط.
+          - **قياس دقة ثلاثي الأبعاد ذكي (`DRS` عبر `SurfaceHolder.setFixedSize`):** يقلّل حمل التظليل **42–53%** على هواتف 3–6GB RAM مع بقاء الـ HUD والخريطة والكتابة بدقة الشاشة الأصلية 100%!
+          - **إنهاء التجمّد الدوري كل 4.2 ثانية:** إزالة فحص `RunPeriodicNativeScanLocked` من خيط رسم OpenGL (`try_lock` غير حاجز!) ونقله لخيط خلفية منخفض الأولوية + تأخير فحص SHA-256 للملفات 12 ثانية مع `Thread.sleep(5ms)` بين الملفات.
+          - **مضاعفة سرعة تحريك الشخصيات وتدرّجها حسب RAM:** `10 / 16 / 24 / 34` بوت مرئي بدلاً من 56 ثابت + تسريع شيدر السماء **2×** + تخطي حساب الظل أثناء شاشة اللوبي/المقدمة + تفعيل **`-O3 -fomit-frame-pointer -funroll-loops`**.
 
-          ### 2️⃣ إصلاحات الفيزياء والتصادم ومنع السقوط تحت الأرض (Zero Fall-Through):
-          - **خطوات فرعية 60+ Hz (`<=16.7ms`)** لحركة البطل + **قفل أرضي صارم** ضد السقوط في المنحدرات والسلالم (حتى عند القفز صعوداً!) + استرداد تلقائي من قيم `NaN/Inf`.
-          - **حلال تصادم تكراري 5 جولات مع خروج مبكر** (`ResolveStaticCollisionsXZ`) لمنع اختراق الجدران والانحشار بالزوايا (أسرع 3× في الشوارع المفتوحة!).
-          - **انزلاق ناعم على الجدران للبطل وTMAX والسيارات** بدون قفزات/ارتدادات غير واقعية عند الاصطدام، وحماية الكاميرا بعد التنعيم من الغوص تحت الأرض أو داخل المباني.
-          - **شبكة أمان أرضية شاملة** نهاية كل tick للبطل والـ TMAX وجميع السيارات.
+          ### 2️⃣ ظلال شمس 2048 HD حقيقية ودائمة:
+          - **`2048×2048` HD** كدقة افتراضية على `Medium / High / Ultra4K` (`1024` على Low) مع خيار **3072 UHD و 4096 MAX** في الإعدادات!
+          - استخدام **`GL_DEPTH_COMPONENT16` Fast-Z** (8 MB للـ cascade الواحد بدلاً من 16 MB — نصف الذاكرة وضعف سرعة عرض النطاق!) مع `bias` حاد ومصفوفة PCF دوّارة 16 عينة فعالة.
 
-          ### 3️⃣ تحسين الأداء والذاكرة لهواتف 4GB RAM (بدون التضحية بالجودة):
-          - **تقييد ذكي لدقة الخامات حسب RAM** (`inSampleSize`: `1024px` على 4GB مع mipmaps و`4× Aniso`) + **مخزن بايتات واحد مشترك للرفع (`pooled buffer`)** يوفّر **~450–650 MB** من ذروة الذاكرة ويزيل تقطيع GC!
-          - **تحرير فوري (`recycle()`) لكل صور المقدمة واللوبي** بمجرد بدء اللعب (`0 MB` أثناء اللعب) + استجابة `onTrimMemory()`.
-          - **وضع 4GB APEX-Tuned:** ظل `2-cascade Fast-Z CSM` مع تحديث Cascade بعيد كل 3 إطارات و`bilinear mipmaps` (ضعف سرعة Mali/Adreno) وبث 1 GLB/إطار لسلاسة تامة.
+          ### 3️⃣ صفر أشياء أو أقدام تحت الأرض (`SampleSurfaceLift` + `HumanSkin` Anchor):
+          - تطابق رياضي دقيق بين ارتفاع الفيزياء وارتفاع المجسمات المرسومة: **الإسفلت (`+14.5cm`)، الأرصفة (`+25.5cm`)، ومصاطب ودرجات مقام الشهيد الـ 3 × 14 درجة (`+0.22m .. +3.39m`)**!
+          - رفع البطل LAMA، جميع الـ 220 بوت والمصلّين، الـ 12 طفلاً، دراجة TMAX 560، السيارات الـ 7، وكل سيارات المرور الـ 28 AI فوق السطح بوضوح + وسادة نعل `+1.2cm` + قواعد حجرية عميقة (`-3.2m`) تحت كل مباني الهوسمان والقصبة لمنع أي طفو على المنحدرات!
 
-          ### 4️⃣ اللوبي العصري، الـ HUD، الأيقونة الجديدة ومقدمة GTA السينمائية:
-          - **أيقونة تطبيق AAA جديدة بالكامل** (مقام الشهيد الذهبي + غروب الجزائر + سيارة سوداء) بكل مقاسات `mdpi..xxxhdpi` (مربّعة + دائرية + Adaptive Icon `432×432`).
-          - **مقدمة GTA سينمائية أصلية (`AlgiersGtaIntroView` · 60 FPS · 0 MB MP4):** 4 لوحات فنية مرسومة بأسلوب GTA-V (القصبة، البطل LAMA، مطاردة الكورنيش TMAX/DGSN، جامع الجزائر) بحركة كاميرا Ken-Burns وفلاشات انتقال وأشرطة سينما 2.35:1 مع شريط تحميل حي للمجسمات وزر **تخطي ⏭** وإعادة العرض من اللوبي.
-          - **لوبي تكتيكي عصري زجاجي** بخلفية شارع جزائري ذهبي فوتوريال + أزرار HUD محسّنة بلمعان زجاجي وحلقة ضغط + أيقونة **جامع الجزائر** على الرادار.
+          ### 4️⃣ مقام الشهيد بالرمادي الواقعي + مواقف منظمة + إخراج الدراجة من الدرج:
+          - **إعادة تلوين مقام الشهيد بالكامل إلى الرمادي الخرساني الواقعي** (`#B8BCC1` / `#8E939A` / `#585E66`) مع فواصل صب الخرسانة والجرانيت الرمادي الحقيقي وإضاءة نهار جزائرية صافية (`Midday` كوضع افتراضي بدون اصفرار!).
+          - **نقل دراجة TMAX 560** من داخل درج مقام الشهيد (`r=40.68m`) إلى الساحة الأمامية المفتوحة (`4.8, 48.5` · `r=48.7m`) مع إصلاح الانتقال السريع.
+          - **تنظيم السيارات الـ 7 في صفَّين متناظرين أنيقين** (`z=54.2m`, تباعد `6m`, زاوية `0°`) مع **خطوط مواقف بيضاء مرسومة على الساحة**.
 
-          ### 5️⃣ حماية `DZAIR-SHIELD` (12 طبقة) + إصلاح التثبيت والتحميل:
-          - توقيع **`V1 + V2 + V3`** + `zipalign` + `16 KB page-size` + `useLegacyPackaging=true` + ضغط مجسمات `.glb` داخل الـ APK لتسريع التحميل والتوافق مع Android 7..16.
-          - خزنة RAM مشفّرة + `Honeypot` + حفظ موقّع **`DZS1:` (`ChaCha20 + HMAC-SHA256`)** + سجل اقتصاد `SHA-256` + فحص `Raw-Syscall` + `shield_integrity.json` + **R8** + **Full RELRO / BIND_NOW / NX / strip-all** + Android Keystore AES-256-GCM.
-          - ⚠️ **عند التحديث من نسخة أقدم (`v13` أو أقل):** احذف النسخة القديمة أولاً لتفادي تعارض التوقيع.
-          - **كل ميزات `v13` محفوظة 100%:** `__GLB_CNT__` مجسم (`__TRIS__` مثلث)، `__CORE_TEX__` خامة HD، `__SHOP_TEX__` بطاقة، 41 مركبة، جامع الجزائر الأعظم، 3 مراكز DGSN 1548، 60 صوت ذكاء اصطناعي جزائري، **0 حواجز طرق**، **0 MP4**.
+          ### 5️⃣ حواجز واقعية + عظام حقيقية لكل البوتات + ترقية السماء والمباني والسيارات:
+          - **استعادة الحواجز الواقعية الصلبة (بدون إغلاق الطرقات):** أعمدة حجرية حول محيط مقام الشهيد (بمداخل واسعة للدرج)، حواجز فولاذية `W-beam` لحواف ساحة رياض الفتح، وحواجز خرسانية `Jersey` على طول كورنيش البحر (`z=-332m`).
+          - **تحريك عظمي كامل (14 عظمة) لجميع البوتات المرئية** (إلغاء حالة الجمود `SimpleRig` بدون عظام!) مع خطوة أغنى، تنفّس وحركة رأس طبيعية.
+          - **سماء متوسطية أزرق صافي** + غيوم مضاءة من الخلف وأسرع 2× + **انعكاس Fresnel زجاجي واقعي لنوافذ المباني** + طلاء سيارات معدني Clearcoat أعمق وأوضح.
+
+          ### 6️⃣ مقدمة سينمائية سلسة بدون زوم + موسيقى أصلية + عزل صوت الشارع:
+          - **إعادة كتابة كاملة لـ `AlgiersGtaIntroView` (صفر زوم!):** انتقالات ستائر قطرية ناعمة بوميض ذهبي مع انسياب أفقي هادئ جداً (`±1.4%`) وجزيئات ضوئية دافئة وشريط تحميل حي.
+          - **موسيقى أصلية مؤلفة خصيصاً (`intro_theme.ogg` · 32 ثانية · ستيريو 44.1kHz):** أوتار أوركسترالية دافئة + عود/غيتار أندلسي (`Karplus-Strong`) + بيانو بمقام حجازي ناعم وإيقاع بندير هادئ.
+          - **عزل صوتي صارم (`gameplayActive`):** صوت الحديث الجزائري وضجيج الشارع والسيارات والأذان يعمل **فقط بعد الضغط على اللعب والدخول للمدينة** — مستحيل أن يعمل في المقدمة أو الواجهة الرئيسية!
 
           ---
+          - **المحتوى الكامل محفوظ:** `__GLB_CNT__` مجسم (`__TRIS__` مثلث)، `__CORE_TEX__` خامة HD، `__SHOP_TEX__` بطاقة متجر، 41 مركبة، جامع الجزائر الأعظم، 3 مراكز شرطة DGSN 1548، **حماية `DZAIR-SHIELD` (12 طبقة)**، **توقيع `V1+V2+V3`**، **0 MP4**.
+          - ⚠️ **عند التحديث من نسخة أقدم:** يُفضّل حذف النسخة القديمة أولاً لتفادي تعارض التوقيع.
           - **المعمارية:** `arm64-v8a` + `armeabi-v7a` (Android 7.0+ / OpenGL ES 3.0)
           - **الحجم:** `__SIZE__` (`__BYTES__` bytes)
           - **SHA-256:** `__SHA__`
@@ -403,7 +415,7 @@ jobs:
           else
             gh release create "$TAG" "$APK" \
               --target "${GITHUB_SHA}" \
-              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v15.0.0 · APEX ALGIERS + DZAIR-SHIELD)" \
+              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v16.0.0 · TITAN ENGINE · 2048 HD Shadows)" \
               --notes-file /tmp/release_notes.md \
               --latest
           fi

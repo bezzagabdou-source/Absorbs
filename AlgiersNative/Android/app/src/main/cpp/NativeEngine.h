@@ -101,7 +101,7 @@ enum TextureSlot : int
 };
 
 inline constexpr int EXT_GLB_COUNT = 100; // 0..95 CC0 catalog + 96..99 GitHub Innerscene CC0 1.0 realistic vehicles (+Police SUV!)
-inline constexpr bool kNoRoadBarriers = true; // Strictly ZERO Jersey/guardrail/barrage/bollard barriers!
+inline constexpr bool kNoRoadBarriers = false; // v16.0.0: Clean perimeter stone bollards, coastal seawall Jersey barriers & shoulder guardrails (ZERO mid-road blockers!)
 inline constexpr bool kMosquesEnabled = true; // v13.0.0: Mosques RE-ENABLED (Djamaa el Djazair walkable, Ketchaoua, neighborhood mosques + live praying worshipers + auto Adhan!)
 
 // Settings keys controlled live by the transparent glassmorphic AlgiersSettingsOverlay!
@@ -680,8 +680,8 @@ private:
     float prevHeroYaw_ = 0.0f;
     bool paused_ = false;
     bool glReady_ = false;
-    TimeOfDayPreset timePreset_ = TimeOfDayPreset::GoldenSunset; // v13.0.0 DEFAULT: warm golden afternoon/sunset (IMG_2729!)
-    GraphicsQuality quality_ = GraphicsQuality::High;
+    TimeOfDayPreset timePreset_ = TimeOfDayPreset::Midday; // v16.0.0 DEFAULT: Crisp sunlit Mediterranean Algiers (true grey concrete Maqam & vivid sky!)
+    GraphicsQuality quality_ = GraphicsQuality::Medium;
     std::string lastError_;
 
     // Input & thread-safe telemetry/audio queues
@@ -779,13 +779,14 @@ private:
     FrustumPlane frustumPlanes_[6]{};
     bool frustumValid_ = false;
 
-    // v11.0 Hardware Fast-Z Depth-Only 2-Cascade Shadow Map Atlas (near | far)
+    // v16.0.0 Hardware Fast-Z Depth-Only 2048 HD Shadow Map Atlas (near | far)
     GLuint shadowFbo_ = 0;
     GLuint shadowDepthTex_ = 0;
-    int shadowSize_ = 1024;
-    int shadowCascades_ = 2;
+    int shadowSize_ = 2048;
+    int shadowCascades_ = 1;
     int maxTexSize_ = 4096;
     int shadowFrameCounter_ = 0;
+    int pausedFrameSkip_ = 0;
     bool farCascadeValid_ = false;
     Mat4 lastFarLightVP_ = Mat4::Identity();
     float maxAniso_ = 1.0f;
@@ -918,6 +919,7 @@ private:
     void HandleHanoutPurchase(int itemIdx);
     const GpuMesh& GetActiveMotoMesh() const noexcept;
     void SnapCameraImmediate();
+    float SampleSurfaceLift(float x, float z) const;
     float SampleWalkableFloorY(float x, float z, bool& outInsideMosque) const;
     bool IsPointOnRoadAsphalt(float x, float z, float extraMarginM = 0.0f) const;
     bool IsPointInsideAnyMosque(float x, float z, float marginM = 0.0f) const;
@@ -938,8 +940,8 @@ private:
     float userVibranceMul_ = 0.96f;
     float userFovDeg_ = 56.0f;
     int weatherMode_ = 0;       // 0=Clear, 1=Mist, 2=Overcast, 3=Rain
-    int maxTrafficDraw_ = 24;
-    int maxNpcDraw_ = 56;       // 220 simulated realistic human citizens across city, closest 56 rendered in HD!
+    int maxTrafficDraw_ = 14;   // v16.0.0: Scaled cleanly by SetQuality() (10/14/18/24)
+    int maxNpcDraw_ = 16;       // v16.0.0: Scaled cleanly by SetQuality() (10/16/24/34) — 3.5x faster GPU skinning!
     bool autoCamFollow_ = true;
     bool waterUltra_ = true;
     bool useExtHumans_ = true;
