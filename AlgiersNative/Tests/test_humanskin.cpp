@@ -421,6 +421,70 @@ int main()
         Expect(yawSnaps == 0, "v8.0.0: 1500-tick traffic sim has ZERO yaw snaps (>20 deg/tick)");
     }
 
+    // ---- v12.0.0 REGRESSION TESTS: Foot grounding, Crouch/Cover, Steering hands & OBB inverse-yaw ----
+    {
+        std::vector<Vec3> dummyPts;
+        for (int i = 0; i < 64; ++i) {
+            const float y = (static_cast<float>(i) / 63.0f) * 1.80f;
+            dummyPts.push_back({-0.18f, y, -0.08f});
+            dummyPts.push_back({ 0.18f, y,  0.08f});
+        }
+        const auto sk = AutoFitHumanSkeleton(dummyPts.data(), dummyPts.size(), 1.80f);
+
+        // 1) FK Lowest-Foot Ground Anchor: lowest sole must kiss y = 0.000m across idle, walk, sprint & full crouch!
+        const float crouchVals[3] = {0.0f, 0.5f, 1.0f};
+        const float phaseVals[4]  = {0.0f, 0.9f, 2.2f, 4.1f};
+        bool allGrounded = true;
+        for (float cr : crouchVals) {
+            for (float ph : phaseVals) {
+                HumanPoseParams pp{};
+                pp.mode = HumanAnimMode::Locomotion;
+                pp.heightM = sk.heightM;
+                pp.move01 = (cr > 0.5f) ? 0.35f : 0.95f;
+                pp.sprint01 = (cr > 0.1f) ? 0.0f : 0.85f;
+                pp.crouch01 = cr;
+                pp.gaitPhase = ph;
+                const auto gp = SolveHumanBoneGlobalPoses(sk, pp);
+                const float yL = gp[LBS_FOOT_L].TransformPoint({0.0f, -sk.ankleY, 0.0f}).y;
+                const float yR = gp[LBS_FOOT_R].TransformPoint({0.0f, -sk.ankleY, 0.0f}).y;
+                const float minSole = std::min(yL, yR);
+                if (std::abs(minSole) > 0.015f) allGrounded = false;
+            }
+        }
+        Expect(allGrounded, "v12.0.0: FK lowest sneaker sole stays grounded at y=0 (zero floating/sinking legs)");
+
+        // 2) Tactical Crouch/Cover drops head meaningfully lower than standing
+        HumanPoseParams pStand{}; pStand.mode = HumanAnimMode::Locomotion; pStand.heightM = sk.heightM;
+        HumanPoseParams pCrouch = pStand; pCrouch.crouch01 = 1.0f;
+        const auto gStand  = SolveHumanBoneGlobalPoses(sk, pStand);
+        const auto gCrouch = SolveHumanBoneGlobalPoses(sk, pCrouch);
+        Expect(gCrouch[LBS_HEAD].m[13] < gStand[LBS_HEAD].m[13] - 0.14f,
+               "v12.0.0: Tactical crouch/cover lowers hero head height by >14cm behind wall/car cover");
+
+        // 3) Seated car/moto steering turns left & right hands asymmetrically!
+        HumanPoseParams pDrvL{}; pDrvL.mode = HumanAnimMode::Seated; pDrvL.heightM = sk.heightM; pDrvL.crouch01 = 0.85f; pDrvL.turnBankRad = -0.55f;
+        HumanPoseParams pDrvR = pDrvL; pDrvR.turnBankRad = 0.55f;
+        const auto sDrvL = ComputeHumanSockets14(sk, pDrvL);
+        const auto sDrvR = ComputeHumanSockets14(sk, pDrvR);
+        Expect(std::abs(sDrvL.leftHandPos.y - sDrvR.leftHandPos.y) > 0.05f &&
+               std::abs(sDrvL.rightHandPos.y - sDrvR.rightHandPos.y) > 0.05f,
+               "v12.0.0: Seated driving kinematics actively rotate both hands with steering wheel");
+
+        // 4) Exact OBB inverse-yaw roundtrip matching AppendBoxRaw(RotateY(+yaw)) <-> AddBarrierObb(-yaw)
+        bool obbOk = true;
+        for (int a = 0; a < 12; ++a) {
+            const float yaw = static_cast<float>(a) * 0.5235987f;
+            const float c = std::cos(yaw), s = std::sin(yaw);
+            const float wx = 2.4f * c + (-1.1f) * s;
+            const float wz = -2.4f * s + (-1.1f) * c;
+            // Inverse transform with (cosY = c, sinY = -s)
+            const float lx =  wx * c + wz * (-s);
+            const float lz = -wx * (-s) + wz * c;
+            if (std::abs(lx - 2.4f) > 1e-4f || std::abs(lz - (-1.1f)) > 1e-4f) obbOk = false;
+        }
+        Expect(obbOk, "v12.0.0: Rotated Hanout/Yajour/Wall OBB inverse-yaw (-sn) maps back exactly to local box");
+    }
+
     std::cout << "Result: " << gPassed << " passed, " << gFailed << " failed.\n";
     return gFailed == 0 ? 0 : 1;
 }

@@ -561,6 +561,10 @@ public final class AlgiersShowroomDialogs {
         new VehCard(28, false, "كلاسيكية جزائرية عتيقة",  "Algiers Vintage Classic",       "🏛️ تراث",        "textures/shop/car_symbol.jpg",     78, 72, 80),
         new VehCard(29, false, "مدرعة BRI رباعية",        "BRI Armored 4x4",               "🛡️ مدرعة",       "textures/shop/car_sandero.jpg",    80, 74, 72),
         new VehCard(30, false, "طاكسي كلاسيكية قديمة",    "Vintage Algiers Taxi",          "🚕 زمن جميل",    "textures/shop/car_taxi.jpg",       75, 70, 81),
+        // ---- v12.0.0 NEW VERIFIED GITHUB CC0 1.0 REALISTIC 3D CARS (Innerscene 3D Library!) ----
+        new VehCard(37, false, "سيدان زرقاء أصلية (CC0)",  "Innerscene Sedan 16.3K",        "🌐 GitHub v12",  "textures/shop/car_symbol.jpg",     86, 84, 90),
+        new VehCard(38, false, "هاتشباك فضية 5 أبواب",     "Innerscene Compact Hatch 19.8K","🌐 GitHub v12",  "textures/shop/car_peugeot208.jpg", 84, 83, 93),
+        new VehCard(39, false, "فورغون العاصمة أبيض",      "Innerscene Fourgon Van 19.9K",  "🌐 GitHub v12",  "textures/shop/car_sandero.jpg",    72, 66, 76),
     };
 
     public static void openVehicleShowroom(Context ctx, Host host) {

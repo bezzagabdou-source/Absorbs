@@ -4,6 +4,31 @@ All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** 
 
 ---
 
+## `v12.0.0` (2026-12-07) — *Authentic Algiers / Dzair Realism, Zero Glitches, LAMA Moustache, Tactical Crouch/Cover & 3 GitHub CC0 Cars*
+
+- **Critical Glitch Elimination (`NativeEngine.cpp`, `NativeEngine.h`, `HumanSkin.h`):**
+  - Fixed vehicle color/model morphing on mount & dismount (`carGlbSlot_[7]` + persistent `carWheelSpin_[7]` / `carSteerRad_[7]` + real GLB shadows in `RenderShadowCasters`).
+  - Fixed inverted OBB collider yaw sign (`+sn → -sn`) on all **Hanout Ammi Omar** shops and all **Yajour brick houses** (matched to `AppendBoxRaw`'s `RotateY(+yaw)`).
+  - Added missing solid OBB colliders on all **30 street compound walls (`أسوار الحومة`)**.
+  - Added **`FindSafeStandingPos()`** (4-ring × 12-direction clearance check) on TMAX/car dismount and Showroom vehicle spawn + anti-trap safety net in `StepSimulation`.
+  - Added **exact FK lowest-foot ground anchor** inside `SolveHumanBoneGlobalPoses()` so sneaker soles kiss `y = 0` with zero floating or sinking legs.
+  - Preserved **`kNoRoadBarriers = true` (`0` road barriers)**.
+- **Authentic Algerian Environment (`Content/Textures/`, `ShadersGLES.h`, `NativeEngine.cpp`):**
+  - Replaced `T_Algerian_Brick_Yajour_D.jpg` (real hollow ribbed terracotta 12-trous *yajour* + thick grey cement mortar), `T_Algiers_Ground_Real_D.jpg` (pale dusty Algerian *tuf* earth & limestone gravel), `T_Algiers_PlazaGranite_D.png` (worn Algiers concrete/travertine slabs packed with Sahara sand), `T_Algiers_Asphalt_Cracked_D.jpg` (sun-bleached cracked/patched Algiers tarmac), `T_Algiers_Wall_Street_D.jpg` (peeling ochre plaster revealing red *yajour*), `T_Algiers_Facade_Rich_D.jpg` (weathered Algiers stucco), and `T_Dz_SidewalkTile.jpg` (30×30 grooved Algiers cement sidewalk tiles wired directly onto `meshSidewalks_`).
+  - Added 2 new photoreal ground-floor Algerian shopfront textures (`T_Dz_Houma_Signs_D.jpg` — *حلاق البهجة + مخبزة الحي*, `T_Dz_Houma_Signs2_D.jpg` — *مقهى البهجة + بيتزيريا الدزاير*) pasted across **38 Yajour houses** (up from 26) with new upper-floor wrought-iron balconies, railings, blue water tanks, satellite dishes, AC units & rooftop rebar.
+- **LAMA Hero Upgrades & Tactical Crouch/Cover (`اختباء`):**
+  - Added realistic directional hair-strand **Algerian black moustache (`شارب`) + groomed stubble + crisp eyebrows** locked to LAMA's 3D head mesh (`vRestPos`) in `kPbrFrag` (works on all 4 hero styles 60/61/62/71 with zero floating).
+  - Added **`SET_HERO_COVER = 44`** + **`🛡️ اختباء`** HUD button: detects nearby wall & parked-car cover (`2.35m`), lowers over-the-shoulder tactical camera, cuts incoming police & gang gunfire damage by **68%** (32% crouched in open), and auto-peeks when aiming/firing (`peek-fire`).
+  - Added live **10-and-2 steering hand rotation** for TMAX 560 & seated car driving (`HumanSkin.h`).
+- **3 New Verified GitHub CC0 1.0 Realistic Cars (`Content/Models/`, `CREDITS.md`):**
+  - Added `GH_Innerscene_Sedan.glb` (`slot 96`, `16,300` tris), `GH_Innerscene_Hatch.glb` (`slot 97`, `19,770` tris), and `GH_Innerscene_Fourgon.glb` (`slot 98`, `19,937` tris) — Innerscene 3D Library **CC0 1.0 Public Domain** via GitHub — wired into the Vehicle Showroom (`37 → 40` vehicles) and live AI Algiers traffic (`EXT_GLB_COUNT = 99`).
+- **Smoother Performance + Stronger Shadows:**
+  - Upgraded `IsSphereVisible()` to **exact 6-plane Gribb-Hartmann view-frustum culling** (`UpdateFrustumPlanes`).
+  - Cached all 8 `progParticle_` uniform locations once at link time (`particleLoc_`).
+  - Deepened 2-Cascade Hardware CSM shadow contrast & cool-slate sky-fill AO + boosted anti-shimmer normal-derivative brick/wall/ground micro-relief.
+
+---
+
 ## `v11.0.0` (2026-12-06) — *Phase 0 + Phase 1: UE5/Dzair Cinematic Lighting, Fast-Z 2-Cascade Hardware CSM Shadows, Dynamic 5-Mip HDR Sky IBL Cubemap & Live Profiler*
 
 - **Phase 0 Foundation (`GraphicsConfig.h`, `CREDITS.md`):**

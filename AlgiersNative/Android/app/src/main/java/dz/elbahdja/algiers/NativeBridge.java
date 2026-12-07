@@ -64,8 +64,11 @@ public final class NativeBridge {
     public static final int TEX_GROUND_REAL       = 49;
     public static final int TEX_ASPHALT_CRACKED   = 50;
     public static final int TEX_WALL_STREET       = 51;
+    // v12.0.0: Authentic Algerian El Houma shopfront & flyer wall textures
+    public static final int TEX_HOUMA_SIGNS_1     = 52;
+    public static final int TEX_HOUMA_SIGNS_2     = 53;
 
-    public static final int EXT_GLB_COUNT       = 96;
+    public static final int EXT_GLB_COUNT       = 99;
     public static final int HUD_TELEMETRY_SIZE  = 208;
 
     // One-shot action IDs matching JniBridge / NativeEngine::TriggerAction
@@ -127,6 +130,7 @@ public final class NativeBridge {
     public static final int SET_HANOUT_EVENT        = 41;
     public static final int SET_EQUIP_WEAPON        = 42;
     public static final int SET_BUY_AMMO            = 43;
+    public static final int SET_HERO_COVER          = 44;
 
     // Audio event codes
     public static final int AE_LIGHTER_FLICK    = 1;

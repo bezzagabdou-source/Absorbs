@@ -263,6 +263,7 @@ public final class AlgiersHudOverlay extends View {
             addCircle("smoke",  "🚬", "دخان",  bx - 80f * dp, by + 6f * dp, medR, 0xAA243242, 0xFFFFAE42, false);
             addCircle("sprint", "⚡", "جري",   bx - 64f * dp, by - 56f * dp, medR, 0xAA0C3A52, 0xFF56D2FF, true);
             addCircle("jump",   "⬆", "قفز",   bx + 2f * dp,  by - 76f * dp, medR, 0xAA0E4A36, 0xFF42F09B, true);
+            addCircle("cover",  "🛡️", "اختباء", bx - 134f * dp, by + 26f * dp, 23f * dp, 0xAA103A2E, 0xFF3EF29C, false);
             addCircle("reload", "↻", "تعبئة", bx - 130f * dp, by - 24f * dp, 22f * dp, 0xAA1E2B3A, 0xFFF5BE16, false);
             addCircle("aim",    "🎯", "تصويب", bx - 120f * dp, by - 78f * dp, 22f * dp, 0xAA1E2B3A, 0xFFFF6666, true);
             addCircle("greet",  "👋", "سلام",  w - pad - 24f * dp, topY + pillH + 34f * dp, 22f * dp, 0x99005832, 0xFF4CF09C, false);
@@ -465,6 +466,7 @@ public final class AlgiersHudOverlay extends View {
             case "w1":      NativeBridge.nativeTriggerAction(NativeBridge.ACT_WEAPON_SLOT, 1); break;
             case "w2":      NativeBridge.nativeTriggerAction(NativeBridge.ACT_WEAPON_SLOT, 2); break;
             case "reload":  NativeBridge.nativeTriggerAction(NativeBridge.ACT_RELOAD, 0); break;
+            case "cover":   NativeBridge.nativeSetSetting(NativeBridge.SET_HERO_COVER, -1f); break;
             case "horn":    NativeBridge.nativeTriggerAction(NativeBridge.ACT_HORN, 0); break;
             case "greet":   NativeBridge.nativeTriggerAction(NativeBridge.ACT_GREET, 0); break;
             case "phone":
@@ -1050,12 +1052,14 @@ public final class AlgiersHudOverlay extends View {
                                (b.id.equals("w1") && weapon == 1) ||
                                (b.id.equals("w2") && weapon == 2) ||
                                (b.id.equals("smoke") && Math.round(tel[15]) != 0) ||
+                               (b.id.equals("cover") && tel.length > 200 && tel[200] > 0.25f) ||
                                (b.id.equals("lights") && hlOn) ||
                                (b.id.equals("siren") && srOn);
 
-            int fill = b.pressed ? lighten(b.fillColor) : (selected ? 0xDD008848 : b.fillColor);
+            boolean inCoverShield = b.id.equals("cover") && tel.length > 201 && tel[201] > 0.5f;
+            int fill = b.pressed ? lighten(b.fillColor) : (inCoverShield ? 0xEE00A858 : (selected ? 0xDD008848 : b.fillColor));
             pFill.setColor(fill);
-            pStroke.setColor(selected ? 0xFFFFFFFF : b.strokeColor);
+            pStroke.setColor(inCoverShield ? 0xFFFFE066 : (selected ? 0xFFFFFFFF : b.strokeColor));
             pStroke.setStrokeWidth((b.pressed || selected ? 2.6f : 1.5f) * dp);
 
             if (b.round) {

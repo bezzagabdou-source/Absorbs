@@ -1182,27 +1182,43 @@ inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneGlobalPoses(
     }
     else if (p.mode == HumanAnimMode::Seated)
     {
-        // Clean cafe chair / TMAX seated kinematics with feet flat near ground
-        rootOffset.y = -0.22f * H;
-        localRot[LBS_SPINE]   = LbsMat4::RotX(-0.04f + 0.012f * breath);
-        localRot[LBS_CHEST]   = LbsMat4::RotX(-0.02f);
-        localRot[LBS_HEAD]    = LbsMat4::RotY(Clamp(p.headYawRad, -0.55f, 0.55f) + 0.07f * std::sin(t * 0.65f));
-        localRot[LBS_THIGH_L] = LbsMat4::RotZ(-0.07f) * LbsMat4::RotX(1.42f);
+        // v12.0.0: Realistic seated cafe / TMAX 560 / Car Driver kinematics with LIVE steering hands!
+        const float steer = Clamp(p.turnBankRad, -0.75f, 0.75f);
+        const bool isSteering = (p.rightArm != RightArmAction::SipTea && std::abs(steer) > 0.0001f) || (p.crouch01 > 0.25f);
+        const float seatDrop = (p.crouch01 > 0.5f) ? -0.27f : -0.22f; // crouch01>0.5 = lowered inside car seat (zero roof clip!)
+        rootOffset.y = seatDrop * H;
+        localRot[LBS_SPINE]   = LbsMat4::RotX((isSteering ? -0.09f : -0.04f) + 0.012f * breath) * LbsMat4::RotZ(steer * 0.14f);
+        localRot[LBS_CHEST]   = LbsMat4::RotX(isSteering ? -0.06f : -0.02f) * LbsMat4::RotY(steer * 0.10f);
+        localRot[LBS_HEAD]    = LbsMat4::RotY(Clamp(p.headYawRad + steer * 0.35f, -0.65f, 0.65f) + 0.04f * std::sin(t * 0.65f))
+                              * LbsMat4::RotX(isSteering ? 0.08f : 0.0f);
+        localRot[LBS_THIGH_L] = LbsMat4::RotZ(-0.09f) * LbsMat4::RotX(1.44f);
         localRot[LBS_SHIN_L]  = LbsMat4::RotX(-1.38f);
         localRot[LBS_FOOT_L]  = LbsMat4::RotX(-0.04f);
-        localRot[LBS_THIGH_R] = LbsMat4::RotZ( 0.07f) * LbsMat4::RotX(1.42f);
+        localRot[LBS_THIGH_R] = LbsMat4::RotZ( 0.09f) * LbsMat4::RotX(1.44f);
         localRot[LBS_SHIN_R]  = LbsMat4::RotX(-1.38f);
         localRot[LBS_FOOT_R]  = LbsMat4::RotX(-0.04f);
-        localRot[LBS_UPARM_L]   = LbsMat4::RotZ( 0.12f) * LbsMat4::RotX(0.42f);
-        localRot[LBS_FOREARM_L] = LbsMat4::RotX(0.68f);
         if (p.rightArm == RightArmAction::SipTea)
         {
+            localRot[LBS_UPARM_L]   = LbsMat4::RotZ( 0.12f) * LbsMat4::RotX(0.42f);
+            localRot[LBS_FOREARM_L] = LbsMat4::RotX(0.68f);
             const float sip = std::max(0.0f, std::sin(t * 1.1f));
             localRot[LBS_UPARM_R]   = LbsMat4::RotZ(-0.14f) * LbsMat4::RotX(0.48f + sip * 0.45f);
             localRot[LBS_FOREARM_R] = LbsMat4::RotX(0.75f + sip * 0.72f);
         }
+        else if (isSteering)
+        {
+            // Both hands reach forward to 10-and-2 steering wheel / TMAX handlebars & turn oppositely with steer!
+            const float reachP = (p.crouch01 > 0.5f) ? 1.04f : 0.94f;
+            const float elbowP = (p.crouch01 > 0.5f) ? 0.46f : 0.52f;
+            localRot[LBS_UPARM_L]   = LbsMat4::RotY(-0.16f - steer * 0.18f) * LbsMat4::RotZ( 0.08f) * LbsMat4::RotX(reachP - steer * 0.34f);
+            localRot[LBS_FOREARM_L] = LbsMat4::RotX(elbowP + steer * 0.18f);
+            localRot[LBS_UPARM_R]   = LbsMat4::RotY( 0.16f - steer * 0.18f) * LbsMat4::RotZ(-0.08f) * LbsMat4::RotX(reachP + steer * 0.34f);
+            localRot[LBS_FOREARM_R] = LbsMat4::RotX(elbowP - steer * 0.18f);
+        }
         else
         {
+            localRot[LBS_UPARM_L]   = LbsMat4::RotZ( 0.12f) * LbsMat4::RotX(0.42f);
+            localRot[LBS_FOREARM_L] = LbsMat4::RotX(0.68f);
             localRot[LBS_UPARM_R]   = LbsMat4::RotZ(-0.12f) * LbsMat4::RotX(0.42f);
             localRot[LBS_FOREARM_R] = LbsMat4::RotX(0.68f);
         }
@@ -1214,15 +1230,15 @@ inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneGlobalPoses(
         const float armAmp  = Lerp(0.38f, 0.78f, sp) * mv * (0.45f + 0.55f * d);
         const float idleSway = (1.0f - mv) * 0.014f * std::sin(t * 1.15f);
 
-        // Pelvis bob, subtle drop on crouch, athletic weight shift at idle, lift on jump
+        // Pelvis bob, deep authentic tactical crouch/cover drop, athletic weight shift at idle, lift on jump
         rootOffset.y = (std::abs(sL) * Lerp(0.018f, 0.034f, sp) * mv * d
                         - 0.015f * sp * mv
                         + 0.0035f * breath
-                        - 0.115f * cr
+                        - 0.185f * cr
                         + 0.055f * jt) * H;
         rootOffset.x = (1.0f - mv) * 0.008f * std::sin(t * 0.85f);
 
-        localRot[LBS_PELVIS] = LbsMat4::RotY(0.068f * sL * mv * d)
+        localRot[LBS_PELVIS] = LbsMat4::RotY(0.068f * sL * mv * d - 0.12f * cr * (1.0f - mv))
                              * LbsMat4::RotZ(idleSway + 0.025f * cL * mv * d + Clamp(p.turnBankRad * 0.25f, -0.06f, 0.06f));
 
         // Combat/smoking expressive upper-body modifiers
@@ -1265,14 +1281,15 @@ inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneGlobalPoses(
         const float headPitch = -leanX * 0.40f + extraHeadPitch + p.headPitchRad + 0.014f * std::sin(t * 0.9f);
         localRot[LBS_HEAD] = LbsMat4::RotY(headYaw) * LbsMat4::RotX(headPitch);
 
-        // Left & Right Legs (anatomical forward hip swing + backward knee flexion during recovery!)
-        const float hipL  =  sL * hipAmp + 0.46f * cr + 0.58f * jt;
-        const float kneeL = -(std::max(0.0f,  cL) * kneeAmp + 0.08f * mv * d + 0.84f * cr + 0.98f * jt);
-        const float footL = Clamp(-(hipL + kneeL) * 0.45f + std::max(0.0f, -sL) * 0.17f * mv * d, -0.45f, 0.45f);
+        // Left & Right Legs (v12.0.0: realistic athletic knee bend + staggered tactical crouch stance!)
+        const float crouchStag = cr * (1.0f - mv * 0.65f);
+        const float hipL  =  sL * hipAmp + 0.68f * cr + 0.14f * crouchStag + 0.58f * jt;
+        const float kneeL = -(std::max(0.0f,  cL) * kneeAmp + 0.08f * mv * d + 1.24f * cr + 0.98f * jt);
+        const float footL = Clamp(-(hipL + kneeL) * 0.62f + std::max(0.0f, -sL) * 0.18f * mv * d, -0.55f, 0.55f);
 
-        const float hipR  = -sL * hipAmp + 0.46f * cr + 0.42f * jt;
-        const float kneeR = -(std::max(0.0f, -cL) * kneeAmp + 0.08f * mv * d + 0.84f * cr + 0.72f * jt);
-        const float footR = Clamp(-(hipR + kneeR) * 0.45f + std::max(0.0f,  sL) * 0.17f * mv * d, -0.45f, 0.45f);
+        const float hipR  = -sL * hipAmp + 0.56f * cr - 0.14f * crouchStag + 0.42f * jt;
+        const float kneeR = -(std::max(0.0f, -cL) * kneeAmp + 0.08f * mv * d + 1.18f * cr + 0.72f * jt);
+        const float footR = Clamp(-(hipR + kneeR) * 0.62f + std::max(0.0f,  sL) * 0.18f * mv * d, -0.55f, 0.55f);
 
         localRot[LBS_THIGH_L] = LbsMat4::RotX(hipL);
         localRot[LBS_SHIN_L]  = LbsMat4::RotX(kneeL);
@@ -1405,6 +1422,24 @@ inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneGlobalPoses(
         {
             const Vec3 rel = sk.jointRest[i] - sk.jointRest[par];
             globalPose[i] = globalPose[par] * LbsMat4::Translate(rel) * localRot[i];
+        }
+    }
+
+    // v12.0.0: Exact FK Lowest-Foot Ground Anchor — mathematically guarantees zero floating or sinking
+    //          sneaker soles during idle, walk, sprint, tactical crouch/cover, pistol aim & knife slash!
+    if (p.mode != HumanAnimMode::RagdollFall &&
+        p.mode != HumanAnimMode::ProneDuck &&
+        p.mode != HumanAnimMode::Seated &&
+        jt < 0.95f)
+    {
+        const float soleDrop = sk.ankleY;
+        const float yL = globalPose[LBS_FOOT_L].TransformPoint({0.0f, -soleDrop, 0.0f}).y;
+        const float yR = globalPose[LBS_FOOT_R].TransformPoint({0.0f, -soleDrop, 0.0f}).y;
+        const float minSoleY = std::min(yL, yR);
+        const float lift = Clamp(-minSoleY, -0.22f * H, 0.22f * H) * (1.0f - jt);
+        for (int i = 0; i < kLbsBoneCount; ++i)
+        {
+            globalPose[i].m[13] += lift;
         }
     }
     return globalPose;

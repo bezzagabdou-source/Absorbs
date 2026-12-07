@@ -134,9 +134,11 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
             "textures/T_Lama_Lacoste_Back",          // 46 (Exact LAMA Lacoste tracksuit back print!)
             "textures/T_Algeria_Flag_Cloth_D",       // 47 (v9.0.0 Hyper-realistic woven Algerian cloth flag)
             "textures/T_Hanout_AmmiOmar_D",          // 48 (v9.0.0 Authentic حانوت عمي عمر storefront & sign)
-            "textures/T_Algiers_Ground_Real_D",      // 49 (v9.0.0 Photoreal Algiers earth/gravel/dry grass)
-            "textures/T_Algiers_Asphalt_Cracked_D",  // 50 (v9.0.0 Cracked sun-baked Algiers road asphalt)
-            "textures/T_Algiers_Wall_Street_D"       // 51 (v9.0.0 Weathered peeling plaster & exposed brick)
+            "textures/T_Algiers_Ground_Real_D",      // 49 (v12.0.0 Authentic Algerian dusty 'tuf' dirt & gravel)
+            "textures/T_Algiers_Asphalt_Cracked_D",  // 50 (v12.0.0 Cracked sun-baked Algiers road asphalt)
+            "textures/T_Algiers_Wall_Street_D",      // 51 (v12.0.0 Peeling plaster revealing hollow red yajour brick)
+            "textures/T_Dz_Houma_Signs_D",           // 52 (v12.0.0 Authentic Algerian barber + bakery shopfront)
+            "textures/T_Dz_Houma_Signs2_D"           // 53 (v12.0.0 Authentic Algerian cafe + pizzeria shopfront)
         };
 
         RendererImpl(Context ctx, FrameCallback cb) {

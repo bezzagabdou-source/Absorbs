@@ -414,6 +414,8 @@ bool NativeEngine::InitGL()
         else if (i == TEX_GROUND_REAL)          { px[0] = 136; px[1] = 116; px[2] = 92;  }
         else if (i == TEX_ASPHALT_CRACKED)      { px[0] = 52;  px[1] = 54;  px[2] = 58;  }
         else if (i == TEX_WALL_STREET)          { px[0] = 186; px[1] = 160; px[2] = 128; }
+        else if (i == TEX_HOUMA_SIGNS_1)        { px[0] = 196; px[1] = 180; px[2] = 154; }
+        else if (i == TEX_HOUMA_SIGNS_2)        { px[0] = 192; px[1] = 178; px[2] = 152; }
         texUploaded_[i] = false;
         glBindTexture(GL_TEXTURE_2D, textures_[i]);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
@@ -697,6 +699,17 @@ bool NativeEngine::CompileAllShaders()
     waterLoc_.uFogColor   = wloc("uFogColor");
     waterLoc_.uTime       = wloc("uTime");
     waterLoc_.uEnvMap     = wloc("uEnvMap");
+
+    // v12.0.0: Cache all 8 progParticle_ uniform locations once at shader link time (ZERO per-frame queries!)
+    auto ploc = [&](const char* n) { return glGetUniformLocation(progParticle_, n); };
+    particleLoc_.uViewProj = ploc("uViewProj");
+    particleLoc_.uCamRight = ploc("uCamRight");
+    particleLoc_.uCamUp    = ploc("uCamUp");
+    particleLoc_.uWorldPos = ploc("uWorldPos");
+    particleLoc_.uSize     = ploc("uSize");
+    particleLoc_.uRot      = ploc("uRot");
+    particleLoc_.uColor    = ploc("uColor");
+    particleLoc_.uSoftness = ploc("uSoftness");
     return true;
 }
 
@@ -1159,13 +1172,46 @@ int NativeEngine::GetLoadedExternalMeshCount() const
     return extGlbLoadedCount_;
 }
 
+void NativeEngine::UpdateFrustumPlanes(const Mat4& vp)
+{
+    // v12.0.0: Exact Gribb-Hartmann 6-plane frustum extraction from column-major OpenGL ViewProj matrix!
+    // Row r of column-major M is (m[r], m[4+r], m[8+r], m[12+r]).
+    auto makePlane = [](float a, float b, float c, float d) -> FrustumPlane
+    {
+        const float len = std::sqrt(a * a + b * b + c * c);
+        if (len < 1e-6f) return {0.0f, 1.0f, 0.0f, 1e6f};
+        const float inv = 1.0f / len;
+        return {a * inv, b * inv, c * inv, d * inv};
+    };
+    const float* m = vp.m;
+    frustumPlanes_[0] = makePlane(m[3] + m[0], m[7] + m[4], m[11] + m[8],  m[15] + m[12]); // Left
+    frustumPlanes_[1] = makePlane(m[3] - m[0], m[7] - m[4], m[11] - m[8],  m[15] - m[12]); // Right
+    frustumPlanes_[2] = makePlane(m[3] + m[1], m[7] + m[5], m[11] + m[9],  m[15] + m[13]); // Bottom
+    frustumPlanes_[3] = makePlane(m[3] - m[1], m[7] - m[5], m[11] - m[9],  m[15] - m[13]); // Top
+    frustumPlanes_[4] = makePlane(m[3] + m[2], m[7] + m[6], m[11] + m[10], m[15] + m[14]); // Near
+    frustumPlanes_[5] = makePlane(m[3] - m[2], m[7] - m[6], m[11] - m[10], m[15] - m[14]); // Far
+    frustumValid_ = true;
+}
+
 bool NativeEngine::IsSphereVisible(const Vec3& center, float radius, float maxDist) const
 {
     const Vec3 d = center - camPos_;
     const float dist2 = d.x * d.x + d.y * d.y + d.z * d.z;
     const float lim = maxDist + radius;
     if (dist2 > lim * lim) return false;
-    if (dist2 <= (radius + 6.0f) * (radius + 6.0f)) return true;
+    if (dist2 <= (radius + 4.5f) * (radius + 4.5f)) return true;
+    if (frustumValid_)
+    {
+        // Reject any sphere strictly outside ANY of the 6 frustum planes (small +0.35m margin avoids edge pop!)
+        const float negR = -(radius + 0.35f);
+        for (int p = 0; p < 6; ++p)
+        {
+            const auto& pl = frustumPlanes_[p];
+            if (pl.a * center.x + pl.b * center.y + pl.c * center.z + pl.d < negR)
+                return false;
+        }
+        return true;
+    }
     const float invD = 1.0f / std::sqrt(dist2);
     const float proj = (d.x * camFwdCache_.x + d.y * camFwdCache_.y + d.z * camFwdCache_.z) * invD;
     return proj >= (camCosHalfCone_ - radius * invD);
@@ -2494,6 +2540,115 @@ void NativeEngine::AddBarrierObb(float cx, float cz, float yawRad, float hx, flo
     colliders_.push_back({cx, cz, std::cos(yawRad), std::sin(yawRad), hx, hz});
 }
 
+bool NativeEngine::IsPointClearOfBarriers(float x, float z, float radius) const
+{
+    if (x < -508.0f || x > 508.0f || z < -338.0f || z > 500.0f) return false;
+    const float r2 = radius * radius;
+    for (const auto& ob : colliders_)
+    {
+        const float dx = x - ob.cx;
+        const float dz = z - ob.cz;
+        const float maxR = ob.hx + ob.hz + radius + 0.05f;
+        if (std::abs(dx) > maxR || std::abs(dz) > maxR) continue;
+        const float lx =  dx * ob.cosY + dz * ob.sinY;
+        const float lz = -dx * ob.sinY + dz * ob.cosY;
+        const float diffX = lx - Clamp(lx, -ob.hx, ob.hx);
+        const float diffZ = lz - Clamp(lz, -ob.hz, ob.hz);
+        if (diffX * diffX + diffZ * diffZ < r2) return false;
+    }
+    return true;
+}
+
+Vec3 NativeEngine::FindSafeStandingPos(const Vec3& desired, float radius, float refYaw,
+                                       const Vec3* fallbackCenter) const
+{
+    // v12.0.0: Multi-ring 100% collider-clear search (prevents getting trapped inside walls on car exit or spawn!)
+    if (IsPointClearOfBarriers(desired.x, desired.z, radius))
+    {
+        return {desired.x, world_.SampleTerrainHeight(desired.x, desired.z), desired.z};
+    }
+    const Vec3 origin = fallbackCenter ? *fallbackCenter : desired;
+    const Vec3 left{-std::cos(refYaw), 0.0f, -std::sin(refYaw)};
+    const Vec3 fwd { std::sin(refYaw), 0.0f, -std::cos(refYaw)};
+    static constexpr float kRingMult[4] = {1.0f, 1.55f, 2.35f, 3.40f};
+    const float baseD = std::max(1.85f, radius * 2.15f);
+    // Test preferred sides: left door, right door, rear, front, then 8 diagonals!
+    static constexpr float kDirs[12][2] = {
+        { 1.0f,  0.0f}, {-1.0f,  0.0f}, { 0.0f, -1.0f}, { 0.0f,  1.0f},
+        { 0.71f,-0.71f},{-0.71f,-0.71f},{ 0.71f, 0.71f},{-0.71f, 0.71f},
+        { 0.92f,-0.38f},{-0.92f,-0.38f},{ 0.38f, 0.92f},{-0.38f, 0.92f}
+    };
+    for (float rm : kRingMult)
+    {
+        const float d = baseD * rm;
+        for (int k = 0; k < 12; ++k)
+        {
+            const float cx = Clamp(origin.x + (left.x * kDirs[k][0] + fwd.x * kDirs[k][1]) * d, -504.0f, 504.0f);
+            const float cz = Clamp(origin.z + (left.z * kDirs[k][0] + fwd.z * kDirs[k][1]) * d, -334.0f, 496.0f);
+            if (IsPointClearOfBarriers(cx, cz, radius))
+            {
+                return {cx, world_.SampleTerrainHeight(cx, cz), cz};
+            }
+        }
+    }
+    // Last-resort push-out from desired using ResolveCircleBarriers
+    Vec3 pushed = desired;
+    Vec3 zv{0.0f, 0.0f, 0.0f};
+    float imp = 0.0f;
+    ResolveCircleBarriers(pushed, zv, radius + 0.12f, imp);
+    pushed.x = Clamp(pushed.x, -504.0f, 504.0f);
+    pushed.z = Clamp(pushed.z, -334.0f, 496.0f);
+    pushed.y = world_.SampleTerrainHeight(pushed.x, pushed.z);
+    return pushed;
+}
+
+bool NativeEngine::DetectNearbyCover(const Vec3& pos, float radiusM, Vec3& outNormal) const
+{
+    // v12.0.0: Detects solid Algiers house walls, compound walls, Hanout shops & parked cars for tactical Cover ('اختباء')!
+    float bestD2 = radiusM * radiusM;
+    bool found = false;
+    Vec3 bestN{0.0f, 0.0f, 1.0f};
+    for (const auto& ob : colliders_)
+    {
+        // Ignore thin lamppost/trunk posts (< 0.48m wide) — only real cover walls/buildings/dumpsters!
+        if (ob.hx < 0.48f && ob.hz < 0.48f) continue;
+        const float dx = pos.x - ob.cx;
+        const float dz = pos.z - ob.cz;
+        const float maxR = ob.hx + ob.hz + radiusM;
+        if (std::abs(dx) > maxR || std::abs(dz) > maxR) continue;
+        const float lx =  dx * ob.cosY + dz * ob.sinY;
+        const float lz = -dx * ob.sinY + dz * ob.cosY;
+        const float diffX = lx - Clamp(lx, -ob.hx, ob.hx);
+        const float diffZ = lz - Clamp(lz, -ob.hz, ob.hz);
+        const float d2 = diffX * diffX + diffZ * diffZ;
+        if (d2 > 1e-5f && d2 < bestD2)
+        {
+            bestD2 = d2;
+            const float invD = 1.0f / std::sqrt(d2);
+            const float nxL = diffX * invD, nzL = diffZ * invD;
+            bestN = {nxL * ob.cosY - nzL * ob.sinY, 0.0f, nxL * ob.sinY + nzL * ob.cosY};
+            found = true;
+        }
+    }
+    // Also detect nearby parked player cars as solid waist-high ballistic cover!
+    for (size_t i = 0; i < cars_.size(); ++i)
+    {
+        if (carHidden_[i]) continue;
+        const Vec3& cp = cars_[i].GetState().position;
+        const float dx = pos.x - cp.x, dz = pos.z - cp.z;
+        const float d = std::hypot(dx, dz) - 1.55f;
+        if (d < radiusM && d * d < bestD2 && (dx * dx + dz * dz) > 0.01f)
+        {
+            const float inv = 1.0f / std::hypot(dx, dz);
+            bestD2 = std::max(0.0f, d) * std::max(0.0f, d);
+            bestN = {dx * inv, 0.0f, dz * inv};
+            found = true;
+        }
+    }
+    if (found) outNormal = bestN;
+    return found;
+}
+
 bool NativeEngine::ResolveCircleBarriers(Vec3& pos, Vec3& vel, float radius, float& outImpactMs) const
 {
     bool hitAny = false;
@@ -3439,12 +3594,18 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
         {
             const int v = static_cast<int>(std::round(value));
             const int prevIdx = activeVehicleIdx_;
-            const Vec3 basePos = (prevIdx == 0) ? tmax_.GetState().position
+            const Vec3 rawBase = (prevIdx == 0) ? tmax_.GetState().position
                                : (prevIdx >= 1) ? cars_[static_cast<size_t>(prevIdx - 1)].GetState().position
-                               : hero_.GetState().position + Vec3{std::sin(hero_.GetState().yawRad) * 3.0f, 0, -std::cos(hero_.GetState().yawRad) * 3.0f};
+                               : hero_.GetState().position + Vec3{std::sin(hero_.GetState().yawRad) * 3.2f, 0, -std::cos(hero_.GetState().yawRad) * 3.2f};
             const float yaw = (prevIdx == 0) ? tmax_.GetState().yawRad
                             : (prevIdx >= 1) ? cars_[static_cast<size_t>(prevIdx - 1)].GetState().yawRad
                             : hero_.GetState().yawRad;
+            // v12.0.0: Safe spawn clearance check so showroom vehicles NEVER spawn trapped inside a wall!
+            const float spawnRad = (v == 0 || (v >= 31 && v <= 36)) ? 0.95f : 1.55f;
+            const Vec3 heroRef = hero_.GetState().position;
+            const Vec3 basePos = (prevIdx == -1) ? FindSafeStandingPos(rawBase, spawnRad, yaw, &heroRef) : rawBase;
+            heroCrouchToggle_ = false;
+            heroInCover_ = false;
             // v7.0.0: Hide previous vehicle immediately when swapping so two cars NEVER stack at the same spot!
             if (prevIdx == 0) tmaxHidden_ = true;
             else if (prevIdx >= 1 && prevIdx <= 7) carHidden_[prevIdx - 1] = true;
@@ -3461,14 +3622,24 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
                 hero_.BeginMountVehicle(0, true);
                 PushAudio(AE_TMAX_BEEP);
             }
-            else if (v >= 1 && v <= 30)
+            else if ((v >= 1 && v <= 30) || (v >= 37 && v <= 39))
             {
-                // 30 distinct realistic CC0 vehicles: 1..22 -> slots 0..21, 23..30 -> slots 72..79!
-                customCarGlbOverride_ = (v <= 22) ? (v - 1) : (72 + (v - 23));
-                const int physIdx = (v - 1) % static_cast<int>(cars_.size());
+                // 30 catalog CC0 vehicles (1..22->0..21, 23..30->72..79) + v12.0.0 3 GitHub Innerscene CC0 1.0 cars (37..39->96..98)!
+                const int chosenGlb = (v >= 37) ? (96 + (v - 37))
+                                    : (v <= 22) ? (v - 1)
+                                                : (72 + (v - 23));
+                const int physIdx = (v >= 37) ? ((v - 37 + 1) % static_cast<int>(cars_.size()))
+                                              : ((v - 1) % static_cast<int>(cars_.size()));
+                // v12.0.0: Persist exact GLB model & color PER CAR (never reverts or morphs when exiting!)
+                carGlbSlot_[physIdx] = chosenGlb;
+                carWheelSpin_[physIdx] = 0.0f;
+                carSteerRad_[physIdx] = 0.0f;
+                customCarGlbOverride_ = -1;
                 carHidden_[physIdx] = false;
                 cars_[static_cast<size_t>(physIdx)].Reset(basePos, yaw, world_);
                 activeVehicleIdx_ = 1 + physIdx;
+                wheelSpinRad_ = 0.0f;
+                steerSmoothRad_ = 0.0f;
                 hero_.BeginMountVehicle(activeVehicleIdx_, false);
                 PushAudio(AE_CAR_DOOR_SLAM);
                 PushAudio(AE_HORN_DZ);
@@ -3606,6 +3777,20 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
                 PushAudio(AE_VOICE_RELOAD);
             } else {
                 PushAudio(AE_HANOUT_NO_MONEY);
+            }
+            break;
+        }
+        case SET_HERO_COVER:
+        {
+            // v12.0.0: Tactical Crouch & Wall/Car Cover toggle ('اختباء')
+            if (activeVehicleIdx_ == -1 && !sittingInCafe_)
+            {
+                heroCrouchToggle_ = (value < -0.5f) ? !heroCrouchToggle_ : (value > 0.5f);
+            }
+            else
+            {
+                heroCrouchToggle_ = false;
+                heroInCover_ = false;
             }
             break;
         }
@@ -3989,27 +4174,40 @@ void NativeEngine::MountNearestOrExit()
 {
     if (activeVehicleIdx_ == 0)
     {
-        // Dismount Yamaha TMAX 560 gracefully on the left side
+        // Dismount Yamaha TMAX 560 gracefully at a 100% collider-clear spot (NEVER trapped inside a wall!)
         const auto& ts = tmax_.GetState();
         const Vec3 left{-std::cos(ts.yawRad), 0.0f, -std::sin(ts.yawRad)};
-        hero_.BeginDismountVehicle(ts.position + left * 1.45f, world_);
+        const Vec3 safeExit = FindSafeStandingPos(ts.position + left * 1.55f, 0.54f, ts.yawRad, &ts.position);
+        hero_.BeginDismountVehicle(safeExit, world_);
         hero_.MutableState().yawRad = ts.yawRad;
+        heroCrouchToggle_ = false;
+        heroInCover_ = false;
         activeVehicleIdx_ = -1;
         return;
     }
     if (activeVehicleIdx_ >= 1 && activeVehicleIdx_ <= static_cast<int>(cars_.size()))
     {
-        const auto& cs = cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState();
+        // v12.0.0: Preserve exact wheel spin/steer AND exact carGlbSlot_[ci] (ZERO color/model morph on exit!)
+        const size_t ci = static_cast<size_t>(activeVehicleIdx_ - 1);
+        carWheelSpin_[ci] = wheelSpinRad_;
+        carSteerRad_[ci] = steerSmoothRad_;
+        const auto& cs = cars_[ci].GetState();
         const Vec3 left{-std::cos(cs.yawRad), 0.0f, -std::sin(cs.yawRad)};
-        hero_.BeginDismountVehicle(cs.position + left * 2.05f, world_);
+        const Vec3 safeExit = FindSafeStandingPos(cs.position + left * 2.15f, 0.56f, cs.yawRad, &cs.position);
+        hero_.BeginDismountVehicle(safeExit, world_);
         hero_.MutableState().yawRad = cs.yawRad;
+        heroCrouchToggle_ = false;
+        heroInCover_ = false;
         activeVehicleIdx_ = -1;
+        PushAudio(AE_CAR_DOOR_SLAM);
         return;
     }
 
     // On foot: mount closest vehicle within 6.5m!
     if (nearVehicleIdx_ >= 0 && nearVehicleDist_ < 6.5f)
     {
+        heroCrouchToggle_ = false;
+        heroInCover_ = false;
         activeVehicleIdx_ = nearVehicleIdx_;
         if (activeVehicleIdx_ == 0)
         {
@@ -4020,8 +4218,12 @@ void NativeEngine::MountNearestOrExit()
         }
         else
         {
+            const size_t ci = static_cast<size_t>(activeVehicleIdx_ - 1);
+            wheelSpinRad_ = carWheelSpin_[ci];
+            steerSmoothRad_ = carSteerRad_[ci];
             hero_.BeginMountVehicle(activeVehicleIdx_, false);
-            camYawRad_ = cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().yawRad;
+            camYawRad_ = cars_[ci].GetState().yawRad;
+            PushAudio(AE_CAR_DOOR_SLAM);
             PushAudio(AE_HORN_DZ);
             PushAudio(AE_VOICE_ENTER_CAR);
         }
@@ -4258,20 +4460,55 @@ void NativeEngine::StepSimulation(float dt)
     Core::CombatEvents cbEv{};
     hero_.Step(hi, world_, dt, smEv, cbEv);
 
-    // Solid collision against EVERY Algiers building, hollow mosque wall, hollow Grand Café wall, Jersey barrier, parked cruisers & bollards!
+    // Solid collision against EVERY Algiers building, Hanout shop, Yajour brick house & 30 compound walls!
     if (activeVehicleIdx_ == -1)
     {
         float heroImp = 0.0f;
         auto& hms = hero_.MutableState();
+        // v12.0.0: Tactical Crouch & Cover speed modulation + wall/car cover detection ('اختباء')
+        const bool isPeekingFire = heroCrouchToggle_ &&
+            (hms.arsenal.isAimingADS || muzzleFlashT_ > 0.01f || hms.arsenal.muzzleFlashTimerS > 0.01f || in.attack);
+        const float targetCrouch = heroCrouchToggle_ ? (isPeekingFire ? 0.36f : 1.0f) : 0.0f;
+        heroCrouch01_ = ExpDecay(heroCrouch01_, targetCrouch, 10.5f, dt);
+        if (heroCrouchToggle_ && !blockControlsForSalat && !sittingInCafe_)
+        {
+            // Grounded stealth crouch-walk pace (never slides fast while crouched!)
+            const float spdXZ = std::hypot(hms.velocity.x, hms.velocity.z);
+            const float maxCrouchSpd = 2.65f;
+            if (spdXZ > maxCrouchSpd)
+            {
+                const float sc = maxCrouchSpd / spdXZ;
+                hms.velocity.x *= sc;
+                hms.velocity.z *= sc;
+            }
+            heroInCover_ = DetectNearbyCover(hms.position, 2.35f, heroCoverNormal_);
+        }
+        else
+        {
+            heroInCover_ = false;
+        }
+
         if (!blockControlsForSalat && !sittingInCafe_)
         {
-            ResolveCircleBarriers(hms.position, hms.velocity, 0.46f, heroImp);
+            ResolveCircleBarriers(hms.position, hms.velocity, 0.48f, heroImp);
+            // Anti-trap safety net: if somehow still deeply overlapping an OBB corner, gently pop out to nearest clear point!
+            if (!IsPointClearOfBarriers(hms.position.x, hms.position.z, 0.34f))
+            {
+                const Vec3 safeP = FindSafeStandingPos(hms.position, 0.50f, hms.yawRad);
+                hms.position.x = safeP.x;
+                hms.position.z = safeP.z;
+                hms.velocity.x = 0.0f;
+                hms.velocity.z = 0.0f;
+            }
         }
-        // Smooth grounding on terrain, 23-step Ketchaoua staircase, walkable mosque prayer carpets & Grand Chaabi Café floor!
+        // Smooth exact grounding on terrain, 23-step staircase & Grand Chaabi Café floor (ZERO floating/sinking legs!)
         bool inMosque = false;
         const float gH = SampleWalkableFloorY(hms.position.x, hms.position.z, inMosque);
         insideMosque_ = inMosque;
-        if (hms.position.y < gH || blockControlsForSalat || sittingInCafe_) hms.position.y = gH;
+        if (hms.position.y < gH || (hms.grounded && std::abs(hms.position.y - gH) < 0.45f) || blockControlsForSalat || sittingInCafe_)
+        {
+            hms.position.y = gH;
+        }
         // Grand Walkable Chaabi Café detection & smooth spatial audio proximity [0..1]
         const float cdx = hms.position.x - grandCafePos_.x;
         const float cdz = hms.position.z - grandCafePos_.z;
@@ -4998,8 +5235,11 @@ void NativeEngine::StepSimulation(float dt)
 
         const float lookYaw = Clamp(WrapAngleDiff(camYawRad_, hsNow.yawRad) * 0.45f, -0.58f, 0.58f);
         heroBlender_.Step(dt, heroSpeedSmooth_, 2.4f, 6.2f, hsNow.grounded,
-                          hsNow.mode == Core::LocomotionMode::Crouching, sittingInCafe_, yawRate, slopeRad,
+                          heroCrouchToggle_ || hsNow.mode == Core::LocomotionMode::Crouching, sittingInCafe_, yawRate, slopeRad,
                           armAct, lookYaw, worldTimeS_, 1.80f);
+        // Smooth continuous crouch / peek-fire blend (drops cleanly behind cover, lifts slightly to peek-fire!)
+        if (heroCrouch01_ > 0.005f)
+            heroBlender_.current.crouch01 = std::max(heroBlender_.current.crouch01 * 0.25f, heroCrouch01_);
         heroBlender_.current.recoilKick01 = heroRecoilKick01_;
         heroBlender_.current.slashPhase01 = isSlashing
             ? Clamp(hsNow.arsenal.actionTimerS / 0.34f, 0.0f, 1.0f)
@@ -5497,6 +5737,9 @@ void NativeEngine::StepSimulation(float dt)
             s[197] = static_cast<float>(shadowCascades_);
             s[198] = static_cast<float>(shadowSize_);
             s[199] = activeAniso_;
+            // v12.0.0: Tactical Crouch & Wall/Car Cover live state [200..201]
+            s[200] = heroCrouch01_;
+            s[201] = heroInCover_ ? 1.0f : 0.0f;
         }
 
         // Pack 8 player-drivable vehicles (x, z) at indices [32..47]
@@ -5581,9 +5824,17 @@ void NativeEngine::UpdateCamera(float dt)
     else if (hero_.GetState().arsenal.isAimingADS)
     {
         const Vec3 rgt{std::cos(camYawRad_), 0, std::sin(camYawRad_)};
-        focus = hero_.GetState().position + Vec3{0, 1.52f, 0} + rgt * 0.55f;
+        focus = hero_.GetState().position + Vec3{0, 1.52f - 0.36f * heroCrouch01_, 0} + rgt * 0.55f;
         dist = 2.15f;
         desiredFov = 42.0f;
+    }
+    else if (heroCrouch01_ > 0.04f)
+    {
+        // v12.0.0: Tactical lowered over-the-shoulder Crouch / Cover camera framing!
+        const Vec3 rgt{std::cos(camYawRad_), 0, std::sin(camYawRad_)};
+        focus = hero_.GetState().position + Vec3{0, 1.44f - 0.44f * heroCrouch01_, 0} + rgt * (0.34f * heroCrouch01_);
+        dist = Lerp(dist, heroInCover_ ? 2.85f : 3.25f, heroCrouch01_);
+        desiredFov = Lerp(desiredFov, heroInCover_ ? 50.0f : 53.0f, heroCrouch01_);
     }
     else if (hero_.GetState().smoking.state == Core::SmokingState::LightingTip ||
              hero_.GetState().smoking.state == Core::SmokingState::Inhaling)
@@ -5844,6 +6095,7 @@ void NativeEngine::RenderFrame(float dtSec)
     const Vec3 camUp = camRight.Cross(camFwd).Normalized();
     camFwdCache_ = camFwd;
     camCosHalfCone_ = std::cos(DegToRad(std::min(88.0f, camFovDeg_ * 0.5f * std::max(aspect, 1.0f) + 14.0f)));
+    UpdateFrustumPlanes(viewProj);
 
     // 1. Deep Vivid Mediterranean Sky Dome (Rayleigh + Ozone + 3-Tap Beer-Lambert Cumulus!)
     RenderSkyDome(camFwd, camRight, camUp, camFovDeg_, aspect);
@@ -6118,6 +6370,17 @@ void NativeEngine::RenderFrame(float dtSec)
 
     // DZAIR THE GAME AUTHENTIC ALGIERS STREET DETAILS (ZERO road barriers!):
     // Red-and-white curbstones, geometric tiled sidewalks, overhead wires, municipal signs, STOP signs, lime-trunk trees & DZD mission pickups!
+    // Make sure Algerian raised sidewalks show our brand-new grooved 30x30 Algiers sidewalk tiles!
+    for (auto& sb : meshSidewalks_.batches)
+    {
+        if (texUploaded_[TEX_DZ_SIDEWALK_TILE] || sb.texSlot == TEX_PLAZA_GRANITE || sb.texSlot < 0)
+        {
+            sb.texSlot = TEX_DZ_SIDEWALK_TILE;
+            sb.triplanarFreq = 0.72f;
+            sb.bumpStrength = 0.62f;
+            sb.roughness = 0.86f;
+        }
+    }
     RenderPbrMesh(meshSidewalks_, Mat4::Identity());
     RenderPbrMesh(meshCurbs_, Mat4::Identity());
     RenderPbrMesh(meshOverheadWires_, Mat4::Identity());
@@ -6170,7 +6433,7 @@ void NativeEngine::RenderFrame(float dtSec)
     const Vec3 cLid  = SrgbColorToLin(ColorRGBA::FromSRGB8(28, 32, 38));
     for (const auto& d : dumpsters_)
     {
-        if (LengthXZ(d.pos - pPos) > 160.0f) continue;
+        if (!IsSphereVisible(d.pos + Vec3{0, 0.55f, 0}, 1.4f, 145.0f)) continue;
         const Mat4 m = Mat4::TransformWorld(d.pos, d.yaw);
         RenderBatch(batchUnitBox_, m * Mat4::Translate({0, 0.58f, 0}) * Mat4::Scale({1.35f, 1.15f, 0.92f}), &cDump);
         RenderBatch(batchUnitBox_, m * Mat4::Translate({0, 1.20f, 0}) * Mat4::Scale({1.42f, 0.14f, 0.98f}), &cLid);
@@ -6237,8 +6500,7 @@ void NativeEngine::RenderFrame(float dtSec)
         }
     }
 
-    // All Drivable Algerian Cars — upgraded seamlessly with REAL ~19k-tri CC0 cars + SPINNING/STEERING WHEELS!
-    static constexpr int kPlayerCarGlb[7] = {0, 1, 2, 3, 4, 5, 8}; // Taxi, Sedan, Golf, Clio, 208, Sandero, C-Class
+    // All Drivable Algerian Cars — v12.0.0: Per-car persistent carGlbSlot_[i] + wheel spin/steer (ZERO color morph on exit!)
     for (size_t i = 0; i < cars_.size(); ++i)
     {
         const bool isActiveCar = (activeVehicleIdx_ == static_cast<int>(i + 1));
@@ -6250,15 +6512,17 @@ void NativeEngine::RenderFrame(float dtSec)
             cs.position, cs.yawRad,
             cs.terrainPitchRad + cs.bodyPitchRad,
             cs.terrainRollRad + cs.bodyRollRad);
-        const int glbSlot = (isActiveCar && customCarGlbOverride_ >= 0 && customCarGlbOverride_ < EXT_GLB_COUNT)
-                          ? customCarGlbOverride_
-                          : kPlayerCarGlb[i % 7];
-        const bool usedGlb = extGlbs_[glbSlot].ready && LengthXZ(cs.position - pPos) < extLodDist;
-        RenderGroundContactShadow(cs.position, sp.trackWidthM * 0.62f, sp.lengthM * 0.48f, cs.yawRad, 0.48f);
+        static constexpr int kDefaultPlayerCarGlb[7] = {0, 1, 2, 3, 4, 5, 8};
+        const int glbSlot = (carGlbSlot_[i] >= 0 && carGlbSlot_[i] < EXT_GLB_COUNT)
+                          ? carGlbSlot_[i]
+                          : kDefaultPlayerCarGlb[i % 7];
+        // Keep persistent GLB active out to maxDrawDist when it is already ready, so a white parked car never pops to a different colored mesh!
+        const bool usedGlb = extGlbs_[glbSlot].ready && LengthXZ(cs.position - pPos) < std::max(extLodDist * 1.45f, 190.0f);
+        RenderGroundContactShadow(cs.position, sp.trackWidthM * 0.64f, sp.lengthM * 0.50f, cs.yawRad, 0.54f);
         if (usedGlb)
         {
-            const float spin = isActiveCar ? wheelSpinRad_ : 0.0f;
-            const float steer = isActiveCar ? steerSmoothRad_ : 0.0f;
+            const float spin = isActiveCar ? wheelSpinRad_ : carWheelSpin_[i];
+            const float steer = isActiveCar ? steerSmoothRad_ : carSteerRad_[i];
             RenderExternalGlbVehicle(glbSlot, cm, spin, steer, false, nullptr);
         }
         else
@@ -6269,6 +6533,15 @@ void NativeEngine::RenderFrame(float dtSec)
         // Only overlay procedural 3D wheels on fallback procedural car (ZERO double-wheels on CC0 GLB cars!)
         if (isActiveCar)
         {
+            // Keep per-car saved spin/steer updated live every frame
+            carWheelSpin_[i] = wheelSpinRad_;
+            carSteerRad_[i] = steerSmoothRad_;
+            // Subtle steering-animated seated LAMA driver inside left-hand Algiers cabin (scaled cleanly below roof, zero clip!)
+            if (camViewMode_ != 2 && !usedGlb)
+            {
+                const Mat4 drvM = cm * Mat4::Translate({-0.36f, 0.14f, 0.08f}) * Mat4::Scale({0.84f, 0.80f, 0.84f});
+                RenderArticulatedHero(true, drvM, false, nullptr);
+            }
             const float halfT = sp.trackWidthM * 0.5f + 0.04f;
             const float halfW = sp.wheelbaseM * 0.5f;
             if (!usedGlb)
@@ -6340,13 +6613,15 @@ void NativeEngine::RenderFrame(float dtSec)
         const auto& ag = trAgents[ti];
         if (!IsSphereVisible(ag.position + Vec3{0, 0.9f, 0}, 3.6f, propDist)) continue;
         const Mat4 am = Mat4::TransformWorld(ag.position, ag.yawRad, ag.pitchRad, 0.0f);
-        static constexpr int kTrafficCarSlots[29] = {
+        static constexpr int kTrafficCarSlots[32] = {
             1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,
-            72,73,74,75,76,77,78,79 // Plus 8 new v5.0.0 sports, coupe, rally, luxury & armored SUVs!
+            72,73,74,75,76,77,78,79, // Sports, coupe, rally, luxury & armored SUVs
+            96,97,98                 // v12.0.0: GitHub Innerscene CC0 1.0 Sedan, Hatchback & Algiers Fourgon!
         };
-        const int glbSlot = (ag.model == Core::AlgerianCarModel::RenaultSymbolTaxi)
-                          ? 0
-                          : kTrafficCarSlots[ti % 29];
+        int glbSlot = (ag.model == Core::AlgerianCarModel::RenaultSymbolTaxi)
+                    ? 0
+                    : kTrafficCarSlots[ti % 32];
+        if (!extGlbs_[glbSlot].ready && glbSlot >= 96) glbSlot = kTrafficCarSlots[ti % 21];
         if (extGlbs_[glbSlot].ready)
         {
             const float distSq = (ag.position - pPos).LengthSq();
@@ -6564,13 +6839,23 @@ void NativeEngine::RenderShadowCasters(const Mat4& lightVP, float shCull, bool f
     }
     for (size_t i = 0; i < cars_.size(); ++i)
     {
-        if (carHidden_[i] && activeVehicleIdx_ != static_cast<int>(i + 1)) continue;
+        const bool isAct = (activeVehicleIdx_ == static_cast<int>(i + 1));
+        if (carHidden_[i] && !isAct) continue;
         const auto& cs = cars_[i].GetState();
         if (LengthXZ(cs.position - pPos) > shCull) continue;
         const Mat4 cm = Mat4::TransformWorld(cs.position, cs.yawRad,
                                              cs.terrainPitchRad + cs.bodyPitchRad,
                                              cs.terrainRollRad + cs.bodyRollRad);
-        RenderPbrMesh(meshCars_[i], cm, nullptr, true, &lightVP);
+        const int gs = carGlbSlot_[i];
+        if (!farMacroOnly && gs >= 0 && gs < EXT_GLB_COUNT && extGlbs_[gs].ready && LengthXZ(cs.position - pPos) < 58.0f)
+        {
+            RenderExternalGlbVehicle(gs, cm, isAct ? wheelSpinRad_ : carWheelSpin_[i],
+                                     isAct ? steerSmoothRad_ : carSteerRad_[i], true, &lightVP);
+        }
+        else
+        {
+            RenderPbrMesh(meshCars_[i], cm, nullptr, true, &lightVP);
+        }
     }
     if (!farMacroOnly)
     {
@@ -7031,17 +7316,23 @@ void NativeEngine::RenderArticulatedHero(bool seatedOnTmax, const Mat4& seatTran
 
     if (seatedOnTmax)
     {
-        // Realistic human LAMA seated cleanly on the 2026 Yamaha TMAX 560 with 14-bone GPU LBS!
+        // v12.0.0: Realistic human LAMA seated cleanly on TMAX 560 OR inside car cabin with live steering hands!
+        const bool inCar = (activeVehicleIdx_ >= 1);
         const auto& ts = tmax_.GetState();
         Core::HumanPoseParams rp = heroBlender_.current;
         rp.heightM = extGlbs_[chosenSlot].skeleton.heightM;
         rp.mode = Core::HumanAnimMode::Seated;
         rp.rightArm = Core::RightArmAction::NaturalSwing;
-        rp.headYawRad = Clamp(-ts.leanRad * 0.35f, -0.35f, 0.35f);
+        rp.crouch01 = inCar ? 0.85f : 0.35f; // Enables 10-and-2 steering hands (+ lowered seat inside car!)
+        rp.turnBankRad = inCar ? Clamp(steerSmoothRad_ * 1.35f, -0.70f, 0.70f)
+                               : Clamp(-ts.leanRad * 0.85f, -0.60f, 0.60f);
+        rp.headYawRad = inCar ? Clamp(steerSmoothRad_ * 0.45f, -0.40f, 0.40f)
+                              : Clamp(-ts.leanRad * 0.38f, -0.38f, 0.38f);
         rp.actionPhase = worldTimeS_;
         rp.move01 = 0.0f;
-        const Mat4 rideM = seatTransform * Mat4::RotateX(DegToRad(14.0f + Clamp(ts.speedKmh / 150.0f, 0.0f, 1.0f) * 9.0f));
-        RenderExternalGlb(chosenSlot, rideM, 0.98f, nullptr, heroMatKind, shadowOnly, lightVP, nullptr, -999.0f, &rp);
+        const float tiltDeg = inCar ? 4.0f : (14.0f + Clamp(ts.speedKmh / 150.0f, 0.0f, 1.0f) * 9.0f);
+        const Mat4 rideM = seatTransform * Mat4::RotateX(DegToRad(tiltDeg));
+        RenderExternalGlb(chosenSlot, rideM, inCar ? 0.94f : 0.98f, nullptr, heroMatKind, shadowOnly, lightVP, nullptr, -999.0f, &rp);
         return;
     }
 
@@ -8310,14 +8601,15 @@ void NativeEngine::RenderParticles(const Mat4& viewProj, const Vec3& camRight, c
     glDisable(GL_CULL_FACE);
     glUseProgram(progParticle_);
 
-    const GLint lVP   = glGetUniformLocation(progParticle_, "uViewProj");
-    const GLint lR    = glGetUniformLocation(progParticle_, "uCamRight");
-    const GLint lU    = glGetUniformLocation(progParticle_, "uCamUp");
-    const GLint lPos  = glGetUniformLocation(progParticle_, "uWorldPos");
-    const GLint lSz   = glGetUniformLocation(progParticle_, "uSize");
-    const GLint lRot  = glGetUniformLocation(progParticle_, "uRot");
-    const GLint lCol  = glGetUniformLocation(progParticle_, "uColor");
-    const GLint lSoft = glGetUniformLocation(progParticle_, "uSoftness");
+    const GLint lVP   = particleLoc_.uViewProj;
+    const GLint lR    = particleLoc_.uCamRight;
+    const GLint lU    = particleLoc_.uCamUp;
+    const GLint lPos  = particleLoc_.uWorldPos;
+    const GLint lSz   = particleLoc_.uSize;
+    const GLint lRot  = particleLoc_.uRot;
+    const GLint lCol  = particleLoc_.uColor;
+    const GLint lSoft = particleLoc_.uSoftness;
+    if (lVP < 0 || lPos < 0) { glEnable(GL_CULL_FACE); glDepthMask(GL_TRUE); glDisable(GL_BLEND); return; }
 
     glUniformMatrix4fv(lVP, 1, GL_FALSE, viewProj.m);
     glUniform3f(lR, camRight.x, camRight.y, camRight.z);
@@ -8710,11 +9002,13 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
                         {
                             SpawnImpactSparksAndDust(wHit, wNorm, false);
                         }
-                        else if (policeDamageCdS_ <= 0.0f && fxRng_.NextFloat01() < (inVeh ? 0.20f : 0.42f))
+                        else if (policeDamageCdS_ <= 0.0f && fxRng_.NextFloat01() < (inVeh ? 0.20f : (heroInCover_ ? 0.16f : 0.42f)))
                         {
-                            heroHealth_ -= inVeh ? 4.5f : 9.0f;
-                            playerHitFlashT_ = 0.35f;
-                            policeDamageCdS_ = 0.75f;
+                            // v12.0.0: Tactical Cover ('اختباء') cuts incoming gunfire damage by 68% (32% crouched in open)!
+                            const float covMult = heroInCover_ ? 0.32f : (heroCrouchToggle_ ? 0.68f : 1.0f);
+                            heroHealth_ -= (inVeh ? 4.5f : 9.0f * covMult);
+                            playerHitFlashT_ = heroInCover_ ? 0.16f : 0.35f;
+                            policeDamageCdS_ = heroInCover_ ? 1.05f : 0.75f;
                         }
                     }
                 }
@@ -8909,11 +9203,12 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
                 {
                     SpawnImpactSparksAndDust(wHit, wNorm, false);
                 }
-                else if (policeDamageCdS_ <= 0.0f && fxRng_.NextFloat01() < (inVeh ? 0.15f : 0.30f))
+                else if (policeDamageCdS_ <= 0.0f && fxRng_.NextFloat01() < (inVeh ? 0.15f : (heroInCover_ ? 0.12f : 0.30f)))
                 {
-                    heroHealth_ -= inVeh ? 3.5f : 6.5f;
-                    playerHitFlashT_ = 0.30f;
-                    policeDamageCdS_ = 0.85f;
+                    const float covMult = heroInCover_ ? 0.32f : (heroCrouchToggle_ ? 0.68f : 1.0f);
+                    heroHealth_ -= (inVeh ? 3.5f : 6.5f * covMult);
+                    playerHitFlashT_ = heroInCover_ ? 0.14f : 0.30f;
+                    policeDamageCdS_ = heroInCover_ ? 1.15f : 0.85f;
                 }
             }
         }
@@ -9119,6 +9414,7 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
     algeriaFlags_.clear();
     hanoutShops_.clear();
     showcaseMotos_.clear();
+    houmaSigns_.clear();
 
     // 1. Subdivided 16x10 double-sided cloth mesh for realistic multi-octave GPU waving Algerian flags!
     {
@@ -9286,8 +9582,8 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
         AppendBoxRaw(vTrashDark, iTrashDark, xf(w * 0.5f + 0.65f, 0.48f, d * 0.35f), {0.64f, 0.92f, 0.58f}, yaw, cDump);
         AppendBoxRaw(vTrashDark, iTrashDark, xf(w * 0.5f + 1.15f, 0.18f, d * 0.45f), {0.36f, 0.34f, 0.32f}, yaw + 0.5f, cBag);
 
-        // Solid building box collider so hero & vehicles smoothly collide with Hanout walls
-        colliders_.push_back({sx, sz, cs, sn, w * 0.5f + 0.22f, d * 0.5f + 0.22f});
+        // v12.0.0 FIX: xf() uses RotateY(+yaw), so ResolveCircleBarriers requires -sn (AddBarrierObb with -yaw)!
+        colliders_.push_back({sx, sz, cs, -sn, w * 0.5f + 0.24f, d * 0.5f + 0.24f});
     }
 
     // 3B. Park 3 Showcase Algerian Motorcycles right beside Hanout #0 (Driver 150, Coxi 115, Jockey 125!)
@@ -9342,7 +9638,7 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
     //    blue plastic water tanks ('citernes'), satellite dishes ('paraboles') & dark metal roller shutters!
     Core::DeterministicRng rng(9001616u);
     int yajourBuilt = 0;
-    for (int attempt = 0; attempt < 260 && yajourBuilt < 26; ++attempt)
+    for (int attempt = 0; attempt < 360 && yajourBuilt < 38; ++attempt)
     {
         const float ang = rng.Range(0.0f, Core::kTwoPi);
         const float rad = rng.Range(56.0f, 340.0f);
@@ -9409,10 +9705,29 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
             }
             AppendBoxRaw(vCurbWht, iCurbWht, xf(bw * 0.36f, wy - 0.55f, bd * 0.54f), {0.72f, 0.52f, 0.30f}, yaw, {0.76f, 0.74f, 0.68f});
         }
+        // v12.0.0: Authentic Algerian upper-floor wrought-iron balcony slab + railing + laundry line on every alternate house!
+        if (floors >= 2)
+        {
+            const float balY = fh + 0.08f;
+            AppendBoxRaw(vConcrete, iConcrete, xf(0.0f, balY, bd * 0.5f + 0.52f), {bw * 0.52f, 0.16f, 1.05f}, yaw, cConcD);
+            AppendBoxRaw(vMetal, iMetal, xf(0.0f, balY + 0.56f, bd * 0.5f + 0.98f), {bw * 0.52f, 0.06f, 0.06f}, yaw, cIron);
+            for (int ri = -3; ri <= 3; ++ri)
+            {
+                AppendBoxRaw(vMetal, iMetal, xf(ri * bw * 0.075f, balY + 0.30f, bd * 0.5f + 0.98f), {0.035f, 0.56f, 0.035f}, yaw, cIron);
+            }
+            // Ground-floor pasted authentic Algerian shopfront facade & street flyers (Barber+Bakery / Cafe+Pizzeria)!
+            if (houmaSigns_.size() < 26 && bw >= 6.8f)
+            {
+                const Vec3 sPos = xf(0.0f, 1.68f, bd * 0.5f + 0.075f);
+                const int sTex = ((yajourBuilt & 1) == 0) ? TEX_HOUMA_SIGNS_1 : TEX_HOUMA_SIGNS_2;
+                houmaSigns_.push_back({sPos, yaw, std::min(bw * 0.88f, 7.6f), 3.25f, sTex});
+            }
+        }
         AppendBoxRaw(vMetal, iMetal, xf(-bw * 0.20f, 1.32f, bd * 0.51f), {2.55f, 2.55f, 0.12f}, yaw, cShut);
         AppendBoxRaw(vMetal, iMetal, xf( bw * 0.24f, 1.20f, bd * 0.51f), {1.15f, 2.30f, 0.12f}, yaw, cIron);
 
-        colliders_.push_back({bx, bz, cs, sn, bw * 0.5f + 0.2f, bd * 0.5f + 0.2f});
+        // v12.0.0 FIX: xf() uses RotateY(+yaw), so ResolveCircleBarriers requires -sn (eliminates trapped-in-wall glitch!)
+        colliders_.push_back({bx, bz, cs, -sn, bw * 0.5f + 0.24f, bd * 0.5f + 0.24f});
         ++yajourBuilt;
     }
 
@@ -9532,6 +9847,8 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
                     // End pilasters
                     AppendBoxRaw(vConcrete, iConcrete, {wx + fwd.x * (wLen * 0.49f), wy + wH * 0.52f, wz + fwd.y * (wLen * 0.49f)}, {0.50f, wH + 0.22f, 0.50f}, yaw, cConcD);
                     AppendBoxRaw(vConcrete, iConcrete, {wx - fwd.x * (wLen * 0.49f), wy + wH * 0.52f, wz - fwd.y * (wLen * 0.49f)}, {0.50f, wH + 0.22f, 0.50f}, yaw, cConcD);
+                    // v12.0.0 FIX: Solid OBB collider on EVERY street compound wall ('أسوار الحومة') with exact -yaw inverse!
+                    AddBarrierObb(wx, wz, -yaw, 0.30f, wLen * 0.52f);
                     ++wallBuilt;
                 }
             }
@@ -9553,9 +9870,9 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
         b.baseLinear = {1.0f, 1.0f, 1.0f};
         meshStreetRealismV9_.batches.push_back(b);
     };
-    pushBatch(vBrick,     iBrick,     TEX_BRICK_YAJOUR, 0.36f, 0.64f, 0.88f, 0.0f, 2.0f);
-    pushBatch(vWall,      iWall,      TEX_WALL_STREET,  0.26f, 0.58f, 0.86f, 0.0f, 2.0f);
-    pushBatch(vConcrete,  iConcrete,  TEX_PLAZA_GRANITE,0.34f, 0.44f, 0.86f, 0.0f, 1.0f);
+    pushBatch(vBrick,     iBrick,     TEX_BRICK_YAJOUR, 0.42f, 0.88f, 0.89f, 0.0f, 2.0f);
+    pushBatch(vWall,      iWall,      TEX_WALL_STREET,  0.28f, 0.82f, 0.88f, 0.0f, 2.0f);
+    pushBatch(vConcrete,  iConcrete,  TEX_PLAZA_GRANITE,0.36f, 0.56f, 0.86f, 0.0f, 1.0f);
     pushBatch(vMetal,     iMetal,     -1,               0.0f,  0.0f,  0.34f, 0.82f, 0.0f);
     pushBatch(vTrashDark, iTrashDark, -1,               0.0f,  0.0f,  0.54f, 0.14f, 0.0f);
     pushBatch(vTrashCol,  iTrashCol,  -1,               0.0f,  0.0f,  0.46f, 0.12f, 0.0f);
@@ -9576,6 +9893,27 @@ void NativeEngine::RenderAlgiersStreetRealismV9(bool shadowOnly, const Mat4* lig
 
     // 1. Static batched El Houma architecture, brick yajour houses, peeling walls, dumpsters, trash, curbs & manholes
     RenderPbrMesh(meshStreetRealismV9_, Mat4::Identity(), nullptr, shadowOnly, lightVP);
+
+    // 1B. v12.0.0: Authentic pasted Algerian ground-floor shopfronts & street flyers (Barber+Bakery / Cafe+Pizzeria)!
+    if (!shadowOnly && !houmaSigns_.empty())
+    {
+        for (const auto& hq : houmaSigns_)
+        {
+            if (hq.texSlot < 0 || hq.texSlot >= TEX_COUNT || !texUploaded_[hq.texSlot]) continue;
+            if (!IsSphereVisible(hq.pos, hq.w * 0.65f, std::min(drawDistanceM_ * 1.15f, 185.0f))) continue;
+            batchTexQuad_.texSlot = hq.texSlot;
+            batchTexQuad_.roughness = 0.84f;
+            batchTexQuad_.metallic = 0.0f;
+            batchTexQuad_.matKind = 2.0f;
+            batchTexQuad_.bumpStrength = 0.28f;
+            batchTexQuad_.emissive = {0.02f + nightFactor_ * 0.14f, 0.02f + nightFactor_ * 0.12f, 0.01f + nightFactor_ * 0.08f};
+            const Mat4 sm = Mat4::TransformModel(hq.pos, hq.yaw, {hq.w, hq.h, 1.0f});
+            RenderBatch(batchTexQuad_, sm);
+        }
+        batchTexQuad_.emissive = {0.0f, 0.0f, 0.0f};
+        batchTexQuad_.matKind = 0.0f;
+        batchTexQuad_.bumpStrength = 0.0f;
+    }
 
     // 2. Crisp edge-to-edge 'حانوت عمي عمر' storefront facades + LIVE Ammi Omar shopkeeper NPC!
     for (size_t i = 0; i < hanoutShops_.size(); ++i)

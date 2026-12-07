@@ -88,10 +88,13 @@ enum TextureSlot : int
     TEX_GROUND_REAL       = 49,
     TEX_ASPHALT_CRACKED   = 50,
     TEX_WALL_STREET       = 51,
-    TEX_COUNT             = 52
+    // v12.0.0: Authentic Algerian El Houma shopfronts & pasted street flyers (Barber+Bakery, Cafe+Pizzeria)
+    TEX_HOUMA_SIGNS_1     = 52,
+    TEX_HOUMA_SIGNS_2     = 53,
+    TEX_COUNT             = 54
 };
 
-inline constexpr int EXT_GLB_COUNT = 96;
+inline constexpr int EXT_GLB_COUNT = 99; // 0..95 CC0 catalog + 96..98 GitHub Innerscene CC0 1.0 realistic cars!
 inline constexpr bool kNoRoadBarriers = true; // Strictly ZERO Jersey/guardrail/barrage/bollard barriers!
 inline constexpr bool kMosquesEnabled = false; // v7.0.0: Close & hide ALL mosques in all districts!
 
@@ -142,7 +145,8 @@ enum SettingKey : int
     SET_HANOUT_BUY      = 40, // 0..13 authentic 100% Algerian product purchase
     SET_HANOUT_EVENT    = 41, // 1=open(bell+LAMA greet), 2=Ammi Omar reply, 3=close(bye), 4=LAMA thanks
     SET_EQUIP_WEAPON    = 42, // 0=Unarmed, 1=Krondari, 2=Pistol9mm, 3=Smoke Rym cigarette
-    SET_BUY_AMMO        = 43  // +15 rounds 9mm ammo (400 DZD)
+    SET_BUY_AMMO        = 43, // +15 rounds 9mm ammo (400 DZD)
+    SET_HERO_COVER      = 44  // v12.0.0: -1=toggle, 0=stand, 1=crouch/cover behind walls & cars ('اختباء')
 };
 
 struct ExternalGlbSlot
@@ -583,6 +587,11 @@ private:
     void RenderTerrain(const Mat4& viewProj, const Mat4& lightVP, const Mat4& lightVP1);
     void RenderWater(const Mat4& viewProj);
     void AddBarrierObb(float cx, float cz, float yawRad, float hx, float hz);
+    bool IsPointClearOfBarriers(float x, float z, float radius) const;
+    Core::Vec3 FindSafeStandingPos(const Core::Vec3& desired, float radius, float refYaw,
+                                   const Core::Vec3* fallbackCenter = nullptr) const;
+    bool DetectNearbyCover(const Core::Vec3& pos, float radiusM, Core::Vec3& outNormal) const;
+    void UpdateFrustumPlanes(const Mat4& viewProj);
     bool ResolveCircleBarriers(Core::Vec3& pos, Core::Vec3& vel, float radius, float& outImpactMs) const;
     bool RaycastBarriers(const Core::Vec3& origin, const Core::Vec3& dirUnit, float maxDist,
                          float& outDist, Core::Vec3& outHitPos, Core::Vec3& outHitNorm) const;
@@ -736,6 +745,18 @@ private:
         GLint uViewProj = -1, uCamPos = -1, uSunDir = -1, uSunColor = -1;
         GLint uSkyColor = -1, uFogColor = -1, uTime = -1, uEnvMap = -1;
     } waterLoc_{};
+
+    // v12.0.0: Cached progParticle_ uniform locations (eliminates per-frame glGetUniformLocation!)
+    struct ParticleLocs
+    {
+        GLint uViewProj = -1, uCamRight = -1, uCamUp = -1;
+        GLint uWorldPos = -1, uSize = -1, uRot = -1, uColor = -1, uSoftness = -1;
+    } particleLoc_{};
+
+    // v12.0.0: True 6-plane Gribb-Hartmann view-frustum culling (zero off-screen draw overhead!)
+    struct FrustumPlane { float a = 0.0f, b = 0.0f, c = 0.0f, d = 0.0f; };
+    FrustumPlane frustumPlanes_[6]{};
+    bool frustumValid_ = false;
 
     // v11.0 Hardware Fast-Z Depth-Only 2-Cascade Shadow Map Atlas (near | far)
     GLuint shadowFbo_ = 0;
@@ -970,7 +991,19 @@ private:
     struct NpcVisCand { size_t idx; float d2; };
     std::vector<NpcVisCand> npcVisCache_;
     bool carHidden_[7]{};
+    // v12.0.0: Per-car persistent GLB model & wheel state — eliminates color/model morphing on mount/dismount!
+    int carGlbSlot_[7]{0, 1, 2, 3, 4, 5, 8};
+    float carWheelSpin_[7]{};
+    float carSteerRad_[7]{};
     bool tmaxHidden_ = false;
+    // v12.0.0: Tactical Crouch & Wall/Car Cover system ('اختباء')
+    bool heroCrouchToggle_ = false;
+    float heroCrouch01_ = 0.0f;
+    bool heroInCover_ = false;
+    Core::Vec3 heroCoverNormal_{0.0f, 0.0f, 1.0f};
+    // v12.0.0: Pasted authentic Algerian neighborhood shopfront & flyer wall panels
+    struct HoumaSignQuad { Core::Vec3 pos; float yaw = 0.0f; float w = 7.2f; float h = 3.4f; int texSlot = TEX_HOUMA_SIGNS_1; };
+    std::vector<HoumaSignQuad> houmaSigns_;
     float heroHealth_ = 100.0f;
     float bustedBannerT_ = 0.0f;
     float escapedBannerT_ = 0.0f;

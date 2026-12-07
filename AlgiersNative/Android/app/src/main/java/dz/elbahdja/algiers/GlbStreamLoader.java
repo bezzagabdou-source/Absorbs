@@ -124,7 +124,7 @@ public final class GlbStreamLoader {
                         slot == 66 || slot == 67 || slot == 6  || slot == 7) {
                         prio = 0; // LAMA neutral human hero + DGSN police + patrol cruisers FIRST!
                     } else if ((slot <= 8) || (slot >= 34 && slot <= 43) ||
-                               (slot >= 63 && slot <= 72) || (slot >= 84 && slot <= 95)) {
+                               (slot >= 63 && slot <= 72) || (slot >= 84 && slot <= 98)) {
                         prio = 1;
                     }
                     if (pass != prio) continue;

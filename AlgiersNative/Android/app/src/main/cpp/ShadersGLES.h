@@ -543,7 +543,55 @@ void main() {
                 rough = 0.52; metal = 0.0;
             }
         } else {
-            rough = 0.52; metal = 0.0;
+            // v12.0.0: LAMA HEAD & FACE (ny > 0.818) — Realistic Algerian Black Moustache ('شارب جزائري')
+            //          + light groomed stubble + defined eyebrows + warm Mediterranean skin micro-shading!
+            // Locked tightly to normalized canonical rest-pose mesh coords (vRestPos, -Z = front of face),
+            // so it moves rigidly with the head bone on ALL 4 hero GLB styles (60, 61, 62, 71) with ZERO floating!
+            rough = 0.50; metal = 0.0;
+            if (nz < -0.018 && abs(nx) < 0.068 && ny > 0.838 && ny < 0.968) {
+                // Fine directional hair-strand micro-pattern (real dark hair texture, never a flat black sticker)
+                float strand = 0.78 + 0.22 * sin(nx * 1450.0 + ny * 260.0 + sin(ny * 820.0) * 1.4);
+                float pore   = 0.97 + 0.03 * sin(nx * 920.0) * cos(ny * 980.0);
+                vec3  hairCol = vec3(0.014, 0.011, 0.009) * strand;
+
+                // 1) Classic Tapered Algerian Moustache (arched gracefully under nose across upper lip)
+                float archY = 0.892 - 0.145 * (nx * nx) * 32.0; // slight natural chevron curve downward at corners
+                float mHalfH = mix(0.0072, 0.0038, clamp(abs(nx) / 0.029, 0.0, 1.0));
+                float mDx = abs(nx) / 0.0295;
+                float mDy = abs(ny - archY) / max(mHalfH, 0.001);
+                // Tiny subtle philtrum notch at very top-center under septum for lifelike realism
+                float notch = exp(-((nx * nx) / 0.000018 + pow(ny - (archY + mHalfH * 0.85), 2.0) / 0.000012)) * 0.42;
+                float mMask = (1.0 - smoothstep(0.68, 1.06, sqrt(mDx * mDx * 0.92 + mDy * mDy)))
+                            * smoothstep(-0.018, -0.040, nz)
+                            * clamp(1.0 - notch, 0.0, 1.0);
+                // Keep subtle tapered wing connectors hugging mouth corners
+                float cornerL = exp(-(pow((abs(nx) - 0.0255) / 0.0055, 2.0) + pow((ny - 0.879) / 0.0095, 2.0)))
+                              * smoothstep(-0.022, -0.042, nz) * 0.58;
+                float stache = clamp(max(mMask * 0.94, cornerL), 0.0, 0.95);
+
+                // 2) Groomed light Algerian shadow-beard / chin goatee contour (clean-lined barbershop fade!)
+                float jawY = 0.862 + abs(nx) * 0.34;
+                float chinDist = length(vec2(nx / 0.038, (ny - 0.864) / 0.018));
+                float soulPatch = exp(-(pow(nx / 0.0085, 2.0) + pow((ny - 0.871) / 0.0048, 2.0))) * 0.52;
+                float stubbleNoise = 0.65 + 0.35 * fract(sin(dot(floor(vec2(nx, ny) * 1900.0), vec2(12.9898, 78.233))) * 43758.5453);
+                float beard = clamp((1.0 - smoothstep(0.55, 1.08, chinDist)) * smoothstep(jawY + 0.016, jawY - 0.004, ny) * 0.36
+                                  + soulPatch, 0.0, 0.62) * smoothstep(-0.016, -0.034, nz) * stubbleNoise;
+                // Exclude lip opening so lips remain natural!
+                float lipHole = 1.0 - smoothstep(0.65, 1.0, length(vec2(nx / 0.019, (ny - 0.879) / 0.0046)));
+                beard *= (1.0 - lipHole * 0.85);
+
+                // 3) Crisp natural dark Algerian eyebrows framing the gaze
+                float browX = abs(nx) - 0.0215;
+                float browY = ny - (0.9315 - pow(browX * 14.0, 2.0) * 0.0032);
+                float brow = (1.0 - smoothstep(0.62, 1.05, length(vec2(browX / 0.0145, browY / 0.0032))))
+                           * smoothstep(-0.024, -0.045, nz) * 0.68 * strand;
+
+                float totalHair = clamp(max(stache, max(beard, brow)), 0.0, 0.95);
+                albedo = mix(albedo * pore, hairCol, totalHair);
+                // Slightly glossy warm lip & skin pore response vs crisp silky moustache specular
+                rough = mix(rough, 0.38, stache * 0.75 + brow * 0.4);
+                rough = mix(rough, 0.34, lipHole * 0.55);
+            }
         }
     } else if (uMatKind > 11.5) {
         // 12: v9.0.0 Embroidered Ripstop Algerian Flag Cloth (crisp fabric micro-grid weave!)
@@ -590,11 +638,11 @@ void main() {
         if (absDet > 1e-5) {
             vec3 surfGrad = sign(det) * (dHdx * r1 + dHdy * r2);
             float gradLen = length(surfGrad);
-            float maxGrad = absDet * 0.85;
+            float maxGrad = absDet * 1.08;
             if (gradLen > maxGrad) surfGrad *= (maxGrad / max(gradLen, 1e-6));
-            float distFade = (1.0 - smoothstep(26.0, 130.0, length(uCamPos - vWorldPos)))
-                           * smoothstep(0.14, 0.48, geomNdv);
-            N = normalize(absDet * geomN - uBumpStrength * distFade * surfGrad);
+            float distFade = (1.0 - smoothstep(32.0, 145.0, length(uCamPos - vWorldPos)))
+                           * smoothstep(0.12, 0.44, geomNdv);
+            N = normalize(absDet * geomN - uBumpStrength * 1.18 * distFade * surfGrad);
         }
     }
 
@@ -639,8 +687,8 @@ void main() {
 
     vec3 kD = (vec3(1.0) - F) * (1.0 - metal);
     float shadow = (ndl > 0.001) ? calcShadow(vLightSpace, vLightSpace1, max(dot(geomN, L), 0.0)) : 0.0;
-    // v11.0: Crisp dramatic Dzair photographic shadow contrast (sunlit warm ochre vs cool-slate shade!)
-    vec3 direct = (kD * albedo / 3.14159265 + spec) * uSunColor * ndl * mix(0.055, 1.0, shadow);
+    // v12.0.0: Stronger cinematic Dzair photographic shadow contrast (golden Algiers sun vs deep cool-slate shade!)
+    vec3 direct = (kD * albedo / 3.14159265 + spec) * uSunColor * ndl * mix(0.025, 1.0, shadow);
 
     // Backlit palm foliage translucency / Human skin SSS wrap / Woven cloth velvet grazing sheen!
     if (uMatKind > 5.5 && uMatKind < 6.5) {
@@ -681,10 +729,10 @@ void main() {
         direct += uSunColor * mix(vec3(0.88, 0.92, 0.98), albedo, 0.4) * steelStreak * 0.38 * mix(0.25, 1.0, shadow);
     }
 
-    // Energy-conserving hemisphere + pre-convolved cubemap IBL GI with cool dusty-slate shadow fill!
+    // Energy-conserving hemisphere + pre-convolved cubemap IBL GI with richer Mediterranean shadow fill & mortar AO!
     float hemi = N.y * 0.5 + 0.5;
-    float cavityAO = mix(0.60, 1.0, clamp(microH * 0.55 + 0.45, 0.0, 1.0));
-    vec3 shadowCol = mix(vec3(0.45, 0.51, 0.61), vec3(1.0), shadow);
+    float cavityAO = mix(0.52, 1.0, clamp(microH * 0.62 + 0.38, 0.0, 1.0));
+    vec3 shadowCol = mix(vec3(0.34, 0.40, 0.52), vec3(1.0), shadow);
     vec3 baseHemi = mix(uBounceColor, uSkyColor, hemi);
     vec3 envDiff = mix(baseHemi, envIrradRaw * 0.48, 0.36) * cavityAO * shadowCol;
     vec3 ambient = albedo * envDiff * (1.0 - metal * 0.62);
@@ -913,32 +961,36 @@ void main() {
     vec3 geomN = normalize(vWorldNormal);
     vec2 wp = vWorldPos.xz;
 
-    // v9.0.0: Rotated dual-scale anti-tiling removes ALL flat/cartoony grid repetition at every altitude!
+    // v12.0.0: Authentic Algerian 'Dzair The Game' ground splatting (dual-scale anti-tiling, zero flat repetition!)
     mat2 rotA = mat2(0.80, -0.60, 0.60, 0.80);
     mat2 rotB = mat2(0.52,  0.85, -0.85, 0.52);
-    vec3 tPlaza = mix(texture(uTexPlaza, wp * 0.19).rgb, texture(uTexPlaza, rotA * wp * 0.048 + 0.17).rgb, 0.32);
-    // Dry photorealistic Algerian earth / red-ochre soil / gravel / sparse scrub (ZERO cartoony neon green!)
-    vec3 tGrass = mix(texture(uTexGrass, wp * 0.21).rgb, texture(uTexGrass, rotB * wp * 0.041 + 0.37).rgb, 0.44);
-    vec3 tRock  = mix(texture(uTexRock,  wp * 0.14).rgb, texture(uTexRock,  rotA * wp * 0.032 + 0.19).rgb, 0.40);
-    vec3 tAsph  = mix(texture(uTexAsphalt, wp * 0.22).rgb, texture(uTexAsphalt, rotA * wp * 0.055 + 0.11).rgb, 0.34);
+    // Worn Algiers concrete / travertine plaza slabs packed with fine Sahara sand & hairline cracks
+    vec3 tPlaza = mix(texture(uTexPlaza, wp * 0.24).rgb, texture(uTexPlaza, rotA * wp * 0.062 + 0.17).rgb, 0.24);
+    // Authentic pale dusty Algerian 'tuf' ochre-beige urban dirt & crushed white limestone gravel (ZERO pine needles!)
+    vec3 tGrass = mix(texture(uTexGrass, wp * 0.26).rgb, texture(uTexGrass, rotB * wp * 0.054 + 0.37).rgb, 0.36);
+    vec3 tRock  = mix(texture(uTexRock,  wp * 0.16).rgb, texture(uTexRock,  rotA * wp * 0.036 + 0.19).rgb, 0.36);
+    // Sun-bleached cracked Algerian street asphalt with tar-sealed cracks & repaired patch streaks
+    vec3 tAsph  = mix(texture(uTexAsphalt, wp * 0.28).rgb, texture(uTexAsphalt, rotA * wp * 0.068 + 0.11).rgb, 0.26);
 
     // Rich authentic Algiers photographic earth grading + Maqam Echahid honed travertine esplanade!
     float rMaqam = length(wp);
     float maqamRing = 1.0 - smoothstep(42.0, 82.0, rMaqam);
-    float borderBand = smoothstep(0.06, 0.0, abs(fract(rMaqam * 0.125) - 0.5)) * maqamRing;
-    tPlaza *= mix(vec3(0.86, 0.82, 0.76), vec3(0.98, 0.94, 0.86), maqamRing);
-    tPlaza = mix(tPlaza, vec3(0.30, 0.33, 0.36), borderBand * 0.52);
-    // Desaturate any leftover green tint into natural sun-baked Mediterranean olive/ochre-terracotta earth
-    float gLum = dot(tGrass, vec3(0.299, 0.587, 0.114));
-    tGrass = mix(vec3(gLum) * vec3(1.04, 0.95, 0.82), tGrass * vec3(0.92, 0.88, 0.78), 0.58);
-    tRock  *= vec3(0.76, 0.66, 0.52);
-    tAsph  *= vec3(0.64, 0.65, 0.68);
-    // Fine asphalt/earth micro-aggregate pebble grain visible up close when walking!
-    float pebble = 0.90 + 0.20 * hash12(floor(wp * 16.0));
-    float dustPatch = smoothstep(0.32, 0.78, sin(wp.x * 0.055 + cos(wp.y * 0.048) * 1.4) * 0.5 + 0.5);
-    tPlaza = mix(tPlaza, tPlaza * vec3(0.88, 0.82, 0.73), dustPatch * 0.34) * mix(1.0, pebble, 0.14);
-    tGrass *= mix(1.0, pebble, 0.18);
-    tAsph  = mix(tAsph, tAsph * vec3(0.86, 0.83, 0.78), dustPatch * 0.28) * mix(1.0, pebble, 0.16);
+    float borderBand = smoothstep(0.055, 0.0, abs(fract(rMaqam * 0.125) - 0.5)) * maqamRing;
+    tPlaza *= mix(vec3(0.88, 0.84, 0.78), vec3(0.96, 0.92, 0.85), maqamRing);
+    tPlaza = mix(tPlaza, vec3(0.34, 0.35, 0.36), borderBand * 0.42);
+    // Preserve warm dusty North African ochre limestone tones cleanly without neon green or mud-brown shift
+    tGrass *= vec3(0.92, 0.89, 0.83);
+    tRock  *= vec3(0.80, 0.72, 0.58);
+    tAsph  *= vec3(0.76, 0.76, 0.77);
+    // Fine asphalt/earth micro-aggregate pebble grain + wind-swept pale Algiers street dust patches!
+    float pebble = 0.89 + 0.22 * hash12(floor(wp * 20.0));
+    float dustPatch = smoothstep(0.30, 0.80, sin(wp.x * 0.055 + cos(wp.y * 0.048) * 1.4) * 0.5 + 0.5);
+    float fineCrack = smoothstep(0.92, 0.99, abs(sin(wp.x * 1.15 + sin(wp.y * 0.85) * 1.7) * cos(wp.y * 1.05 - cos(wp.x * 0.72))));
+    tPlaza = mix(tPlaza, tPlaza * vec3(0.90, 0.84, 0.74), dustPatch * 0.36) * mix(1.0, pebble, 0.16);
+    tPlaza *= (1.0 - fineCrack * 0.14);
+    tGrass = mix(tGrass, tGrass * vec3(0.86, 0.80, 0.70), dustPatch * 0.26) * mix(1.0, pebble, 0.20);
+    tAsph  = mix(tAsph, mix(tAsph, vec3(0.56, 0.51, 0.43), 0.22), dustPatch * 0.32) * mix(1.0, pebble, 0.18);
+    tAsph  *= (1.0 - fineCrack * 0.16);
 
     // Steep Algiers hillside cliffs automatically reveal warm Mediterranean limestone rock!
     float slope = clamp((0.86 - geomN.y) * 4.5, 0.0, 1.0);
@@ -977,27 +1029,27 @@ void main() {
         float gradLen = length(surfGrad);
         float maxGrad = absDet * 0.72;
         if (gradLen > maxGrad) surfGrad *= (maxGrad / max(gradLen, 1e-6));
-        float distFade = (1.0 - smoothstep(22.0, 115.0, length(uCamPos - vWorldPos)))
-                       * smoothstep(0.16, 0.50, geomNdv);
-        N = normalize(absDet * geomN - 0.54 * distFade * surfGrad);
+        float distFade = (1.0 - smoothstep(26.0, 128.0, length(uCamPos - vWorldPos)))
+                       * smoothstep(0.14, 0.46, geomNdv);
+        N = normalize(absDet * geomN - 0.78 * distFade * surfGrad);
     }
 
     vec3 L = normalize(uSunDir);
     vec3 H = normalize(L + V);
     float ndl = max(dot(N, L), 0.0);
-    // v9.0.0: Subtle realistic street-side damp micro-puddles + crisp natural matte stone/earth spec!
-    float damp = smoothstep(0.68, 0.90, sin(wp.x * 0.11 + cos(wp.y * 0.09) * 1.9) * cos(wp.y * 0.08 - sin(wp.x * 0.07))) * (w.a * 0.85 + w.r * 0.35);
+    // v12.0.0: Subtle realistic street-side damp micro-puddles + crisp natural matte stone/earth spec!
+    float damp = smoothstep(0.72, 0.92, sin(wp.x * 0.11 + cos(wp.y * 0.09) * 1.9) * cos(wp.y * 0.08 - sin(wp.x * 0.07))) * (w.a * 0.75 + w.r * 0.22);
     albedo *= mix(1.0, 0.76, damp * 0.55);
     N = normalize(mix(N, geomN, damp * 0.65));
-    float spec = pow(max(dot(N, H), 0.0), mix(36.0, 128.0, damp)) * mix(mix(0.010, 0.032, w.r), 0.24, damp);
+    float spec = pow(max(dot(N, H), 0.0), mix(36.0, 128.0, damp)) * mix(mix(0.012, 0.036, w.r), 0.26, damp);
 
     float shadow = (ndl > 0.001) ? calcShadow(vLightSpace, vLightSpace1, max(dot(geomN, L), 0.0)) : 0.0;
-    // v11.0: Crisp deep Dzair ground shadows (warm golden sunlight vs cool dusty-slate shade!)
-    vec3 direct = (albedo / 3.14159265 + vec3(spec)) * uSunColor * ndl * mix(0.06, 1.0, shadow);
+    // v12.0.0: Stronger cinematic Dzair ground shadows (crisp golden Algiers sunlight vs cool slate-blue shade!)
+    vec3 direct = (albedo / 3.14159265 + vec3(spec)) * uSunColor * ndl * mix(0.03, 1.0, shadow);
 
     float hemi = N.y * 0.5 + 0.5;
-    float cavity = mix(0.62, 1.0, clamp(microH * 0.65 + 0.35, 0.0, 1.0));
-    vec3 shadowCol = mix(vec3(0.46, 0.52, 0.62), vec3(1.0), shadow);
+    float cavity = mix(0.56, 1.0, clamp(microH * 0.68 + 0.32, 0.0, 1.0));
+    vec3 shadowCol = mix(vec3(0.36, 0.42, 0.54), vec3(1.0), shadow);
     vec3 envIrrT = textureLod(uEnvMap, N, 4.0).rgb * 3.0;
     vec3 envDiffT = mix(mix(uBounceColor, uSkyColor, hemi), envIrrT * 0.45, 0.32);
     vec3 ambient = albedo * envDiffT * cavity * shadowCol;

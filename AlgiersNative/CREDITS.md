@@ -55,7 +55,28 @@ All **96 external `.glb` models** (`1,855,618` total triangles) downloaded durin
 
 ---
 
-## 5. Shaders, Code & Open-Source Tooling
+## 5. GitHub Open-Source 3D Vehicle Models Added in v12.0.0 (CC0 1.0 Public Domain)
+
+All three realistic vehicles below are dedicated to the **Public Domain under CC0 1.0 Universal** (`https://creativecommons.org/publicdomain/zero/1.0/`), originally created by **Innerscene 3D Parts Library** and fetched from open-source GitHub repositories, decompressed/baked to standard uncompressed glTF 2.0 `.glb` for OpenGL ES 3.0 streaming (`GlbStreamLoader.java`):
+
+- **`GH_Innerscene_Sedan.glb` (Slot 96 · 16,300 tris · Showroom Slot 37):**
+  - **Original Asset:** Innerscene 3D Parts Library — *Sedan car* (`https://www.innerscene.com/tools/library/3d-parts/sedan-car-42109739`)
+  - **GitHub Source:** `https://github.com/8vdpxdrv4c-dot/car/blob/main/vendor/car/sedan-original.glb` (`vendor/car/LICENSE.txt`)
+  - **License:** CC0 1.0 Universal (Public Domain)
+- **`GH_Innerscene_Hatch.glb` (Slot 97 · 19,770 tris · Showroom Slot 38):**
+  - **Original Asset:** Innerscene 3D Parts Library — *Silver five-door compact hatchback* (`https://www.innerscene.com/tools/library/3d-parts/silver-five-door-compact-hatchback-6bf4a878`)
+  - **GitHub Source:** `https://github.com/mohammedemara48-code/police-command/blob/main/public/models/car-hatch-lo.glb` (`CREDITS.md`)
+  - **License:** CC0 1.0 Universal (Public Domain)
+- **`GH_Innerscene_Fourgon.glb` (Slot 98 · 19,937 tris · Showroom Slot 39):**
+  - **Original Asset:** Innerscene 3D Parts Library — *Passenger van with side windows* (`https://www.innerscene.com/tools/library/3d-parts/passenger-van-with-side-windows-474dd4a2`)
+  - **GitHub Source:** `https://github.com/mohammedemara48-code/police-command/blob/main/public/models/car-van-lo.glb` (`CREDITS.md`)
+  - **License:** CC0 1.0 Universal (Public Domain)
+
+Offline geometry decompression (`EXT_meshopt_compression` / `EXT_texture_webp` → standard glTF 2.0) used **`@gltf-transform/core`** (MIT) and **`meshoptimizer`** (MIT).
+
+---
+
+## 6. Shaders, Code & Open-Source Tooling
 
 - **Engine (`C++20` + `OpenGL ES 3.0` + `ElBahdjaCore`) & GLSL ES 3.00 shaders (`ShadersGLES.h`):** Project Original.
   - Procedural Rayleigh/Mie sky scattering, Dual-Lobe Henyey-Greenstein clouds, Fast-Z 2-Cascade Hardware PCF Shadow Maps, pre-convolved procedural HDR Sky Cubemap IBL (`GraphicsConfig.h`), Cook-Torrance GGX PBR BRDF, and ACES filmic tone mapping (Krzysztof Narkowicz approximation).
