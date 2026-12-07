@@ -46,7 +46,8 @@ public final class GlbStreamLoader {
     }
 
     private final AssetManager assets;
-    private final ArrayBlockingQueue<DecodedGlb> readyQueue = new ArrayBlockingQueue<>(3);
+    // 4GB RAM friendly bounded queue: at most 2 decoded GLBs buffered ahead in Java heap
+    private final ArrayBlockingQueue<DecodedGlb> readyQueue = new ArrayBlockingQueue<>(2);
     private final AtomicBoolean cancelled = new AtomicBoolean(false);
     private final AtomicInteger totalCount = new AtomicInteger(0);
     private final AtomicInteger uploadedCount = new AtomicInteger(0);

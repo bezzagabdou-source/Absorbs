@@ -399,17 +399,20 @@ def process_and_generate_2k_textures(out_tex_dir: Path):
                         px[x, y] = (r, g, b, int((lum - 14) / 16.0 * 255))
         save_png(crop_box, "T_AlgerHomti_Logo.png", max_dim=1024)
 
-        # Update Android launcher mipmap icons directly from our legendary ALGER HOMTI logo!
-        sq_src = Image.open(logo_p).convert("RGB")
-        sw, sh = sq_src.size
-        side = min(sw, sh)
-        sq = sq_src.crop(((sw - side) // 2, (sh - side) // 2, (sw + side) // 2, (sh + side) // 2))
-        # Also tint pure-black corners slightly deep obsidian-emerald radial sheen for crisp launcher icon
-        icon_dir = ANDROID_RES_DIR / "mipmap-xxxhdpi"
-        icon_dir.mkdir(parents=True, exist_ok=True)
-        sq.resize((192, 192), Image.Resampling.LANCZOS).save(icon_dir / "ic_launcher.png", "PNG")
-        sq.resize((192, 192), Image.Resampling.LANCZOS).save(icon_dir / "ic_launcher_round.png", "PNG")
-        print("[ICON] Updated Android launcher icons from T_AlgerHomti_Logo.png!", flush=True)
+        # Preserve bespoke v15.0.0 APEX adaptive/mipmap launcher icons (only generate fallback if missing!)
+        apex_fg = ANDROID_RES_DIR / "drawable-nodpi" / "ic_launcher_apex_fg.png"
+        if not apex_fg.exists():
+            sq_src = Image.open(logo_p).convert("RGB")
+            sw, sh = sq_src.size
+            side = min(sw, sh)
+            sq = sq_src.crop(((sw - side) // 2, (sh - side) // 2, (sw + side) // 2, (sh + side) // 2))
+            icon_dir = ANDROID_RES_DIR / "mipmap-xxxhdpi"
+            icon_dir.mkdir(parents=True, exist_ok=True)
+            sq.resize((192, 192), Image.Resampling.LANCZOS).save(icon_dir / "ic_launcher.png", "PNG")
+            sq.resize((192, 192), Image.Resampling.LANCZOS).save(icon_dir / "ic_launcher_round.png", "PNG")
+            print("[ICON] Generated fallback Android launcher icons.", flush=True)
+        else:
+            print("[ICON] Preserved bespoke v15.0.0 APEX launcher icons across all mipmap densities!", flush=True)
 
     # 6. Crop outer stone margin on photorealistic AI-generated DGSN 1548 plaque (fallback: Pillow only if missing)
     dgsn_ai = SRC_TEX_DIR / "T_DGSN_Police_Sign_D.jpg"

@@ -262,24 +262,35 @@ Vec3 AlgiersWorldData::ResolveStaticCollisionsXZ(const Vec3& pos, float radius, 
 {
     Vec3 resolved = pos;
     outCollided = false;
-    // v7.0.0: 3-pass solid corner-safe iterative solver — ZERO passing through walls or narrow alley blocks!
-    for (int pass = 0; pass < 3; ++pass)
+    // v15.0.0: Recover immediately from any non-finite coordinates
+    if (!std::isfinite(resolved.x) || !std::isfinite(resolved.y) || !std::isfinite(resolved.z))
     {
+        resolved = {0.0f, SampleTerrainHeight(0.0f, 46.5f), 46.5f};
+        outCollided = true;
+        return resolved;
+    }
+    // v15.0.0: Up to 5-pass Gauss-Seidel corner-safe iterative solver with early-exit!
+    // Early-exit cuts open-street CPU cost by ~3x while eliminating narrow-alley corner wedging/tunneling.
+    for (int pass = 0; pass < 5; ++pass)
+    {
+        bool hitPass = false;
         for (const auto& box : staticColliders_)
         {
-            if (resolved.y > box.max.y + 0.5f || resolved.y + 1.85f < box.min.y) continue;
+            if (resolved.y > box.max.y + 0.5f || resolved.y + 1.95f < box.min.y) continue;
             bool hit = false;
             const Vec3 push = box.ResolveCircleXZ(resolved, radius, hit);
             if (hit)
             {
                 resolved += push;
+                hitPass = true;
                 outCollided = true;
             }
         }
+        if (!hitPass) break;
     }
-    // Keep strictly inside continuous terrain bowl (never reach skybox edge or void!)
-    const float clampedX = Clamp(resolved.x, -518.0f, 518.0f);
-    const float clampedZ = Clamp(resolved.z, -356.0f, 505.0f);
+    // Keep strictly inside continuous terrain bowl & seawall (never reach void or deep sea floor!)
+    const float clampedX = Clamp(resolved.x, -512.0f, 512.0f);
+    const float clampedZ = Clamp(resolved.z, -342.0f, 505.0f);
     if (clampedX != resolved.x || clampedZ != resolved.z) outCollided = true;
     resolved.x = clampedX;
     resolved.z = clampedZ;

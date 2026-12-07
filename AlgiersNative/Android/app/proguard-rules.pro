@@ -6,7 +6,6 @@
 # Flatten obfuscated internal classes into compact package namespace
 -repackageclasses 'dz.s'
 -allowaccessmodification
--optimizationpasses 4
 
 # Keep Activity entrypoint referenced by AndroidManifest.xml
 -keep public class dz.elbahdja.algiers.MainActivity extends android.app.Activity

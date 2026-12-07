@@ -50,6 +50,8 @@ Java_dz_elbahdja_algiers_NativeBridge_nativeUploadTexture(JNIEnv* env, jclass,
                                                           jint slot, jint w, jint h, jbyteArray rgbaBytes)
 {
     if (!rgbaBytes || w <= 0 || h <= 0) return;
+    const int64_t need = static_cast<int64_t>(w) * static_cast<int64_t>(h) * 4;
+    if (env->GetArrayLength(rgbaBytes) < need) return;
     jbyte* ptr = env->GetByteArrayElements(rgbaBytes, nullptr);
     if (ptr)
     {

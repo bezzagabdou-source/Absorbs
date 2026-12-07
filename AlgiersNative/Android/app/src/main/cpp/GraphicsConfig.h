@@ -42,14 +42,15 @@ inline constexpr QualityProfile kQualityProfiles[4] = {
         false, 1.0f, 256,
         false, false
     },
-    // 1: Medium — smooth 30+ FPS mid-range default (<=3.5 GB RAM), 2-cascade Fast-Z CSM
+    // 1: Medium — 4GB RAM APEX-Tuned preset! Full 2-cascade Fast-Z CSM + 4x Aniso + golden shafts + film grade,
+    //             bilinear mipmaps (2x less GPU bandwidth on Mali/Adreno) & staggered far-cascade update!
     {
         "Medium",
-        180.0f,
-        768, 2, 2,
-        24.0f, 108.0f,
-        36.0f, 128.0f,
-        false, 2.0f, 384,
+        210.0f,
+        768, 2, 3,
+        24.0f, 114.0f,
+        36.0f, 132.0f,
+        false, 4.0f, 384,
         true, true
     },
     // 2: High — crisp UE5 look on standard 4–6 GB phones, 1024x2048 Fast-Z CSM + 4x Aniso

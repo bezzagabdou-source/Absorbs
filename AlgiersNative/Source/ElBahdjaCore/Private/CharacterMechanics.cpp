@@ -55,10 +55,10 @@ void HeroControllerCore::Step(const HeroInput& input, const AlgiersWorldData& wo
 {
     outSmokeEvents = SmokingEvents{};
     outCombatEvents = CombatEvents{};
-    // v7.0.0: allow up to 0.12s real dt (substepped <= 0.03s) so game NEVER enters slow-motion below 20 FPS!
+    // v15.0.0: allow up to 0.12s real dt, substepped <= 0.016s (60+ Hz swept collision -> ZERO wall/ground tunneling!)
     const float totalDt = Clamp(dt, 0.0f, 0.12f);
     if (totalDt <= 1e-6f) return;
-    const int substeps = std::max(1, static_cast<int>(std::ceil(totalDt / 0.033f)));
+    const int substeps = std::max(1, std::min(8, static_cast<int>(std::ceil(totalDt / 0.0167f))));
     const float h = totalDt / static_cast<float>(substeps);
 
     for (int s = 0; s < substeps; ++s)
@@ -147,29 +147,61 @@ void HeroControllerCore::UpdateLocomotion(const HeroInput& input, const AlgiersW
         state_.velocity.y -= kGravity * 1.45f * dt; // Responsive action-game gravity arc
     }
 
+    // v15.0.0: Recover safely if any coordinate/velocity ever became non-finite
+    if (!std::isfinite(state_.position.x) || !std::isfinite(state_.position.y) || !std::isfinite(state_.position.z))
+    {
+        state_.position = {0.0f, world.SampleTerrainHeight(0.0f, 46.5f), 46.5f};
+        state_.velocity = {0.0f, 0.0f, 0.0f};
+        state_.grounded = true;
+    }
+
+    // Clamp extreme terminal fall speed so player never tunnels past terrain or stairs
+    state_.velocity.y = Clamp(state_.velocity.y, -28.0f, 12.0f);
+
+    const Vec3 prevPos = state_.position;
     state_.position.x += state_.velocity.x * dt;
     state_.position.z += state_.velocity.z * dt;
     state_.position.y += state_.velocity.y * dt;
 
-    // Resolve static collisions against buildings, mosques & Maqam Echahid plinths
+    // Resolve static collisions against buildings, mosques & Maqam Echahid plinths with smooth wall-slide!
     bool hitWall = false;
     const Vec3 pushed = world.ResolveStaticCollisionsXZ(state_.position, state_.capsuleRadiusM, hitWall);
     state_.collidedWall = hitWall;
     if (hitWall)
     {
+        const Vec3 deltaPush{pushed.x - state_.position.x, 0.0f, pushed.z - state_.position.z};
+        const float pushLen = deltaPush.Length();
+        if (pushLen > 1e-4f)
+        {
+            const Vec3 wn = deltaPush * (1.0f / pushLen);
+            const float vn = state_.velocity.x * wn.x + state_.velocity.z * wn.z;
+            if (vn < 0.0f)
+            {
+                // Project velocity onto wall tangent -> silky smooth slide with zero corner snag/jitter!
+                state_.velocity.x -= wn.x * vn;
+                state_.velocity.z -= wn.z * vn;
+            }
+        }
         state_.position.x = pushed.x;
         state_.position.z = pushed.z;
     }
 
-    // Sample staircase IK height vs terrain heightfield
+    // Sample staircase IK height vs terrain heightfield (with finite floor guard!)
     float stairH = 0.0f;
     float stairPitch = 0.0f;
-    const float terrainY = world.SampleTerrainHeight(state_.position.x, state_.position.z);
-    float supportY = terrainY;
-    state_.onStairs = false;
-    if (world.SampleStaircase(state_.position.x, state_.position.z, stairH, stairPitch) && stairH >= terrainY - 0.4f)
+    float terrainY = world.SampleTerrainHeight(state_.position.x, state_.position.z);
+    if (!std::isfinite(terrainY))
     {
-        supportY = stairH;
+        state_.position.x = prevPos.x;
+        state_.position.z = prevPos.z;
+        terrainY = world.SampleTerrainHeight(state_.position.x, state_.position.z);
+    }
+    float supportY = std::max(terrainY, -0.25f);
+    state_.onStairs = false;
+    if (world.SampleStaircase(state_.position.x, state_.position.z, stairH, stairPitch) &&
+        std::isfinite(stairH) && stairH >= terrainY - 0.4f)
+    {
+        supportY = std::max(supportY, stairH);
         state_.onStairs = true;
         state_.stairPitchRad = ExpDecay(state_.stairPitchRad, stairPitch, 12.0f, dt);
     }
@@ -178,13 +210,20 @@ void HeroControllerCore::UpdateLocomotion(const HeroInput& input, const AlgiersW
         state_.stairPitchRad = ExpDecay(state_.stairPitchRad, 0.0f, 12.0f, dt);
     }
 
-    if (state_.position.y <= supportY + (state_.grounded ? 0.25f : 0.0f) && state_.velocity.y <= 0.1f)
+    // v15.0.0: HARD zero-fall-through floor clamp (works even when jumping uphill or climbing steep Casbah stairs!)
+    if (state_.position.y < supportY)
+    {
+        state_.position.y = supportY;
+        if (state_.velocity.y < 0.0f) state_.velocity.y = 0.0f;
+        state_.grounded = true;
+    }
+    else if (state_.position.y <= supportY + (state_.grounded ? 0.28f : 0.02f) && state_.velocity.y <= 0.12f)
     {
         state_.position.y = supportY;
         state_.velocity.y = 0.0f;
         state_.grounded = true;
     }
-    else if (state_.position.y > supportY + 0.30f)
+    else if (state_.position.y > supportY + 0.34f)
     {
         state_.grounded = false;
     }

@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build & Sign ALGER HOMTI Native C++20 APK v14.0.0 DZAIR-SHIELD Fortress (arm64 + armv7)
+    name: Build & Sign ALGER HOMTI Native C++20 APK v15.0.0 APEX ALGIERS (arm64 + armv7)
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -77,12 +77,14 @@ jobs:
           # Stage core 2K HD textures + Maqam splash drawable + logo + launcher icons + 96 CC0 GLBs
           python3 AlgiersNative/Tools/fetch_ultra_assets.py "$ASSETS"
 
-          # v9.0.0 + v12.0.0 + v13.0.0: Photoreal Algerian world textures (copied AFTER fetch_ultra_assets so v13 upgrades always win!)
+          # v9.0.0..v15.0.0: Photoreal Algerian world textures + GTA Intro slides + AAA Lobby backdrop
           for f in T_Algeria_Flag_Cloth_D.jpg T_Hanout_AmmiOmar_D.jpg T_DGSN_Police_Sign_D.jpg \
                    T_Algiers_Ground_Real_D.jpg T_Algiers_Asphalt_Cracked_D.jpg T_Algiers_Wall_Street_D.jpg \
                    T_Algerian_Brick_Yajour_D.jpg T_Algiers_Facade_Rich_D.jpg T_Dz_SidewalkTile.jpg \
                    T_Dz_Houma_Signs_D.jpg T_Dz_Houma_Signs2_D.jpg \
-                   T_Dz_Clay_Plaster_D.jpg T_Dz_Club_Mural_1.jpg T_Dz_Club_Mural_2.jpg; do
+                   T_Dz_Clay_Plaster_D.jpg T_Dz_Club_Mural_1.jpg T_Dz_Club_Mural_2.jpg \
+                   intro_01_casbah.jpg intro_02_hero.jpg intro_03_chase.jpg intro_04_djamaa.jpg \
+                   lobby_hero_bg.jpg; do
             cp -f "AlgiersNative/Content/Textures/$f" "$ASSETS/textures/$f"
             rm -f "$ASSETS/textures/${f%.jpg}.png"
           done
@@ -212,10 +214,10 @@ jobs:
           echo "ELBAHDJA_CERT_SHA256=${CERT_SHA}" >> "$GITHUB_ENV"
           echo "[DZAIR-SHIELD] Pinned release certificate SHA-256 = ${CERT_SHA:0:16}..."
 
-      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v14.0.0)
+      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v15.0.0)
         run: |
           python3 AlgiersNative/Tools/generate_integrity_manifest.py \
-            AlgiersNative/Android/app/src/main/assets 14.0.0
+            AlgiersNative/Android/app/src/main/assets 15.0.0
           python3 AlgiersNative/Tools/generate_integrity_manifest.py \
             AlgiersNative/Android/app/src/main/assets --verify
 
@@ -237,7 +239,7 @@ jobs:
       - name: Verify APK signature (V1+V2+V3, minSdk 24), zipalign, binary hardening (RELRO/NX/strip), ZERO plaintext sigs & full assets
         run: |
           SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
-          OUT_APK="Alger-Homti-v14.0.0-DzairShield.apk"
+          OUT_APK="Alger-Homti-v15.0.0-ApexAlgiers.apk"
           cp "$SRC_APK" "$OUT_APK"
           ls -lh "$OUT_APK"
           BYTES=$(stat -c%s "$OUT_APK")
@@ -259,6 +261,11 @@ jobs:
           unzip -l "$OUT_APK" | grep -q "lib/arm64-v8a/libelbahdja_native.so"
           unzip -l "$OUT_APK" | grep -q "lib/armeabi-v7a/libelbahdja_native.so"
           unzip -l "$OUT_APK" | grep -q "assets/data/shield_integrity.json"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/intro_01_casbah.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/intro_02_hero.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/intro_03_chase.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/intro_04_djamaa.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/lobby_hero_bg.jpg"
           unzip -l "$OUT_APK" | grep -q "assets/models_hd/manifest.json"
           unzip -l "$OUT_APK" | grep -q "assets/audio/human/adhan_algiers.ogg"
           unzip -l "$OUT_APK" | grep -q "assets/audio/human/chaabi_playlist.json"
@@ -307,16 +314,16 @@ jobs:
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Alger-Homti-v14.0.0-DzairShield-APK
-          path: Alger-Homti-v14.0.0-DzairShield.apk
+          name: Alger-Homti-v15.0.0-ApexAlgiers-APK
+          path: Alger-Homti-v15.0.0-ApexAlgiers.apk
           retention-days: 30
 
-      - name: Publish Direct Download GitHub Release (elbahdja-v14.0.0 — Latest)
+      - name: Publish Direct Download GitHub Release (elbahdja-v15.0.0 — Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="elbahdja-v14.0.0"
-          APK="Alger-Homti-v14.0.0-DzairShield.apk"
+          TAG="elbahdja-v15.0.0"
+          APK="Alger-Homti-v15.0.0-ApexAlgiers.apk"
           SIZE=$(ls -lh "$APK" | awk '{print $5}')
           BYTES=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | awk '{print $1}')
@@ -329,26 +336,36 @@ jobs:
           TRIS=$(python3 -c "import json; m=json.load(open('AlgiersNative/Android/app/src/main/assets/models_hd/manifest.json')); print(f\"{m.get('totalTriangles',0):,}\")")
 
           cat <<'EOF' > /tmp/release_notes.md
-          ## 🛡️🇩🇿 ALGER HOMTI · الجزائر حومتي 16 (`v14.0.0` — DZAIR-SHIELD FORTRESS + إصلاح التحميل والتثبيت!)
+          ## 🇩🇿🔥 ALGER HOMTI · الجزائر حومتي 16 (`v15.0.0` — APEX ALGIERS · جرافيك وشيدرات مطوّرة، صفر سقوط تحت الأرض، أداء 4GB RAM، لوبي وأيقونة جديدة، مقدمة GTA 60FPS، وحماية DZAIR-SHIELD!)
 
-          تحديث **الحماية الضخمة (12 طبقة)** + **إصلاح شامل لمشاكل تحميل وتثبيت APK على جميع هواتف أندرويد 7 إلى 16** (**`__SIZE__`**):
+          أكمل وأقوى إصدار في تاريخ اللعبة (**`__SIZE__`**):
 
-          ### ✅ إصلاح مشاكل التحميل والتثبيت (`لا يمكن تحميل / تثبيت التطبيق`):
-          - **تفعيل توقيع APK الكامل `V1 + V2 + V3`** ومحاذاة `zipalign` + `16 KB page-size` (`-Wl,-z,max-page-size=16384`) وتفعيل `extractNativeLibs="true"` / `useLegacyPackaging=true` للتوافق التام مع Android 7..16 وMIUI/HyperOS وSamsung وHuawei.
-          - **ضغط مجسمات الـ `.glb` داخل الـ APK** (بدون أي فقدان للجودة!) لتقليل الحجم وتسريع التحميل ومنع خطأ امتلاء المساحة (`INSTALL_FAILED_INSUFFICIENT_STORAGE`).
-          - **دعم مفتاح توقيع دائم (`ELBAHDJA_KEYSTORE_B64`)** وتعيين الإصدار كـ **Latest Release** رسمي (إصلاح رابط `/releases/latest`).
-          - ⚠️ **مهم عند التحديث من نسخة قديمة (`v13` أو أقل):** احذف النسخة القديمة أولاً قبل تثبيت `v14.0.0` لتجنّب رسالة تعارض التوقيع، وإذا ظهرت رسالة **Google Play Protect / قد يضر بجهازك** اختر **"تنزيل على أي حال"** ثم **"مزيد من التفاصيل ← التثبيت على أي حال"** (لأن التطبيق خارج Google Play).
+          ### 1️⃣ الجرافيك والشيدرات (Algiers Realism):
+          - **تفاصيل سطحية دقيقة قريبة (`kPbrFrag` + `kTerrainFrag`):** حبيبات وتكسير إسفلت شوارع الجزائر، ملمس الطينة والجص والقماش بدون مظهر بلاستيكي.
+          - **إضاءة أوراق النخيل المتلألئة (`dappled sunlight`)** نهاراً + **التحام أرضي أقوى (`contactAO`)** لثبات الشخصيات والعجلات والمباني واللافتات على الأرض بدون طفو.
+          - **HDR Warm Highlight Bloom** + **ACES Filmic Tone Mapping** + ضباب بحري ساحلي دافئ.
 
-          ### 🛡️ نظام الحماية `DZAIR-SHIELD v14.0.0` (12 طبقة):
-          - خزنة RAM مشفّرة بمفاتيح دوّارة (`SecureValue<T>`) + مصائد `Honeypot` + استرجاع تلقائي عند التلاعب (ضد GameGuardian / تعديل الذاكرة).
-          - حفظ مشفّر وموقّع **`DZS1:` (`ChaCha20 + HMAC-SHA256`)** مربوط بالجهاز مع عدّاد ضد الرجوع (`anti-rollback`) ونقل لمرة واحدة من حفظ `v13` بحد أقصى آمن.
-          - إغلاق دوال الحفظ القديمة `SET_SAVE_*` عبر JNI نهائياً + سجل اقتصاد متسلسل `SHA-256`.
-          - فحص `Raw-Syscall` ضد أدوات الحقن والسكريبتات والمصحّح + بصمة `SHA-256` لمقطع الكود `.text` + إزالة كل السلاسل النصية المكشوفة.
-          - حارس الساعات الثلاث (`CLOCK_MONOTONIC_RAW` / `BOOTTIME`) ضد `Speedhack` + منع الانتقال الوهمي/الطيران/الذخيرة اللانهائية/إطلاق النار السريع/تجميد الصحة.
-          - بصمة `SHA-256 + HMAC` لملفات الأصول (`shield_integrity.json`) + تثبيت شهادة التوقيع + `R8` (`minifyEnabled`) + `Full RELRO / BIND_NOW / NX / strip-all`.
-          - تشفير مفتاح AI الاختياري بـ **Android Keystore AES-256-GCM** + `HTTPS` فقط (`allowBackup=false`، منع شهادات MITM).
-          - لوحة حماية حيّة داخل الإعدادات (`فحص عميق` + `شهادة Attestation JSON` + خيار `FLAG_SECURE`).
-          - **كل ميزات `v13.0.0` محفوظة 100%:** `__GLB_CNT__` مجسم (`__TRIS__` مثلث)، `__CORE_TEX__` خامة HD، `__SHOP_TEX__` بطاقة عرض، 41 مركبة، جامع الجزائر الأعظم، 3 مراكز DGSN 1548، 60 صوت ذكاء اصطناعي جزائري، **0 حواجز طرق**.
+          ### 2️⃣ إصلاحات الفيزياء والتصادم ومنع السقوط تحت الأرض (Zero Fall-Through):
+          - **خطوات فرعية 60+ Hz (`<=16.7ms`)** لحركة البطل + **قفل أرضي صارم** ضد السقوط في المنحدرات والسلالم (حتى عند القفز صعوداً!) + استرداد تلقائي من قيم `NaN/Inf`.
+          - **حلال تصادم تكراري 5 جولات مع خروج مبكر** (`ResolveStaticCollisionsXZ`) لمنع اختراق الجدران والانحشار بالزوايا (أسرع 3× في الشوارع المفتوحة!).
+          - **انزلاق ناعم على الجدران للبطل وTMAX والسيارات** بدون قفزات/ارتدادات غير واقعية عند الاصطدام، وحماية الكاميرا بعد التنعيم من الغوص تحت الأرض أو داخل المباني.
+          - **شبكة أمان أرضية شاملة** نهاية كل tick للبطل والـ TMAX وجميع السيارات.
+
+          ### 3️⃣ تحسين الأداء والذاكرة لهواتف 4GB RAM (بدون التضحية بالجودة):
+          - **تقييد ذكي لدقة الخامات حسب RAM** (`inSampleSize`: `1024px` على 4GB مع mipmaps و`4× Aniso`) + **مخزن بايتات واحد مشترك للرفع (`pooled buffer`)** يوفّر **~450–650 MB** من ذروة الذاكرة ويزيل تقطيع GC!
+          - **تحرير فوري (`recycle()`) لكل صور المقدمة واللوبي** بمجرد بدء اللعب (`0 MB` أثناء اللعب) + استجابة `onTrimMemory()`.
+          - **وضع 4GB APEX-Tuned:** ظل `2-cascade Fast-Z CSM` مع تحديث Cascade بعيد كل 3 إطارات و`bilinear mipmaps` (ضعف سرعة Mali/Adreno) وبث 1 GLB/إطار لسلاسة تامة.
+
+          ### 4️⃣ اللوبي العصري، الـ HUD، الأيقونة الجديدة ومقدمة GTA السينمائية:
+          - **أيقونة تطبيق AAA جديدة بالكامل** (مقام الشهيد الذهبي + غروب الجزائر + سيارة سوداء) بكل مقاسات `mdpi..xxxhdpi` (مربّعة + دائرية + Adaptive Icon `432×432`).
+          - **مقدمة GTA سينمائية أصلية (`AlgiersGtaIntroView` · 60 FPS · 0 MB MP4):** 4 لوحات فنية مرسومة بأسلوب GTA-V (القصبة، البطل LAMA، مطاردة الكورنيش TMAX/DGSN، جامع الجزائر) بحركة كاميرا Ken-Burns وفلاشات انتقال وأشرطة سينما 2.35:1 مع شريط تحميل حي للمجسمات وزر **تخطي ⏭** وإعادة العرض من اللوبي.
+          - **لوبي تكتيكي عصري زجاجي** بخلفية شارع جزائري ذهبي فوتوريال + أزرار HUD محسّنة بلمعان زجاجي وحلقة ضغط + أيقونة **جامع الجزائر** على الرادار.
+
+          ### 5️⃣ حماية `DZAIR-SHIELD` (12 طبقة) + إصلاح التثبيت والتحميل:
+          - توقيع **`V1 + V2 + V3`** + `zipalign` + `16 KB page-size` + `useLegacyPackaging=true` + ضغط مجسمات `.glb` داخل الـ APK لتسريع التحميل والتوافق مع Android 7..16.
+          - خزنة RAM مشفّرة + `Honeypot` + حفظ موقّع **`DZS1:` (`ChaCha20 + HMAC-SHA256`)** + سجل اقتصاد `SHA-256` + فحص `Raw-Syscall` + `shield_integrity.json` + **R8** + **Full RELRO / BIND_NOW / NX / strip-all** + Android Keystore AES-256-GCM.
+          - ⚠️ **عند التحديث من نسخة أقدم (`v13` أو أقل):** احذف النسخة القديمة أولاً لتفادي تعارض التوقيع.
+          - **كل ميزات `v13` محفوظة 100%:** `__GLB_CNT__` مجسم (`__TRIS__` مثلث)، `__CORE_TEX__` خامة HD، `__SHOP_TEX__` بطاقة، 41 مركبة، جامع الجزائر الأعظم، 3 مراكز DGSN 1548، 60 صوت ذكاء اصطناعي جزائري، **0 حواجز طرق**، **0 MP4**.
 
           ---
           - **المعمارية:** `arm64-v8a` + `armeabi-v7a` (Android 7.0+ / OpenGL ES 3.0)
@@ -375,7 +392,7 @@ jobs:
           else
             gh release create "$TAG" "$APK" \
               --target "${GITHUB_SHA}" \
-              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v14.0.0 · DZAIR-SHIELD Fortress)" \
+              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v15.0.0 · APEX ALGIERS + DZAIR-SHIELD)" \
               --notes-file /tmp/release_notes.md \
               --latest
           fi

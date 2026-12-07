@@ -1,6 +1,7 @@
 package dz.elbahdja.algiers;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
@@ -50,7 +51,10 @@ public final class MainActivity extends Activity {
     private TextView lockdownDetailText;
     private boolean quarantineWarned = false;
     private boolean screenSecureEnabled = false;
+    private AlgiersGtaIntroView introView;
     private FrameLayout splashOverlay;
+    private ImageView lobbyBgView;
+    private Bitmap lobbyBgBmp;
     private TextView splashLoadText;
     private View splashProgressFill;
     private int splashProgressMaxPx = 1;
@@ -342,10 +346,29 @@ public final class MainActivity extends Activity {
         root.addView(settingsOverlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // 6. Fullscreen Cinematic MP4 Intro Video + Legendary ALGER HOMTI Logo Launch Screen
+        // 6. Modern AAA Glassmorphic Tactical Lobby + 60 FPS GTA-Style Cinematic Intro!
         splashOverlay = buildLaunchOverlay();
         root.addView(splashOverlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        introView = new AlgiersGtaIntroView(this, new AlgiersGtaIntroView.Callback() {
+            @Override public void onIntroFinished() {
+                if (splashOverlay != null && !started) {
+                    splashOverlay.setAlpha(0f);
+                    splashOverlay.setVisibility(View.VISIBLE);
+                    splashOverlay.animate().alpha(1f).setDuration(380L).start();
+                }
+            }
+            @Override public int getLoadedGlbCount() {
+                return glView != null ? glView.getLoadedGlbCount() : 0;
+            }
+            @Override public int getTotalGlbCount() {
+                return glView != null ? glView.getTotalGlbCount() : NativeBridge.EXT_GLB_COUNT;
+            }
+        });
+        root.addView(introView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        introView.startIntro();
 
         setContentView(root);
         applyImmersiveFullscreen();
@@ -353,159 +376,292 @@ public final class MainActivity extends Activity {
         uiHandler.post(telemetryTick);
     }
 
+    private String detectRamBadgeLabel() {
+        try {
+            ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+            if (am != null) {
+                ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+                am.getMemoryInfo(mi);
+                long gb = Math.max(1L, Math.round(mi.totalMem / (1024.0 * 1024.0 * 1024.0)));
+                return (gb <= 4L) ? ("⚡ " + gb + "GB SMART OPT") : ("⚡ " + gb + "GB RAM");
+            }
+        } catch (Throwable ignored) {}
+        return "⚡ SMART OPT";
+    }
+
     private FrameLayout buildLaunchOverlay() {
         float dp = getResources().getDisplayMetrics().density;
         FrameLayout box = new FrameLayout(this);
-        box.setBackgroundColor(0xFF04101C);
+        box.setBackgroundColor(0xFF040910);
 
-        // Clean static Maqam Echahid (مقام الشهيد) golden-hour HD splash art (zero MP4 video!)
-        ImageView splashImg = new ImageView(this);
-        splashImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        Bitmap splashBmp = loadAssetBitmap("textures/T_Maqam_Splash_HD.jpg");
-        if (splashBmp == null) splashBmp = loadAssetBitmap("splash/ElBahdja_Splash.jpg");
-        if (splashBmp != null) {
-            splashImg.setImageBitmap(splashBmp);
-        } else {
-            int resId = getResources().getIdentifier("maqam_splash", "drawable", getPackageName());
-            if (resId != 0) splashImg.setImageResource(resId);
-        }
-        box.addView(splashImg, new FrameLayout.LayoutParams(
+        // Full-bleed AAA photoreal golden-hour Algiers boulevard backdrop (RGB_565 saves 50% RAM!)
+        lobbyBgView = new ImageView(this);
+        lobbyBgView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        lobbyBgBmp = loadAssetBitmap("textures/lobby_hero_bg.jpg");
+        if (lobbyBgBmp == null) lobbyBgBmp = loadAssetBitmap("textures/T_Maqam_Splash_HD.jpg");
+        if (lobbyBgBmp == null) lobbyBgBmp = loadAssetBitmap("splash/ElBahdja_Splash.jpg");
+        if (lobbyBgBmp != null) lobbyBgView.setImageBitmap(lobbyBgBmp);
+        box.addView(lobbyBgView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // Subtle cinematic vignette keeping Maqam Echahid crisp & vibrant
-        View scrim = new View(this);
-        scrim.setBackground(new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x5204101B, 0x1604101B, 0xAA040E18}));
-        box.addView(scrim, new FrameLayout.LayoutParams(
+        // Asymmetric tactical left-to-right obsidian gradient (leaves right 62% sunlit Algiers crystal clear!)
+        View leftScrim = new View(this);
+        leftScrim.setBackground(new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xE8040A12, 0xCC050D17, 0x55050D17, 0x10050D17}));
+        box.addView(leftScrim, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // Top-left Version pill + Maqam Echahid identity
-        TextView badge = new TextView(this);
-        badge.setText("🏛️  مقام الشهيد · ALGER HOMTI 16");
-        badge.setTextColor(0xFF9DF8C8);
-        badge.setTextSize(10.5f);
-        badge.setTypeface(Typeface.DEFAULT_BOLD);
-        badge.setPadding((int)(12 * dp), (int)(5 * dp), (int)(12 * dp), (int)(5 * dp));
-        GradientDrawable bdgBg = new GradientDrawable();
-        bdgBg.setColor(0x9906241B);
-        bdgBg.setCornerRadius(16 * dp);
-        bdgBg.setStroke((int)(1 * dp), 0xAA3AE892);
-        badge.setBackground(bdgBg);
-        FrameLayout.LayoutParams bdLp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        bdLp.gravity = Gravity.TOP | Gravity.START;
-        bdLp.setMargins((int)(20 * dp), (int)(18 * dp), 0, 0);
-        box.addView(badge, bdLp);
+        // Subtle bottom vignette for asset preload bar
+        View botScrim = new View(this);
+        botScrim.setBackground(new GradientDrawable(
+                GradientDrawable.Orientation.BOTTOM_TOP,
+                new int[]{0xC803080F, 0x0003080F}));
+        FrameLayout.LayoutParams bslp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, (int)(92 * dp), Gravity.BOTTOM);
+        box.addView(botScrim, bslp);
 
-        // Center-bottom floating logo + subtitle + progress bar + classic glass action bar
+        // ---- TOP TACTICAL STATUS BAR ----
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+        topBar.setPadding((int)(20 * dp), (int)(14 * dp), (int)(20 * dp), 0);
+
+        TextView brandPill = new TextView(this);
+        brandPill.setText("🇩🇿  DZ · 16   |   v15.0 APEX");
+        brandPill.setTextColor(0xFFFFE07A);
+        brandPill.setTextSize(10.0f);
+        brandPill.setTypeface(Typeface.DEFAULT_BOLD);
+        brandPill.setPadding((int)(11 * dp), (int)(4 * dp), (int)(11 * dp), (int)(4 * dp));
+        GradientDrawable bpBg = new GradientDrawable();
+        bpBg.setColor(0xAA08131E);
+        bpBg.setCornerRadius(14 * dp);
+        bpBg.setStroke((int)(1 * dp), 0xAAFACA16);
+        brandPill.setBackground(bpBg);
+        topBar.addView(brandPill, wrapParams(0, 0, (int)(7 * dp), 0));
+
+        TextView shieldPill = new TextView(this);
+        shieldPill.setText("🛡️ DZAIR-SHIELD");
+        shieldPill.setTextColor(0xFF7AFAC0);
+        shieldPill.setTextSize(9.8f);
+        shieldPill.setTypeface(Typeface.DEFAULT_BOLD);
+        shieldPill.setPadding((int)(10 * dp), (int)(4 * dp), (int)(10 * dp), (int)(4 * dp));
+        GradientDrawable spBg = new GradientDrawable();
+        spBg.setColor(0xAA041E17);
+        spBg.setCornerRadius(14 * dp);
+        spBg.setStroke((int)(1 * dp), 0xAA2BE08E);
+        shieldPill.setBackground(spBg);
+        topBar.addView(shieldPill, wrapParams(0, 0, (int)(7 * dp), 0));
+
+        TextView ramPill = new TextView(this);
+        ramPill.setText(detectRamBadgeLabel());
+        ramPill.setTextColor(0xFF9EDBFF);
+        ramPill.setTextSize(9.5f);
+        ramPill.setTypeface(Typeface.DEFAULT_BOLD);
+        ramPill.setPadding((int)(9 * dp), (int)(4 * dp), (int)(9 * dp), (int)(4 * dp));
+        GradientDrawable rpBg = new GradientDrawable();
+        rpBg.setColor(0xAA071A2A);
+        rpBg.setCornerRadius(14 * dp);
+        rpBg.setStroke((int)(1 * dp), 0x8852B8FF);
+        ramPill.setBackground(rpBg);
+        topBar.addView(ramPill);
+
+        View topSpacer = new View(this);
+        topBar.addView(topSpacer, new LinearLayout.LayoutParams(0, 1, 1f));
+
+        Button replayIntroBtn = makeIntroBtn("🎬 Intro", 0xAA081522, 0xCCFACA16, 0xFFFFF2C2, 10.6f, dp);
+        replayIntroBtn.setPadding((int)(12 * dp), (int)(5 * dp), (int)(12 * dp), (int)(5 * dp));
+        replayIntroBtn.setOnClickListener(v -> {
+            if (introView != null) introView.startIntro();
+        });
+        topBar.addView(replayIntroBtn, wrapParams(0, 0, (int)(6 * dp), 0));
+
+        Button lobbyMuteBtn = makeIntroBtn("🔊", 0xAA081522, 0x889ECAE2, Color.WHITE, 12f, dp);
+        lobbyMuteBtn.setPadding((int)(11 * dp), (int)(4 * dp), (int)(11 * dp), (int)(4 * dp));
+        lobbyMuteBtn.setOnClickListener(v -> {
+            if (audio != null) {
+                audio.toggleMute();
+                lobbyMuteBtn.setText(audio.isMuted() ? "🔇" : "🔊");
+            }
+        });
+        topBar.addView(lobbyMuteBtn);
+
+        box.addView(topBar, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+
+        // ---- LEFT MODERN AAA TACTICAL LOBBY PANEL (Zero clutter, crisp hierarchy!) ----
+        int panelW = (int) Math.min(getResources().getDisplayMetrics().widthPixels * 0.44f, 340 * dp);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setGravity(Gravity.CENTER_HORIZONTAL);
-        col.setPadding((int)(20 * dp), 0, (int)(20 * dp), (int)(18 * dp));
+        col.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        col.setPadding((int)(24 * dp), (int)(18 * dp), (int)(12 * dp), (int)(26 * dp));
 
-        Bitmap logoBmp = loadAssetBitmap("textures/T_AlgerHomti_Logo.png");
-        if (logoBmp != null) {
-            ImageView logoIv = new ImageView(this);
-            logoIv.setImageBitmap(logoBmp);
-            logoIv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
-                    (int)(340 * dp), (int)(138 * dp));
-            llp.setMargins(0, 0, 0, (int)(2 * dp));
-            col.addView(logoIv, llp);
-        } else {
-            TextView title = new TextView(this);
-            title.setText("ALGER HOMTI");
-            title.setTextColor(0xFFFDF5D4);
-            title.setTextSize(38f);
-            title.setTypeface(Typeface.DEFAULT_BOLD);
-            title.setShadowLayer(12f, 0f, 3f, 0xDD000000);
-            col.addView(title);
-        }
+        TextView kicker = new TextView(this);
+        kicker.setText("OPEN WORLD · ALGIERS · C++20 NDK");
+        kicker.setTextColor(0xFF3AE892);
+        kicker.setTextSize(9.5f);
+        kicker.setLetterSpacing(0.18f);
+        kicker.setTypeface(Typeface.DEFAULT_BOLD);
+        col.addView(kicker, wrapParams(0, 0, 0, (int)(2 * dp)));
+
+        TextView titleLat = new TextView(this);
+        titleLat.setText("ALGER HOMTI");
+        titleLat.setTextColor(0xFFFFFFFF);
+        titleLat.setTextSize(31f);
+        titleLat.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC));
+        titleLat.setShadowLayer(14f, 0f, 3f, 0xEE000000);
+        col.addView(titleLat, wrapParams(0, 0, 0, 0));
+
+        TextView titleAr = new TextView(this);
+        titleAr.setText("الجزائر حومتي 16");
+        titleAr.setTextColor(0xFFFACA16);
+        titleAr.setTextSize(17.5f);
+        titleAr.setTypeface(Typeface.DEFAULT_BOLD);
+        titleAr.setShadowLayer(8f, 0f, 2f, 0xDD000000);
+        col.addView(titleAr, wrapParams(0, 0, 0, (int)(6 * dp)));
+
+        // Crisp Algerian emerald -> gold accent rule
+        View rule = new View(this);
+        rule.setBackground(new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xFF00B862, 0xFFFACA16, 0x00FACA16}));
+        col.addView(rule, new LinearLayout.LayoutParams((int)(180 * dp), (int)(2.5f * dp)));
 
         TextView sub = new TextView(this);
-        sub.setText("الجزائر حومتي 16  ·  24 حيًا  ·  37 مركبة ودراجة  ·  حانوت عمي عمر  ·  مقهى شعبي أصيل");
-        sub.setTextColor(0xFFF3F9FD);
-        sub.setTextSize(11.8f);
+        sub.setText("24 حيًا  ·  41 مركبة  ·  جامع الجزائر  ·  DGSN 1548  ·  60 صوتاً");
+        sub.setTextColor(0xFFDCEBF5);
+        sub.setTextSize(10.3f);
         sub.setTypeface(Typeface.DEFAULT_BOLD);
-        sub.setShadowLayer(8f, 0f, 2f, 0xEE000000);
-        sub.setGravity(Gravity.CENTER);
-        col.addView(sub, wrapParams(0, 0, 0, (int)(6 * dp)));
+        col.addView(sub, wrapParams(0, (int)(7 * dp), 0, (int)(14 * dp)));
 
-        // Smooth Maqam Echahid Emerald-Gold Asset Loading Progress Bar
-        splashProgressMaxPx = (int)(320 * dp);
-        FrameLayout progTrack = new FrameLayout(this);
-        GradientDrawable ptBg = new GradientDrawable();
-        ptBg.setColor(0xAA04141F);
-        ptBg.setCornerRadius(8 * dp);
-        ptBg.setStroke((int)(1 * dp), 0xAAE8C24E);
-        progTrack.setBackground(ptBg);
-        splashProgressFill = new View(this);
-        GradientDrawable pfBg = new GradientDrawable(
+        // Primary glowing PLAY CTA
+        Button playBtn = new Button(this);
+        playBtn.setText("▶   ابدأ اللعب   ·   PLAY NOW");
+        playBtn.setTextColor(Color.WHITE);
+        playBtn.setTextSize(14.5f);
+        playBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        playBtn.setAllCaps(false);
+        playBtn.setPadding((int)(18 * dp), (int)(12 * dp), (int)(18 * dp), (int)(12 * dp));
+        GradientDrawable playBg = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xFF0E9F57, 0xFF3AE892, 0xFFFACA16});
-        pfBg.setCornerRadius(8 * dp);
-        splashProgressFill.setBackground(pfBg);
-        progTrack.addView(splashProgressFill, new FrameLayout.LayoutParams(
-                (int)(28 * dp), ViewGroup.LayoutParams.MATCH_PARENT));
-        col.addView(progTrack, new LinearLayout.LayoutParams(splashProgressMaxPx, (int)(7 * dp)));
-
-        splashLoadText = new TextView(this);
-        splashLoadText.setText("🏛️  جارٍ تحميل الجزائر العاصمة (مقام الشهيد)...");
-        splashLoadText.setTextColor(0xFF9DF8C8);
-        splashLoadText.setTextSize(10.5f);
-        splashLoadText.setTypeface(Typeface.DEFAULT_BOLD);
-        splashLoadText.setPadding((int)(14 * dp), (int)(4 * dp), (int)(14 * dp), (int)(4 * dp));
-        GradientDrawable lbg = new GradientDrawable();
-        lbg.setColor(0x99051926);
-        lbg.setCornerRadius(14 * dp);
-        lbg.setStroke((int)(1 * dp), 0x8838E290);
-        splashLoadText.setBackground(lbg);
-        col.addView(splashLoadText, wrapParams(0, (int)(4 * dp), 0, (int)(10 * dp)));
-
-        LinearLayout btnRow = new LinearLayout(this);
-        btnRow.setOrientation(LinearLayout.HORIZONTAL);
-        btnRow.setGravity(Gravity.CENTER);
-
-        Button playBtn = makeIntroBtn("▶  ابدأ اللعب", 0xEE008E48, 0xFFFACA16, Color.WHITE, 14.5f, dp);
-        playBtn.setPadding((int)(24 * dp), (int)(9 * dp), (int)(24 * dp), (int)(9 * dp));
+                new int[]{0xF2008444, 0xF20CB263, 0xF2008E4B});
+        playBg.setCornerRadius(12 * dp);
+        playBg.setStroke((int)(1.8f * dp), 0xFFFACA16);
+        playBtn.setBackground(playBg);
         playBtn.setOnClickListener(v -> enterGame(false, 0));
-        btnRow.addView(playBtn, wrapParams((int)(4 * dp), 0, (int)(4 * dp), 0));
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        plp.bottomMargin = (int)(8 * dp);
+        col.addView(playBtn, plp);
 
-        Button cafeBtn = makeIntroBtn("☕ مقهى الشعبي", 0xCC5E3712, 0xFFF2BE4B, 0xFFFFF2D4, 12.2f, dp);
-        cafeBtn.setPadding((int)(14 * dp), (int)(9 * dp), (int)(14 * dp), (int)(9 * dp));
-        cafeBtn.setOnClickListener(v -> {
-            enterGame(false, 0);
-            if (glView != null) glView.applySetting(NativeBridge.SET_TELEPORT_SPOT, 2f);
-        });
-        btnRow.addView(cafeBtn, wrapParams((int)(3 * dp), 0, (int)(3 * dp), 0));
-
-        Button garageBtn = makeIntroBtn("🏎️ المرآب (37)", 0xBB0C3658, 0xFF66C8FF, Color.WHITE, 12.2f, dp);
-        garageBtn.setPadding((int)(14 * dp), (int)(9 * dp), (int)(14 * dp), (int)(9 * dp));
+        // Secondary tactical grid — Row 1: Garage + Map/Districts
+        LinearLayout row1 = new LinearLayout(this);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
+        Button garageBtn = makeIntroBtn("🏎️ المعرض (41)", 0xCC091D2E, 0xAA52B8FF, Color.WHITE, 11.4f, dp);
+        garageBtn.setPadding((int)(8 * dp), (int)(9 * dp), (int)(8 * dp), (int)(9 * dp));
         garageBtn.setOnClickListener(v -> {
             enterGame(false, 0);
             uiHandler.postDelayed(() ->
                     AlgiersShowroomDialogs.openVehicleShowroom(MainActivity.this, showroomHost), 120L);
         });
-        btnRow.addView(garageBtn, wrapParams((int)(3 * dp), 0, (int)(3 * dp), 0));
+        LinearLayout.LayoutParams gLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        gLp.rightMargin = (int)(6 * dp);
+        row1.addView(garageBtn, gLp);
 
-        Button setBtn = makeIntroBtn("⚙️ الإعدادات", 0xBB10263A, 0xFFFACA16, 0xFFFDF4D2, 12.2f, dp);
-        setBtn.setPadding((int)(14 * dp), (int)(9 * dp), (int)(14 * dp), (int)(9 * dp));
+        Button mapBtn = makeIntroBtn("🗺️ الخريطة / الأحياء", 0xCC091D2E, 0xAA3AE892, 0xFFE2FFF0, 11.2f, dp);
+        mapBtn.setPadding((int)(8 * dp), (int)(9 * dp), (int)(8 * dp), (int)(9 * dp));
+        mapBtn.setOnClickListener(v -> enterGame(true, 3));
+        row1.addView(mapBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams r1Lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        r1Lp.bottomMargin = (int)(7 * dp);
+        col.addView(row1, r1Lp);
+
+        // Secondary tactical grid — Row 2: Grand Cafe + Settings & Shield
+        LinearLayout row2 = new LinearLayout(this);
+        row2.setOrientation(LinearLayout.HORIZONTAL);
+        Button cafeBtn = makeIntroBtn("☕ المقهى الشعبي", 0xCC24170B, 0xAAF2BE4B, 0xFFFFF0CE, 11.2f, dp);
+        cafeBtn.setPadding((int)(8 * dp), (int)(9 * dp), (int)(8 * dp), (int)(9 * dp));
+        cafeBtn.setOnClickListener(v -> {
+            enterGame(false, 0);
+            if (glView != null) glView.applySetting(NativeBridge.SET_TELEPORT_SPOT, 2f);
+        });
+        LinearLayout.LayoutParams c2Lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        c2Lp.rightMargin = (int)(6 * dp);
+        row2.addView(cafeBtn, c2Lp);
+
+        Button setBtn = makeIntroBtn("⚙️ الإعدادات والحماية", 0xCC0C1A28, 0xCCFACA16, 0xFFFDF4D2, 11.0f, dp);
+        setBtn.setPadding((int)(8 * dp), (int)(9 * dp), (int)(8 * dp), (int)(9 * dp));
         setBtn.setOnClickListener(v -> enterGame(true, 0));
-        btnRow.addView(setBtn, wrapParams((int)(3 * dp), 0, (int)(3 * dp), 0));
-
-        col.addView(btnRow);
+        row2.addView(setBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        col.addView(row2, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        clp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+                panelW, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START | Gravity.CENTER_VERTICAL);
         box.addView(col, clp);
+
+        // ---- BOTTOM SLIM STREAMING PROGRESS BAR ----
+        LinearLayout botCol = new LinearLayout(this);
+        botCol.setOrientation(LinearLayout.VERTICAL);
+        botCol.setPadding((int)(24 * dp), 0, (int)(24 * dp), (int)(12 * dp));
+
+        splashLoadText = new TextView(this);
+        splashLoadText.setText("🏛️  جاهز للانطلاق · جارٍ تجهيز مجسمات الجزائر العاصمة 3D...");
+        splashLoadText.setTextColor(0xFFA2FCD0);
+        splashLoadText.setTextSize(9.8f);
+        splashLoadText.setTypeface(Typeface.DEFAULT_BOLD);
+        botCol.addView(splashLoadText, wrapParams(0, 0, 0, (int)(4 * dp)));
+
+        splashProgressMaxPx = (int) Math.max(220 * dp, getResources().getDisplayMetrics().widthPixels - 48 * dp);
+        FrameLayout progTrack = new FrameLayout(this);
+        GradientDrawable ptBg = new GradientDrawable();
+        ptBg.setColor(0x6606141F);
+        ptBg.setCornerRadius(4 * dp);
+        ptBg.setStroke((int)(0.8f * dp), 0x88E8C24E);
+        progTrack.setBackground(ptBg);
+        splashProgressFill = new View(this);
+        GradientDrawable pfBg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xFF0E9F57, 0xFF3AE892, 0xFFFACA16});
+        pfBg.setCornerRadius(4 * dp);
+        splashProgressFill.setBackground(pfBg);
+        progTrack.addView(splashProgressFill, new FrameLayout.LayoutParams(
+                (int)(28 * dp), ViewGroup.LayoutParams.MATCH_PARENT));
+        botCol.addView(progTrack, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, (int)(4.5f * dp)));
+
+        box.addView(botCol, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
         return box;
+    }
+
+    private void releaseMenuBitmapsForRam() {
+        // v15.0.0 4GB RAM optimization: free 100% of intro & lobby bitmaps once gameplay starts!
+        if (introView != null) introView.releaseBitmaps();
+        if (lobbyBgView != null) lobbyBgView.setImageDrawable(null);
+        if (lobbyBgBmp != null && !lobbyBgBmp.isRecycled()) {
+            lobbyBgBmp.recycle();
+        }
+        lobbyBgBmp = null;
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (started && level >= TRIM_MEMORY_RUNNING_LOW) {
+            releaseMenuBitmapsForRam();
+        }
     }
 
     private void enterGame(boolean openSettings, int initialTab) {
         started = true;
+        if (introView != null) {
+            introView.setVisibility(View.GONE);
+            introView.releaseBitmaps();
+        }
         splashOverlay.setVisibility(View.GONE);
+        releaseMenuBitmapsForRam();
         hudView.setVisibility(View.VISIBLE);
         if (contextPanels != null) contextPanels.setVisibility(View.VISIBLE);
         if (!saveRestored) {
@@ -520,9 +676,9 @@ public final class MainActivity extends Activity {
             openSettingsPanel(initialTab);
         } else {
             hudView.showSubtitle(
-                    "🇩🇿 مرحباً بك في الجزائر حومتي 16 · حانوت عمي عمر · 37 مركبة ودراجة!",
-                    "Welcome to ALGER HOMTI 16 · Hanout Ammi Omar · 37 Vehicles",
-                    false, 5000L);
+                    "🇩🇿 مرحباً بك في الجزائر حومتي 16 (v15 APEX) · 41 مركبة · 🛡️ DZAIR-SHIELD مفعّل!",
+                    "Welcome to ALGER HOMTI 16 v15 APEX · 41 Vehicles · DZAIR-SHIELD Active",
+                    false, 4800L);
         }
     }
 
@@ -950,6 +1106,7 @@ public final class MainActivity extends Activity {
         super.onDestroy();
         uiHandler.removeCallbacks(telemetryTick);
         if (glView != null) glView.shutdownNative();
+        releaseMenuBitmapsForRam();
         if (audio != null) audio.release();
         if (aiBrain != null) aiBrain.shutdown();
         if (securityGuard != null) securityGuard.shutdown();

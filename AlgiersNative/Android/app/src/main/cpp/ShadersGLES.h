@@ -794,15 +794,30 @@ void main() {
 
     vec3 color = direct + ambient + ptLight + emissive;
 
-    // Subtle ground-contact SSAO darkening anchoring buildings, feet & wheels firmly to pavement
-    float contactAO = mix(0.76, 1.0, smoothstep(0.0, 0.48, max(vLocalPos.y, 0.0)));
-    if (uMatKind < 2.5 || uMatKind > 7.5) {
-        color *= mix(1.0, contactAO, 0.42);
+    // v15.0.0: Close-up micro-surface grit & stucco/cloth/asphalt contrast + realistic dappled palm-leaf sunlight
+    float nearMask = 1.0 - smoothstep(10.0, 48.0, length(uCamPos - vWorldPos));
+    if (nearMask > 0.02 && (uMatKind < 2.5 || uMatKind > 6.5)) {
+        float g1 = sin(vWorldPos.x * 19.7 + vWorldPos.z * 13.3) * cos(vWorldPos.y * 17.1 - vWorldPos.x * 11.9);
+        float g2 = sin(vWorldPos.x * 47.3 - vWorldPos.y * 41.7 + vWorldPos.z * 39.1);
+        float micro = (g1 * 0.6 + g2 * 0.4) * 0.055 * nearMask * mix(1.0, 0.25, metal);
+        color *= (1.0 + micro);
+    }
+    if (uNightFactor < 0.72 && shadow > 0.15) {
+        // Subtle sunlit Algiers tree-canopy dappled light shimmer on street walls & props
+        float dap = sin(vWorldPos.x * 0.92 + uTime * 0.45) * sin(vWorldPos.z * 0.88 - uTime * 0.35 + vWorldPos.y * 0.40);
+        float dMask = smoothstep(0.0, 6.5, vWorldPos.y) * (1.0 - smoothstep(7.0, 18.0, vWorldPos.y));
+        color *= mix(1.0, 0.94 + 0.08 * dap, dMask * 0.38 * (1.0 - uNightFactor));
     }
 
-    // Soft golden warm highlight bloom tint (matches Dzair The Game backlit sunlit mood!)
-    float hiLum = max(dot(color, vec3(0.2126, 0.7152, 0.0722)) - 1.05, 0.0);
-    color += vec3(1.05, 0.86, 0.60) * min(hiLum * 0.16, 0.38) * mix(1.0, 0.45, uNightFactor);
+    // Crisp ground-contact SSAO anchoring buildings, feet, curbs, signs & wheels firmly to pavement (zero floating!)
+    float contactAO = mix(0.66, 1.0, smoothstep(0.0, 0.56, max(vLocalPos.y, 0.0)));
+    if (uMatKind < 2.5 || uMatKind > 7.5) {
+        color *= mix(1.0, contactAO, 0.58);
+    }
+
+    // Refined subtle HDR warm highlight bloom halo (golden backlit Algiers street mood!)
+    float hiLum = max(dot(color, vec3(0.2126, 0.7152, 0.0722)) - 0.98, 0.0);
+    color += vec3(1.06, 0.87, 0.62) * min(hiLum * 0.20, 0.44) * mix(1.0, 0.48, uNightFactor);
 
     // v11.0: Height-aware Mediterranean coastal mist + directional Mie aerial sun shafts!
     float camDist = length(uCamPos - vWorldPos);
@@ -1104,7 +1119,15 @@ void main() {
     }
 
     vec3 color = direct + ambient + pt;
-    float camDist = length(uCamPos - vWorldPos);
+    // v15.0.0: Close-up worn asphalt aggregate grain + dappled sunlit palm-shadow depth on streets!
+    float tCamDist = length(uCamPos - vWorldPos);
+    float tNear = 1.0 - smoothstep(14.0, 62.0, tCamDist);
+    if (tNear > 0.02) {
+        float grit = sin(vWorldPos.x * 23.1 + vWorldPos.z * 19.7) * cos(vWorldPos.z * 29.3 - vWorldPos.x * 15.1);
+        float crack = smoothstep(0.86, 0.98, abs(sin(vWorldPos.x * 2.7 + sin(vWorldPos.z * 1.9) * 1.4)));
+        color *= (1.0 + grit * 0.048 * tNear - crack * 0.075 * tNear);
+    }
+    float camDist = tCamDist;
     float fogT = clamp((camDist - uFogStart * 0.38) / max(uFogEnd - uFogStart * 0.38, 1.0), 0.0, 1.0);
     float valleyMist = exp(-max(vWorldPos.y - 2.0, 0.0) * 0.022) * (1.0 - exp(-camDist * 0.0026)) * 0.24;
     float fMix = clamp(fogT * fogT * 0.78 + valleyMist, 0.0, 0.86);

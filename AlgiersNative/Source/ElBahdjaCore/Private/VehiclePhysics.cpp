@@ -295,24 +295,42 @@ void TMAXSimulator::Substep(const VehicleControlInput& input, const AlgiersWorld
 
     state_.velocity = newFwd * vFwd + newRight * vLat + Vec3{0.0f, vy, 0.0f};
 
-    // Smooth non-jitter building/monument collision resolution
+    // Smooth non-jitter building/monument collision resolution (v15.0.0: zero elastic launch or sinking!)
     bool collided = false;
     const Vec3 pushed = world.ResolveStaticCollisionsXZ(state_.position, 0.68f, collided);
     if (collided)
     {
-        const Vec3 normal = (pushed - state_.position).Normalized();
-        const float vn = state_.velocity.Dot(normal);
-        if (vn < 0.0f)
+        const Vec3 deltaP{pushed.x - state_.position.x, 0.0f, pushed.z - state_.position.z};
+        const float pLen = deltaP.Length();
+        if (pLen > 1e-4f)
         {
-            state_.impactSpeedMs = std::max(state_.impactSpeedMs, -vn);
-            state_.velocity -= normal * (vn * 1.22f); // Gentle elastic bounce + wall slide
-            state_.velocity.x *= 0.86f;
-            state_.velocity.z *= 0.86f;
+            const Vec3 normal = deltaP * (1.0f / pLen);
+            const float vn = state_.velocity.x * normal.x + state_.velocity.z * normal.z;
+            if (vn < 0.0f)
+            {
+                state_.impactSpeedMs = std::max(state_.impactSpeedMs, -vn);
+                // Realistic wall-slide deflection (no weird high-speed bounce/launch impulses!)
+                const float bounce = std::min(-vn * 0.14f, 2.2f);
+                state_.velocity.x += normal.x * (-vn + bounce);
+                state_.velocity.z += normal.z * (-vn + bounce);
+                state_.velocity.x *= 0.84f;
+                state_.velocity.z *= 0.84f;
+            }
         }
         state_.position.x = pushed.x;
         state_.position.z = pushed.z;
-        state_.position.y = std::max(state_.position.y, world.SampleTerrainHeight(pushed.x, pushed.z));
         state_.collidedThisStep = true;
+    }
+    // Hard floor clamp guarantees TMAX NEVER falls through terrain, slopes, or seawall!
+    {
+        const float safeGY = std::max(world.SampleTerrainHeight(state_.position.x, state_.position.z), -0.20f);
+        if (!std::isfinite(state_.position.y) || state_.position.y < safeGY)
+        {
+            state_.position.y = safeGY;
+            if (state_.velocity.y < 0.0f) state_.velocity.y = 0.0f;
+            state_.grounded = true;
+        }
+        state_.velocity.y = Clamp(state_.velocity.y, -24.0f, 10.0f);
     }
 
     // Wheel spin angles
@@ -636,17 +654,22 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
     state_.tireSqueal01 = Clamp((maxSkid - 0.18f) * 2.8f + (input.handbrake && speedAbs > 5.0f ? 0.5f : 0.0f), 0.0f, 1.0f);
     state_.drifting = (std::abs(vLat) > 2.2f && speedAbs > 7.5f);
 
-    // Move car in world coordinates & follow Algiers hillside terrain cleanly
+    // Move car in world coordinates & follow Algiers hillside terrain cleanly (v15.0.0: zero sink / zero flip launch!)
     const Vec3 nFwd{std::sin(state_.yawRad), 0.0f, -std::cos(state_.yawRad)};
     const Vec3 nRight{std::cos(state_.yawRad), 0.0f, std::sin(state_.yawRad)};
-    state_.position.x += (nFwd.x * vFwd + nRight.x * vLat) * h;
-    state_.position.z += (nFwd.z * vFwd + nRight.z * vLat) * h;
-    const float newGroundY = world.SampleTerrainHeight(state_.position.x, state_.position.z);
-
-    float vy = state_.velocity.y;
-    if (state_.position.y - newGroundY > 0.22f)
+    const float stepX = (nFwd.x * vFwd + nRight.x * vLat) * h;
+    const float stepZ = (nFwd.z * vFwd + nRight.z * vLat) * h;
+    if (std::isfinite(stepX) && std::isfinite(stepZ))
     {
-        vy -= kGravity * h;
+        state_.position.x += Clamp(stepX, -2.5f, 2.5f);
+        state_.position.z += Clamp(stepZ, -2.5f, 2.5f);
+    }
+    const float newGroundY = std::max(world.SampleTerrainHeight(state_.position.x, state_.position.z), -0.20f);
+
+    float vy = Clamp(state_.velocity.y, -24.0f, 9.0f);
+    if (state_.position.y - newGroundY > 0.24f)
+    {
+        vy = std::max(vy - kGravity * h, -24.0f);
         state_.position.y += vy * h;
         state_.grounded = false;
         if (state_.position.y <= newGroundY)
@@ -658,33 +681,48 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
     }
     else
     {
-        // v13.0.0: Plush hydraulic suspension smoothing over small road cracks & dodane speedbumps!
-        state_.position.y = std::max(newGroundY - 0.025f, ExpDecay(state_.position.y, newGroundY, 28.0f, h));
+        // v15.0.0: Plush hydraulic suspension smoothing NEVER dipping below asphalt surface!
+        state_.position.y = std::max(newGroundY, ExpDecay(state_.position.y, newGroundY, 26.0f, h));
         vy = 0.0f;
         state_.grounded = true;
     }
 
     state_.velocity = nFwd * vFwd + nRight * vLat + Vec3{0.0f, vy, 0.0f};
 
-    // Static building/monument collision sliding
+    // Static building/monument smooth tangent collision sliding (zero unrealistic bounce launch!)
     bool collided = false;
     const float colRadius = spec_.widthM * 0.56f;
     const Vec3 pushed = world.ResolveStaticCollisionsXZ(state_.position, colRadius, collided);
     if (collided)
     {
-        const Vec3 normal = (pushed - state_.position).Normalized();
-        const float vn = state_.velocity.Dot(normal);
-        if (vn < 0.0f)
+        const Vec3 deltaP{pushed.x - state_.position.x, 0.0f, pushed.z - state_.position.z};
+        const float pLen = deltaP.Length();
+        if (pLen > 1e-4f)
         {
-            state_.impactSpeedMs = std::max(state_.impactSpeedMs, -vn);
-            state_.velocity -= normal * (vn * 1.18f);
-            state_.velocity.x *= 0.80f;
-            state_.velocity.z *= 0.80f;
+            const Vec3 normal = deltaP * (1.0f / pLen);
+            const float vn = state_.velocity.x * normal.x + state_.velocity.z * normal.z;
+            if (vn < 0.0f)
+            {
+                state_.impactSpeedMs = std::max(state_.impactSpeedMs, -vn);
+                const float bounce = std::min(-vn * 0.10f, 1.8f);
+                state_.velocity.x += normal.x * (-vn + bounce);
+                state_.velocity.z += normal.z * (-vn + bounce);
+                state_.velocity.x *= 0.80f;
+                state_.velocity.z *= 0.80f;
+                state_.yawRate *= 0.55f;
+            }
         }
         state_.position.x = pushed.x;
         state_.position.z = pushed.z;
-        state_.position.y = world.SampleTerrainHeight(pushed.x, pushed.z);
         state_.collidedThisStep = true;
+    }
+    // Final hard anti-fall-through safety clamp after push-out
+    const float finalGY = std::max(world.SampleTerrainHeight(state_.position.x, state_.position.z), -0.20f);
+    if (!std::isfinite(state_.position.y) || state_.position.y < finalGY)
+    {
+        state_.position.y = finalGY;
+        state_.velocity.y = std::max(0.0f, state_.velocity.y);
+        state_.grounded = true;
     }
 
     state_.lateralSpeedMs = vLat;

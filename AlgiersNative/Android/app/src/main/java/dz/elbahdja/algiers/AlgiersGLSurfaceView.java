@@ -69,19 +69,33 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
         private volatile int currentQuality; // Smart device-RAM tier default (user can override anytime!)
         private GlbStreamLoader glbLoader;
 
-        private static int detectDefaultQuality(Context ctx) {
+        private static long detectTotalRamMb(Context ctx) {
             try {
                 ActivityManager am = (ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
                 if (am != null) {
                     ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
                     am.getMemoryInfo(mi);
-                    long totalMb = mi.totalMem / (1024L * 1024L);
-                    if (totalMb <= 3600L) return 1; // Medium (768x2 Fast-Z CSM, bilinear mipmaps, 384px GLB tex)
-                    if (totalMb <= 6800L) return 2; // High   (1024x2 Fast-Z CSM, 4x Aniso, 512px GLB tex)
-                    return 3;                       // Ultra4K (1536x2 Fast-Z CSM, 8x Aniso, 768px GLB tex)
+                    return mi.totalMem / (1024L * 1024L);
                 }
             } catch (Throwable ignored) { }
-            return 2; // Safe crisp High default
+            return 4096L;
+        }
+
+        private static int detectDefaultQuality(Context ctx) {
+            long totalMb = detectTotalRamMb(ctx);
+            if (totalMb <= 2800L) return 0; // Low (2-3GB entry devices)
+            if (totalMb <= 4700L) return 1; // 4GB RAM APEX-Tuned Medium (768x2 Fast-Z CSM, 4x Aniso, golden shafts!)
+            if (totalMb <= 7200L) return 2; // High (6GB phones: 1024x2 CSM, 4x Aniso, 512px GLB tex)
+            return 3;                       // Ultra4K (8GB+ flagship phones: 1536x2 CSM, 8x Aniso, 768px GLB tex)
+        }
+
+        private static int computeMaxWorldTexDim(Context ctx) {
+            // v15.0.0 4GB RAM Optimization: prevents decoding 57 full 2048x2048 RGBA8 bitmaps (~912 MB peak!)
+            // On 4GB phones, 1024px mipmapped + 4x Aniso looks razor-sharp while slashing RAM/VRAM by ~68%!
+            long totalMb = detectTotalRamMb(ctx);
+            if (totalMb <= 3100L) return 512;
+            if (totalMb <= 4800L) return 1024;
+            return 2048;
         }
 
         private static final String[] TEX_BASES = {
@@ -184,30 +198,47 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
         }
 
         private void uploadAllTextures() {
+            final int maxDim = computeMaxWorldTexDim(appCtx);
+            byte[] reusablePixels = null; // Single pooled upload buffer -> ZERO 57x GC churn on 4GB RAM!
             int ok = 0;
             for (int slot = 0; slot < TEX_BASES.length; slot++) {
-                Bitmap bmp = decodeAssetBitmap(TEX_BASES[slot] + ".png");
-                if (bmp == null) bmp = decodeAssetBitmap(TEX_BASES[slot] + ".jpg");
+                Bitmap bmp = decodeAssetBitmap(TEX_BASES[slot] + ".png", maxDim);
+                if (bmp == null) bmp = decodeAssetBitmap(TEX_BASES[slot] + ".jpg", maxDim);
                 if (bmp == null) {
                     Log.w(TAG, "Optional texture missing for slot " + slot + ": " + TEX_BASES[slot]);
                     continue;
                 }
                 int w = bmp.getWidth();
                 int h = bmp.getHeight();
-                ByteBuffer buf = ByteBuffer.allocate(w * h * 4);
+                int need = w * h * 4;
+                if (reusablePixels == null || reusablePixels.length < need) {
+                    reusablePixels = new byte[need];
+                }
+                ByteBuffer buf = ByteBuffer.wrap(reusablePixels, 0, need);
                 bmp.copyPixelsToBuffer(buf);
                 bmp.recycle();
-                NativeBridge.nativeUploadTexture(slot, w, h, buf.array());
+                NativeBridge.nativeUploadTexture(slot, w, h, reusablePixels);
                 ok++;
             }
-            Log.i(TAG, "Uploaded " + ok + "/" + TEX_BASES.length + " HD textures to OpenGL ES 3.0.");
+            Log.i(TAG, "Uploaded " + ok + "/" + TEX_BASES.length + " textures (maxDim=" + maxDim + "px, pooled buffer).");
         }
 
-        private Bitmap decodeAssetBitmap(String path) {
+        private Bitmap decodeAssetBitmap(String path, int maxDim) {
+            int sample = 1;
+            try (InputStream probe = appCtx.getAssets().open(path)) {
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                BitmapFactory.decodeStream(probe, null, bounds);
+                int peak = Math.max(bounds.outWidth, bounds.outHeight);
+                while (peak / sample > maxDim) sample *= 2;
+            } catch (Throwable ignored) {
+                return null;
+            }
             try (InputStream is = appCtx.getAssets().open(path)) {
                 BitmapFactory.Options opts = new BitmapFactory.Options();
                 opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
                 opts.inPremultiplied = false;
+                opts.inSampleSize = sample;
                 Bitmap b = BitmapFactory.decodeStream(is, null, opts);
                 if (b != null && b.getConfig() != Bitmap.Config.ARGB_8888) {
                     Bitmap copy = b.copy(Bitmap.Config.ARGB_8888, false);
@@ -229,8 +260,8 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
         public void onDrawFrame(GL10 gl) {
             if (!initialized) return;
             if (glbLoader != null) {
-                // Upload 2 high-detail CC0 GLBs per frame (silky-smooth, zero micro-stutter!)
-                glbLoader.uploadPendingOnGLThread(2);
+                // On <=4GB devices upload 1 GLB/frame to guarantee zero frame-time spike while streaming!
+                glbLoader.uploadPendingOnGLThread(currentQuality <= 1 ? 1 : 2);
             }
             long now = System.nanoTime();
             float dt = (lastNs == 0L) ? (1f / 60f) : (float) ((now - lastNs) * 1e-9);

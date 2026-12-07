@@ -609,15 +609,34 @@ public final class AlgiersHudOverlay extends View {
             }
         }
 
-        // 5. Virtual Analog Thumbstick (On Foot when walking — hidden while sitting or praying!)
+        // 5. Modern Tactical Virtual Analog Thumbstick (On Foot — smooth ring glow + directional pips!)
         if (ctxKey == 0 || ctxKey == 3 || ctxKey == 5) {
-            pFill.setColor(0x44081A28);
+            pFill.setColor(joyPointerId != -1 ? 0x62061622 : 0x4A06141F);
             c.drawCircle(joyBaseX, joyBaseY, joyRadius, pFill);
-            pStroke.setColor(joyPointerId != -1 ? 0xEE3AE892 : 0x8899C4DA);
-            pStroke.setStrokeWidth(2.2f * dp);
+            // Outer glass bezel + subtle inner ring
+            pStroke.setColor(joyPointerId != -1 ? 0xF03AE892 : 0x779FC4DC);
+            pStroke.setStrokeWidth((joyPointerId != -1 ? 2.4f : 1.5f) * dp);
             c.drawCircle(joyBaseX, joyBaseY, joyRadius, pStroke);
-            pFill.setColor(joyPointerId != -1 ? 0xDD00B862 : 0xAAFFFFFF);
-            c.drawCircle(joyCurX, joyCurY, 21f * dp, pFill);
+            pStroke.setColor(0x2EFFFFFF);
+            pStroke.setStrokeWidth(1.0f * dp);
+            c.drawCircle(joyBaseX, joyBaseY, joyRadius * 0.62f, pStroke);
+            // 4 crisp cardinal micro-pips
+            pFill.setColor(joyPointerId != -1 ? 0xCC3AE892 : 0x66D6E8F5);
+            float pipD = joyRadius - 7f * dp;
+            c.drawCircle(joyBaseX, joyBaseY - pipD, 2.0f * dp, pFill);
+            c.drawCircle(joyBaseX, joyBaseY + pipD, 2.0f * dp, pFill);
+            c.drawCircle(joyBaseX - pipD, joyBaseY, 2.0f * dp, pFill);
+            c.drawCircle(joyBaseX + pipD, joyBaseY, 2.0f * dp, pFill);
+            // Active thumb knob with luminous rim highlight
+            if (joyPointerId != -1) {
+                pFill.setColor(0x443AE892);
+                c.drawCircle(joyCurX, joyCurY, 26f * dp, pFill);
+            }
+            pFill.setColor(joyPointerId != -1 ? 0xEE0EB868 : 0xCCECF6FC);
+            c.drawCircle(joyCurX, joyCurY, 19.5f * dp, pFill);
+            pStroke.setColor(joyPointerId != -1 ? 0xFFFACA16 : 0x88FFFFFF);
+            pStroke.setStrokeWidth(1.6f * dp);
+            c.drawCircle(joyCurX, joyCurY, 19.5f * dp, pStroke);
         }
 
         // 6. All Context-Filtered Glassmorphic Touch Buttons
@@ -674,9 +693,10 @@ public final class AlgiersHudOverlay extends View {
         pStroke.setStrokeWidth(1f * dp);
         c.drawCircle(cx, cy, rad * 0.5f, pStroke);
 
-        // Iconic landmarks: Maqam Echahid (0,0 gold star), Ketchaoua (-165,-238 emerald), Djamaa (460,-490 cyan)
+        // Iconic landmarks: Maqam Echahid (0,0 gold), Ketchaoua (-165,-238 emerald), Djamaa el Djazair (245,-255 teal-gold)
         drawRadarDot(c, cx + (0f - px) * scale, cy + (0f - pz) * scale, 5.2f * dp, 0xFFFFD026);
-        drawRadarDot(c, cx + (-165f - px) * scale, cy + (-238f - pz) * scale, 4.2f * dp, 0xFF1CE07E);
+        drawRadarDot(c, cx + (-165f - px) * scale, cy + (-238f - pz) * scale, 4.0f * dp, 0xFF1CE07E);
+        drawRadarDot(c, cx + (245f - px) * scale, cy + (-255f - pz) * scale, 4.4f * dp, 0xFF3EF2D2);
 
         // 24 AI traffic vehicles
         int ac = Math.min(24, Math.max(0, Math.round(tel[30])));
@@ -1062,15 +1082,45 @@ public final class AlgiersHudOverlay extends View {
             int fill = b.pressed ? lighten(b.fillColor) : (inCoverShield ? 0xEE00A858 : (selected ? 0xDD008848 : b.fillColor));
             pFill.setColor(fill);
             pStroke.setColor(inCoverShield ? 0xFFFFE066 : (selected ? 0xFFFFFFFF : b.strokeColor));
-            pStroke.setStrokeWidth((b.pressed || selected ? 2.6f : 1.5f) * dp);
+            // v15.0.0: Modern AAA tactical glass buttons with outer press halo + subtle top highlight sheen!
+            pStroke.setStrokeWidth((b.pressed || selected ? 2.4f : 1.35f) * dp);
 
             if (b.round) {
-                float r = b.rect.width() * 0.5f;
+                float r = b.rect.width() * 0.5f * (b.pressed ? 0.94f : 1.0f);
+                if (b.pressed || selected) {
+                    int baseC = pFill.getColor();
+                    pFill.setColor(0x38FACA16);
+                    c.drawCircle(b.rect.centerX(), b.rect.centerY(), r + 3.5f * dp, pFill);
+                    pFill.setColor(baseC);
+                }
                 c.drawCircle(b.rect.centerX(), b.rect.centerY(), r, pFill);
+                // Crisp subtle inner glass bevel arc
+                int oldSt = pStroke.getColor();
+                float oldW = pStroke.getStrokeWidth();
+                pStroke.setColor(0x28FFFFFF);
+                pStroke.setStrokeWidth(1.0f * dp);
+                c.drawCircle(b.rect.centerX(), b.rect.centerY(), Math.max(2f, r - 2.2f * dp), pStroke);
+                pStroke.setColor(oldSt);
+                pStroke.setStrokeWidth(oldW);
                 c.drawCircle(b.rect.centerX(), b.rect.centerY(), r, pStroke);
             } else {
-                c.drawRoundRect(b.rect, 11f * dp, 11f * dp, pFill);
-                c.drawRoundRect(b.rect, 11f * dp, 11f * dp, pStroke);
+                float inset = b.pressed ? 1.2f * dp : 0f;
+                tmpRect.set(b.rect.left + inset, b.rect.top + inset, b.rect.right - inset, b.rect.bottom - inset);
+                if (b.pressed || selected) {
+                    int baseC = pFill.getColor();
+                    pFill.setColor(0x323AE892);
+                    c.drawRoundRect(b.rect.left - 2f * dp, b.rect.top - 2f * dp,
+                            b.rect.right + 2f * dp, b.rect.bottom + 2f * dp, 13f * dp, 13f * dp, pFill);
+                    pFill.setColor(baseC);
+                }
+                c.drawRoundRect(tmpRect, 12f * dp, 12f * dp, pFill);
+                // Subtle top specular hairline for modern dark-tactical glass finish
+                int baseC2 = pFill.getColor();
+                pFill.setColor(0x1EFFFFFF);
+                c.drawRoundRect(tmpRect.left + 4f * dp, tmpRect.top + 1.2f * dp,
+                        tmpRect.right - 4f * dp, tmpRect.top + tmpRect.height() * 0.34f, 8f * dp, 8f * dp, pFill);
+                pFill.setColor(baseC2);
+                c.drawRoundRect(tmpRect, 12f * dp, 12f * dp, pStroke);
             }
 
             String lbl = b.label;

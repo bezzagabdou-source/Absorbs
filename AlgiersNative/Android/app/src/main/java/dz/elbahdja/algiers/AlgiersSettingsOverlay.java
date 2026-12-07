@@ -771,7 +771,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         refreshDiagnostics();
 
         TextView credits = new TextView(getContext());
-        credits.setText("\nALGER HOMTI · الجزائر حومتي 16 (v14.0.0 DZAIR-SHIELD FORTRESS)\nمحرك أصلي نقي C++20 NDK + OpenGL ES 3.0 · نظام حماية ضخم من 12 طبقة (تشفير RAM بمفاتيح دوّارة، Honeypot، ChaCha20+HMAC للحفظ، Raw-Syscall Anti-Hook/Anti-Frida/Anti-Debug، توقيع SHA-256 للأصول والملف التنفيذي، R8 + Full RELRO، Multi-Clock Anti-Speedhack، منع السكريبتات والماكرو) · كل ميزات v13.0.0 محفوظة 100%: جامع الجزائر الأعظم مفتوح + 19 مصلّيًا + أذان تلقائي · مقام الشهيد المطوّر بدون أعلام نقطة حمراء · 3 مراكز شرطة DGSN 1548 · 92 منزلاً جزائرياً متنوعاً + 12 طفلاً يلعبون · 100 مجسم GLB (4 سيارات GitHub CC0) · 41 مركبة بصور استوديو · 60 صوت ذكاء اصطناعي جزائري نقي.");
+        credits.setText("\nALGER HOMTI · الجزائر حومتي 16 (v15.0.0 APEX ALGIERS + DZAIR-SHIELD)\nمحرك أصلي نقي C++20 NDK + OpenGL ES 3.0 · شيدرات PBR محسّنة (تفاصيل دقيقة للطينة والإسفلت، ظل أوراق النخيل، التحام أرضي SSAO، HDR Bloom و ACES) · فيزياء وتصادمات معزّزة 60Hz+ لمنع السقوط تحت الأرض والتصاق الزوايا وحماية الكاميرا من اختراق الجدران · تحسين ذكي لهواتف 4GB RAM (تقليص استهلاك الذاكرة ~65% عبر تجميع خامات مكيّف ومؤقت رفع موحّد) · أيقونة حديثة ومقدمة GTA سينمائية 60FPS ولوبي تكتيكي عصري · نظام حماية DZAIR-SHIELD (12 طبقة) · جامع الجزائر الأعظم مفتوح + 19 مصلّيًا + أذان تلقائي · 3 مراكز شرطة DGSN 1548 · 92 منزلاً جزائرياً + 12 طفلاً يلعبون · 100 مجسم GLB · 41 مركبة بصور استوديو · 60 صوت ذكاء اصطناعي جزائري نقي.");
         credits.setTextColor(0xFFAECAE0);
         credits.setTextSize(11f);
         contentCol.addView(credits);

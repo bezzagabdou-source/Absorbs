@@ -5895,6 +5895,34 @@ void NativeEngine::StepSimulation(float dt)
         }
     }
 
+    // v15.0.0: Universal anti-fall-through grounding safety net for Hero, TMAX & ALL vehicles!
+    {
+        auto& hsG = hero_.MutableState();
+        if (activeVehicleIdx_ < 0)
+        {
+            if (!std::isfinite(hsG.position.x) || !std::isfinite(hsG.position.y) || !std::isfinite(hsG.position.z))
+            {
+                hsG.position = {0.0f, world_.SampleTerrainHeight(0.0f, 46.5f), 46.5f};
+                hsG.velocity = {0.0f, 0.0f, 0.0f};
+            }
+            const float gY = std::max(world_.SampleTerrainHeight(hsG.position.x, hsG.position.z), -0.25f);
+            if (hsG.position.y < gY) { hsG.position.y = gY; if (hsG.velocity.y < 0.0f) hsG.velocity.y = 0.0f; hsG.grounded = true; }
+        }
+        auto& tsG = tmax_.MutableState();
+        if (std::isfinite(tsG.position.x) && std::isfinite(tsG.position.z))
+        {
+            const float tY = std::max(world_.SampleTerrainHeight(tsG.position.x, tsG.position.z), -0.20f);
+            if (!std::isfinite(tsG.position.y) || tsG.position.y < tY) { tsG.position.y = tY; tsG.velocity.y = std::max(0.0f, tsG.velocity.y); tsG.grounded = true; }
+        }
+        for (auto& car : cars_)
+        {
+            auto& csG = car.MutableState();
+            if (!std::isfinite(csG.position.x) || !std::isfinite(csG.position.z)) continue;
+            const float cY = std::max(world_.SampleTerrainHeight(csG.position.x, csG.position.z), -0.20f);
+            if (!std::isfinite(csG.position.y) || csG.position.y < cY) { csG.position.y = cY; csG.velocity.y = std::max(0.0f, csG.velocity.y); csG.grounded = true; }
+        }
+    }
+
     // Update smooth third-person camera
     UpdateCamera(dt);
 
@@ -6265,11 +6293,19 @@ void NativeEngine::UpdateCamera(float dt)
     const float posXZRate = inVehCam ? 9.8f : 13.0f;
     const float posYRate  = inVehCam ? 6.4f : 11.5f;
     const float tgtRate   = inVehCam ? 13.5f : 16.5f;
+    // v15.0.0: Post-smoothing hard camera anti-clipping (NEVER dips underground or inside building walls on fast turns!)
     camPos_ = {
         ExpDecay(camPos_.x, wantPos.x, posXZRate, dt),
         ExpDecay(camPos_.y, wantPos.y, posYRate,  dt),
         ExpDecay(camPos_.z, wantPos.z, posXZRate, dt)
     };
+    {
+        bool camHitStatic = false;
+        const Vec3 safeCamXZ = world_.ResolveStaticCollisionsXZ(camPos_, 0.46f, camHitStatic);
+        if (camHitStatic) { camPos_.x = safeCamXZ.x; camPos_.z = safeCamXZ.z; }
+        const float camFloorY = world_.SampleTerrainHeight(camPos_.x, camPos_.z) + 0.78f;
+        if (!std::isfinite(camPos_.y) || camPos_.y < camFloorY) camPos_.y = camFloorY;
+    }
     // Clamp camera height strictly ABOVE terrain AFTER ExpDecay too (ZERO blue void under Maqam!)
     const float postGh = world_.SampleTerrainHeight(camPos_.x, camPos_.z);
     if (camPos_.y < postGh + 0.95f) camPos_.y = postGh + 0.95f;
