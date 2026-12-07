@@ -4,10 +4,12 @@
 #include "AlgerianAudioBank.h"
 #include "CharacterMechanics.h"
 #include "CoreMath.h"
+#include "DzairShield.h"
 #include "GlbWriter.h"
 #include "HumanSkin.h"
 #include "Mat4.h"
 #include "MissionSystem.h"
+#include "NativeShield.h"
 #include "PedestrianAI.h"
 #include "SalatSystem.h"
 #include "TrafficSimulation.h"
@@ -550,6 +552,21 @@ public:
     std::string GetActivePlateString() const;
     std::string GetActiveVehicleNameAr() const;
     std::string GetLastInitError() const;
+
+    // DZAIR-SHIELD v14.0.0: Authenticated Save, Challenge-Response, Asset HMAC & Deep Scan API
+    bool        LoadSignedSave(const std::string& token, const std::string& deviceSalt, uint32_t minSeq);
+    bool        MigrateLegacySaveOnce(int dinar, int respect, int missionId, int completed, int upgrades);
+    std::string ExportSignedSave(const std::string& deviceSalt);
+    uint32_t    GetShieldSaveSeq() const;
+    std::string GetShieldChallenge() const;
+    bool        SubmitShieldResponse(const std::string& challengeStr, uint32_t javaFlags,
+                                     const std::string& certSha256, const std::string& assetRoot,
+                                     const std::string& macHex, const void* jniFnTablePtr);
+    bool        VerifyAssetManifest(const std::string& canonical, const std::string& hmacHex);
+    void        MarkAssetsVerified(const std::string& rootHex);
+    void        RunDeepSecurityScan(const void* jniFnTablePtr = nullptr);
+    std::string GetShieldSummary() const;
+    std::string GetShieldAttestationJson() const;
 
     // Deterministic world-integrity verification metrics (used by tests & soak suite)
     int GetBarrierTotalCount() const noexcept
@@ -1135,6 +1152,13 @@ private:
     std::vector<FxParticle> fxParticles_;
     std::vector<BulletTracer> tracers_;
     Core::DeterministicRng fxRng_{0x16A16E16ULL, 13ULL};
+
+    // DZAIR-SHIELD v14.0.0: 12-Layer Anti-Cheat, RAM Vault, Multi-Clock & Native Hook Watchdog
+    void RunPeriodicNativeScanLocked(const void* jniFnTablePtr);
+    mutable std::mutex           shieldMtx_;
+    Shield::ShieldEngine         shield_{};
+    Shield::NativeRuntimeScanner nativeScanner_{};
+    double                       nextNativeScanS_ = 0.0;
 };
 
 } // namespace ElBahdja::Android

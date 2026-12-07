@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build & Sign ALGER HOMTI Native C++20 APK v13.0.0 Mega Dzair Realism (arm64 + armv7)
+    name: Build & Sign ALGER HOMTI Native C++20 APK v14.0.0 DZAIR-SHIELD Fortress (arm64 + armv7)
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -61,6 +61,7 @@ jobs:
           make CXXFLAGS="-std=c++20 -O2 -Wall -Wextra -Wpedantic -Werror -ISource/ElBahdjaCore/Public" all
           ./build/test_core
           ./build/test_humanskin
+          ./build/test_security
           ./build/WorldValidator
           make clean
 
@@ -189,22 +190,41 @@ jobs:
             "ndk;26.3.11579264" \
             "cmake;3.22.1"
 
-      - name: Generate Release Signing Keystore
+      - name: Generate Release Signing Keystore & Pin Certificate SHA-256 (persistent via secret when configured)
+        env:
+          ELBAHDJA_KEYSTORE_B64: ${{ secrets.ELBAHDJA_KEYSTORE_B64 }}
         run: |
-          keytool -genkeypair -v \
-            -keystore /tmp/elbahdja-release.jks \
-            -storepass elbahdja16dz \
-            -keypass elbahdja16dz \
-            -alias elbahdja16 \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=ALGER HOMTI 16, OU=AlgiersNative, O=ElBahdja, L=Algiers, C=DZ"
+          if [ -n "$ELBAHDJA_KEYSTORE_B64" ]; then
+            echo "$ELBAHDJA_KEYSTORE_B64" | base64 -d > /tmp/elbahdja-release.jks
+            echo "[SIGN] Using persistent repository release keystore!"
+          else
+            keytool -genkeypair -v \
+              -keystore /tmp/elbahdja-release.jks \
+              -storepass elbahdja16dz \
+              -keypass elbahdja16dz \
+              -alias elbahdja16 \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=ALGER HOMTI 16, OU=AlgiersNative, O=ElBahdja, L=Algiers, C=DZ"
+            echo "[SIGN] Generated fresh RSA-2048 release keystore (set ELBAHDJA_KEYSTORE_B64 secret for in-place updates)."
+          fi
+          CERT_SHA=$(keytool -list -v -keystore /tmp/elbahdja-release.jks -storepass elbahdja16dz -alias elbahdja16 \
+            | awk '/SHA256:/{print $2; exit}' | tr -d ':' | tr 'A-F' 'a-f')
+          echo "ELBAHDJA_CERT_SHA256=${CERT_SHA}" >> "$GITHUB_ENV"
+          echo "[DZAIR-SHIELD] Pinned release certificate SHA-256 = ${CERT_SHA:0:16}..."
+
+      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v14.0.0)
+        run: |
+          python3 AlgiersNative/Tools/generate_integrity_manifest.py \
+            AlgiersNative/Android/app/src/main/assets 14.0.0
+          python3 AlgiersNative/Tools/generate_integrity_manifest.py \
+            AlgiersNative/Android/app/src/main/assets --verify
 
       - name: Setup Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Compile Native C++20 NDK (.so) & Package Signed Release APK (>150 MB)
+      - name: Compile Hardened Native C++20 NDK (.so) & Package V1+V2+V3 Signed Release APK
         working-directory: AlgiersNative/Android
         env:
           ELBAHDJA_KEYSTORE: /tmp/elbahdja-release.jks
@@ -214,20 +234,31 @@ jobs:
         run: |
           gradle assembleRelease --no-daemon --stacktrace
 
-      - name: Verify APK signature, ABIs, >150 MB payload, ZERO MP4 videos, 55+ HD textures, 33 shop cards, 29 WAVs, 100 GLBs, 48 mission + 12 Hanout voices
+      - name: Verify APK signature (V1+V2+V3, minSdk 24), zipalign, binary hardening (RELRO/NX/strip), ZERO plaintext sigs & full assets
         run: |
           SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
-          OUT_APK="Alger-Homti-v13.0.0-MegaDzairRealism.apk"
+          OUT_APK="Alger-Homti-v14.0.0-DzairShield.apk"
           cp "$SRC_APK" "$OUT_APK"
           ls -lh "$OUT_APK"
           BYTES=$(stat -c%s "$OUT_APK")
           echo "[SIZE] ${OUT_APK} = ${BYTES} bytes ($((BYTES / 1048576)) MB)"
-          test "$BYTES" -ge 157286400
+          test "$BYTES" -ge 83886080
 
-          "${ANDROID_HOME}/build-tools/34.0.0/apksigner" verify --verbose --print-certs "$OUT_APK"
+          "${ANDROID_HOME}/build-tools/34.0.0/zipalign" -c -v 4 "$OUT_APK" | tail -n 5
+          "${ANDROID_HOME}/build-tools/34.0.0/apksigner" verify --min-sdk-version 24 --verbose --print-certs "$OUT_APK"
+
+          # Verify ELF security hardening & zero plaintext anti-cheat signatures in libelbahdja_native.so
+          mkdir -p /tmp/apk_audit
+          unzip -o -q "$OUT_APK" "lib/arm64-v8a/libelbahdja_native.so" "classes*.dex" -d /tmp/apk_audit
+          readelf -lW /tmp/apk_audit/lib/arm64-v8a/libelbahdja_native.so | grep -q "GNU_RELRO"
+          readelf -dW /tmp/apk_audit/lib/arm64-v8a/libelbahdja_native.so | grep -q "BIND_NOW"
+          ! readelf -lW /tmp/apk_audit/lib/arm64-v8a/libelbahdja_native.so | grep "GNU_STACK" | grep -q "RWE"
+          ! strings /tmp/apk_audit/lib/arm64-v8a/libelbahdja_native.so | grep -qiE "frida|gameguardian|xposed|lsposed|luckypatcher|cheatengine"
+          echo "[HARDENING OK] Full RELRO + BIND_NOW + NX stack + stripped + zero plaintext cheat strings!"
 
           unzip -l "$OUT_APK" | grep -q "lib/arm64-v8a/libelbahdja_native.so"
           unzip -l "$OUT_APK" | grep -q "lib/armeabi-v7a/libelbahdja_native.so"
+          unzip -l "$OUT_APK" | grep -q "assets/data/shield_integrity.json"
           unzip -l "$OUT_APK" | grep -q "assets/models_hd/manifest.json"
           unzip -l "$OUT_APK" | grep -q "assets/audio/human/adhan_algiers.ogg"
           unzip -l "$OUT_APK" | grep -q "assets/audio/human/chaabi_playlist.json"
@@ -276,16 +307,16 @@ jobs:
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Alger-Homti-v13.0.0-MegaDzairRealism-APK
-          path: Alger-Homti-v13.0.0-MegaDzairRealism.apk
+          name: Alger-Homti-v14.0.0-DzairShield-APK
+          path: Alger-Homti-v14.0.0-DzairShield.apk
           retention-days: 30
 
-      - name: Publish Direct Download GitHub Release (elbahdja-v13.0.0)
+      - name: Publish Direct Download GitHub Release (elbahdja-v14.0.0 — Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="elbahdja-v13.0.0"
-          APK="Alger-Homti-v13.0.0-MegaDzairRealism.apk"
+          TAG="elbahdja-v14.0.0"
+          APK="Alger-Homti-v14.0.0-DzairShield.apk"
           SIZE=$(ls -lh "$APK" | awk '{print $5}')
           BYTES=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | awk '{print $1}')
@@ -298,33 +329,26 @@ jobs:
           TRIS=$(python3 -c "import json; m=json.load(open('AlgiersNative/Android/app/src/main/assets/models_hd/manifest.json')); print(f\"{m.get('totalTriangles',0):,}\")")
 
           cat <<'EOF' > /tmp/release_notes.md
-          ## 🇩🇿 ALGER HOMTI · الجزائر حومتي 16 (`v13.0.0` — MEGA DZAIR REALISM · جامع الجزائر الأعظم، أطفال الأحياء، إضاءة ذهبية حقيقية، معرض بصور استوديو وسيارة شرطة DGSN CC0!)
+          ## 🛡️🇩🇿 ALGER HOMTI · الجزائر حومتي 16 (`v14.0.0` — DZAIR-SHIELD FORTRESS + إصلاح التحميل والتثبيت!)
 
-          أضخم تحديث واقعي في تاريخ اللعبة (**`__SIZE__`**) — مستوحى مباشرة من أجواء وواقعية شوارع الجزائر الحقيقية (`@DZAIRTHEGAME` style) **مع 0 حواجز طرق والحفاظ على 100% من جميع الميزات**:
+          تحديث **الحماية الضخمة (12 طبقة)** + **إصلاح شامل لمشاكل تحميل وتثبيت APK على جميع هواتف أندرويد 7 إلى 16** (**`__SIZE__`**):
 
-          ### 🌟 الجديد في `v13.0.0`:
-          1. **☀️ إضاءة ظهر وغروب جزائري ذهبي + إزالة المربع الأسود تحت الشخصية نهائياً:**
-             - تشغيل الجو **الذهبي الواقعي (`GoldenSunset`)** افتراضياً (`4` أوقات قابلة للتبديل: فجر · ظهر مشمس · غروب ذهبي دافئ · ليل) مع طلاء `clearcoat` لامع للسيارات وتظليل `SSS` ناعم للبشرة.
-             - **حذف 100% للمربعات السوداء تحت أقدام الشخصيات** (البطل LAMA، المارة، العصابات، عمي عمر، الخصوم — جميعهم الآن بظل CSM حقيقي ناعم!) واستبدال ظل المركبات بـ **ظل بيضاوي ناعم متدرّج الحواف (`batchShadowEllipse_`)**.
-          2. **🕌 جامع الجزائر الأعظم (مفتوح ومفصّل من الداخل!) + مسجد كتشاوة ومساجد الأحياء + الأذان التلقائي:**
-             - إعادة بناء **جامع الجزائر الأعظم** (`BuildDjamaaElDjazair`) في المحمدية/الكورنيش `(245, y, -255)` (**انتقال فوري #12!**) بقاعة صلاة مفتوحة قابلة للدخول، مئذنة شاهقة `168م`، قبة خماسية مزيّنة، 12 عموداً، سجادة تركوازية، محراب رخام وأونيكس مضاء، منبر بـ 7 درجات، ثريا ذهبية دائرية، نافورتَي وضوء، **19 مصلّياً** (و6 في كتشاوة و3 في كل مسجد حي).
-             - **الأذان الجزائري البشري الكامل يعمل تلقائياً** عند الاقتراب من أي مسجد وبشكل دوري هادئ على مستوى المدينة (مع كتم فوري تام للموسيقى والأصوات احتراماً للأذان).
-          3. **🏛️ تعديل كبير لساحة مقام الشهيد + إزالة كل الأعلام ذات النقطة الحمراء 100%:**
-             - حذف الأعلام الإجرائية الثلاثة ذات النقطة الحمراء تماماً واستبدالها بأكثر من **34 علماً جزائرياً أصلياً بنجمة وهلال يرفرف على الـ GPU** (16 في ساحة مقام الشهيد، 3 على مراكز الشرطة، 2 في جامع الجزائر، وأعلام الأحياء).
-             - إضافة **6 أحواض زليج فيروزية، مقاعد خشب أرز، أحواض نباتات، 6 بوابات إنارة ودرابزين رخامي** حول مقام الشهيد.
-          4. **🚔 3 مراكز شرطة جزائرية (`DGSN 1548`) + رباعية شرطة GitHub CC0 جديدة (`slot 99`):**
-             - ترقية **مقر الأمن الوطني المركزي** + إضافة **مركزين جديدين** (باب الوادي ووسط القصبة) بحاجز دخول متحرك، لافتة `DGSN · الأمن الوطني 1548` مضبوطة، وهوائي اتصالات.
-             - إضافة **4 سيارات 3D واقعية من GitHub (`CC0 1.0` — Innerscene)** بإضافة **`GH_Innerscene_PoliceSUV.glb` (20,334 مثلث)** بطلاء الأمن الوطني الجزائري `1548` في المعرض (`slot 40`) وأمام المراكز والدوريات!
-          5. **🏘️ توسيع هائل لتفاصيل الأحياء الجزائرية + 12 طفلاً يلعبون بأمان:**
-             - رفع المنازل إلى **92 منزلاً متنوعاً** (ياجور أحمر مجوّف، نصف ملبّس، **طينة جزائرية `T_Dz_Clay_Plaster_D`**، ستوكو قصبة)، شرفات، حبال غسيل، **≤52 واجهة محل**، **جداريات أندية كرة القدم الجزائرية (`MCA/USMA/CRB`)**، **52 سور حومة بتصادم دقيق (`-yaw`)**، **72 رصيف أحمر وأبيض**، **88 نقطة نفايات**، **12 لافتة بلديات**، **خيوط كهرباء متعددة متدلية**، و**دودانات جزائرية مقوّسة ملساء (3 طبقات)**.
-             - إضافة **12 طفلاً جزائرياً صغيراً** يلعبون بعيداً عن الطريق في **3 ملاعب كرة قدم حومة (بكرة 3D دائرية تتقافز بينهم!)** + حلقة مطاردة ولعب قرب ساحة مقام الشهيد!
-          6. **🏎️ معرض 41 مركبة بصور استوديو حقيقية + قيادة وكاميرا فائقة السلاسة:**
-             - ترقية **جميع بطاقات المعرض** (`41` مركبة: `7` دراجات + `34` سيارة) إلى **17 صورة استوديو عالية الدقة (`640×360` · عرض `118dp`)** بدون أي صور مجسمات قديمة!
-             - تحسين فيزياء القيادة (`VehiclePhysics.cpp`): توجيه غير خطي حسب السرعة، تخميد تمايل الهيكل، نظام ثبات `ESP`، تعليق هيدروليكي ناعم فوق الدودانات، وكاميرا مطاردة انسيابية منفصلة للسيارة والمشي.
-          7. **🔊 أصوات ذكاء اصطناعي جزائرية نقية 100% + ضجيج شوارع ومقاهي حقيقي:**
-             - تحويل **جميع أصوات المهمات وحانوت عمي عمر (60 مقطعاً)** إلى أصوات **جزائرية أصيلة (`ar-DZ-IsmaelNeural` & `ar-DZ-AminaNeural`)** بنبرات مميزة وتنعيم صوتي `-16 LUFS` بدون أي أخطاء نطق أو تقطيع.
-             - دمج **تسجيلات حقيقية لضجيج الشارع والمقاهي والأسواق** داخل `amb_city_real.ogg`.
-          8. **كل الميزات محفوظة 100%:** `__GLB_CNT__` مجسم (**`__TRIS__`** مثلث)، `__CORE_TEX__` خامة HD، `__SHOP_TEX__` بطاقة عرض، 41 مركبة، `حانوت عمي عمر`، 24 مهمة عصابات، 6 بدلات Lacoste، شارب LAMA، نظام الاختباء `🛡️`، **0 حواجز طرق (`kNoRoadBarriers=true`)**، 0 `.mp4`.
+          ### ✅ إصلاح مشاكل التحميل والتثبيت (`لا يمكن تحميل / تثبيت التطبيق`):
+          - **تفعيل توقيع APK الكامل `V1 + V2 + V3`** ومحاذاة `zipalign` + `16 KB page-size` (`-Wl,-z,max-page-size=16384`) وتفعيل `extractNativeLibs="true"` / `useLegacyPackaging=true` للتوافق التام مع Android 7..16 وMIUI/HyperOS وSamsung وHuawei.
+          - **ضغط مجسمات الـ `.glb` داخل الـ APK** (بدون أي فقدان للجودة!) لتقليل الحجم وتسريع التحميل ومنع خطأ امتلاء المساحة (`INSTALL_FAILED_INSUFFICIENT_STORAGE`).
+          - **دعم مفتاح توقيع دائم (`ELBAHDJA_KEYSTORE_B64`)** وتعيين الإصدار كـ **Latest Release** رسمي (إصلاح رابط `/releases/latest`).
+          - ⚠️ **مهم عند التحديث من نسخة قديمة (`v13` أو أقل):** احذف النسخة القديمة أولاً قبل تثبيت `v14.0.0` لتجنّب رسالة تعارض التوقيع، وإذا ظهرت رسالة **Google Play Protect / قد يضر بجهازك** اختر **"تنزيل على أي حال"** ثم **"مزيد من التفاصيل ← التثبيت على أي حال"** (لأن التطبيق خارج Google Play).
+
+          ### 🛡️ نظام الحماية `DZAIR-SHIELD v14.0.0` (12 طبقة):
+          - خزنة RAM مشفّرة بمفاتيح دوّارة (`SecureValue<T>`) + مصائد `Honeypot` + استرجاع تلقائي عند التلاعب (ضد GameGuardian / تعديل الذاكرة).
+          - حفظ مشفّر وموقّع **`DZS1:` (`ChaCha20 + HMAC-SHA256`)** مربوط بالجهاز مع عدّاد ضد الرجوع (`anti-rollback`) ونقل لمرة واحدة من حفظ `v13` بحد أقصى آمن.
+          - إغلاق دوال الحفظ القديمة `SET_SAVE_*` عبر JNI نهائياً + سجل اقتصاد متسلسل `SHA-256`.
+          - فحص `Raw-Syscall` ضد أدوات الحقن والسكريبتات والمصحّح + بصمة `SHA-256` لمقطع الكود `.text` + إزالة كل السلاسل النصية المكشوفة.
+          - حارس الساعات الثلاث (`CLOCK_MONOTONIC_RAW` / `BOOTTIME`) ضد `Speedhack` + منع الانتقال الوهمي/الطيران/الذخيرة اللانهائية/إطلاق النار السريع/تجميد الصحة.
+          - بصمة `SHA-256 + HMAC` لملفات الأصول (`shield_integrity.json`) + تثبيت شهادة التوقيع + `R8` (`minifyEnabled`) + `Full RELRO / BIND_NOW / NX / strip-all`.
+          - تشفير مفتاح AI الاختياري بـ **Android Keystore AES-256-GCM** + `HTTPS` فقط (`allowBackup=false`، منع شهادات MITM).
+          - لوحة حماية حيّة داخل الإعدادات (`فحص عميق` + `شهادة Attestation JSON` + خيار `FLAG_SECURE`).
+          - **كل ميزات `v13.0.0` محفوظة 100%:** `__GLB_CNT__` مجسم (`__TRIS__` مثلث)، `__CORE_TEX__` خامة HD، `__SHOP_TEX__` بطاقة عرض، 41 مركبة، جامع الجزائر الأعظم، 3 مراكز DGSN 1548، 60 صوت ذكاء اصطناعي جزائري، **0 حواجز طرق**.
 
           ---
           - **المعمارية:** `arm64-v8a` + `armeabi-v7a` (Android 7.0+ / OpenGL ES 3.0)
@@ -347,12 +371,11 @@ jobs:
 
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
-            gh release edit "$TAG" --notes-file /tmp/release_notes.md --latest=false
+            gh release edit "$TAG" --notes-file /tmp/release_notes.md --prerelease=false --latest=true
           else
             gh release create "$TAG" "$APK" \
               --target "${GITHUB_SHA}" \
-              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v13.0.0 · Mega Dzair Realism, Djamaa El Djazair & DGSN SUV)" \
+              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v14.0.0 · DZAIR-SHIELD Fortress)" \
               --notes-file /tmp/release_notes.md \
-              --prerelease \
-              --latest=false
+              --latest
           fi

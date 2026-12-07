@@ -14,6 +14,7 @@ add_library(elbahdja_native SHARED
     ${ALGIERS_ROOT}/Source/ElBahdjaCore/Private/CharacterMechanics.cpp
     ${ALGIERS_ROOT}/Source/ElBahdjaCore/Private/TrafficSimulation.cpp
     ${ALGIERS_ROOT}/Source/ElBahdjaCore/Private/AlgerianAudioBank.cpp
+    NativeShield.cpp
     NativeEngine.cpp
     JniBridge.cpp
 )
@@ -22,6 +23,32 @@ target_include_directories(elbahdja_native PRIVATE
     ${ALGIERS_ROOT}/Source/ElBahdjaCore/Public
     ${ALGIERS_ROOT}/Tools/AssetForge
     ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+# DZAIR-SHIELD v14.0.0: Compiler & Linker Binary Hardening
+#  - Hidden visibility hides ALL internal C++ symbols (only JNIEXPORT survives!)
+#  - Stack canaries + _FORTIFY_SOURCE=2 guard against memory corruption
+#  - Full RELRO (-z relro -z now) locks GOT read-only against PLT/GOT hook hijacking
+#  - Non-executable stack (-z noexecstack) blocks stack shellcode execution
+#  - Release symbol stripping (-s / --strip-all) removes function names & debug info
+target_compile_options(elbahdja_native PRIVATE
+    -fvisibility=hidden
+    -fvisibility-inlines-hidden
+    -fstack-protector-strong
+    -ffunction-sections
+    -fdata-sections
+    -fno-asynchronous-unwind-tables
+    $<$<NOT:$<CONFIG:Debug>>:-D_FORTIFY_SOURCE=2>
+)
+
+target_link_options(elbahdja_native PRIVATE
+    -Wl,--gc-sections
+    -Wl,-z,relro
+    -Wl,-z,now
+    -Wl,-z,noexecstack
+    -Wl,-z,max-page-size=16384
+    -Wl,--exclude-libs,ALL
+    $<$<NOT:$<CONFIG:Debug>>:-Wl,--strip-all>
 )
 
 find_library(log-lib log)

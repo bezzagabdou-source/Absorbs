@@ -71,14 +71,21 @@ public final class AlgiersAiBrain {
 
     public String getSavedUserKey() {
         SharedPreferences sp = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        String k = sp.getString(KEY_API_TOKEN, "");
-        return k == null ? "" : k.trim();
+        String raw = sp.getString(KEY_API_TOKEN, "");
+        if (raw == null || raw.isEmpty()) return "";
+        String dec = AlgiersSecurityGuard.decryptSecret(raw).trim();
+        // Auto-upgrade legacy pre-v14 plaintext key into Android Keystore AES-256-GCM envelope!
+        if (!dec.isEmpty() && !raw.startsWith("KSGCM1:") && !raw.startsWith("KSX1:")) {
+            setSavedUserKey(dec);
+        }
+        return dec;
     }
 
     public void setSavedUserKey(String rawKey) {
         String clean = rawKey == null ? "" : rawKey.trim();
         SharedPreferences sp = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        sp.edit().putString(KEY_API_TOKEN, clean).apply();
+        String sealed = clean.isEmpty() ? "" : AlgiersSecurityGuard.encryptSecret(clean);
+        sp.edit().putString(KEY_API_TOKEN, sealed).apply();
     }
 
     public boolean hasUserKey() {

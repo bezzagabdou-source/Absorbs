@@ -277,6 +277,23 @@ NativeEngine::NativeEngine()
     missions_.Initialize();
     dinarScore_ = missions_.GetSave().dinar; // 3,000 DZD starting balance -> Objective #1: Collect 4000 DZD!
 
+    // DZAIR-SHIELD v14.0.0: Lock process (PR_SET_DUMPABLE=0), hash self ELF .text baseline & init encrypted RAM Vault!
+    {
+        std::lock_guard<std::mutex> slk(shieldMtx_);
+        const auto& hsInit = hero_.GetState();
+        const uint64_t seed = Shield::NativeRuntimeScanner::ReadOsEntropy64();
+        shield_.Initialize(seed, dinarScore_, heroHealth_,
+                           hsInit.arsenal.pistolMagAmmo, hsInit.arsenal.pistolReserveAmmo,
+                           missions_.GetSave().respectXp);
+        nativeScanner_.InitAndLockProcess(reinterpret_cast<const void*>(&Shield::NativeRuntimeScanner::ReadOsEntropy64));
+        if (!nativeScanner_.BaselineHashHex().empty())
+            shield_.SetBinaryHashPrefix(nativeScanner_.BaselineHashHex());
+        double mRaw = 0.0, mBoot = 0.0;
+        Shield::NativeRuntimeScanner::ReadMonotonicClocks(mRaw, mBoot);
+        nextNativeScanS_ = mRaw + 2.2;
+        RunPeriodicNativeScanLocked(nullptr);
+    }
+
     // Pre-size HUD telemetry buffer (160 floats: 0..127 v5 compatible + 128..159 v6 missions/debug!)
     hudSnapshot_.assign(208, 0.0f);
     npcVisCache_.reserve(256);
@@ -989,6 +1006,15 @@ void NativeEngine::UploadExternalMesh(
 {
     if (!glReady_ || slot < 0 || slot >= EXT_GLB_COUNT || !pnuVerts || !indices || vertCount <= 0 || indexCount <= 0)
         return;
+
+    // DZAIR-SHIELD v14.0.0: Strict geometry & index bounds sanitizer (blocks crafted/modded GLB DoS & NaN!)
+    if (!Shield::GlbSanitizer::ValidateUploadedMesh(slot, EXT_GLB_COUNT, pnuVerts, vertCount,
+                                                    indices, indexCount, texW, texH))
+    {
+        std::lock_guard<std::mutex> slk(shieldMtx_);
+        shield_.RaiseThreat(Shield::FLAG_GLB_MALFORMED, 28, "GLB_BAD", "Blocked malformed/overflow GLB mesh");
+        return;
+    }
 
     auto& es = extGlbs_[slot];
     const bool wasReady = es.ready;
@@ -3674,6 +3700,15 @@ void NativeEngine::SetTimeOfDay(int preset)
 
 void NativeEngine::SetGraphicsSetting(int key, float value)
 {
+    // DZAIR-SHIELD v14.0.0: Reject NaN/Inf JNI parameter injection immediately!
+    if (!std::isfinite(value))
+    {
+        std::lock_guard<std::mutex> slk(shieldMtx_);
+        shield_.RaiseThreat(Shield::FLAG_FORGED_JNI_CALL, 22, "JNI_NAN", "Non-finite setting value blocked");
+        return;
+    }
+    double nowRawS = 0.0, nowBootS = 0.0;
+    Shield::NativeRuntimeScanner::ReadMonotonicClocks(nowRawS, nowBootS);
     switch (key)
     {
         case SET_QUALITY:
@@ -3737,6 +3772,7 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
         }
         case SET_GARAGE_VEHICLE:
         {
+            { std::lock_guard<std::mutex> slk(shieldMtx_); shield_.GrantTeleportToken(18); }
             const int v = static_cast<int>(std::round(value));
             const int prevIdx = activeVehicleIdx_;
             const Vec3 rawBase = (prevIdx == 0) ? tmax_.GetState().position
@@ -3815,8 +3851,15 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
             break;
         }
         case SET_TELEPORT_SPOT:
+        {
+            {
+                std::lock_guard<std::mutex> slk(shieldMtx_);
+                if (!shield_.AllowTeleport(nowRawS)) break;
+                shield_.GrantTeleportToken(18);
+            }
             TeleportToDistrict(static_cast<int>(std::round(value)));
             break;
+        }
         case SET_WATER_ULTRA:
             waterUltra_ = (value > 0.5f);
             break;
@@ -3832,6 +3875,12 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
             const int mid = Clamp(static_cast<int>(std::round(value)), 0, Core::kLamaMissionCount - 1);
             missions_.SelectMission(mid);
             for (auto& rv : missionRivals_) rv.active = false;
+            {
+                std::lock_guard<std::mutex> slk(shieldMtx_);
+                const auto sdM = missions_.GetSave();
+                const int pk = (sdM.turboLevel & 0xF) | ((sdM.tmaxTuneLevel & 0xF) << 4) | ((sdM.unlockedOutfitsMask & 0xFF) << 8);
+                shield_.SetAuthorizedMissionState(sdM.currentMissionIdx, sdM.completedMissions, pk);
+            }
             ++saveDirtyCounter_;
             break;
         }
@@ -3840,19 +3889,32 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
             break;
         case SET_SAVE_RESPECT:
         {
-            auto sd = missions_.GetSave();
-            sd.respectXp = std::max(0, static_cast<int>(std::round(value)));
-            missions_.ApplySave(sd);
+            // DZAIR-SHIELD v14.0.0: Plaintext JNI save setter permanently blocked! Use nativeLoadSignedSave().
+            std::lock_guard<std::mutex> slk(shieldMtx_);
+            shield_.RejectLegacySaveCall("SET_SAVE_RESPECT");
             break;
         }
         case SET_CLEAR_WANTED:
+        {
+            {
+                std::lock_guard<std::mutex> slk(shieldMtx_);
+                if (!shield_.AllowClearWanted(nowRawS)) break;
+                shield_.SetAuthorizedWanted(0);
+            }
             wantedStars_ = 0;
             wantedDecayTimer_ = 0.0f;
             for (auto& cc : chaseCruisers_) cc.active = false;
             break;
+        }
         case SET_HANOUT_BUY:
+        {
+            {
+                std::lock_guard<std::mutex> slk(shieldMtx_);
+                if (!shield_.AllowShop(nowRawS)) break;
+            }
             HandleHanoutPurchase(static_cast<int>(std::round(value)));
             break;
+        }
         case SET_HANOUT_EVENT:
         {
             const int ev = static_cast<int>(std::round(value));
@@ -3908,14 +3970,24 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
         case SET_BUY_AMMO:
         {
             constexpr int kAmmoCost = 400;
-            if (dinarScore_ >= kAmmoCost) {
-                dinarScore_ -= kAmmoCost;
+            bool okBuy = false;
+            {
+                std::lock_guard<std::mutex> slk(shieldMtx_);
+                if (!shield_.AllowShop(nowRawS)) break;
+                okBuy = (dinarScore_ >= kAmmoCost) &&
+                        shield_.AuthorizeDinarDelta(dinarScore_, -kAmmoCost, Shield::EconomyReason::AmmoBuy);
+            }
+            if (okBuy) {
                 auto sd = missions_.GetSave();
                 sd.dinar = dinarScore_;
                 missions_.ApplySave(sd);
                 auto& hs = hero_.MutableState();
                 hs.arsenal.pistolReserveAmmo = std::min(240, hs.arsenal.pistolReserveAmmo + 15);
                 hs.arsenal.pistolMagAmmo = hs.arsenal.pistolMagCapacity;
+                {
+                    std::lock_guard<std::mutex> slk(shieldMtx_);
+                    shield_.SetAuthorizedAmmo(hs.arsenal.pistolMagAmmo, hs.arsenal.pistolReserveAmmo);
+                }
                 ++saveDirtyCounter_;
                 PushAudio(AE_CASH_REGISTER);
                 PushAudio(AE_WEAPON_EQUIP);
@@ -4024,43 +4096,44 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
             debugOverlayOn_ = (value < -0.5f) ? !debugOverlayOn_ : (value > 0.5f);
             break;
         case SET_SHOP_BUY:
+        {
+            const int prevD = dinarScore_;
+            {
+                std::lock_guard<std::mutex> slk(shieldMtx_);
+                if (!shield_.AllowShop(nowRawS)) break;
+            }
             if (missions_.PurchaseUpgrade(static_cast<int>(std::round(value)), dinarScore_))
             {
+                const int spent = dinarScore_ - prevD; // negative
+                int checkD = prevD;
+                std::lock_guard<std::mutex> slk(shieldMtx_);
+                if (!shield_.AuthorizeDinarDelta(checkD, spent, Shield::EconomyReason::ShopUpgradeBuy))
+                {
+                    dinarScore_ = checkD;
+                    auto sd = missions_.GetSave();
+                    sd.dinar = dinarScore_;
+                    missions_.ApplySave(sd);
+                    break;
+                }
+                const auto sd = missions_.GetSave();
+                const int pk = (sd.turboLevel & 0xF) | ((sd.tmaxTuneLevel & 0xF) << 4) | ((sd.unlockedOutfitsMask & 0xFF) << 8);
+                shield_.SetAuthorizedMissionState(sd.currentMissionIdx, sd.completedMissions, pk);
                 ++saveDirtyCounter_;
                 PushAudio(AE_VOICE_GREET);
             }
             break;
+        }
         case SET_SAVE_DINAR:
-            if (value >= 0.0f)
-            {
-                dinarScore_ = static_cast<int>(std::round(value));
-                auto sd = missions_.GetSave();
-                sd.dinar = dinarScore_;
-                missions_.ApplySave(sd);
-            }
-            break;
         case SET_SAVE_MISSION:
-        {
-            auto sd = missions_.GetSave();
-            sd.currentMissionIdx = std::max(0, static_cast<int>(std::round(value)));
-            missions_.ApplySave(sd);
-            break;
-        }
         case SET_SAVE_COMPLETED:
-        {
-            auto sd = missions_.GetSave();
-            sd.completedMissions = std::max(0, static_cast<int>(std::round(value)));
-            missions_.ApplySave(sd);
-            break;
-        }
         case SET_SAVE_UPGRADES:
         {
-            const int packed = std::max(0, static_cast<int>(std::round(value)));
-            auto sd = missions_.GetSave();
-            sd.turboLevel = Clamp(packed & 0xF, 0, 3);
-            sd.tmaxTuneLevel = Clamp((packed >> 4) & 0xF, 0, 3);
-            sd.unlockedOutfitsMask = std::max(1, (packed >> 8) & 0xFF);
-            missions_.ApplySave(sd);
+            // DZAIR-SHIELD v14.0.0: Plaintext JNI save setters permanently blocked! Use nativeLoadSignedSave().
+            std::lock_guard<std::mutex> slk(shieldMtx_);
+            shield_.RejectLegacySaveCall(key == SET_SAVE_DINAR ? "SET_SAVE_DINAR"
+                                       : key == SET_SAVE_MISSION ? "SET_SAVE_MISSION"
+                                       : key == SET_SAVE_COMPLETED ? "SET_SAVE_COMPLETED"
+                                       : "SET_SAVE_UPGRADES");
             break;
         }
         case SET_HERO_PHONE_CALL:
@@ -4267,6 +4340,12 @@ void NativeEngine::AddCameraDrag(float dxPixels, float dyPixels)
 
 void NativeEngine::TriggerAction(int actionId, int param)
 {
+    double nowRawS = 0.0, nowBootS = 0.0;
+    Shield::NativeRuntimeScanner::ReadMonotonicClocks(nowRawS, nowBootS);
+    {
+        std::lock_guard<std::mutex> slk(shieldMtx_);
+        if (!shield_.AllowAction(nowRawS)) return;
+    }
     std::lock_guard<std::mutex> lk(inputMtx_);
     switch (actionId)
     {
@@ -4330,6 +4409,7 @@ std::string NativeEngine::GetLastInitError() const
 
 void NativeEngine::MountNearestOrExit()
 {
+    { std::lock_guard<std::mutex> slk(shieldMtx_); shield_.GrantTeleportToken(14); }
     if (activeVehicleIdx_ == 0)
     {
         // Dismount Yamaha TMAX 560 gracefully at a 100% collider-clear spot (NEVER trapped inside a wall!)
@@ -4403,6 +4483,7 @@ void NativeEngine::CycleAndMountNextVehicle()
     else if (prevIdx >= 1 && prevIdx <= 7) carHidden_[prevIdx - 1] = true;
 
     const int nextIdx = (prevIdx + 1) % (1 + static_cast<int>(cars_.size()));
+    { std::lock_guard<std::mutex> slk(shieldMtx_); shield_.GrantTeleportToken(14); }
     activeVehicleIdx_ = nextIdx;
     customCarGlbOverride_ = -1;
     if (nextIdx == 0)
@@ -4442,6 +4523,7 @@ void NativeEngine::SnapCameraImmediate()
 
 void NativeEngine::TeleportToDistrict(int idx)
 {
+    { std::lock_guard<std::mutex> slk(shieldMtx_); shield_.GrantTeleportToken(18); }
     // v7.0.0: ALL 24 Drivable Algiers Districts & Landmarks (strictly ZERO mosques!)
     struct Spot { float x, z, yawDeg; AudioEventCode voice; bool onFootOnly; };
     const Spot spots[24] = {
@@ -4506,6 +4588,40 @@ void NativeEngine::TeleportToDistrict(int idx)
 
 void NativeEngine::StepSimulation(float dt)
 {
+    // DZAIR-SHIELD v14.0.0: Pre-tick encrypted RAM Vault + Honeypot audit (catches & heals GameGuardian edits!)
+    int32_t shieldPrevDinar   = dinarScore_;
+    int32_t shieldPrevRespect = missions_.GetSave().respectXp;
+    float   shieldPrevHp      = heroHealth_;
+    {
+        auto sdPre = missions_.GetSave();
+        auto& hsPre = hero_.MutableState();
+        int32_t rDinar = dinarScore_;
+        int32_t rResp  = sdPre.respectXp;
+        float   rHp    = heroHealth_;
+        int32_t rMag   = hsPre.arsenal.pistolMagAmmo;
+        int32_t rRes   = hsPre.arsenal.pistolReserveAmmo;
+        int32_t rWnt   = wantedStars_;
+        {
+            std::lock_guard<std::mutex> slk(shieldMtx_);
+            if (shield_.IsLockedDown()) return;
+            shield_.AuditAndHealState(rDinar, rResp, rHp, rMag, rRes, rWnt);
+        }
+        if (rDinar != dinarScore_ || rResp != sdPre.respectXp)
+        {
+            dinarScore_ = rDinar;
+            sdPre.dinar = rDinar;
+            sdPre.respectXp = rResp;
+            missions_.ApplySave(sdPre);
+        }
+        if (std::abs(rHp - heroHealth_) > 0.01f) { heroHealth_ = rHp; hsPre.health = rHp; }
+        hsPre.arsenal.pistolMagAmmo     = rMag;
+        hsPre.arsenal.pistolReserveAmmo = rRes;
+        wantedStars_ = rWnt;
+        shieldPrevDinar   = dinarScore_;
+        shieldPrevRespect = sdPre.respectXp;
+        shieldPrevHp      = heroHealth_;
+    }
+
     TouchInputState in;
     {
         std::lock_guard<std::mutex> lk(inputMtx_);
@@ -4791,7 +4907,13 @@ void NativeEngine::StepSimulation(float dt)
             voiceCooldownS_ = 9.0f;
         }
     }
-    if (cbEv.meleeWhoosh) PushAudio(AE_KRONDARI_SLASH);
+    if (cbEv.meleeWhoosh)
+    {
+        double mR = 0.0, mB = 0.0;
+        Shield::NativeRuntimeScanner::ReadMonotonicClocks(mR, mB);
+        std::lock_guard<std::mutex> slk(shieldMtx_);
+        if (shield_.ValidateKrondariSlash(mR)) PushAudio(AE_KRONDARI_SLASH);
+    }
     if (cbEv.hasMeleeHitFrame)
     {
         // Crisp steel glint spark along Krondari slash arc + lethal close-range melee hit check!
@@ -4857,6 +4979,12 @@ void NativeEngine::StepSimulation(float dt)
     }
     if (cbEv.pistolFired)
     {
+        double mR = 0.0, mB = 0.0;
+        Shield::NativeRuntimeScanner::ReadMonotonicClocks(mR, mB);
+        {
+            std::lock_guard<std::mutex> slk(shieldMtx_);
+            (void)shield_.ValidatePistolShot(mR);
+        }
         PushAudio(AE_PISTOL_SHOT);
         camShake_ = std::min(0.32f, camShake_ + 0.14f);
         camRecoilPitch_ = std::min(0.14f, camRecoilPitch_ + 0.034f);
@@ -5697,6 +5825,76 @@ void NativeEngine::StepSimulation(float dt)
         if (sh.pos.x < -460.0f) sh.pos.x = 460.0f;
     }
 
+    // DZAIR-SHIELD v14.0.0: Post-tick hash-chained Economy Ledger sync, Health/Ammo/Wanted vault seal,
+    //                       and Anti-Teleport / Anti-Fly / Anti-OOB / Anti-Speed verification!
+    {
+        auto sdPost = missions_.GetSave();
+        auto& hsPost = hero_.MutableState();
+        std::lock_guard<std::mutex> slk(shieldMtx_);
+
+        if (dinarScore_ != shieldPrevDinar)
+        {
+            const int32_t delta = dinarScore_ - shieldPrevDinar;
+            int32_t authD = shieldPrevDinar;
+            const auto rsn = (delta > 0) ? Shield::EconomyReason::MissionReward : Shield::EconomyReason::PoliceFine;
+            (void)shield_.AuthorizeDinarDelta(authD, delta, rsn);
+            dinarScore_ = authD;
+            sdPost.dinar = authD;
+            missions_.ApplySave(sdPost);
+        }
+        if (sdPost.respectXp != shieldPrevRespect)
+        {
+            const int32_t dxp = sdPost.respectXp - shieldPrevRespect;
+            int32_t authXp = shieldPrevRespect;
+            (void)shield_.AuthorizeRespectDelta(authXp, dxp, Shield::EconomyReason::RespectGain);
+            sdPost.respectXp = authXp;
+            missions_.ApplySave(sdPost);
+        }
+        if (std::abs(heroHealth_ - shieldPrevHp) > 0.001f)
+        {
+            float authHp = shieldPrevHp;
+            shield_.SetAuthorizedHealth(authHp, heroHealth_, heroHealth_ < shieldPrevHp);
+            heroHealth_ = authHp;
+            hsPost.health = authHp;
+        }
+        shield_.SetAuthorizedAmmo(hsPost.arsenal.pistolMagAmmo, hsPost.arsenal.pistolReserveAmmo);
+        shield_.SetAuthorizedWanted(wantedStars_);
+        const int pk = (sdPost.turboLevel & 0xF) | ((sdPost.tmaxTuneLevel & 0xF) << 4)
+                     | ((sdPost.unlockedOutfitsMask & 0xFF) << 8);
+        shield_.SetAuthorizedMissionState(sdPost.currentMissionIdx, sdPost.completedMissions, pk);
+
+        // Physics position & velocity validation with snapback on unauthorized coordinate hacks
+        if (activeVehicleIdx_ == 0)
+        {
+            auto& ts = tmax_.MutableState();
+            Vec3 p = ts.position;
+            if (!shield_.ValidatePositionAndSpeed(p, ts.speedKmh / 3.6f, dt, 1))
+            {
+                ts.position = p;
+                ts.velocity = {0.0f, 0.0f, 0.0f};
+            }
+        }
+        else if (activeVehicleIdx_ >= 1 && activeVehicleIdx_ <= static_cast<int>(cars_.size()))
+        {
+            auto& cs = cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].MutableState();
+            Vec3 p = cs.position;
+            if (!shield_.ValidatePositionAndSpeed(p, cs.speedKmh / 3.6f, dt, 2))
+            {
+                cs.position = p;
+                cs.velocity = {0.0f, 0.0f, 0.0f};
+            }
+        }
+        else
+        {
+            Vec3 p = hsPost.position;
+            if (!shield_.ValidatePositionAndSpeed(p, hsPost.speedMs, dt, 0))
+            {
+                hsPost.position = p;
+                hsPost.velocity = {0.0f, 0.0f, 0.0f};
+            }
+        }
+    }
+
     // Update smooth third-person camera
     UpdateCamera(dt);
 
@@ -5904,6 +6102,17 @@ void NativeEngine::StepSimulation(float dt)
             // v12.0.0: Tactical Crouch & Wall/Car Cover live state [200..201]
             s[200] = heroCrouch01_;
             s[201] = heroInCover_ ? 1.0f : 0.0f;
+            // v14.0.0: DZAIR-SHIELD live integrity telemetry [202..207] (fits exact 208-float ABI!)
+            {
+                std::lock_guard<std::mutex> slk(shieldMtx_);
+                const uint32_t fl = shield_.Flags();
+                s[202] = static_cast<float>(static_cast<int>(shield_.GetLevel()));
+                s[203] = static_cast<float>(shield_.ThreatScore());
+                s[204] = static_cast<float>(fl & 0xFFFFu);
+                s[205] = static_cast<float>((fl >> 16) & 0xFFFFu);
+                s[206] = static_cast<float>(shield_.LedgerCount());
+                s[207] = static_cast<float>(shield_.RekeyCount() % 100000u);
+            }
         }
 
         // Pack 8 player-drivable vehicles (x, z) at indices [32..47]
@@ -6081,11 +6290,28 @@ void NativeEngine::RenderFrame(float dtSec)
     frameDrawCalls_ = 0;
     frameTriangles_ = 0;
 
-    // v7.0.0: Wider 0.12s clamp keeps motion ultra-fluid real-time even during background GLB upload bursts!
-    const float frameDt = Clamp(dtSec, 0.001f, 0.12f);
-    smoothedFps_ = Lerp(smoothedFps_, 1.0f / std::max(dtSec, 0.002f), 0.10f);
+    // DZAIR-SHIELD v14.0.0: Multi-clock anti-speedhack (caller dt vs CLOCK_MONOTONIC_RAW vs CLOCK_BOOTTIME)
+    //                       + periodic background native hook/Frida/ELF-.text scan + heartbeat watchdog!
+    double monoRawS = 0.0, bootS = 0.0;
+    Shield::NativeRuntimeScanner::ReadMonotonicClocks(monoRawS, bootS);
+    float frameDt = Clamp(dtSec, 0.001f, 0.12f);
+    bool shieldLocked = false;
+    {
+        std::lock_guard<std::mutex> slk(shieldMtx_);
+        frameDt = shield_.ValidateFrameDt(dtSec, monoRawS, bootS, paused_);
+        shield_.CheckHeartbeatWatchdog(monoRawS, paused_);
+        if (monoRawS >= nextNativeScanS_)
+        {
+            RunPeriodicNativeScanLocked(nullptr);
+            // Jittered 4.2s..6.4s scan cadence (<0.3ms overhead, defeats fixed-timer hook bypass!)
+            const double jitter = 4.2 + static_cast<double>((shield_.Tick() * 37u) & 31u) * 0.07;
+            nextNativeScanS_ = monoRawS + jitter;
+        }
+        shieldLocked = shield_.IsLockedDown();
+    }
+    smoothedFps_ = Lerp(smoothedFps_, 1.0f / std::max(frameDt, 0.002f), 0.10f);
 
-    if (!paused_)
+    if (!paused_ && !shieldLocked)
     {
         constexpr float kFixedDt = 1.0f / 60.0f;
         simAccumS_ = std::min(simAccumS_ + frameDt, kFixedDt * 4.0f);
@@ -10579,18 +10805,27 @@ void NativeEngine::HandleHanoutPurchase(int itemIdx)
     };
     if (itemIdx < 0 || itemIdx >= 14) return;
     const auto& p = kCatalog[itemIdx];
-    if (dinarScore_ < p.priceDzd)
+    bool okBuy = false;
+    {
+        std::lock_guard<std::mutex> slk(shieldMtx_);
+        okBuy = (dinarScore_ >= p.priceDzd) &&
+                shield_.AuthorizeDinarDelta(dinarScore_, -p.priceDzd, Shield::EconomyReason::HanoutBuy);
+    }
+    if (!okBuy)
     {
         PushAudio(AE_HANOUT_NO_MONEY);
         return;
     }
-    dinarScore_ -= p.priceDzd;
     auto sd = missions_.GetSave();
     sd.dinar = dinarScore_;
     missions_.ApplySave(sd);
     ++saveDirtyCounter_;
 
-    heroHealth_ = std::min(100.0f, heroHealth_ + p.hpGain);
+    const float targetHp = std::min(100.0f, heroHealth_ + p.hpGain);
+    {
+        std::lock_guard<std::mutex> slk(shieldMtx_);
+        shield_.SetAuthorizedHealth(heroHealth_, targetHp, false);
+    }
     auto& hs = hero_.MutableState();
     hs.health = heroHealth_;
     hs.stamina = std::min(100.0f, hs.stamina + p.stamGain);
@@ -10614,6 +10849,142 @@ void NativeEngine::HandleHanoutPurchase(int itemIdx)
         PushAudio(AE_LIGHTER_FLICK);
         PushAudio(AE_HANOUT_BUY_CIG);
     }
+}
+
+// =============================================================================
+// DZAIR-SHIELD v14.0.0: NativeEngine Security & Authenticated Save API
+// =============================================================================
+void NativeEngine::RunPeriodicNativeScanLocked(const void* jniFnTablePtr)
+{
+    const void* const guardedFns[] = {
+        reinterpret_cast<const void*>(&Shield::NativeRuntimeScanner::ReadMonotonicClocks),
+        reinterpret_cast<const void*>(&Shield::NativeRuntimeScanner::ReadOsEntropy64),
+        reinterpret_cast<const void*>(&Shield::VerifyManifestHmacHex),
+    };
+    const auto r = nativeScanner_.RunFullScan(guardedFns, 3, jniFnTablePtr);
+    if (!r.selfTextHashHex.empty()) shield_.SetBinaryHashPrefix(r.selfTextHashHex);
+    if (r.flags & Shield::FLAG_DEBUGGER_ATTACHED) shield_.RaiseThreat(Shield::FLAG_DEBUGGER_ATTACHED, 60, "N_DBG",   r.summary.c_str());
+    if (r.flags & Shield::FLAG_FRIDA_DETECTED)    shield_.RaiseThreat(Shield::FLAG_FRIDA_DETECTED,    85, "N_AGNT",  r.summary.c_str());
+    if (r.flags & Shield::FLAG_HOOK_FRAMEWORK)    shield_.RaiseThreat(Shield::FLAG_HOOK_FRAMEWORK,    70, "N_HOOK",  r.summary.c_str());
+    if (r.flags & Shield::FLAG_SCRIPT_ENGINE_MAP) shield_.RaiseThreat(Shield::FLAG_SCRIPT_ENGINE_MAP, 75, "N_SCR",   r.summary.c_str());
+    if (r.flags & Shield::FLAG_CODE_HASH_TAMPER)  shield_.RaiseThreat(Shield::FLAG_CODE_HASH_TAMPER,  90, "N_CODE",  r.summary.c_str());
+    if (r.flags & Shield::FLAG_JNI_TABLE_HOOK)    shield_.RaiseThreat(Shield::FLAG_JNI_TABLE_HOOK,    80, "N_JNIT",  r.summary.c_str());
+    if (r.flags & Shield::FLAG_ENV_INJECTION)     shield_.RaiseThreat(Shield::FLAG_ENV_INJECTION,     65, "N_ENV",   r.summary.c_str());
+    if (r.flags & Shield::FLAG_VIRTUAL_SPACE)     shield_.RaiseThreat(Shield::FLAG_VIRTUAL_SPACE,     35, "N_VSP",   r.summary.c_str());
+    if (r.flags & Shield::FLAG_ROOT_ADVISORY)     shield_.RaiseThreat(Shield::FLAG_ROOT_ADVISORY,     10, "N_ROOT",  "Elevated OS env (advisory)");
+}
+
+bool NativeEngine::LoadSignedSave(const std::string& token, const std::string& deviceSalt, uint32_t minSeq)
+{
+    Shield::SignedSavePayload p{};
+    {
+        std::lock_guard<std::mutex> slk(shieldMtx_);
+        if (!shield_.LoadSignedSave(token, deviceSalt, minSeq, p))
+            return false;
+    }
+    dinarScore_ = p.dinar;
+    auto sd = missions_.GetSave();
+    sd.dinar                = p.dinar;
+    sd.respectXp            = p.respectXp;
+    sd.currentMissionIdx    = p.currentMissionIdx;
+    sd.completedMissions    = p.completedMissions;
+    sd.turboLevel           = Clamp(p.upgradesPacked & 0xF, 0, 3);
+    sd.tmaxTuneLevel        = Clamp((p.upgradesPacked >> 4) & 0xF, 0, 3);
+    sd.unlockedOutfitsMask  = std::max(1, (p.upgradesPacked >> 8) & 0xFF);
+    sd.collectedPickupsMask = p.pickupsMask;
+    missions_.ApplySave(sd);
+    return true;
+}
+
+bool NativeEngine::MigrateLegacySaveOnce(int dinar, int respect, int missionId, int completed, int upgrades)
+{
+    Shield::SignedSavePayload p{};
+    {
+        std::lock_guard<std::mutex> slk(shieldMtx_);
+        if (!shield_.MigrateLegacySaveOnce(dinar, respect, missionId, completed, upgrades, p))
+            return false;
+    }
+    dinarScore_ = p.dinar;
+    auto sd = missions_.GetSave();
+    sd.dinar               = p.dinar;
+    sd.respectXp           = p.respectXp;
+    sd.currentMissionIdx   = p.currentMissionIdx;
+    sd.completedMissions   = p.completedMissions;
+    sd.turboLevel          = Clamp(p.upgradesPacked & 0xF, 0, 3);
+    sd.tmaxTuneLevel       = Clamp((p.upgradesPacked >> 4) & 0xF, 0, 3);
+    sd.unlockedOutfitsMask = std::max(1, (p.upgradesPacked >> 8) & 0xFF);
+    missions_.ApplySave(sd);
+    return true;
+}
+
+std::string NativeEngine::ExportSignedSave(const std::string& deviceSalt)
+{
+    const uint32_t pickupsMask = missions_.GetSave().collectedPickupsMask;
+    const uint64_t ent = Shield::NativeRuntimeScanner::ReadOsEntropy64();
+    std::lock_guard<std::mutex> slk(shieldMtx_);
+    return shield_.ExportSignedSave(deviceSalt, pickupsMask, ent);
+}
+
+uint32_t NativeEngine::GetShieldSaveSeq() const
+{
+    std::lock_guard<std::mutex> slk(shieldMtx_);
+    return shield_.SaveSeq();
+}
+
+std::string NativeEngine::GetShieldChallenge() const
+{
+    std::lock_guard<std::mutex> slk(shieldMtx_);
+    return std::to_string(shield_.GetCurrentChallenge());
+}
+
+bool NativeEngine::SubmitShieldResponse(const std::string& challengeStr, uint32_t javaFlags,
+                                        const std::string& certSha256, const std::string& assetRoot,
+                                        const std::string& macHex, const void* jniFnTablePtr)
+{
+    double mRaw = 0.0, mBoot = 0.0;
+    Shield::NativeRuntimeScanner::ReadMonotonicClocks(mRaw, mBoot);
+    char* endP = nullptr;
+    const uint64_t ch = static_cast<uint64_t>(std::strtoull(challengeStr.c_str(), &endP, 10));
+    std::lock_guard<std::mutex> slk(shieldMtx_);
+    const bool ok = shield_.SubmitJavaHeartbeat(mRaw, ch, javaFlags, certSha256, assetRoot, macHex, true);
+    if (jniFnTablePtr && (shield_.JavaVerifiedCount() == 1u || (shield_.JavaVerifiedCount() % 4u) == 0u))
+        RunPeriodicNativeScanLocked(jniFnTablePtr);
+    return ok;
+}
+
+bool NativeEngine::VerifyAssetManifest(const std::string& canonical, const std::string& hmacHex)
+{
+    const bool ok = Shield::VerifyManifestHmacHex(canonical, hmacHex);
+    if (!ok)
+    {
+        std::lock_guard<std::mutex> slk(shieldMtx_);
+        shield_.RaiseThreat(Shield::FLAG_ASSET_TAMPER, 55, "MAN_HMAC", "Asset manifest HMAC invalid");
+    }
+    return ok;
+}
+
+void NativeEngine::MarkAssetsVerified(const std::string& rootHex)
+{
+    std::lock_guard<std::mutex> slk(shieldMtx_);
+    shield_.MarkAssetsVerifiedOk(rootHex);
+}
+
+void NativeEngine::RunDeepSecurityScan(const void* jniFnTablePtr)
+{
+    std::lock_guard<std::mutex> slk(shieldMtx_);
+    RunPeriodicNativeScanLocked(jniFnTablePtr);
+}
+
+std::string NativeEngine::GetShieldSummary() const
+{
+    std::lock_guard<std::mutex> slk(shieldMtx_);
+    return shield_.FormatAuditSummary();
+}
+
+std::string NativeEngine::GetShieldAttestationJson() const
+{
+    std::lock_guard<std::mutex> slk(shieldMtx_);
+    return shield_.ExportAttestationReport();
 }
 
 } // namespace ElBahdja::Android

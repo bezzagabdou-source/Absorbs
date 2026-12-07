@@ -244,13 +244,28 @@ public final class GlbStreamLoader {
                 int stride = iv.optInt("byteStride", 0);
                 if (compType == 5125) { // UNSIGNED_INT
                     int step = stride > 0 ? stride : 4;
-                    for (int k = 0; k < iCount; k++) indices[k] = bb.getInt(base + k * step);
+                    if (base < 0 || base + (long) iCount * step > raw.length) return null;
+                    for (int k = 0; k < iCount; k++) {
+                        int idx = bb.getInt(base + k * step);
+                        if (idx < 0 || idx >= vCount) return null;
+                        indices[k] = idx;
+                    }
                 } else if (compType == 5123) { // UNSIGNED_SHORT
                     int step = stride > 0 ? stride : 2;
-                    for (int k = 0; k < iCount; k++) indices[k] = bb.getShort(base + k * step) & 0xFFFF;
+                    if (base < 0 || base + (long) iCount * step > raw.length) return null;
+                    for (int k = 0; k < iCount; k++) {
+                        int idx = bb.getShort(base + k * step) & 0xFFFF;
+                        if (idx >= vCount) return null;
+                        indices[k] = idx;
+                    }
                 } else { // UNSIGNED_BYTE
                     int step = stride > 0 ? stride : 1;
-                    for (int k = 0; k < iCount; k++) indices[k] = raw[base + k * step] & 0xFF;
+                    if (base < 0 || base + (long) iCount * step > raw.length) return null;
+                    for (int k = 0; k < iCount; k++) {
+                        int idx = raw[base + k * step] & 0xFF;
+                        if (idx >= vCount) return null;
+                        indices[k] = idx;
+                    }
                 }
             } else {
                 indices = new int[vCount];

@@ -1,5 +1,6 @@
 package dz.elbahdja.algiers;
 
+import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -48,6 +49,12 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         void onSaveProgressNow();
         String getOptionalAiKey();
         void onSaveOptionalAiKey(String key);
+        // DZAIR-SHIELD v14.0.0 live security center callbacks
+        String getSecuritySummary();
+        String getSecurityAttestationJson();
+        void onRunDeepSecurityScan(Runnable onDone);
+        boolean isScreenSecureEnabled();
+        void onToggleScreenSecure(boolean enabled);
     }
 
     private final float dp;
@@ -57,6 +64,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
     private int activeTab = 0;
     private int langMode = 0; // 0=AR, 1=FR, 2=EN
     private TextView diagText;
+    private TextView shieldDiagText;
 
     // Mirrored state for responsive UI controls (defaults = Ultra 4K on ALL devices!)
     private int curQuality = 3;
@@ -332,14 +340,19 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         if (diagText != null && getVisibility() == VISIBLE) {
             diagText.setText(String.format(Locale.US,
                     "FPS: %.0f  |  المجسمات الواقعية المحمّلة: %d / %d  |  الأذان: %s  |  GLES 3.0 C++20",
-                    cb.getFps(), cb.getLoadedGlbCount(), Math.max(cb.getTotalGlbCount(), 96),
+                    cb.getFps(), cb.getLoadedGlbCount(), Math.max(cb.getTotalGlbCount(), NativeBridge.EXT_GLB_COUNT),
                     cb.isAdhanPlaying() ? "يعمل الآن (صمت تلقائي مفعل)" : "جاهز"));
+        }
+        if (shieldDiagText != null && getVisibility() == VISIBLE) {
+            String sum = cb.getSecuritySummary();
+            shieldDiagText.setText(sum != null && !sum.isEmpty() ? sum : "DZAIR-SHIELD v14.0 · جارٍ التهيئة...");
         }
     }
 
     private void rebuildTabContent() {
         contentCol.removeAllViews();
         diagText = null;
+        shieldDiagText = null;
         switch (activeTab) {
             case 0: buildGraphicsTab(); break;
             case 1: buildAudioTab(); break;
@@ -693,10 +706,72 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         Button saveKey = makeGlassPill("حفظ", 0xCC124C34, 0xFFFACA16, Color.WHITE);
         saveKey.setOnClickListener(v -> cb.onSaveOptionalAiKey(keyInput.getText().toString()));
         aiRow.addView(saveKey, wrapLp((int)(6 * dp), 0, 0, 0));
-        contentCol.addView(aiRow, matchWrapLp(0, 0, 0, (int)(10 * dp)));
+        contentCol.addView(aiRow, matchWrapLp(0, 0, 0, (int)(12 * dp)));
+
+        // ---- DZAIR-SHIELD v14.0.0: Live 12-Layer Security & Anti-Cheat Fortress Dashboard ----
+        addSectionTitle("🛡️  مركز الحماية الضخم — DZAIR-SHIELD v14.0 (12 طبقة)");
+        shieldDiagText = new TextView(getContext());
+        shieldDiagText.setTextColor(0xFF9DFCD0);
+        shieldDiagText.setTextSize(10.8f);
+        shieldDiagText.setTypeface(Typeface.MONOSPACE);
+        shieldDiagText.setPadding((int)(12 * dp), (int)(10 * dp), (int)(12 * dp), (int)(10 * dp));
+        GradientDrawable sbg = new GradientDrawable();
+        sbg.setColor(0x99041820);
+        sbg.setCornerRadius(12 * dp);
+        sbg.setStroke((int)(1.3f * dp), 0xCC2BE08E);
+        shieldDiagText.setBackground(sbg);
+        contentCol.addView(shieldDiagText, matchWrapLp(0, (int)(2 * dp), 0, (int)(6 * dp)));
+
+        TextView modList = new TextView(getContext());
+        modList.setText(
+                "✓ خزنة RAM مشفّرة بمفاتيح دوّارة + مصائد Honeypot (ضد GameGuardian)\n" +
+                "✓ سجل اقتصاد متسلسل SHA-256 + حفظ مشفّر ChaCha20/HMAC-SHA256 ضد الرجوع\n" +
+                "✓ فحص Raw-Syscall ضد أدوات الحقن والسكريبتات والمصحّح + ELF .text SHA-256\n" +
+                "✓ حارس الساعات الثلاث (MONOTONIC_RAW / BOOTTIME) ضد Speedhack\n" +
+                "✓ منع الانتقال الوهمي/الطيران/الذخيرة اللانهائية/إطلاق النار السريع/تجميد الصحة\n" +
+                "✓ تحقق SHA-256 + HMAC للملفات والأصول + تثبيت شهادة التوقيع + R8 + Full RELRO\n" +
+                "✓ فلتر الماكرو والنقر التلقائي + تشفير Keystore AES-256-GCM + HTTPS فقط");
+        modList.setTextColor(0xFFC2E6D6);
+        modList.setTextSize(10.2f);
+        modList.setPadding((int)(4 * dp), (int)(2 * dp), (int)(4 * dp), (int)(6 * dp));
+        contentCol.addView(modList, matchWrapLp(0, 0, 0, (int)(6 * dp)));
+
+        LinearLayout sBtnRow = new LinearLayout(getContext());
+        sBtnRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button bDeep = makeGlassPill("🔍 فحص أمني عميق الآن", 0xCC0A5238, 0xFF5AF2A2, Color.WHITE);
+        bDeep.setOnClickListener(v -> {
+            bDeep.setText("⏳ جارٍ الفحص...");
+            bDeep.setEnabled(false);
+            cb.onRunDeepSecurityScan(() -> post(() -> {
+                bDeep.setText("🔍 فحص أمني عميق الآن");
+                bDeep.setEnabled(true);
+                refreshDiagnostics();
+            }));
+        });
+        sBtnRow.addView(bDeep, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        Button bAtt = makeGlassPill("📜 شهادة التحقق الموقّعة", 0xBB0D3558, 0xFF7CD4FF, Color.WHITE);
+        bAtt.setOnClickListener(v -> {
+            String json = cb.getSecurityAttestationJson();
+            new AlertDialog.Builder(getContext())
+                    .setTitle("🛡️ شهادة التحقق — DZAIR-SHIELD v14.0")
+                    .setMessage(json != null && !json.isEmpty() ? json : "غير متاحة")
+                    .setPositiveButton("إغلاق", null)
+                    .show();
+        });
+        LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        aLp.setMargins((int)(6 * dp), 0, 0, 0);
+        sBtnRow.addView(bAtt, aLp);
+        contentCol.addView(sBtnRow, matchWrapLp(0, 0, 0, (int)(6 * dp)));
+
+        addToggleRow("🔒 منع تصوير وتسجيل الشاشة (FLAG_SECURE)",
+                cb.isScreenSecureEnabled(),
+                on -> cb.onToggleScreenSecure(on));
+
+        refreshDiagnostics();
 
         TextView credits = new TextView(getContext());
-        credits.setText("\nALGER HOMTI · الجزائر حومتي 16 (v13.0.0 MEGA DZAIR REALISM)\nمحرك أصلي نقي C++20 NDK + OpenGL ES 3.0 · إضاءة ظهر وغروب جزائري ذهبي واقعي وظلال CSM ناعمة بدون مربع تحت الشخصية · جامع الجزائر الأعظم مفتوح ومفصّل (مئذنة، قبة، سجادة، محراب، منبر، ثريا، 19 مصلّيًا + أذان تلقائي) + جامع كتشاوة ومساجد الأحياء · تعديل كبير لساحة مقام الشهيد (نوافير زليج، مقاعد، بوابات، 34 علماً جزائرياً أصلياً بدون نقطة حمراء) · +92 منزلاً جزائرياً متنوعاً (ياجور، طينات جزائرية، قصبة، شرفات، رسومات الأندية، خيوط كهرباء، دودانات ملساء) · 3 مراكز شرطة جزائرية DGSN 1548 · 12 طفلاً يلعبون كرة القدم والغميضة · 100 مجسم GLB (منها 4 سيارات GitHub CC0 Innerscene) · 41 مركبة بصور استوديو حقيقية · قيادة ناعمة جداً · 60 صوت ذكاء اصطناعي جزائري نقي.");
+        credits.setText("\nALGER HOMTI · الجزائر حومتي 16 (v14.0.0 DZAIR-SHIELD FORTRESS)\nمحرك أصلي نقي C++20 NDK + OpenGL ES 3.0 · نظام حماية ضخم من 12 طبقة (تشفير RAM بمفاتيح دوّارة، Honeypot، ChaCha20+HMAC للحفظ، Raw-Syscall Anti-Hook/Anti-Frida/Anti-Debug، توقيع SHA-256 للأصول والملف التنفيذي، R8 + Full RELRO، Multi-Clock Anti-Speedhack، منع السكريبتات والماكرو) · كل ميزات v13.0.0 محفوظة 100%: جامع الجزائر الأعظم مفتوح + 19 مصلّيًا + أذان تلقائي · مقام الشهيد المطوّر بدون أعلام نقطة حمراء · 3 مراكز شرطة DGSN 1548 · 92 منزلاً جزائرياً متنوعاً + 12 طفلاً يلعبون · 100 مجسم GLB (4 سيارات GitHub CC0) · 41 مركبة بصور استوديو · 60 صوت ذكاء اصطناعي جزائري نقي.");
         credits.setTextColor(0xFFAECAE0);
         credits.setTextSize(11f);
         contentCol.addView(credits);

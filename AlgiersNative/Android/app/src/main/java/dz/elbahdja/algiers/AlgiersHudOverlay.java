@@ -800,11 +800,13 @@ public final class AlgiersHudOverlay extends View {
             c.drawText(vehNameAr + killBadge, x, y + 33f * dp, pSub);
         }
 
-        // Compact FPS & synced Quality pill (FIX: never % 3, reads exact 0..3 Ultra4K state!)
+        // Compact FPS & synced Quality pill + DZAIR-SHIELD v14.0 live integrity badge!
         int qIdx = Math.max(0, Math.min(3, Math.round(tel.length > 125 ? tel[125] : tel[22])));
-        pSub.setColor(0xEE8BEFB8);
+        int sLvl = (tel.length > 202) ? Math.max(0, Math.min(3, Math.round(tel[202]))) : 0;
+        String shieldTag = (sLvl == 0) ? " · 🛡️" : (sLvl == 1 ? " · 🛡️!" : (sLvl == 2 ? " · ⚠️حجر" : " · 🔒قفل"));
+        pSub.setColor(sLvl == 0 ? 0xEE8BEFB8 : (sLvl == 1 ? 0xFFFACA16 : (sLvl == 2 ? 0xFFFF9840 : 0xFFFF5252)));
         pSub.setTextSize(8.8f * dp);
-        c.drawText(Math.round(tel[26]) + " FPS · " + QUAL_LABELS[qIdx], x, y + 50f * dp, pSub);
+        c.drawText(Math.round(tel[26]) + " FPS · " + QUAL_LABELS[qIdx] + shieldTag, x, y + 50f * dp, pSub);
 
         // Dinar balance (dark-gold Dzair styling!) + Wanted stars
         if (tel.length > 105) {

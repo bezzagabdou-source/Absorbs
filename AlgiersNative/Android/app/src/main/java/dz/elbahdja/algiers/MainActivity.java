@@ -14,6 +14,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -41,8 +42,14 @@ public final class MainActivity extends Activity {
     private AlgiersContextPanels contextPanels;
     private AlgiersAudioManager audio;
     private AlgiersAiBrain aiBrain;
+    private AlgiersSecurityGuard securityGuard;
     private AlgiersSettingsOverlay settingsOverlay;
     private AlgiersShowroomDialogs.Host showroomHost;
+    private FrameLayout rootLayout;
+    private FrameLayout lockdownOverlay;
+    private TextView lockdownDetailText;
+    private boolean quarantineWarned = false;
+    private boolean screenSecureEnabled = false;
     private FrameLayout splashOverlay;
     private TextView splashLoadText;
     private View splashProgressFill;
@@ -89,6 +96,18 @@ public final class MainActivity extends Activity {
                     if (settingsOverlay != null && settingsOverlay.getVisibility() == View.VISIBLE) {
                         settingsOverlay.refreshDiagnostics();
                     }
+                    // DZAIR-SHIELD v14.0.0: Graduated runtime enforcement (Quarantine warning / Lockdown freeze)
+                    if (hudTelemetry.length > 205) {
+                        int sLvl = Math.round(hudTelemetry[202]);
+                        if (sLvl == 2 && !quarantineWarned) {
+                            quarantineWarned = true;
+                            hudView.showSubtitle(
+                                    "⚠️ DZAIR-SHIELD: تم رصد تلاعب — تمت استعادة القيم وإيقاف الحفظ مؤقتًا",
+                                    "Tamper detected — values rolled back & save locked", true, 6500L);
+                        } else if (sLvl >= 3) {
+                            showSecurityLockdownOverlay();
+                        }
+                    }
                     // Auto-save progress cleanly whenever mission / dinar / upgrade changes!
                     if (hudTelemetry.length > 148) {
                         int dc = Math.round(hudTelemetry[147]);
@@ -124,7 +143,12 @@ public final class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         FrameLayout root = new FrameLayout(this);
+        this.rootLayout = root;
         root.setBackgroundColor(0xFF040E18);
+
+        // 0. DZAIR-SHIELD v14.0.0: Start 12-layer Java/Native anti-tamper, asset SHA-256 & challenge watchdog!
+        securityGuard = new AlgiersSecurityGuard(this);
+        securityGuard.start();
 
         // 1. Real Human Algerian Voice, Meme & Complete Untruncated Adhan Engine (strict silence during Adhan!)
         audio = new AlgiersAudioManager(this, (ar, lat, isMeme, durMs) ->
@@ -245,12 +269,35 @@ public final class MainActivity extends Activity {
                     boolean has = aiBrain.hasUserKey();
                     if (hudView != null) {
                         hudView.showSubtitle(
-                                has ? "✅ تم حفظ مفتاح AI الاختياري محليًا على جهازك فقط."
+                                has ? "✅ تم حفظ مفتاح AI مشفّرًا داخل Android Keystore AES-256."
                                     : "📴 تم تفعيل الوضع المحلي الكامل بدون إنترنت (100% Offline).",
-                                has ? "Optional AI key saved locally" : "Offline local Darija mode active",
+                                has ? "Optional AI key encrypted in Keystore" : "Offline local Darija mode active",
                                 false, 3200L);
                     }
                 }
+            }
+            @Override public String getSecuritySummary() {
+                String nat = "";
+                try { nat = NativeBridge.nativeGetShieldSummary(); } catch (Throwable ignored) {}
+                String extra = (securityGuard != null)
+                        ? ("\nCert: " + securityGuard.getCertPrefix() + "..  |  DEX: " + securityGuard.getDexPrefix() + ".."
+                           + "\nالأصول: " + securityGuard.getAssetStatusLabel()
+                           + "\nBuild: " + BuildConfig.SHIELD_BUILD_ID + " (v" + BuildConfig.VERSION_NAME + ")")
+                        : "";
+                return nat + extra;
+            }
+            @Override public String getSecurityAttestationJson() {
+                try { return NativeBridge.nativeGetShieldAttestationJson(); } catch (Throwable ignored) { return ""; }
+            }
+            @Override public void onRunDeepSecurityScan(Runnable onDone) {
+                if (securityGuard != null) securityGuard.triggerDeepScanNow(onDone);
+                else if (onDone != null) onDone.run();
+            }
+            @Override public boolean isScreenSecureEnabled() { return screenSecureEnabled; }
+            @Override public void onToggleScreenSecure(boolean enabled) {
+                screenSecureEnabled = enabled;
+                if (enabled) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
             }
         });
         settingsOverlay.setVisibility(View.GONE);
@@ -480,46 +527,166 @@ public final class MainActivity extends Activity {
     }
 
     private void restoreProgress() {
-        if (glView == null) return;
+        if (glView == null || securityGuard == null) return;
         try {
             SharedPreferences sp = getSharedPreferences(SAVE_PREFS, Context.MODE_PRIVATE);
-            if (!sp.getBoolean("has_save", false)) return;
-            int dinar = sp.getInt("dinar", 3000);
-            int mId = sp.getInt("mission_id", 0);
-            int completed = sp.getInt("completed", 0);
-            int upgrades = sp.getInt("upgrades", 0);
-            int respect = sp.getInt("respect_xp", 0);
-            glView.applySetting(NativeBridge.SET_SAVE_DINAR, dinar);
-            glView.applySetting(NativeBridge.SET_SAVE_MISSION_ID, mId);
-            glView.applySetting(NativeBridge.SET_SAVE_COMPLETED, completed);
-            glView.applySetting(NativeBridge.SET_SAVE_UPGRADES, upgrades);
-            glView.applySetting(NativeBridge.SET_SAVE_RESPECT, respect);
+            String sealed = sp.getString("dzs1_blob", "");
+            int minSeq = Math.max(0, sp.getInt("dzs1_seq", 0));
+            final String salt = securityGuard.getDeviceSaveSalt();
+            if (sealed != null && sealed.startsWith("DZS1:")) {
+                // DZAIR-SHIELD v14.0.0: Verify ChaCha20 + HMAC-SHA256 + anti-rollback counter inside C++20!
+                final String tok = sealed;
+                final int seqFloor = minSeq;
+                glView.queueEvent(() -> {
+                    boolean ok = NativeBridge.nativeLoadSignedSave(tok, salt, seqFloor);
+                    if (!ok) {
+                        uiHandler.post(() -> {
+                            if (hudView != null) {
+                                hudView.showSubtitle(
+                                        "⚠️ DZAIR-SHIELD: تم رفض ملف حفظ معدّل أو منقول من جهاز آخر!",
+                                        "Tampered or replayed save rejected", true, 5200L);
+                            }
+                        });
+                    }
+                });
+                return;
+            }
+            // Safe ONE-TIME capped migration from legacy v13.0.0 plaintext SharedPreferences -> DZS1 sealed blob!
+            if (sp.getBoolean("has_save", false)) {
+                final int dinar = sp.getInt("dinar", 3000);
+                final int mId = sp.getInt("mission_id", 0);
+                final int completed = sp.getInt("completed", 0);
+                final int upgrades = sp.getInt("upgrades", 0);
+                final int respect = sp.getInt("respect_xp", 0);
+                glView.queueEvent(() -> {
+                    if (NativeBridge.nativeMigrateLegacySave(dinar, respect, mId, completed, upgrades)) {
+                        String upgraded = NativeBridge.nativeExportSignedSave(salt);
+                        int seq = NativeBridge.nativeGetShieldSaveSeq();
+                        if (upgraded != null && upgraded.startsWith("DZS1:")) {
+                            sp.edit()
+                                    .remove("dinar").remove("mission_id").remove("completed")
+                                    .remove("upgrades").remove("respect_xp").remove("has_save")
+                                    .putString("dzs1_blob", upgraded)
+                                    .putInt("dzs1_seq", Math.max(1, seq))
+                                    .apply();
+                        }
+                    }
+                });
+            }
         } catch (Throwable ignored) {}
     }
 
     private void persistProgress(boolean notifyUser) {
-        if (!started || hudTelemetry.length <= 154) return;
-        try {
-            int dinar = Math.max(0, Math.round(hudTelemetry[105]));
-            int mId = Math.max(0, Math.round(hudTelemetry[128]));
-            int completed = Math.max(0, Math.round(hudTelemetry[134]));
-            int upgrades = Math.max(0, Math.round(hudTelemetry[148]));
-            int respect = Math.max(0, Math.round(hudTelemetry[154]));
-            SharedPreferences sp = getSharedPreferences(SAVE_PREFS, Context.MODE_PRIVATE);
-            sp.edit()
-                    .putBoolean("has_save", true)
-                    .putInt("dinar", dinar)
-                    .putInt("mission_id", mId)
-                    .putInt("completed", completed)
-                    .putInt("upgrades", upgrades)
-                    .putInt("respect_xp", respect)
-                    .apply();
+        if (!started || glView == null || securityGuard == null || hudTelemetry.length <= 202) return;
+        if (Math.round(hudTelemetry[202]) >= 2) {
             if (notifyUser && hudView != null) {
                 hudView.showSubtitle(
-                        String.format(Locale.US, "💾 تم حفظ تقدم LAMA تلقائيًا (%,d دج · XP %d · المهمة #%d)", dinar, respect, mId + 1),
-                        "LAMA progress saved locally", false, 2800L);
+                        "🔒 DZAIR-SHIELD: الحفظ موقوف مؤقتًا بسبب رصد تلاعب في الذاكرة.",
+                        "Saving disabled while in Quarantine", true, 3600L);
             }
+            return;
+        }
+        try {
+            final String salt = securityGuard.getDeviceSaveSalt();
+            final int dinarDisp = Math.max(0, Math.round(hudTelemetry[105]));
+            final int mIdDisp = Math.max(0, Math.round(hudTelemetry[128]));
+            final int respDisp = Math.max(0, Math.round(hudTelemetry[154]));
+            glView.queueEvent(() -> {
+                String sealed = NativeBridge.nativeExportSignedSave(salt);
+                int seq = NativeBridge.nativeGetShieldSaveSeq();
+                if (sealed != null && sealed.startsWith("DZS1:")) {
+                    SharedPreferences sp = getSharedPreferences(SAVE_PREFS, Context.MODE_PRIVATE);
+                    int prevSeq = sp.getInt("dzs1_seq", 0);
+                    sp.edit()
+                            .putString("dzs1_blob", sealed)
+                            .putInt("dzs1_seq", Math.max(prevSeq, seq))
+                            .apply();
+                    if (notifyUser) {
+                        uiHandler.post(() -> {
+                            if (hudView != null) {
+                                hudView.showSubtitle(
+                                        String.format(Locale.US, "🔐 تم حفظ التقدم مشفّرًا وموقّعًا HMAC (%,d دج · XP %d · #%d)", dinarDisp, respDisp, mIdDisp + 1),
+                                        "Encrypted HMAC-signed save sealed (DZS1)", false, 2800L);
+                            }
+                        });
+                    }
+                }
+            });
         } catch (Throwable ignored) {}
+    }
+
+    private void showSecurityLockdownOverlay() {
+        if (rootLayout == null) return;
+        NativeBridge.nativeSetPaused(true);
+        if (lockdownOverlay == null) {
+            float dp = getResources().getDisplayMetrics().density;
+            lockdownOverlay = new FrameLayout(this);
+            lockdownOverlay.setBackgroundColor(0xEE180408);
+            lockdownOverlay.setClickable(true);
+            lockdownOverlay.setFocusable(true);
+
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setGravity(Gravity.CENTER_HORIZONTAL);
+            card.setPadding((int)(22 * dp), (int)(18 * dp), (int)(22 * dp), (int)(18 * dp));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(0xF5260A10);
+            bg.setCornerRadius(16 * dp);
+            bg.setStroke((int)(2 * dp), 0xFFFF4455);
+            card.setBackground(bg);
+
+            TextView title = new TextView(this);
+            title.setText("🛡️ DZAIR-SHIELD · تم إيقاف اللعبة أمنيًا");
+            title.setTextColor(0xFFFF6677);
+            title.setTextSize(17.5f);
+            title.setTypeface(Typeface.DEFAULT_BOLD);
+            title.setGravity(Gravity.CENTER);
+            card.addView(title);
+
+            TextView msg = new TextView(this);
+            msg.setText("\nتم اكتشاف أداة اختراق أو تعديل غير مصرح به في الذاكرة / الملفات / التوقيع.\nيرجى إغلاق جميع أدوات الحقن والسكريبتات واستخدام النسخة الرسمية فقط.\n\nSecurity Lockdown: Active tampering, hook injection, or invalid APK signature detected.");
+            msg.setTextColor(0xFFFFE6E8);
+            msg.setTextSize(12f);
+            msg.setGravity(Gravity.CENTER);
+            card.addView(msg);
+
+            lockdownDetailText = new TextView(this);
+            lockdownDetailText.setTextColor(0xFFFFB4BC);
+            lockdownDetailText.setTextSize(10f);
+            lockdownDetailText.setTypeface(Typeface.MONOSPACE);
+            lockdownDetailText.setPadding((int)(10 * dp), (int)(10 * dp), (int)(10 * dp), (int)(10 * dp));
+            card.addView(lockdownDetailText);
+
+            Button btnExit = new Button(this);
+            btnExit.setText("إغلاق اللعبة (Exit)");
+            btnExit.setTextColor(Color.WHITE);
+            GradientDrawable bbg = new GradientDrawable();
+            bbg.setColor(0xCCAA1828);
+            bbg.setCornerRadius(10 * dp);
+            btnExit.setBackground(bbg);
+            btnExit.setOnClickListener(v -> finishAffinity());
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            blp.topMargin = (int)(10 * dp);
+            card.addView(btnExit, blp);
+
+            FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
+                    (int)(Math.min(getResources().getDisplayMetrics().widthPixels * 0.86f, 540 * dp)),
+                    ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+            lockdownOverlay.addView(card, clp);
+            rootLayout.addView(lockdownOverlay, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        if (lockdownDetailText != null) {
+            try { lockdownDetailText.setText(NativeBridge.nativeGetShieldSummary()); } catch (Throwable ignored) {}
+        }
+        lockdownOverlay.setVisibility(View.VISIBLE);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (securityGuard != null) securityGuard.inspectMotionEvent(ev);
+        return super.dispatchTouchEvent(ev);
     }
 
     private void toggleHeroPhoneCall() {
@@ -785,5 +952,6 @@ public final class MainActivity extends Activity {
         if (glView != null) glView.shutdownNative();
         if (audio != null) audio.release();
         if (aiBrain != null) aiBrain.shutdown();
+        if (securityGuard != null) securityGuard.shutdown();
     }
 }

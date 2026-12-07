@@ -229,4 +229,19 @@ public final class NativeBridge {
     public static native String nativeGetActivePlate();
     public static native String nativeGetActiveVehicleNameAr();
     public static native String nativeGetLastError();
+
+    // DZAIR-SHIELD v14.0.0: Authenticated Save, Asset HMAC, Challenge-Response & Deep Scan
+    public static native boolean nativeLoadSignedSave(String token, String deviceSalt, int minSeq);
+    public static native boolean nativeMigrateLegacySave(int dinar, int respect, int missionId,
+                                                         int completed, int upgrades);
+    public static native String nativeExportSignedSave(String deviceSalt);
+    public static native int nativeGetShieldSaveSeq();
+    public static native String nativeGetShieldChallenge();
+    public static native boolean nativeSubmitShieldResponse(
+            String challenge, int javaFlags, String certSha256, String assetRoot, String macHex);
+    public static native boolean nativeVerifyAssetManifest(String canonical, String hmacHex);
+    public static native void nativeMarkAssetsVerified(String rootHex);
+    public static native void nativeRunDeepSecurityScan();
+    public static native String nativeGetShieldSummary();
+    public static native String nativeGetShieldAttestationJson();
 }

@@ -198,5 +198,103 @@ Java_dz_elbahdja_algiers_NativeBridge_nativeSetSetting(JNIEnv*, jclass, jint key
     Engine().SetGraphicsSetting(static_cast<int>(key), static_cast<float>(value));
 }
 
+// ---- DZAIR-SHIELD v14.0.0 JNI Security & Authenticated Save Endpoints ----
+static std::string JStrToStd(JNIEnv* env, jstring js)
+{
+    if (!js) return {};
+    const char* c = env->GetStringUTFChars(js, nullptr);
+    if (!c) return {};
+    std::string out(c);
+    env->ReleaseStringUTFChars(js, c);
+    return out;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_dz_elbahdja_algiers_NativeBridge_nativeLoadSignedSave(JNIEnv* env, jclass,
+                                                           jstring token, jstring deviceSalt, jint minSeq)
+{
+    const bool ok = Engine().LoadSignedSave(
+        JStrToStd(env, token), JStrToStd(env, deviceSalt),
+        minSeq > 0 ? static_cast<uint32_t>(minSeq) : 0u);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_dz_elbahdja_algiers_NativeBridge_nativeMigrateLegacySave(JNIEnv*, jclass,
+                                                              jint dinar, jint respect, jint missionId,
+                                                              jint completed, jint upgrades)
+{
+    return Engine().MigrateLegacySaveOnce(
+        static_cast<int>(dinar), static_cast<int>(respect), static_cast<int>(missionId),
+        static_cast<int>(completed), static_cast<int>(upgrades)) ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jstring JNICALL
+Java_dz_elbahdja_algiers_NativeBridge_nativeExportSignedSave(JNIEnv* env, jclass, jstring deviceSalt)
+{
+    const std::string blob = Engine().ExportSignedSave(JStrToStd(env, deviceSalt));
+    return env->NewStringUTF(blob.c_str());
+}
+
+JNIEXPORT jint JNICALL
+Java_dz_elbahdja_algiers_NativeBridge_nativeGetShieldSaveSeq(JNIEnv*, jclass)
+{
+    return static_cast<jint>(Engine().GetShieldSaveSeq());
+}
+
+JNIEXPORT jstring JNICALL
+Java_dz_elbahdja_algiers_NativeBridge_nativeGetShieldChallenge(JNIEnv* env, jclass)
+{
+    const std::string ch = Engine().GetShieldChallenge();
+    return env->NewStringUTF(ch.c_str());
+}
+
+JNIEXPORT jboolean JNICALL
+Java_dz_elbahdja_algiers_NativeBridge_nativeSubmitShieldResponse(
+    JNIEnv* env, jclass, jstring challenge, jint javaFlags,
+    jstring certSha256, jstring assetRoot, jstring macHex)
+{
+    const void* jniTbl = reinterpret_cast<const void*>(env->functions);
+    const bool ok = Engine().SubmitShieldResponse(
+        JStrToStd(env, challenge), static_cast<uint32_t>(javaFlags),
+        JStrToStd(env, certSha256), JStrToStd(env, assetRoot),
+        JStrToStd(env, macHex), jniTbl);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_dz_elbahdja_algiers_NativeBridge_nativeVerifyAssetManifest(JNIEnv* env, jclass,
+                                                                jstring canonical, jstring hmacHex)
+{
+    return Engine().VerifyAssetManifest(JStrToStd(env, canonical), JStrToStd(env, hmacHex))
+           ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_dz_elbahdja_algiers_NativeBridge_nativeMarkAssetsVerified(JNIEnv* env, jclass, jstring rootHex)
+{
+    Engine().MarkAssetsVerified(JStrToStd(env, rootHex));
+}
+
+JNIEXPORT void JNICALL
+Java_dz_elbahdja_algiers_NativeBridge_nativeRunDeepSecurityScan(JNIEnv* env, jclass)
+{
+    Engine().RunDeepSecurityScan(reinterpret_cast<const void*>(env->functions));
+}
+
+JNIEXPORT jstring JNICALL
+Java_dz_elbahdja_algiers_NativeBridge_nativeGetShieldSummary(JNIEnv* env, jclass)
+{
+    const std::string s = Engine().GetShieldSummary();
+    return env->NewStringUTF(s.c_str());
+}
+
+JNIEXPORT jstring JNICALL
+Java_dz_elbahdja_algiers_NativeBridge_nativeGetShieldAttestationJson(JNIEnv* env, jclass)
+{
+    const std::string s = Engine().GetShieldAttestationJson();
+    return env->NewStringUTF(s.c_str());
+}
+
 } // extern "C"
 #endif
