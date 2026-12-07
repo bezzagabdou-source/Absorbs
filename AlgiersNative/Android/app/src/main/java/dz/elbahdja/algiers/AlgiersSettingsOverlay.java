@@ -764,7 +764,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         sBtnRow.addView(bAtt, aLp);
         contentCol.addView(sBtnRow, matchWrapLp(0, 0, 0, (int)(6 * dp)));
 
-        addToggleRow("🔒 منع تصوير وتسجيل الشاشة (FLAG_SECURE)",
+        addToggle("🔒 منع تصوير وتسجيل الشاشة (FLAG_SECURE)",
                 cb.isScreenSecureEnabled(),
                 on -> cb.onToggleScreenSecure(on));
 
