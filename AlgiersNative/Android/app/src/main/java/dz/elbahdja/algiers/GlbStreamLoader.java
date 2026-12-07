@@ -121,10 +121,10 @@ public final class GlbStreamLoader {
                     if (slot < 0 || slot >= NativeBridge.EXT_GLB_COUNT) continue;
                     int prio = 2;
                     if (slot == 60 || slot == 61 || slot == 62 || slot == 71 ||
-                        slot == 66 || slot == 67 || slot == 6  || slot == 7) {
-                        prio = 0; // LAMA neutral human hero + DGSN police + patrol cruisers FIRST!
+                        slot == 66 || slot == 67 || slot == 6  || slot == 7  || slot == 99) {
+                        prio = 0; // LAMA neutral human hero + DGSN police + patrol cruisers (incl. v13 Police SUV!) FIRST!
                     } else if ((slot <= 8) || (slot >= 34 && slot <= 43) ||
-                               (slot >= 63 && slot <= 72) || (slot >= 84 && slot <= 98)) {
+                               (slot >= 63 && slot <= 72) || (slot >= 84 && slot <= 99)) {
                         prio = 1;
                     }
                     if (pass != prio) continue;

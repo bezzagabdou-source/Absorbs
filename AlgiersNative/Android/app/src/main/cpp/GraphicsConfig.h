@@ -110,31 +110,31 @@ struct TimeOfDayPalette
 
 // Index matches TimeOfDayPreset: 0=Midday, 1=GoldenSunset, 2=AlgiersNight, 3=FajrDawn
 inline constexpr TimeOfDayPalette kTimeOfDayPalettes[4] = {
-    // 0: Midday (Warm late-morning Algiers sun at ~33 deg elev -> long dramatic diagonal street shadows!)
+    // 0: Midday (v13.0.0: Warm Algiers afternoon sun at ~29 deg elev — crisp long diagonal street shadows!)
     {
-        {0.68f, 0.49f, 0.54f},
-        {2.52f, 2.16f, 1.68f},
-        {0.27f, 0.41f, 0.61f},
-        {0.35f, 0.29f, 0.22f},
-        {0.68f, 0.63f, 0.55f},
-        {0.12f, 0.27f, 0.56f},
-        {0.74f, 0.68f, 0.57f},
-        {1.00f, 0.90f, 0.70f},
-        155.0f, 860.0f,
-        0.95f, 0.90f, 0.0f
+        {0.72f, 0.44f, 0.53f},
+        {2.68f, 2.12f, 1.50f},
+        {0.25f, 0.38f, 0.58f},
+        {0.36f, 0.28f, 0.20f},
+        {0.73f, 0.63f, 0.50f},
+        {0.11f, 0.25f, 0.54f},
+        {0.82f, 0.69f, 0.52f},
+        {1.00f, 0.87f, 0.64f},
+        142.0f, 840.0f,
+        0.97f, 0.93f, 0.0f
     },
-    // 1: GoldenSunset (Iconic golden-hour El Bahdja cinema — warm amber low-angle key + cool violet-slate shade!)
+    // 1: GoldenSunset (v13.0.0 DEFAULT: Exact IMG_2729 Dzair late-afternoon golden sunset — dusty warm honey haze + long crisp diagonal shadows + luminous cool-slate shade!)
     {
-        {-0.82f, 0.22f, -0.53f},
-        {2.78f, 1.48f, 0.68f},
-        {0.21f, 0.26f, 0.49f},
-        {0.31f, 0.19f, 0.12f},
-        {0.68f, 0.46f, 0.29f},
-        {0.065f, 0.135f, 0.37f},
-        {0.90f, 0.52f, 0.26f},
-        {1.00f, 0.66f, 0.28f},
-        138.0f, 800.0f,
-        0.97f, 0.93f, 0.30f
+        {-0.76f, 0.34f, -0.55f},
+        {2.94f, 1.84f, 0.98f},
+        {0.23f, 0.31f, 0.52f},
+        {0.34f, 0.24f, 0.16f},
+        {0.78f, 0.58f, 0.39f},
+        {0.095f, 0.205f, 0.46f},
+        {0.94f, 0.64f, 0.38f},
+        {1.00f, 0.78f, 0.42f},
+        122.0f, 780.0f,
+        0.99f, 0.95f, 0.10f
     },
     // 2: AlgiersNight (Crisp blue-silver Mediterranean moonlight + rich warm streetlamp/window contrast!)
     {

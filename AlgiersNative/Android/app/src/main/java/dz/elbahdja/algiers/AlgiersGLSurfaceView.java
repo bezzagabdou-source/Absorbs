@@ -138,7 +138,10 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
             "textures/T_Algiers_Asphalt_Cracked_D",  // 50 (v12.0.0 Cracked sun-baked Algiers road asphalt)
             "textures/T_Algiers_Wall_Street_D",      // 51 (v12.0.0 Peeling plaster revealing hollow red yajour brick)
             "textures/T_Dz_Houma_Signs_D",           // 52 (v12.0.0 Authentic Algerian barber + bakery shopfront)
-            "textures/T_Dz_Houma_Signs2_D"           // 53 (v12.0.0 Authentic Algerian cafe + pizzeria shopfront)
+            "textures/T_Dz_Houma_Signs2_D",          // 53 (v12.0.0 Authentic Algerian cafe + pizzeria shopfront)
+            "textures/T_Dz_Clay_Plaster_D",          // 54 (v13.0.0 Authentic Algerian mud/clay adobe wall 'الطينة')
+            "textures/T_Dz_Club_Mural_1",            // 55 (v13.0.0 Algiers football club supporter street mural #1)
+            "textures/T_Dz_Club_Mural_2"             // 56 (v13.0.0 Algiers football club supporter street mural #2)
         };
 
         RendererImpl(Context ctx, FrameCallback cb) {

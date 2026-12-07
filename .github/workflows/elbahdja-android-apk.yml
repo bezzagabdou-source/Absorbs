@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build & Sign ALGER HOMTI Native C++20 APK v12.0.0 Algiers Realism (arm64 + armv7)
+    name: Build & Sign ALGER HOMTI Native C++20 APK v13.0.0 Mega Dzair Realism (arm64 + armv7)
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -76,11 +76,12 @@ jobs:
           # Stage core 2K HD textures + Maqam splash drawable + logo + launcher icons + 96 CC0 GLBs
           python3 AlgiersNative/Tools/fetch_ultra_assets.py "$ASSETS"
 
-          # v9.0.0 + v12.0.0: Photoreal Algerian world textures (copied AFTER fetch_ultra_assets so v12 upgrades always win!)
-          for f in T_Algeria_Flag_Cloth_D.jpg T_Hanout_AmmiOmar_D.jpg \
+          # v9.0.0 + v12.0.0 + v13.0.0: Photoreal Algerian world textures (copied AFTER fetch_ultra_assets so v13 upgrades always win!)
+          for f in T_Algeria_Flag_Cloth_D.jpg T_Hanout_AmmiOmar_D.jpg T_DGSN_Police_Sign_D.jpg \
                    T_Algiers_Ground_Real_D.jpg T_Algiers_Asphalt_Cracked_D.jpg T_Algiers_Wall_Street_D.jpg \
                    T_Algerian_Brick_Yajour_D.jpg T_Algiers_Facade_Rich_D.jpg T_Dz_SidewalkTile.jpg \
-                   T_Dz_Houma_Signs_D.jpg T_Dz_Houma_Signs2_D.jpg; do
+                   T_Dz_Houma_Signs_D.jpg T_Dz_Houma_Signs2_D.jpg \
+                   T_Dz_Clay_Plaster_D.jpg T_Dz_Club_Mural_1.jpg T_Dz_Club_Mural_2.jpg; do
             cp -f "AlgiersNative/Content/Textures/$f" "$ASSETS/textures/$f"
             rm -f "$ASSETS/textures/${f%.jpg}.png"
           done
@@ -89,7 +90,7 @@ jobs:
           rm -f "$ASSETS/textures/T_Algiers_PlazaGranite_D.png"
           cp -f AlgiersNative/Content/Textures/shop/*.jpg "$ASSETS/textures/shop/"
 
-          # v12.0.0: Stage 3 verified GitHub Innerscene CC0 1.0 realistic 3D cars (slots 96, 97, 98 -> 99 total GLBs!)
+          # v13.0.0: Stage 4 verified GitHub Innerscene CC0 1.0 realistic 3D cars (slots 96, 97, 98, 99 -> 100 total GLBs!)
           python3 - << 'PY'
           import json, os, shutil
           assets = "AlgiersNative/Android/app/src/main/assets"
@@ -98,9 +99,10 @@ jobs:
               man = json.load(f)
           models = [m for m in man.get("models", []) if m.get("slot", -1) < 96]
           extras = [
-              (96, "GH_Innerscene_Sedan.glb",   4.55, 16300, "سيدان زرقاء أصلية (CC0)",  "Innerscene Sedan (GitHub CC0)"),
-              (97, "GH_Innerscene_Hatch.glb",   4.18, 19770, "هاتشباك فضية 5 أبواب",     "Innerscene Compact Hatch (GitHub CC0)"),
-              (98, "GH_Innerscene_Fourgon.glb", 5.20, 19937, "فورغون العاصمة أبيض",      "Innerscene Fourgon Van (GitHub CC0)"),
+              (96, "GH_Innerscene_Sedan.glb",     4.55, 16300, "سيدان زرقاء أصلية (CC0)",    "Innerscene Sedan (GitHub CC0)"),
+              (97, "GH_Innerscene_Hatch.glb",     4.18, 19770, "هاتشباك فضية 5 أبواب",       "Innerscene Compact Hatch (GitHub CC0)"),
+              (98, "GH_Innerscene_Fourgon.glb",   5.20, 19937, "فورغون العاصمة أبيض",        "Innerscene Fourgon Van (GitHub CC0)"),
+              (99, "GH_Innerscene_PoliceSUV.glb", 4.78, 20334, "رباعية الأمن الوطني 1548",   "Innerscene DGSN Police SUV (GitHub CC0)"),
           ]
           for slot, fname, tm, tris, lar, len_ in extras:
               src = os.path.join("AlgiersNative/Content/Models", fname)
@@ -212,10 +214,10 @@ jobs:
         run: |
           gradle assembleRelease --no-daemon --stacktrace
 
-      - name: Verify APK signature, ABIs, >150 MB payload, ZERO MP4 videos, 52 HD textures, 26 shop cards, 29 WAVs, 96 GLBs, 48 mission + 12 Hanout voices
+      - name: Verify APK signature, ABIs, >150 MB payload, ZERO MP4 videos, 55+ HD textures, 33 shop cards, 29 WAVs, 100 GLBs, 48 mission + 12 Hanout voices
         run: |
           SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
-          OUT_APK="Alger-Homti-v12.0.0-AlgiersRealism.apk"
+          OUT_APK="Alger-Homti-v13.0.0-MegaDzairRealism.apk"
           cp "$SRC_APK" "$OUT_APK"
           ls -lh "$OUT_APK"
           BYTES=$(stat -c%s "$OUT_APK")
@@ -238,9 +240,15 @@ jobs:
           unzip -l "$OUT_APK" | grep -q "assets/textures/T_Algiers_Wall_Street_D.jpg"
           unzip -l "$OUT_APK" | grep -q "assets/textures/T_Dz_Houma_Signs_D.jpg"
           unzip -l "$OUT_APK" | grep -q "assets/textures/T_Dz_Houma_Signs2_D.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Dz_Clay_Plaster_D.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Dz_Club_Mural_1.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Dz_Club_Mural_2.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/shop/car_police_dz.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/shop/car_bri_suv.jpg"
           unzip -l "$OUT_APK" | grep -q "assets/models_hd/GH_Innerscene_Sedan.glb"
           unzip -l "$OUT_APK" | grep -q "assets/models_hd/GH_Innerscene_Hatch.glb"
           unzip -l "$OUT_APK" | grep -q "assets/models_hd/GH_Innerscene_Fourgon.glb"
+          unzip -l "$OUT_APK" | grep -q "assets/models_hd/GH_Innerscene_PoliceSUV.glb"
           unzip -l "$OUT_APK" | grep -q "assets/data/lama_missions_manifest.json"
           unzip -l "$OUT_APK" | grep -q "assets/data/hanout_voices.json"
 
@@ -256,8 +264,8 @@ jobs:
           HANOUT_OGG=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/hanout/.*\.ogg$")
           CHAABI_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/human/chaabi_.*\.ogg$" || true)
           echo "[VERIFY] CoreTextures=$CORE_TEX | ShopCards=$SHOP_TEX | Wavs=$WAV_CNT | RealGLBs=$GLB_CNT | HumanVoices=$HUM_CNT | MissionVoices=$MISS_OGG | HanoutVoices=$HANOUT_OGG | ChaabiTracks=$CHAABI_CNT | MP4Videos=$MP4_CNT"
-          test "$CORE_TEX" -ge 52
-          test "$SHOP_TEX" -ge 26
+          test "$CORE_TEX" -ge 55
+          test "$SHOP_TEX" -ge 33
           test "$WAV_CNT" -ge 29
           test "$GLB_CNT" -ge 70
           test "$HUM_CNT" -ge 12
@@ -268,16 +276,16 @@ jobs:
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Alger-Homti-v12.0.0-AlgiersRealism-APK
-          path: Alger-Homti-v12.0.0-AlgiersRealism.apk
+          name: Alger-Homti-v13.0.0-MegaDzairRealism-APK
+          path: Alger-Homti-v13.0.0-MegaDzairRealism.apk
           retention-days: 30
 
-      - name: Publish Direct Download GitHub Release (elbahdja-v12.0.0)
+      - name: Publish Direct Download GitHub Release (elbahdja-v13.0.0)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="elbahdja-v12.0.0"
-          APK="Alger-Homti-v12.0.0-AlgiersRealism.apk"
+          TAG="elbahdja-v13.0.0"
+          APK="Alger-Homti-v13.0.0-MegaDzairRealism.apk"
           SIZE=$(ls -lh "$APK" | awk '{print $5}')
           BYTES=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | awk '{print $1}')
@@ -290,28 +298,33 @@ jobs:
           TRIS=$(python3 -c "import json; m=json.load(open('AlgiersNative/Android/app/src/main/assets/models_hd/manifest.json')); print(f\"{m.get('totalTriangles',0):,}\")")
 
           cat <<'EOF' > /tmp/release_notes.md
-          ## 🇩🇿 ALGER HOMTI · الجزائر حومتي 16 (`v12.0.0` — واقعية دزاير الكاملة، القضاء على الغليتشات، شارب لاما، نظام الاختباء وسيارات GitHub CC0!)
+          ## 🇩🇿 ALGER HOMTI · الجزائر حومتي 16 (`v13.0.0` — MEGA DZAIR REALISM · جامع الجزائر الأعظم، أطفال الأحياء، إضاءة ذهبية حقيقية، معرض بصور استوديو وسيارة شرطة DGSN CC0!)
 
-          تحديث ضخم للواقعية والسلاسة والقضاء الكامل على الغليتشات (**`__SIZE__`**) — **مع تقوية الظلال والجرافيك والحفاظ على 100% من كل الميزات و0 حواجز طرق**:
+          أضخم تحديث واقعي في تاريخ اللعبة (**`__SIZE__`**) — مستوحى مباشرة من أجواء وواقعية شوارع الجزائر الحقيقية (`@DZAIRTHEGAME` style) **مع 0 حواجز طرق والحفاظ على 100% من جميع الميزات**:
 
-          ### 🌟 الجديد في `v12.0.0`:
-          1. **🚗 إصلاح 100% لغليتش تغيّر لون/نوع السيارة عند الركوب والنزول:** استبدال المتغيّر العام بذاكرة دائمة لكل سيارة (`carGlbSlot_[7]` + حفظ `wheelSpin` و`steerRad` + ظلال GLB حقيقية) — السيارة البيضاء تبقى بيضاء وبنفس الموديل قبل وأثناء وبعد النزول!
-          2. **🧱 إصلاح 100% لغليتشات الجدران والانحصار والأرجل:**
-             - تصحيح إشارة دوران تصادم **`-yaw`** على جميع حوانيت عمي عمر وجميع بيوت الياجور (كانت معكوسة وتسبّب الانحصار عند الزوايا!).
-             - إضافة تصادم OBB صلب لكل **30 سور حومة (`أسوار الحومة`)** (لم يكن عليها أي تصادم سابقاً!).
-             - إضافة خوارزمية **`FindSafeStandingPos`** (بحث 12 اتجاهاً على 4 حلقات) عند النزول من السيارة/الدراجة وعند إسباون سيارات المعرض لمنع السقوط/الانحصار داخل أي جدار.
-             - إضافة **تثبيت FK لأخمص القدمين (`HumanSkin.h`)** + شبكة أمان `anti-trap` — **0 أرجل طائرة أو غارقة**!
-          3. **🇩🇿 أرضية وياجور وعمارة جزائرية أصلية (بروح Dzair The Game):**
-             - خامات فوتوغراميتري جديدة كلياً: تراب جزائري مغبّر (`tuf`) وحصى جيري، بلاط ساحة خرساني متآكل بالرمال، أسفلت جزائري مشقّق ومُرقّع، **كارلاج رصيف 30×30 مخطط** (`T_Dz_SidewalkTile.jpg`)، **ياجور جزائري أحمر مجوّف مخطط (12 trous) بمونة إسمنت حقيقية**، جدران جص مقشّر تكشف الياجور، وواجهات شقق العاصمة.
-             - رفع عدد بيوت الياجور إلى **38 بيتاً** بشرفات حديدية، مكيّفات، بارابول، خزانات زرقاء 1000L، وحديد التسليح بالسطح، مع لصق **واجهات محلات جزائرية حقيقية** (**`حلاق البهجة + مخبزة الحي`** و**`مقهى البهجة + بيتزيريا الدزاير`** + ملصقات الحومة).
-          4. **🧔 ترقية البطل `LAMA` + نظام الاختباء التكتيكي (`🛡️ اختباء`):**
-             - **شارب جزائري أسود واقعي** بشعيرات دقيقة + لحية خفيفة متدرجة وحواجب محدّدة مثبتة على رأس البطل 3D في الـ shader (تعمل على كل أنماط لاما الـ 4 بدون طفو).
-             - **زر `🛡️ اختباء` الجديد:** انحناء منخفض وتعرّف تلقائي على الجدران والسيارات القريبة كساتر (`2.35م`) — يخفض الكاميرا لزاوية كتف تكتيكية، **يقلل ضرر رصاص الشرطة والعصابات بنسبة 68%**، ويُطل تلقائياً عند التصويب/الإطلاق (`peek-fire`).
-             - حركات أكثر واقعية للمشي/الجري، السكين `Krondari`، تصويب المسدس بيدين، و**دوران اليدين مع المقود عند السياقة**.
-          5. **🌐 3 سيارات 3D واقعية جديدة من GitHub (`CC0 1.0` — Innerscene):**
-             - **سيدان زرقاء (`GH_Innerscene_Sedan.glb`, 16.3K مثلث)** · **هاتشباك فضية 5 أبواب (`GH_Innerscene_Hatch.glb`, 19.8K)** · **فورغون العاصمة أبيض (`GH_Innerscene_Fourgon.glb`, 19.9K)** — موثّقة بالكامل في `CREDITS.md` ومضافة للمعرض (`40` مركبة) وحركة المرور!
-          6. **⚡ سلاسة أعلى + ظلال أقوى (بدون إنقاص الجرافيك):** استبدال القص المخروطي بـ **6 مستويات Frustum Culling حقيقية (Gribb-Hartmann)** + تخزين مؤقت لجميع `uniform` الجسيمات + تعميق ظلال `2-Cascade CSM` ورفع بروز `Normal Bump` للياجور والإسفلت والأرضية!
-          7. **كل الميزات محفوظة 100%:** `__GLB_CNT__` مجسم (**`__TRIS__`** مثلث)، `__CORE_TEX__` خامة HD، `__SHOP_TEX__` بطاقة عرض، 40 مركبة، `حانوت عمي عمر`، 24 مهمة عصابات، 6 بدلات Lacoste، 14 علماً يرفرف، **0 حواجز طرق (`kNoRoadBarriers=true`)**، 0 Google TTS، 0 `.mp4`.
+          ### 🌟 الجديد في `v13.0.0`:
+          1. **☀️ إضاءة ظهر وغروب جزائري ذهبي + إزالة المربع الأسود تحت الشخصية نهائياً:**
+             - تشغيل الجو **الذهبي الواقعي (`GoldenSunset`)** افتراضياً (`4` أوقات قابلة للتبديل: فجر · ظهر مشمس · غروب ذهبي دافئ · ليل) مع طلاء `clearcoat` لامع للسيارات وتظليل `SSS` ناعم للبشرة.
+             - **حذف 100% للمربعات السوداء تحت أقدام الشخصيات** (البطل LAMA، المارة، العصابات، عمي عمر، الخصوم — جميعهم الآن بظل CSM حقيقي ناعم!) واستبدال ظل المركبات بـ **ظل بيضاوي ناعم متدرّج الحواف (`batchShadowEllipse_`)**.
+          2. **🕌 جامع الجزائر الأعظم (مفتوح ومفصّل من الداخل!) + مسجد كتشاوة ومساجد الأحياء + الأذان التلقائي:**
+             - إعادة بناء **جامع الجزائر الأعظم** (`BuildDjamaaElDjazair`) في المحمدية/الكورنيش `(245, y, -255)` (**انتقال فوري #12!**) بقاعة صلاة مفتوحة قابلة للدخول، مئذنة شاهقة `168م`، قبة خماسية مزيّنة، 12 عموداً، سجادة تركوازية، محراب رخام وأونيكس مضاء، منبر بـ 7 درجات، ثريا ذهبية دائرية، نافورتَي وضوء، **19 مصلّياً** (و6 في كتشاوة و3 في كل مسجد حي).
+             - **الأذان الجزائري البشري الكامل يعمل تلقائياً** عند الاقتراب من أي مسجد وبشكل دوري هادئ على مستوى المدينة (مع كتم فوري تام للموسيقى والأصوات احتراماً للأذان).
+          3. **🏛️ تعديل كبير لساحة مقام الشهيد + إزالة كل الأعلام ذات النقطة الحمراء 100%:**
+             - حذف الأعلام الإجرائية الثلاثة ذات النقطة الحمراء تماماً واستبدالها بأكثر من **34 علماً جزائرياً أصلياً بنجمة وهلال يرفرف على الـ GPU** (16 في ساحة مقام الشهيد، 3 على مراكز الشرطة، 2 في جامع الجزائر، وأعلام الأحياء).
+             - إضافة **6 أحواض زليج فيروزية، مقاعد خشب أرز، أحواض نباتات، 6 بوابات إنارة ودرابزين رخامي** حول مقام الشهيد.
+          4. **🚔 3 مراكز شرطة جزائرية (`DGSN 1548`) + رباعية شرطة GitHub CC0 جديدة (`slot 99`):**
+             - ترقية **مقر الأمن الوطني المركزي** + إضافة **مركزين جديدين** (باب الوادي ووسط القصبة) بحاجز دخول متحرك، لافتة `DGSN · الأمن الوطني 1548` مضبوطة، وهوائي اتصالات.
+             - إضافة **4 سيارات 3D واقعية من GitHub (`CC0 1.0` — Innerscene)** بإضافة **`GH_Innerscene_PoliceSUV.glb` (20,334 مثلث)** بطلاء الأمن الوطني الجزائري `1548` في المعرض (`slot 40`) وأمام المراكز والدوريات!
+          5. **🏘️ توسيع هائل لتفاصيل الأحياء الجزائرية + 12 طفلاً يلعبون بأمان:**
+             - رفع المنازل إلى **92 منزلاً متنوعاً** (ياجور أحمر مجوّف، نصف ملبّس، **طينة جزائرية `T_Dz_Clay_Plaster_D`**، ستوكو قصبة)، شرفات، حبال غسيل، **≤52 واجهة محل**، **جداريات أندية كرة القدم الجزائرية (`MCA/USMA/CRB`)**، **52 سور حومة بتصادم دقيق (`-yaw`)**، **72 رصيف أحمر وأبيض**، **88 نقطة نفايات**، **12 لافتة بلديات**، **خيوط كهرباء متعددة متدلية**، و**دودانات جزائرية مقوّسة ملساء (3 طبقات)**.
+             - إضافة **12 طفلاً جزائرياً صغيراً** يلعبون بعيداً عن الطريق في **3 ملاعب كرة قدم حومة (بكرة 3D دائرية تتقافز بينهم!)** + حلقة مطاردة ولعب قرب ساحة مقام الشهيد!
+          6. **🏎️ معرض 41 مركبة بصور استوديو حقيقية + قيادة وكاميرا فائقة السلاسة:**
+             - ترقية **جميع بطاقات المعرض** (`41` مركبة: `7` دراجات + `34` سيارة) إلى **17 صورة استوديو عالية الدقة (`640×360` · عرض `118dp`)** بدون أي صور مجسمات قديمة!
+             - تحسين فيزياء القيادة (`VehiclePhysics.cpp`): توجيه غير خطي حسب السرعة، تخميد تمايل الهيكل، نظام ثبات `ESP`، تعليق هيدروليكي ناعم فوق الدودانات، وكاميرا مطاردة انسيابية منفصلة للسيارة والمشي.
+          7. **🔊 أصوات ذكاء اصطناعي جزائرية نقية 100% + ضجيج شوارع ومقاهي حقيقي:**
+             - تحويل **جميع أصوات المهمات وحانوت عمي عمر (60 مقطعاً)** إلى أصوات **جزائرية أصيلة (`ar-DZ-IsmaelNeural` & `ar-DZ-AminaNeural`)** بنبرات مميزة وتنعيم صوتي `-16 LUFS` بدون أي أخطاء نطق أو تقطيع.
+             - دمج **تسجيلات حقيقية لضجيج الشارع والمقاهي والأسواق** داخل `amb_city_real.ogg`.
+          8. **كل الميزات محفوظة 100%:** `__GLB_CNT__` مجسم (**`__TRIS__`** مثلث)، `__CORE_TEX__` خامة HD، `__SHOP_TEX__` بطاقة عرض، 41 مركبة، `حانوت عمي عمر`، 24 مهمة عصابات، 6 بدلات Lacoste، شارب LAMA، نظام الاختباء `🛡️`، **0 حواجز طرق (`kNoRoadBarriers=true`)**، 0 `.mp4`.
 
           ---
           - **المعمارية:** `arm64-v8a` + `armeabi-v7a` (Android 7.0+ / OpenGL ES 3.0)
@@ -338,7 +351,7 @@ jobs:
           else
             gh release create "$TAG" "$APK" \
               --target "${GITHUB_SHA}" \
-              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v12.0.0 · Algiers Realism, Zero Glitches & GitHub CC0 Cars)" \
+              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v13.0.0 · Mega Dzair Realism, Djamaa El Djazair & DGSN SUV)" \
               --notes-file /tmp/release_notes.md \
               --prerelease \
               --latest=false

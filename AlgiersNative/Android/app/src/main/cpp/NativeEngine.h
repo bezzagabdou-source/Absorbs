@@ -91,12 +91,16 @@ enum TextureSlot : int
     // v12.0.0: Authentic Algerian El Houma shopfronts & pasted street flyers (Barber+Bakery, Cafe+Pizzeria)
     TEX_HOUMA_SIGNS_1     = 52,
     TEX_HOUMA_SIGNS_2     = 53,
-    TEX_COUNT             = 54
+    // v13.0.0: Authentic Algerian earthen mud/clay adobe wall ('الطينة الجزائرية') & football club supporter murals!
+    TEX_CLAY_PLASTER      = 54,
+    TEX_CLUB_MURAL_1      = 55,
+    TEX_CLUB_MURAL_2      = 56,
+    TEX_COUNT             = 57
 };
 
-inline constexpr int EXT_GLB_COUNT = 99; // 0..95 CC0 catalog + 96..98 GitHub Innerscene CC0 1.0 realistic cars!
+inline constexpr int EXT_GLB_COUNT = 100; // 0..95 CC0 catalog + 96..99 GitHub Innerscene CC0 1.0 realistic vehicles (+Police SUV!)
 inline constexpr bool kNoRoadBarriers = true; // Strictly ZERO Jersey/guardrail/barrage/bollard barriers!
-inline constexpr bool kMosquesEnabled = false; // v7.0.0: Close & hide ALL mosques in all districts!
+inline constexpr bool kMosquesEnabled = true; // v13.0.0: Mosques RE-ENABLED (Djamaa el Djazair walkable, Ketchaoua, neighborhood mosques + live praying worshipers + auto Adhan!)
 
 // Settings keys controlled live by the transparent glassmorphic AlgiersSettingsOverlay!
 enum SettingKey : int
@@ -659,7 +663,7 @@ private:
     float prevHeroYaw_ = 0.0f;
     bool paused_ = false;
     bool glReady_ = false;
-    TimeOfDayPreset timePreset_ = TimeOfDayPreset::Midday;
+    TimeOfDayPreset timePreset_ = TimeOfDayPreset::GoldenSunset; // v13.0.0 DEFAULT: warm golden afternoon/sunset (IMG_2729!)
     GraphicsQuality quality_ = GraphicsQuality::High;
     std::string lastError_;
 
@@ -1001,9 +1005,33 @@ private:
     float heroCrouch01_ = 0.0f;
     bool heroInCover_ = false;
     Core::Vec3 heroCoverNormal_{0.0f, 0.0f, 1.0f};
-    // v12.0.0: Pasted authentic Algerian neighborhood shopfront & flyer wall panels
+    // v12.0.0: Pasted authentic Algerian neighborhood shopfront & flyer wall panels + v13.0.0 club murals
     struct HoumaSignQuad { Core::Vec3 pos; float yaw = 0.0f; float w = 7.2f; float h = 3.4f; int texSlot = TEX_HOUMA_SIGNS_1; };
     std::vector<HoumaSignQuad> houmaSigns_;
+    // v13.0.0: Soft feathered radial ellipse AO shadow quad (replaces hard unit box under vehicles!)
+    GpuDrawBatch batchShadowEllipse_{};
+    // v13.0.0: Real round 3D soccer ball for neighborhood kids playing street football!
+    GpuMesh meshSoccerBall_;
+    // v13.0.0: Extra authentic Algerian DGSN 1548 district police stations (Bab El Oued, Didouche Mourad)
+    struct ExtraDgsnStation { Core::Vec3 pos; float yaw = 0.0f; };
+    std::vector<ExtraDgsnStation> extraDgsnStations_;
+    // v13.0.0: Small Algerian neighborhood children safely playing street football & tag off-road!
+    struct PlayingKid
+    {
+        Core::Vec3 home{};
+        float radius = 3.2f;
+        float phase = 0.0f;
+        float speed = 1.6f;
+        float heightScale = 0.65f;
+        int   group = 0;   // 0..2 = street football pitches, 3 = tag circle
+        int   slotInGroup = 0;
+        Core::Vec3 jerseyCol{0.05f, 0.45f, 0.20f};
+        Core::Vec3 shortsCol{0.10f, 0.12f, 0.16f};
+        Core::Vec3 skinCol{0.58f, 0.37f, 0.24f};
+    };
+    std::vector<PlayingKid> playingKids_;
+    struct FootballPitch { Core::Vec3 center{}; float radius = 4.2f; float phase = 0.0f; };
+    std::vector<FootballPitch> kidPitches_;
     float heroHealth_ = 100.0f;
     float bustedBannerT_ = 0.0f;
     float escapedBannerT_ = 0.0f;
@@ -1089,6 +1117,7 @@ private:
         float halfX = 9.5f, minZ = -8.6f, maxZ = 6.9f;
         float cosY = 1.0f, sinY = 0.0f;
         bool isKetchaoua = false;
+        bool isDjamaa = false;
     };
     std::vector<WalkableMosqueZone> mosqueZones_;
 

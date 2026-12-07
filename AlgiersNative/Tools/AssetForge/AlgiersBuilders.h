@@ -46,10 +46,10 @@ inline SceneModel BuildMaqamEchahid()
     const int matFlameCore    = m.AddMaterial({"EternalFlame_Emissive",  ColorRGBA::FromSRGB8(255, 144, 22),  0.0f, 0.10f, {1.8f, 0.72f, 0.10f}});
     const int matBeaconRed    = m.AddMaterial({"Mast_BeaconRed",         ColorRGBA::FromSRGB8(240, 28, 28),   0.0f, 0.12f, {1.8f, 0.12f, 0.08f}});
     const int matDarkRecess   = m.AddMaterial({"Arch_DarkRecess",        ColorRGBA::FromSRGB8(26, 28, 34),    0.0f, 0.94f});
-    const int matFlagGreen    = m.AddMaterial({"DZ_FlagGreen",           ColorRGBA::FromSRGB8(0, 124, 62),    0.0f, 0.72f, {0,0,0}, true});
-    const int matFlagWhite    = m.AddMaterial({"DZ_FlagWhite",           ColorRGBA::FromSRGB8(232, 232, 226), 0.0f, 0.72f, {0,0,0}, true});
-    const int matFlagRed      = m.AddMaterial({"DZ_FlagRed",             ColorRGBA::FromSRGB8(210, 20, 38),   0.0f, 0.65f, {0,0,0}, true});
     const int matUplight      = m.AddMaterial({"Maqam_UplightLED",       ColorRGBA::FromSRGB8(255, 226, 158), 0.0f, 0.15f, {1.2f, 0.92f, 0.42f}});
+    const int matCedarBench   = m.AddMaterial({"Maqam_CedarWood",        ColorRGBA::FromSRGB8(118, 72, 38),   0.04f, 0.58f});
+    const int matPoolWater    = m.AddMaterial({"Maqam_ReflectWater",     ColorRGBA::FromSRGB8(18, 128, 152),  0.24f, 0.06f, {0.02f, 0.08f, 0.11f}});
+    const int matHedge        = m.AddMaterial({"Maqam_PlanterHedge",     ColorRGBA::FromSRGB8(34, 96, 44),    0.0f, 0.84f});
 
     // 1. Multi-tiered grand honed marble & travertine esplanade podium + DEEP -18m solid bedrock skirt (ZERO blue void!)
     b.AddCylinderY(matGraniteDark, {0, -18.0f, 0}, 47.5f, 44.0f, 17.75f, 40); // Deep underground retaining foundation (-18..-0.25m)
@@ -131,22 +131,77 @@ inline SceneModel BuildMaqamEchahid()
         b.AddBox(matUplight, fp + Vec3{0, 0.19f, 0}, {0.36f, 0.06f, 0.28f}, -ang);
     }
 
-    // 12 Tall silver flagpoles ringing the lower esplanade flying authentic Algerian flags!
+    // v13.0.0: MAJOR MAQAM ECHAHID PLAZA REDESIGN (تعديل كبير في ساحة مقام الشهيد)
+    //   1) Clean brushed-steel ceremonial flagpoles (ZERO old procedural red-dot box flags!
+    //      Real GPU-waving embroidered T_Algeria_Flag_Cloth_D.jpg cloth flags attach at exact coordinates in NativeEngine!)
     for (int i = 0; i < 12; ++i)
     {
         const float ang = Core::DegToRad(i * 30.0f + 15.0f);
         const float deg = std::fmod(i * 30.0f + 15.0f, 120.0f);
         if (std::abs(deg - 90.0f) < 16.0f) continue;
         const Vec3 fp{std::cos(ang) * 40.4f, 0.0f, std::sin(ang) * 40.4f};
-        b.AddCylinderY(matGraniteDark, fp, 0.34f, 0.26f, 0.65f, 8);
-        b.AddCylinderY(matSteelMast,   fp + Vec3{0, 0.65f, 0}, 0.09f, 0.045f, 12.2f, 8);
-        b.AddSphere(matGoldBrass,      fp + Vec3{0, 12.95f, 0}, 0.14f, 0.14f, 0.14f, 6, 8);
-        // Waving Algerian flag (Green hoist, off-white fly, crisp red crescent & star in center!)
-        const float fYaw = -ang + 0.45f;
-        const Vec3 fDir{std::cos(-fYaw), 0, std::sin(-fYaw)};
-        b.AddBox(matFlagGreen, fp + Vec3{0, 11.75f, 0} + fDir * 0.72f, {1.38f, 1.72f, 0.05f}, fYaw);
-        b.AddBox(matFlagWhite, fp + Vec3{0, 11.75f, 0} + fDir * 2.10f, {1.38f, 1.72f, 0.05f}, fYaw);
-        b.AddBox(matFlagRed,   fp + Vec3{0, 11.75f, 0} + fDir * 1.40f, {0.58f, 0.62f, 0.08f}, fYaw);
+        b.AddCylinderY(matMarbleCream, fp, 0.56f, 0.46f, 0.42f, 8);
+        b.AddCylinderY(matGraniteDark, fp + Vec3{0, 0.42f, 0}, 0.34f, 0.26f, 0.48f, 8);
+        b.AddCylinderY(matSteelMast,   fp + Vec3{0, 0.90f, 0}, 0.09f, 0.048f, 12.2f, 8);
+        b.AddSphere(matGoldBrass,      fp + Vec3{0, 13.18f, 0}, 0.16f, 0.16f, 0.16f, 6, 8);
+    }
+
+    //   2) 6 Outer Turquoise Zellige Reflecting Pools + 12 Carved Marble/Cedar Benches + 12 Olive Planter Troughs!
+    for (int i = 0; i < 12; ++i)
+    {
+        const float ang = Core::DegToRad(i * 30.0f);
+        const float deg = std::fmod(i * 30.0f, 120.0f);
+        if (std::abs(deg - 90.0f) < 18.0f) continue; // Keep all 3 grand staircases 100% open!
+        const Vec3 dir{std::cos(ang), 0.0f, std::sin(ang)};
+        if (i % 2 == 0)
+        {
+            // Sculpted marble & turquoise zellige reflecting fountain basin
+            const Vec3 bp = dir * 43.8f;
+            b.AddBox(matMarbleCream, bp + Vec3{0, 0.26f, 0}, {2.65f, 0.52f, 6.40f}, -ang);
+            b.AddBox(matZelligeTurq, bp + Vec3{0, 0.40f, 0}, {2.22f, 0.28f, 5.95f}, -ang);
+            b.AddBox(matPoolWater,   bp + Vec3{0, 0.50f, 0}, {2.10f, 0.08f, 5.82f}, -ang);
+            b.AddCylinderY(matGoldBrass, bp + Vec3{0, 0.52f, 0}, 0.16f, 0.08f, 0.62f, 8);
+            b.AddSphere(matUplight,  bp + Vec3{0, 1.18f, 0}, 0.12f, 0.16f, 0.12f, 6, 8);
+        }
+        else
+        {
+            // Carved travertine planter box with trimmed Mediterranean greenery + heritage cedar bench facing monument!
+            const Vec3 pp = dir * 43.2f;
+            b.AddBox(matMarbleCream, pp + Vec3{0, 0.34f, 0}, {1.65f, 0.68f, 4.20f}, -ang);
+            b.AddBox(matMarbleGold,  pp + Vec3{0, 0.70f, 0}, {1.76f, 0.10f, 4.32f}, -ang);
+            b.AddBox(matHedge,       pp + Vec3{0, 1.02f, 0}, {1.32f, 0.66f, 3.85f}, -ang);
+            const Vec3 benchP = dir * 39.2f;
+            b.AddBox(matGraniteDark, benchP + Vec3{0, 0.68f, 0}, {0.58f, 0.26f, 2.35f}, -ang);
+            b.AddBox(matCedarBench,  benchP + Vec3{0, 0.86f, 0}, {0.64f, 0.09f, 2.55f}, -ang);
+            b.AddBox(matCedarBench,  benchP + dir * 0.28f + Vec3{0, 1.18f, 0}, {0.09f, 0.46f, 2.55f}, -ang);
+        }
+    }
+
+    //   3) Dual Ceremonial Triumphal Entrance Pylons flanking the 3 monumental staircases!
+    for (int f = 0; f < 3; ++f)
+    {
+        const float sa = Core::DegToRad(f * 120.0f + 90.0f);
+        const Vec3 dir{std::cos(sa), 0.0f, std::sin(sa)};
+        const Vec3 tan{-std::sin(sa), 0.0f, std::cos(sa)};
+        for (int side = -1; side <= 1; side += 2)
+        {
+            const Vec3 gp = dir * 40.6f + tan * (side * 6.95f);
+            b.AddBox(matGraniteDark, gp + Vec3{0, 0.45f, 0}, {1.85f, 0.90f, 1.85f}, -sa);
+            b.AddBox(matMarbleCream, gp + Vec3{0, 2.65f, 0}, {1.42f, 3.60f, 1.42f}, -sa);
+            b.AddBox(matZelligeTurq, gp + Vec3{0, 2.70f, 0}, {1.48f, 1.80f, 0.85f}, -sa);
+            b.AddBox(matMarbleGold,  gp + Vec3{0, 4.58f, 0}, {1.64f, 0.28f, 1.64f}, -sa);
+            b.AddCylinderY(matBronze,gp + Vec3{0, 4.72f, 0}, 0.34f, 0.18f, 0.95f, 8);
+            b.AddSphere(matUplight,  gp + Vec3{0, 5.82f, 0}, 0.28f, 0.34f, 0.28f, 8, 10);
+        }
+    }
+
+    //   4) Ornate 12-post marble & brass ceremonial balustrade framing the Eternal Flame sanctuary
+    for (int r = 0; r < 12; ++r)
+    {
+        const float a = r * (Core::kTwoPi / 12.0f) + 0.26f;
+        const Vec3 bp{std::cos(a) * 8.4f, 3.40f, std::sin(a) * 8.4f};
+        b.AddCylinderY(matMarbleCream, bp, 0.22f, 0.16f, 0.92f, 8);
+        b.AddSphere(matGoldBrass,      bp + Vec3{0, 1.00f, 0}, 0.14f, 0.14f, 0.14f, 6, 8);
     }
 
     // 2. Central Eternal Flame Sanctuary (الشعلة الأبدية) directly beneath the 47m vault!
@@ -358,12 +413,10 @@ inline SceneModel BuildMaqamEchahid()
         }
     }
     //    Warm golden backlit viewing windows & glowing Islamic crescent crown on Maqam Echahid!
-    const int matFlagG = m.AddMaterial({"DZ_FlagGreen", ColorRGBA::FromSRGB8(0, 118, 56),  0.0f, 0.72f});
-    const int matFlagW = m.AddMaterial({"DZ_FlagWhite", ColorRGBA::FromSRGB8(236, 236, 232), 0.0f, 0.72f});
-    const int matFlagR = m.AddMaterial({"DZ_FlagRed",   ColorRGBA::FromSRGB8(208, 18, 42), 0.0f, 0.68f});
+    //    (v13.0.0: REMOVED old procedural red-dot sphere flags! Clean chrome poles fly real GPU-waving cloth flags in NativeEngine!)
     const int matAmber = m.AddMaterial({"Maqam_WarmGlow", ColorRGBA::FromSRGB8(255, 208, 112), 0.0f, 0.14f, {1.45f, 0.96f, 0.34f}});
     b.AddCylinderY(matGoldBrass, {0, 69.52f, 0}, 5.18f, 5.02f, 0.35f, 16);
-    // Ceremonial circular Algerian flag ring + granite perimeter lighting bollards on esplanade
+    // Ceremonial circular flagpole ring + granite perimeter lighting bollards on upper esplanade
     for (int f = 0; f < 6; ++f)
     {
         const float fa = Core::DegToRad(f * 60.0f + 30.0f);
@@ -371,11 +424,6 @@ inline SceneModel BuildMaqamEchahid()
         b.AddCylinderY(matTurretStone, fp, 0.65f, 0.55f, 0.85f, 8);
         b.AddCylinderY(matSteelMast,   fp + Vec3{0, 0.85f, 0}, 0.11f, 0.06f, 12.8f, 8);
         b.AddSphere(matGoldBrass,      fp + Vec3{0, 13.75f, 0}, 0.18f, 0.18f, 0.18f, 6, 8);
-        // Proud waving Algerian flag (green half + white half + red star/crescent badge)
-        const Vec3 fd{std::cos(fa + 0.5f), 0, std::sin(fa + 0.5f)};
-        b.AddBox(matFlagG, fp + Vec3{0, 12.4f, 0} + fd * 0.95f, {1.85f, 2.05f, 0.06f}, -(fa + 0.5f));
-        b.AddBox(matFlagW, fp + Vec3{0, 12.4f, 0} + fd * 2.75f, {1.85f, 2.05f, 0.06f}, -(fa + 0.5f));
-        b.AddSphere(matFlagR, fp + Vec3{0, 12.4f, 0} + fd * 1.85f, 0.42f, 0.42f, 0.09f, 6, 8);
         // Esplanade uplight lantern column casting warm gold monument glow
         const float la = fa + Core::DegToRad(30.0f);
         const Vec3 lp{std::cos(la) * 19.5f, 0.0f, std::sin(la) * 19.5f};
@@ -908,44 +956,207 @@ inline SceneModel BuildKetchaouaMosque()
 // ============================================================================
 // 4. DJAMAA EL DJAZAIR SKYLINE LANDMARK (جامع الجزائر — 265m World's Tallest Minaret)
 // ============================================================================
+// 4. DJAMAA EL DJAZAIR (جامع الجزائر الأعظم — v13.0.0 FULL WALKABLE MASTERPIECE!)
+//    Researched authentic architecture:
+//    - Hollow walkable 48m x 44m marble prayer hall w/ open triple-arched Sidi Boumediene entrance (+Z)
+//    - 50m-proportion ribbed central dome w/ turquoise ceramic ring, clerestory & golden spire
+//    - Iconic soaring square Maghrebi minaret (168m scaled from 265m) w/ kaim-naim sebka louvers,
+//      6 backlit cyan glass tiers, cantilevered observation decks & 1,200-panel glass soumaah crown!
+//    - Full interior: turquoise-emerald Algerian floral prayer carpet, 12 soaring octagonal calla-lily
+//      columns, 5-marble translucent onyx Mihrab niche, carved oak & mother-of-pearl stepped Minbar,
+//      Andalusian calligraphy frieze bands, stained-glass arches, & 24k gold rosary crystal chandelier!
+// ============================================================================
 inline SceneModel BuildDjamaaElDjazair()
 {
     SceneModel m;
     m.name = "DjamaaElDjazair";
     MeshBuilder b(m);
 
-    const int matTravertine = m.AddMaterial({"Djamaa_Travertine",  ColorRGBA::FromSRGB8(204, 184, 148), 0.0f, 0.66f});
-    const int matDuctal     = m.AddMaterial({"Djamaa_Mashrabiya",  ColorRGBA::FromSRGB8(190, 170, 134), 0.0f, 0.62f});
-    const int matGlass      = m.AddMaterial({"Djamaa_SummitGlass", ColorRGBA::FromSRGB8(26, 132, 196),  0.30f, 0.08f, {0.08f, 0.28f, 0.44f}});
-    const int matGold       = m.AddMaterial({"Djamaa_GoldSpire",   ColorRGBA::FromSRGB8(224, 178, 46),  0.95f, 0.16f});
+    const int matTravertine = m.AddMaterial({"Djamaa_Travertine",  ColorRGBA::FromSRGB8(224, 210, 182), 0.04f, 0.56f});
+    const int matMarble     = m.AddMaterial({"Mosque_WhiteMarble", ColorRGBA::FromSRGB8(238, 232, 220), 0.14f, 0.22f});
+    const int matDuctal     = m.AddMaterial({"Djamaa_Mashrabiya",  ColorRGBA::FromSRGB8(204, 188, 156), 0.04f, 0.54f});
+    const int matSebka      = m.AddMaterial({"Mosque_MinaretSebka",ColorRGBA::FromSRGB8(255, 255, 255), 0.06f, 0.52f});
+    const int matZellige    = m.AddMaterial({"Mosque_ZelligeTeal", ColorRGBA::FromSRGB8(255, 255, 255), 0.14f, 0.22f});
+    const int matTeal       = m.AddMaterial({"Djamaa_TurqRing",    ColorRGBA::FromSRGB8(12, 138, 152),  0.20f, 0.20f});
+    const int matGlass      = m.AddMaterial({"Djamaa_SummitGlass", ColorRGBA::FromSRGB8(28, 148, 212),  0.34f, 0.08f, {0.14f, 0.42f, 0.64f}});
+    const int matStained    = m.AddMaterial({"Mosque_StainedGlass",ColorRGBA::FromSRGB8(255, 255, 255), 0.10f, 0.12f, {0.62f, 0.50f, 0.30f}});
+    const int matGold       = m.AddMaterial({"Djamaa_GoldSpire",   ColorRGBA::FromSRGB8(232, 186, 52),  0.96f, 0.15f});
+    const int matCarpet     = m.AddMaterial({"Mosque_PrayerCarpet",ColorRGBA::FromSRGB8(255, 255, 255), 0.0f,  0.88f});
+    const int matCallig     = m.AddMaterial({"Mosque_Calligraphy", ColorRGBA::FromSRGB8(255, 255, 255), 0.12f, 0.28f, {0.10f, 0.12f, 0.08f}});
+    const int matMihrab     = m.AddMaterial({"Mosque_MihrabWall",  ColorRGBA::FromSRGB8(255, 255, 255), 0.12f, 0.24f, {0.18f, 0.14f, 0.09f}});
+    const int matOnyx       = m.AddMaterial({"Djamaa_OnyxFrame",   ColorRGBA::FromSRGB8(242, 216, 168), 0.18f, 0.18f, {0.26f, 0.19f, 0.09f}});
+    const int matOak        = m.AddMaterial({"Mosque_CedarDoor",   ColorRGBA::FromSRGB8(110, 62, 30),   0.08f, 0.46f});
+    const int matPearl      = m.AddMaterial({"Djamaa_MotherPearl", ColorRGBA::FromSRGB8(238, 240, 232), 0.42f, 0.18f});
+    const int matLantern    = m.AddMaterial({"Mosque_WarmLantern", ColorRGBA::FromSRGB8(255, 232, 162), 0.0f,  0.10f, {1.75f, 1.32f, 0.62f}});
+    const int matWater      = m.AddMaterial({"Mosque_WuduWater",   ColorRGBA::FromSRGB8(22, 158, 184),  0.24f, 0.06f});
 
-    b.AddBox(matTravertine, {0, 22.5f, 0}, {145.0f, 45.0f, 145.0f});
-    b.AddCylinderY(matDuctal, {0, 45.0f, 0}, 26.0f, 25.5f, 4.0f, 24);
-    b.AddRibbedDome(matDuctal, {0, 48.0f, 0}, 25.0f, 22.0f, 24, 12);
+    // 1. Grand raised white-marble esplanade podium (-8m bedrock foundation skirt + gentle front steps to y=+0.60m!)
+    b.AddBox(matTravertine, {0.0f, -4.0f, 4.0f},  {64.0f, 8.0f, 70.0f});
+    b.AddBox(matMarble,     {0.0f,  0.30f, 4.0f}, {62.0f, 0.60f, 68.0f});
+    for (int s = 0; s < 3; ++s)
+    {
+        b.AddBox(matMarble, {0.0f, 0.10f + s * 0.20f, 39.2f - s * 0.55f}, {22.0f, 0.20f, 0.62f});
+    }
 
-    const Vec3 mp{-98.0f, 0.0f, 0.0f};
-    b.AddBox(matTravertine, mp + Vec3{0, 118.0f, 0}, {26.8f, 236.0f, 26.8f});
-    for (int tier = 0; tier < 5; ++tier)
+    // 2. HOLLOW WALKABLE PRAYER HALL (interior x in [-22.6..+22.6], z in [-20.6..+20.6], floor y=+0.62m, H=24.0m)
+    const float hallH = 24.0f;
+    const float wT = 1.25f;
+    // Rear Qibla wall (z = -22.0)
+    b.AddBox(matTravertine, {  0.0f, hallH * 0.5f + 0.6f, -22.0f}, {48.0f, hallH, wT});
+    // Left (x = -24.0) & Right (x = +24.0) perimeter walls
+    b.AddBox(matTravertine, {-24.0f, hallH * 0.5f + 0.6f,   0.0f}, {wT, hallH, 45.2f});
+    b.AddBox(matTravertine, { 24.0f, hallH * 0.5f + 0.6f,   0.0f}, {wT, hallH, 45.2f});
+    // Front wall (z = +22.0) with WIDE OPEN monumental Sidi Boumediene doorway (x in [-5.8..+5.8], y in [0.6..10.8]!)
+    b.AddBox(matTravertine, {-14.9f, hallH * 0.5f + 0.6f,  22.0f}, {18.2f, hallH, wT});
+    b.AddBox(matTravertine, { 14.9f, hallH * 0.5f + 0.6f,  22.0f}, {18.2f, hallH, wT});
+    b.AddBox(matTravertine, {  0.0f, 17.7f,                22.0f}, {11.6f, 13.8f, wT});
+    // Ornate golden & turquoise Sidi Boumediene entrance portal frame + open double carved cedar doors pinned flat!
+    b.AddBox(matZellige,    {  0.0f, 11.4f,                22.72f},{14.4f, 1.35f, 0.35f});
+    b.AddBox(matGold,       { -6.05f, 5.8f,                22.72f},{ 0.55f, 10.4f, 0.42f});
+    b.AddBox(matGold,       {  6.05f, 5.8f,                22.72f},{ 0.55f, 10.4f, 0.42f});
+    b.AddBox(matOak,        { -6.45f, 5.2f,                20.1f}, { 0.28f,  9.2f, 3.2f});
+    b.AddBox(matOak,        {  6.45f, 5.2f,                20.1f}, { 0.28f,  9.2f, 3.2f});
+    // Roof slabs surrounding open central dome oculus (so daylight & dome vault soar overhead inside!)
+    b.AddBox(matDuctal, {  0.0f, 25.0f, -16.8f}, {50.0f, 1.4f, 12.6f});
+    b.AddBox(matDuctal, {  0.0f, 25.0f,  16.8f}, {50.0f, 1.4f, 12.6f});
+    b.AddBox(matDuctal, {-17.8f, 25.0f,   0.0f}, {14.4f, 1.4f, 21.6f});
+    b.AddBox(matDuctal, { 17.8f, 25.0f,   0.0f}, {14.4f, 1.4f, 21.6f});
+    // Exterior decorative cornice & teal turquoise roof fascia
+    b.AddBox(matTeal,   {  0.0f, 26.05f,  0.0f}, {50.6f, 0.85f, 46.6f});
+    b.AddBox(matGold,   {  0.0f, 26.62f,  0.0f}, {51.0f, 0.32f, 47.0f});
+
+    // 3. MONUMENTAL 50m-PROPORTION CENTRAL RIBBED DOME + CLERESTORY + 24K GOLD FINIAL SPIRE
+    b.AddCylinderY(matDuctal,  {0, 25.6f, 0}, 15.8f, 15.4f, 4.2f, 32);
+    b.AddCylinderY(matTeal,    {0, 29.8f, 0}, 16.0f, 15.8f, 1.6f, 32);
+    b.AddCylinderY(matStained, {0, 27.6f, 0}, 15.95f,15.95f,1.8f, 24);
+    b.AddRibbedDome(matMarble, {0, 31.2f, 0}, 15.2f, 14.6f, 32, 14);
+    b.AddCylinderY(matGold,    {0, 45.6f, 0}, 0.42f, 0.12f, 9.8f, 10);
+    b.AddSphere(matGold,       {0, 49.0f, 0}, 0.85f, 0.85f, 0.85f, 8, 10);
+    b.AddSphere(matGold,       {0, 51.8f, 0}, 0.58f, 0.58f, 0.58f, 8, 10);
+
+    // 4. INTERIOR SANCTUARY — TURQUOISE-EMERALD ALGERIAN PRAYER CARPET, CALLA-LILY COLUMNS, ONYX MIHRAB, MINBAR & CHANDELIER!
+    b.AddQuad(matCarpet,
+              {-22.8f, 0.635f,  20.8f}, { 22.8f, 0.635f,  20.8f},
+              { 22.8f, 0.635f, -20.8f}, {-22.8f, 0.635f, -20.8f},
+              {0, 0}, {8, 0}, {8, 8}, {0, 8});
+    // Interior zellige dado wainscot + Andalusian/Maghrebi Arabic calligraphy ribbon bands on all 4 walls!
+    b.AddQuad(matCallig, {-22.4f, 12.2f, -21.25f}, { 22.4f, 12.2f, -21.25f}, { 22.4f, 14.8f, -21.25f}, {-22.4f, 14.8f, -21.25f}, {0,1},{6,1},{6,0},{0,0});
+    b.AddQuad(matCallig, {-23.25f,12.2f,  20.0f},  {-23.25f,12.2f, -20.0f},  {-23.25f,14.8f, -20.0f},  {-23.25f,14.8f,  20.0f},  {0,1},{5,1},{5,0},{0,0});
+    b.AddQuad(matCallig, { 23.25f,12.2f, -20.0f},  { 23.25f,12.2f,  20.0f},  { 23.25f,14.8f,  20.0f},  { 23.25f,14.8f, -20.0f},  {0,1},{5,1},{5,0},{0,0});
+    b.AddQuad(matCallig, {-22.0f, 13.0f,  22.74f}, { 22.0f, 13.0f,  22.74f}, { 22.0f, 15.6f,  22.74f}, {-22.0f, 15.6f,  22.74f}, {0,1},{6,1},{6,0},{0,0});
+
+    // 12 Interior octagonal white calla-lily colonnade columns flaring into sculpted lotus capitals!
+    const float colX[4] = {-15.5f, -8.5f, 8.5f, 15.5f};
+    const float colZ[3] = {-12.5f,  0.0f, 12.5f};
+    for (int ix = 0; ix < 4; ++ix)
     {
-        const float ty = 38.0f + tier * 42.0f;
-        b.AddBox(matGlass, mp + Vec3{0, ty, 0}, {27.2f, 8.5f, 20.0f});
-        b.AddBox(matGlass, mp + Vec3{0, ty, 0}, {20.0f, 8.5f, 27.2f});
-        b.AddBox(matDuctal, mp + Vec3{0, ty + 14.0f, 0}, {27.5f, 2.2f, 27.5f});
+        for (int iz = 0; iz < 3; ++iz)
+        {
+            const float cx = colX[ix], cz = colZ[iz];
+            b.AddCylinderY(matGold,   {cx, 0.62f, cz}, 0.92f, 0.82f, 0.55f, 8);
+            b.AddCylinderY(matMarble, {cx, 1.15f, cz}, 0.72f, 0.94f, 19.8f, 8);
+            b.AddCylinderY(matDuctal, {cx, 20.9f, cz}, 0.94f, 2.35f, 3.6f,  8); // Iconic flared calla-lily capital!
+            b.AddCylinderY(matGold,   {cx, 20.6f, cz}, 0.98f, 0.98f, 0.28f, 8);
+        }
     }
-    const int matTeal = m.AddMaterial({"Djamaa_TurqRing", ColorRGBA::FromSRGB8(12, 136, 148), 0.18f, 0.22f});
-    b.AddCylinderY(matTeal, {0, 47.2f, 0}, 26.4f, 26.2f, 2.4f, 24);
-    b.AddCylinderY(matGold, {0, 70.0f, 0}, 0.42f, 0.14f, 12.0f, 10);
-    // Iconic soaring white octagonal calla-lily colonnade portico facing the Bay of Algiers!
-    for (int i = -5; i <= 5; ++i)
+
+    // Glowing tall stained-glass arched windows along East, West & Qibla walls
+    for (int wi = -2; wi <= 2; ++wi)
     {
-        const float cx = i * 12.5f;
-        b.AddCylinderY(matTravertine, {cx, 0.0f, 78.0f}, 1.8f, 2.4f, 40.0f, 8);
-        b.AddCylinderY(matDuctal,     {cx, 38.0f, 78.0f}, 2.4f, 5.2f, 5.5f, 8);
+        const float wz = wi * 7.4f;
+        b.AddBox(matStained, {-23.4f, 7.2f, wz}, {0.35f, 7.4f, 2.6f});
+        b.AddBox(matStained, { 23.4f, 7.2f, wz}, {0.35f, 7.4f, 2.6f});
+        b.AddBox(matStained, {-24.6f, 7.2f, wz}, {0.22f, 7.4f, 2.6f});
+        b.AddBox(matStained, { 24.6f, 7.2f, wz}, {0.22f, 7.4f, 2.6f});
+        if (wi != 0)
+        {
+            b.AddBox(matStained, {wi * 8.2f, 7.2f, -21.4f}, {2.6f, 7.4f, 0.32f});
+            b.AddBox(matStained, {wi * 8.2f, 7.2f, -22.6f}, {2.6f, 7.4f, 0.22f});
+        }
     }
-    b.AddBox(matDuctal, {0, 44.0f, 78.0f}, {145.0f, 3.2f, 14.0f});
-    b.AddBox(matGlass,  mp + Vec3{0, 248.0f, 0}, {22.0f, 24.0f, 22.0f});
-    b.AddBox(matDuctal, mp + Vec3{0, 262.0f, 0}, {24.0f, 6.0f, 24.0f});
-    b.AddCylinderY(matGold, mp + Vec3{0, 265.0f, 0}, 0.55f, 0.15f, 14.0f, 8);
+
+    // 5-type marble & translucent onyx MIHRAB (المحراب) centered on Qibla wall (z = -21.1m)
+    b.AddBox(matOnyx,   { 0.0f,  6.4f, -21.05f}, {7.8f, 11.4f, 0.82f});
+    b.AddBox(matGold,   {-3.9f,  6.4f, -20.65f}, {0.38f,11.6f, 0.45f});
+    b.AddBox(matGold,   { 3.9f,  6.4f, -20.65f}, {0.38f,11.6f, 0.45f});
+    b.AddBox(matGold,   { 0.0f, 12.15f,-20.65f}, {8.2f,  0.48f,0.52f});
+    b.AddQuad(matMihrab,{-3.35f, 0.72f,-20.58f}, {3.35f, 0.72f,-20.58f}, {3.35f, 11.4f,-20.58f}, {-3.35f, 11.4f,-20.58f}, {0,1},{1,1},{1,0},{0,0});
+    b.AddSphere(matLantern, {0.0f, 9.6f, -20.1f}, 0.36f, 0.52f, 0.36f, 8, 10);
+
+    // Carved Oak & Mother-of-Pearl Stepped MINBAR pulpit (المنبر) to the right of the Mihrab!
+    const float mx = 6.8f, mz = -17.6f;
+    for (int st = 0; st < 7; ++st)
+    {
+        const float sh = 0.45f + st * 0.42f;
+        b.AddBox(matOak,   {mx, 0.62f + sh * 0.5f, mz + 2.2f - st * 0.48f}, {2.1f, sh, 0.50f});
+        b.AddBox(matPearl, {mx, 0.62f + sh + 0.03f, mz + 2.2f - st * 0.48f},{1.7f, 0.04f, 0.14f});
+    }
+    b.AddBox(matOak,   {mx, 5.1f, mz - 1.1f}, {2.2f, 2.8f, 1.3f});
+    b.AddRibbedDome(matGold, {mx, 6.5f, mz - 1.1f}, 1.05f, 1.35f, 12, 6);
+
+    // Iconic 13.7m-style 24k Gold & Crystal Rosary Chandelier (الثريا العملاقة — suspended under dome!)
+    b.AddCylinderY(matGold, {0, 15.2f, 0}, 0.18f, 0.18f, 26.0f, 8);
+    const float ringR[3] = {6.8f, 4.4f, 2.2f};
+    const float ringY[3] = {15.6f, 13.9f, 12.4f};
+    const int   ringN[3] = {14, 10, 6};
+    for (int ti = 0; ti < 3; ++ti)
+    {
+        for (int k = 0; k < ringN[ti]; ++k)
+        {
+            const float a = k * (Core::kTwoPi / ringN[ti]);
+            const float lx = std::cos(a) * ringR[ti];
+            const float lz = std::sin(a) * ringR[ti];
+            b.AddBox(matGold,       {lx * 0.5f, ringY[ti] + 0.12f, lz * 0.5f}, {ringR[ti], 0.12f, 0.14f}, -a);
+            b.AddCylinderY(matGold, {lx, ringY[ti] - 0.15f, lz}, 0.24f, 0.18f, 0.36f, 8);
+            b.AddSphere(matLantern, {lx, ringY[ti] - 0.52f, lz}, 0.30f, 0.42f, 0.30f, 6, 8);
+        }
+    }
+
+    // 5. EXTERIOR SOARING CALLA-LILY PORTICO COLONNADE & COURTYARD ABLUTION FOUNTAIN (+Z Sahn!)
+    for (int i = -4; i <= 4; ++i)
+    {
+        if (i == 0) continue; // Wide clear vista directly into Sidi Boumediene doorway!
+        const float cx = i * 5.6f;
+        b.AddCylinderY(matMarble, {cx, 0.60f, 28.2f}, 0.85f, 1.08f, 21.0f, 8);
+        b.AddCylinderY(matDuctal, {cx, 21.5f, 28.2f}, 1.08f, 2.55f, 3.2f,  8);
+    }
+    b.AddBox(matDuctal, {0.0f, 24.8f, 28.2f}, {49.6f, 1.8f, 7.6f});
+    // Serene turquoise zellige courtyard fountain (x=0, z=+34.2) off to side so entry path stays clear
+    for (int side = -1; side <= 1; side += 2)
+    {
+        const float fx = side * 14.5f, fz = 33.2f;
+        b.AddCylinderY(matMarble,  {fx, 0.60f, fz}, 3.4f, 3.2f, 0.68f, 12);
+        b.AddCylinderY(matZellige, {fx, 0.85f, fz}, 2.95f,2.95f,0.36f, 12);
+        b.AddCylinderY(matWater,   {fx, 1.18f, fz}, 2.82f,2.82f,0.10f, 12);
+        b.AddCylinderY(matGold,    {fx, 1.24f, fz}, 0.32f,0.14f,1.35f, 8);
+    }
+
+    // 6. ICONIC SOARING SQUARE MAGHREBI MINARET (168m scaled from world-record 265m!)
+    const Vec3 mp{-34.5f, 0.0f, 12.0f};
+    b.AddBox(matTravertine, mp + Vec3{0, -4.0f, 0}, {19.5f, 8.0f, 19.5f});
+    b.AddBox(matSebka,      mp + Vec3{0, 74.0f, 0}, {16.2f, 148.0f, 16.2f});
+    // Corner dressed white-marble pilasters running full height
+    for (int sx = -1; sx <= 1; sx += 2)
+        for (int sz = -1; sz <= 1; sz += 2)
+            b.AddBox(matMarble, mp + Vec3{sx * 7.75f, 74.0f, sz * 7.75f}, {1.65f, 148.0f, 1.65f});
+    // 6 backlit cyan glass museum/observation tiers + kaim-naim moucharaby ledges
+    for (int tier = 0; tier < 6; ++tier)
+    {
+        const float ty = 22.0f + tier * 22.0f;
+        b.AddBox(matGlass,  mp + Vec3{0, ty, 0},        {16.7f, 5.2f, 11.4f});
+        b.AddBox(matGlass,  mp + Vec3{0, ty, 0},        {11.4f, 5.2f, 16.7f});
+        b.AddBox(matDuctal, mp + Vec3{0, ty + 8.5f, 0}, {17.4f, 1.5f, 17.4f});
+        if (tier % 2 == 1)
+            b.AddBox(matTeal, mp + Vec3{0, ty + 10.0f, 0}, {17.0f, 0.9f, 17.0f});
+    }
+    // Illuminated 1,200-panel glass soumaah crown lantern (y = 148..168m) + 24k gold crescent spire!
+    b.AddBox(matMarble, mp + Vec3{0, 149.2f, 0}, {18.2f, 2.6f, 18.2f});
+    b.AddBox(matGlass,  mp + Vec3{0, 158.0f, 0}, {13.6f, 15.2f, 13.6f});
+    b.AddBox(matDuctal, mp + Vec3{0, 166.6f, 0}, {14.8f, 3.2f, 14.8f});
+    b.AddBox(matGold,   mp + Vec3{0, 168.5f, 0}, {15.2f, 0.7f, 15.2f});
+    b.AddCylinderY(matGold, mp + Vec3{0, 168.8f, 0}, 0.45f, 0.12f, 12.5f, 8);
+    b.AddSphere(matGold,    mp + Vec3{0, 173.8f, 0}, 0.92f, 0.92f, 0.92f, 8, 10);
+    b.AddSphere(matLantern, mp + Vec3{0, 161.5f, 0}, 1.4f,  2.2f,  1.4f,  6, 8);
     return m;
 }
 
@@ -3093,13 +3304,24 @@ inline SceneModel BuildDgsnPoliceStation()
             b.AddBox(matGlass, {wx, wy, -6.17f}, {1.38f, 1.66f, 0.08f});
         }
     }
-    // Security guard booth & Algerian flag mast on front plaza corner
-    b.AddBox(matNavy,   {-8.2f, 1.45f, 7.65f}, {1.85f, 2.55f, 1.85f});
-    b.AddBox(matGlass,  {-8.2f, 1.95f, 7.65f}, {1.92f, 1.12f, 1.45f});
-    b.AddCylinderY(matChrome, {8.4f, 0.56f, 7.8f}, 0.09f, 0.05f, 8.8f, 8);
-    b.AddBox(matGreen,  {9.25f, 8.55f, 7.8f}, {1.70f, 1.35f, 0.06f});
-    b.AddBox(matWhite,  {10.95f,8.55f, 7.8f}, {1.70f, 1.35f, 0.06f});
-    b.AddSphere(matRed, {10.10f,8.55f, 7.8f}, 0.34f, 0.34f, 0.08f, 6, 8);
+    // v13.0.0: Authentic Algerian DGSN 1548 guard sentry box + clean steel flag mast (ZERO red-dot sphere flag!
+    //   Real GPU-waving embroidered T_Algeria_Flag_Cloth_D.jpg flag flies from this mast in NativeEngine!)
+    b.AddBox(matNavy,   {-8.2f, 1.45f, 7.65f}, {1.95f, 2.65f, 1.95f});
+    b.AddBox(matWhite,  {-8.2f, 2.86f, 7.65f}, {2.22f, 0.24f, 2.22f});
+    b.AddBox(matGlass,  {-8.2f, 1.95f, 7.65f}, {2.02f, 1.12f, 1.48f});
+    b.AddBox(matBlueLED,{-8.2f, 3.06f, 7.65f}, {0.52f, 0.16f, 0.52f});
+    // Raised open entrance security boom arm on sentry post (keeps plaza walking 100% open!)
+    b.AddCylinderY(matNavy, {-6.9f, 0.56f, 7.8f}, 0.14f, 0.14f, 1.15f, 8);
+    b.AddBox(matRed,   {-6.9f, 2.55f, 7.8f}, {0.10f, 2.20f, 0.10f}, 0.0f, 0.0f);
+    b.AddBox(matWhite, {-6.9f, 2.05f, 7.8f}, {0.11f, 0.45f, 0.11f}, 0.0f, 0.0f);
+    b.AddBox(matWhite, {-6.9f, 3.05f, 7.8f}, {0.11f, 0.45f, 0.11f}, 0.0f, 0.0f);
+    // Clean secondary roof radio comms mast
+    b.AddCylinderY(matChrome, {-6.4f, 10.4f, -2.0f}, 0.10f, 0.04f, 5.2f, 8);
+    b.AddSphere(matBlueLED,   {-6.4f, 15.7f, -2.0f}, 0.16f, 0.16f, 0.16f, 6, 8);
+    // Clean ceremonial DGSN front plaza flag mast (no red dot!)
+    b.AddCylinderY(matGran,   {8.4f, 0.56f, 7.8f}, 0.36f, 0.28f, 0.48f, 8);
+    b.AddCylinderY(matChrome, {8.4f, 1.04f, 7.8f}, 0.09f, 0.05f, 8.9f,  8);
+    b.AddSphere(matChrome,    {8.4f, 10.02f,7.8f}, 0.16f, 0.16f, 0.16f, 6, 8);
     // Steel security bollards across entrance front
     for (int bp = -4; bp <= 4; ++bp)
     {

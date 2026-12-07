@@ -55,9 +55,9 @@ All **96 external `.glb` models** (`1,855,618` total triangles) downloaded durin
 
 ---
 
-## 5. GitHub Open-Source 3D Vehicle Models Added in v12.0.0 (CC0 1.0 Public Domain)
+## 5. GitHub Open-Source 3D Vehicle Models Added in v12.0.0–v13.0.0 (CC0 1.0 Public Domain)
 
-All three realistic vehicles below are dedicated to the **Public Domain under CC0 1.0 Universal** (`https://creativecommons.org/publicdomain/zero/1.0/`), originally created by **Innerscene 3D Parts Library** and fetched from open-source GitHub repositories, decompressed/baked to standard uncompressed glTF 2.0 `.glb` for OpenGL ES 3.0 streaming (`GlbStreamLoader.java`):
+All four realistic vehicles below are dedicated to the **Public Domain under CC0 1.0 Universal** (`https://creativecommons.org/publicdomain/zero/1.0/`), originally created by **Innerscene 3D Parts Library** and fetched from open-source GitHub repositories, decompressed/baked to standard uncompressed glTF 2.0 `.glb` for OpenGL ES 3.0 streaming (`GlbStreamLoader.java`):
 
 - **`GH_Innerscene_Sedan.glb` (Slot 96 · 16,300 tris · Showroom Slot 37):**
   - **Original Asset:** Innerscene 3D Parts Library — *Sedan car* (`https://www.innerscene.com/tools/library/3d-parts/sedan-car-42109739`)
@@ -70,6 +70,10 @@ All three realistic vehicles below are dedicated to the **Public Domain under CC
 - **`GH_Innerscene_Fourgon.glb` (Slot 98 · 19,937 tris · Showroom Slot 39):**
   - **Original Asset:** Innerscene 3D Parts Library — *Passenger van with side windows* (`https://www.innerscene.com/tools/library/3d-parts/passenger-van-with-side-windows-474dd4a2`)
   - **GitHub Source:** `https://github.com/mohammedemara48-code/police-command/blob/main/public/models/car-van-lo.glb` (`CREDITS.md`)
+  - **License:** CC0 1.0 Universal (Public Domain)
+- **`GH_Innerscene_PoliceSUV.glb` (Slot 99 · 20,334 tris · Showroom Slot 40 · *Added in v13.0.0*):**
+  - **Original Asset:** Innerscene 3D Parts Library — *Police SUV with generic livery* (re-tinted with original Algerian DGSN `1548` livery texture)
+  - **GitHub Source:** `https://github.com/mohammedemara48-code/police-command/blob/main/public/models/car-police.glb` (`CREDITS.md`)
   - **License:** CC0 1.0 Universal (Public Domain)
 
 Offline geometry decompression (`EXT_meshopt_compression` / `EXT_texture_webp` → standard glTF 2.0) used **`@gltf-transform/core`** (MIT) and **`meshoptimizer`** (MIT).

@@ -67,8 +67,11 @@ public final class NativeBridge {
     // v12.0.0: Authentic Algerian El Houma shopfront & flyer wall textures
     public static final int TEX_HOUMA_SIGNS_1     = 52;
     public static final int TEX_HOUMA_SIGNS_2     = 53;
+    public static final int TEX_CLAY_PLASTER      = 54;
+    public static final int TEX_CLUB_MURAL_1      = 55;
+    public static final int TEX_CLUB_MURAL_2      = 56;
 
-    public static final int EXT_GLB_COUNT       = 99;
+    public static final int EXT_GLB_COUNT       = 100;
     public static final int HUD_TELEMETRY_SIZE  = 208;
 
     // One-shot action IDs matching JniBridge / NativeEngine::TriggerAction

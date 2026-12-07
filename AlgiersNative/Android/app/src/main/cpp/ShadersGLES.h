@@ -355,6 +355,17 @@ vec3 filmicGrade(vec3 hdr, float exposure, float vibrance) {
 }
 
 void main() {
+    // v13.0.0: True soft feathered radial ellipse underbody contact AO shadow (ZERO sharp rectangular square!)
+    if (uMatKind > 12.5) {
+        vec2 ell = (vUV - vec2(0.5)) * 2.0;
+        float r2 = dot(ell, ell);
+        float soft = smoothstep(1.0, 0.08, r2);
+        float aOut = uBaseColor.a * soft * soft;
+        if (aOut < 0.008) discard;
+        fragColor = vec4(0.012, 0.015, 0.024, aOut);
+        return;
+    }
+
     vec3 geomN = normalize(gl_FrontFacing ? vWorldNormal : -vWorldNormal);
 
     vec4 tex = vec4(1.0);
@@ -407,18 +418,22 @@ void main() {
         rough = 0.08;
         metal = 0.22;
     } else if (uMatKind > 4.5 && uMatKind < 5.5) {
-        // 5: Automotive Metallic Clearcoat + subtle lower-body Mediterranean street dust!
-        float dustH = 1.0 - smoothstep(0.12, 0.62, max(vLocalPos.y, 0.0));
-        albedo = mix(albedo, vec3(0.32, 0.28, 0.23), dustH * 0.16);
-        rough = clamp(mix(rough * 0.82, 0.78, dustH * 0.35), 0.08, 0.68);
+        // 5: v13.0.0 Showroom-grade Automotive Metallic Clearcoat + subtle lower-body Mediterranean street dust!
+        float dustH = 1.0 - smoothstep(0.10, 0.54, max(vLocalPos.y, 0.0));
+        albedo = mix(albedo, vec3(0.34, 0.29, 0.23), dustH * 0.12);
+        rough = clamp(mix(rough * 0.72, 0.72, dustH * 0.30), 0.06, 0.58);
+        metal = max(metal, 0.26 * (1.0 - dustH * 0.65));
     } else if (uMatKind > 6.5 && uMatKind < 7.5) {
         // 7: Crisp Printed Algerian Billboards, Road Signs, Graffiti Murals, Mosque Calligraphy & TFT Dash!
         emissive += albedo * mix(0.08, 0.58, uNightFactor);
         rough = 0.34;
     } else if (uMatKind > 7.5 && uMatKind < 8.5) {
-        // 8: Natural Human Skin / Realistic Downloaded Human Character (soft warm poreless shading, ZERO plastic!)
-        rough = clamp(max(rough, 0.46), 0.44, 0.72);
-        metal = min(metal, 0.04);
+        // 8: v13.0.0 Ultra-Realistic Human Face & Skin (natural micro-pore warmth + soft brow/cheek shading, ZERO plastic!)
+        float poreMicro = 0.965 + 0.035 * hash12(floor(vUV * 380.0));
+        float skinM = clamp((albedo.r - albedo.b) * 2.6, 0.0, 1.0);
+        albedo *= mix(1.0, poreMicro, skinM * 0.65);
+        rough = clamp(mix(max(rough, 0.52), 0.42, skinM * 0.6), 0.38, 0.74);
+        metal = min(metal, 0.02);
     } else if (uMatKind > 10.5 && uMatKind < 11.5) {
         // 11.xx: v10.0.0 UPGRADED LAMA LACOSTE TRACKSUIT ON 14-BONE SKELETAL RIG!
         //   Preserves real ~20k-tri GLB head, fade haircut, ears, neck & hands 100% untouched (zero tint bleed!).
@@ -690,20 +705,29 @@ void main() {
     // v12.0.0: Stronger cinematic Dzair photographic shadow contrast (golden Algiers sun vs deep cool-slate shade!)
     vec3 direct = (kD * albedo / 3.14159265 + spec) * uSunColor * ndl * mix(0.025, 1.0, shadow);
 
+    // v13.0.0: Dual-lobe automotive clearcoat highlight & golden-hour horizon reflection on cars (uMatKind == 5)
+    if (uMatKind > 4.5 && uMatKind < 5.5) {
+        float fresCar = pow(1.0 - ndv, 3.6);
+        float coatSpec = pow(ndh, 110.0) * 0.85 + pow(ndh, 24.0) * 0.18;
+        direct += uSunColor * coatSpec * mix(0.08, 1.0, shadow) * 0.65;
+        vec3 reflTint = mix(uSkyColor * 1.18, uSunColor * vec3(0.96, 0.74, 0.48), clamp(dot(reflect(-V, N), L) * 0.5 + 0.5, 0.0, 1.0));
+        direct += reflTint * fresCar * 0.34;
+    }
     // Backlit palm foliage translucency / Human skin SSS wrap / Woven cloth velvet grazing sheen!
     if (uMatKind > 5.5 && uMatKind < 6.5) {
-        float backLit = pow(max(dot(-L, V), 0.0), 3.0) * 0.42;
-        direct += albedo * vec3(1.1, 1.38, 0.48) * uSunColor * backLit * 0.34;
+        float backLit = pow(max(dot(-L, V), 0.0), 3.0) * 0.46;
+        direct += albedo * vec3(1.16, 1.38, 0.48) * uSunColor * backLit * 0.38;
     } else if (uMatKind > 7.5 && uMatKind < 8.5) {
-        // v8.0.0: Dual-lobe photographic subsurface skin scattering + realistic hair/shoulder rim light!
-        float wrap = clamp((dot(N, L) + 0.48) / 1.48, 0.0, 1.0);
+        // v13.0.0: Photographic dual-lobe subsurface facial skin scattering + nose/cheek oil sheen + golden sunset rim!
+        float wrap = clamp((dot(N, L) + 0.54) / 1.54, 0.0, 1.0);
         float sssBand = clamp(wrap - ndl, 0.0, 1.0);
         float skinMask = clamp((albedo.r - albedo.b) * 2.8, 0.0, 1.0);
-        vec3 sssTint = mix(vec3(0.92, 0.90, 0.88), vec3(1.24, 0.54, 0.36), skinMask);
-        direct += albedo * sssTint * uSunColor * sssBand * mix(0.14, 0.28, skinMask) * mix(0.24, 1.0, shadow);
-        // Subtle natural oil/pore skin specularity + crisp backlit silhouette separation
-        float rimLit = pow(1.0 - ndv, 3.2) * (0.35 + 0.65 * max(dot(V, -L), 0.0));
-        direct += mix(uSkyColor * 0.55, uSunColor * vec3(1.04, 0.78, 0.62), max(dot(V, -L), 0.0)) * rimLit * 0.19 * mix(0.35, 1.0, shadow);
+        vec3 sssTint = mix(vec3(0.92, 0.90, 0.88), vec3(1.30, 0.56, 0.36), skinMask);
+        direct += albedo * sssTint * uSunColor * sssBand * mix(0.14, 0.32, skinMask) * mix(0.28, 1.0, shadow);
+        float skinOil = pow(ndh, 28.0) * skinMask * 0.11 * mix(0.15, 1.0, shadow);
+        direct += uSunColor * vec3(1.0, 0.92, 0.84) * skinOil;
+        float rimLit = pow(1.0 - ndv, 3.0) * (0.38 + 0.62 * max(dot(V, -L), 0.0));
+        direct += mix(uSkyColor * 0.55, uSunColor * vec3(1.08, 0.80, 0.58), max(dot(V, -L), 0.0)) * rimLit * 0.22 * mix(0.35, 1.0, shadow);
     } else if (uMatKind > 11.5) {
         // 12: v9.0.0 Backlit Mediterranean sunlight subsurface translucency through waving Algerian flag!
         float backGlow = pow(max(dot(-L, V), 0.0), 2.4) * 0.72 + 0.22 * max(dot(-N, L), 0.0);

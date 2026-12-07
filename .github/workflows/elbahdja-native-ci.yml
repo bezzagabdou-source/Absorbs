@@ -46,10 +46,10 @@ jobs:
           python3 -m json.tool Data/algerian_memes_web_manifest.json > /dev/null
           python3 -m json.tool ElBahdja.uproject > /dev/null
 
-      - name: Run AssetForge (30 GLB) + 3 GitHub CC0 Cars, AudioSynth (29 WAV), PreviewRenderer & PBR generator
+      - name: Run AssetForge (30 GLB) + 4 GitHub CC0 Cars, AudioSynth (29 WAV), PreviewRenderer & PBR generator
         run: |
           make assets audio renders pbr
-          test "$(ls -1 Content/Models/*.glb | wc -l)" -eq 33
+          test "$(ls -1 Content/Models/*.glb | wc -l)" -eq 34
           test "$(ls -1 Content/Audio/*.wav | wc -l)" -eq 29
           test "$(ls -1 Content/Renders/*.png | wc -l)" -eq 4
 

@@ -72,6 +72,17 @@ ADHAN_WIKI_FILES = [
 AMBIENCE_WIKI_FILES = [
     "File:Sunday_in_the_city_street_noise2.ogg",
     "File:City_street_ambience.ogg",
+    "File:Street_ambience.ogg",
+]
+
+# v13.0.0: Real recorded public crowd / souk / cafe terrace chatter layered softly into street ambience!
+CROWD_CHATTER_WIKI_FILES = [
+    "File:Algiers_Casbah_market.ogg",
+    "File:Cafe_ambience.ogg",
+    "File:Crowd_talking_ambience.ogg",
+    "File:Market_ambience.ogg",
+    "File:Restaurant_ambience.ogg",
+    "File:People_talking_in_street.ogg",
 ]
 
 # Verified authentic Public-Domain / CC0 Algerian Chaabi, Haouzi & San'a vocal recordings (Wikimedia Commons / BnF Gallica)
@@ -479,33 +490,74 @@ def main() -> int:
                 print(f"  [SKIP] Transcode integrity check failed ({dur:.1f}s vs {raw_dur:.1f}s): {label}", flush=True)
         manifest["adhan"] = adhan_info
 
-        # 3. Fetch REAL recorded Mediterranean coastal city street ambience (PD Wikimedia!)
-        print("==> Downloading REAL city street ambience...", flush=True)
+        # 3. Fetch REAL recorded Mediterranean coastal city street ambience + human crowd/cafe/shop chatter!
+        print("==> Downloading REAL city street & Algerian-style crowd/cafe ambience...", flush=True)
         amb_info = None
+        base_amb_raw = None
+        base_amb_url = None
         for wt in AMBIENCE_WIKI_FILES:
             u = resolve_wikimedia_url(wt)
             if not u:
                 continue
             data = http_get_bytes(u, timeout=45, retries=2)
-            if not data:
-                continue
-            raw_file = tmp_path / "raw_amb.bin"
-            raw_file.write_bytes(data)
-            out_file = human_dir / "amb_city_real.ogg"
-            ok, dur = transcode_audio(
-                raw_file, out_file,
-                max_sec=36.0, fade_in_sec=1.5, fade_out_sec=1.5,
-                sample_rate=32000, vorbis_q="2", loudnorm=True,
-            )
-            if ok and dur >= 8.0:
-                amb_info = {
-                    "file": "amb_city_real.ogg",
-                    "source": u,
-                    "duration_s": round(dur, 2),
-                    "bytes": out_file.stat().st_size,
-                }
-                print(f"  [OK] amb_city_real.ogg     | {dur:5.1f}s | {out_file.stat().st_size//1024:4d} KB | {u}", flush=True)
+            if data and len(data) > 8000:
+                base_amb_raw = tmp_path / "raw_amb_street.bin"
+                base_amb_raw.write_bytes(data)
+                base_amb_url = u
                 break
+        crowd_raw = None
+        crowd_url = None
+        for cwt in CROWD_CHATTER_WIKI_FILES:
+            cu = resolve_wikimedia_url(cwt)
+            if not cu:
+                continue
+            cdata = http_get_bytes(cu, timeout=35, retries=2)
+            if cdata and len(cdata) > 6000:
+                crowd_raw = tmp_path / "raw_amb_crowd.bin"
+                crowd_raw.write_bytes(cdata)
+                crowd_url = cu
+                break
+        if base_amb_raw is not None:
+            out_file = human_dir / "amb_city_real.ogg"
+            mixed_ok = False
+            if crowd_raw is not None:
+                # Blend real street ambience (0.72) + real cafe/market human crowd chatter (0.42) seamlessly!
+                cmd_mix = [
+                    "ffmpeg", "-y", "-v", "error",
+                    "-stream_loop", "-1", "-i", str(base_amb_raw),
+                    "-stream_loop", "-1", "-i", str(crowd_raw),
+                    "-filter_complex",
+                    "[0:a]atrim=0:36,asetpts=PTS-STARTPTS,volume=0.72[s];"
+                    "[1:a]atrim=0:36,asetpts=PTS-STARTPTS,highpass=f=180,lowpass=f=5200,volume=0.42[c];"
+                    "[s][c]amix=inputs=2:duration=first:normalize=0,"
+                    "loudnorm=I=-19:TP=-1.5:LRA=8,afade=t=in:st=0:d=1.5,afade=t=out:st=34.5:d=1.5[out]",
+                    "-map", "[out]", "-ar", "32000", "-ac", "1", "-c:a", "libvorbis", "-q:a", "2.5",
+                    str(out_file),
+                ]
+                r_mix = subprocess.run(cmd_mix, check=False)
+                if r_mix.returncode == 0 and out_file.exists() and out_file.stat().st_size > 12000:
+                    mixed_ok = True
+                    amb_info = {
+                        "file": "amb_city_real.ogg",
+                        "source": f"{base_amb_url} + {crowd_url}",
+                        "duration_s": 36.0,
+                        "bytes": out_file.stat().st_size,
+                    }
+                    print(f"  [OK MIX] amb_city_real.ogg | 36.0s | {out_file.stat().st_size//1024:4d} KB | street+crowd/cafe!", flush=True)
+            if not mixed_ok:
+                ok, dur = transcode_audio(
+                    base_amb_raw, out_file,
+                    max_sec=36.0, fade_in_sec=1.5, fade_out_sec=1.5,
+                    sample_rate=32000, vorbis_q="2", loudnorm=True,
+                )
+                if ok and dur >= 8.0:
+                    amb_info = {
+                        "file": "amb_city_real.ogg",
+                        "source": base_amb_url,
+                        "duration_s": round(dur, 2),
+                        "bytes": out_file.stat().st_size,
+                    }
+                    print(f"  [OK] amb_city_real.ogg     | {dur:5.1f}s | {out_file.stat().st_size//1024:4d} KB | {base_amb_url}", flush=True)
         manifest["ambience"] = amb_info
 
         # 4. Fetch REAL recorded internet SFX (gunshot, drift screech, car horn)

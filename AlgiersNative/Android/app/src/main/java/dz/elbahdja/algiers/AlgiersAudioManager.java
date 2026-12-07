@@ -123,6 +123,7 @@ public final class AlgiersAudioManager {
 
     private volatile boolean muted = false;
     private volatile boolean adhanPlayingCall = false;
+    private final long sessionStartMs = System.currentTimeMillis();
     private volatile float volMaster   = 1.0f;
     private volatile float volEngine   = 0.85f;
     private volatile float volVoice    = 0.95f;
@@ -1100,12 +1101,15 @@ public final class AlgiersAudioManager {
             return;
         }
 
-        // Complete untruncated real human Algerian Adhan — ALWAYS starts from 00:00 and SILENCES ALL music/voices/ambience!
+        // v13.0.0: Complete untruncated real human Algerian Adhan — AUTOMATIC near any mosque AND
+        //          gentle periodic city-wide afternoon/sunset prayer call (always silences music/voices out of respect!)
         if (adhanPlayer != null) {
             try {
+                long now = System.currentTimeMillis();
                 boolean nearMosque = (mosqueProx01 > 0.14f);
-                if (!adhanPlayingCall && (manualAdhanActive || nearMosque)) {
-                    long now = System.currentTimeMillis();
+                boolean scheduledCityCall = (adhanLastFinishedMs == 0L && (now - sessionStartMs) >= 48_000L)
+                        || (adhanLastFinishedMs > 0L && (now - adhanLastFinishedMs) >= 360_000L);
+                if (!adhanPlayingCall && (manualAdhanActive || nearMosque || scheduledCityCall)) {
                     if (manualAdhanActive || adhanLastFinishedMs == 0L || (now - adhanLastFinishedMs) >= ADHAN_PAUSE_BETWEEN_CALLS_MS) {
                         adhanPlayer.seekTo(0);
                         adhanPlayer.start();
@@ -1113,7 +1117,7 @@ public final class AlgiersAudioManager {
                         enforceHardAdhanSilence();
                         if (subListener != null) {
                             subListener.onSubtitle(
-                                    "🕌 حيّ على الصلاة — الأذان الجزائري الكامل (تم كتم الأصوات احتراماً للأذان)",
+                                    "🕌 حيّ على الصلاة — أذان جامع الجزائر الأعظم (تلقائي · تم كتم الأصوات احتراماً)",
                                     "Complete Algerian Adhan — All voices/music muted out of respect",
                                     false, 5200L);
                         }
@@ -1122,7 +1126,7 @@ public final class AlgiersAudioManager {
                 if (adhanPlayingCall) {
                     // Guarantee ZERO music/voice/ambience slips in while Adhan plays!
                     enforceHardAdhanSilence();
-                    float base = manualAdhanActive ? 0.92f : Math.max(0.18f, Math.min(0.86f, mosqueProx01 * 0.88f));
+                    float base = manualAdhanActive ? 0.92f : Math.max(0.36f, Math.min(0.90f, mosqueProx01 * 0.92f));
                     float av = base * volAdhan * volMaster;
                     adhanPlayer.setVolume(av, av);
                 } else {

@@ -23,47 +23,47 @@ CLIPS = [
      "السلام عليكم عمي عمر، واش راك لاباس؟ جيت نقضي شوية صوالح من الحانوت.",
      "Salam Ammi Omar, how are you doing? Came to grab a few things from the shop."),
 
-    (137, "hanout_greet_omar.ogg", "AMMI_OMAR", "ar-TN-HediNeural", "ar-EG-ShakirNeural", "-6%", "-3Hz",
+    (137, "hanout_greet_omar.ogg", "AMMI_OMAR", "ar-DZ-IsmaelNeural", "ar-TN-HediNeural", "-6%", "-4Hz",
      "وعليكم السلام وليدي لاما، مرحبا بيك في حانوت عمي عمر! اليوم كاين كلش جديد وبارد، سيلكتو، حمود البيضاء، رامي، كانديا، بيمو، المرجان، وحتى الكارانطيطا والمحاجب سخونين. خير واش تحب!",
      "Wa alaykum salam my son LAMA, welcome to Hanout Ammi Omar! Today everything is fresh & cold: Selecto, Hamoud, Ramy, Candia, Bimo, El Mordjene, even hot Garantita and Mhajeb. Pick whatever you want!"),
 
-    (138, "hanout_buy_drink.ogg", "AMMI_OMAR", "ar-TN-HediNeural", "ar-EG-ShakirNeural", "-4%", "-2Hz",
+    (138, "hanout_buy_drink.ogg", "AMMI_OMAR", "ar-DZ-IsmaelNeural", "ar-TN-HediNeural", "-5%", "-3Hz",
      "هاك وليدي، باردة كي الثلج من الفريجيدار! بصحتك، تروي العطش في هاد السخانة تاع الدزاير.",
      "Here you go son, ice-cold right from the fridge! Enjoy it, beats this Algiers heat."),
 
-    (139, "hanout_buy_food.ogg", "AMMI_OMAR", "ar-TN-HediNeural", "ar-EG-ShakirNeural", "-5%", "-2Hz",
+    (139, "hanout_buy_food.ogg", "AMMI_OMAR", "ar-DZ-IsmaelNeural", "ar-TN-HediNeural", "-5%", "-3Hz",
      "بصحتك وراحتك! راهي سخونة مزالها تفور بالكمون والهريسة، تاكلها وترجعلك القوة تم تم.",
      "Enjoy your meal! Still steaming hot with cumin and harissa, gives you full energy right away."),
 
-    (140, "hanout_buy_snack.ogg", "AMMI_OMAR", "ar-TN-HediNeural", "ar-EG-ShakirNeural", "-4%", "-2Hz",
+    (140, "hanout_buy_snack.ogg", "AMMI_OMAR", "ar-DZ-IsmaelNeural", "ar-TN-HediNeural", "-5%", "-3Hz",
      "يعطيك الصحة، هادي سلعة بلادنا مية بالمية! صومام وبيمو والمرجان ما يتبدلوش، بالصحة وليدي.",
      "Good choice, 100% Algerian local goods! Soummam, Bimo and El Mordjene can't be beaten!"),
 
-    (141, "hanout_buy_cig.ogg", "AMMI_OMAR", "ar-TN-HediNeural", "ar-EG-ShakirNeural", "-6%", "-3Hz",
+    (141, "hanout_buy_cig.ogg", "AMMI_OMAR", "ar-DZ-IsmaelNeural", "ar-TN-HediNeural", "-6%", "-4Hz",
      "هاك الباكي تاع الريم، بصح ما تكثرش من الدخان يا وليدي، ربي يحفظك وتهلا في صحتك.",
      "Here's the Rym pack, but take it easy on the smoking son — look after your health!"),
 
-    (142, "hanout_no_money.ogg", "AMMI_OMAR", "ar-TN-HediNeural", "ar-EG-ShakirNeural", "-5%", "-3Hz",
+    (142, "hanout_no_money.ogg", "AMMI_OMAR", "ar-DZ-IsmaelNeural", "ar-TN-HediNeural", "-5%", "-4Hz",
      "آه يا لاما، الصرف راه ناقصك شوية! معليش وليدي، اخدم مهمة ولا زوج وارواح عند عمي عمر تلقى كلش واجد.",
      "Ah LAMA, you're a bit short on dinars! No problem son, finish a job or two and come right back to Ammi Omar."),
 
-    (143, "hanout_bye_omar.ogg", "AMMI_OMAR", "ar-TN-HediNeural", "ar-EG-ShakirNeural", "-5%", "-2Hz",
+    (143, "hanout_bye_omar.ogg", "AMMI_OMAR", "ar-DZ-IsmaelNeural", "ar-TN-HediNeural", "-5%", "-3Hz",
      "بسلامة وليدي لاما، طريق السلامة! كي تخرج بالموطو رد بالك من الدودانة والزحمة تاع الحومة.",
      "Take care son LAMA, safe ride! Watch out for the speedbumps and neighborhood traffic on your bike."),
 
-    (144, "hanout_thanks_lama.ogg", "LAMA", "ar-DZ-IsmaelNeural", "ar-TN-HediNeural", "+4%", "+1Hz",
+    (144, "hanout_thanks_lama.ogg", "LAMA", "ar-DZ-IsmaelNeural", "ar-TN-HediNeural", "+3%", "+2Hz",
      "يعطيك الصحة عمي عمر، ربي يباركلك في الحانوت! نتلاقاو غدوة إن شاء الله.",
      "Thanks a lot Ammi Omar, may your shop prosper! See you tomorrow inshallah."),
 
-    (145, "vendor_garantita.ogg", "VENDOR", "ar-DZ-IsmaelNeural", "ar-MA-JamalNeural", "+7%", "+2Hz",
+    (145, "vendor_garantita.ogg", "VENDOR", "ar-DZ-IsmaelNeural", "ar-TN-HediNeural", "+6%", "+2Hz",
      "كارانطيطا سخونة! محاجب حارين! أرواح عند حانوت عمي عمر، كلش بارد وسخون اليوم!",
      "Hot Garantita! Spicy Mhajeb! Come to Hanout Ammi Omar, everything fresh today!"),
 
-    (146, "hanout_buy_cafe.ogg", "AMMI_OMAR", "ar-TN-HediNeural", "ar-EG-ShakirNeural", "-5%", "-2Hz",
+    (146, "hanout_buy_cafe.ogg", "AMMI_OMAR", "ar-DZ-IsmaelNeural", "ar-TN-HediNeural", "-5%", "-3Hz",
      "هاك كاس أتاي بالنعناع وقهوة البهجة مضبوطة! تشربها تولي طاير في شوارع العاصمة.",
      "Here's mint tea and a proper El Bahdja espresso! You'll be flying through Algiers streets."),
 
-    (147, "hanout_greet_omar_2.ogg", "AMMI_OMAR", "ar-TN-HediNeural", "ar-EG-ShakirNeural", "-5%", "-2Hz",
+    (147, "hanout_greet_omar_2.ogg", "AMMI_OMAR", "ar-DZ-IsmaelNeural", "ar-TN-HediNeural", "-5%", "-3Hz",
      "أهلا بوليد الحومة! الحانوت حانوتك، شوف الفريجيدار راه معمر سيلكتو وحمود وإيفري.",
      "Hey neighborhood legend! Make yourself at home, the fridge is packed with Selecto, Hamoud and Ifri."),
 ]

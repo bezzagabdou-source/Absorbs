@@ -409,11 +409,13 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
     float vLat = state_.velocity.Dot(right);
     const float speedAbs = std::hypot(vFwd, vLat);
 
-    // v7.0.0: ultra-smooth agile GTA speed-sensitive steering (snappy low-speed city corners, silky high-speed grip!)
-    const float speedSteerScale = Lerp(1.12f, 0.38f, Smoothstep(10.0f, 48.0f, speedAbs));
-    const float returnRate = (std::abs(rawSteer) < 0.04f) ? 18.5f : 15.2f;
+    // v13.0.0: Silky Forza/GTA V speed-sensitive nonlinear steering (precise gentle center, agile city turns, rock-solid highway grip!)
+    const float shapedSteer = (rawSteer >= 0.0f ? 1.0f : -1.0f)
+                            * (0.62f * std::abs(rawSteer) + 0.38f * rawSteer * rawSteer);
+    const float speedSteerScale = Lerp(1.08f, 0.30f, Smoothstep(7.0f, 44.0f, speedAbs));
+    const float returnRate = (std::abs(rawSteer) < 0.04f) ? 14.5f : 11.8f;
     state_.steerInputSmoothed = Clamp(
-        ExpDecay(state_.steerInputSmoothed, rawSteer * speedSteerScale, returnRate, h), -1.0f, 1.0f);
+        ExpDecay(state_.steerInputSmoothed, shapedSteer * speedSteerScale, returnRate, h), -1.0f, 1.0f);
 
     // Ackermann inner/outer front wheel steering angles
     const float centerSteer = state_.steerInputSmoothed * DegToRad(spec_.maxSteerDeg);
@@ -489,8 +491,11 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
     const float leftY  = 0.5f * (wheelGroundY[0] + wheelGroundY[2]);
     const float rightY = 0.5f * (wheelGroundY[1] + wheelGroundY[3]);
 
-    state_.terrainPitchRad = std::atan2(frontY - rearY, spec_.wheelbaseM);
-    state_.terrainRollRad  = std::atan2(leftY - rightY, spec_.trackWidthM);
+    // v13.0.0: Plush damped terrain pitch/roll absorption over Algerian hillside slopes & dodane speedbumps!
+    const float rawTPitch = std::atan2(frontY - rearY, spec_.wheelbaseM);
+    const float rawTRoll  = std::atan2(leftY - rightY, spec_.trackWidthM);
+    state_.terrainPitchRad = ExpDecay(state_.terrainPitchRad, rawTPitch, 12.5f, h);
+    state_.terrainRollRad  = ExpDecay(state_.terrainRollRad,  rawTRoll,  12.5f, h);
 
     const SurfaceType surf = world.SampleSurfaceType(state_.position.x, state_.position.z);
     const float surfaceMu  = world.GetSurfaceFriction(surf);
@@ -592,19 +597,25 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
         vLat = 0.0f;
     }
 
-    state_.yawRate = Clamp(state_.yawRate + (yawTorque / izz) * h, -3.2f, 3.2f);
-    // Gentle ESP yaw damping keeps driving smooth and fun
+    state_.yawRate = Clamp(state_.yawRate + (yawTorque / izz) * h, -2.85f, 2.85f);
+    // v13.0.0: Intelligent progressive ESP yaw damping + subtle lateral grip assist -> buttery silky driving!
     if (!input.handbrake)
     {
-        state_.yawRate *= std::exp(-1.1f * h);
+        const float espRate = Lerp(1.85f, 3.10f, Smoothstep(8.0f, 38.0f, speedAbs));
+        state_.yawRate *= std::exp(-espRate * h);
+        // Smoothly damp unwanted sideways slide jitter when steering straight
+        if (std::abs(rawSteer) < 0.10f && speedAbs > 3.0f)
+        {
+            vLat = ExpDecay(vLat, 0.0f, 5.2f, h);
+        }
     }
     state_.yawRad += state_.yawRate * h;
 
-    // Weight transfer visual body pitch & roll + 4-wheel suspension compression
-    const float targetPitch = Clamp(-accelLong * 0.0042f, -0.06f, 0.06f);
-    const float targetRoll  = Clamp(accelLat * 0.0055f, -0.08f, 0.08f);
-    state_.bodyPitchRad = ExpDecay(state_.bodyPitchRad, targetPitch, 9.5f, h);
-    state_.bodyRollRad  = ExpDecay(state_.bodyRollRad, targetRoll, 8.5f, h);
+    // Weight transfer visual body pitch & roll + plush 4-wheel suspension compression
+    const float targetPitch = Clamp(-accelLong * 0.0038f, -0.055f, 0.055f);
+    const float targetRoll  = Clamp(accelLat * 0.0048f, -0.068f, 0.068f);
+    state_.bodyPitchRad = ExpDecay(state_.bodyPitchRad, targetPitch, 7.8f, h);
+    state_.bodyRollRad  = ExpDecay(state_.bodyRollRad,  targetRoll,  7.2f, h);
 
     for (int i = 0; i < 4; ++i)
     {
@@ -647,7 +658,8 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
     }
     else
     {
-        state_.position.y = newGroundY;
+        // v13.0.0: Plush hydraulic suspension smoothing over small road cracks & dodane speedbumps!
+        state_.position.y = std::max(newGroundY - 0.025f, ExpDecay(state_.position.y, newGroundY, 28.0f, h));
         vy = 0.0f;
         state_.grounded = true;
     }

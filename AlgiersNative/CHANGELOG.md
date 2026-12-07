@@ -4,6 +4,34 @@ All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** 
 
 ---
 
+## `v13.0.0` (2026-12-08) — *MEGA DZAIR REALISM: Golden Afternoon Lighting, Walkable Djamaa El Djazair, Zero Black Ground Box, Zero Red-Dot Flags, 12 Playing Kids, Studio Showroom Cards & DGSN Police SUV (CC0)*
+
+- **Warm Algerian Lighting, PBR Polish & Shadow Box Elimination (`GraphicsConfig.h`, `ShadersGLES.h`, `NativeEngine.{h,cpp}`):**
+  - Default time-of-day set to warm **`GoldenSunset`** (`nightFactor = 0.10f`, `4`-preset cycle `% 4`: `GoldenSunset`, `Midday`, `Dawn`, `Night`), alongside warmed sunlit `Midday` balancing inspired by real Algiers late-afternoon photography (`@DZAIRTHEGAME` style).
+  - Upgraded `kPbrFrag` automotive clearcoat specular (`uMatKind == 5`) and warm soft skin subsurface scattering (`uMatKind == 8`).
+  - Added **feathered radial ellipse AO shadow (`batchShadowEllipse_`, `uMatKind > 12.5`)** for vehicles and **removed all 6 hard square ground shadow boxes under characters** (hero LAMA, pedestrians, gang boss, bodyguard, rival shooters, grocer Ammi Omar — all rely strictly on soft 2-cascade CSM shadows).
+- **Walkable *Djamaa El Djazair* (`جامع الجزائر الأعظم`) + Re-Enabled Mosques + Automatic Adhan (`AlgiersBuilders.h`, `NativeEngine.cpp`, `AlgiersAudioManager.java`, `AlgiersSettingsOverlay.java`):**
+  - Set `kMosquesEnabled = true` and rebuilt `BuildDjamaaElDjazair()` hollow and walkable at `(245, max(2.2, y), -255)` (fast-travel slot **`#12`**): open `+Z` Sidi Boumediene portal, `168 m` square Maghrebi minaret, grand dome, 12 calla-lily columns, turquoise floral prayer carpet, illuminated translucent-onyx Mihrab, 7-step Minbar, circular golden chandelier, twin wudu fountains, 6 solid OBB wall colliders, stepped floor height logic (`isDjamaa`), and shadow-map casting.
+  - Added **19 praying worshipers** in Djamaa el Djazair, **6 in Ketchaoua**, and **3 in each neighborhood mosque (`mi < 4`)**.
+  - Updated `AlgiersAudioManager.java` to play the complete untruncated real human Algerian Adhan automatically both when near any mosque (`mosqueProx01 > 0.14`) and on a gentle periodic city-wide schedule (strictly silencing all music/voices/ambience out of respect).
+- **Maqam Echahid Overhaul & 100% Red-Dot Flag Removal (`AlgiersBuilders.h`, `NativeEngine.cpp`):**
+  - Removed all 3 procedural flat red-dot flags (keeping steel masts) and mounted GPU-waving star-and-crescent Algerian cloth flags across Maqam Echahid (`10` outer + `6` inner), all `3` DGSN police stations, and Djamaa el Djazair (`2`).
+  - Enriched Maqam plaza with `6` turquoise zellige pools, cedar benches, planter boxes, `6` monumental lighting pylons, and a `12`-post marble balustrade.
+- **3 DGSN Police Stations (`1548`) & 4th Verified GitHub CC0 Car (`Content/Models/GH_Innerscene_PoliceSUV.glb`):**
+  - Upgraded `BuildDgsnPoliceStation()` (entry boom arm, sentry LED, roof mast) + polished `T_DGSN_Police_Sign_D.jpg` (`الأمن الوطني · DGSN · 1548`) + placed **2 extra full 3D stations** at `(-208, -18)` and `(-278, -158)` with parked DGSN patrol SUVs.
+  - Baked and added **`GH_Innerscene_PoliceSUV.glb` (`CC0 1.0`, Innerscene via `mohammedemara48-code/police-command`, `20,334` tris, `920 KB`)** as **slot `99` (`EXT_GLB_COUNT = 100`)** and Showroom vehicle **`40`**.
+- **Rich El Houma Architecture, Clay Walls, Club Murals & 12 Playing Children (`NativeEngine.cpp`, `Content/Textures/`):**
+  - Expanded `BuildAlgiersStreetRealismV9()` to **92 varied houses** (hollow red *yajour*, half-plastered, Algerian mud/clay adobe **`T_Dz_Clay_Plaster_D.jpg`** [slot 54], Casbah stucco) with laundry lines, balconies, `≤52` shopfronts, **football club supporter murals (`T_Dz_Club_Mural_{1,2}.jpg`, slots 55–56)**, **72 red-white curb runs**, **88 trash clusters**, **52 compound walls** (alternating clay/plaster + `-yaw` OBB colliders), **12 commune welcome signs**, **multi-strand sagging catenary overhead wires (`ri < 10`)**, and **3-tier crowned smooth yellow-black Algerian *dodanes* (speedbumps)**.
+  - Added **12 small Algerian neighborhood children (`playingKids_`)** safely off-road in **3 mini street-football courtyards** (with an animated round 3D black-and-white soccer ball `meshSoccerBall_`) plus **1 joyful chasing/tag circle** near Maqam plaza.
+- **Photoreal Studio Showroom Cards (`41` Vehicles) & Ultra-Smooth Driving (`AlgiersShowroomDialogs.java`, `VehiclePhysics.cpp`, `NativeEngine.cpp`):**
+  - Replaced all vehicle preview thumbnails with **17 crisp `640×360` studio JPGs (`118dp` full-bleed cards)** and added Showroom slot **`40`** (`41` total: `7` motos + `34` cars, fixed tab counts).
+  - Upgraded `VehiclePhysics.cpp` with nonlinear speed-sensitive steering, damped chassis pitch/roll, ESP lateral stabilization, straight-line `vLat` damping, and hydraulic vertical suspension smoothing over *dodanes*; tuned separate vehicle/on-foot chase-camera `ExpDecay`.
+- **100% Authentic Algerian Neural Voices & Real Street/Café Ambience (`Tools/`):**
+  - Switched all **60 neural AI voice clips** (48 mission + 12 Hanout) to pure Algerian **`ar-DZ-IsmaelNeural` & `ar-DZ-AminaNeural`** with distinct character prosody (`rate`/`pitch`), `80 Hz–7.6 kHz` polish, fade-in/out & `-16 LUFS` normalization.
+  - Upgraded `fetch_real_human_audio.py` to blend real recorded Wikimedia street ambience with café/market crowd chatter inside `amb_city_real.ogg`.
+
+---
+
 ## `v12.0.0` (2026-12-07) — *Authentic Algiers / Dzair Realism, Zero Glitches, LAMA Moustache, Tactical Crouch/Cover & 3 GitHub CC0 Cars*
 
 - **Critical Glitch Elimination (`NativeEngine.cpp`, `NativeEngine.h`, `HumanSkin.h`):**

@@ -521,50 +521,51 @@ public final class AlgiersShowroomDialogs {
     }
 
     private static final VehCard[] VEHICLES = {
-        // ---- MOTORCYCLES (7) — Hero TMAX + 3 brand-new v9.0.0 Algerian Scooters + 3 bonus CC0 ----
-        new VehCard(0,  true, "ياماها TMAX 560 Tech MAX", "Yamaha TMAX 560 (Upgraded v9)", "⭐ ملك العاصمة",  "textures/shop/moto_tmax.jpg",    96, 94, 92),
-        new VehCard(34, true, "سكوتر درايفر 150",         "VMS Driver 150 GT",             "🆕 جديد v9.0",   "textures/shop/moto_driver.jpg",  74, 78, 95),
-        new VehCard(35, true, "سكوتر كوكسي 115",          "VMS Coxi / Cuxi 115",           "🆕 جديد v9.0",   "textures/shop/moto_coxi.jpg",    68, 74, 98),
-        new VehCard(36, true, "سكوتر جوكي 125",           "VMS Jockey / JOC-i 125",        "🆕 جديد v9.0",   "textures/shop/moto_jockey.jpg",  72, 80, 96),
-        new VehCard(31, true, "دراجة رياضية زرقاء",       "Algiers Blue Sportbike",        "🏍️ رياضية",      "textures/shop/moto_tmax.jpg",    94, 92, 86),
-        new VehCard(32, true, "دراجة الأمن الوطني DGSN",  "DGSN Police Motorcycle",        "🚓 أمن وطني",    "textures/shop/moto_driver.jpg",  88, 86, 89),
-        new VehCard(33, true, "سكوتر مديني أسود",         "Urban Matte Black Scooter",     "🛵 حومة",        "textures/shop/moto_jockey.jpg",  66, 72, 95),
+        // ---- MOTORCYCLES (7) — Real photorealistic studio vehicle photographs (v13.0.0!) ----
+        new VehCard(0,  true, "ياماها TMAX 560 Tech MAX", "Yamaha TMAX 560 Tech MAX",      "⭐ ملك العاصمة",  "textures/shop/moto_tmax.jpg",      96, 94, 92),
+        new VehCard(34, true, "سكوتر درايفر 150",         "VMS Driver 150 GT",             "🛵 أصلي 16",     "textures/shop/moto_driver.jpg",    74, 78, 95),
+        new VehCard(35, true, "سكوتر كوكسي 115",          "VMS Coxi / Cuxi 115",           "🛵 حومة 16",     "textures/shop/moto_coxi.jpg",      68, 74, 98),
+        new VehCard(36, true, "سكوتر جوكي 125",           "VMS Jockey / JOC-i 125",        "🛵 شبابية",      "textures/shop/moto_jockey.jpg",    72, 80, 96),
+        new VehCard(31, true, "دراجة رياضية زرقاء",       "Algiers Blue Sportbike",        "🏍️ رياضية",      "textures/shop/moto_jockey.jpg",    94, 92, 86),
+        new VehCard(32, true, "دراجة الأمن الوطني DGSN",  "DGSN Police Motorcycle",        "🚓 أمن 1548",    "textures/shop/moto_police.jpg",    88, 86, 89),
+        new VehCard(33, true, "سكوتر مديني أسود",         "Urban Matte Black Scooter",     "🛵 حومة",        "textures/shop/moto_coxi.jpg",      66, 72, 95),
 
-        // ---- ICONIC ALGERIAN CARS (6 studio-rendered heroes + 24 fleet cars) ----
-        new VehCard(1,  false, "طاكسي العاصمة صفراء 16",  "Renault Symbol Taxi DZ",        "🚕 أصيلة 16",    "textures/shop/car_taxi.jpg",       76, 72, 84),
-        new VehCard(3,  false, "فولكسفاغن غولف 7 GTI",    "VW Golf 7 GTI Sport",           "🔥 محبوبة الشباب","textures/shop/car_golf7.jpg",      92, 90, 90),
-        new VehCard(4,  false, "رونو كليو 4 GT Line",     "Renault Clio 4 GT",             "⚡ مدينة وسرعة", "textures/shop/car_clio4.jpg",      82, 80, 88),
-        new VehCard(5,  false, "بيجو 208 الحديثة",        "Peugeot 208 Allure",            "✨ أنيقة",       "textures/shop/car_peugeot208.jpg", 80, 78, 88),
-        new VehCard(6,  false, "داسيا سانديرو ستيبواي",   "Dacia Sandero Stepway",         "🚙 عملية",       "textures/shop/car_sandero.jpg",    75, 72, 82),
-        new VehCard(2,  false, "رونو سيمبول رمادية",      "Renault Symbol Sedan DZ",       "🚗 كلاسيكية",    "textures/shop/car_symbol.jpg",     76, 72, 84),
-        new VehCard(7,  false, "سيارة الأمن الوطني DGSN", "DGSN Police Sedan",             "🚨 شرطة 16",     "textures/shop/car_symbol.jpg",     88, 86, 85),
-        new VehCard(8,  false, "رباعية BRI للشرطة",       "BRI Police Tactical SUV",       "🚨 BRI",         "textures/shop/car_sandero.jpg",    86, 82, 80),
-        new VehCard(9,  false, "مرسيدس فاخرة C-Class",    "Mercedes Executive Sedan",      "💎 VIP",         "textures/shop/car_symbol.jpg",     94, 90, 88),
-        new VehCard(10, false, "بي إم دبليو 3-Series",    "BMW Sport 3-Series",            "🏁 دريفت",       "textures/shop/car_golf7.jpg",      95, 92, 91),
-        new VehCard(11, false, "أودي سيدان A4",           "Audi A4 Premium",               "💎 فاخرة",       "textures/shop/car_symbol.jpg",     93, 89, 89),
-        new VehCard(12, false, "داسيا داستر 4x4",         "Dacia Duster SUV",              "🏔️ 4x4",         "textures/shop/car_sandero.jpg",    78, 74, 82),
-        new VehCard(13, false, "تويوتا هايلكس",           "Toyota Hilux Pickup",           "🛻 قوية",        "textures/shop/car_sandero.jpg",    77, 73, 76),
-        new VehCard(14, false, "رونو كانغو 16",           "Renault Kangoo Utility",        "🚐 حانوت",       "textures/shop/car_peugeot208.jpg", 70, 66, 80),
-        new VehCard(15, false, "فورغون توصيل أبيض",       "White Delivery Van",            "🚐 توصيل",       "textures/shop/car_sandero.jpg",    68, 62, 72),
-        new VehCard(16, false, "كوبيه رياضية البهجة",     "Algiers GT Coupe",              "🏎️ GT",          "textures/shop/car_golf7.jpg",      96, 94, 90),
-        new VehCard(17, false, "هوندا سيفيك رياضية",      "Honda Civic Sport",             "⚡ يابانية",     "textures/shop/car_clio4.jpg",      86, 84, 88),
-        new VehCard(18, false, "تويوتا كورولا كلاسيك",    "Toyota Corolla DZ",             "🚗 متينة",       "textures/shop/car_symbol.jpg",     80, 76, 85),
-        new VehCard(19, false, "رباعية سوداء VIP",        "Black Executive SUV",           "🖤 VIP",         "textures/shop/car_sandero.jpg",    86, 82, 80),
-        new VehCard(20, false, "حافلة إيتوزا ETUSA",      "ETUSA Algiers City Bus",        "🚌 العاصمة",     "textures/shop/car_taxi.jpg",       62, 52, 62),
-        new VehCard(21, false, "إسعاف الحماية المدنية",   "Protection Civile Ambulance",   "🚑 طوارئ",       "textures/shop/car_sandero.jpg",    82, 78, 76),
-        new VehCard(22, false, "فاست باك فاخرة CLA",      "Luxury CLA Fastback",           "🏎️ سريعة",       "textures/shop/car_symbol.jpg",     94, 91, 89),
-        new VehCard(23, false, "كوبيه حمراء فاخرة",       "GT Red Supercar Coupe",         "🔴 سوبركار",     "textures/shop/car_clio4.jpg",      97, 96, 91),
-        new VehCard(24, false, "هايبركار البهجة زرقاء",   "El Bahdja Blue Hypercar",       "💎 300+ KM/H",   "textures/shop/car_golf7.jpg",      100, 99, 94),
-        new VehCard(25, false, "هاتشباك تيربو سوداء",     "Hot Hatch Turbo Black",         "🔥 تيربو",       "textures/shop/car_golf7.jpg",      91, 90, 92),
-        new VehCard(26, false, "سيارة فارهة فضية GT",     "Silver Grand Tourer",           "✨ فارهة",       "textures/shop/car_peugeot208.jpg", 95, 92, 90),
-        new VehCard(27, false, "رباعية رياضية بيضاء",     "White Sport SUV",               "🚙 سبور",        "textures/shop/car_sandero.jpg",    88, 85, 83),
-        new VehCard(28, false, "كلاسيكية جزائرية عتيقة",  "Algiers Vintage Classic",       "🏛️ تراث",        "textures/shop/car_symbol.jpg",     78, 72, 80),
-        new VehCard(29, false, "مدرعة BRI رباعية",        "BRI Armored 4x4",               "🛡️ مدرعة",       "textures/shop/car_sandero.jpg",    80, 74, 72),
-        new VehCard(30, false, "طاكسي كلاسيكية قديمة",    "Vintage Algiers Taxi",          "🚕 زمن جميل",    "textures/shop/car_taxi.jpg",       75, 70, 81),
-        // ---- v12.0.0 NEW VERIFIED GITHUB CC0 1.0 REALISTIC 3D CARS (Innerscene 3D Library!) ----
-        new VehCard(37, false, "سيدان زرقاء أصلية (CC0)",  "Innerscene Sedan 16.3K",        "🌐 GitHub v12",  "textures/shop/car_symbol.jpg",     86, 84, 90),
-        new VehCard(38, false, "هاتشباك فضية 5 أبواب",     "Innerscene Compact Hatch 19.8K","🌐 GitHub v12",  "textures/shop/car_peugeot208.jpg", 84, 83, 93),
-        new VehCard(39, false, "فورغون العاصمة أبيض",      "Innerscene Fourgon Van 19.9K",  "🌐 GitHub v12",  "textures/shop/car_sandero.jpg",    72, 66, 76),
+        // ---- ICONIC ALGERIAN CARS (34 real photographic preview cards — zero blocky model renders!) ----
+        new VehCard(1,  false, "طاكسي العاصمة صفراء 16",  "Renault Symbol Taxi DZ",        "🚕 أصيلة 16",    "textures/shop/car_taxi.jpg",        76, 72, 84),
+        new VehCard(3,  false, "فولكسفاغن غولف 7 GTI",    "VW Golf 7 GTI Sport",           "🔥 محبوبة الشباب","textures/shop/car_golf7.jpg",       92, 90, 90),
+        new VehCard(4,  false, "رونو كليو 4 GT Line",     "Renault Clio 4 GT Line",        "⚡ مدينة وسرعة", "textures/shop/car_clio4.jpg",       82, 80, 88),
+        new VehCard(5,  false, "بيجو 208 الحديثة",        "Peugeot 208 Allure",            "✨ أنيقة",       "textures/shop/car_peugeot208.jpg",  80, 78, 88),
+        new VehCard(6,  false, "داسيا سانديرو ستيبواي",   "Dacia Sandero Stepway",         "🚙 عملية",       "textures/shop/car_sandero.jpg",     75, 72, 82),
+        new VehCard(2,  false, "رونو سيمبول رمادية",      "Renault Symbol Sedan DZ",       "🚗 كلاسيكية",    "textures/shop/car_symbol.jpg",      76, 72, 84),
+        new VehCard(40, false, "رباعية الأمن الوطني 1548","DGSN Innerscene Police SUV CC0","🆕 شرطة v13",    "textures/shop/car_bri_suv.jpg",     90, 88, 86),
+        new VehCard(7,  false, "سيارة الأمن الوطني DGSN", "DGSN Police Sedan 1548",        "🚨 شرطة 1548",   "textures/shop/car_police_dz.jpg",   88, 86, 85),
+        new VehCard(8,  false, "رباعية BRI للشرطة",       "BRI Police Tactical SUV",       "🚨 BRI",         "textures/shop/car_bri_suv.jpg",     86, 82, 80),
+        new VehCard(9,  false, "مرسيدس فاخرة C-Class",    "Mercedes Executive Sedan",      "💎 VIP",         "textures/shop/car_symbol.jpg",      94, 90, 88),
+        new VehCard(10, false, "بي إم دبليو 3-Series",    "BMW Sport 3-Series",            "🏁 دريفت",       "textures/shop/car_sedan_blue.jpg",  95, 92, 91),
+        new VehCard(11, false, "أودي سيدان A4",           "Audi A4 Premium",               "💎 فاخرة",       "textures/shop/car_peugeot208.jpg",  93, 89, 89),
+        new VehCard(12, false, "داسيا داستر 4x4",         "Dacia Duster SUV",              "🏔️ 4x4",         "textures/shop/car_sandero.jpg",     78, 74, 82),
+        new VehCard(13, false, "تويوتا هايلكس",           "Toyota Hilux Pickup",           "🛻 قوية",        "textures/shop/car_sandero.jpg",     77, 73, 76),
+        new VehCard(14, false, "رونو كانغو 16",           "Renault Kangoo Utility",        "🚐 حانوت",       "textures/shop/car_peugeot208.jpg",  70, 66, 80),
+        new VehCard(15, false, "فورغون توصيل أبيض",       "White Delivery Van",            "🚐 توصيل",       "textures/shop/car_golf7.jpg",       68, 62, 72),
+        new VehCard(16, false, "كوبيه رياضية البهجة",     "Algiers GT Coupe",              "🏎️ GT",          "textures/shop/car_clio4.jpg",       96, 94, 90),
+        new VehCard(17, false, "هوندا سيفيك رياضية",      "Honda Civic Sport",             "⚡ يابانية",     "textures/shop/car_clio4.jpg",       86, 84, 88),
+        new VehCard(18, false, "تويوتا كورولا كلاسيك",    "Toyota Corolla DZ",             "🚗 متينة",       "textures/shop/car_symbol.jpg",      80, 76, 85),
+        new VehCard(19, false, "رباعية سوداء VIP",        "Black Executive SUV",           "🖤 VIP",         "textures/shop/car_vip_black.jpg",   86, 82, 80),
+        new VehCard(20, false, "حافلة إيتوزا ETUSA",      "ETUSA Algiers City Bus",        "🚌 العاصمة",     "textures/shop/car_sedan_blue.jpg",  62, 52, 62),
+        new VehCard(21, false, "إسعاف الحماية المدنية",   "Protection Civile Ambulance",   "🚑 طوارئ",       "textures/shop/car_golf7.jpg",       82, 78, 76),
+        new VehCard(22, false, "فاست باك فاخرة CLA",      "Luxury CLA Fastback",           "🏎️ سريعة",       "textures/shop/car_peugeot208.jpg",  94, 91, 89),
+        new VehCard(23, false, "كوبيه حمراء فاخرة",       "GT Red Supercar Coupe",         "🔴 سوبركار",     "textures/shop/car_clio4.jpg",       97, 96, 91),
+        new VehCard(24, false, "هايبركار البهجة زرقاء",   "El Bahdja Blue Hypercar",       "💎 300+ KM/H",   "textures/shop/car_hyper_blue.jpg", 100, 99, 94),
+        new VehCard(25, false, "هاتشباك تيربو سوداء",     "Hot Hatch Turbo Black",         "🔥 تيربو",       "textures/shop/car_turbo_black.jpg", 91, 90, 92),
+        new VehCard(26, false, "سيارة فارهة فضية GT",     "Silver Grand Tourer",           "✨ فارهة",       "textures/shop/car_peugeot208.jpg",  95, 92, 90),
+        new VehCard(27, false, "رباعية رياضية بيضاء",     "White Sport SUV",               "🚙 سبور",        "textures/shop/car_golf7.jpg",       88, 85, 83),
+        new VehCard(28, false, "كلاسيكية جزائرية عتيقة",  "Algiers Vintage Classic",       "🏛️ تراث",        "textures/shop/car_symbol.jpg",      78, 72, 80),
+        new VehCard(29, false, "مدرعة BRI رباعية",        "BRI Armored 4x4",               "🛡️ مدرعة",       "textures/shop/car_bri_suv.jpg",     80, 74, 72),
+        new VehCard(30, false, "طاكسي كلاسيكية قديمة",    "Vintage Algiers Taxi",          "🚕 زمن جميل",    "textures/shop/car_taxi.jpg",        75, 70, 81),
+        // ---- VERIFIED GITHUB CC0 1.0 REALISTIC 3D CARS (Innerscene 3D Library!) ----
+        new VehCard(37, false, "سيدان زرقاء أصلية (CC0)",  "Innerscene Sedan 16.3K",        "🌐 GitHub CC0",  "textures/shop/car_sedan_blue.jpg",  86, 84, 90),
+        new VehCard(38, false, "هاتشباك فضية 5 أبواب",     "Innerscene Compact Hatch 19.8K","🌐 GitHub CC0",  "textures/shop/car_peugeot208.jpg",  84, 83, 93),
+        new VehCard(39, false, "فورغون العاصمة أبيض",      "Innerscene Fourgon Van 19.9K",  "🌐 GitHub CC0",  "textures/shop/car_sandero.jpg",     72, 66, 76),
     };
 
     public static void openVehicleShowroom(Context ctx, Host host) {
@@ -625,7 +626,7 @@ public final class AlgiersShowroomDialogs {
         final Dialog dlg = createImmersiveDialog(ctx, root, 94, 92);
         btnClose.setOnClickListener(v -> dlg.dismiss());
 
-        final String[] tNames = {"🌟 الكل (37)", "🏍️ الدراجات والسكوتر (7)", "🚗 السيارات الجزائرية (30)"};
+        final String[] tNames = {"🌟 الكل (41)", "🏍️ الدراجات والسكوتر (7)", "🚗 السيارات الجزائرية (34)"};
         final Runnable[] rebuild = new Runnable[1];
         rebuild[0] = () -> {
             tabsRow.removeAllViews();
@@ -691,7 +692,7 @@ public final class AlgiersShowroomDialogs {
         Bitmap bmp = loadShopBitmap(ctx, vc.asset);
         if (bmp != null) iv.setImageBitmap(bmp);
         else iv.setBackgroundColor(0xFF10243A);
-        imgBox.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 88)));
+        imgBox.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 118)));
 
         TextView tvTag = new TextView(ctx);
         tvTag.setText(vc.tag);
@@ -704,7 +705,7 @@ public final class AlgiersShowroomDialogs {
         tLp.gravity = Gravity.TOP | Gravity.START;
         tLp.setMargins(dp(ctx, 4), dp(ctx, 4), dp(ctx, 4), dp(ctx, 4));
         imgBox.addView(tvTag, tLp);
-        card.addView(imgBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 88)));
+        card.addView(imgBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 118)));
 
         TextView tvName = new TextView(ctx);
         tvName.setText(vc.nameAr);
