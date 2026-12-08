@@ -884,7 +884,7 @@ static void StylePill(UIView *v, UIColor *bg, UIColor *border, CGFloat bw, CGFlo
     DzEngine_CopyHudTelemetry(_engine, _hudSnap, 208);
 
     const int glbLoaded = (int)_hudSnap[97];
-    const int glbTotal = _glbLoader ? std::max(100, _glbLoader->TotalCount()) : 100;
+    const int glbTotal = _glbLoader ? std::max(100, _glbLoader->GetTotalCount()) : 100;
 
     if (!_inGame) {
         float pct = fminf(1.0f, (float)glbLoaded / (float)std::max(1, glbTotal));
