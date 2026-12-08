@@ -34,46 +34,44 @@ struct QualityProfile
 // v16.0.0 TITAN ENGINE: Always-crisp 2048 HD Fast-Z hardware shadows (8 MB DEPTH16 single-cascade on 4GB,
 //                       16 MB dual-cascade 4096x2048 on 6GB/8GB+) with staggered far refresh & tight cull!
 inline constexpr QualityProfile kQualityProfiles[4] = {
-    // 0: Low — battery / 2-3GB phones (crisp 1024 Fast-Z shadow, bilinear mipmaps, ultra-light draw radius)
+    // 0: Low — battery / 2-3GB phones (crisp 1024 Fast-Z shadow, 2x Aniso, clean anti-shimmer view)
     {
         "Low",
-        135.0f,
+        155.0f,
         1024, 1, 1,
-        36.0f, 0.0f,
-        48.0f, 0.0f,
-        false, 1.0f, 256,
+        38.0f, 0.0f,
+        50.0f, 0.0f,
+        true, 2.0f, 384,
         false, false
     },
-    // 1: Medium — v17.0.0 SILKY 60FPS preset! Wide 210m skyline (shows distant Algiers buildings & MCA murals clearly!),
-    //             fast 1024x1024 DEPTH16 shadow (4x lighter GPU bandwidth = locked silky framerate on all Android phones!),
-    //             4x Aniso, bilinear mipmaps, crisp sun shafts & film grade!
+    // 1: Medium — v18.0.0 APEX REALISM 60FPS preset! Trilinear mipmaps + 4x Aniso eliminate ALL ground/wall shimmering!
     {
         "Medium",
-        210.0f,
+        225.0f,
         1024, 1, 1,
         44.0f, 0.0f,
         58.0f, 0.0f,
-        false, 4.0f, 384,
+        true, 4.0f, 512,
         true, true
     },
-    // 2: High — 6GB phones: TRUE 2048x2048 Fast-Z HD shadow (1 tight cascade = HALF shadow draw calls, crisp shadows!), 260m skyline!
+    // 2: High — 6GB phones: TRUE 2048x2048 Fast-Z HD shadow + trilinear mipmaps + 8x Aniso, 275m crisp skyline!
     {
         "High",
-        260.0f,
+        275.0f,
         2048, 1, 1,
         52.0f, 0.0f,
         68.0f, 0.0f,
-        false, 4.0f, 512,
+        true, 8.0f, 640,
         true, true
     },
-    // 3: Ultra4K — 8GB+ flagship phones: 2048x2048 x 2 Fast-Z CSM, 8x Aniso, trilinear mipmaps, 350m skyline!
+    // 3: Ultra4K — 8GB+ flagship phones: 2048x2048 x 2 Fast-Z CSM, 8x Aniso, trilinear mipmaps, 360m skyline!
     {
         "Ultra4K",
-        350.0f,
+        360.0f,
         2048, 2, 3,
         34.0f, 152.0f,
         50.0f, 174.0f,
-        true, 8.0f, 768,
+        true, 8.0f, 1024,
         true, true
     }
 };

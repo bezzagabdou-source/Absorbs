@@ -30,6 +30,23 @@ All **96 external `.glb` models** (`1,855,618` total triangles) downloaded durin
   - **Author:** ALGER HOMTI / El Bahdja Project (`AlgiersNative/Tools/AssetForge/`)
   - **License:** Project Original
 
+- **56 parametric ultra-detailed opaque vehicles (`Tools/AssetForge/UltraCarFleet.h` — v18.0.0):**
+  - Led by BMW M4 Competition G82 (`@m4abod` Isle of Man Green + Yellow CSL Laser DRL), plus 55 German/AMG/Audi/VW/Cupra/Supercar/Hypercar/Muscle/JDM/Algerian-street & SUV models with recessed laser headlights, horned M side mirrors, carbon aero splitters/canards/diffusers, concave forged wheels, drilled brake discs, painted calipers, and Wilaya 16 plates.
+  - **Author:** ALGER HOMTI / El Bahdja Project
+  - **License:** Project Original
+
+---
+
+## 2B. Open-Source GitHub Shaders & Graphics Algorithms (`Android/app/src/main/cpp/ShadersGLES.h` — v18.0.0)
+
+| Project | Repository | License | Techniques Adapted |
+| --- | --- | --- | --- |
+| **Google Filament** | `https://github.com/google/filament` | `Apache-2.0` | Lagrange-identity GGX NDF (`filamentD_GGX`), `SpecularAO_Lagarde` (`filamentSpecularAO`), mobile geometric specular anti-aliasing |
+| **Khronos PBR Neutral Tone Mapper** | `https://github.com/KhronosGroup/ToneMapping` | `Apache-2.0` | `PBRNeutralToneMapping` hue-preserving highlight rolloff (`PBR_Neutral/pbrNeutral.glsl`) |
+| **glsl-atmosphere** | `https://github.com/wwwtyro/glsl-atmosphere` | `Unlicense` | 6-step physical Rayleigh + Cornette-Shanks Mie atmospheric sky scattering (`physicalAtmosphere`) |
+| **opengl_sky** | `https://github.com/shff/opengl_sky` | `MIT` | Multi-layer FBM cirrus/cumulus cloud reference and night extinction balance |
+| **Tokuyoshi & Kaplanyan (I3D 2019)** | Screen-space normal-variance specular AA | Academic / Apache-2.0 | `dFdx/dFdy(N)` roughness variance filter (`filamentSpecularAA`) eliminating pixel fireflies/shimmer |
+
 ---
 
 ## 3. Textures & Surface Maps (`Content/Textures/`)

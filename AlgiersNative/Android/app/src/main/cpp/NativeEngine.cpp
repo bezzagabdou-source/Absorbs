@@ -1,5 +1,6 @@
 #include "NativeEngine.h"
 #include "AlgiersBuilders.h"
+#include "UltraCarFleet.h"
 #include "GraphicsConfig.h"
 #include "ShadersGLES.h"
 
@@ -254,16 +255,16 @@ NativeEngine::NativeEngine()
     // v16.0.0: Yamaha TMAX 560 parked cleanly beside hero on flat granite promenade (r=48.7m — NEVER inside Maqam stairs!)
     tmax_.Reset({4.8f, 42.0f, 48.5f}, DegToRad(-24.0f), world_);
 
-    // v16.0.0: All 7 Algerian street cars parked neatly in crisp symmetrical 6m parking bays facing Maqam Echahid!
+    // v18.0.0: Iconic showcase parking bays facing Maqam Echahid — led by the hero BMW M4 Competition G82 @m4abod!
     struct ParkSpot { float x, z, yawDeg; };
     const ParkSpot spots[7] = {
-        { -7.5f,  54.2f,  0.0f}, // 0: Renault Symbol Taxi (Yellow!) — West Bay 1
-        {  7.5f,  54.2f,  0.0f}, // 1: Renault Symbol Civilian (Pearl White) — East Bay 1
-        {-13.5f,  54.2f,  0.0f}, // 2: VW Golf 7 GTI (Lapiz Blue!) — West Bay 2
-        { 13.5f,  54.2f,  0.0f}, // 3: Renault Clio 4 GT-Line (Flame Red) — East Bay 2
-        {-19.5f,  54.2f,  0.0f}, // 4: Peugeot 208 Allure (Teal Blue) — West Bay 3
-        { 19.5f,  54.2f,  0.0f}, // 5: Dacia Sandero Stepway (Orange) — East Bay 3
-        {-25.5f,  54.2f,  0.0f}, // 6: Hyundai Accent RB (Emerald) — West Bay 4
+        { -5.8f,  52.6f,  22.0f}, // 0: BMW M4 Competition G82 @m4abod (Isle of Man Green + Yellow CSL DRL!)
+        {  6.2f,  52.6f, -22.0f}, // 1: Mercedes-AMG G63 Brabus 800 (Matte Obsidian Black!)
+        {-12.6f,  54.2f,   8.0f}, // 2: Lamborghini Huracan STO (Arancio Xanto Orange!)
+        { 12.8f,  54.2f,  -8.0f}, // 3: Audi RS6 Avant C8 (Nardo Grey!)
+        {-19.2f,  54.2f,   0.0f}, // 4: Nissan GT-R R35 Nismo (Bayside Blue!)
+        { 19.2f,  54.2f,   0.0f}, // 5: Renault Symbol Taxi (Classic Algiers Yellow CC0 GLB!)
+        {-25.6f,  54.2f,   0.0f}, // 6: VW Golf 8 R (Lapiz Blue!)
     };
     Core::DeterministicRng plateRng(202616ULL, 16ULL);
     for (size_t i = 0; i < cars_.size() && i < 7; ++i)
@@ -565,6 +566,7 @@ void NativeEngine::ShutdownGL()
     meshStreetRealismV9_.Destroy();
     for (auto& cm : meshCars_) cm.Destroy();
     meshCars_.clear();
+    for (int u = 0; u < ULTRA_CAR_COUNT; ++u) ultraCarCache_[u].Destroy();
     meshKrondari_.Destroy();
     meshPistol_.Destroy();
     meshHumanTorso_.Destroy();
@@ -1705,8 +1707,10 @@ GpuMesh NativeEngine::UploadSceneModel(const AssetForge::SceneModel& model, floa
         b.alphaBlend = mat.alphaBlend;
 
         const std::string& mn = mat.name;
-        // v17.0.0: Strictly forbid transparent vehicle materials anywhere in procedural meshes!
-        const bool isVehMat = (mn.find("Car_") != std::string::npos || mn.find("TMAX_") != std::string::npos ||
+        // v18.0.0: Strictly forbid transparent vehicle materials anywhere in procedural & UltraCarFleet meshes!
+        const bool isUltraCar = (mn.find("UltraCar_") != std::string::npos);
+        const bool isVehMat = (isUltraCar ||
+                               mn.find("Car_") != std::string::npos || mn.find("TMAX_") != std::string::npos ||
                                mn.find("Symbol") != std::string::npos || mn.find("Golf") != std::string::npos ||
                                mn.find("Clio") != std::string::npos || mn.find("Peugeot") != std::string::npos ||
                                mn.find("Dacia") != std::string::npos || mn.find("Hyundai") != std::string::npos ||
@@ -1715,6 +1719,19 @@ GpuMesh NativeEngine::UploadSceneModel(const AssetForge::SceneModel& model, floa
         {
             b.alpha = 1.0f;
             b.alphaBlend = false;
+            if (isUltraCar)
+            {
+                const bool isLed = (mn.find("LED") != std::string::npos);
+                if (!isLed && (mn.find("_Paint") != std::string::npos ||
+                               mn.find("_Carbon") != std::string::npos ||
+                               mn.find("_Glass") != std::string::npos ||
+                               mn.find("_Stripe") != std::string::npos ||
+                               mn.find("_Caliper") != std::string::npos ||
+                               mn.find("_Mirror") != std::string::npos))
+                {
+                    b.matKind = 5.0f; // Opaque automotive paint/clearcoat shader branch!
+                }
+            }
         }
         if      (mn == "Human_Primary")   { b.humanTintChannel = 1; b.matKind = 9.0f; }
         else if (mn == "Human_Secondary") { b.humanTintChannel = 2; b.matKind = 9.0f; }
@@ -1739,7 +1756,9 @@ GpuMesh NativeEngine::UploadSceneModel(const AssetForge::SceneModel& model, floa
         const bool isPaint = (mn.find("_Paint") != std::string::npos ||
                               mn.find("TMAX_Fairing") != std::string::npos);
         b.isPaintSlot = isPaint;
-        b.clearcoat = isPaint ? clearcoatForPaint : 0.0f;
+        b.clearcoat = isPaint ? ((isUltraCar && mat.roughness > 0.30f) ? 0.14f : clearcoatForPaint)
+                    : (isUltraCar && (mn.find("_Carbon") != std::string::npos || mn.find("_Glass") != std::string::npos))
+                      ? 0.56f : 0.0f;
 
         // Auto-bind seamless world-space & UV HD PBR textures by architectural material class!
         if (mn == "Human_FaceTex" || mn == "Human_LacosteTex" ||
@@ -3602,6 +3621,9 @@ void NativeEngine::BuildDzairStreetDetails()
                     const float cy = world_.SampleTerrainHeight(cx, cz);
                     if (cy < 0.8f) continue;
                     cb.AddBox(matC, {cx, cy + 0.04f, cz}, {0.30f, 0.28f, actualLen * 0.96f}, -yaw);
+                    // v18.0.0: Subtle beveled top cap edge on Algerian curbstones for crisp sunlight catch!
+                    cb.AddBox(matC, {cx + rgtX * side * 0.02f, cy + 0.185f, cz + rgtZ * side * 0.02f},
+                              {0.25f, 0.03f, actualLen * 0.95f}, -yaw);
                 }
                 // Tile sidewalk strips (every 2 blocks = ~5.2m for low draw overhead!)
                 if (k % 2 == 0)
@@ -3972,6 +3994,7 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
                                               : ((v - 1) % static_cast<int>(cars_.size()));
                 // v12.0.0: Persist exact GLB model & color PER CAR (never reverts or morphs when exiting!)
                 carGlbSlot_[physIdx] = chosenGlb;
+                carUltraId_[physIdx] = -1;
                 carWheelSpin_[physIdx] = 0.0f;
                 carSteerRad_[physIdx] = 0.0f;
                 customCarGlbOverride_ = -1;
@@ -3981,6 +4004,25 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
                 wheelSpinRad_ = 0.0f;
                 steerSmoothRad_ = 0.0f;
                 hero_.BeginMountVehicle(activeVehicleIdx_, false);
+                PushAudio(AE_CAR_DOOR_SLAM);
+                PushAudio(AE_HORN_DZ);
+            }
+            else if (v >= 41 && v < 41 + ULTRA_CAR_COUNT)
+            {
+                // v18.0.0: 56 Ultra-Detailed Opaque Legendary Cars (slot 41 = #0 BMW M4 Competition G82 @m4abod .. slot 96 = #55!)
+                const int ultraId = v - 41;
+                const int physIdx = (ultraId == 0) ? 0 : (1 + ((ultraId - 1) % std::max(1, static_cast<int>(cars_.size()) - 1)));
+                carUltraId_[physIdx] = ultraId;
+                carWheelSpin_[physIdx] = 0.0f;
+                carSteerRad_[physIdx] = 0.0f;
+                customCarGlbOverride_ = -1;
+                carHidden_[physIdx] = false;
+                cars_[static_cast<size_t>(physIdx)].Reset(basePos, yaw, world_);
+                activeVehicleIdx_ = 1 + physIdx;
+                wheelSpinRad_ = 0.0f;
+                steerSmoothRad_ = 0.0f;
+                hero_.BeginMountVehicle(activeVehicleIdx_, false);
+                EnsureUltraCarBuilt(ultraId);
                 PushAudio(AE_CAR_DOOR_SLAM);
                 PushAudio(AE_HORN_DZ);
             }
@@ -7178,25 +7220,37 @@ void NativeEngine::RenderFrame(float dtSec)
             cRenderPos, cs.yawRad,
             cs.terrainPitchRad + cs.bodyPitchRad,
             cs.terrainRollRad + cs.bodyRollRad);
-        static constexpr int kDefaultPlayerCarGlb[7] = {0, 1, 2, 3, 4, 5, 8};
-        const int glbSlot = (carGlbSlot_[i] >= 0 && carGlbSlot_[i] < EXT_GLB_COUNT)
-                          ? carGlbSlot_[i]
-                          : kDefaultPlayerCarGlb[i % 7];
-        // Keep persistent GLB active out to maxDrawDist when it is already ready, so a white parked car never pops to a different colored mesh!
-        const bool usedGlb = extGlbs_[glbSlot].ready && LengthXZ(cs.position - pPos) < std::max(extLodDist * 1.45f, 190.0f);
-        RenderGroundContactShadow(cRenderPos, sp.trackWidthM * 0.64f, sp.lengthM * 0.50f, cs.yawRad, 0.54f);
-        if (usedGlb)
+        const int uId = carUltraId_[i];
+        const bool isUltra = (uId >= 0 && uId < ULTRA_CAR_COUNT);
+        const float spin = isActiveCar ? wheelSpinRad_ : carWheelSpin_[i];
+        const float steer = isActiveCar ? steerSmoothRad_ : carSteerRad_[i];
+        if (isUltra)
         {
-            const float spin = isActiveCar ? wheelSpinRad_ : carWheelSpin_[i];
-            const float steer = isActiveCar ? steerSmoothRad_ : carSteerRad_[i];
-            RenderExternalGlbVehicle(glbSlot, cm, spin, steer, false, nullptr);
+            const auto& ud = AssetForge::kUltraCarCatalog[uId];
+            RenderGroundContactShadow(cRenderPos, ud.widthM * 0.58f, ud.lengthM * 0.51f, cs.yawRad, 0.58f);
+            RenderUltraCar(uId, cm, spin, steer, cs.brakeLightsOn,
+                           (isActiveCar && headlightsOn_) || nightFactor_ > 0.30f, false, nullptr);
         }
         else
         {
-            RenderPbrMesh(meshCars_[i], cm, nullptr, false, nullptr,
-                          cs.brakeLightsOn ? 2.4f : (1.0f + nightFactor_ * 1.9f));
+            static constexpr int kDefaultPlayerCarGlb[7] = {0, 1, 2, 3, 4, 5, 8};
+            const int glbSlot = (carGlbSlot_[i] >= 0 && carGlbSlot_[i] < EXT_GLB_COUNT)
+                              ? carGlbSlot_[i]
+                              : kDefaultPlayerCarGlb[i % 7];
+            const bool usedGlb = extGlbs_[glbSlot].ready && LengthXZ(cs.position - pPos) < std::max(extLodDist * 1.45f, 190.0f);
+            RenderGroundContactShadow(cRenderPos, sp.trackWidthM * 0.64f, sp.lengthM * 0.50f, cs.yawRad, 0.54f);
+            if (usedGlb)
+            {
+                RenderExternalGlbVehicle(glbSlot, cm, spin, steer, false, nullptr);
+            }
+            else
+            {
+                RenderPbrMesh(meshCars_[i], cm, nullptr, false, nullptr,
+                              cs.brakeLightsOn ? 2.4f : (1.0f + nightFactor_ * 1.9f));
+            }
         }
-        // Only overlay procedural 3D wheels on fallback procedural car (ZERO double-wheels on CC0 GLB cars!)
+        // Only overlay procedural 3D wheels on fallback procedural car (ZERO double-wheels on CC0 GLB or UltraCar!)
+        const bool usedGlb = isUltra || (carGlbSlot_[i] >= 0 && carGlbSlot_[i] < EXT_GLB_COUNT && extGlbs_[carGlbSlot_[i]].ready);
         if (isActiveCar)
         {
             // Keep per-car saved spin/steer updated live every frame
@@ -7218,8 +7272,8 @@ void NativeEngine::RenderFrame(float dtSec)
                                       halfT, -halfW, halfW, 0.34f,
                                       steerSmoothRad_, wheelSpinRad_, false, nullptr);
             }
-            // Glowing red rear brake-light LEDs when braking!
-            if (cs.brakeLightsOn)
+            // Glowing red rear brake-light LEDs when braking (skip on UltraCar — built-in recessed OLED taillights boost directly!)
+            if (cs.brakeLightsOn && !isUltra)
             {
                 const Vec3 brCol{1.0f, 0.12f, 0.10f};
                 batchUnitBox_.emissive = {3.8f, 0.25f, 0.18f};
@@ -7230,8 +7284,8 @@ void NativeEngine::RenderFrame(float dtSec)
                 }
                 batchUnitBox_.emissive = {0, 0, 0};
             }
-            // High-beam warm-white LED headlight cones when headlights toggled ON (or at night!)
-            if (headlightsOn_ || nightFactor_ > 0.35f)
+            // High-beam warm-white LED headlight cones when headlights toggled ON (skip on UltraCar — built-in laser DRL!)
+            if ((headlightsOn_ || nightFactor_ > 0.35f) && !isUltra)
             {
                 const Vec3 hlCol{1.0f, 0.96f, 0.84f};
                 batchUnitBox_.emissive = {3.2f, 3.0f, 2.5f};
@@ -7256,24 +7310,28 @@ void NativeEngine::RenderFrame(float dtSec)
             }
         }
 
-        const float gCl = (sp.model == Core::AlgerianCarModel::DaciaSanderoStepway) ? 0.22f : 0.16f;
-        // White Front Plate (faces -Z) & Yellow Rear Plate (faces +Z)
-        batchTexQuad_.texSlot = TEX_PLATE_WHITE;
-        batchTexQuad_.roughness = 0.25f;
-        batchTexQuad_.matKind = 7.0f;
-        batchTexQuad_.emissive = {0.06f, 0.06f, 0.06f};
-        RenderBatch(batchTexQuad_, cm * Mat4::Translate({0.0f, gCl + 0.24f, -sp.lengthM * 0.498f}) *
-                                   Mat4::RotateY(Core::kPi) * Mat4::Scale({0.56f, 0.125f, 1.0f}));
-        batchTexQuad_.texSlot = TEX_PLATE_YELLOW;
-        batchTexQuad_.emissive = {0.10f, 0.08f, 0.01f};
-        RenderBatch(batchTexQuad_, cm * Mat4::Translate({0.0f, gCl + 0.34f, sp.lengthM * 0.498f}) *
-                                   Mat4::Scale({0.56f, 0.125f, 1.0f}));
-        batchTexQuad_.matKind = 0.0f;
+        if (!isUltra)
+        {
+            const float gCl = (sp.model == Core::AlgerianCarModel::DaciaSanderoStepway) ? 0.22f : 0.16f;
+            // White Front Plate (faces -Z) & Yellow Rear Plate (faces +Z)
+            batchTexQuad_.texSlot = TEX_PLATE_WHITE;
+            batchTexQuad_.roughness = 0.25f;
+            batchTexQuad_.matKind = 7.0f;
+            batchTexQuad_.emissive = {0.06f, 0.06f, 0.06f};
+            RenderBatch(batchTexQuad_, cm * Mat4::Translate({0.0f, gCl + 0.24f, -sp.lengthM * 0.498f}) *
+                                       Mat4::RotateY(Core::kPi) * Mat4::Scale({0.56f, 0.125f, 1.0f}));
+            batchTexQuad_.texSlot = TEX_PLATE_YELLOW;
+            batchTexQuad_.emissive = {0.10f, 0.08f, 0.01f};
+            RenderBatch(batchTexQuad_, cm * Mat4::Translate({0.0f, gCl + 0.34f, sp.lengthM * 0.498f}) *
+                                       Mat4::Scale({0.56f, 0.125f, 1.0f}));
+            batchTexQuad_.matKind = 0.0f;
+        }
     }
 
-    // Up to 24 Live AI Algiers Traffic Cars — cycling through ALL 22 downloaded CC0 vehicles (cars, taxis, DGSN police, ETUSA bus, ambulance, vans, SUVs!)
+    // Up to 28 Live AI Algiers Traffic Cars — mix of iconic CC0 vehicles (taxis, police, bus, vans) + UltraCarFleet legends!
     const auto& trAgents = traffic_.GetAgents();
     const size_t trLim = std::min<size_t>(trAgents.size(), static_cast<size_t>(maxTrafficDraw_));
+    static constexpr int kTrafficUltraMix[12] = {1, 11, 19, 24, 26, 28, 34, 40, 46, 51, 52, 54};
     for (size_t ti = 0; ti < trLim; ++ti)
     {
         const auto& ag = trAgents[ti];
@@ -7281,6 +7339,20 @@ void NativeEngine::RenderFrame(float dtSec)
         // v16.0.0: Exact road asphalt lift (+14.5cm) so AI traffic car tires rest solidly ON TOP of asphalt!
         const Vec3 agPos{ag.position.x, ag.position.y + 0.145f, ag.position.z};
         const Mat4 am = Mat4::TransformWorld(agPos, ag.yawRad, ag.pitchRad, 0.0f);
+        // Every 3rd non-taxi AI car cruises in a crisp 100% opaque UltraCarFleet model (M3, C63, Golf 8 R, Cupra, RS3, 911, Supra, Hilux, etc.!)
+        if (ag.model != Core::AlgerianCarModel::RenaultSymbolTaxi && (ti % 3 == 1))
+        {
+            const int uIdx = kTrafficUltraMix[(ti / 3) % 12];
+            const float spdFrac = Clamp(ag.speedMs / 10.5f, 0.0f, 1.8f);
+            const float aiSpin = (ag.speedMs < 0.18f) ? 0.0f : (trafficWheelSpin_ * spdFrac + static_cast<float>(ti) * 0.9f);
+            const auto& ud = AssetForge::kUltraCarCatalog[uIdx];
+            RenderUltraCar(uIdx, am, aiSpin, ag.steerRad, ag.braking, nightFactor_ > 0.30f, false, nullptr);
+            if ((ag.position - pPos).LengthSq() < 80.0f * 80.0f)
+            {
+                RenderGroundContactShadow(agPos, ud.widthM * 0.56f, ud.lengthM * 0.50f, ag.yawRad, 0.46f);
+            }
+            continue;
+        }
         static constexpr int kTrafficCarSlots[32] = {
             1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,
             72,73,74,75,76,77,78,79, // Sports, coupe, rally, luxury & armored SUVs
@@ -7535,8 +7607,14 @@ void NativeEngine::RenderShadowCasters(const Mat4& lightVP, float shCull, bool f
         const Mat4 cm = Mat4::TransformWorld(cs.position, cs.yawRad,
                                              cs.terrainPitchRad + cs.bodyPitchRad,
                                              cs.terrainRollRad + cs.bodyRollRad);
+        const int uId = carUltraId_[i];
         const int gs = carGlbSlot_[i];
-        if (!farMacroOnly && gs >= 0 && gs < EXT_GLB_COUNT && extGlbs_[gs].ready && LengthXZ(cs.position - pPos) < 58.0f)
+        if (uId >= 0 && uId < ULTRA_CAR_COUNT && !farMacroOnly && LengthXZ(cs.position - pPos) < 62.0f)
+        {
+            RenderUltraCar(uId, cm, isAct ? wheelSpinRad_ : carWheelSpin_[i],
+                           isAct ? steerSmoothRad_ : carSteerRad_[i], false, false, true, &lightVP);
+        }
+        else if (!farMacroOnly && gs >= 0 && gs < EXT_GLB_COUNT && extGlbs_[gs].ready && LengthXZ(cs.position - pPos) < 58.0f)
         {
             RenderExternalGlbVehicle(gs, cm, isAct ? wheelSpinRad_ : carWheelSpin_[i],
                                      isAct ? steerSmoothRad_ : carSteerRad_[i], true, &lightVP);
@@ -7556,6 +7634,62 @@ void NativeEngine::RenderShadowCasters(const Mat4& lightVP, float shCull, bool f
         RenderGangMissionWorld(true, &lightVP);
     }
     RenderAlgiersStreetRealismV9(true, &lightVP);
+}
+
+bool NativeEngine::EnsureUltraCarBuilt(int ultraId)
+{
+    if (ultraId < 0 || ultraId >= ULTRA_CAR_COUNT) return false;
+    auto& entry = ultraCarCache_[ultraId];
+    if (entry.ready) return true;
+    const auto& def = AssetForge::kUltraCarCatalog[ultraId];
+    const auto bodyModel = AssetForge::BuildUltraDetailedCar(def, false); // Separate spinning/steering forged wheels!
+    entry.body    = UploadSceneModel(bodyModel, 0.88f);
+    entry.wheelFL = UploadSceneModel(AssetForge::BuildUltraCarSingleWheel(def, false, false), 0.35f);
+    entry.wheelFR = UploadSceneModel(AssetForge::BuildUltraCarSingleWheel(def, true,  false), 0.35f);
+    entry.wheelRL = UploadSceneModel(AssetForge::BuildUltraCarSingleWheel(def, false, true),  0.35f);
+    entry.wheelRR = UploadSceneModel(AssetForge::BuildUltraCarSingleWheel(def, true,  true),  0.35f);
+    entry.ready   = true;
+    return true;
+}
+
+void NativeEngine::RenderUltraCar(int ultraId, const Mat4& worldModel, float spinRad, float steerRad,
+                                  bool brakeLights, bool headlightsOn, bool shadowOnly, const Mat4* lightVP)
+{
+    if (!EnsureUltraCarBuilt(ultraId)) return;
+    const auto& entry = ultraCarCache_[ultraId];
+    const auto& d = AssetForge::kUltraCarCatalog[ultraId];
+    const float emBoost = brakeLights ? 2.15f : (headlightsOn ? (1.45f + nightFactor_ * 1.15f) : (0.95f + nightFactor_ * 0.85f));
+    RenderPbrMesh(entry.body, worldModel, nullptr, shadowOnly, lightVP, emBoost);
+
+    // Independently steered & rolling concave forged wheels (exact wheelbase & track!)
+    const float fAxZ    = -d.wheelbaseM * 0.5f;
+    const float rAxZ    =  d.wheelbaseM * 0.5f;
+    const float wTrackX = d.widthM * 0.5f - (d.isBoxySuv ? 0.11f : 0.095f);
+    const float wr      = d.wheelRadiusM;
+    const Mat4 spinM    = Mat4::RotateX(-spinRad);
+    const Mat4 steerSpin = Mat4::RotateY(steerRad) * spinM;
+
+    RenderPbrMesh(entry.wheelFL, worldModel * Mat4::Translate({-wTrackX, wr, fAxZ}) * steerSpin, nullptr, shadowOnly, lightVP, 1.0f);
+    RenderPbrMesh(entry.wheelFR, worldModel * Mat4::Translate({ wTrackX, wr, fAxZ}) * steerSpin, nullptr, shadowOnly, lightVP, 1.0f);
+    RenderPbrMesh(entry.wheelRL, worldModel * Mat4::Translate({-wTrackX, wr, rAxZ}) * spinM,     nullptr, shadowOnly, lightVP, 1.0f);
+    RenderPbrMesh(entry.wheelRR, worldModel * Mat4::Translate({ wTrackX, wr, rAxZ}) * spinM,     nullptr, shadowOnly, lightVP, 1.0f);
+
+    if (!shadowOnly)
+    {
+        // Flush authentic Algerian Wilaya 16 plates (white front -Z, yellow rear +Z)
+        batchTexQuad_.texSlot = TEX_PLATE_WHITE;
+        batchTexQuad_.roughness = 0.28f;
+        batchTexQuad_.matKind = 7.0f;
+        batchTexQuad_.emissive = {0.05f, 0.05f, 0.05f};
+        RenderBatch(batchTexQuad_, worldModel * Mat4::Translate({0.0f, d.groundClearM + 0.18f, -d.lengthM * 0.5f - 0.022f}) *
+                                   Mat4::RotateY(Core::kPi) * Mat4::Scale({0.48f, 0.105f, 1.0f}));
+        batchTexQuad_.texSlot = TEX_PLATE_YELLOW;
+        batchTexQuad_.emissive = {0.08f, 0.07f, 0.01f};
+        RenderBatch(batchTexQuad_, worldModel * Mat4::Translate({0.0f, d.groundClearM + 0.28f,  d.lengthM * 0.5f + 0.022f}) *
+                                   Mat4::Scale({0.48f, 0.105f, 1.0f}));
+        batchTexQuad_.matKind = 0.0f;
+        batchTexQuad_.emissive = {0.0f, 0.0f, 0.0f};
+    }
 }
 
 void NativeEngine::RenderShadowPass(const Mat4& nearVP, const Mat4& farVP, bool updateFar)
@@ -8907,36 +9041,95 @@ void NativeEngine::StepAlgerianNpcs(float dt)
         }
         else
         {
-            // Utility AI state transition (keeps ~82% actively strolling across ALL 12 Algiers districts!)
+            // v18.0.0: Lifelike everyday Algerian pedestrian AI (admiring BMW M4/supercars, window-shopping, curb glances, chatting!)
             n.stateTimer -= dt;
             if (n.stateTimer <= 0.0f)
             {
-                const auto nextB = Core::ChooseUtilityBehavior(fxRng_, sched, dHero, false, false, false);
-                if (nextB == Core::PedBehavior::PhoneCall)
+                // Check if close to hero's parked BMW M4 G82 or showcase supercar -> naturally pause & admire/photograph!
+                int nearShowCar = -1;
+                float bestCarD2 = 10.5f * 10.5f;
+                for (size_t ci = 0; ci < cars_.size(); ++ci)
                 {
-                    // Half walk-and-talk, half pause briefly for a call
-                    n.behavior = (fxRng_.NextFloat01() < 0.55f) ? NpcBehavior::WalkingSidewalk : NpcBehavior::TalkingOnPhone;
-                    n.holdPhoneEar = true; n.holdPhoneLow = false; n.holdPhoneCam = false;
-                    n.stateTimer = fxRng_.Range(3.5f, 8.5f);
+                    if (carHidden_[ci] || carUltraId_[ci] < 0) continue;
+                    const Vec3& cp = cars_[ci].GetState().position;
+                    const float cd2 = (cp.x - n.pos.x) * (cp.x - n.pos.x) + (cp.z - n.pos.z) * (cp.z - n.pos.z);
+                    if (cd2 < bestCarD2 && cd2 > 2.4f * 2.4f) { bestCarD2 = cd2; nearShowCar = static_cast<int>(ci); }
                 }
-                else if (nextB == Core::PedBehavior::CheckPhone)
+                const float rPick = fxRng_.NextFloat01();
+                if (nearShowCar >= 0 && rPick < 0.28f)
                 {
-                    n.behavior = NpcBehavior::CheckingPhone;
-                    n.holdPhoneEar = false; n.holdPhoneLow = true; n.holdPhoneCam = false;
-                    n.stateTimer = fxRng_.Range(2.5f, 5.5f);
+                    const Vec3& cp = cars_[static_cast<size_t>(nearShowCar)].GetState().position;
+                    n.behavior = NpcBehavior::AdmiringCar;
+                    n.targetYawRad = std::atan2(cp.x - n.pos.x, -(cp.z - n.pos.z));
+                    n.holdPhoneEar = false;
+                    n.holdPhoneLow = false;
+                    n.holdPhoneCam = (fxRng_.NextFloat01() < 0.55f); // Half snap a photo of the M4!
+                    n.stateTimer = fxRng_.Range(3.2f, 7.2f);
                 }
-                else if (nextB == Core::PedBehavior::Chat)
+                else if (rPick < 0.09f)
                 {
-                    n.behavior = NpcBehavior::ChattingPair;
+                    n.behavior = NpcBehavior::WindowShopping;
                     n.holdPhoneEar = false; n.holdPhoneLow = false; n.holdPhoneCam = false;
-                    n.stateTimer = fxRng_.Range(2.8f, 5.5f);
+                    n.targetYawRad = n.yawRad + ((fxRng_.NextFloat01() < 0.5f) ? 1.45f : -1.45f);
+                    n.stateTimer = fxRng_.Range(2.4f, 5.2f);
+                }
+                else if (rPick < 0.15f)
+                {
+                    n.behavior = NpcBehavior::CrosswalkLook;
+                    n.holdPhoneEar = false; n.holdPhoneLow = false; n.holdPhoneCam = false;
+                    n.stateTimer = fxRng_.Range(1.4f, 2.8f);
                 }
                 else
                 {
-                    n.behavior = NpcBehavior::WalkingSidewalk;
-                    n.holdPhoneEar = false; n.holdPhoneLow = false; n.holdPhoneCam = false;
-                    n.stateTimer = fxRng_.Range(8.0f, 18.0f);
+                    const auto nextB = Core::ChooseUtilityBehavior(fxRng_, sched, dHero, false, false, false);
+                    if (nextB == Core::PedBehavior::PhoneCall)
+                    {
+                        n.behavior = (fxRng_.NextFloat01() < 0.58f) ? NpcBehavior::WalkingSidewalk : NpcBehavior::TalkingOnPhone;
+                        n.holdPhoneEar = true; n.holdPhoneLow = false; n.holdPhoneCam = false;
+                        n.stateTimer = fxRng_.Range(3.8f, 9.0f);
+                    }
+                    else if (nextB == Core::PedBehavior::CheckPhone)
+                    {
+                        n.behavior = NpcBehavior::CheckingPhone;
+                        n.holdPhoneEar = false; n.holdPhoneLow = true; n.holdPhoneCam = false;
+                        n.stateTimer = fxRng_.Range(2.5f, 5.5f);
+                    }
+                    else if (nextB == Core::PedBehavior::Chat)
+                    {
+                        // Face nearest sidewalk neighbor within 4.5m if available for genuine face-to-face Algiers chat!
+                        float bestNbD2 = 4.6f * 4.6f;
+                        for (size_t j = 0; j < npcs_.size(); ++j)
+                        {
+                            if (j == i) continue;
+                            const float pd2 = (npcs_[j].pos.x - n.pos.x) * (npcs_[j].pos.x - n.pos.x) +
+                                              (npcs_[j].pos.z - n.pos.z) * (npcs_[j].pos.z - n.pos.z);
+                            if (pd2 < bestNbD2 && pd2 > 0.65f * 0.65f)
+                            {
+                                bestNbD2 = pd2;
+                                n.targetYawRad = std::atan2(npcs_[j].pos.x - n.pos.x, -(npcs_[j].pos.z - n.pos.z));
+                            }
+                        }
+                        n.behavior = NpcBehavior::ChattingPair;
+                        n.holdPhoneEar = false; n.holdPhoneLow = false; n.holdPhoneCam = false;
+                        n.stateTimer = fxRng_.Range(2.8f, 6.0f);
+                    }
+                    else
+                    {
+                        n.behavior = NpcBehavior::WalkingSidewalk;
+                        n.holdPhoneEar = false; n.holdPhoneLow = false; n.holdPhoneCam = false;
+                        n.stateTimer = fxRng_.Range(9.0f, 19.5f);
+                    }
                 }
+            }
+            // Subtle realistic left-right curb glance while in CrosswalkLook
+            if (n.behavior == NpcBehavior::CrosswalkLook)
+            {
+                n.targetYawRad += std::sin(worldTimeS_ * 2.6f + static_cast<float>(i) * 1.13f) * 0.95f * dt;
+            }
+            // Natural attentive glance toward hero walking past close-up
+            else if (n.behavior == NpcBehavior::WindowShopping && dHero < 4.5f)
+            {
+                n.targetYawRad = std::atan2(heroPos.x - n.pos.x, -(heroPos.z - n.pos.z));
             }
 
             if (n.behavior == NpcBehavior::WalkingSidewalk && n.waveTimer <= 0.0f)

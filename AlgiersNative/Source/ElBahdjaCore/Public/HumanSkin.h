@@ -1225,22 +1225,28 @@ inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneGlobalPoses(
     }
     else
     {
-        // v16.0.0: Expressive natural 14-bone skeletal gait & lifelike idle presence (zero stiff mannequins!)
-        const float hipAmp  = Lerp(0.52f, 0.88f, sp) * mv * d;
-        const float kneeAmp = Lerp(0.68f, 1.14f, sp) * mv * d;
-        const float armAmp  = Lerp(0.46f, 0.86f, sp) * mv * (0.48f + 0.52f * d);
-        const float idleSway = (1.0f - mv) * 0.022f * std::sin(t * 1.25f);
+        // v18.0.0: Biomechanical multi-phase 14-bone gait (stance knee yield + delayed swing lift +
+        //          lateral weight-shift + Trendelenburg pelvic drop + counter-rotating shoulders + heel-strike/toe-off!)
+        const float hipAmp  = Lerp(0.56f, 0.94f, sp) * mv * d;
+        const float kneeAmp = Lerp(0.76f, 1.28f, sp) * mv * d;
+        const float armAmp  = Lerp(0.50f, 0.92f, sp) * mv * (0.48f + 0.52f * d);
+        const float s2 = std::cos(ph * 2.0f); // Smooth double-frequency inverted-pendulum step bounce (no sharp |sin| cusp!)
+        const float idleSway = (1.0f - mv) * 0.024f * std::sin(t * 1.15f);
+        const float idleLook = (1.0f - mv) * 0.065f * std::sin(t * 0.58f);
 
-        // Pelvis bob, deep authentic tactical crouch/cover drop, athletic weight shift at idle, lift on jump
-        rootOffset.y = (std::abs(sL) * Lerp(0.022f, 0.038f, sp) * mv * d
-                        - 0.014f * sp * mv
-                        + 0.0055f * breath
+        // Smooth inverted-pendulum vertical pelvis arc (highest at mid-stance, lowest at double-support!)
+        const float walkBob = (0.5f - 0.5f * s2) * Lerp(0.024f, 0.044f, sp) * mv * d;
+        rootOffset.y = (walkBob
+                        - 0.016f * sp * mv
+                        + 0.0065f * breath
                         - 0.185f * cr
-                        + 0.055f * jt) * H;
-        rootOffset.x = (1.0f - mv) * 0.012f * std::sin(t * 0.90f);
+                        + 0.058f * jt) * H;
+        // Lateral weight transfer toward the planted stance leg during walk + gentle idle balance shift!
+        rootOffset.x = (-0.018f * sL * mv * d + (1.0f - mv) * 0.014f * std::sin(t * 0.85f)) * H;
 
-        localRot[LBS_PELVIS] = LbsMat4::RotY(0.088f * sL * mv * d + (1.0f - mv) * 0.032f * std::sin(t * 0.72f) - 0.12f * cr * (1.0f - mv))
-                             * LbsMat4::RotZ(idleSway + 0.032f * cL * mv * d + Clamp(p.turnBankRad * 0.28f, -0.07f, 0.07f));
+        // Pelvic axial twist + subtle hip drop (Trendelenburg) + banking lean into curved turns!
+        localRot[LBS_PELVIS] = LbsMat4::RotY(0.105f * sL * mv * d + (1.0f - mv) * 0.036f * std::sin(t * 0.68f) - 0.12f * cr * (1.0f - mv))
+                             * LbsMat4::RotZ(idleSway + 0.044f * cL * mv * d + Clamp(p.turnBankRad * 0.34f, -0.09f, 0.09f));
 
         // Combat/smoking expressive upper-body modifiers
         float extraTwist = 0.0f;
@@ -1250,7 +1256,6 @@ inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneGlobalPoses(
         {
             if (p.rightArm == RightArmAction::PistolAim)
             {
-                // Slight Weaver combat twist & crisp recoil kick!
                 extraTwist = -0.14f * ab;
                 extraLeanX = (-0.06f + rec * 0.08f) * ab;
             }
@@ -1263,34 +1268,49 @@ inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneGlobalPoses(
             else if (p.rightArm == RightArmAction::SmokeLight)
             {
                 extraLeanX = -0.05f * ab;
-                extraHeadPitch = -0.14f * ab; // Chin tucked subtly shielding lighter flame!
+                extraHeadPitch = -0.14f * ab;
             }
             else if (p.rightArm == RightArmAction::SmokeExhale)
             {
                 extraLeanX = 0.035f * ab;
-                extraHeadPitch = 0.16f * ab;  // Relaxed head tilt back blowing smoke upward!
+                extraHeadPitch = 0.16f * ab;
             }
         }
 
-        const float leanX = -(Lerp(0.03f, 0.18f, sp) * mv + 0.22f * cr) + extraLeanX;
-        const float twistY = -0.098f * sL * mv * d + extraTwist;
-        localRot[LBS_SPINE] = LbsMat4::RotY(twistY * 0.44f) * LbsMat4::RotX(leanX * 0.54f + 0.009f * breath);
-        localRot[LBS_CHEST] = LbsMat4::RotY(twistY * 0.56f) * LbsMat4::RotX(leanX * 0.46f + 0.013f * breath);
+        const float leanX = -(Lerp(0.045f, 0.21f, sp) * mv + 0.22f * cr) + extraLeanX;
+        // Phase-shifted thoracic counter-rotation creates natural athletic swagger!
+        const float twistY = -0.128f * std::sin(ph - 0.18f) * mv * d + extraTwist;
+        const float chestRoll = -0.030f * cL * mv * d;
+        localRot[LBS_SPINE] = LbsMat4::RotY(twistY * 0.42f) * LbsMat4::RotX(leanX * 0.52f + 0.010f * breath) * LbsMat4::RotZ(chestRoll * 0.45f);
+        localRot[LBS_CHEST] = LbsMat4::RotY(twistY * 0.58f) * LbsMat4::RotX(leanX * 0.48f + 0.015f * breath) * LbsMat4::RotZ(chestRoll * 0.55f);
 
-        // Counter-stabilize head so gaze locks steadily on target/horizon (100% rigid skull above neckY!)
-        const float headYaw = Clamp(p.headYawRad, -0.75f, 0.75f) - twistY * 0.58f;
-        const float headPitch = -leanX * 0.40f + extraHeadPitch + p.headPitchRad + 0.014f * std::sin(t * 0.9f);
+        // Counter-stabilize head steadily along gaze direction (+ subtle organic idle micro-glance)
+        const float headYaw = Clamp(p.headYawRad + idleLook, -0.75f, 0.75f) - twistY * 0.64f;
+        const float headPitch = -leanX * 0.44f + extraHeadPitch + p.headPitchRad + 0.016f * std::sin(t * 0.85f) - 0.012f * s2 * mv * sp;
         localRot[LBS_HEAD] = LbsMat4::RotY(headYaw) * LbsMat4::RotX(headPitch);
 
-        // Left & Right Legs (v12.0.0: realistic athletic knee bend + staggered tactical crouch stance!)
-        const float crouchStag = cr * (1.0f - mv * 0.65f);
-        const float hipL  =  sL * hipAmp + 0.68f * cr + 0.14f * crouchStag + 0.58f * jt;
-        const float kneeL = -(std::max(0.0f,  cL) * kneeAmp + 0.08f * mv * d + 1.24f * cr + 0.98f * jt);
-        const float footL = Clamp(-(hipL + kneeL) * 0.62f + std::max(0.0f, -sL) * 0.18f * mv * d, -0.55f, 0.55f);
+        // Dual-peak realistic human knee curve: delayed swing lift + soft shock-absorbing stance yield at heel-strike!
+        const float swingBendL = std::pow(std::max(0.0f, std::sin(ph + 1.18f)), 1.35f);
+        const float stanceYieldL = std::pow(std::max(0.0f, std::sin(ph - 0.35f)), 2.0f) * Lerp(0.11f, 0.20f, sp);
+        const float swingBendR = std::pow(std::max(0.0f, std::sin(ph + kPi + 1.18f)), 1.35f);
+        const float stanceYieldR = std::pow(std::max(0.0f, std::sin(ph + kPi - 0.35f)), 2.0f) * Lerp(0.11f, 0.20f, sp);
 
-        const float hipR  = -sL * hipAmp + 0.56f * cr - 0.14f * crouchStag + 0.42f * jt;
-        const float kneeR = -(std::max(0.0f, -cL) * kneeAmp + 0.08f * mv * d + 1.18f * cr + 0.72f * jt);
-        const float footR = Clamp(-(hipR + kneeR) * 0.62f + std::max(0.0f,  sL) * 0.18f * mv * d, -0.55f, 0.55f);
+        const float crouchStag = cr * (1.0f - mv * 0.65f);
+        // Slightly faster forward hip reach & extended rear push-off (real asymmetric stride!)
+        const float hipWaveL = sL + 0.12f * std::sin(ph * 2.0f - 0.5f);
+        const float hipWaveR = -sL + 0.12f * std::sin(ph * 2.0f - 0.5f);
+        const float hipL  = hipWaveL * hipAmp + 0.68f * cr + 0.14f * crouchStag + 0.58f * jt;
+        const float kneeL = -((swingBendL * kneeAmp + stanceYieldL * mv * d) + 0.06f * mv * d + 1.24f * cr + 0.98f * jt);
+        // Crisp heel-strike dorsiflexion on reach forward + smooth toe-off plantarflexion on rear push!
+        const float heelL = std::max(0.0f,  sL) * 0.22f * mv * d;
+        const float toeL  = std::max(0.0f, -sL) * 0.34f * mv * d;
+        const float footL = Clamp(-(hipL + kneeL) * 0.56f + heelL - toeL, -0.58f, 0.58f);
+
+        const float hipR  = hipWaveR * hipAmp + 0.56f * cr - 0.14f * crouchStag + 0.42f * jt;
+        const float kneeR = -((swingBendR * kneeAmp + stanceYieldR * mv * d) + 0.06f * mv * d + 1.18f * cr + 0.72f * jt);
+        const float heelR = std::max(0.0f, -sL) * 0.22f * mv * d;
+        const float toeR  = std::max(0.0f,  sL) * 0.34f * mv * d;
+        const float footR = Clamp(-(hipR + kneeR) * 0.56f + heelR - toeR, -0.58f, 0.58f);
 
         localRot[LBS_THIGH_L] = LbsMat4::RotX(hipL);
         localRot[LBS_SHIN_L]  = LbsMat4::RotX(kneeL);
@@ -1300,8 +1320,8 @@ inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneGlobalPoses(
         localRot[LBS_SHIN_R]  = LbsMat4::RotX(kneeR);
         localRot[LBS_FOOT_R]  = LbsMat4::RotX(footR);
 
-        // Left Arm: natural counter-swing OR coordinated TWO-HANDED pistol support / lighter hand / slash guard!
-        float shLP = -sL * armAmp + 0.45f * jt + 0.03f * breath;
+        // Left Arm: phase-delayed natural pendulum counter-swing OR coordinated TWO-HANDED action!
+        float shLP = -std::sin(ph - 0.14f) * armAmp + 0.45f * jt + 0.032f * breath;
         float shLY = 0.0f;
         float shLR = -(0.04f + 0.06f * sp * mv);
         float elLP = Lerp(0.14f, 0.80f, sp) * mv + 0.07f + 0.25f * jt;

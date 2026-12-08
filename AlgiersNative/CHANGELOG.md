@@ -4,6 +4,29 @@ All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** 
 
 ---
 
+## `v18.0.0` (2026-12-05) — *APEX M4 REALISM EDITION: Zero Grain/Sparkle @ Full Native Resolution (4x MSAA + Google Filament PBR + Khronos PBR Neutral + Physical Rayleigh/Mie Sky), BMW M4 Competition G82 (`@m4abod`) + 55 New Ultra-Detailed Opaque Cars (97 Total), Biomechanical Gait & Realistic Algiers Pedestrian AI, Upgraded Trees/Walls/Curbs*
+
+- **Eliminated Grain ("حبوب") & Sparkling Shimmer ("براق") WITHOUT Lowering Resolution (`ShadersGLES.h`, `GraphicsConfig.h`, `AlgiersGLSurfaceView.java`):**
+  - Raised 3D resolution policy to **100% FULL NATIVE HD/FHD** on >4.4 GB phones (`0.94×` on ≤4.4 GB, `0.86×` on ≤3.1 GB) + added `SmartMsaaConfigChooser` (`4× -> 2× -> 0×` graceful hardware MSAA + 24-bit depth).
+  - Enabled **Trilinear Mipmaps (`GL_LINEAR_MIPMAP_LINEAR`)** across **ALL 4 quality tiers** (`Low/Medium/High/Ultra4K`) and upgraded anisotropic filtering to `2× / 4× / 8× / 8×`.
+  - Integrated real open-source GitHub rendering algorithms:
+    - **`google/filament` (Apache-2.0) + Tokuyoshi & Kaplanyan (I3D 2019):** `filamentSpecularAA` normal-variance roughness widening, Lagrange-identity `filamentD_GGX` (zero FP cancellation fireflies), `filamentSpecularAO` (Lagarde).
+    - **`KhronosGroup/ToneMapping` (Apache-2.0):** `PBRNeutralToneMapping` blended gently with soft ACES rolloff to preserve authentic automotive paint & stone colors without over-bright whiteouts.
+  - Deleted unfiltered `hash12(floor(wp * 20.0))` ground pebble blocks, `sin/cos` asphalt/wall micro-grit moiré (`19.7/23.1/29.3/47.3`), wobbling sunlit `dap` wave, animated per-frame TV-static film grain, double-stacked Phong `pow(ndh, 210/190)` clearcoat spikes, and skin dot noise; tamed derivative bump depth (`1.18 -> 0.40`, `0.78 -> 0.28`) & wet-puddle glare (`0.58 -> 0.18`).
+- **Physical Rayleigh + Mie Sky, Volumetric Clouds & Realistic Night Apartments (`ShadersGLES.h`):**
+  - Integrated **`wwwtyro/glsl-atmosphere` (Unlicense)** 6-step Rayleigh + Cornette-Shanks Mie scattering blended with Mediterranean palettes, 4-octave domain-warped 2-tap sun-marched cumulus clouds, silky cirrus, Algiers urban night horizon glow, anti-aliased multi-temperature stars, and varied warm tungsten + cool TV-blue Algiers apartment night windows (`uMatKind == 4`).
+- **BMW M4 Competition G82 (`@m4abod`) + 55 Brand-New Legendary Opaque Cars — 97 Total (`UltraCarFleet.h`, `NativeEngine.{h,cpp}`, `AlgiersShowroomDialogs.java`):**
+  - Hero vehicle **`#0` (Showroom slot `41`)**, parked right beside the spawn at 3/4 showcase angle: **BMW M4 Competition G82 (`@m4abod`)** in Isle of Man Green, twin-L **Yellow CSL Laser DRL**, gold hood graphic stripe, carbon fiber roof/splitter/canards/side skirts/diffuser, horned **M wing mirrors (`طروفيزور`)**, concave **826M Y-spoke forged rims**, drilled brake discs, red calipers, quad titanium exhausts, and Algerian Wilaya 16 plates.
+  - Added **55 more ultra-detailed procedural opaque cars** (slots `42..96` across 11 archetypes: BMW M, Mercedes-AMG/Maybach, Audi RS, VW/Cupra, Lamborghini/Ferrari/McLaren/Bugatti/Koenigsegg/Porsche, American Muscle, JDM Legends, Modern DZ Street & Luxury SUVs/4x4s) with independently spinning & steering forged wheels, **hard-locked `alpha = 1.0` / `alphaBlend = false`** (`isVehMat` includes `UltraCar_`), lazy GPU mesh caching (`~0 ms` extra startup time), and mixed live AI boulevard traffic!
+  - Upgraded `AlgiersShowroomDialogs.java` to **97 vehicles**, **6 scrollable Arabic tabs**, live **paint-color swatch + DRL badge**, `ch / km/h` specs, and 4 new photorealistic showroom photographs (`car_bmw_m4_g82.jpg`, `car_amg_g63.jpg`, `car_supercar_lambo.jpg`, `car_jdm_gtr.jpg`).
+- **Biomechanical Gait Overhaul & Realistic Algiers Pedestrian AI (`HumanSkin.h`, `CharacterMechanics.cpp`, `NativeEngine.{h,cpp}`):**
+  - Dual-peak knee curve (shock-absorbing stance yield + delayed swing lift), smooth inverted-pendulum double-frequency pelvis arc, lateral stance weight transfer, Trendelenburg hip tilt, counter-rotating spine/shoulders, heel-strike/toe-off ankle kinematics, and weighted pivot acceleration in `HeroControllerCore`.
+  - Added `AdmiringCar` (locals pause beside parked BMW M4 / supercars & hold up smartphones to photograph them!), `WindowShopping`, `CrosswalkLook` (left-right curb check), face-to-face neighbor pairing for `ChattingPair`, and natural hero proximity glances.
+- **Upgraded Algiers Trees, Palms & Curbs (`AlgiersBuilders.h`, `NativeEngine.cpp`):**
+  - Rebuilt `BuildWhitewashedAlgiersTree` with beveled stone pit curb, flared buttress whitewashed lime trunk, 6 curved primary boughs + side twigs, dark ambient-occluded inner crown core, and multi-tone olive foliage tufts; upgraded `BuildPropPalmTree` to 20 V-folded dual-tier arched fronds; added beveled top chamfer caps to Algiers red-and-white curbstones.
+
+---
+
 ## `v17.0.0` (2026-12-05) — *REALISM EDITION: Solid 100% Opaque Cars, Fixed Parked Cars Reversing, Zero Post-Launch Freeze, No Floating Sky Wires, Clean Maqam Echahid Plaza, Realistic Algiers Skyline & MCA 1921 Bab El Oued Murals, Silky Character & Bot Locomotion*
 
 - **Fixed All Parked Cars Reversing Together (`NativeEngine.cpp`, `VehiclePhysics.cpp`):**

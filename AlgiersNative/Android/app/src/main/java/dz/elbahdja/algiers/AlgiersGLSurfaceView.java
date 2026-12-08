@@ -10,12 +10,14 @@ import android.util.Log;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 
+import javax.microedition.khronos.egl.EGL10;
 import javax.microedition.khronos.egl.EGLConfig;
+import javax.microedition.khronos.egl.EGLDisplay;
 import javax.microedition.khronos.opengles.GL10;
 
 /**
- * Hardware-accelerated OpenGL ES 3.0 3D surface for ALGER HOMTI v4.0.0.
- * Streams 32 HD PBR/photorealistic textures + 72 real CC0 external GLB meshes progressively.
+ * Hardware-accelerated OpenGL ES 3.0 3D surface for ALGER HOMTI v18.0.0 APEX REALISM.
+ * Native high-clarity resolution + graceful 4x->2x->0x hardware MSAA anti-aliasing (zero jagged sparkles!).
  */
 public final class AlgiersGLSurfaceView extends GLSurfaceView {
 
@@ -28,11 +30,48 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
 
     private final RendererImpl renderer;
 
+    /** Selects 8-8-8-8 + 24-bit depth with hardware 4x MSAA (gracefully falls back to 2x -> 0x on older GPUs). */
+    private static final class SmartMsaaConfigChooser implements EGLConfigChooser {
+        private static final int EGL_OPENGL_ES3_BIT = 0x0040;
+        @Override
+        public EGLConfig chooseConfig(EGL10 egl, EGLDisplay display) {
+            final int[] sampleTiers = {4, 2, 0};
+            final int[] depthTiers  = {24, 16};
+            EGLConfig[] configs = new EGLConfig[1];
+            int[] numCfg = new int[1];
+            for (int depth : depthTiers) {
+                for (int samples : sampleTiers) {
+                    int[] spec = (samples > 0) ? new int[] {
+                        EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8,
+                        EGL10.EGL_ALPHA_SIZE, 8, EGL10.EGL_DEPTH_SIZE, depth,
+                        EGL10.EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
+                        EGL10.EGL_SAMPLE_BUFFERS, 1, EGL10.EGL_SAMPLES, samples,
+                        EGL10.EGL_NONE
+                    } : new int[] {
+                        EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8,
+                        EGL10.EGL_ALPHA_SIZE, 8, EGL10.EGL_DEPTH_SIZE, depth,
+                        EGL10.EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
+                        EGL10.EGL_NONE
+                    };
+                    if (egl.eglChooseConfig(display, spec, configs, 1, numCfg) && numCfg[0] > 0 && configs[0] != null) {
+                        Log.i(TAG, "EGL config selected: RGBA8 D" + depth + " MSAA=" + samples + "x");
+                        return configs[0];
+                    }
+                }
+            }
+            // Ultimate safe fallback
+            int[] minSpec = { EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8,
+                              EGL10.EGL_DEPTH_SIZE, 16, EGL10.EGL_NONE };
+            egl.eglChooseConfig(display, minSpec, configs, 1, numCfg);
+            return configs[0];
+        }
+    }
+
     public AlgiersGLSurfaceView(Context ctx, FrameCallback callback) {
         super(ctx);
         setEGLContextClientVersion(3);
-        // 8-8-8-8 color + 24-bit depth buffer (eliminates distant Z-fighting across Algiers!)
-        setEGLConfigChooser(8, 8, 8, 8, 24, 0);
+        // v18.0.0: Hardware MSAA (4x -> 2x -> 0x) + 24-bit depth eliminates jagged edges & sparkling pixel shimmer!
+        setEGLConfigChooser(new SmartMsaaConfigChooser());
         setPreserveEGLContextOnPause(true);
         renderer = new RendererImpl(ctx.getApplicationContext(), callback);
         applySmartResolutionScale(ctx);
@@ -41,25 +80,27 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
     }
 
     /**
-     * v16.0.0 TITAN ENGINE Dynamic 3D Surface Resolution Scaling:
-     * Cuts GPU fragment shader load by 42-53% on 3-6GB phones while keeping Android HUD,
-     * minimap, Arabic typography, and Lobby at 100% razor-sharp native screen resolution!
+     * v18.0.0 APEX CLARITY Resolution Policy:
+     * NEVER lowers image into blurry low resolution! Runs 100% NATIVE HD/FHD on all 4.5GB+ phones,
+     * and stays >=86% crisp high-resolution even on entry-level 2-3GB phones (paired with MSAA + Specular AA!).
      */
     private void applySmartResolutionScale(Context ctx) {
         try {
             long totalMb = RendererImpl.detectTotalRamMb(ctx);
-            float scale = (totalMb <= 3100L) ? 0.68f
-                        : (totalMb <= 4800L) ? 0.76f
-                        : (totalMb <= 7200L) ? 0.86f
+            float scale = (totalMb <= 3100L) ? 0.86f
+                        : (totalMb <= 4400L) ? 0.94f
                         : 1.0f;
-            if (scale >= 0.99f) return;
+            if (scale >= 0.99f) {
+                Log.i(TAG, "APEX CLARITY: 100% FULL NATIVE resolution (RAM=" + totalMb + "MB)");
+                return;
+            }
             android.util.DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
             int natW = Math.max(dm.widthPixels, dm.heightPixels);
             int natH = Math.min(dm.widthPixels, dm.heightPixels);
-            int scaledW = Math.max(768, Math.round(natW * scale) & ~1);
-            int scaledH = Math.max(432, Math.round(natH * scale) & ~1);
+            int scaledW = Math.max(1152, Math.round(natW * scale) & ~1);
+            int scaledH = Math.max(648, Math.round(natH * scale) & ~1);
             getHolder().setFixedSize(scaledW, scaledH);
-            Log.i(TAG, "TITAN DRS active: " + scaledW + "x" + scaledH + " (" + Math.round(scale * 100f) + "% of " + natW + "x" + natH + ", RAM=" + totalMb + "MB)");
+            Log.i(TAG, "APEX CLARITY: " + scaledW + "x" + scaledH + " (" + Math.round(scale * 100f) + "% of " + natW + "x" + natH + ", RAM=" + totalMb + "MB)");
         } catch (Throwable ignored) { }
     }
 

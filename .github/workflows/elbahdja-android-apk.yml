@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build & Sign ALGER HOMTI Native C++20 APK v17.0.0 REALISM (arm64 + armv7)
+    name: Build & Sign ALGER HOMTI Native C++20 APK v18.0.0 APEX M4 (arm64 + armv7)
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -226,10 +226,10 @@ jobs:
             AlgiersNative/Android/app/src/main/assets/audio/intro_theme.ogg
           ls -lh AlgiersNative/Android/app/src/main/assets/audio/intro_theme.ogg
 
-      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v17.0.0)
+      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v18.0.0)
         run: |
           python3 AlgiersNative/Tools/generate_integrity_manifest.py \
-            AlgiersNative/Android/app/src/main/assets 17.0.0
+            AlgiersNative/Android/app/src/main/assets 18.0.0
           python3 AlgiersNative/Tools/generate_integrity_manifest.py \
             AlgiersNative/Android/app/src/main/assets --verify
 
@@ -263,7 +263,7 @@ jobs:
         run: |
           trap 'rc=$?; echo "::error::Step18 verify failed (rc=$rc) line=$LINENO cmd=$BASH_COMMAND | BYTES=${BYTES:-?} CORE=${CORE_TEX:-?} SHOP=${SHOP_TEX:-?} WAV=${WAV_CNT:-?} GLB=${GLB_CNT:-?} HUM=${HUM_CNT:-?} MISS=${MISS_OGG:-?} HAN=${HANOUT_OGG:-?} CHAABI=${CHAABI_CNT:-?}"; exit $rc' ERR
           SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
-          OUT_APK="Alger-Homti-v17.0.0-RealismAlgiers.apk"
+          OUT_APK="Alger-Homti-v18.0.0-ApexM4Algiers.apk"
           cp "$SRC_APK" "$OUT_APK"
           ls -lh "$OUT_APK"
           BYTES=$(stat -c%s "$OUT_APK")
@@ -339,16 +339,16 @@ jobs:
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Alger-Homti-v17.0.0-RealismAlgiers-APK
-          path: Alger-Homti-v17.0.0-RealismAlgiers.apk
+          name: Alger-Homti-v18.0.0-ApexM4Algiers-APK
+          path: Alger-Homti-v18.0.0-ApexM4Algiers.apk
           retention-days: 30
 
-      - name: Publish Direct Download GitHub Release (elbahdja-v17.0.0 — Latest)
+      - name: Publish Direct Download GitHub Release (elbahdja-v18.0.0 — Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="elbahdja-v17.0.0"
-          APK="Alger-Homti-v17.0.0-RealismAlgiers.apk"
+          TAG="elbahdja-v18.0.0"
+          APK="Alger-Homti-v18.0.0-ApexM4Algiers.apk"
           SIZE=$(ls -lh "$APK" | awk '{print $5}')
           BYTES=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | awk '{print $1}')
@@ -361,44 +361,35 @@ jobs:
           TRIS=$(python3 -c "import json; m=json.load(open('AlgiersNative/Android/app/src/main/assets/models_hd/manifest.json')); print(f\"{m.get('totalTriangles',0):,}\")")
 
           cat <<'EOF' > /tmp/release_notes.md
-          ## 🇩🇿🔥 ALGER HOMTI · الجزائر حومتي 16 (`v17.0.0` — REALISM EDITION · تحديث ضخم جذري للواقعية والسلاسة!)
+          ## 🇩🇿🔥 ALGER HOMTI · الجزائر حومتي 16 (`v18.0.0` — APEX M4 REALISM EDITION · قفزة عملاقة في الجرافيك + BMW M4 G82 + 55 سيارة جديدة!)
 
-          تحديث عملاق مبني مباشرة على كل ملاحظات الاختبار الفعلي على الهاتف (**`__SIZE__`**) على محرك **C++20 NDK (`-O3`) + OpenGL ES 3.0**:
+          تحديث عملاق (**`__SIZE__`**) على محرك **C++20 NDK (`-O3`) + OpenGL ES 3.0** مدمج فيه **خوارزميات رسومات مفتوحة المصدر من أقوى مشاريع GitHub** (`google/filament`، `KhronosGroup/ToneMapping`، `wwwtyro/glsl-atmosphere`):
 
-          ### 1️⃣ إصلاح جذري لرجوع السيارات للخلف معاً (`VehiclePhysics` + `NativeEngine`):
-          - **السبب الجذري الذي تم اكتشافه وإصلاحه:** كان إدخال السيارات المركونة `parkedIn` يرسل `brake = 0.85f` مما كان يدخل علبة السرعة الأوتوماتيكية لجميع السيارات الـ 7 في وضع **الرجوع للخلف (`gear = -1`)** في نفس اللحظة!
-          - الآن `parkedIn` يرسل `brake = 0.0f` مع **`handbrake = true`** + قفل فيزيائي كامل على المنحدرات (`velocity = 0`, منع دخول `gear = -1` أثناء فرملة اليد، إطفاء مصابيح الرجوع والفرامل عند الركن) + وضع سكون سريع لتوفير المعالج ورفع الـ FPS!
+          ### 1️⃣ إزالة تامة للحبوب والبريق والوميض **بدون تقليل الدقة** (100% Native HD/FHD + 4x MSAA!):
+          - **دقة أصلية كاملة 100%** على كل هواتف >4.4GB (`94%` على ≤4.4GB، `86%` على ≤3.1GB) + **تنعيم حواف عتادي `4x → 2x → 0x MSAA`** + `24-bit Depth`.
+          - تفعيل **Trilinear Mipmaps (`GL_LINEAR_MIPMAP_LINEAR`)** على **جميع الإعدادات** (Low/Medium/High/Ultra4K) + فلترة **Anisotropic `2x / 4x / 8x / 8x`**.
+          - **دمج أكواد GitHub مفتوحة المصدر داخل `ShadersGLES.h`:**
+            - **`google/filament` (Apache-2.0)** + Tokuyoshi & Kaplanyan (I3D 2019): `filamentSpecularAA` (منع وميض البكسلات والبريق الحاد على الحواف والسيارات)، `filamentD_GGX` بهوية لاغرانج، و `filamentSpecularAO`.
+            - **`KhronosGroup/ToneMapping` (Apache-2.0):** `PBRNeutralToneMapping` للحفاظ على الألوان الحقيقية للسيارات والمباني بدون احتراق أو سطوع مصطنع.
+          - حذف مصادر الحبوب والبريق نهائياً: `hash12(floor(wp * 20))` في الأرض، ضوضاء `sin/cos` عالية التردد على الجدران والأسفلت، موجة `dap` المتحركة على الجدران، تشويش `grain` المتحرك كل إطار، نقاط الجلد، وضربات `pow(ndh, 210/190)` المزدوجة.
 
-          ### 2️⃣ سيارات صلبة ومعتمة 100% — صفر شفافية (`ممنوع منعاً باتاً أي لون شفاف!`):
-          - **في رفع خامات GLB (`UploadExternalMesh`):** إجبار كل مركبة (`es.isCar`) على التعتيم الكامل `GL_RGB565` ودمج أي بكسل شفاف (النوافذ/الحواف) فوق زجاج سيارات داكن صلب `RGB(22, 34, 48)`.
-          - **في رسم المركبات (`RenderExternalGlb` / `RenderExternalGlbVehicle`):** تعطيل `GL_BLEND` صراحةً، تفعيل `glDepthMask(GL_TRUE)`، وتعطيل `GL_CULL_FACE` للمركبات للقضاء 100% على أي ألواح معكوسة تبدو شفافة من أي زاوية!
-          - **في شيدر PBR (`ShadersGLES.h`):** قفل `alpha = 1.0` وعدم استخدام `discard` لأي مركبة (`uMatKind == 5`) + إزالة غسل السماء الأزرق الزائد الذي كان يجعل جوانب السيارة تبدو شبه شفافة واستبداله بطلاء معدني ثقيل ولامع واقعي!
+          ### 2️⃣ 👑 BMW M4 Competition G82 (`@m4abod`) + **55 سيارة أسطورية جديدة** (المجموع **97 مركبة — 100% صلبة ومعتمة!**):
+          - **السيارة الرئيسية (مركونة مباشرة أمامك عند بداية اللعب + رقم 1 في المعرض):** **BMW M4 Competition G82 (`@m4abod`)** باللون الأخضر المعدني **Isle of Man Green**، أضواء **CSL ليزر صفراء** مزدوجة، غرافيك ذهبي على الكابو، سقف وسبليتر وجناح وديفيوزر **كاربون فايبر**، مرايا جانبية هوائية **M (`طروفيزور`)**، جنوط **826M Y-Spoke مقعّرة**، أقراص فرامل مثقوبة وكاليبر أحمر، 4 مخارج عادم تيتانيوم، ولوحة **ولاية 16** بيضاء/صفراء!
+          - **55 سيارة جديدة إضافية** (إجمالي **56 سيارة UltraCar + 41 مركبة جزائرية = 97 مركبة!**): BMW M (10)، Mercedes-AMG & Maybach & G63 Brabus 800 (8)، Audi RS (6)، VW Golf 8 R / GTI / Cupra (6)، سوبركار وهايبركار وبورش (Huracán STO, SVJ, Urus, 488 Pista, SF90, 720S, Chiron, Jesko, 911 GT3 RS, Turbo S)، أمريكية Muscle (Hellcat, Redeye, GT500, Camaro ZL1, Corvette C8)، أساطير JDM (GT-R R35 Nismo, Skyline R34, Supra MK4/MK5, RX-7 FD, WRX STI)، وسيارات جزائرية حديثة و 4×4 (208 GT 2025 بأنياب LED، Mégane 4 RS، Range Rover SV، F-150 Raptor، Alfa Giulia QV).
+          - **ممنوع الشفافية 100%:** كل سيارة مقفلة على `alpha = 1.0` و `alphaBlend = false` + 4 عجلات مستقلة تدور وتنعطف فعلياً + ظهور تلقائي في حركة المرور بالجزائر العاصمة!
+          - **معرض سيارات جديد كلياً:** 6 تبويبات قابلة للتمرير، دائرة لون الطلاء المعدني الحقيقي، قوة المحرك `ch` والسرعة القصوى `km/h`، و 4 صور استوديو واقعية جديدة بالجزائر العاصمة.
 
-          ### 3️⃣ القضاء التام على التجمّد بعد ثوانٍ من التشغيل (Zero Freeze):
-          - **فكّ الاختناق المميت على `shieldMtx_`:** تشغيل فحص `/proc/self/maps` وبصمة `SHA-256` للـ ELF `.text` **بالكامل خارج `shieldMtx_`** (القفل لأقل من 2 ميكروثانية فقط لتخزين النتيجة!) + استخدام `try_to_lock` غير حاجز داخل `StepSimulation` و `RenderFrame`.
-          - **إلغاء الإنذارات الكاذبة على هواتف MediaTek/Mali/PowerVR/Exynos/Android 13–15:** رفع حد صفحات `rwxp` العشوائية إلى `64+` واستثناء `/apex/` و `/system/` ومجمّعات الشيدرات JIT ومنع تجميد اللعب المحلي الأوفلاين.
-          - **تقنين البث التدريجي ومنع دوامة التباطؤ:** 1 خامة/إطار بميزانية `<5ms` + 1 مجسم GLB كل إطارين + حصر خطوات الفيزياء الفرعية بحد أقصى `2` خطوة/إطار + تأخير فحص الملفات 22 ثانية مع راحة `14ms` بين الملفات.
+          ### 3️⃣ 🌌 سماء فيزيائية حقيقية + أشجار ونخيل وأرصفة ومباني ليلية واقعية:
+          - دمج **`wwwtyro/glsl-atmosphere` (Unlicense):** تشتت **Rayleigh + Cornette-Shanks Mie** فيزيائي حقيقي من 6 خطوات + غيوم ركامية ناعمة من 4 أوكتافات بتظليل شمسي ذاتي + توهج أفق ليلي دافئ للعاصمة + نوافذ شقق مضاءة ليلاً بألوان واقعية (دافئ 2700K + أزرق تلفاز LED).
+          - إعادة تصميم **أشجار العاصمة المطلية بالجير الأبيض** (6 أغصان رئيسية + أغصان فرعية + قلب مظلل + تيجان زيتونية متعددة الدرجات + حوض حجري مشطوف) + **أشجار النخيل** (20 سعفة مزدوجة الطبقات مقوّسة) + حواف مشطوفة للأرصفة الحمراء والبيضاء.
 
-          ### 4️⃣ حذف كامل للخيوط/الأسلاك الطائرة في السماء:
-          - تعطيل بناء ورسم `meshOverheadWires_` بالكامل (توفير ذاكرة GPU أيضاً!) وحذف أسياخ الحديد الرقيقة الناتئة فوق الأسطح — سماء جزائرية صافية 100%!
-
-          ### 5️⃣ حذف الشكل الشبيه بالدرج/الكرسي أمام مقام الشهيد:
-          - إزالة الدرج المخطط الضخم بجدرانه الجانبية الشبيهة بالكرسي، إزالة المقاعد الخشبية البارزة والأبراج الكتلوية والألواح الأمامية الـ 4 أمام مقام الشهيد — ساحة مقام الشهيد الدائرية الآن مفتوحة، نظيفة، ومهيبة مثل الواقع تماماً (وتبقى قابلة للمشي بسلاسة بزاوية 360°!).
-
-          ### 6️⃣ إعادة بناء كاملة للمباني والبيوت البعيدة بواقعية عالية:
-          - إيقاف استبدال عمارات الهوسمان والقصبة الجزائرية الحقيقية بمجسمات GLB كرتونية منخفضة التفاصيل، واستبدال الأكشاك الملونة الفاقعة بأكشاك حجرية وحديدية جزائرية أنيقة.
-          - تطوير جميع البيوت الـ 92 البعيدة والقريبة: واجهات حجر هوسمان مصقول (`T_Algiers_Facade_Rich_D`), نوافذ زجاجية عاكسة مضاءة بالدفء ليلاً (`matKind = 4`), مصاريع متوسطية زرقاء/خضراء مطفأة، حواف حجرية، أساسات عميقة `-4.2m` لمنع الطفو على المنحدرات، وإلغاء الغسيل الفاقع والخزانات الزرقاء اللامعة!
-
-          ### 7️⃣ 🟢🔴 جداريات **مولودية الجزائر `MCA 1921` · العميد** الحقيقية على العمارات البعيدة البارزة:
-          - جلب مراجع جداريات **MCA 1921** الحقيقية من باب الواد والقصبة بالجزائر العاصمة وإنتاج خامتين فائقتي الدقة بدون أي تشويه منظوري: **`MCA 1921 · مولودية الجزائر · 16 ALGER`** و **`DEPUIS 1921 MCA · العميد · EL BAHDJA`**.
-          - بناء **4 عمارات جزائرية بارزة** في الأفق المحيط بمقام الشهيد (شمال غرب، شمال شرق، جنوب غرب، جنوب شرق) تحمل جداريات MCA ضخمة واضحة من بعيد مع رفع مدى الرؤية وتقليل الضبابية (`fogT <= 0.62`)!
-
-          ### 8️⃣ سلاسة عالية جداً ووضوح في حركة الشخصية والبوتات:
-          - ترقية تسارع ودوران البطل **LAMA** وجميع البوتات بدالة أسّية مستقلة عن معدل الإطارات (`1 - exp(-k*dt)`), انتقال رأسي ناعم على الأرصفة والمنحدرات بدون قفز مفاجئ، ومزامنة دقيقة لخطوة الأرجل مع المسافة الفعلية على الأرض!
-          - ضبط خريطة الظل على `Medium` (`1024×1024 DEPTH16` أسرع 4×!) مع مدى أفق أوسع `210m` (`260m` على High و `350m` على Ultra4K) لسلاسة حريرية ثابتة على جميع الهواتف!
+          ### 4️⃣ 🚶 تطوير جذري لحركة المشي للبطل والبوتات + ذكاء اصطناعي يومي واقعي:
+          - دورة مشي بيوميكانيكية حقيقية على 14 عظمة: انثناء ركبة مزدوج (امتصاص صدمة + رفع متأخر)، قوس حوض سلس بدون ارتداد حاد، نقل وزن جانبي، ميلان ورك طبيعي، دوران كتفين وصدر عكسي، وضرب كعب/دفع أصابع قدم واقعي + تسارع ودوران موزون للبطل.
+          - سلوكيات يومية جديدة للبوتات: **الوقوف للإعجاب بـ BMW M4 والسوبركار وتصويرها بالهاتف (`AdmiringCar`)**، **تصفح واجهات المحلات (`WindowShopping`)**، **التلفت يميناً ويساراً عند الرصيف (`CrosswalkLook`)**، ودردشة متقابلة وجهاً لوجه مع أقرب جار!
 
           ---
-          - **المحتوى الكامل محفوظ:** `__GLB_CNT__` مجسم (`__TRIS__` مثلث)، `__CORE_TEX__` خامة HD، `__SHOP_TEX__` بطاقة متجر، 41 مركبة، جامع الجزائر الأعظم، 3 مراكز شرطة DGSN 1548، **حماية `DZAIR-SHIELD` (12 طبقة)**، **توقيع `V1+V2+V3`**، **0 MP4**.
+          - **كل تحسينات v17 محفوظة 100%:** ثبات كامل للسيارات المركونة، سيارات معتمة 100%، صفر تجمّد بعد التشغيل، صفر أسلاك طائرة، ساحة مقام الشهيد نظيفة بدون درج/كرسي، وجداريات **MCA 1921** الحقيقية.
+          - **المحتوى الكامل:** `__GLB_CNT__` مجسم (`__TRIS__` مثلث)، `__CORE_TEX__` خامة HD، `__SHOP_TEX__` بطاقة متجر، **97 مركبة**، جامع الجزائر الأعظم، 3 مراكز شرطة DGSN 1548، **حماية `DZAIR-SHIELD` (12 طبقة)**، **توقيع `V1+V2+V3`**، **0 MP4**.
           - ⚠️ **عند التحديث من نسخة أقدم:** يُفضّل حذف النسخة القديمة أولاً لتفادي تعارض التوقيع.
           - **المعمارية:** `arm64-v8a` + `armeabi-v7a` (Android 7.0+ / OpenGL ES 3.0)
           - **الحجم:** `__SIZE__` (`__BYTES__` bytes)
@@ -424,7 +415,7 @@ jobs:
           else
             gh release create "$TAG" "$APK" \
               --target "${GITHUB_SHA}" \
-              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v17.0.0 · REALISM · Solid Cars · MCA 1921 · Zero Freeze)" \
+              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v18.0.0 · APEX M4 · Filament PBR · 97 Vehicles · 4x MSAA)" \
               --notes-file /tmp/release_notes.md \
               --latest
           fi

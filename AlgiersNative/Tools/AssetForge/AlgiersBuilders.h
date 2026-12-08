@@ -2823,31 +2823,53 @@ inline SceneModel BuildPropPalmTree()
     SceneModel m;
     m.name = "Prop_PalmTree";
     MeshBuilder b(m);
-    const int matTrunk = m.AddMaterial({"Palm_Bark",  ColorRGBA::FromSRGB8(122, 88, 54), 0.0f, 0.88f});
-    const int matLeaf  = m.AddMaterial({"Palm_Frond", ColorRGBA::FromSRGB8(24, 146, 52), 0.0f, 0.62f, {0,0,0}, true});
+    const int matTrunk = m.AddMaterial({"Palm_Bark",      ColorRGBA::FromSRGB8(116, 86, 58),  0.0f, 0.90f});
+    const int matRing  = m.AddMaterial({"Palm_BarkRing",  ColorRGBA::FromSRGB8(84,  62, 42),  0.0f, 0.94f});
+    const int matLeaf1 = m.AddMaterial({"Palm_Frond",     ColorRGBA::FromSRGB8(56, 108, 48),  0.0f, 0.72f, {0,0,0}, true});
+    const int matLeaf2 = m.AddMaterial({"Palm_FrondSun",  ColorRGBA::FromSRGB8(84, 132, 60),  0.0f, 0.68f, {0,0,0}, true});
 
-    constexpr int segs = 10;
+    constexpr int segs = 12;
     Vec3 prev{0, 0, 0};
     for (int i = 1; i <= segs; ++i)
     {
-        const float u = static_cast<float>(i) / segs;
-        Vec3 cur{std::sin(u * 1.4f) * 0.45f, u * 9.5f, std::cos(u * 1.1f) * 0.25f - 0.25f};
-        b.AddCylinderBetween(matTrunk, prev, cur, Core::Lerp(0.46f, 0.24f, (i - 1) / float(segs)), Core::Lerp(0.46f, 0.24f, u), 9);
+        const float u0 = static_cast<float>(i - 1) / segs;
+        const float u  = static_cast<float>(i) / segs;
+        Vec3 cur{std::sin(u * 1.45f) * 0.42f, u * 9.8f, std::cos(u * 1.15f) * 0.24f - 0.24f};
+        const float r0 = Core::Lerp(0.52f, 0.24f, u0) * (i == 1 ? 1.18f : 1.0f);
+        const float r1 = Core::Lerp(0.52f, 0.24f, u);
+        b.AddCylinderBetween((i % 2 == 0) ? matTrunk : matRing, prev, cur, r0, r1, 10);
         prev = cur;
     }
-    for (int f = 0; f < 14; ++f)
+    // Dried palm leaf-base crown collar ("stipe head")
+    b.AddSphere(matRing, prev + Vec3{0.0f, -0.18f, 0.0f}, 0.56f, 0.52f, 0.56f, 6, 10);
+    // 20 natural layered Phoenix/Washingtonia arched palm fronds (lower drooping + upper sunlit crown!)
+    for (int f = 0; f < 20; ++f)
     {
-        const float a = (static_cast<float>(f) / 14.0f) * Core::kTwoPi;
-        const float pitch = (f % 2 == 0) ? 0.35f : -0.15f;
-        const Vec3 dir{std::cos(a), 0, std::sin(a)};
-        const Vec3 tan{-std::sin(a), 0, std::cos(a)};
-        Vec3 p0 = prev;
-        Vec3 p1 = prev + dir * 1.6f + Vec3{0, 0.7f + pitch, 0};
-        Vec3 p2 = prev + dir * 3.3f + Vec3{0, 0.1f + pitch * 0.5f, 0};
-        Vec3 p3 = prev + dir * 4.4f + Vec3{0, -0.95f, 0};
-        b.AddQuad(matLeaf, p0 - tan * 0.12f, p0 + tan * 0.12f, p1 + tan * 0.52f, p1 - tan * 0.52f);
-        b.AddQuad(matLeaf, p1 - tan * 0.52f, p1 + tan * 0.52f, p2 + tan * 0.40f, p2 - tan * 0.40f);
-        b.AddTri (matLeaf, p2 - tan * 0.40f, p2 + tan * 0.40f, p3);
+        const bool upper = (f >= 10);
+        const float a = (static_cast<float>(f % 10) / 10.0f) * Core::kTwoPi + (upper ? 0.314f : 0.0f);
+        const float lenScale = upper ? 0.86f : 1.08f;
+        const float lift = upper ? 1.35f : 0.25f;
+        const float drop = upper ? -0.42f : -1.55f;
+        const Vec3 dir{std::cos(a), 0.0f, std::sin(a)};
+        const Vec3 tan{-std::sin(a), 0.0f, std::cos(a)};
+        const int lm = upper ? matLeaf2 : matLeaf1;
+        const Vec3 p0 = prev + Vec3{0.0f, upper ? 0.16f : -0.08f, 0.0f};
+        const Vec3 p1 = p0 + dir * (1.45f * lenScale) + Vec3{0.0f, lift + 0.55f, 0.0f};
+        const Vec3 p2 = p0 + dir * (2.95f * lenScale) + Vec3{0.0f, lift * 0.45f, 0.0f};
+        const Vec3 p3 = p0 + dir * (4.15f * lenScale) + Vec3{0.0f, drop * 0.55f, 0.0f};
+        const Vec3 p4 = p0 + dir * (4.85f * lenScale) + Vec3{0.0f, drop, 0.0f};
+        // V-folded pinnate leaflet blades (realistic 3D volume from every camera angle!)
+        const Vec3 droopV{0.0f, -0.22f, 0.0f};
+        for (int side = -1; side <= 1; side += 2)
+        {
+            const Vec3 sT = tan * static_cast<float>(side);
+            b.AddQuad(lm, p0, p0 + sT * 0.14f, p1 + sT * 0.56f + droopV, p1);
+            b.AddQuad(lm, p1, p1 + sT * 0.56f + droopV, p2 + sT * 0.62f + droopV, p2);
+            b.AddQuad(lm, p2, p2 + sT * 0.62f + droopV, p3 + sT * 0.36f + droopV * 0.7f, p3);
+            b.AddTri (lm, p3, p3 + sT * 0.36f + droopV * 0.7f, p4);
+        }
+        // Central woody frond spine rib
+        b.AddCylinderBetween(matTrunk, p0, p2, 0.036f, 0.016f, 4);
     }
     return m;
 }
@@ -3663,37 +3685,55 @@ inline SceneModel BuildWhitewashedAlgiersTree()
     SceneModel m;
     m.name = "AlgiersLimeTree";
     MeshBuilder b(m);
-    const int matLime  = m.AddMaterial({"Tree_WhiteLime", ColorRGBA::FromSRGB8(214, 210, 200), 0.0f, 0.90f});
-    const int matBark  = m.AddMaterial({"Tree_Bark",      ColorRGBA::FromSRGB8(96,  82,  66),  0.0f, 0.92f});
-    const int matSoil  = m.AddMaterial({"Tree_Planter",   ColorRGBA::FromSRGB8(102, 88,  70),  0.0f, 0.94f});
-    const int matLeaf1 = m.AddMaterial({"Tree_OliveDark", ColorRGBA::FromSRGB8(74,  92,  52),  0.0f, 0.78f});
-    const int matLeaf2 = m.AddMaterial({"Tree_OliveSun",  ColorRGBA::FromSRGB8(104, 120, 68),  0.0f, 0.74f});
+    // v18.0.0: Lush multi-tier Algiers Ficus/Olive boulevard tree (natural shaded core + sunlit olive-green foliage tufts!)
+    const int matRim   = m.AddMaterial({"Tree_PitCurb",    ColorRGBA::FromSRGB8(168, 160, 148), 0.0f, 0.90f});
+    const int matSoil  = m.AddMaterial({"Tree_Planter",    ColorRGBA::FromSRGB8(82,  70,  56),  0.0f, 0.96f});
+    const int matLime  = m.AddMaterial({"Tree_WhiteLime",  ColorRGBA::FromSRGB8(206, 200, 190), 0.0f, 0.92f});
+    const int matBark  = m.AddMaterial({"Tree_Bark",       ColorRGBA::FromSRGB8(84,  72,  58),  0.0f, 0.94f});
+    const int matDeep  = m.AddMaterial({"Tree_OliveCore",  ColorRGBA::FromSRGB8(42,  56,  30),  0.0f, 0.86f});
+    const int matLeaf1 = m.AddMaterial({"Tree_OliveDark",  ColorRGBA::FromSRGB8(64,  82,  44),  0.0f, 0.80f});
+    const int matLeaf2 = m.AddMaterial({"Tree_OliveSun",   ColorRGBA::FromSRGB8(92,  112, 58),  0.0f, 0.76f});
+    const int matLeaf3 = m.AddMaterial({"Tree_OliveTip",   ColorRGBA::FromSRGB8(114, 132, 72),  0.0f, 0.74f});
 
-    // Square stone tree-pit rim embedded cleanly flush with sidewalk tile
-    b.AddBox(matSoil, {0.0f, 0.05f, 0.0f}, {1.35f, 0.14f, 1.35f});
-    // Iconic Algerian matte whitewashed lime lower trunk (0 .. 1.48m!)
-    b.AddCylinderY(matLime, {0.0f, 0.0f, 0.0f}, 0.27f, 0.21f, 1.48f, 10);
-    // Natural gnarled Mediterranean upper trunk & 4 spreading boughs
-    b.AddCylinderBetween(matBark, {0.0f, 1.42f, 0.0f}, {0.16f, 2.85f, -0.08f}, 0.21f, 0.15f, 9);
-    const Vec3 tips[4] = {
-        { 1.75f, 4.35f,  0.95f},
-        {-1.85f, 4.55f,  0.65f},
-        { 0.85f, 4.75f, -1.65f},
-        {-1.15f, 4.25f, -1.45f},
+    // Beveled stone sidewalk planter curb + recessed dark earth bed
+    b.AddBox(matRim,  {0.0f, 0.055f, 0.0f}, {1.56f, 0.13f, 1.56f});
+    b.AddBox(matSoil, {0.0f, 0.095f, 0.0f}, {1.30f, 0.08f, 1.30f});
+    // Flared root buttress + authentic Algerian whitewashed lime lower trunk (0..1.45m)
+    b.AddCylinderY(matLime, {0.0f, 0.0f, 0.0f}, 0.34f, 0.23f, 0.42f, 10);
+    b.AddCylinderY(matLime, {0.0f, 0.38f, 0.0f}, 0.23f, 0.195f, 1.10f, 10);
+    // Natural curved upper trunk splitting into 6 organic primary boughs + sub-twigs
+    b.AddCylinderBetween(matBark, {0.0f, 1.44f, 0.0f}, {0.10f, 2.75f, -0.06f}, 0.20f, 0.155f, 9);
+    // Dark ambient-occluded inner crown core for real volumetric depth
+    b.AddSphere(matDeep, {0.06f, 4.15f, -0.04f}, 1.42f, 1.15f, 1.38f, 6, 9);
+
+    const Vec3 tips[6] = {
+        { 1.75f, 4.10f,  0.92f},
+        {-1.82f, 4.28f,  0.74f},
+        { 1.15f, 4.55f, -1.52f},
+        {-1.38f, 4.02f, -1.36f},
+        { 0.12f, 4.65f,  1.68f},
+        {-0.24f, 4.45f, -1.78f},
     };
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 6; ++i)
     {
-        const Vec3 mid = (Vec3{0.16f, 2.75f, -0.08f} + tips[i]) * 0.5f + Vec3{0.0f, 0.22f, 0.0f};
-        b.AddCylinderBetween(matBark, {0.14f, 2.72f, -0.06f}, mid, 0.12f, 0.085f, 7);
-        b.AddCylinderBetween(matBark, mid, tips[i], 0.085f, 0.05f, 6);
-        b.AddSphere((i % 2 == 0) ? matLeaf1 : matLeaf2, tips[i] + Vec3{0.0f, 0.45f, 0.0f},
-                    1.65f, 1.18f, 1.55f, 7, 10);
-        b.AddSphere((i % 2 == 1) ? matLeaf1 : matLeaf2, tips[i] + Vec3{0.55f * (i < 2 ? 1 : -1), 0.92f, 0.35f},
-                    1.22f, 0.95f, 1.18f, 6, 9);
+        const Vec3 fork{0.10f, 2.68f, -0.06f};
+        const Vec3 mid = (fork + tips[i]) * 0.52f + Vec3{0.0f, 0.26f, 0.0f};
+        b.AddCylinderBetween(matBark, fork, mid, 0.105f, 0.072f, 7);
+        b.AddCylinderBetween(matBark, mid, tips[i], 0.072f, 0.042f, 6);
+        // Secondary side twig for airy Mediterranean silhouette
+        const Vec3 sideTwig = mid + Vec3{-tips[i].z * 0.36f, 0.92f, tips[i].x * 0.36f};
+        b.AddCylinderBetween(matBark, mid, sideTwig, 0.048f, 0.026f, 5);
+        // Layered irregular foliage clusters (underside dark -> mid olive -> sunlit outer tuft!)
+        b.AddSphere(matDeep,  tips[i] + Vec3{0.0f, -0.18f, 0.0f}, 0.98f, 0.62f, 0.94f, 5, 8);
+        b.AddSphere(matLeaf1, tips[i] + Vec3{0.0f,  0.28f, 0.0f}, 1.18f, 0.86f, 1.12f, 6, 9);
+        b.AddSphere(matLeaf2, tips[i] + Vec3{tips[i].x * 0.22f, 0.68f, tips[i].z * 0.22f}, 0.86f, 0.68f, 0.82f, 5, 8);
+        b.AddSphere((i % 2 == 0) ? matLeaf2 : matLeaf3, sideTwig + Vec3{0.0f, 0.25f, 0.0f}, 0.84f, 0.66f, 0.80f, 5, 8);
     }
-    // High dappled sunlit crown clusters
-    b.AddSphere(matLeaf2, {0.05f, 5.45f, 0.0f}, 2.15f, 1.38f, 2.05f, 7, 11);
-    b.AddSphere(matLeaf1, {-0.45f, 4.95f, 0.55f}, 1.58f, 1.05f, 1.48f, 6, 9);
+    // Tall asymmetrical sunlit upper Algiers Ficus crown (matches IMG_2758 silhouette!)
+    b.AddSphere(matLeaf1, { 0.05f, 5.15f,  0.04f}, 1.62f, 1.16f, 1.56f, 6, 10);
+    b.AddSphere(matLeaf2, { 0.58f, 5.65f, -0.32f}, 1.18f, 0.96f, 1.12f, 6, 9);
+    b.AddSphere(matLeaf2, {-0.54f, 5.52f,  0.42f}, 1.12f, 0.90f, 1.08f, 6, 9);
+    b.AddSphere(matLeaf3, { 0.12f, 6.18f, -0.08f}, 0.98f, 0.82f, 0.95f, 5, 8);
     return m;
 }
 

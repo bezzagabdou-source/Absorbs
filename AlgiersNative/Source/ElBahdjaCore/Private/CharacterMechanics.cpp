@@ -92,28 +92,43 @@ void HeroControllerCore::UpdateLocomotion(const HeroInput& input, const AlgiersW
     const float wishMag = std::min(wishDir.Length(), 1.0f);
     if (wishMag > 1e-4f) wishDir = wishDir.Normalized();
 
-    // v7.0.0: light, ultra-smooth, GTA-responsive locomotion speeds & instant turn feel!
-    const bool canSprint = input.sprint && !input.crouch && !state_.arsenal.isAimingADS && state_.stamina > 5.0f && wishMag > 0.22f;
-    float maxSpeed = 4.65f; // Fluid agile Algiers street jog
-    if (input.crouch)                     maxSpeed = 2.40f;
+    // v18.0.0: Silky AAA GTA/RDR2-fluid locomotion speeds & responsive analog turn curve!
+    const bool canSprint = input.sprint && !input.crouch && !state_.arsenal.isAimingADS && state_.stamina > 5.0f && wishMag > 0.20f;
+    float maxSpeed = 4.55f; // Fluid agile Algiers street jog
+    if (input.crouch)                     maxSpeed = 2.38f;
     else if (state_.arsenal.isAimingADS)  maxSpeed = 2.65f;
-    else if (canSprint)                   maxSpeed = 7.85f; // Crisp athletic sprint
-    else if (wishMag < 0.48f)             maxSpeed = 2.25f; // Relaxed brisk walk
+    else if (canSprint)                   maxSpeed = 7.95f; // Crisp athletic sprint
+    else if (wishMag < 0.52f)             maxSpeed = 2.15f; // Realistic unhurried street walk
 
     // Stamina drain / generous recovery
     if (canSprint)
     {
-        state_.stamina = std::max(0.0f, state_.stamina - 12.0f * dt);
+        state_.stamina = std::max(0.0f, state_.stamina - 11.5f * dt);
     }
     else
     {
-        const float regen = 24.0f * (1.0f - 0.10f * state_.smoking.calmFocusBuff01);
+        const float regen = 26.0f * (1.0f - 0.10f * state_.smoking.calmFocusBuff01);
         state_.stamina = std::min(100.0f, state_.stamina + regen * dt);
     }
 
     const Vec3 targetVelXZ = wishDir * (maxSpeed * wishMag);
-    // v17.0.0: Ultra-smooth weighted GTA-style acceleration & braking (frame-rate independent ExpDecay, zero snappy jitter!)
-    const float accelRate = state_.grounded ? (wishMag > 0.08f ? 13.8f : 16.2f) : 4.8f;
+    // v18.0.0: Weighted start/pivot momentum + crisp deceleration (eliminates robotic micro-snap!)
+    const float curSpdXZ = std::hypot(state_.velocity.x, state_.velocity.z);
+    float accelRate = 4.8f;
+    if (state_.grounded)
+    {
+        if (wishMag > 0.08f)
+        {
+            const float align = (curSpdXZ > 0.4f)
+                ? ((state_.velocity.x * wishDir.x + state_.velocity.z * wishDir.z) / curSpdXZ)
+                : 1.0f;
+            accelRate = (align < 0.15f) ? 9.8f : (canSprint ? 11.4f : 12.6f);
+        }
+        else
+        {
+            accelRate = 13.8f; // Natural 2-step deceleration settle
+        }
+    }
     state_.velocity.x = ExpDecay(state_.velocity.x, targetVelXZ.x, accelRate, dt);
     state_.velocity.z = ExpDecay(state_.velocity.z, targetVelXZ.z, accelRate, dt);
 
@@ -132,7 +147,7 @@ void HeroControllerCore::UpdateLocomotion(const HeroInput& input, const AlgiersW
         float diff = targetYaw - state_.yawRad;
         while (diff >  kPi) diff -= kTwoPi;
         while (diff < -kPi) diff += kTwoPi;
-        const float turnRate = (wishMag > 0.65f) ? 13.5f : 10.5f;
+        const float turnRate = canSprint ? 10.8f : ((wishMag > 0.65f) ? 12.2f : 9.4f);
         const float kRot = 1.0f - std::exp(-turnRate * dt);
         state_.yawRad += diff * kRot;
     }

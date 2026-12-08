@@ -371,7 +371,10 @@ enum class NpcBehavior : int
     TakingPhotoMaqam= 8, // Tourist/local holding phone up photographing Maqam Echahid!
     ReactiveDodge   = 9, // Stepping aside quickly if player sprints/drives close
     CafeSeated      = 10,// Seated naturally on a real Cafe El Bahdja chair sipping coffee/smoking
-    MosquePraying   = 11 // Respectful worshiper kneeling/standing facing Qibla inside mosque
+    MosquePraying   = 11,// Respectful worshiper kneeling/standing facing Qibla inside mosque
+    AdmiringCar     = 12,// Algiers street local pausing to admire parked BMW M4 / supercar & snap a photo!
+    WindowShopping  = 13,// Pausing calmly at shopfront/hanout window along the boulevard
+    CrosswalkLook   = 14 // Brief realistic left-right curb check before strolling onward
 };
 
 struct AlgerianNpc
@@ -909,6 +912,30 @@ private:
                            const Core::HumanPoseParams* lbsPose = nullptr);
     void RenderExternalGlbVehicle(int slot, const Mat4& worldModel, float spinRad, float steerRad,
                                   bool shadowOnly, const Mat4* lightVP);
+    // v18.0.0: 56 Ultra-Detailed Opaque Legendary Cars (led by #0 BMW M4 Competition G82 @m4abod!)
+    static constexpr int ULTRA_CAR_COUNT = 56;
+    struct UltraCarGpuEntry
+    {
+        GpuMesh body;
+        GpuMesh wheelFL;
+        GpuMesh wheelFR;
+        GpuMesh wheelRL;
+        GpuMesh wheelRR;
+        bool ready = false;
+        void Destroy()
+        {
+            body.Destroy();
+            wheelFL.Destroy();
+            wheelFR.Destroy();
+            wheelRL.Destroy();
+            wheelRR.Destroy();
+            ready = false;
+        }
+    };
+    UltraCarGpuEntry ultraCarCache_[ULTRA_CAR_COUNT]{};
+    bool EnsureUltraCarBuilt(int ultraId);
+    void RenderUltraCar(int ultraId, const Mat4& worldModel, float spinRad, float steerRad,
+                        bool brakeLights, bool headlightsOn, bool shadowOnly, const Mat4* lightVP);
     void RenderGroundContactShadow(const Core::Vec3& worldPos, float radiusX, float radiusZ, float yawRad, float opacity);
     void StepPoliceAndGangEntities(float dt);
     void SpawnMissionRivals(int count, float targetX, float targetZ);
@@ -1016,6 +1043,9 @@ private:
     bool carHidden_[7]{};
     // v12.0.0: Per-car persistent GLB model & wheel state — eliminates color/model morphing on mount/dismount!
     int carGlbSlot_[7]{0, 1, 2, 3, 4, 5, 8};
+    // v18.0.0: Per-car UltraCarFleet override (-1 = use CC0 GLB, 0..55 = UltraCarFleet #0..#55!).
+    //          Bay 0 right beside hero spawn = #0 BMW M4 Competition G82 @m4abod (Isle of Man Green + Yellow DRL)!
+    int carUltraId_[7]{0, 10, 30, 18, 45, -1, 24};
     float carWheelSpin_[7]{};
     float carSteerRad_[7]{};
     bool tmaxHidden_ = false;

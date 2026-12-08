@@ -430,7 +430,7 @@ public final class MainActivity extends Activity {
         topBar.setPadding((int)(20 * dp), (int)(14 * dp), (int)(20 * dp), 0);
 
         TextView brandPill = new TextView(this);
-        brandPill.setText("🇩🇿  DZ · 16   |   v17.0 REALISM");
+        brandPill.setText("🇩🇿  DZ · 16   |   v18.0 APEX M4");
         brandPill.setTextColor(0xFFFFE07A);
         brandPill.setTextSize(10.0f);
         brandPill.setTypeface(Typeface.DEFAULT_BOLD);
@@ -680,8 +680,8 @@ public final class MainActivity extends Activity {
             openSettingsPanel(initialTab);
         } else {
             hudView.showSubtitle(
-                    "🇩🇿 مرحباً بك في الجزائر حومتي 16 (v17.0 REALISM) · 🟢🔴 MCA 1921 · 🛡️ DZAIR-SHIELD!",
-                    "Welcome to ALGER HOMTI 16 v17.0 REALISM · Solid Cars · MCA 1921 · DZAIR-SHIELD",
+                    "🇩🇿 مرحباً بك في الجزائر حومتي 16 (v18.0 APEX M4) · BMW M4 G82 + 56 سيارة · 🛡️ DZAIR-SHIELD!",
+                    "Welcome to ALGER HOMTI 16 v18.0 APEX M4 · 97 Vehicles · Filament PBR · DZAIR-SHIELD",
                     false, 4800L);
         }
     }
