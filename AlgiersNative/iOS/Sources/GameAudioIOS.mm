@@ -6,6 +6,7 @@
 
 @implementation GameAudioIOS {
     NSString *_audioDir;
+    AVAudioPlayer *_introPlayer;
     AVAudioPlayer *_ambientPlayer;
     AVAudioPlayer *_enginePlayer;
     AVAudioPlayer *_tirePlayer;
@@ -266,6 +267,26 @@
     [self playVoiceFile:rel volume:0.96f];
 }
 
+- (void)startIntroTheme {
+    if (_introPlayer) {
+        if (!_introPlayer.isPlaying && !_muted && !_paused) [_introPlayer play];
+        return;
+    }
+    NSString *p = [self resolveAudioPath:@"intro_theme.m4a"];
+    if (!p) return;
+    _introPlayer = [[AVAudioPlayer alloc] initWithContentsOfURL:[NSURL fileURLWithPath:p] error:nil];
+    if (_introPlayer) {
+        _introPlayer.numberOfLoops = -1;
+        _introPlayer.volume = 0.42f;
+        if (!_muted && !_paused) [_introPlayer play];
+    }
+}
+
+- (void)stopIntroTheme {
+    [_introPlayer stop];
+    _introPlayer = nil;
+}
+
 - (void)startAmbient {
     if (_ambientPlayer) {
         if (!_ambientPlayer.isPlaying && !_muted && !_paused) [_ambientPlayer play];
@@ -464,6 +485,7 @@
 - (BOOL)toggleMute {
     _muted = !_muted;
     if (_muted) {
+        [_introPlayer pause];
         [_ambientPlayer pause];
         [_enginePlayer pause];
         [_tirePlayer pause];
@@ -472,6 +494,7 @@
         if (_adhanPlayer) _adhanPlayer.volume = 0.0f;
         for (AVAudioPlayer *p in _activeSfx) [p stop];
     } else if (!_paused) {
+        [_introPlayer play];
         [_ambientPlayer play];
         [_enginePlayer play];
         if (_adhanPlayer) _adhanPlayer.volume = 0.94f;
@@ -483,6 +506,7 @@
 - (void)setPaused:(BOOL)paused {
     _paused = paused;
     if (paused) {
+        [_introPlayer pause];
         [_ambientPlayer pause];
         [_enginePlayer pause];
         [_tirePlayer pause];
@@ -491,6 +515,7 @@
         [_adhanPlayer pause];
         for (AVAudioPlayer *p in _activeSfx) [p pause];
     } else if (!_muted) {
+        [_introPlayer play];
         [_ambientPlayer play];
         [_enginePlayer play];
         if (_adhanPlayer) [_adhanPlayer play];
@@ -499,6 +524,7 @@
 }
 
 - (void)stopAll {
+    [_introPlayer stop];   _introPlayer = nil;
     [_ambientPlayer stop]; _ambientPlayer = nil;
     [_enginePlayer stop];  _enginePlayer = nil;
     [_tirePlayer stop];    _tirePlayer = nil;

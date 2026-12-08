@@ -7,6 +7,8 @@
 @property (nonatomic, readonly) BOOL muted;
 
 - (instancetype)initWithAssetsRoot:(NSString *)assetsRoot;
+- (void)startIntroTheme;
+- (void)stopIntroTheme;
 - (void)startAmbient;
 - (void)stopAll;
 - (void)setPaused:(BOOL)paused;

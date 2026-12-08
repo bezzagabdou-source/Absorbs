@@ -791,6 +791,7 @@ static const char* ThumbForUltra(int uid) {
     [self buildHudUI];
     [self buildLobbyUIWithRamMB:ramMB];
     [self buildIntroUI];
+    [_audio startIntroTheme];
 
     // Rock-solid 60 FPS CADisplayLink
     _displayLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(onDisplayLink:)];
@@ -1103,8 +1104,10 @@ static const char* ThumbForUltra(int uid) {
         NSString *lineAr = nil, *lineEn = @"";
         if ((NSUInteger)dlgMid < _missionData.count) {
             NSDictionary *md = _missionData[dlgMid];
-            lineAr = dlgDone ? (md[@"doneAr"] ?: md[@"completeAr"]) : (md[@"meetAr"] ?: md[@"dialogAr"]);
-            lineEn = dlgDone ? (md[@"doneEn"] ?: @"") : (md[@"meetEn"] ?: @"");
+            lineAr = dlgDone ? (md[@"subDoneAr"] ?: md[@"doneAr"] ?: md[@"completeAr"])
+                             : (md[@"subMeetAr"] ?: md[@"meetAr"] ?: md[@"dialogAr"]);
+            lineEn = dlgDone ? (md[@"subDoneEn"] ?: md[@"doneEn"] ?: @"")
+                             : (md[@"subMeetEn"] ?: md[@"meetEn"] ?: @"");
         }
         _subArLbl.text = (lineAr.length > 0) ? lineAr : (dlgDone ? @"✅ برافو لاما! المهمة تمت بنجاح!" : @"💬 لاما، الحومة تحتاجك الآن!");
         _subLatLbl.text = lineEn;
@@ -1371,6 +1374,7 @@ static const char* ThumbForUltra(int uid) {
     _introView.hidden = YES;
     _touchPad.hidden = NO;
     _hudView.hidden = NO;
+    [_audio stopIntroTheme];
     [_audio startAmbient];
     [_audio handleAudioEvent:100]; // Authentic "السلام عليكم! مرحبا بيك في البهجة 16" greeting!
     [UIView animateWithDuration:0.22 animations:^{ self->_lobbyView.alpha = 0.0; }
