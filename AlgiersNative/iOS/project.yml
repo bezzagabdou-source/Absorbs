@@ -2,7 +2,7 @@ name: AlgerHomti
 options:
   bundleIdPrefix: dz.elbahdja
   deploymentTarget:
-    iOS: "13.0"
+    iOS: "15.0"
   createIntermediateGroups: true
   defaultConfig: Release
 
@@ -10,7 +10,7 @@ settings:
   base:
     ARCHS: arm64
     ONLY_ACTIVE_ARCH: NO
-    IPHONEOS_DEPLOYMENT_TARGET: "13.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "15.0"
     TARGETED_DEVICE_FAMILY: "1,2"
     CLANG_CXX_LANGUAGE_STANDARD: c++20
     CLANG_CXX_LIBRARY: libc++
@@ -40,7 +40,7 @@ targets:
   Game:
     type: application
     platform: iOS
-    deploymentTarget: "13.0"
+    deploymentTarget: "15.0"
     info:
       path: Info.plist
     sources:
