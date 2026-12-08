@@ -1,10 +1,9 @@
-// GameViewController.mm — Full 1-to-1 iOS native frontend matching Android Alger-Homti v18.0.0 APK
-// Full edge-to-edge native Retina screen, 100/100 CC0 GLBs (Lama + Algerian bots + cars + props),
-// 57 2K PBR textures (.png before .jpg), 4-slide GTA intro, rotating circular radar minimap,
-// 97-vehicle showroom, Hanout Ammi Omar (14 Algerian items + armory), 24-mission Lama campaign,
-// real human Algerian Adhan + Chaabi playlist + neural Arabic voices, full Settings & Teleports!
+// GameViewController.mm — Exact 1-to-1 iOS arm64 port of Android Alger-Homti v18.0.0 APK
+// Plain UIViewController + AutoLayout edge-to-edge GLKView + 60 FPS CADisplayLink
+// (GUARANTEES 100% full-screen landscape — ZERO black bars, ZERO portrait cropping on iPhone SE/7/8/X/11..16 & iPad!)
 #import "GameViewController.h"
 #import "GameAudioIOS.h"
+#import <GLKit/GLKit.h>
 #import <QuartzCore/QuartzCore.h>
 #ifndef GLES_SILENCE_DEPRECATION
 #  define GLES_SILENCE_DEPRECATION 1
@@ -15,9 +14,7 @@
 #include "GlbLoaderIOS.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
-#include <cstdio>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -25,64 +22,58 @@
 
 namespace {
 
+static inline NSString* StrUTF8(const char* s) {
+    if (!s || s[0] == '\0') return @"";
+    NSString *r = [NSString stringWithUTF8String:s];
+    return r ? r : @"";
+}
+
+static inline UIColor* ColHex(uint32_t argb) {
+    CGFloat a = ((argb >> 24) & 0xFF) / 255.0;
+    CGFloat r = ((argb >> 16) & 0xFF) / 255.0;
+    CGFloat g = ((argb >> 8)  & 0xFF) / 255.0;
+    CGFloat b = ( argb        & 0xFF) / 255.0;
+    return [UIColor colorWithRed:r green:g blue:b alpha:a];
+}
+
+static inline void StyleBox(UIView *v, uint32_t fillArgb, uint32_t strokeArgb, CGFloat bw, CGFloat rad) {
+    v.backgroundColor = ColHex(fillArgb);
+    v.layer.borderColor = ColHex(strokeArgb).CGColor;
+    v.layer.borderWidth = bw;
+    v.layer.cornerRadius = rad;
+    v.clipsToBounds = YES;
+}
+
 static const char* kTexBases[57] = {
-    "textures/T_Algiers_AsphaltReal_D",      // 0
-    "textures/T_Algiers_GraffitiMural_D",    // 1
-    "textures/T_Algiers_GraffitiStreet2_D",  // 2
-    "textures/T_Maghrebi_Zellige_Mosque_D",  // 3
-    "textures/T_Algiers_Shopfront_Cafe_D",   // 4
-    "textures/T_Plate_DZ16_Front_White",     // 5
-    "textures/T_Plate_DZ16_Rear_Yellow",     // 6
-    "textures/T_Plate_TMAX_DZ16_Yellow",     // 7
-    "textures/T_Maqam_Travertine_D",         // 8
-    "textures/T_Algiers_PlazaGranite_D",     // 9
-    "textures/T_Algiers_MedGrass_D",         // 10
-    "textures/T_Algiers_LimestonePlaster_D", // 11
-    "textures/T_Algiers_Mashrabiya_D",       // 12
-    "textures/T_Ad_Algiers_Soda_D",          // 13
-    "textures/T_Ad_Algiers_Telecom_D",       // 14
-    "textures/T_Ad_Algiers_Mobilis_D",       // 15
-    "textures/T_Ad_Algiers_Ooredoo_D",       // 16
-    "textures/T_Sign_Algiers_Road_D",        // 17
-    "textures/T_Lacoste_Logo_D",             // 18
-    "textures/T_Human_Face_Algerian_D",      // 19
-    "textures/T_Lacoste_Tracksuit_D",        // 20
-    "textures/T_Mosque_Carpet_D",            // 21
-    "textures/T_Mosque_Calligraphy_D",       // 22
-    "textures/T_Mosque_StainedGlass_D",      // 23
-    "textures/T_Window_Algiers_Haussmann_D", // 24
-    "textures/T_Window_Algiers_Casbah_D",    // 25
-    "textures/T_Window_Algiers_Modern_D",    // 26
-    "textures/T_Graffiti_Alger_Homti_D",     // 27
-    "textures/T_Graffiti_Casbah_Art_D",      // 28
-    "textures/T_TMAX_TFT_D",                 // 29
-    "textures/T_DGSN_Police_Sign_D",         // 30
-    "textures/T_AlgerHomti_Logo",            // 31
-    "textures/T_Algerian_Brick_Yajour_D",    // 32
-    "textures/T_Algerian_Roof_Qarmoud_D",    // 33
-    "textures/T_Mosque_Marble_Mihrab_D",     // 34
-    "textures/T_Algiers_Facade_Rich_D",      // 35
-    "textures/T_Mosque_Minaret_Sebka_D",     // 36
-    "textures/T_Algerian_Qamis_D",           // 37
-    "textures/T_Cafe_Chaabi_Mural_D",        // 38
-    "textures/T_Cafe_Casbah_Painting_D",     // 39
-    "textures/T_Cafe_Chaabi_Musicians_D",    // 40
-    "textures/T_Cafe_Zellige_Floor_D",       // 41
-    "textures/T_Dz_CommuneSign",             // 42
-    "textures/T_Dz_StopSign",                // 43
-    "textures/T_Dz_SidewalkTile",            // 44
-    "textures/T_Dz_WeatheredPlaster",        // 45
-    "textures/T_Lama_Lacoste_Back",          // 46
-    "textures/T_Algeria_Flag_Cloth_D",       // 47
-    "textures/T_Hanout_AmmiOmar_D",          // 48
-    "textures/T_Algiers_Ground_Real_D",      // 49
-    "textures/T_Algiers_Asphalt_Cracked_D",  // 50
-    "textures/T_Algiers_Wall_Street_D",      // 51
-    "textures/T_Dz_Houma_Signs_D",           // 52
-    "textures/T_Dz_Houma_Signs2_D",          // 53
-    "textures/T_Dz_Clay_Plaster_D",          // 54
-    "textures/T_Dz_Club_Mural_1",            // 55
-    "textures/T_Dz_Club_Mural_2"             // 56
+    "textures/T_Algiers_AsphaltReal_D",      "textures/T_Algiers_GraffitiMural_D",
+    "textures/T_Algiers_GraffitiStreet2_D",  "textures/T_Maghrebi_Zellige_Mosque_D",
+    "textures/T_Algiers_Shopfront_Cafe_D",   "textures/T_Plate_DZ16_Front_White",
+    "textures/T_Plate_DZ16_Rear_Yellow",     "textures/T_Plate_TMAX_DZ16_Yellow",
+    "textures/T_Maqam_Travertine_D",         "textures/T_Algiers_PlazaGranite_D",
+    "textures/T_Algiers_MedGrass_D",         "textures/T_Algiers_LimestonePlaster_D",
+    "textures/T_Algiers_Mashrabiya_D",       "textures/T_Ad_Algiers_Soda_D",
+    "textures/T_Ad_Algiers_Telecom_D",       "textures/T_Ad_Algiers_Mobilis_D",
+    "textures/T_Ad_Algiers_Ooredoo_D",       "textures/T_Sign_Algiers_Road_D",
+    "textures/T_Lacoste_Logo_D",             "textures/T_Human_Face_Algerian_D",
+    "textures/T_Lacoste_Tracksuit_D",        "textures/T_Mosque_Carpet_D",
+    "textures/T_Mosque_Calligraphy_D",       "textures/T_Mosque_StainedGlass_D",
+    "textures/T_Window_Algiers_Haussmann_D", "textures/T_Window_Algiers_Casbah_D",
+    "textures/T_Window_Algiers_Modern_D",    "textures/T_Graffiti_Alger_Homti_D",
+    "textures/T_Graffiti_Casbah_Art_D",      "textures/T_TMAX_TFT_D",
+    "textures/T_DGSN_Police_Sign_D",         "textures/T_AlgerHomti_Logo",
+    "textures/T_Algerian_Brick_Yajour_D",    "textures/T_Algerian_Roof_Qarmoud_D",
+    "textures/T_Mosque_Marble_Mihrab_D",     "textures/T_Algiers_Facade_Rich_D",
+    "textures/T_Mosque_Minaret_Sebka_D",     "textures/T_Algerian_Qamis_D",
+    "textures/T_Cafe_Chaabi_Mural_D",        "textures/T_Cafe_Casbah_Painting_D",
+    "textures/T_Cafe_Chaabi_Musicians_D",    "textures/T_Cafe_Zellige_Floor_D",
+    "textures/T_Dz_CommuneSign",             "textures/T_Dz_StopSign",
+    "textures/T_Dz_SidewalkTile",            "textures/T_Dz_WeatheredPlaster",
+    "textures/T_Lama_Lacoste_Back",          "textures/T_Algeria_Flag_Cloth_D",
+    "textures/T_Hanout_AmmiOmar_D",          "textures/T_Algiers_Ground_Real_D",
+    "textures/T_Algiers_Asphalt_Cracked_D",  "textures/T_Algiers_Wall_Street_D",
+    "textures/T_Dz_Houma_Signs_D",           "textures/T_Dz_Houma_Signs2_D",
+    "textures/T_Dz_Clay_Plaster_D",          "textures/T_Dz_Club_Mural_1",
+    "textures/T_Dz_Club_Mural_2"
 };
 
 static const int kCriticalSlots[] = { 0, 8, 9, 10, 11, 24, 35, 49, 55, 56 };
@@ -92,13 +83,22 @@ static bool IsHeroTexSlot(int s) {
            s == 35 || s == 49 || s == 50 || s == 51 || s == 54 || s == 55 || s == 56;
 }
 
-struct ClassicVehEntry {
-    int slot;
-    int cat; // 1=moto, 4=DZ/CC0
-    const char* titleAr;
-    const char* thumb;
+static const char* kDistrictNamesAr[24] = {
+    "رياض الفتح · مقام الشهيد", "أعالي المدنية", "غابة الأقواس",
+    "بلوزداد · بلكور", "حديقة التجارب · الحامة", "القصبة السفلى والأزقة",
+    "ميناء وخليج الجزائر", "باب الوادي · ساحة الكتاني", "ديدوش مراد · البريد المركزي",
+    "حيدرة · الأبيار", "بن عكنون · الطريق السريع", "الصابلات · كورنيش العاصمة",
+    "زنقة أولاد جون موفي", "كليما دو فرانس (200 عمود)", "القصبة العليا الضيقة",
+    "الحراش · السوق الكبير", "حسين داي · الشارع الرئيسي", "رويسو · العناصر",
+    "شارع تيليملي البانورامي", "بئر مراد رايس · المحول", "بئر خادم الجنوبي",
+    "بوزريعة · مرتفعات المرصد", "الشراقة · الحي التجاري", "أولاد فايت"
 };
 
+static const char* kTimeLabels[4] = { "☀️ ظهر", "🌅 غروب", "🌙 ليل", "🌄 فجر" };
+static const char* kQualLabels[4] = { "منخفض", "متوسط", "عالي", "4K" };
+static const char* kCamLabels[4]  = { "📷 متابعة", "📷 قريبة", "📷 مقصورة", "📷 سينما" };
+
+struct ClassicVehEntry { int slot; int cat; const char* titleAr; const char* thumb; };
 static const ClassicVehEntry kClassicVehicles[41] = {
     {0,  1, "ياماها TMAX 560 Tech MAX",    "moto_tmax.jpg"},
     {34, 1, "سكوتر VMS Driver 150",        "moto_driver.jpg"},
@@ -143,15 +143,7 @@ static const ClassicVehEntry kClassicVehicles[41] = {
     {39, 4, "فورغون العاصمة أبيض",         "car_sandero.jpg"},
 };
 
-struct HanoutItem {
-    int idx;
-    int price;
-    const char* emoji;
-    const char* nameAr;
-    const char* effectAr;
-    const char* thumb;
-};
-
+struct HanoutItem { int idx; int price; const char* emoji; const char* nameAr; const char* effectAr; const char* thumb; };
 static const HanoutItem kHanoutItems[14] = {
     {0,  150, "🥤", "سيليكتو حمود بوعلام",     "+25 صحة · +30 طاقة",  "hanout_selecto.jpg"},
     {1,  140, "🍋", "حمود لا بلونش",           "+25 صحة · +35 طاقة",  "hanout_hamoud.jpg"},
@@ -182,124 +174,167 @@ static const char* ThumbForUltra(int uid) {
     return "car_bmw_m4_g82.jpg";
 }
 
-static UIColor* ColRGBA(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
-    return [UIColor colorWithRed:r green:g blue:b alpha:a];
-}
-
-static void StylePill(UIView *v, UIColor *bg, UIColor *border, CGFloat bw, CGFloat radius) {
-    v.backgroundColor = bg;
-    v.layer.cornerRadius = radius;
-    v.layer.borderColor = border.CGColor;
-    v.layer.borderWidth = bw;
-    v.clipsToBounds = YES;
-}
-
 } // namespace
 
-// Transparent container allowing touches between buttons to flow straight to joystick/camera pad
-@interface PassthroughView : UIView
+// Transparent container forwarding non-button touches directly to joystick & 360° camera pad
+@interface DzPassView : UIView
 @end
-@implementation PassthroughView
+@implementation DzPassView
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     UIView *v = [super hitTest:point withEvent:event];
     return (v == self) ? nil : v;
 }
 @end
 
-// Responsive press/release button for 60 FPS driving & combat
-@interface HoldButton : UIButton
-@property (nonatomic, copy) void (^onHoldChange)(BOOL pressed);
+// Crisp dark-glass GTA button with icon + Arabic subtitle line (works both for tap & multi-touch hold!)
+@interface DzGlassBtn : UIControl
+@property (nonatomic, strong) UILabel *iconLbl;
+@property (nonatomic, strong) UILabel *subLbl;
+@property (nonatomic, assign) BOOL isRound;
+@property (nonatomic, assign) BOOL holdable;
+@property (nonatomic, copy) void (^onHold)(BOOL pressed);
+@property (nonatomic, copy) void (^onTap)(void);
+- (void)setIcon:(NSString *)icon sub:(NSString *)sub fill:(uint32_t)fill stroke:(uint32_t)stroke round:(BOOL)rnd;
 @end
-@implementation HoldButton
+
+@implementation DzGlassBtn {
+    uint32_t _fill;
+    uint32_t _stroke;
+}
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (self) {
+        self.multipleTouchEnabled = NO;
         self.exclusiveTouch = NO;
-        [self addTarget:self action:@selector(downEvt) forControlEvents:UIControlEventTouchDown];
-        [self addTarget:self action:@selector(upEvt)
-       forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
+        _iconLbl = [[UILabel alloc] init];
+        _iconLbl.textAlignment = NSTextAlignmentCenter;
+        _iconLbl.textColor = [UIColor whiteColor];
+        _iconLbl.adjustsFontSizeToFitWidth = YES;
+        _iconLbl.minimumScaleFactor = 0.65;
+        _iconLbl.userInteractionEnabled = NO;
+        [self addSubview:_iconLbl];
+
+        _subLbl = [[UILabel alloc] init];
+        _subLbl.textAlignment = NSTextAlignmentCenter;
+        _subLbl.textColor = ColHex(0xF0F4F8FF);
+        _subLbl.adjustsFontSizeToFitWidth = YES;
+        _subLbl.minimumScaleFactor = 0.65;
+        _subLbl.userInteractionEnabled = NO;
+        [self addSubview:_subLbl];
     }
     return self;
 }
-- (void)downEvt {
-    self.alpha = 0.78f;
-    self.transform = CGAffineTransformMakeScale(0.94f, 0.94f);
-    if (self.onHoldChange) self.onHoldChange(YES);
+- (void)setIcon:(NSString *)icon sub:(NSString *)sub fill:(uint32_t)fill stroke:(uint32_t)stroke round:(BOOL)rnd {
+    _fill = fill; _stroke = stroke; _isRound = rnd;
+    _iconLbl.text = icon ?: @"";
+    _subLbl.text = sub ?: @"";
+    _subLbl.hidden = (sub == nil || sub.length == 0);
+    self.backgroundColor = ColHex(fill);
+    self.layer.borderColor = ColHex(stroke).CGColor;
+    self.layer.borderWidth = 1.35;
+    self.clipsToBounds = YES;
+    [self setNeedsLayout];
 }
-- (void)upEvt {
-    self.alpha = 1.0f;
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    const CGFloat w = self.bounds.size.width;
+    const CGFloat h = self.bounds.size.height;
+    self.layer.cornerRadius = _isRound ? (fmin(w, h) * 0.5) : fmin(11.0, h * 0.34);
+    if (_subLbl.hidden) {
+        _iconLbl.font = [UIFont systemFontOfSize:fmax(9.5, fmin(13.0, h * 0.42)) weight:UIFontWeightHeavy];
+        _iconLbl.frame = CGRectMake(3, 1, w - 6, h - 2);
+    } else {
+        CGFloat ifs = _isRound ? fmax(12.0, h * 0.34) : fmax(14.0, h * 0.32);
+        CGFloat sfs = fmax(8.0, fmin(10.5, h * 0.21));
+        _iconLbl.font = [UIFont systemFontOfSize:ifs weight:UIFontWeightBlack];
+        _subLbl.font  = [UIFont systemFontOfSize:sfs weight:UIFontWeightHeavy];
+        _iconLbl.frame = CGRectMake(2, h * 0.14, w - 4, h * 0.44);
+        _subLbl.frame  = CGRectMake(2, h * 0.57, w - 4, h * 0.30);
+    }
+}
+- (BOOL)beginTrackingWithTouch:(UITouch *)touch withEvent:(UIEvent *)event {
+    (void)touch; (void)event;
+    self.alpha = 0.72;
+    self.transform = CGAffineTransformMakeScale(0.93, 0.93);
+    if (self.holdable && self.onHold) self.onHold(YES);
+    else if (!self.holdable && self.onTap) self.onTap();
+    return YES;
+}
+- (void)endTrackingWithTouch:(UITouch *)touch withEvent:(UIEvent *)event {
+    (void)touch; (void)event;
+    self.alpha = 1.0;
     self.transform = CGAffineTransformIdentity;
-    if (self.onHoldChange) self.onHoldChange(NO);
+    if (self.holdable && self.onHold) self.onHold(NO);
+}
+- (void)cancelTrackingWithEvent:(UIEvent *)event {
+    (void)event;
+    self.alpha = 1.0;
+    self.transform = CGAffineTransformIdentity;
+    if (self.holdable && self.onHold) self.onHold(NO);
 }
 @end
 
-// Floating left-half virtual analog joystick + right-half smooth 360° camera orbit pad
-@interface TouchPadView : UIView
-@property (nonatomic, assign) BOOL drivingMode;
+// Sleek floating analog thumbstick (exact AlgiersHudOverlay.java look!) + 360° camera drag
+@interface DzTouchPad : UIView
+@property (nonatomic, assign) BOOL allowStick;
 @property (nonatomic, copy) void (^onStick)(float sx, float sy);
 @property (nonatomic, copy) void (^onCamDrag)(float dx, float dy);
 @end
 
-@implementation TouchPadView {
-    UITouch *_stickTouch;
-    CGPoint _stickCenter;
+@implementation DzTouchPad {
+    UITouch *_joyTouch;
     UITouch *_camTouch;
+    CGPoint _joyBase;
+    CGPoint _joyCur;
+    CGFloat _joyRad;
     CGPoint _camLast;
-    UIView *_stickBase;
-    UIView *_stickKnob;
 }
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (self) {
         self.multipleTouchEnabled = YES;
         self.backgroundColor = [UIColor clearColor];
-        _stickBase = [[UIView alloc] initWithFrame:CGRectMake(26, 0, 128, 128)];
-        _stickBase.layer.cornerRadius = 64;
-        _stickBase.backgroundColor = ColRGBA(0.05, 0.10, 0.18, 0.30);
-        _stickBase.layer.borderColor = ColRGBA(0.24, 0.88, 1.0, 0.52).CGColor;
-        _stickBase.layer.borderWidth = 2.0;
-        _stickBase.userInteractionEnabled = NO;
-        [self addSubview:_stickBase];
-
-        _stickKnob = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 54, 54)];
-        _stickKnob.layer.cornerRadius = 27;
-        _stickKnob.backgroundColor = ColRGBA(0.98, 0.80, 0.09, 0.88);
-        _stickKnob.layer.borderColor = [UIColor whiteColor].CGColor;
-        _stickKnob.layer.borderWidth = 2.0;
-        _stickKnob.userInteractionEnabled = NO;
-        [_stickBase addSubview:_stickKnob];
-        _stickKnob.center = CGPointMake(64, 64);
+        _allowStick = YES;
+        _joyRad = 48.0;
     }
     return self;
 }
 - (void)layoutSubviews {
     [super layoutSubviews];
-    if (!_stickTouch) {
-        CGFloat x = 34.0 + self.safeAreaInsets.left * 0.4;
-        CGFloat y = self.bounds.size.height - 152.0;
-        _stickBase.frame = CGRectMake(x, y, 128, 128);
-        _stickKnob.center = CGPointMake(64, 64);
+    const CGFloat W = self.bounds.size.width;
+    const CGFloat H = self.bounds.size.height;
+    const CGFloat dp = fmax(0.72, fmin(W / 740.0, H / 390.0));
+    _joyRad = 52.0 * dp;
+    if (!_joyTouch) {
+        const CGFloat L = fmax(12.0 * dp, self.safeAreaInsets.left * 0.6);
+        const CGFloat B = fmax(10.0 * dp, self.safeAreaInsets.bottom * 0.4);
+        _joyBase = CGPointMake(L + 72.0 * dp, H - B - 68.0 * dp);
+        _joyCur = _joyBase;
+        [self setNeedsDisplay];
     }
-    _stickBase.hidden = self.drivingMode;
 }
-- (void)setDrivingMode:(BOOL)drivingMode {
-    _drivingMode = drivingMode;
-    _stickBase.hidden = drivingMode;
-    if (drivingMode && _stickTouch) {
-        _stickTouch = nil;
+- (void)setAllowStick:(BOOL)allowStick {
+    if (_allowStick == allowStick) return;
+    _allowStick = allowStick;
+    if (!allowStick && _joyTouch) {
+        _joyTouch = nil;
+        _joyCur = _joyBase;
         if (self.onStick) self.onStick(0, 0);
     }
+    [self setNeedsDisplay];
 }
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
     (void)event;
-    const CGFloat midX = self.bounds.size.width * 0.46;
+    const CGFloat W = self.bounds.size.width;
+    const CGFloat H = self.bounds.size.height;
     for (UITouch *t in touches) {
         CGPoint p = [t locationInView:self];
-        if (!self.drivingMode && !_stickTouch && p.x < midX && p.y > 70.0) {
-            _stickTouch = t;
-            _stickCenter = p;
-            _stickBase.center = p;
-            _stickKnob.center = CGPointMake(64, 64);
+        if (_allowStick && !_joyTouch && p.x < W * 0.40 && p.y > H * 0.36) {
+            _joyTouch = t;
+            _joyBase = p;
+            _joyCur = p;
+            if (self.onStick) self.onStick(0, 0);
+            [self setNeedsDisplay];
         } else if (!_camTouch) {
             _camTouch = t;
             _camLast = p;
@@ -308,17 +343,17 @@ static void StylePill(UIView *v, UIColor *bg, UIColor *border, CGFloat bw, CGFlo
 }
 - (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
     (void)event;
-    const CGFloat maxR = 48.0;
     const CGFloat sc = [UIScreen mainScreen].scale;
     for (UITouch *t in touches) {
         CGPoint p = [t locationInView:self];
-        if (t == _stickTouch) {
-            CGFloat dx = p.x - _stickCenter.x;
-            CGFloat dy = p.y - _stickCenter.y;
+        if (t == _joyTouch) {
+            CGFloat dx = p.x - _joyBase.x;
+            CGFloat dy = p.y - _joyBase.y;
             CGFloat d = hypot(dx, dy);
-            if (d > maxR) { dx = dx / d * maxR; dy = dy / d * maxR; }
-            _stickKnob.center = CGPointMake(64.0 + dx, 64.0 + dy);
-            if (self.onStick) self.onStick((float)(dx / maxR), (float)(-dy / maxR));
+            if (d > _joyRad) { dx = dx / d * _joyRad; dy = dy / d * _joyRad; }
+            _joyCur = CGPointMake(_joyBase.x + dx, _joyBase.y + dy);
+            if (self.onStick) self.onStick((float)(dx / _joyRad), (float)(-dy / _joyRad));
+            [self setNeedsDisplay];
         } else if (t == _camTouch) {
             CGFloat dx = (p.x - _camLast.x) * sc;
             CGFloat dy = (p.y - _camLast.y) * sc;
@@ -327,175 +362,208 @@ static void StylePill(UIView *v, UIColor *bg, UIColor *border, CGFloat bw, CGFlo
         }
     }
 }
-- (void)endTouches:(NSSet<UITouch *> *)touches {
+- (void)finishTouches:(NSSet<UITouch *> *)touches {
     for (UITouch *t in touches) {
-        if (t == _stickTouch) {
-            _stickTouch = nil;
+        if (t == _joyTouch) {
+            _joyTouch = nil;
             [self setNeedsLayout];
             if (self.onStick) self.onStick(0, 0);
+            [self setNeedsDisplay];
         } else if (t == _camTouch) {
             _camTouch = nil;
         }
     }
 }
-- (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event { (void)event; [self endTouches:touches]; }
-- (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event { (void)event; [self endTouches:touches]; }
-@end
+- (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event { (void)event; [self finishTouches:touches]; }
+- (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event { (void)event; [self finishTouches:touches]; }
 
-// Crisp native circular GTA radar / minimap (matches AlgiersHudOverlay.java!)
-@interface RadarMinimapView : UIView {
-    float _snap[208];
-    BOOL _hasSnap;
-    int _pulseTick;
+- (void)drawRect:(CGRect)rect {
+    (void)rect;
+    if (!_allowStick) return;
+    CGContextRef ctx = UIGraphicsGetCurrentContext();
+    if (!ctx) return;
+    const BOOL active = (_joyTouch != nil);
+    const CGFloat r = _joyRad;
+    const CGFloat bx = _joyBase.x, by = _joyBase.y;
+    const CGFloat kx = _joyCur.x,  ky = _joyCur.y;
+
+    // Outer dark translucent disc
+    CGContextSetFillColorWithColor(ctx, ColHex(active ? 0x55062A1B : 0x440A1826).CGColor);
+    CGContextFillEllipseInRect(ctx, CGRectMake(bx - r, by - r, r * 2, r * 2));
+    CGContextSetStrokeColorWithColor(ctx, ColHex(active ? 0xCC3AE892 : 0x66A8D4EC).CGColor);
+    CGContextSetLineWidth(ctx, active ? 1.8 : 1.3);
+    CGContextStrokeEllipseInRect(ctx, CGRectMake(bx - r, by - r, r * 2, r * 2));
+
+    // Inner guide ring + 4 cardinal micro-pips (exact AlgiersHudOverlay.java!)
+    const CGFloat ir = r * 0.62;
+    CGContextSetStrokeColorWithColor(ctx, ColHex(0x2EFFFFFF).CGColor);
+    CGContextSetLineWidth(ctx, 0.9);
+    CGContextStrokeEllipseInRect(ctx, CGRectMake(bx - ir, by - ir, ir * 2, ir * 2));
+
+    CGContextSetFillColorWithColor(ctx, ColHex(active ? 0xCC3AE892 : 0x66D6E8F5).CGColor);
+    const CGFloat pipD = r - 6.0;
+    CGContextFillEllipseInRect(ctx, CGRectMake(bx - 1.8, by - pipD - 1.8, 3.6, 3.6));
+    CGContextFillEllipseInRect(ctx, CGRectMake(bx - 1.8, by + pipD - 1.8, 3.6, 3.6));
+    CGContextFillEllipseInRect(ctx, CGRectMake(bx - pipD - 1.8, by - 1.8, 3.6, 3.6));
+    CGContextFillEllipseInRect(ctx, CGRectMake(bx + pipD - 1.8, by - 1.8, 3.6, 3.6));
+
+    // Thumb knob with luminous emerald glow when active
+    const CGFloat kr = r * 0.36;
+    if (active) {
+        CGContextSetFillColorWithColor(ctx, ColHex(0x443AE892).CGColor);
+        CGContextFillEllipseInRect(ctx, CGRectMake(kx - kr * 1.32, ky - kr * 1.32, kr * 2.64, kr * 2.64));
+    }
+    CGContextSetFillColorWithColor(ctx, ColHex(active ? 0xEE0EB868 : 0xCCECF6FC).CGColor);
+    CGContextFillEllipseInRect(ctx, CGRectMake(kx - kr, ky - kr, kr * 2, kr * 2));
+    CGContextSetStrokeColorWithColor(ctx, ColHex(active ? 0xFFFACA16 : 0x88FFFFFF).CGColor);
+    CGContextSetLineWidth(ctx, 1.5);
+    CGContextStrokeEllipseInRect(ctx, CGRectMake(kx - kr, ky - kr, kr * 2, kr * 2));
 }
-- (void)updateFromTelemetry:(const float *)snap;
 @end
 
-@implementation RadarMinimapView
+// Exact AlgiersHudOverlay.java circular radar minimap (incl. Algiers Bay water line z < -375!)
+@interface DzRadarView : UIView {
+    float _tel[208];
+    BOOL _ready;
+    int _tick;
+}
+- (void)updateTelemetry:(const float *)tel;
+@end
+
+@implementation DzRadarView
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
-    if (self) {
-        self.backgroundColor = [UIColor clearColor];
-        self.userInteractionEnabled = NO;
-        _hasSnap = NO;
-        _pulseTick = 0;
-    }
+    if (self) { self.backgroundColor = [UIColor clearColor]; self.userInteractionEnabled = NO; }
     return self;
 }
-- (void)updateFromTelemetry:(const float *)snap {
-    if (!snap) return;
-    std::memcpy(_snap, snap, sizeof(_snap));
-    _hasSnap = YES;
-    ++_pulseTick;
+- (void)updateTelemetry:(const float *)tel {
+    if (!tel) return;
+    std::memcpy(_tel, tel, sizeof(_tel));
+    _ready = YES;
+    ++_tick;
     [self setNeedsDisplay];
 }
 - (void)drawRect:(CGRect)rect {
     CGContextRef ctx = UIGraphicsGetCurrentContext();
     if (!ctx) return;
-    const CGFloat w = rect.size.width;
-    const CGFloat h = rect.size.height;
-    const CGFloat r = fmin(w, h) * 0.5 - 2.5;
-    const CGFloat cx = w * 0.5;
-    const CGFloat cy = h * 0.5;
+    const CGFloat w = rect.size.width, h = rect.size.height;
+    const CGFloat r = fmin(w, h) * 0.5 - 2.2;
+    const CGFloat cx = w * 0.5, cy = h * 0.5;
 
     CGContextSaveGState(ctx);
     CGContextAddArc(ctx, cx, cy, r, 0, M_PI * 2.0, 0);
     CGContextClip(ctx);
 
-    // Deep Mediterranean night radar backdrop
-    CGContextSetRGBFillColor(ctx, 0.04, 0.09, 0.16, 0.84);
+    CGContextSetFillColorWithColor(ctx, ColHex(0xCC0A1C2C).CGColor);
     CGContextFillRect(ctx, rect);
 
-    // Subtle concentric range rings & crosshair
-    CGContextSetRGBStrokeColor(ctx, 0.25, 0.78, 0.96, 0.22);
-    CGContextSetLineWidth(ctx, 0.8);
-    CGContextAddArc(ctx, cx, cy, r * 0.38, 0, M_PI * 2.0, 0);
-    CGContextStrokePath(ctx);
-    CGContextAddArc(ctx, cx, cy, r * 0.72, 0, M_PI * 2.0, 0);
-    CGContextStrokePath(ctx);
-    CGContextMoveToPoint(ctx, cx - r, cy); CGContextAddLineToPoint(ctx, cx + r, cy);
-    CGContextMoveToPoint(ctx, cx, cy - r); CGContextAddLineToPoint(ctx, cx, cy + r);
-    CGContextStrokePath(ctx);
+    if (_ready) {
+        const float px = _tel[0], pz = _tel[2], yaw = _tel[3];
+        const float scale = (float)r / 220.0f;
 
-    if (_hasSnap) {
-        const float px = _snap[0];
-        const float pz = _snap[2];
-        const float yaw = _snap[3];
-        const float cosY = cosf(yaw);
-        const float sinY = sinf(yaw);
-        const float scale = (float)r / 155.0f;
+        // Mediterranean Bay of Algiers blue water line (z < -375)
+        const CGFloat seaY = cy + (-375.0f - pz) * scale;
+        if (seaY > cy - r) {
+            CGContextSetFillColorWithColor(ctx, ColHex(0xAA0C5CA8).CGColor);
+            CGContextFillRect(ctx, CGRectMake(cx - r, cy - r, r * 2, fmin(r * 2, seaY - (cy - r))));
+        }
 
-        auto toRadar = [&](float wx, float wz, bool clampEdge) -> CGPoint {
-            float dx = wx - px;
-            float dz = wz - pz;
-            float rx = (dx * cosY - dz * sinY) * scale;
-            float ry = (dx * sinY + dz * cosY) * scale;
-            float dist = hypotf(rx, ry);
-            float maxD = (float)r - 5.0f;
-            if (dist > maxD) {
-                if (!clampEdge) return CGPointMake(-999, -999);
-                rx = rx / dist * maxD;
-                ry = ry / dist * maxD;
+        // Range rings + cardinal axis
+        CGContextSetStrokeColorWithColor(ctx, ColHex(0x3376B8DC).CGColor);
+        CGContextSetLineWidth(ctx, 0.8);
+        CGContextAddArc(ctx, cx, cy, r * 0.5, 0, M_PI * 2.0, 0);
+        CGContextStrokePath(ctx);
+        CGContextMoveToPoint(ctx, cx - r, cy); CGContextAddLineToPoint(ctx, cx + r, cy);
+        CGContextMoveToPoint(ctx, cx, cy - r); CGContextAddLineToPoint(ctx, cx, cy + r);
+        CGContextStrokePath(ctx);
+
+        auto mapPt = [&](float wx, float wz, bool clamp) -> CGPoint {
+            float rx = (wx - px) * scale;
+            float ry = (wz - pz) * scale;
+            float d = hypotf(rx, ry);
+            float md = (float)r - 4.5f;
+            if (d > md) {
+                if (!clamp) return CGPointMake(-999, -999);
+                rx = rx / d * md; ry = ry / d * md;
             }
             return CGPointMake(cx + rx, cy + ry);
         };
 
-        // 24 AI traffic vehicles (white dots)
-        const int aiCount = std::min(24, std::max(0, (int)_snap[30]));
-        CGContextSetRGBFillColor(ctx, 0.88, 0.94, 1.0, 0.62);
-        for (int i = 0; i < aiCount; ++i) {
-            CGPoint pt = toRadar(_snap[48 + i * 2], _snap[48 + i * 2 + 1], false);
+        // 24 AI traffic vehicles
+        const int ac = std::min(24, std::max(0, (int)_tel[30]));
+        CGContextSetFillColorWithColor(ctx, ColHex(0xB8DCEEFF).CGColor);
+        for (int i = 0; i < ac; ++i) {
+            CGPoint pt = mapPt(_tel[48 + i * 2], _tel[48 + i * 2 + 1], false);
             if (pt.x < -500) continue;
-            CGContextFillEllipseInRect(ctx, CGRectMake(pt.x - 1.8, pt.y - 1.8, 3.6, 3.6));
+            CGContextFillEllipseInRect(ctx, CGRectMake(pt.x - 1.6, pt.y - 1.6, 3.2, 3.2));
         }
 
-        // 8 player-drivable vehicles (cyan diamonds/dots)
-        CGContextSetRGBFillColor(ctx, 0.16, 0.88, 1.0, 0.95);
+        // 8 player-drivable vehicles (cyan)
+        CGContextSetFillColorWithColor(ctx, ColHex(0xF03CE0FF).CGColor);
         for (int i = 0; i < 8; ++i) {
-            CGPoint pt = toRadar(_snap[32 + i * 2], _snap[32 + i * 2 + 1], false);
+            CGPoint pt = mapPt(_tel[32 + i * 2], _tel[32 + i * 2 + 1], false);
             if (pt.x < -500) continue;
-            CGContextFillEllipseInRect(ctx, CGRectMake(pt.x - 2.7, pt.y - 2.7, 5.4, 5.4));
+            CGContextFillEllipseInRect(ctx, CGRectMake(pt.x - 2.4, pt.y - 2.4, 4.8, 4.8));
         }
 
-        // 3 flashing DGSN police chase cruisers
-        const BOOL flashRed = ((_pulseTick / 2) & 1) == 0;
+        // 3 DGSN flashing police cruisers
+        const BOOL red = ((_tick / 2) & 1) == 0;
         for (int ci = 0; ci < 3; ++ci) {
-            if (_snap[170 + ci * 3] > 0.5f) {
-                CGPoint pt = toRadar(_snap[170 + ci * 3 + 1], _snap[170 + ci * 3 + 2], true);
-                if (flashRed) CGContextSetRGBFillColor(ctx, 1.0, 0.18, 0.24, 1.0);
-                else          CGContextSetRGBFillColor(ctx, 0.15, 0.55, 1.0, 1.0);
-                CGContextFillEllipseInRect(ctx, CGRectMake(pt.x - 3.8, pt.y - 3.8, 7.6, 7.6));
+            if (_tel[170 + ci * 3] > 0.5f) {
+                CGPoint pt = mapPt(_tel[170 + ci * 3 + 1], _tel[170 + ci * 3 + 2], true);
+                CGContextSetFillColorWithColor(ctx, ColHex(red ? 0xFFFF2436 : 0xFF2486FF).CGColor);
+                CGContextFillEllipseInRect(ctx, CGRectMake(pt.x - 3.3, pt.y - 3.3, 6.6, 6.6));
             }
         }
 
-        // Pulsing gold Mission Waypoint blip
-        if (_snap[133] > 0.5f) {
-            CGPoint wp = toRadar(_snap[131], _snap[132], true);
-            CGFloat pr = 4.2 + ((_pulseTick & 3) * 0.6);
-            CGContextSetRGBFillColor(ctx, 0.98, 0.80, 0.09, 0.98);
-            CGContextFillEllipseInRect(ctx, CGRectMake(wp.x - pr, wp.y - pr, pr * 2.0, pr * 2.0));
-            CGContextSetRGBStrokeColor(ctx, 1.0, 1.0, 1.0, 0.9);
-            CGContextSetLineWidth(ctx, 1.2);
-            CGContextStrokeEllipseInRect(ctx, CGRectMake(wp.x - pr, wp.y - pr, pr * 2.0, pr * 2.0));
+        // Pulsing mission waypoint blip (gold)
+        if (_tel[133] > 0.5f) {
+            CGPoint wp = mapPt(_tel[131], _tel[132], true);
+            CGFloat pr = 3.6 + (_tick & 3) * 0.45;
+            CGContextSetFillColorWithColor(ctx, ColHex(0xFFFACA16).CGColor);
+            CGContextFillEllipseInRect(ctx, CGRectMake(wp.x - pr, wp.y - pr, pr * 2, pr * 2));
         }
 
-        // North marker 'N'
-        CGPoint np = CGPointMake(cx - sinY * ((float)r - 9.0f), cy - cosY * ((float)r - 9.0f));
-        NSDictionary *nAttr = @{
-            NSFontAttributeName: [UIFont systemFontOfSize:9 weight:UIFontWeightBlack],
-            NSForegroundColorAttributeName: ColRGBA(0.98, 0.84, 0.25, 0.95)
-        };
-        [@"N" drawAtPoint:CGPointMake(np.x - 3.5, np.y - 5.5) withAttributes:nAttr];
+        // Player heading arrow (rotates with Lama / car yaw!)
+        CGContextSaveGState(ctx);
+        CGContextTranslateCTM(ctx, cx, cy);
+        CGContextRotateCTM(ctx, -yaw);
+        CGContextSetFillColorWithColor(ctx, ColHex(0xFFFACA16).CGColor);
+        CGContextMoveToPoint(ctx, 0, -5.8);
+        CGContextAddLineToPoint(ctx, 4.2, 4.6);
+        CGContextAddLineToPoint(ctx, 0, 2.0);
+        CGContextAddLineToPoint(ctx, -4.2, 4.6);
+        CGContextClosePath(ctx);
+        CGContextFillPath(ctx);
+        CGContextRestoreGState(ctx);
     }
 
-    // Center gold player arrow (Lama)
-    CGContextSetRGBFillColor(ctx, 0.98, 0.82, 0.10, 1.0);
-    CGContextMoveToPoint(ctx, cx, cy - 6.5);
-    CGContextAddLineToPoint(ctx, cx + 4.8, cy + 5.0);
-    CGContextAddLineToPoint(ctx, cx, cy + 2.2);
-    CGContextAddLineToPoint(ctx, cx - 4.8, cy + 5.0);
-    CGContextClosePath(ctx);
-    CGContextFillPath(ctx);
-
+    // North letter N
+    NSDictionary *na = @{
+        NSFontAttributeName: [UIFont systemFontOfSize:8 weight:UIFontWeightBlack],
+        NSForegroundColorAttributeName: ColHex(0xFFFACA16)
+    };
+    [@"N" drawAtPoint:CGPointMake(cx - 3.0, cy - r + 1.5) withAttributes:na];
     CGContextRestoreGState(ctx);
 
-    // Wanted border glow (flashes red/blue when chased, Algerian emerald/gold normally)
-    const int wanted = _hasSnap ? (int)_snap[104] : 0;
-    if (wanted > 0) {
-        if (((_pulseTick / 2) & 1) == 0) CGContextSetRGBStrokeColor(ctx, 1.0, 0.22, 0.26, 0.95);
-        else                             CGContextSetRGBStrokeColor(ctx, 0.18, 0.56, 1.0, 0.95);
-        CGContextSetLineWidth(ctx, 2.8);
-    } else {
-        CGContextSetRGBStrokeColor(ctx, 0.16, 0.82, 0.52, 0.88);
-        CGContextSetLineWidth(ctx, 2.2);
-    }
+    const int wanted = _ready ? (int)_tel[104] : 0;
+    uint32_t rim = (wanted > 0) ? (((_tick / 2) & 1) ? 0xFF288CFF : 0xFFFF2838) : 0xDD28D87E;
+    CGContextSetStrokeColorWithColor(ctx, ColHex(rim).CGColor);
+    CGContextSetLineWidth(ctx, wanted > 0 ? 2.4 : 1.8);
     CGContextAddArc(ctx, cx, cy, r, 0, M_PI * 2.0, 0);
     CGContextStrokePath(ctx);
 }
 @end
 
+@interface GameViewController () <GLKViewDelegate>
+@end
+
 @implementation GameViewController {
     EAGLContext *_glContext;
+    GLKView *_glkView;
+    CADisplayLink *_displayLink;
+    CFTimeInterval _lastFrameTs;
+
     DzEngineHandle *_engine;
     std::unique_ptr<ElBahdja::iOS::GlbLoaderIOS> _glbLoader;
     GameAudioIOS *_audio;
@@ -504,6 +572,7 @@ static void StylePill(UIView *v, UIColor *bg, UIColor *border, CGFloat bw, CGFlo
 
     BOOL _glInitialized;
     BOOL _inGame;
+    BOOL _pausedFlag;
     BOOL _texUploaded[57];
     int _nextTexSlot;
     int _quality;
@@ -511,8 +580,8 @@ static void StylePill(UIView *v, UIColor *bg, UIColor *border, CGFloat bw, CGFlo
     int _lastW;
     int _lastH;
     int _frameCounter;
-    int _lastHudTick;
-    int _lastSaveCounter;
+    int _hudTick;
+    int _lastSaveCnt;
     int _lastDialogKey;
 
     // Live input state
@@ -529,79 +598,106 @@ static void StylePill(UIView *v, UIColor *bg, UIColor *border, CGFloat bw, CGFlo
     BOOL _aim;
     BOOL _jump;
     BOOL _nitro;
-    int _weaponSlot;
     BOOL _debugOn;
     int _timePreset;
     int _weatherMode;
     int _lacostePreset;
     int _heroStyle;
+    int _showroomCat;
 
-    // Telemetry cache
-    float _hudSnap[208];
+    float _tel[208];
     NSArray<NSDictionary *> *_missionData;
+
+    // Voice / Meme subtitle banner timer
+    NSString *_voiceSubAr;
+    NSString *_voiceSubLat;
+    BOOL _voiceSubIsMeme;
+    NSTimeInterval _voiceSubUntil;
 
     // Lobby & 4-slide GTA Intro
     UIView *_lobbyView;
-    UIImageView *_lobbyBgView;
-    UILabel *_lobbyStatusLbl;
-    UIProgressView *_lobbyProgress;
-    UIButton *_lobbyPlayBtn;
+    UIImageView *_lobbyBg;
+    UIProgressView *_lobbyProg;
+    UILabel *_lobbyStatus;
+    UIButton *_lobbyMuteBtn;
     UIView *_introView;
     UIImageView *_introImg;
-    UILabel *_introTitleLbl;
-    UILabel *_introSubLbl;
+    UILabel *_introTitle;
+    UILabel *_introSub;
     int _introIdx;
 
-    // Gameplay full-screen HUD
-    TouchPadView *_touchPad;
-    PassthroughView *_hudView;
-    RadarMinimapView *_radar;
-    UILabel *_districtLbl;
+    // Gameplay HUD (1:1 AlgiersHudOverlay.java!)
+    DzTouchPad *_touchPad;
+    DzPassView *_hudView;
+    DzRadarView *_radar;
+    UILabel *_distPill;
+    UILabel *_fpsPill;
+    UIView *_statPill;
     UILabel *_dinarLbl;
-    UILabel *_wantedLbl;
     UIProgressView *_hpBar;
     UIProgressView *_stamBar;
     UILabel *_ammoLbl;
-    UILabel *_fpsLbl;
+    UILabel *_wantedPill;
     UILabel *_debugLbl;
 
-    // Active vehicle telemetry card
+    // Top-right toolbar pills (exact Android set!)
+    DzGlassBtn *_btnSettings;
+    DzGlassBtn *_btnMute;
+    DzGlassBtn *_btnMeme;
+    DzGlassBtn *_btnTime;
+    DzGlassBtn *_btnQual;
+    DzGlassBtn *_btnDist;
+    DzGlassBtn *_btnCars;
+    DzGlassBtn *_btnArmory;
+    DzGlassBtn *_btnLacoste;
+    DzGlassBtn *_btnCam;
+
+    // Mission pill
+    UIView *_missionPill;
+    UILabel *_missionTitle;
+    UILabel *_missionMeta;
+
+    // Driving speedometer card
     UIView *_vehCard;
     UILabel *_vehNameLbl;
     UILabel *_plateLbl;
     UILabel *_speedLbl;
+    UIProgressView *_rpmBar;
     UIProgressView *_nitroBar;
 
-    // Mission banner, subtitles, flash banners, tactical crosshair & proximity button
-    UIView *_missionBanner;
-    UILabel *_missionTitleLbl;
-    UILabel *_missionMetaLbl;
-    UIView *_subtitleBox;
-    UILabel *_subtitleLbl;
-    UILabel *_flashBannerLbl;
-    UIView *_crosshairView;
-    UILabel *_hitMarkLbl;
-    UIButton *_proxActionBtn;
-    int _proxKind; // 0=none, 1=hanout, 2=cafe
+    // Contextual banners (Subtitles, Flash, Crosshair, Hitmarker, Hanout, Café mini-player)
+    UIView *_subBox;
+    UILabel *_subArLbl;
+    UILabel *_subLatLbl;
+    UIButton *_subSkipBtn;
+    UILabel *_flashLbl;
+    UIView *_crosshair;
+    UILabel *_hitLbl;
+    DzGlassBtn *_hanoutProxBtn;
+    UIView *_cafeBar;
+    UILabel *_cafeTitleLbl;
+    UIButton *_cafeSitBtn;
+    UIButton *_cafePlayBtn;
 
-    // Control clusters
-    PassthroughView *_footControls;
-    PassthroughView *_driveControls;
-    UIButton *_weaponBtn;
-    UIButton *_mountBtn;
-    UIButton *_adhanTopBtn;
-    UIButton *_chaabiTopBtn;
+    // On-foot buttons
+    DzPassView *_footLayer;
+    DzGlassBtn *_fAttack, *_fSmoke, *_fSprint, *_fJump, *_fCover, *_fReload, *_fAim, *_fGreet, *_fPhone, *_fMount;
+    DzGlassBtn *_w0Btn, *_w1Btn, *_w2Btn;
 
-    // Active modal overlay (Showroom / Hanout / Missions / Voices / Settings)
-    UIView *_modalBackdrop;
+    // Driving buttons
+    DzPassView *_driveLayer;
+    DzGlassBtn *_dLeft, *_dRight, *_dGas, *_dBrake, *_dDrift, *_dWheelie, *_dNitro, *_dHorn, *_dLights, *_dSiren, *_dExit;
+
+    // Modal overlay
+    UIView *_modalBg;
     UIView *_modalCard;
-    int _showroomCat;
+    UILabel *_hanoutBubbleLbl;
 }
 
-#pragma mark - Full-Screen Orientation & System Bars
+#pragma mark - Full-Screen Orientation & Hidden Status Bar
 
 - (BOOL)prefersStatusBarHidden { return YES; }
-- (UIStatusBarAnimation)preferredStatusBarUpdateAnimation { return UIStatusBarAnimationFade; }
+- (UIStatusBarAnimation)preferredStatusBarUpdateAnimation { return UIStatusBarAnimationNone; }
 - (BOOL)prefersHomeIndicatorAutoHidden { return YES; }
 - (UIRectEdge)preferredScreenEdgesDeferringSystemGestures { return UIRectEdgeAll; }
 - (BOOL)shouldAutorotate { return YES; }
@@ -612,18 +708,17 @@ static void StylePill(UIView *v, UIColor *bg, UIColor *border, CGFloat bw, CGFlo
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    self.view.backgroundColor = ColHex(0xFF060E19);
+    self.view.insetsLayoutMarginsFromSafeArea = NO;
     self.edgesForExtendedLayout = UIRectEdgeAll;
     self.extendedLayoutIncludesOpaqueBars = YES;
-    self.view.insetsLayoutMarginsFromSafeArea = NO;
-    self.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    self.view.backgroundColor = ColRGBA(0.024, 0.055, 0.098, 1.0);
 
     std::memset(_texUploaded, 0, sizeof(_texUploaded));
-    std::memset(_hudSnap, 0, sizeof(_hudSnap));
+    std::memset(_tel, 0, sizeof(_tel));
     _lastDialogKey = -1;
-    _lastSaveCounter = -1;
+    _lastSaveCnt = -1;
 
-    // Exact RAM-tier parity with Android AlgiersGLSurfaceView.java!
+    // Exact RAM-tier quality parity with Android AlgiersGLSurfaceView.java
     const uint64_t ramMB = [NSProcessInfo processInfo].physicalMemory / (1024ULL * 1024ULL);
     if (ramMB <= 2800ULL)      _quality = 0;
     else if (ramMB <= 4700ULL) _quality = 1;
@@ -634,33 +729,49 @@ static void StylePill(UIView *v, UIColor *bg, UIColor *border, CGFloat bw, CGFlo
     else if (ramMB <= 4800ULL) _maxWorldTexDim = 1024;
     else                       _maxWorldTexDim = 2048;
 
-    NSString *bundleAssets = [[[NSBundle mainBundle] resourcePath] stringByAppendingPathComponent:@"assets"];
-    _assetsRootNS = bundleAssets;
-    _assetsRoot = bundleAssets.UTF8String;
+    _assetsRootNS = [[[NSBundle mainBundle] resourcePath] stringByAppendingPathComponent:@"assets"];
+    _assetsRoot = _assetsRootNS.UTF8String;
     [self loadMissionManifest];
 
+    // Child GLKView pinned strictly edge-to-edge (NOT safeArea!) via AutoLayout -> IMPOSSIBLE to crop/shrink!
     _glContext = [[EAGLContext alloc] initWithAPI:kEAGLRenderingAPIOpenGLES3];
-    if (!_glContext) {
-        NSLog(@"[AlgerHomti] OpenGL ES 3.0 unavailable!");
-        return;
-    }
-
-    GLKView *glkView = (GLKView *)self.view;
-    glkView.context = _glContext;
-    glkView.drawableColorFormat = GLKViewDrawableColorFormatRGBA8888;
-    glkView.drawableDepthFormat = GLKViewDrawableDepthFormat24;
-    glkView.drawableMultisample = (_quality >= 1) ? GLKViewDrawableMultisample4X : GLKViewDrawableMultisampleNone;
+    _glkView = [[GLKView alloc] initWithFrame:self.view.bounds context:_glContext];
+    _glkView.translatesAutoresizingMaskIntoConstraints = NO;
+    _glkView.delegate = self;
+    _glkView.enableSetNeedsDisplay = NO;
+    _glkView.drawableColorFormat = GLKViewDrawableColorFormatRGBA8888;
+    _glkView.drawableDepthFormat = GLKViewDrawableDepthFormat24;
+    _glkView.drawableMultisample = (_quality >= 1) ? GLKViewDrawableMultisample4X : GLKViewDrawableMultisampleNone;
     const CGFloat sc = [UIScreen mainScreen].scale;
-    glkView.contentScaleFactor = (_quality == 0) ? (sc > 2.0 ? 2.0 : sc) : sc;
-    glkView.frame = [self fullLandscapeBounds];
-    self.preferredFramesPerSecond = 60;
-    self.pauseOnWillResignActive = YES;
-    self.resumeOnDidBecomeActive = YES;
+    _glkView.contentScaleFactor = (_quality == 0) ? fmin(sc, 2.0) : sc;
+    [self.view addSubview:_glkView];
+    [NSLayoutConstraint activateConstraints:@[
+        [_glkView.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+        [_glkView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+        [_glkView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [_glkView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+    ]];
 
     [EAGLContext setCurrentContext:_glContext];
     _engine = DzEngine_Create();
     _glbLoader = std::make_unique<ElBahdja::iOS::GlbLoaderIOS>();
-    _audio = [[GameAudioIOS alloc] initWithAssetsRoot:bundleAssets];
+    _audio = [[GameAudioIOS alloc] initWithAssetsRoot:_assetsRootNS];
+
+    GameViewController * __weak weakSelf = self;
+    _audio.onSubtitle = ^(NSString *ar, NSString *lat, BOOL isMeme, NSTimeInterval dur) {
+        GameViewController *ss = weakSelf;
+        if (!ss) return;
+        ss->_voiceSubAr = ar;
+        ss->_voiceSubLat = lat;
+        ss->_voiceSubIsMeme = isMeme;
+        ss->_voiceSubUntil = [NSDate timeIntervalSinceReferenceDate] + dur;
+    };
+    _audio.onHanoutVoice = ^(NSString *speaker, NSString *textAr) {
+        GameViewController *ss = weakSelf;
+        if (ss && ss->_hanoutBubbleLbl) {
+            ss->_hanoutBubbleLbl.text = [NSString stringWithFormat:@"🔊 %@: «%@»", speaker, textAr];
+        }
+    };
 
     if (DzEngine_InitGL(_engine) != 0) {
         _glInitialized = YES;
@@ -669,35 +780,26 @@ static void StylePill(UIView *v, UIColor *bg, UIColor *border, CGFloat bw, CGFlo
         DzEngine_SetGraphicsSetting(_engine, 35 /*SET_AUTO_FPS_GUARD*/, 1.0f);
         [self restoreSignedSave];
 
-        const int initW = std::max(1, (int)(glkView.bounds.size.width * glkView.contentScaleFactor));
-        const int initH = std::max(1, (int)(glkView.bounds.size.height * glkView.contentScaleFactor));
-        _lastW = initW; _lastH = initH;
-        DzEngine_Resize(_engine, initW, initH);
-
-        // Upload Android's exact 10 critical ground/sky/facade/mural textures immediately
-        for (int s : kCriticalSlots) {
-            [self uploadTextureSlot:s];
-        }
-        // Start background 3-tier GLB streamer (Lama slot 60/61/62/71 & DGSN police FIRST!)
+        for (int s : kCriticalSlots) [self uploadTextureSlot:s];
         _glbLoader->Start(_assetsRoot, _quality);
     } else {
         char err[256] = {};
         DzEngine_GetLastInitError(_engine, err, sizeof(err));
-        NSLog(@"[AlgerHomti] InitGL FAILED: %s", err);
+        NSLog(@"[AlgerHomti] InitGL FAILED: %@", StrUTF8(err));
     }
 
     [self buildHudUI];
-    [self buildLobbyUI];
+    [self buildLobbyUIWithRamMB:ramMB];
     [self buildIntroUI];
-    [self layoutAllOverlayFrames];
-}
 
-- (CGRect)fullLandscapeBounds {
-    CGRect b = self.view.window ? self.view.window.bounds : [UIScreen mainScreen].bounds;
-    if (b.size.height > b.size.width) {
-        b = CGRectMake(0, 0, b.size.height, b.size.width);
+    // Rock-solid 60 FPS CADisplayLink
+    _displayLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(onDisplayLink:)];
+    if (@available(iOS 15.0, *)) {
+        _displayLink.preferredFrameRateRange = CAFrameRateRangeMake(30, 60, 60);
+    } else {
+        _displayLink.preferredFramesPerSecond = 60;
     }
-    return b;
+    [_displayLink addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
 }
 
 - (void)viewDidAppear:(BOOL)animated {
@@ -708,12 +810,12 @@ static void StylePill(UIView *v, UIColor *bg, UIColor *border, CGFloat bw, CGFlo
     if (@available(iOS 16.0, *)) {
         [self setNeedsUpdateOfSupportedInterfaceOrientations];
     }
-    [self layoutAllOverlayFrames];
+    [self layoutAllOverlays];
 }
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
-    [self layoutAllOverlayFrames];
+    [self layoutAllOverlays];
 }
 
 - (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator {
@@ -721,14 +823,16 @@ static void StylePill(UIView *v, UIColor *bg, UIColor *border, CGFloat bw, CGFlo
     GameViewController * __weak weakSelf = self;
     [coordinator animateAlongsideTransition:^(id<UIViewControllerTransitionCoordinatorContext> ctx) {
         (void)ctx;
-        [weakSelf layoutAllOverlayFrames];
+        [weakSelf layoutAllOverlays];
     } completion:^(id<UIViewControllerTransitionCoordinatorContext> ctx) {
         (void)ctx;
-        [weakSelf layoutAllOverlayFrames];
+        [weakSelf layoutAllOverlays];
     }];
 }
 
 - (void)dealloc {
+    [_displayLink invalidate];
+    _displayLink = nil;
     if (_glbLoader) _glbLoader->Stop();
     [_audio stopAll];
     if (_engine) {
@@ -737,24 +841,23 @@ static void StylePill(UIView *v, UIColor *bg, UIColor *border, CGFloat bw, CGFlo
         DzEngine_Destroy(_engine);
         _engine = nullptr;
     }
-    if ([EAGLContext currentContext] == _glContext) {
-        [EAGLContext setCurrentContext:nil];
-    }
+    if ([EAGLContext currentContext] == _glContext) [EAGLContext setCurrentContext:nil];
 }
 
 - (void)setGamePaused:(BOOL)paused {
-    self.paused = paused;
+    _pausedFlag = paused;
+    _displayLink.paused = paused;
     if (_engine) DzEngine_SetPaused(_engine, paused ? 1 : 0);
     [_audio setPaused:paused];
     if (paused) [self persistSignedSave];
 }
 
-#pragma mark - Mission JSON & Signed Save
+#pragma mark - Manifest & Signed Save
 
 - (void)loadMissionManifest {
     NSArray<NSString *> *paths = @[
-        [_assetsRootNS stringByAppendingPathComponent:@"audio/missions/lama_missions_manifest.json"],
         [_assetsRootNS stringByAppendingPathComponent:@"data/lama_missions_manifest.json"],
+        [_assetsRootNS stringByAppendingPathComponent:@"audio/missions/lama_missions_manifest.json"],
     ];
     for (NSString *p in paths) {
         NSData *d = [NSData dataWithContentsOfFile:p];
@@ -774,50 +877,48 @@ static void StylePill(UIView *v, UIColor *bg, UIColor *border, CGFloat bw, CGFlo
     NSString *idfv = [[UIDevice currentDevice].identifierForVendor UUIDString];
     return idfv.length ? [NSString stringWithFormat:@"DZ16-IOS-%@", idfv] : @"DZ16-IOS-DEFAULT";
 }
-
 - (void)restoreSignedSave {
     if (!_engine) return;
     NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
     NSString *tok = [ud stringForKey:@"elbahdja_signed_save_v1"];
     uint32_t seq = (uint32_t)[ud integerForKey:@"elbahdja_save_seq_v1"];
-    if (tok.length > 8) {
-        DzEngine_LoadSignedSave(_engine, tok.UTF8String, [self deviceSaveSalt].UTF8String, seq);
-    }
+    if (tok.length > 8) DzEngine_LoadSignedSave(_engine, tok.UTF8String, [self deviceSaveSalt].UTF8String, seq);
 }
-
 - (void)persistSignedSave {
     if (!_engine) return;
     char buf[4096] = {};
     DzEngine_ExportSignedSave(_engine, [self deviceSaveSalt].UTF8String, buf, sizeof(buf));
     if (buf[0] != '\0') {
         NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
-        [ud setObject:[NSString stringWithUTF8String:buf] forKey:@"elbahdja_signed_save_v1"];
+        [ud setObject:StrUTF8(buf) forKey:@"elbahdja_signed_save_v1"];
         [ud setInteger:(NSInteger)DzEngine_GetShieldSaveSeq(_engine) forKey:@"elbahdja_save_seq_v1"];
-        [ud synchronize];
     }
 }
 
-#pragma mark - Exact Android Texture Loader (.png BEFORE .jpg + hero caps!)
+#pragma mark - Exact Android Texture Loader (.png BEFORE .jpg)
 
 - (void)uploadTextureSlot:(int)slot {
     if (slot < 0 || slot >= 57 || _texUploaded[slot] || !_engine) return;
     _texUploaded[slot] = YES;
-
     const int cap = IsHeroTexSlot(slot)
         ? _maxWorldTexDim
         : std::min(_maxWorldTexDim, (_quality <= 2) ? 512 : 1024);
-
     const std::string base = _assetsRoot + "/" + kTexBases[slot];
     std::vector<uint8_t> rgba;
     int w = 0, h = 0;
-    // Exact mirror of Android AlgiersGLSurfaceView.java: check .png BEFORE .jpg!
     if (!ElBahdja::iOS::DecodeImageFileRGBA(base + ".png", cap, rgba, w, h)) {
         if (!ElBahdja::iOS::DecodeImageFileRGBA(base + ".jpg", cap, rgba, w, h)) return;
     }
     DzEngine_UploadTextureRGBA(_engine, slot, w, h, rgba.data());
 }
 
-#pragma mark - GLKViewController 60 FPS Render Loop
+#pragma mark - 60 FPS Render Loop
+
+- (void)onDisplayLink:(CADisplayLink *)link {
+    if (_pausedFlag || !_glkView) return;
+    if (_lastFrameTs == 0) _lastFrameTs = link.timestamp;
+    [_glkView display];
+}
 
 - (void)glkView:(GLKView *)view drawInRect:(CGRect)rect {
     (void)rect;
@@ -827,20 +928,14 @@ static void StylePill(UIView *v, UIColor *bg, UIColor *border, CGFloat bw, CGFlo
         return;
     }
 
-    // Guarantee edge-to-edge full Retina viewport on EVERY frame!
-    int dw = (int)view.drawableWidth;
-    int dh = (int)view.drawableHeight;
-    if (dw <= 0 || dh <= 0) {
-        dw = std::max(1, (int)(view.bounds.size.width * view.contentScaleFactor));
-        dh = std::max(1, (int)(view.bounds.size.height * view.contentScaleFactor));
-    }
-    if (dw != _lastW || dh != _lastH) {
+    const int dw = (int)view.drawableWidth;
+    const int dh = (int)view.drawableHeight;
+    if (dw > 0 && dh > 0 && (dw != _lastW || dh != _lastH)) {
         _lastW = dw; _lastH = dh;
         DzEngine_Resize(_engine, dw, dh);
     }
 
-    // FAST WARM-UP while on Lobby/Intro (so Lama slot 60, Bots & Cars are ALREADY READY when hitting PLAY!),
-    // smooth zero-stutter pacing once inside active gameplay!
+    // Fast pre-warm during Lobby/Intro so Lama, Bots & Cars are 100% READY before entering street!
     const int texBudget = _inGame ? 1 : 3;
     for (int t = 0; t < texBudget; ++t) {
         while (_nextTexSlot < 57 && _texUploaded[_nextTexSlot]) ++_nextTexSlot;
@@ -848,342 +943,358 @@ static void StylePill(UIView *v, UIColor *bg, UIColor *border, CGFloat bw, CGFlo
     }
     ++_frameCounter;
     if (_glbLoader) {
-        if (!_inGame) {
-            _glbLoader->UploadPendingOnGLThread(_engine, 3);
-        } else if ((_frameCounter & 1) == 0) {
-            _glbLoader->UploadPendingOnGLThread(_engine, 1);
-        }
+        if (!_inGame) _glbLoader->UploadPendingOnGLThread(_engine, 3);
+        else if ((_frameCounter & 1) == 0) _glbLoader->UploadPendingOnGLThread(_engine, 1);
     }
 
-    // Push live inputs to C++20 engine
+    // Sync exact Android-parity touch controls to C++20 engine
     DzEngine_SetMoveStick(_engine, _stickX, _stickY);
-    const float steer = _steerR - _steerL;
-    DzEngine_SetDrivingControls(_engine, _throttle, _brake, steer, _handbrake ? 1 : 0, _wheelie ? 1 : 0);
+    DzEngine_SetDrivingControls(_engine, _throttle, _brake, _steerR - _steerL, _handbrake ? 1 : 0, _wheelie ? 1 : 0);
     DzEngine_SetHoldFlags(_engine, _sprint ? 1 : 0, _attack ? 1 : 0, _aim ? 1 : 0, _jump ? 1 : 0);
 
-    float dt = (float)self.timeSinceLastDraw;
+    CFTimeInterval nowTs = CACurrentMediaTime();
+    float dt = (_lastFrameTs > 0) ? (float)(nowTs - _lastFrameTs) : (1.0f / 60.0f);
+    _lastFrameTs = nowTs;
     if (dt <= 0.0005f || dt > 0.06f) dt = 1.0f / 60.0f;
+
     DzEngine_RenderFrame(_engine, dt);
 
-    // Drain audio events
     int evBuf[32];
-    const int evCount = DzEngine_DrainAudioEvents(_engine, evBuf, 32);
+    const int evN = DzEngine_DrainAudioEvents(_engine, evBuf, 32);
     if (_inGame) {
-        for (int i = 0; i < evCount; ++i) [_audio handleAudioEvent:evBuf[i]];
+        for (int i = 0; i < evN; ++i) [_audio handleAudioEvent:evBuf[i]];
     }
 
-    // Update UIKit HUD at ~12 Hz (silky smooth, <0.2ms CPU)
-    if (++_lastHudTick >= 5) {
-        _lastHudTick = 0;
-        [self refreshHudFromEngine];
+    if (++_hudTick >= 5) {
+        _hudTick = 0;
+        [self refreshHud];
     }
 }
 
-- (void)refreshHudFromEngine {
+- (void)refreshHud {
     if (!_engine) return;
-    DzEngine_CopyHudTelemetry(_engine, _hudSnap, 208);
+    DzEngine_CopyHudTelemetry(_engine, _tel, 208);
 
-    const int glbLoaded = (int)_hudSnap[97];
-    const int glbTotal = _glbLoader ? std::max(100, _glbLoader->GetTotalCount()) : 100;
+    const int glbLoaded = (int)_tel[97];
+    const int glbTotal  = _glbLoader ? std::max(100, _glbLoader->GetTotalCount()) : 100;
 
     if (!_inGame) {
-        float pct = fminf(1.0f, (float)glbLoaded / (float)std::max(1, glbTotal));
-        _lobbyProgress.progress = pct;
-        if (glbLoaded >= 10) {
-            _lobbyStatusLbl.text = [NSString stringWithFormat:@"✅ لاما + البوتات + السيارات جاهزة · 3D: %d / %d", glbLoaded, glbTotal];
-            _lobbyStatusLbl.textColor = ColRGBA(0.32, 0.98, 0.62, 1.0);
+        _lobbyProg.progress = fminf(1.0f, (float)glbLoaded / (float)std::max(1, glbTotal));
+        if (glbLoaded >= 12) {
+            _lobbyStatus.text = [NSString stringWithFormat:@"✅ جاهز 100%% · لاما + البوتات + السيارات · 3D: %d / %d  ·  🎙️ %ld صوت",
+                                 glbLoaded, glbTotal, (long)([_audio bundledVoiceCount] + [_audio bundledMissionVoiceCount] + [_audio bundledHanoutVoiceCount])];
+            _lobbyStatus.textColor = ColHex(0xFF42F59B);
         } else {
-            _lobbyStatusLbl.text = [NSString stringWithFormat:@"⏳ جاري تحميل المجسمات الواقعية 3D... %d / %d", glbLoaded, glbTotal];
-            _lobbyStatusLbl.textColor = ColRGBA(0.98, 0.85, 0.32, 1.0);
+            _lobbyStatus.text = [NSString stringWithFormat:@"🏛️ جاري تجهيز مجسمات الجزائر العاصمة 3D... %d / %d", glbLoaded, glbTotal];
+            _lobbyStatus.textColor = ColHex(0xFFFACA16);
         }
         return;
     }
 
-    // Driving vs On-Foot HUD switch
-    const int vehMode = (int)_hudSnap[8]; // 0=foot, 1=TMAX/moto, 2=car
-    const BOOL driving = (vehMode != 0);
-    _footControls.hidden = driving;
-    _driveControls.hidden = !driving;
-    _touchPad.drivingMode = driving;
+    const int mode = (int)roundf(_tel[8]); // 0=foot, 1=TMAX/moto, 2=car
+    const BOOL driving = (mode != 0);
+    const BOOL inCafe = (!driving && _tel[110] > 0.5f);
+    const BOOL seated = (inCafe && _tel[111] > 0.5f);
 
-    // Engine & Chaabi proximity audio
-    [_audio updateEngineMode:vehMode speedKmh:_hudSnap[4] rpm:_hudSnap[5] cafeProx:_hudSnap[112]];
+    _footLayer.hidden  = driving || seated;
+    _driveLayer.hidden = !driving;
+    _touchPad.allowStick = !driving && !seated;
+    _btnArmory.hidden  = driving;
+    _btnLacoste.hidden = driving;
+    _btnCam.hidden     = !driving;
+    _dWheelie.hidden   = (mode != 1);
+    _dDrift.hidden     = (mode == 1);
+
+    // Dynamic toolbar labels matching Android
+    _btnTime.iconLbl.text = StrUTF8(kTimeLabels[std::max(0, (int)roundf(_tel[21])) % 4]);
+    int curQ = std::max(0, std::min(3, (int)roundf(_tel[125])));
+    _btnQual.iconLbl.text = StrUTF8(kQualLabels[curQ]);
+    _btnCam.iconLbl.text  = StrUTF8(kCamLabels[std::max(0, std::min(3, (int)roundf(_tel[109])))]);
+    _btnMute.iconLbl.text = _audio.muted ? @"🔇" : @"🔊";
+
+    // Engine RPM + drift tire screech + Chaabi café proximity audio
+    [_audio updateEngineMode:mode vehIdx:(int)_tel[9] speedKmh:_tel[4] rpm:_tel[5]
+                  tireSqueal:_tel[25] cafeProx:_tel[112]];
 
     // Radar minimap
-    [_radar updateFromTelemetry:_hudSnap];
+    [_radar updateTelemetry:_tel];
 
-    // District badge
-    char distBuf[128] = {};
-    DzDistrict_GetNameAr((int)_hudSnap[18], distBuf, sizeof(distBuf));
-    _districtLbl.text = [NSString stringWithFormat:@"📍 %s", distBuf];
+    // Proper UTF-8 Arabic District name (NO %s bug!)
+    int dIdx = std::max(0, std::min(23, (int)roundf(_tel[18])));
+    _distPill.text = [NSString stringWithFormat:@"📍 %@", StrUTF8(kDistrictNamesAr[dIdx])];
+    _fpsPill.text  = [NSString stringWithFormat:@"%.0f FPS · 3D %d/100 · 👥 %d", _tel[26], glbLoaded, (int)_tel[142]];
 
-    // Dinar, Respect, Wanted stars
-    const int dinar = (int)_hudSnap[105];
-    const int respect = (int)_hudSnap[154];
-    const int wanted = std::min(5, std::max(0, (int)_hudSnap[104]));
-    _dinarLbl.text = [NSString stringWithFormat:@"💵 %d دج   ⭐ %d XP", dinar, respect];
+    // Stats card
+    _dinarLbl.text = [NSString stringWithFormat:@"💵 %d دج · ⭐ %d", (int)_tel[105], (int)_tel[154]];
+    _hpBar.progress   = fminf(1.0f, fmaxf(0.0f, _tel[19] / 100.0f));
+    _stamBar.progress = fminf(1.0f, fmaxf(0.0f, _tel[20] / 100.0f));
+
+    const int wSlot = (int)roundf(_tel[12]);
+    NSString *wTxt = (wSlot == 2)
+        ? [NSString stringWithFormat:@"🔫 %d/%d", (int)_tel[13], (int)_tel[14]]
+        : ((wSlot == 1) ? @"🔪 كرونداري" : @"✊ يد");
+    _ammoLbl.text = [NSString stringWithFormat:@"%@ · 🚬 %d · 💀 %d", wTxt, (int)_tel[190], (int)_tel[182]];
+
+    // Highlight active weapon pill
+    StyleBox(_w0Btn, wSlot == 0 ? 0xDD006B38 : 0x990C1926, wSlot == 0 ? 0xFFFACA16 : 0xAA88B0C8, wSlot == 0 ? 1.8 : 1.1, 10);
+    StyleBox(_w1Btn, wSlot == 1 ? 0xDD8A4F00 : 0x992C1612, wSlot == 1 ? 0xFFFACA16 : 0xCCF5BE16, wSlot == 1 ? 1.8 : 1.1, 10);
+    StyleBox(_w2Btn, wSlot == 2 ? 0xDD9E1C24 : 0x991A222E, wSlot == 2 ? 0xFFFACA16 : 0xCCFF6B6B, wSlot == 2 ? 1.8 : 1.1, 10);
+
+    // Show reload & aim only when holding 9mm pistol (exact AlgiersHudOverlay.java!)
+    _fReload.hidden = (wSlot != 2);
+    _fAim.hidden    = (wSlot != 2);
+    // Show mount button only when close to a vehicle (exact AlgiersHudOverlay.java!)
+    _fMount.hidden  = (_tel[11] > 6.6f);
+
+    // Wanted stars
+    const int wanted = std::min(5, std::max(0, (int)roundf(_tel[104])));
     if (wanted > 0) {
-        NSMutableString *stars = [NSMutableString string];
-        for (int i = 0; i < 5; ++i) [stars appendString:(i < wanted ? @"★" : @"☆")];
-        _wantedLbl.text = [NSString stringWithFormat:@"🚔 %@", stars];
-        _wantedLbl.hidden = NO;
+        NSMutableString *st = [NSMutableString string];
+        for (int i = 0; i < 5; ++i) [st appendString:(i < wanted ? @"★" : @"☆")];
+        _wantedPill.text = [NSString stringWithFormat:@"🚔 %@", st];
+        _wantedPill.hidden = NO;
     } else {
-        _wantedLbl.hidden = YES;
+        _wantedPill.hidden = YES;
     }
 
-    // Health, Stamina, Ammo, Cigarettes
-    _hpBar.progress = fminf(1.0f, fmaxf(0.0f, _hudSnap[19] / 100.0f));
-    _stamBar.progress = fminf(1.0f, fmaxf(0.0f, _hudSnap[20] / 100.0f));
-    const int wSlot = (int)_hudSnap[12];
-    _weaponSlot = wSlot;
-    NSString *wTxt = (wSlot == 2)
-        ? [NSString stringWithFormat:@"🔫 %d/%d", (int)_hudSnap[13], (int)_hudSnap[14]]
-        : ((wSlot == 1) ? @"🔪 كروندري" : @"✊ أعزل");
-    const int cigs = (int)_hudSnap[190];
-    _ammoLbl.text = [NSString stringWithFormat:@"%@  ·  🚬 %d  ·  💀 %d", wTxt, cigs, (int)_hudSnap[182]];
-    [_weaponBtn setTitle:(wSlot == 2 ? @"🔫" : (wSlot == 1 ? @"🔪" : @"✊")) forState:UIControlStateNormal];
-
-    // Mount button glow when close to vehicle
-    const float nearDist = _hudSnap[11];
-    _mountBtn.layer.borderColor = (nearDist < 6.5f)
-        ? ColRGBA(0.98, 0.82, 0.12, 1.0).CGColor
-        : ColRGBA(0.35, 0.85, 1.0, 0.55).CGColor;
-
-    // Active Vehicle Card
+    // Active Vehicle Card (shown when driving OR standing near a car/moto!)
     char vName[128] = {}, plate[64] = {};
     DzEngine_GetActiveVehicleNameAr(_engine, vName, sizeof(vName));
     DzEngine_GetActivePlateString(_engine, plate, sizeof(plate));
-    _vehNameLbl.text = [NSString stringWithUTF8String:vName];
-    _plateLbl.text = [NSString stringWithFormat:@"🇩🇿 %s", plate];
+    _vehCard.hidden = (!driving && _tel[11] > 6.6f);
+    _vehNameLbl.text = StrUTF8(vName);
+    _plateLbl.text   = [NSString stringWithFormat:@"🇩🇿 %@", StrUTF8(plate)];
     if (driving) {
-        const int spd = (int)roundf(_hudSnap[4]);
-        const int gear = std::max(1, (int)_hudSnap[126]);
-        _speedLbl.text = [NSString stringWithFormat:@"%d km/h · G%d", spd, gear];
+        _speedLbl.text = [NSString stringWithFormat:@"%d km/h · G%d", (int)roundf(_tel[4]), std::max(1, (int)_tel[126])];
+        _rpmBar.hidden = NO;
         _nitroBar.hidden = NO;
-        _nitroBar.progress = fminf(1.0f, fmaxf(0.0f, _hudSnap[106]));
+        _rpmBar.progress = fminf(1.0f, fmaxf(0.0f, _tel[5] / 7600.0f));
+        _nitroBar.progress = fminf(1.0f, fmaxf(0.0f, _tel[106]));
     } else {
-        _speedLbl.text = [NSString stringWithFormat:@"🏃 %.0f km/h", _hudSnap[4]];
+        _speedLbl.text = @"اضغط 🏍️ ركوب للقيادة";
+        _rpmBar.hidden = YES;
         _nitroBar.hidden = YES;
     }
 
-    // FPS + live 3D GLB + Bots badge
-    _fpsLbl.text = [NSString stringWithFormat:@"%.0f FPS · 3D %d/100 · 👥 %d",
-                    _hudSnap[26], glbLoaded, (int)_hudSnap[142]];
-
-    // Optional live performance profiler overlay
-    _debugLbl.hidden = !_debugOn;
-    if (_debugOn) {
-        _debugLbl.text = [NSString stringWithFormat:@"sim %.1fms | sh %.1fms | sc %.1fms | DC %d | %.0fk tris | %.0fMB VRAM | AI cars %d",
-                          _hudSnap[191], _hudSnap[192], _hudSnap[193], (int)_hudSnap[194],
-                          _hudSnap[195], _hudSnap[196], (int)_hudSnap[144]];
-    }
-
     // Active mission pill
-    const int mId = std::max(0, (int)_hudSnap[128]);
-    const int mStage = (int)_hudSnap[150];
-    NSString *stageAr = (mStage == 1) ? @"💬 حوار" : ((mStage == 2) ? @"🔥 تنفيذ" : @"🧭 توجّه للنقطة");
+    const int mId = std::max(0, (int)_tel[128]);
+    const int mStage = (int)_tel[150];
+    NSString *stAr = (mStage == 1) ? @"💬 حوار" : ((mStage == 2) ? @"🔥 تنفيذ" : @"🧭 توجّه");
     NSString *mTitle = [NSString stringWithFormat:@"مهمة %d/24", mId + 1];
     if ((NSUInteger)mId < _missionData.count) {
         NSString *t = _missionData[mId][@"titleAr"];
         if ([t isKindOfClass:[NSString class]] && t.length > 0) mTitle = t;
     }
-    _missionTitleLbl.text = [NSString stringWithFormat:@"🎯 %@ (%d/24)", mTitle, mId + 1];
-    const int rivals = (int)_hudSnap[153];
-    _missionMetaLbl.text = (rivals > 0)
-        ? [NSString stringWithFormat:@"%@ · خصوم: %d · +%d دج", stageAr, rivals, (int)_hudSnap[130]]
-        : [NSString stringWithFormat:@"%@ · مكافأة: +%d دج", stageAr, (int)_hudSnap[130]];
+    _missionTitle.text = [NSString stringWithFormat:@"🎯 %@ (%d/24)", mTitle, mId + 1];
+    _missionMeta.text  = ((int)_tel[153] > 0)
+        ? [NSString stringWithFormat:@"%@ · خصوم %d · +%d دج", stAr, (int)_tel[153], (int)_tel[130]]
+        : [NSString stringWithFormat:@"%@ · +%d دج", stAr, (int)_tel[130]];
 
-    // Neural Arabic Mission Dialogue Subtitles & Voice trigger!
-    const int dlgMid = (int)_hudSnap[155];
-    const BOOL dlgDone = (_hudSnap[156] > 0.5f);
-    const float dlgTimer = _hudSnap[157];
-    if (dlgMid >= 0 && dlgTimer > 0.1f) {
+    // Mission neural voice subtitle OR Algerian voice/meme subtitle banner!
+    const int dlgMid = (int)_tel[155];
+    const BOOL dlgDone = (_tel[156] > 0.5f);
+    const NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+    if (dlgMid >= 0 && _tel[157] > 0.1f) {
         const int key = dlgMid * 2 + (dlgDone ? 1 : 0);
         if (key != _lastDialogKey) {
             _lastDialogKey = key;
             [_audio playMissionVoice:dlgMid isDone:dlgDone];
         }
-        NSString *line = nil;
+        NSString *lineAr = nil, *lineEn = @"";
         if ((NSUInteger)dlgMid < _missionData.count) {
             NSDictionary *md = _missionData[dlgMid];
-            line = dlgDone ? (md[@"doneAr"] ?: md[@"completeAr"]) : (md[@"meetAr"] ?: md[@"dialogAr"]);
+            lineAr = dlgDone ? (md[@"doneAr"] ?: md[@"completeAr"]) : (md[@"meetAr"] ?: md[@"dialogAr"]);
+            lineEn = dlgDone ? (md[@"doneEn"] ?: @"") : (md[@"meetEn"] ?: @"");
         }
-        if (!line || line.length == 0) {
-            line = dlgDone ? @"✅ برافو لاما! المهمة تمت بنجاح، خد رزقك!" : @"💬 لاما، اسمعني مليح — الحومة تحتاجك الآن!";
-        }
-        _subtitleLbl.text = line;
-        _subtitleBox.hidden = NO;
+        _subArLbl.text = (lineAr.length > 0) ? lineAr : (dlgDone ? @"✅ برافو لاما! المهمة تمت بنجاح!" : @"💬 لاما، الحومة تحتاجك الآن!");
+        _subLatLbl.text = lineEn;
+        _subSkipBtn.hidden = NO;
+        _subBox.layer.borderColor = ColHex(0xFFFACA16).CGColor;
+        _subBox.hidden = NO;
     } else {
-        _subtitleBox.hidden = YES;
         _lastDialogKey = -1;
+        if (_voiceSubAr.length > 0 && now < _voiceSubUntil) {
+            _subArLbl.text = _voiceSubAr;
+            _subLatLbl.text = _voiceSubLat ?: @"";
+            _subSkipBtn.hidden = YES;
+            _subBox.layer.borderColor = ColHex(_voiceSubIsMeme ? 0xFFF5BE16 : 0xFF3AE892).CGColor;
+            _subBox.hidden = NO;
+        } else {
+            _subBox.hidden = YES;
+        }
     }
 
-    // Flash banners (Busted / Escaped / Mission Complete / Pickup / Speed Trap)
-    if (_hudSnap[164] > 0.1f) {
-        _flashBannerLbl.text = @"🚔 تم القبض عليك · BUSTED";
-        _flashBannerLbl.backgroundColor = ColRGBA(0.75, 0.08, 0.12, 0.88);
-        _flashBannerLbl.hidden = NO;
-    } else if (_hudSnap[165] > 0.1f) {
-        _flashBannerLbl.text = @"🔥 هربت من الشرطة! · ESCAPED";
-        _flashBannerLbl.backgroundColor = ColRGBA(0.06, 0.55, 0.30, 0.88);
-        _flashBannerLbl.hidden = NO;
-    } else if (_hudSnap[135] > 0.1f) {
-        _flashBannerLbl.text = @"🏆 مهمة مكتملة! · MISSION PASSED";
-        _flashBannerLbl.backgroundColor = ColRGBA(0.75, 0.56, 0.04, 0.90);
-        _flashBannerLbl.hidden = NO;
-    } else if (_hudSnap[136] > 0.1f) {
-        _flashBannerLbl.text = [NSString stringWithFormat:@"💵 +%d دج", (int)_hudSnap[137]];
-        _flashBannerLbl.backgroundColor = ColRGBA(0.05, 0.50, 0.25, 0.84);
-        _flashBannerLbl.hidden = NO;
-    } else if (_hudSnap[127] > 0.1f) {
-        _flashBannerLbl.text = @"📸 رادار السرعة! خفّف السرعة";
-        _flashBannerLbl.backgroundColor = ColRGBA(0.80, 0.36, 0.04, 0.84);
-        _flashBannerLbl.hidden = NO;
+    // Flash banners
+    if (_tel[164] > 0.1f) {
+        _flashLbl.text = @"🚔 تم توقيفك · BUSTED";
+        _flashLbl.backgroundColor = ColHex(0xE0B01018); _flashLbl.hidden = NO;
+    } else if (_tel[165] > 0.1f) {
+        _flashLbl.text = @"🔥 هربت من الشرطة! · ESCAPED";
+        _flashLbl.backgroundColor = ColHex(0xE00A7A3A); _flashLbl.hidden = NO;
+    } else if (_tel[135] > 0.1f) {
+        _flashLbl.text = @"🏆 مهمة مكتملة! · MISSION PASSED";
+        _flashLbl.backgroundColor = ColHex(0xE0B58408); _flashLbl.hidden = NO;
+    } else if (_tel[127] > 0.1f) {
+        _flashLbl.text = @"📸 رادار سرعة!  +2,500 دج";
+        _flashLbl.backgroundColor = ColHex(0xDD9E1C1C); _flashLbl.hidden = NO;
+    } else if (_tel[136] > 0.1f) {
+        _flashLbl.text = [NSString stringWithFormat:@"💵 +%d دج", (int)_tel[137]];
+        _flashLbl.backgroundColor = ColHex(0xDD0A7038); _flashLbl.hidden = NO;
     } else {
-        _flashBannerLbl.hidden = YES;
+        _flashLbl.hidden = YES;
     }
 
-    // Tactical Aim Crosshair + Hit/Kill/Headshot X-Marker
-    _crosshairView.hidden = (_hudSnap[185] < 0.5f && !_aim);
-    if (_hudSnap[181] > 0.05f) {
-        _hitMarkLbl.text = @"✕ HEADSHOT";
-        _hitMarkLbl.textColor = ColRGBA(1.0, 0.20, 0.22, 1.0);
-        _hitMarkLbl.hidden = NO;
-    } else if (_hudSnap[180] > 0.05f) {
-        _hitMarkLbl.text = @"✕ KILL";
-        _hitMarkLbl.textColor = ColRGBA(1.0, 0.78, 0.12, 1.0);
-        _hitMarkLbl.hidden = NO;
-    } else if (_hudSnap[179] > 0.05f) {
-        _hitMarkLbl.text = @"✕";
-        _hitMarkLbl.textColor = [UIColor whiteColor];
-        _hitMarkLbl.hidden = NO;
-    } else {
-        _hitMarkLbl.hidden = YES;
+    // Crosshair & hit/kill/headshot marker
+    _crosshair.hidden = (_tel[185] < 0.5f && !_aim);
+    if (_tel[181] > 0.05f)      { _hitLbl.text = @"✕ HEADSHOT"; _hitLbl.textColor = ColHex(0xFFFF3338); _hitLbl.hidden = NO; }
+    else if (_tel[180] > 0.05f) { _hitLbl.text = @"✕ KILL";     _hitLbl.textColor = ColHex(0xFFFACA16); _hitLbl.hidden = NO; }
+    else if (_tel[179] > 0.05f) { _hitLbl.text = @"✕";          _hitLbl.textColor = [UIColor whiteColor]; _hitLbl.hidden = NO; }
+    else                        { _hitLbl.hidden = YES; }
+
+    // Hanout proximity button & Grand Chaabi Café mini-player bar
+    _hanoutProxBtn.hidden = !(!driving && _tel[186] > 0.5f);
+    _cafeBar.hidden = !inCafe;
+    if (inCafe) {
+        _cafeTitleLbl.text = [NSString stringWithFormat:@"☕ %@", [_audio currentChaabiTitle]];
+        [_cafeSitBtn setTitle:(seated ? @"🧍 نهوض" : @"☕ جلوس") forState:UIControlStateNormal];
+        [_cafePlayBtn setTitle:([_audio isChaabiPlaying] ? @"⏸" : @"▶") forState:UIControlStateNormal];
     }
 
-    // Contextual Proximity Action Button (Hanout Ammi Omar / Grand Chaabi Café)
-    if (!driving && _hudSnap[186] > 0.5f) {
-        _proxKind = 1;
-        [_proxActionBtn setTitle:@"🛒 دخول حانوت عمي عمر" forState:UIControlStateNormal];
-        StylePill(_proxActionBtn, ColRGBA(0.06, 0.54, 0.30, 0.94), ColRGBA(0.98, 0.82, 0.15, 1.0), 1.8, 18);
-        _proxActionBtn.hidden = NO;
-    } else if (!driving && _hudSnap[110] > 0.5f) {
-        _proxKind = 2;
-        BOOL seated = (_hudSnap[111] > 0.5f);
-        [_proxActionBtn setTitle:(seated ? @"🧍 نهوض من المقهى" : @"☕ اجلس واشرب أتاي") forState:UIControlStateNormal];
-        StylePill(_proxActionBtn, ColRGBA(0.42, 0.24, 0.08, 0.94), ColRGBA(0.98, 0.82, 0.35, 1.0), 1.8, 18);
-        _proxActionBtn.hidden = NO;
-    } else {
-        _proxKind = 0;
-        _proxActionBtn.hidden = YES;
+    // Optional performance profiler
+    _debugLbl.hidden = !_debugOn;
+    if (_debugOn) {
+        _debugLbl.text = [NSString stringWithFormat:@"%dx%d | sim %.1f | sh %.1f | sc %.1fms | DC %d | %.0fk tris | %.0fMB",
+                          _lastW, _lastH, _tel[191], _tel[192], _tel[193], (int)_tel[194], _tel[195], _tel[196]];
     }
 
-    // Auto-save whenever engine flags dirty counter
-    const int saveCnt = (int)_hudSnap[147];
-    if (saveCnt != _lastSaveCounter && _lastSaveCounter >= 0) {
-        [self persistSignedSave];
-    }
-    _lastSaveCounter = saveCnt;
+    const int scnt = (int)_tel[147];
+    if (scnt != _lastSaveCnt && _lastSaveCnt >= 0) [self persistSignedSave];
+    _lastSaveCnt = scnt;
 }
 
-#pragma mark - Build Full-Screen Lobby & 4-Slide GTA Intro
+#pragma mark - Build Exact Android Lobby & 4-Slide GTA Intro
 
-- (UIImage *)loadAssetImage:(NSString *)rel {
-    NSString *p = [_assetsRootNS stringByAppendingPathComponent:rel];
-    return [UIImage imageWithContentsOfFile:p];
+- (UIImage *)assetImg:(NSString *)rel {
+    return [UIImage imageWithContentsOfFile:[_assetsRootNS stringByAppendingPathComponent:rel]];
 }
 
-- (void)buildLobbyUI {
+- (void)buildLobbyUIWithRamMB:(uint64_t)ramMB {
     _lobbyView = [[UIView alloc] initWithFrame:self.view.bounds];
     _lobbyView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    _lobbyView.backgroundColor = ColRGBA(0.024, 0.055, 0.098, 1.0);
+    _lobbyView.backgroundColor = ColHex(0xFF060E19);
     [self.view addSubview:_lobbyView];
 
-    _lobbyBgView = [[UIImageView alloc] initWithFrame:_lobbyView.bounds];
-    _lobbyBgView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    _lobbyBgView.contentMode = UIViewContentModeScaleAspectFill;
-    _lobbyBgView.clipsToBounds = YES;
-    UIImage *bg = [self loadAssetImage:@"textures/lobby_hero_bg.jpg"];
-    if (!bg) bg = [self loadAssetImage:@"splash/ElBahdja_Splash.jpg"];
-    _lobbyBgView.image = bg;
-    [_lobbyView addSubview:_lobbyBgView];
+    _lobbyBg = [[UIImageView alloc] initWithFrame:_lobbyView.bounds];
+    _lobbyBg.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    _lobbyBg.contentMode = UIViewContentModeScaleAspectFill;
+    _lobbyBg.clipsToBounds = YES;
+    _lobbyBg.image = [self assetImg:@"textures/lobby_hero_bg.jpg"] ?: [self assetImg:@"splash/ElBahdja_Splash.jpg"];
+    [_lobbyView addSubview:_lobbyBg];
 
     UIView *scrim = [[UIView alloc] initWithFrame:_lobbyView.bounds];
     scrim.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    scrim.backgroundColor = ColRGBA(0.015, 0.04, 0.08, 0.56);
+    scrim.backgroundColor = ColHex(0x88040A14);
     [_lobbyView addSubview:scrim];
 
-    UIStackView *stack = [[UIStackView alloc] init];
-    stack.tag = 9001;
-    stack.axis = UILayoutConstraintAxisVertical;
-    stack.alignment = UIStackViewAlignmentCenter;
-    stack.spacing = 10;
-    [_lobbyView addSubview:stack];
+    // Top badges matching MainActivity.java!
+    UIStackView *topPills = [[UIStackView alloc] init];
+    topPills.tag = 9010;
+    topPills.axis = UILayoutConstraintAxisHorizontal;
+    topPills.spacing = 6;
+    [_lobbyView addSubview:topPills];
 
-    UILabel *badge = [[UILabel alloc] init];
-    badge.text = @"  🇩🇿 DZ · 16  |  v18.0.0 APEX M4  |  🛡️ نسخة كاملة مطابقة 100%  ";
-    badge.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBold];
-    badge.textColor = ColRGBA(0.32, 0.96, 0.72, 1.0);
-    StylePill(badge, ColRGBA(0.04, 0.14, 0.22, 0.86), ColRGBA(0.20, 0.85, 0.56, 0.8), 1.3, 14);
-    [stack addArrangedSubview:badge];
+    auto addBadge = [&](NSString *txt, uint32_t bg, uint32_t bd, uint32_t tc) {
+        UILabel *l = [[UILabel alloc] init];
+        l.text = [NSString stringWithFormat:@"  %@  ", txt];
+        l.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightHeavy];
+        l.textColor = ColHex(tc);
+        StyleBox(l, bg, bd, 1.0, 11);
+        [topPills addArrangedSubview:l];
+    };
+    addBadge(@"🇩🇿 DZ · 16  |  v18.0 APEX M4", 0xCC061C2E, 0xFFFACA16, 0xFFFACA16);
+    addBadge(@"🛡️ DZAIR-SHIELD", 0xCC06281C, 0xFF3AE892, 0xFF42F59B);
+    addBadge([NSString stringWithFormat:@"⚡ %.1f GB RAM", ramMB / 1024.0], 0xAA0C1E30, 0xAA6AC6FF, 0xFFFFFFFF);
 
-    UILabel *title = [[UILabel alloc] init];
-    title.text = @"ALGER HOMTI · الجزائر حومتي 16";
-    title.font = [UIFont systemFontOfSize:34 weight:UIFontWeightBlack];
-    title.textColor = ColRGBA(0.98, 0.82, 0.10, 1.0);
-    title.textAlignment = NSTextAlignmentCenter;
-    title.adjustsFontSizeToFitWidth = YES;
-    title.layer.shadowColor = [UIColor blackColor].CGColor;
-    title.layer.shadowOpacity = 0.85;
-    title.layer.shadowRadius = 8;
-    title.layer.shadowOffset = CGSizeMake(0, 3);
-    [stack addArrangedSubview:title];
+    _lobbyMuteBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    _lobbyMuteBtn.tag = 9011;
+    [_lobbyMuteBtn setTitle:@"🔊" forState:UIControlStateNormal];
+    _lobbyMuteBtn.titleLabel.font = [UIFont systemFontOfSize:16];
+    StyleBox(_lobbyMuteBtn, 0xAA0A1622, 0xCC7FB8DA, 1.1, 16);
+    [_lobbyMuteBtn addTarget:self action:@selector(onTapMute) forControlEvents:UIControlEventTouchUpInside];
+    [_lobbyView addSubview:_lobbyMuteBtn];
+
+    // Center hero stack
+    UIStackView *st = [[UIStackView alloc] init];
+    st.tag = 9001;
+    st.axis = UILayoutConstraintAxisVertical;
+    st.alignment = UIStackViewAlignmentCenter;
+    st.spacing = 7;
+    [_lobbyView addSubview:st];
+
+    UILabel *kick = [[UILabel alloc] init];
+    kick.text = @"OPEN WORLD · ALGIERS · C++20 NATIVE";
+    kick.font = [UIFont systemFontOfSize:11 weight:UIFontWeightHeavy];
+    kick.textColor = ColHex(0xFF42E8A4);
+    [st addArrangedSubview:kick];
+
+    UILabel *tLat = [[UILabel alloc] init];
+    tLat.text = @"ALGER HOMTI";
+    tLat.font = [UIFont systemFontOfSize:38 weight:UIFontWeightBlack];
+    tLat.textColor = ColHex(0xFFFACA16);
+    tLat.layer.shadowColor = [UIColor blackColor].CGColor;
+    tLat.layer.shadowOpacity = 0.85; tLat.layer.shadowRadius = 7;
+    [st addArrangedSubview:tLat];
+
+    UILabel *tAr = [[UILabel alloc] init];
+    tAr.text = @"الجزائر حومتي 16";
+    tAr.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBlack];
+    tAr.textColor = [UIColor whiteColor];
+    [st addArrangedSubview:tAr];
 
     UILabel *sub = [[UILabel alloc] init];
-    sub.text = @"100 مجسم 3D واقعي · شخصية لاما · بوتات الجزائر · 97 مركبة · 24 مهمة · حانوت عمي عمر";
-    sub.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
-    sub.textColor = ColRGBA(0.92, 0.96, 1.0, 0.94);
-    sub.textAlignment = NSTextAlignmentCenter;
+    sub.text = @"24 حيًا · 97 مركبة · 100 مجسم 3D · لاما والبوتات · الأذان والميمز · حانوت عمي عمر";
+    sub.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightSemibold];
+    sub.textColor = ColHex(0xE8EAF4FF);
     sub.adjustsFontSizeToFitWidth = YES;
-    [stack addArrangedSubview:sub];
+    [st addArrangedSubview:sub];
 
-    UIStackView *btnRow = [[UIStackView alloc] init];
-    btnRow.axis = UILayoutConstraintAxisHorizontal;
-    btnRow.spacing = 14;
-    [stack addArrangedSubview:btnRow];
+    UIStackView *row = [[UIStackView alloc] init];
+    row.axis = UILayoutConstraintAxisHorizontal;
+    row.spacing = 12;
+    [st addArrangedSubview:row];
 
-    _lobbyPlayBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    [_lobbyPlayBtn setTitle:@"▶   ابدأ اللعب · PLAY NOW" forState:UIControlStateNormal];
-    _lobbyPlayBtn.titleLabel.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBlack];
-    [_lobbyPlayBtn setTitleColor:ColRGBA(0.03, 0.06, 0.08, 1.0) forState:UIControlStateNormal];
-    StylePill(_lobbyPlayBtn, ColRGBA(0.98, 0.80, 0.09, 1.0), [UIColor whiteColor], 2.0, 26);
-    _lobbyPlayBtn.contentEdgeInsets = UIEdgeInsetsMake(12, 34, 12, 34);
-    [_lobbyPlayBtn addTarget:self action:@selector(onTapPlay) forControlEvents:UIControlEventTouchUpInside];
-    [btnRow addArrangedSubview:_lobbyPlayBtn];
+    UIButton *play = [UIButton buttonWithType:UIButtonTypeSystem];
+    [play setTitle:@"▶   ابدأ اللعب   ·   PLAY NOW" forState:UIControlStateNormal];
+    play.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightBlack];
+    [play setTitleColor:ColHex(0xFF061014) forState:UIControlStateNormal];
+    StyleBox(play, 0xFFFACA16, 0xFFFFFFFF, 1.8, 22);
+    play.contentEdgeInsets = UIEdgeInsetsMake(10, 28, 10, 28);
+    [play addTarget:self action:@selector(onTapPlay) forControlEvents:UIControlEventTouchUpInside];
+    [row addArrangedSubview:play];
 
-    UIButton *introBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    [introBtn setTitle:@"🎬 قصة المقدمة" forState:UIControlStateNormal];
-    introBtn.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
-    [introBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    StylePill(introBtn, ColRGBA(0.06, 0.16, 0.28, 0.88), ColRGBA(0.30, 0.84, 1.0, 0.8), 1.5, 24);
-    introBtn.contentEdgeInsets = UIEdgeInsetsMake(12, 22, 12, 22);
-    [introBtn addTarget:self action:@selector(onTapShowIntro) forControlEvents:UIControlEventTouchUpInside];
-    [btnRow addArrangedSubview:introBtn];
+    UIButton *intro = [UIButton buttonWithType:UIButtonTypeSystem];
+    [intro setTitle:@"🎬 المقدمة" forState:UIControlStateNormal];
+    intro.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightBold];
+    [intro setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    StyleBox(intro, 0xCC0D2A44, 0xFF3CE0FF, 1.3, 20);
+    intro.contentEdgeInsets = UIEdgeInsetsMake(10, 18, 10, 18);
+    [intro addTarget:self action:@selector(onTapShowIntro) forControlEvents:UIControlEventTouchUpInside];
+    [row addArrangedSubview:intro];
 
-    _lobbyProgress = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
-    _lobbyProgress.progressTintColor = ColRGBA(0.16, 0.88, 0.54, 1.0);
-    _lobbyProgress.trackTintColor = ColRGBA(1, 1, 1, 0.20);
-    _lobbyProgress.layer.cornerRadius = 4;
-    _lobbyProgress.clipsToBounds = YES;
-    [_lobbyProgress.widthAnchor constraintEqualToConstant:360].active = YES;
-    [_lobbyProgress.heightAnchor constraintEqualToConstant:8].active = YES;
-    [stack addArrangedSubview:_lobbyProgress];
+    _lobbyProg = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
+    _lobbyProg.progressTintColor = ColHex(0xFF28E080);
+    _lobbyProg.trackTintColor = ColHex(0x33FFFFFF);
+    _lobbyProg.layer.cornerRadius = 3; _lobbyProg.clipsToBounds = YES;
+    [_lobbyProg.widthAnchor constraintEqualToConstant:320].active = YES;
+    [_lobbyProg.heightAnchor constraintEqualToConstant:6].active = YES;
+    [st addArrangedSubview:_lobbyProg];
 
-    _lobbyStatusLbl = [[UILabel alloc] init];
-    _lobbyStatusLbl.text = @"⏳ جاري تحميل المجسمات الواقعية 3D...";
-    _lobbyStatusLbl.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBold];
-    _lobbyStatusLbl.textColor = ColRGBA(0.98, 0.85, 0.32, 1.0);
-    [stack addArrangedSubview:_lobbyStatusLbl];
+    _lobbyStatus = [[UILabel alloc] init];
+    _lobbyStatus.text = @"🏛️ جاري تجهيز مجسمات الجزائر العاصمة 3D...";
+    _lobbyStatus.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightBold];
+    _lobbyStatus.textColor = ColHex(0xFFFACA16);
+    _lobbyStatus.adjustsFontSizeToFitWidth = YES;
+    [st addArrangedSubview:_lobbyStatus];
 }
 
 - (void)buildIntroUI {
@@ -1199,750 +1310,669 @@ static void StylePill(UIView *v, UIColor *bg, UIColor *border, CGFloat bw, CGFlo
     _introImg.clipsToBounds = YES;
     [_introView addSubview:_introImg];
 
-    UIView *bar = [[UIView alloc] initWithFrame:CGRectZero];
+    UIView *bar = [[UIView alloc] init];
     bar.tag = 9101;
-    bar.backgroundColor = ColRGBA(0.02, 0.05, 0.10, 0.78);
+    bar.backgroundColor = ColHex(0xCC040A14);
     [_introView addSubview:bar];
 
-    _introTitleLbl = [[UILabel alloc] init];
-    _introTitleLbl.font = [UIFont systemFontOfSize:24 weight:UIFontWeightBlack];
-    _introTitleLbl.textColor = ColRGBA(0.98, 0.82, 0.10, 1.0);
-    _introTitleLbl.textAlignment = NSTextAlignmentRight;
-    [bar addSubview:_introTitleLbl];
+    _introTitle = [[UILabel alloc] init];
+    _introTitle.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBlack];
+    _introTitle.textColor = ColHex(0xFFFACA16);
+    _introTitle.textAlignment = NSTextAlignmentRight;
+    [bar addSubview:_introTitle];
 
-    _introSubLbl = [[UILabel alloc] init];
-    _introSubLbl.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
-    _introSubLbl.textColor = [UIColor whiteColor];
-    _introSubLbl.textAlignment = NSTextAlignmentRight;
-    _introSubLbl.numberOfLines = 2;
-    [bar addSubview:_introSubLbl];
+    _introSub = [[UILabel alloc] init];
+    _introSub.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+    _introSub.textColor = [UIColor whiteColor];
+    _introSub.textAlignment = NSTextAlignmentRight;
+    _introSub.numberOfLines = 2;
+    [bar addSubview:_introSub];
 
-    UIButton *nextBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    nextBtn.tag = 9102;
-    [nextBtn setTitle:@"التالي ▶" forState:UIControlStateNormal];
-    nextBtn.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBlack];
-    [nextBtn setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
-    StylePill(nextBtn, ColRGBA(0.98, 0.80, 0.09, 1.0), [UIColor whiteColor], 1.5, 20);
-    [nextBtn addTarget:self action:@selector(onTapIntroNext) forControlEvents:UIControlEventTouchUpInside];
-    [bar addSubview:nextBtn];
+    UIButton *nxt = [UIButton buttonWithType:UIButtonTypeSystem];
+    nxt.tag = 9102;
+    [nxt setTitle:@"التالي ▶" forState:UIControlStateNormal];
+    nxt.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightBlack];
+    [nxt setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    StyleBox(nxt, 0xFFFACA16, 0xFFFFFFFF, 1.3, 18);
+    [nxt addTarget:self action:@selector(onTapIntroNext) forControlEvents:UIControlEventTouchUpInside];
+    [bar addSubview:nxt];
 
-    UIButton *skipBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    skipBtn.tag = 9103;
-    [skipBtn setTitle:@"تخطي ⏭" forState:UIControlStateNormal];
-    skipBtn.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightBold];
-    [skipBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    StylePill(skipBtn, ColRGBA(0.10, 0.16, 0.24, 0.85), ColRGBA(1, 1, 1, 0.4), 1.0, 16);
-    [skipBtn addTarget:self action:@selector(onTapPlay) forControlEvents:UIControlEventTouchUpInside];
-    [_introView addSubview:skipBtn];
+    UIButton *skp = [UIButton buttonWithType:UIButtonTypeSystem];
+    skp.tag = 9103;
+    [skp setTitle:@"تخطي ⏭" forState:UIControlStateNormal];
+    skp.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBold];
+    [skp setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    StyleBox(skp, 0xCC142234, 0x88FFFFFF, 1.0, 14);
+    [skp addTarget:self action:@selector(onTapPlay) forControlEvents:UIControlEventTouchUpInside];
+    [_introView addSubview:skp];
 }
 
 - (void)showIntroSlide:(int)idx {
-    static const char* kImgs[4] = {
-        "textures/intro_01_casbah.jpg",
-        "textures/intro_02_hero.jpg",
-        "textures/intro_03_chase.jpg",
-        "textures/intro_04_djamaa.jpg"
-    };
-    static const char* kTitles[4] = {
-        "القصبة والجزائر البهجة 16 🇩🇿",
-        "لاما · بطل الحومة ببدلة لاكوست 🐊",
-        "مطاردات الأمن الوطني DGSN و 97 مركبة 🚔",
-        "جامع الجزائر ومقام الشهيد · عالم مفتوح 🕌"
-    };
-    static const char* kSubs[4] = {
-        "استكشف 24 حياً عاصمياً حقيقياً من باب الوادي إلى حيدرة والصابلات وحانوت عمي عمر.",
-        "24 مهمة عصابات بأصوات عربية جزائرية أصلية، أسلحة، مقهى شعبي وأجواء حقيقية 100%.",
-        "قُد BMW M4 Competition G82 @m4abod، TMAX 560 و 97 مركبة كاملة مع فيزياء واقعية.",
-        "انطلق الآن بكل المجسمات الواقعية 100/100 على كامل شاشة الآيفون!"
+    static const char* kImgs[4] = { "textures/intro_01_casbah.jpg", "textures/intro_02_hero.jpg",
+                                    "textures/intro_03_chase.jpg",  "textures/intro_04_djamaa.jpg" };
+    static const char* kT[4] = { "القصبة والجزائر البهجة 16 🇩🇿", "لاما · بطل الحومة ببدلة لاكوست 🐊",
+                                 "مطاردات الأمن الوطني DGSN 1548 🚔", "جامع الجزائر ومقام الشهيد 🕌" };
+    static const char* kS[4] = {
+        "استكشف 24 حيًا عاصميًا حقيقيًا من باب الوادي إلى حيدرة والصابلات وحانوت عمي عمر.",
+        "24 مهمة عصابات بـ 48 صوتًا عربيًا حقيقيًا، مقهى شعبي عاصمي، 20 ميم جزائري وأذان كامل.",
+        "قُد BMW M4 Competition G82 @m4abod و TMAX 560 و 97 مركبة بفيزياء واقعية.",
+        "100/100 مجسم 3D واقعي على كامل شاشة الآيفون!"
     };
     if (idx >= 4) { [self onTapPlay]; return; }
     _introIdx = idx;
-    _introImg.image = [self loadAssetImage:[NSString stringWithUTF8String:kImgs[idx]]];
-    _introTitleLbl.text = [NSString stringWithUTF8String:kTitles[idx]];
-    _introSubLbl.text = [NSString stringWithUTF8String:kSubs[idx]];
+    _introImg.image = [self assetImg:StrUTF8(kImgs[idx])];
+    _introTitle.text = StrUTF8(kT[idx]);
+    _introSub.text = StrUTF8(kS[idx]);
 }
-
-- (void)onTapShowIntro {
-    _introView.hidden = NO;
-    [self showIntroSlide:0];
-}
-
-- (void)onTapIntroNext {
-    [self showIntroSlide:_introIdx + 1];
-}
-
+- (void)onTapShowIntro { _introView.hidden = NO; [self showIntroSlide:0]; }
+- (void)onTapIntroNext { [self showIntroSlide:_introIdx + 1]; }
 - (void)onTapPlay {
     _inGame = YES;
     _introView.hidden = YES;
-    [UIView animateWithDuration:0.25 animations:^{
-        self->_lobbyView.alpha = 0.0;
-    } completion:^(BOOL finished) {
-        (void)finished;
-        self->_lobbyView.hidden = YES;
-    }];
     _touchPad.hidden = NO;
     _hudView.hidden = NO;
     [_audio startAmbient];
-    if (_engine) DzEngine_TriggerAction(_engine, 0, 0);
+    [_audio handleAudioEvent:100]; // Authentic "السلام عليكم! مرحبا بيك في البهجة 16" greeting!
+    [UIView animateWithDuration:0.22 animations:^{ self->_lobbyView.alpha = 0.0; }
+                     completion:^(BOOL f) { (void)f; self->_lobbyView.hidden = YES; }];
+    [self layoutAllOverlays];
+}
+- (void)onTapMute {
+    BOOL m = [_audio toggleMute];
+    [_lobbyMuteBtn setTitle:(m ? @"🔇" : @"🔊") forState:UIControlStateNormal];
+    _btnMute.iconLbl.text = m ? @"🔇" : @"🔊";
 }
 
-#pragma mark - Build Complete Native Arabic HUD
+#pragma mark - Build Exact AlgiersHudOverlay.java HUD
 
-- (UIButton *)makeTopBtn:(NSString *)title bg:(UIColor *)bg border:(UIColor *)border action:(SEL)sel {
-    UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
-    [b setTitle:title forState:UIControlStateNormal];
-    b.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightHeavy];
-    [b setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    StylePill(b, bg, border, 1.3, 15);
-    b.contentEdgeInsets = UIEdgeInsetsMake(6, 11, 6, 11);
-    [b addTarget:self action:sel forControlEvents:UIControlEventTouchUpInside];
+- (DzGlassBtn *)mkTap:(NSString *)icon sub:(NSString *)sub fill:(uint32_t)fill stroke:(uint32_t)stroke round:(BOOL)rnd blk:(void(^)(void))blk {
+    DzGlassBtn *b = [[DzGlassBtn alloc] init];
+    [b setIcon:icon sub:sub fill:fill stroke:stroke round:rnd];
+    b.holdable = NO;
+    b.onTap = blk;
     return b;
 }
-
-- (UIButton *)makeRoundTapBtn:(NSString *)title size:(CGFloat)sz bg:(UIColor *)bg border:(UIColor *)border font:(CGFloat)fs action:(SEL)sel {
-    UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
-    b.frame = CGRectMake(0, 0, sz, sz);
-    [b setTitle:title forState:UIControlStateNormal];
-    b.titleLabel.font = [UIFont systemFontOfSize:fs weight:UIFontWeightBlack];
-    b.titleLabel.adjustsFontSizeToFitWidth = YES;
-    [b setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    StylePill(b, bg, border, 1.8, sz * 0.5);
-    [b addTarget:self action:sel forControlEvents:UIControlEventTouchUpInside];
-    return b;
-}
-
-- (HoldButton *)makeHoldBtn:(NSString *)title frame:(CGRect)fr bg:(UIColor *)bg border:(UIColor *)border font:(CGFloat)fs radius:(CGFloat)rad block:(void(^)(BOOL))blk {
-    HoldButton *b = [[HoldButton alloc] initWithFrame:fr];
-    [b setTitle:title forState:UIControlStateNormal];
-    b.titleLabel.font = [UIFont systemFontOfSize:fs weight:UIFontWeightBlack];
-    b.titleLabel.adjustsFontSizeToFitWidth = YES;
-    [b setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    StylePill(b, bg, border, 2.0, rad);
-    b.onHoldChange = blk;
+- (DzGlassBtn *)mkHold:(NSString *)icon sub:(NSString *)sub fill:(uint32_t)fill stroke:(uint32_t)stroke round:(BOOL)rnd blk:(void(^)(BOOL))blk {
+    DzGlassBtn *b = [[DzGlassBtn alloc] init];
+    [b setIcon:icon sub:sub fill:fill stroke:stroke round:rnd];
+    b.holdable = YES;
+    b.onHold = blk;
     return b;
 }
 
 - (void)buildHudUI {
-    GameViewController * __weak weakSelf = self;
+    GameViewController * __weak ws = self;
 
-    _touchPad = [[TouchPadView alloc] initWithFrame:self.view.bounds];
+    _touchPad = [[DzTouchPad alloc] initWithFrame:self.view.bounds];
     _touchPad.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _touchPad.hidden = YES;
-    _touchPad.onStick = ^(float sx, float sy) {
-        GameViewController *ss = weakSelf;
-        if (ss) { ss->_stickX = sx; ss->_stickY = sy; }
-    };
-    _touchPad.onCamDrag = ^(float dx, float dy) {
-        GameViewController *ss = weakSelf;
-        if (ss && ss->_engine) DzEngine_AddCameraDrag(ss->_engine, dx, dy);
-    };
+    _touchPad.onStick = ^(float sx, float sy) { GameViewController *s = ws; if (s) { s->_stickX = sx; s->_stickY = sy; } };
+    _touchPad.onCamDrag = ^(float dx, float dy) { GameViewController *s = ws; if (s && s->_engine) DzEngine_AddCameraDrag(s->_engine, dx, dy); };
     [self.view addSubview:_touchPad];
 
-    _hudView = [[PassthroughView alloc] initWithFrame:self.view.bounds];
+    _hudView = [[DzPassView alloc] initWithFrame:self.view.bounds];
     _hudView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _hudView.hidden = YES;
     [self.view addSubview:_hudView];
 
-    // Circular GTA Radar Minimap (top-left)
-    _radar = [[RadarMinimapView alloc] initWithFrame:CGRectMake(14, 12, 108, 108)];
+    // Top-left Radar + District + Stats beside it (exact Android layout -> huge open center screen!)
+    _radar = [[DzRadarView alloc] init];
     [_hudView addSubview:_radar];
 
-    _districtLbl = [[UILabel alloc] init];
-    _districtLbl.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBold];
-    _districtLbl.textColor = [UIColor whiteColor];
-    _districtLbl.textAlignment = NSTextAlignmentCenter;
-    StylePill(_districtLbl, ColRGBA(0.03, 0.08, 0.15, 0.80), ColRGBA(0.20, 0.85, 0.56, 0.6), 1.0, 9);
-    [_hudView addSubview:_districtLbl];
+    _distPill = [[UILabel alloc] init];
+    _distPill.font = [UIFont systemFontOfSize:9.5 weight:UIFontWeightHeavy];
+    _distPill.textColor = [UIColor whiteColor];
+    _distPill.textAlignment = NSTextAlignmentCenter;
+    _distPill.adjustsFontSizeToFitWidth = YES;
+    StyleBox(_distPill, 0xBB081624, 0xAA3AE892, 0.9, 7);
+    [_hudView addSubview:_distPill];
 
-    // Top-right Stats card (Dinar, Respect, Health, Stamina, Ammo, Wanted)
-    UIView *statsCard = [[UIView alloc] init];
-    statsCard.tag = 8001;
-    StylePill(statsCard, ColRGBA(0.03, 0.08, 0.16, 0.80), ColRGBA(0.98, 0.82, 0.12, 0.55), 1.2, 12);
-    [_hudView addSubview:statsCard];
+    _fpsPill = [[UILabel alloc] init];
+    _fpsPill.font = [UIFont monospacedDigitSystemFontOfSize:8.5 weight:UIFontWeightBold];
+    _fpsPill.textColor = ColHex(0xFF9AF5CA);
+    _fpsPill.textAlignment = NSTextAlignmentCenter;
+    StyleBox(_fpsPill, 0x9905101A, 0x553AE892, 0.7, 6);
+    [_hudView addSubview:_fpsPill];
+
+    _statPill = [[UIView alloc] init];
+    StyleBox(_statPill, 0xBB081624, 0x88FACA16, 1.0, 9);
+    [_hudView addSubview:_statPill];
 
     _dinarLbl = [[UILabel alloc] init];
-    _dinarLbl.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBlack];
-    _dinarLbl.textColor = ColRGBA(0.32, 0.98, 0.58, 1.0);
+    _dinarLbl.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightBlack];
+    _dinarLbl.textColor = ColHex(0xFF4AF594);
     _dinarLbl.textAlignment = NSTextAlignmentRight;
-    [statsCard addSubview:_dinarLbl];
+    _dinarLbl.adjustsFontSizeToFitWidth = YES;
+    [_statPill addSubview:_dinarLbl];
 
     _hpBar = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
-    _hpBar.progressTintColor = ColRGBA(0.95, 0.22, 0.28, 1.0);
-    _hpBar.trackTintColor = ColRGBA(1, 1, 1, 0.18);
-    _hpBar.progress = 1.0;
-    [statsCard addSubview:_hpBar];
+    _hpBar.progressTintColor = ColHex(0xFFEF3542); _hpBar.trackTintColor = ColHex(0x33FFFFFF); _hpBar.progress = 1.0;
+    [_statPill addSubview:_hpBar];
 
     _stamBar = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
-    _stamBar.progressTintColor = ColRGBA(0.20, 0.82, 1.0, 1.0);
-    _stamBar.trackTintColor = ColRGBA(1, 1, 1, 0.18);
-    _stamBar.progress = 1.0;
-    [statsCard addSubview:_stamBar];
+    _stamBar.progressTintColor = ColHex(0xFF38D4FF); _stamBar.trackTintColor = ColHex(0x33FFFFFF); _stamBar.progress = 1.0;
+    [_statPill addSubview:_stamBar];
 
     _ammoLbl = [[UILabel alloc] init];
-    _ammoLbl.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBold];
-    _ammoLbl.textColor = ColRGBA(0.95, 0.96, 1.0, 0.92);
+    _ammoLbl.font = [UIFont systemFontOfSize:9.0 weight:UIFontWeightBold];
+    _ammoLbl.textColor = ColHex(0xEEF0F6FF);
     _ammoLbl.textAlignment = NSTextAlignmentRight;
-    [statsCard addSubview:_ammoLbl];
+    _ammoLbl.adjustsFontSizeToFitWidth = YES;
+    [_statPill addSubview:_ammoLbl];
 
-    _wantedLbl = [[UILabel alloc] init];
-    _wantedLbl.font = [UIFont systemFontOfSize:14 weight:UIFontWeightBlack];
-    _wantedLbl.textColor = ColRGBA(1.0, 0.82, 0.15, 1.0);
-    _wantedLbl.textAlignment = NSTextAlignmentCenter;
-    StylePill(_wantedLbl, ColRGBA(0.75, 0.10, 0.18, 0.88), ColRGBA(0.25, 0.65, 1.0, 0.95), 1.5, 10);
-    _wantedLbl.hidden = YES;
-    [_hudView addSubview:_wantedLbl];
+    _wantedPill = [[UILabel alloc] init];
+    _wantedPill.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBlack];
+    _wantedPill.textColor = ColHex(0xFFFACA16);
+    _wantedPill.textAlignment = NSTextAlignmentCenter;
+    StyleBox(_wantedPill, 0xD8A8121E, 0xFF42A5FF, 1.3, 8);
+    _wantedPill.hidden = YES;
+    [_hudView addSubview:_wantedPill];
 
-    // Top-center toolbar matching Android APK
-    UIStackView *topBar = [[UIStackView alloc] init];
-    topBar.tag = 8002;
-    topBar.axis = UILayoutConstraintAxisHorizontal;
-    topBar.spacing = 6;
-    [topBar addArrangedSubview:[self makeTopBtn:@"🚘 97" bg:ColRGBA(0.08, 0.24, 0.44, 0.86) border:ColRGBA(0.30, 0.86, 1.0, 0.8) action:@selector(openShowroom)]];
-    [topBar addArrangedSubview:[self makeTopBtn:@"🛒 حانوت" bg:ColRGBA(0.06, 0.36, 0.22, 0.86) border:ColRGBA(0.24, 0.92, 0.56, 0.8) action:@selector(openHanout)]];
-    [topBar addArrangedSubview:[self makeTopBtn:@"🎯 مهام" bg:ColRGBA(0.42, 0.30, 0.04, 0.86) border:ColRGBA(0.98, 0.82, 0.15, 0.8) action:@selector(openMissions)]];
-    [topBar addArrangedSubview:[self makeTopBtn:@"🎙️ أصوات" bg:ColRGBA(0.32, 0.12, 0.38, 0.86) border:ColRGBA(0.86, 0.48, 1.0, 0.8) action:@selector(openVoices)]];
-    [topBar addArrangedSubview:[self makeTopBtn:@"⚙️" bg:ColRGBA(0.10, 0.14, 0.22, 0.86) border:ColRGBA(0.75, 0.85, 0.95, 0.6) action:@selector(openSettings)]];
-    [_hudView addSubview:topBar];
+    // Exact Android Top-Right Glass Pill Bar!
+    _btnSettings = [self mkTap:@"⚙️" sub:nil fill:0xCC006B38 stroke:0xFFFACA16 round:NO blk:^{ [ws openSettings]; }];
+    _btnMute     = [self mkTap:@"🔊" sub:nil fill:0x990A1622 stroke:0xCC7FB8DA round:NO blk:^{ [ws onTapMute]; }];
+    _btnMeme     = [self mkTap:@"😂 ميم" sub:nil fill:0xBB8A4F00 stroke:0xFFF5BE16 round:NO blk:^{ [ws openVoicesAndMemes]; }];
+    _btnTime     = [self mkTap:@"☀️ ظهر" sub:nil fill:0x990A1D33 stroke:0xCC58B8FF round:NO blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 10, 0); }];
+    _btnQual     = [self mkTap:@"متوسط" sub:nil fill:0x990A1D33 stroke:0xCC58E89A round:NO blk:^{
+        GameViewController *s = ws;
+        if (s && s->_engine) {
+            s->_quality = (s->_quality + 1) % 4;
+            DzEngine_SetQuality(s->_engine, s->_quality);
+            s->_glkView.drawableMultisample = (s->_quality >= 1) ? GLKViewDrawableMultisample4X : GLKViewDrawableMultisampleNone;
+        }
+    }];
+    _btnDist     = [self mkTap:@"📍 حي" sub:nil fill:0x990A2E24 stroke:0xCC3AE892 round:NO blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 11, 0); }];
+    _btnCars     = [self mkTap:@"🚘 97" sub:nil fill:0xCC0D3256 stroke:0xFF3CE0FF round:NO blk:^{ [ws openShowroom]; }];
+    _btnArmory   = [self mkTap:@"🔫 أسلحة" sub:nil fill:0xCC4A141C stroke:0xFFFF7B7B round:NO blk:^{ [ws openArmory]; }];
+    _btnLacoste  = [self mkTap:@"🐊 بدلة" sub:nil fill:0x99004A28 stroke:0xCC18DC72 round:NO blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 9, 0); }];
+    _btnCam      = [self mkTap:@"📷 متابعة" sub:nil fill:0x99102A42 stroke:0xCC74D4FF round:NO blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_SetGraphicsSetting(s->_engine, 21, -1.0f); }];
+    _btnCam.hidden = YES;
 
-    // Compact Mission pill under topBar
-    _missionBanner = [[UIView alloc] init];
-    StylePill(_missionBanner, ColRGBA(0.03, 0.08, 0.15, 0.72), ColRGBA(0.98, 0.82, 0.12, 0.48), 1.0, 10);
-    UITapGestureRecognizer *mtap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(openMissions)];
-    [_missionBanner addGestureRecognizer:mtap];
-    [_hudView addSubview:_missionBanner];
+    for (UIView *v in @[_btnSettings, _btnMute, _btnMeme, _btnTime, _btnQual, _btnDist, _btnCars, _btnArmory, _btnLacoste, _btnCam]) {
+        [_hudView addSubview:v];
+    }
 
-    _missionTitleLbl = [[UILabel alloc] init];
-    _missionTitleLbl.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBlack];
-    _missionTitleLbl.textColor = ColRGBA(0.98, 0.84, 0.22, 1.0);
-    _missionTitleLbl.textAlignment = NSTextAlignmentCenter;
-    [_missionBanner addSubview:_missionTitleLbl];
-
-    _missionMetaLbl = [[UILabel alloc] init];
-    _missionMetaLbl.font = [UIFont systemFontOfSize:10 weight:UIFontWeightSemibold];
-    _missionMetaLbl.textColor = ColRGBA(0.90, 0.95, 1.0, 0.90);
-    _missionMetaLbl.textAlignment = NSTextAlignmentCenter;
-    [_missionBanner addSubview:_missionMetaLbl];
-
-    // FPS + 3D GLB + Bots status pill
-    _fpsLbl = [[UILabel alloc] init];
-    _fpsLbl.font = [UIFont monospacedDigitSystemFontOfSize:10 weight:UIFontWeightBold];
-    _fpsLbl.textColor = ColRGBA(0.65, 0.95, 0.82, 0.95);
-    _fpsLbl.textAlignment = NSTextAlignmentCenter;
-    StylePill(_fpsLbl, ColRGBA(0.02, 0.06, 0.12, 0.68), ColRGBA(0.3, 0.9, 0.7, 0.35), 0.8, 7);
-    [_hudView addSubview:_fpsLbl];
+    // Compact clickable Mission pill (opens all 24 missions!)
+    _missionPill = [[UIView alloc] init];
+    StyleBox(_missionPill, 0xAA081624, 0xAAFACA16, 0.9, 8);
+    [_missionPill addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(openMissions)]];
+    [_hudView addSubview:_missionPill];
+    _missionTitle = [[UILabel alloc] init];
+    _missionTitle.font = [UIFont systemFontOfSize:9.5 weight:UIFontWeightBlack];
+    _missionTitle.textColor = ColHex(0xFFFACA16);
+    _missionTitle.textAlignment = NSTextAlignmentCenter;
+    _missionTitle.adjustsFontSizeToFitWidth = YES;
+    [_missionPill addSubview:_missionTitle];
+    _missionMeta = [[UILabel alloc] init];
+    _missionMeta.font = [UIFont systemFontOfSize:8.5 weight:UIFontWeightSemibold];
+    _missionMeta.textColor = ColHex(0xE8EAF4FF);
+    _missionMeta.textAlignment = NSTextAlignmentCenter;
+    [_missionPill addSubview:_missionMeta];
 
     _debugLbl = [[UILabel alloc] init];
-    _debugLbl.font = [UIFont monospacedDigitSystemFontOfSize:10 weight:UIFontWeightBold];
-    _debugLbl.textColor = ColRGBA(0.98, 0.90, 0.40, 1.0);
+    _debugLbl.font = [UIFont monospacedDigitSystemFontOfSize:8.5 weight:UIFontWeightBold];
+    _debugLbl.textColor = ColHex(0xFFFACA16);
     _debugLbl.textAlignment = NSTextAlignmentCenter;
-    StylePill(_debugLbl, ColRGBA(0, 0, 0, 0.72), ColRGBA(0.98, 0.82, 0.12, 0.5), 0.8, 6);
+    StyleBox(_debugLbl, 0xB8000000, 0x77FACA16, 0.7, 5);
     _debugLbl.hidden = YES;
     [_hudView addSubview:_debugLbl];
 
-    // Active Vehicle Speed/Plate Card (bottom-center)
+    // Active Vehicle Speedometer & Wilaya 16 Plate Card
     _vehCard = [[UIView alloc] init];
-    StylePill(_vehCard, ColRGBA(0.03, 0.08, 0.16, 0.78), ColRGBA(0.28, 0.86, 1.0, 0.55), 1.2, 12);
+    StyleBox(_vehCard, 0xBB071422, 0xAA3CE0FF, 1.1, 10);
+    _vehCard.hidden = YES;
     [_hudView addSubview:_vehCard];
 
     _vehNameLbl = [[UILabel alloc] init];
-    _vehNameLbl.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBlack];
+    _vehNameLbl.font = [UIFont systemFontOfSize:10.0 weight:UIFontWeightBlack];
     _vehNameLbl.textColor = [UIColor whiteColor];
     _vehNameLbl.textAlignment = NSTextAlignmentCenter;
     _vehNameLbl.adjustsFontSizeToFitWidth = YES;
     [_vehCard addSubview:_vehNameLbl];
 
     _plateLbl = [[UILabel alloc] init];
-    _plateLbl.font = [UIFont monospacedDigitSystemFontOfSize:10 weight:UIFontWeightHeavy];
-    _plateLbl.textColor = ColRGBA(0.06, 0.06, 0.06, 1.0);
+    _plateLbl.font = [UIFont monospacedDigitSystemFontOfSize:9.0 weight:UIFontWeightHeavy];
+    _plateLbl.textColor = ColHex(0xFF0A0A0A);
     _plateLbl.textAlignment = NSTextAlignmentCenter;
-    StylePill(_plateLbl, ColRGBA(0.98, 0.85, 0.18, 0.95), [UIColor blackColor], 0.8, 4);
+    StyleBox(_plateLbl, 0xFFFACA16, 0xFF101010, 0.7, 3.5);
     [_vehCard addSubview:_plateLbl];
 
     _speedLbl = [[UILabel alloc] init];
-    _speedLbl.font = [UIFont monospacedDigitSystemFontOfSize:14 weight:UIFontWeightBlack];
-    _speedLbl.textColor = ColRGBA(0.32, 0.96, 1.0, 1.0);
+    _speedLbl.font = [UIFont monospacedDigitSystemFontOfSize:12.5 weight:UIFontWeightBlack];
+    _speedLbl.textColor = ColHex(0xFF42F0FF);
     _speedLbl.textAlignment = NSTextAlignmentCenter;
     [_vehCard addSubview:_speedLbl];
 
+    _rpmBar = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
+    _rpmBar.progressTintColor = ColHex(0xFF3AE892); _rpmBar.trackTintColor = ColHex(0x33FFFFFF);
+    [_vehCard addSubview:_rpmBar];
+
     _nitroBar = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
-    _nitroBar.progressTintColor = ColRGBA(1.0, 0.45, 0.08, 1.0);
-    _nitroBar.trackTintColor = ColRGBA(1, 1, 1, 0.18);
-    _nitroBar.hidden = YES;
+    _nitroBar.progressTintColor = ColHex(0xFFFF7A18); _nitroBar.trackTintColor = ColHex(0x33FFFFFF);
     [_vehCard addSubview:_nitroBar];
 
-    // Mission dialogue subtitle box + skip parley button
-    _subtitleBox = [[UIView alloc] init];
-    StylePill(_subtitleBox, ColRGBA(0.02, 0.05, 0.10, 0.86), ColRGBA(0.98, 0.82, 0.12, 0.78), 1.4, 12);
-    _subtitleBox.hidden = YES;
-    [_hudView addSubview:_subtitleBox];
+    // RTL Arabic + Latin Speech / Mission / Meme Subtitle Banner
+    _subBox = [[UIView alloc] init];
+    StyleBox(_subBox, 0xD8050D18, 0xFFFACA16, 1.3, 10);
+    _subBox.hidden = YES;
+    [_hudView addSubview:_subBox];
+    _subArLbl = [[UILabel alloc] init];
+    _subArLbl.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightHeavy];
+    _subArLbl.textColor = [UIColor whiteColor];
+    _subArLbl.textAlignment = NSTextAlignmentCenter;
+    _subArLbl.adjustsFontSizeToFitWidth = YES;
+    [_subBox addSubview:_subArLbl];
+    _subLatLbl = [[UILabel alloc] init];
+    _subLatLbl.font = [UIFont systemFontOfSize:9.0 weight:UIFontWeightMedium];
+    _subLatLbl.textColor = ColHex(0xCCBEE4FF);
+    _subLatLbl.textAlignment = NSTextAlignmentCenter;
+    _subLatLbl.adjustsFontSizeToFitWidth = YES;
+    [_subBox addSubview:_subLatLbl];
+    _subSkipBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    [_subSkipBtn setTitle:@"تخطي ⏭" forState:UIControlStateNormal];
+    _subSkipBtn.titleLabel.font = [UIFont systemFontOfSize:9.5 weight:UIFontWeightBlack];
+    [_subSkipBtn setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    StyleBox(_subSkipBtn, 0xFFFACA16, 0xFFFFFFFF, 0.8, 7);
+    [_subSkipBtn addTarget:self action:@selector(onSkipParley) forControlEvents:UIControlEventTouchUpInside];
+    [_subBox addSubview:_subSkipBtn];
 
-    _subtitleLbl = [[UILabel alloc] init];
-    _subtitleLbl.font = [UIFont systemFontOfSize:14 weight:UIFontWeightBold];
-    _subtitleLbl.textColor = [UIColor whiteColor];
-    _subtitleLbl.textAlignment = NSTextAlignmentCenter;
-    _subtitleLbl.numberOfLines = 2;
-    [_subtitleBox addSubview:_subtitleLbl];
+    // Flash banner
+    _flashLbl = [[UILabel alloc] init];
+    _flashLbl.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBlack];
+    _flashLbl.textColor = [UIColor whiteColor];
+    _flashLbl.textAlignment = NSTextAlignmentCenter;
+    StyleBox(_flashLbl, 0xDDB01018, 0xFFFACA16, 1.4, 12);
+    _flashLbl.hidden = YES;
+    [_hudView addSubview:_flashLbl];
 
-    UIButton *skipDlg = [UIButton buttonWithType:UIButtonTypeSystem];
-    skipDlg.tag = 8010;
-    [skipDlg setTitle:@"تخطي ⏭" forState:UIControlStateNormal];
-    skipDlg.titleLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBlack];
-    [skipDlg setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
-    StylePill(skipDlg, ColRGBA(0.98, 0.82, 0.12, 0.95), [UIColor whiteColor], 0.8, 8);
-    [skipDlg addTarget:self action:@selector(onSkipParley) forControlEvents:UIControlEventTouchUpInside];
-    [_subtitleBox addSubview:skipDlg];
+    // Crosshair + Hitmarker
+    _crosshair = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 22, 22)];
+    _crosshair.userInteractionEnabled = NO; _crosshair.hidden = YES;
+    UIView *ch = [[UIView alloc] initWithFrame:CGRectMake(2, 10, 18, 2)]; ch.backgroundColor = [UIColor whiteColor];
+    UIView *cv = [[UIView alloc] initWithFrame:CGRectMake(10, 2, 2, 18)]; cv.backgroundColor = [UIColor whiteColor];
+    [_crosshair addSubview:ch]; [_crosshair addSubview:cv];
+    [_hudView addSubview:_crosshair];
 
-    // Big center flash banner (Busted / Escaped / Mission Passed)
-    _flashBannerLbl = [[UILabel alloc] init];
-    _flashBannerLbl.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBlack];
-    _flashBannerLbl.textColor = [UIColor whiteColor];
-    _flashBannerLbl.textAlignment = NSTextAlignmentCenter;
-    _flashBannerLbl.layer.cornerRadius = 14;
-    _flashBannerLbl.clipsToBounds = YES;
-    _flashBannerLbl.hidden = YES;
-    [_hudView addSubview:_flashBannerLbl];
+    _hitLbl = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, 110, 22)];
+    _hitLbl.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBlack];
+    _hitLbl.textAlignment = NSTextAlignmentCenter;
+    _hitLbl.userInteractionEnabled = NO; _hitLbl.hidden = YES;
+    [_hudView addSubview:_hitLbl];
 
-    // Center tactical crosshair + hitmarker
-    _crosshairView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 26, 26)];
-    _crosshairView.userInteractionEnabled = NO;
-    _crosshairView.hidden = YES;
-    UIView *chH = [[UIView alloc] initWithFrame:CGRectMake(3, 12, 20, 2)]; chH.backgroundColor = ColRGBA(1, 1, 1, 0.9);
-    UIView *chV = [[UIView alloc] initWithFrame:CGRectMake(12, 3, 2, 20)]; chV.backgroundColor = ColRGBA(1, 1, 1, 0.9);
-    [_crosshairView addSubview:chH]; [_crosshairView addSubview:chV];
-    [_hudView addSubview:_crosshairView];
+    // Glowing Hanout Ammi Omar proximity button
+    _hanoutProxBtn = [self mkTap:@"🏪 حانوت عمي عمر" sub:@"اضغط للدخول والشراء · 🔊 محادثة"
+                            fill:0xEE006A36 stroke:0xFFFACA16 round:NO blk:^{ [ws openHanout]; }];
+    _hanoutProxBtn.hidden = YES;
+    [_hudView addSubview:_hanoutProxBtn];
 
-    _hitMarkLbl = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, 120, 26)];
-    _hitMarkLbl.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBlack];
-    _hitMarkLbl.textAlignment = NSTextAlignmentCenter;
-    _hitMarkLbl.userInteractionEnabled = NO;
-    _hitMarkLbl.hidden = YES;
-    [_hudView addSubview:_hitMarkLbl];
+    // Grand Chaabi Café mini-player bar
+    _cafeBar = [[UIView alloc] init];
+    StyleBox(_cafeBar, 0xDE2A1808, 0xFFFACA16, 1.4, 14);
+    _cafeBar.hidden = YES;
+    [_hudView addSubview:_cafeBar];
+    _cafeTitleLbl = [[UILabel alloc] init];
+    _cafeTitleLbl.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightBold];
+    _cafeTitleLbl.textColor = ColHex(0xFFFACA16);
+    _cafeTitleLbl.textAlignment = NSTextAlignmentCenter;
+    _cafeTitleLbl.adjustsFontSizeToFitWidth = YES;
+    [_cafeBar addSubview:_cafeTitleLbl];
 
-    // Contextual Proximity Button (Hanout / Café)
-    _proxActionBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    _proxActionBtn.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightBlack];
-    [_proxActionBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    [_proxActionBtn addTarget:self action:@selector(onTapProxAction) forControlEvents:UIControlEventTouchUpInside];
-    _proxActionBtn.hidden = YES;
-    [_hudView addSubview:_proxActionBtn];
+    UIButton *cPrev = [UIButton buttonWithType:UIButtonTypeSystem]; cPrev.tag = 6101;
+    [cPrev setTitle:@"⏮" forState:UIControlStateNormal]; [cPrev setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    [cPrev addTarget:self action:@selector(onCafePrev) forControlEvents:UIControlEventTouchUpInside];
+    [_cafeBar addSubview:cPrev];
+    _cafePlayBtn = [UIButton buttonWithType:UIButtonTypeSystem]; _cafePlayBtn.tag = 6102;
+    [_cafePlayBtn setTitle:@"▶" forState:UIControlStateNormal]; [_cafePlayBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    [_cafePlayBtn addTarget:self action:@selector(onCafePlay) forControlEvents:UIControlEventTouchUpInside];
+    [_cafeBar addSubview:_cafePlayBtn];
+    UIButton *cNext = [UIButton buttonWithType:UIButtonTypeSystem]; cNext.tag = 6103;
+    [cNext setTitle:@"⏭" forState:UIControlStateNormal]; [cNext setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    [cNext addTarget:self action:@selector(onCafeNext) forControlEvents:UIControlEventTouchUpInside];
+    [_cafeBar addSubview:cNext];
+    _cafeSitBtn = [UIButton buttonWithType:UIButtonTypeSystem]; _cafeSitBtn.tag = 6104;
+    [_cafeSitBtn setTitle:@"☕ جلوس" forState:UIControlStateNormal]; [_cafeSitBtn setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    _cafeSitBtn.titleLabel.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightBlack];
+    StyleBox(_cafeSitBtn, 0xFFFACA16, 0xFFFFFFFF, 0.8, 9);
+    [_cafeSitBtn addTarget:self action:@selector(onCafeSit) forControlEvents:UIControlEventTouchUpInside];
+    [_cafeBar addSubview:_cafeSitBtn];
 
-    // ================= ON-FOOT CONTROLS =================
-    _footControls = [[PassthroughView alloc] initWithFrame:self.view.bounds];
-    _footControls.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    [_hudView addSubview:_footControls];
+    // ================= ON-FOOT CLUSTER (EXACT AlgiersHudOverlay.java!) =================
+    _footLayer = [[DzPassView alloc] initWithFrame:self.view.bounds];
+    _footLayer.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [_hudView addSubview:_footLayer];
 
-    HoldButton *atkBtn = [self makeHoldBtn:@"🔥\nهجوم" frame:CGRectMake(0, 0, 72, 72)
-                                        bg:ColRGBA(0.84, 0.14, 0.20, 0.88) border:ColRGBA(1.0, 0.65, 0.65, 0.95)
-                                      font:14 radius:36 block:^(BOOL p) {
-        GameViewController *ss = weakSelf; if (ss) ss->_attack = p;
+    _fAttack = [self mkHold:@"⚔️" sub:@"هجوم"   fill:0xBBD11E28 stroke:0xFFFF888E round:YES blk:^(BOOL p){ GameViewController *s = ws; if (s) s->_attack = p; }];
+    _fSmoke  = [self mkTap: @"🚬" sub:@"دخان"   fill:0xAA243242 stroke:0xFFFFAE42 round:YES blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 2, 0); }];
+    _fSprint = [self mkHold:@"⚡" sub:@"جري"    fill:0xAA0C3A52 stroke:0xFF56D2FF round:YES blk:^(BOOL p){ GameViewController *s = ws; if (s) s->_sprint = p; }];
+    _fJump   = [self mkHold:@"⬆" sub:@"قفز"    fill:0xAA0E4A36 stroke:0xFF42F09B round:YES blk:^(BOOL p){ GameViewController *s = ws; if (s) s->_jump = p; }];
+    _fCover  = [self mkTap: @"🛡️" sub:@"اختباء" fill:0xAA103A2E stroke:0xFF3EF29C round:YES blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_SetGraphicsSetting(s->_engine, 44, -1.0f); }];
+    _fReload = [self mkTap: @"↻" sub:@"تعبئة"  fill:0xAA1E2B3A stroke:0xFFF5BE16 round:YES blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 5, 0); }];
+    _fAim    = [self mkHold:@"🎯" sub:@"تصويب"  fill:0xAA1E2B3A stroke:0xFFFF6666 round:YES blk:^(BOOL p){ GameViewController *s = ws; if (s) s->_aim = p; }];
+    _fGreet  = [self mkTap: @"👋" sub:@"سلام"   fill:0x99005832 stroke:0xFF4CF09C round:YES blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 7, 0); }];
+    _fPhone  = [self mkTap: @"📱" sub:@"هاتف"   fill:0xB81E1A12 stroke:0xFFD9B252 round:YES blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_SetGraphicsSetting(s->_engine, 34, -1.0f); }];
+    _fMount  = [self mkTap: @"🏍️" sub:@"ركوب"   fill:0xCC007E42 stroke:0xFF72FFB2 round:YES blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 1, 0); }];
+
+    _w0Btn = [self mkTap:@"✊ يد"       sub:nil fill:0x990C1926 stroke:0xAA88B0C8 round:NO blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 4, 0); }];
+    _w1Btn = [self mkTap:@"🔪 كرونداري" sub:nil fill:0x992C1612 stroke:0xCCF5BE16 round:NO blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 4, 1); }];
+    _w2Btn = [self mkTap:@"🔫 9mm"      sub:nil fill:0x991A222E stroke:0xCCFF6B6B round:NO blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 4, 2); }];
+
+    for (UIView *v in @[_fAttack, _fSmoke, _fSprint, _fJump, _fCover, _fReload, _fAim, _fGreet, _fPhone, _fMount, _w0Btn, _w1Btn, _w2Btn]) {
+        [_footLayer addSubview:v];
+    }
+
+    // ================= DRIVING CLUSTER (EXACT AlgiersHudOverlay.java!) =================
+    _driveLayer = [[DzPassView alloc] initWithFrame:self.view.bounds];
+    _driveLayer.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    _driveLayer.hidden = YES;
+    [_hudView addSubview:_driveLayer];
+
+    _dLeft    = [self mkHold:@"◀" sub:@"يسار"  fill:0xAA0C1D2E stroke:0xCC6AC6FF round:NO  blk:^(BOOL p){ GameViewController *s = ws; if (s) s->_steerL = p ? 1.0f : 0.0f; }];
+    _dRight   = [self mkHold:@"▶" sub:@"يمين"  fill:0xAA0C1D2E stroke:0xCC6AC6FF round:NO  blk:^(BOOL p){ GameViewController *s = ws; if (s) s->_steerR = p ? 1.0f : 0.0f; }];
+    _dGas     = [self mkHold:@"▲" sub:@"بنزين" fill:0xCC007A3D stroke:0xFF66FFB2 round:NO  blk:^(BOOL p){ GameViewController *s = ws; if (s) s->_throttle = p ? 1.0f : 0.0f; }];
+    _dBrake   = [self mkHold:@"▼" sub:@"فرامل" fill:0xCCB81D24 stroke:0xFFFF888E round:NO  blk:^(BOOL p){ GameViewController *s = ws; if (s) s->_brake = p ? 1.0f : 0.0f; }];
+    _dDrift   = [self mkHold:@"💨" sub:@"دريفت" fill:0xCC663200 stroke:0xFFFFB246 round:YES blk:^(BOOL p){ GameViewController *s = ws; if (s) s->_handbrake = p; }];
+    _dWheelie = [self mkHold:@"🏍️" sub:@"ويلي"  fill:0xCC8A4F00 stroke:0xFFFFD046 round:YES blk:^(BOOL p){ GameViewController *s = ws; if (s) s->_wheelie = p; }];
+    _dNitro   = [self mkHold:@"🔥" sub:@"نيترو" fill:0xCC0B4A9E stroke:0xFF42D8FF round:YES blk:^(BOOL p){
+        GameViewController *s = ws;
+        if (s && s->_engine) { s->_nitro = p; DzEngine_SetGraphicsSetting(s->_engine, 18, p ? 1.0f : 0.0f); }
     }];
-    atkBtn.tag = 7001; [_footControls addSubview:atkBtn];
+    _dHorn    = [self mkTap:@"📯" sub:@"كلاكس" fill:0xAA16324A stroke:0xFFF5BE16 round:YES blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 6, 0); }];
+    _dLights  = [self mkTap:@"💡" sub:@"أضواء" fill:0xAA26384A stroke:0xFFFFEA70 round:YES blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_SetGraphicsSetting(s->_engine, 19, -1.0f); }];
+    _dSiren   = [self mkTap:@"🚨" sub:@"سيران" fill:0xAA1B2A52 stroke:0xFF66B2FF round:YES blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_SetGraphicsSetting(s->_engine, 20, -1.0f); }];
+    _dExit    = [self mkTap:@"🚪" sub:@"نزول"  fill:0xCC8A1C24 stroke:0xFFFF9A9E round:YES blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 1, 0); }];
 
-    HoldButton *sprBtn = [self makeHoldBtn:@"🏃\nركض" frame:CGRectMake(0, 0, 58, 58)
-                                        bg:ColRGBA(0.08, 0.44, 0.72, 0.82) border:ColRGBA(0.40, 0.88, 1.0, 0.85)
-                                      font:12 radius:29 block:^(BOOL p) {
-        GameViewController *ss = weakSelf; if (ss) ss->_sprint = p;
-    }];
-    sprBtn.tag = 7002; [_footControls addSubview:sprBtn];
-
-    HoldButton *jmpBtn = [self makeHoldBtn:@"⬆️\nقفز" frame:CGRectMake(0, 0, 56, 56)
-                                        bg:ColRGBA(0.10, 0.56, 0.34, 0.82) border:ColRGBA(0.45, 0.98, 0.70, 0.85)
-                                      font:12 radius:28 block:^(BOOL p) {
-        GameViewController *ss = weakSelf; if (ss) ss->_jump = p;
-    }];
-    jmpBtn.tag = 7003; [_footControls addSubview:jmpBtn];
-
-    HoldButton *aimBtn = [self makeHoldBtn:@"🎯" frame:CGRectMake(0, 0, 50, 50)
-                                        bg:ColRGBA(0.24, 0.18, 0.42, 0.82) border:ColRGBA(0.82, 0.66, 1.0, 0.85)
-                                      font:19 radius:25 block:^(BOOL p) {
-        GameViewController *ss = weakSelf; if (ss) ss->_aim = p;
-    }];
-    aimBtn.tag = 7004; [_footControls addSubview:aimBtn];
-
-    _mountBtn = [self makeRoundTapBtn:@"🚗\nركوب" size:58 bg:ColRGBA(0.76, 0.56, 0.04, 0.88)
-                               border:ColRGBA(0.98, 0.86, 0.25, 0.95) font:12 action:@selector(onTapMount)];
-    _mountBtn.tag = 7005; _mountBtn.titleLabel.numberOfLines = 2; _mountBtn.titleLabel.textAlignment = NSTextAlignmentCenter;
-    [_footControls addSubview:_mountBtn];
-
-    _weaponBtn = [self makeRoundTapBtn:@"✊" size:48 bg:ColRGBA(0.14, 0.18, 0.26, 0.86)
-                                border:ColRGBA(0.98, 0.82, 0.18, 0.8) font:20 action:@selector(onTapWeaponCycle)];
-    _weaponBtn.tag = 7006; [_footControls addSubview:_weaponBtn];
-
-    UIButton *covBtn = [self makeRoundTapBtn:@"🛡️" size:46 bg:ColRGBA(0.16, 0.26, 0.36, 0.82)
-                                      border:ColRGBA(0.45, 0.85, 1.0, 0.75) font:18 action:@selector(onTapCover)];
-    covBtn.tag = 7007; [_footControls addSubview:covBtn];
-
-    UIButton *relBtn = [self makeRoundTapBtn:@"🔄" size:44 bg:ColRGBA(0.18, 0.22, 0.30, 0.82)
-                                      border:ColRGBA(1, 1, 1, 0.55) font:17 action:@selector(onTapReload)];
-    relBtn.tag = 7008; [_footControls addSubview:relBtn];
-
-    UIButton *smkBtn = [self makeRoundTapBtn:@"🚬" size:44 bg:ColRGBA(0.28, 0.18, 0.10, 0.82)
-                                      border:ColRGBA(0.98, 0.75, 0.42, 0.75) font:18 action:@selector(onTapSmoke)];
-    smkBtn.tag = 7009; [_footControls addSubview:smkBtn];
-
-    UIButton *grtBtn = [self makeRoundTapBtn:@"👋" size:44 bg:ColRGBA(0.08, 0.38, 0.24, 0.82)
-                                      border:ColRGBA(0.36, 0.96, 0.66, 0.75) font:18 action:@selector(onTapGreet)];
-    grtBtn.tag = 7010; [_footControls addSubview:grtBtn];
-
-    UIButton *lacBtn = [self makeRoundTapBtn:@"🐊" size:44 bg:ColRGBA(0.04, 0.34, 0.20, 0.82)
-                                      border:ColRGBA(0.98, 0.86, 0.24, 0.75) font:18 action:@selector(onTapLacoste)];
-    lacBtn.tag = 7011; [_footControls addSubview:lacBtn];
-
-    // ================= DRIVING CONTROLS =================
-    _driveControls = [[PassthroughView alloc] initWithFrame:self.view.bounds];
-    _driveControls.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    _driveControls.hidden = YES;
-    [_hudView addSubview:_driveControls];
-
-    HoldButton *stL = [self makeHoldBtn:@"◀" frame:CGRectMake(0, 0, 82, 74)
-                                     bg:ColRGBA(0.06, 0.14, 0.24, 0.82) border:ColRGBA(0.32, 0.86, 1.0, 0.85)
-                                   font:30 radius:18 block:^(BOOL p) {
-        GameViewController *ss = weakSelf; if (ss) ss->_steerL = p ? 1.0f : 0.0f;
-    }];
-    stL.tag = 7101; [_driveControls addSubview:stL];
-
-    HoldButton *stR = [self makeHoldBtn:@"▶" frame:CGRectMake(0, 0, 82, 74)
-                                     bg:ColRGBA(0.06, 0.14, 0.24, 0.82) border:ColRGBA(0.32, 0.86, 1.0, 0.85)
-                                   font:30 radius:18 block:^(BOOL p) {
-        GameViewController *ss = weakSelf; if (ss) ss->_steerR = p ? 1.0f : 0.0f;
-    }];
-    stR.tag = 7102; [_driveControls addSubview:stR];
-
-    HoldButton *gasBtn = [self makeHoldBtn:@"⛽\nبنزين" frame:CGRectMake(0, 0, 74, 96)
-                                        bg:ColRGBA(0.06, 0.56, 0.28, 0.88) border:ColRGBA(0.36, 1.0, 0.64, 0.95)
-                                      font:14 radius:18 block:^(BOOL p) {
-        GameViewController *ss = weakSelf; if (ss) ss->_throttle = p ? 1.0f : 0.0f;
-    }];
-    gasBtn.titleLabel.numberOfLines = 2; gasBtn.titleLabel.textAlignment = NSTextAlignmentCenter;
-    gasBtn.tag = 7103; [_driveControls addSubview:gasBtn];
-
-    HoldButton *brkBtn = [self makeHoldBtn:@"🛑\nفرامل" frame:CGRectMake(0, 0, 68, 72)
-                                        bg:ColRGBA(0.76, 0.12, 0.18, 0.88) border:ColRGBA(1.0, 0.60, 0.64, 0.95)
-                                      font:13 radius:16 block:^(BOOL p) {
-        GameViewController *ss = weakSelf; if (ss) ss->_brake = p ? 1.0f : 0.0f;
-    }];
-    brkBtn.titleLabel.numberOfLines = 2; brkBtn.titleLabel.textAlignment = NSTextAlignmentCenter;
-    brkBtn.tag = 7104; [_driveControls addSubview:brkBtn];
-
-    HoldButton *drfBtn = [self makeHoldBtn:@"💨\nدريفت" frame:CGRectMake(0, 0, 58, 54)
-                                        bg:ColRGBA(0.45, 0.26, 0.06, 0.84) border:ColRGBA(0.98, 0.78, 0.26, 0.9)
-                                      font:11 radius:14 block:^(BOOL p) {
-        GameViewController *ss = weakSelf; if (ss) ss->_handbrake = p;
-    }];
-    drfBtn.titleLabel.numberOfLines = 2; drfBtn.titleLabel.textAlignment = NSTextAlignmentCenter;
-    drfBtn.tag = 7105; [_driveControls addSubview:drfBtn];
-
-    HoldButton *nosBtn = [self makeHoldBtn:@"🔥\nNOS" frame:CGRectMake(0, 0, 58, 58)
-                                        bg:ColRGBA(0.86, 0.34, 0.04, 0.90) border:ColRGBA(1.0, 0.86, 0.25, 1.0)
-                                      font:13 radius:29 block:^(BOOL p) {
-        GameViewController *ss = weakSelf;
-        if (ss && ss->_engine) {
-            ss->_nitro = p;
-            DzEngine_SetGraphicsSetting(ss->_engine, 18 /*SET_NITRO_TRIGGER*/, p ? 1.0f : 0.0f);
-        }
-    }];
-    nosBtn.titleLabel.numberOfLines = 2; nosBtn.titleLabel.textAlignment = NSTextAlignmentCenter;
-    nosBtn.tag = 7106; [_driveControls addSubview:nosBtn];
-
-    HoldButton *whlBtn = [self makeHoldBtn:@"🏍️" frame:CGRectMake(0, 0, 48, 48)
-                                        bg:ColRGBA(0.24, 0.16, 0.44, 0.82) border:ColRGBA(0.76, 0.62, 1.0, 0.85)
-                                      font:18 radius:24 block:^(BOOL p) {
-        GameViewController *ss = weakSelf; if (ss) ss->_wheelie = p;
-    }];
-    whlBtn.tag = 7107; [_driveControls addSubview:whlBtn];
-
-    UIButton *exitBtn = [self makeRoundTapBtn:@"🚪\nنزول" size:54 bg:ColRGBA(0.76, 0.56, 0.04, 0.90)
-                                       border:ColRGBA(1, 0.9, 0.3, 1) font:11 action:@selector(onTapMount)];
-    exitBtn.titleLabel.numberOfLines = 2; exitBtn.titleLabel.textAlignment = NSTextAlignmentCenter;
-    exitBtn.tag = 7108; [_driveControls addSubview:exitBtn];
-
-    UIButton *hornBtn = [self makeRoundTapBtn:@"📯" size:46 bg:ColRGBA(0.14, 0.24, 0.36, 0.84)
-                                       border:ColRGBA(0.4, 0.88, 1, 0.8) font:18 action:@selector(onTapHorn)];
-    hornBtn.tag = 7109; [_driveControls addSubview:hornBtn];
-
-    UIButton *litBtn = [self makeRoundTapBtn:@"💡" size:44 bg:ColRGBA(0.24, 0.24, 0.10, 0.84)
-                                      border:ColRGBA(1, 0.92, 0.36, 0.8) font:18 action:@selector(onTapLights)];
-    litBtn.tag = 7110; [_driveControls addSubview:litBtn];
-
-    UIButton *sirBtn = [self makeRoundTapBtn:@"🚨" size:44 bg:ColRGBA(0.42, 0.08, 0.18, 0.84)
-                                      border:ColRGBA(0.35, 0.65, 1, 0.9) font:18 action:@selector(onTapSiren)];
-    sirBtn.tag = 7111; [_driveControls addSubview:sirBtn];
-
-    UIButton *camBtn = [self makeRoundTapBtn:@"🎥" size:44 bg:ColRGBA(0.12, 0.18, 0.28, 0.84)
-                                      border:ColRGBA(1, 1, 1, 0.65) font:18 action:@selector(onTapCamMode)];
-    camBtn.tag = 7112; [_driveControls addSubview:camBtn];
+    for (UIView *v in @[_dLeft, _dRight, _dGas, _dBrake, _dDrift, _dWheelie, _dNitro, _dHorn, _dLights, _dSiren, _dExit]) {
+        [_driveLayer addSubview:v];
+    }
 }
 
-#pragma mark - Edge-to-Edge Full-Screen Responsive Layout
+#pragma mark - Exact Android Scaled Full-Screen Layout (Crisp on 667x375 up to iPad!)
 
-- (void)layoutAllOverlayFrames {
+- (void)layoutAllOverlays {
     const CGRect b = self.view.bounds;
     const CGFloat W = b.size.width;
     const CGFloat H = b.size.height;
     if (W < 100 || H < 100) return;
 
-    // Tiny notch clearance only (keeps 100% edge-to-edge full-screen gameplay feel!)
+    // Scales cleanly across iPhone SE/7/8 (667x375), 12/13/14 (844x390), 15/16 Pro Max (932x430) & iPad!
+    const CGFloat dp = fmax(0.72, fmin(W / 760.0, H / 400.0));
     const UIEdgeInsets sa = self.view.safeAreaInsets;
-    const CGFloat L = fmax(10.0, sa.left * 0.55);
-    const CGFloat R = fmax(10.0, sa.right * 0.55);
-    const CGFloat T = 8.0;
-    const CGFloat B = fmax(8.0, sa.bottom * 0.40);
+    const CGFloat L = fmax(10.0 * dp, sa.left * 0.55);
+    const CGFloat R = fmax(10.0 * dp, sa.right * 0.55);
+    const CGFloat T = 8.0 * dp;
+    const CGFloat B = fmax(8.0 * dp, sa.bottom * 0.35);
 
-    // Lobby center stack
-    UIView *lStack = [_lobbyView viewWithTag:9001];
-    if (lStack) {
-        CGFloat sw = fmin(W - 40.0, 680.0);
-        lStack.frame = CGRectMake((W - sw) * 0.5, (H - 220.0) * 0.5, sw, 220.0);
+    // Lobby layout
+    UIView *tp = [_lobbyView viewWithTag:9010];
+    if (tp) tp.frame = CGRectMake(L + 4, T + 4, fmin(W - L - R - 50, 440), 26);
+    _lobbyMuteBtn.frame = CGRectMake(W - R - 38, T + 2, 34, 32);
+    UIView *ls = [_lobbyView viewWithTag:9001];
+    if (ls) {
+        CGFloat sw = fmin(W - 36, 620);
+        ls.frame = CGRectMake((W - sw) * 0.5, (H - 220) * 0.5 + 8, sw, 220);
     }
 
-    // Intro bottom bar
-    UIView *iBar = [_introView viewWithTag:9101];
-    if (iBar) {
-        iBar.frame = CGRectMake(0, H - 108.0, W, 108.0);
-        _introTitleLbl.frame = CGRectMake(150.0, 12.0, W - 174.0 - R, 32.0);
-        _introSubLbl.frame   = CGRectMake(150.0, 46.0, W - 174.0 - R, 46.0);
-        UIView *nb = [iBar viewWithTag:9102];
-        if (nb) nb.frame = CGRectMake(L + 10.0, 30.0, 120.0, 46.0);
+    // Intro layout
+    UIView *ib = [_introView viewWithTag:9101];
+    if (ib) {
+        ib.frame = CGRectMake(0, H - 96, W, 96);
+        _introTitle.frame = CGRectMake(L + 130, 10, W - L - R - 144, 28);
+        _introSub.frame   = CGRectMake(L + 130, 40, W - L - R - 144, 46);
+        UIView *nb = [ib viewWithTag:9102];
+        if (nb) nb.frame = CGRectMake(L + 8, 25, 110, 42);
     }
     UIView *sb = [_introView viewWithTag:9103];
-    if (sb) sb.frame = CGRectMake(W - R - 100.0, 14.0, 90.0, 34.0);
+    if (sb) sb.frame = CGRectMake(W - R - 92, T + 6, 84, 30);
 
-    // Minimap top-left
-    const CGFloat radSz = fmin(112.0, H * 0.29);
-    _radar.frame = CGRectMake(L, T, radSz, radSz);
-    _districtLbl.frame = CGRectMake(L - 2, T + radSz + 3, radSz + 26, 20);
-    _fpsLbl.frame = CGRectMake(L - 2, T + radSz + 26, radSz + 52, 17);
+    // Top-left Radar + Stats pill right next to it
+    const CGFloat radD = 92.0 * dp;
+    _radar.frame    = CGRectMake(L, T, radD, radD);
+    _distPill.frame = CGRectMake(L, T + radD + 2 * dp, radD + 22 * dp, 16 * dp);
+    _fpsPill.frame  = CGRectMake(L, T + radD + 20 * dp, radD + 38 * dp, 14 * dp);
 
-    // Top-right Stats card
-    UIView *stats = [_hudView viewWithTag:8001];
-    const CGFloat stW = 192.0;
-    stats.frame = CGRectMake(W - R - stW, T, stW, 68.0);
-    _dinarLbl.frame = CGRectMake(8, 4, stW - 16, 18);
-    _hpBar.frame    = CGRectMake(10, 26, stW - 20, 6);
-    _stamBar.frame  = CGRectMake(10, 36, stW - 20, 5);
-    _ammoLbl.frame  = CGRectMake(8, 46, stW - 16, 16);
-    _wantedLbl.frame = CGRectMake(W - R - 134, T + 72, 134, 24);
+    const CGFloat stX = L + radD + 7 * dp;
+    const CGFloat stW = 136.0 * dp;
+    const CGFloat stH = 54.0 * dp;
+    _statPill.frame   = CGRectMake(stX, T, stW, stH);
+    _dinarLbl.frame   = CGRectMake(5 * dp, 3 * dp, stW - 10 * dp, 14 * dp);
+    _hpBar.frame      = CGRectMake(6 * dp, 21 * dp, stW - 12 * dp, 5 * dp);
+    _stamBar.frame    = CGRectMake(6 * dp, 29 * dp, stW - 12 * dp, 4 * dp);
+    _ammoLbl.frame    = CGRectMake(5 * dp, 36 * dp, stW - 10 * dp, 13 * dp);
+    _wantedPill.frame = CGRectMake(stX, T + stH + 3 * dp, 108 * dp, 19 * dp);
 
-    // Top-center toolbar & mission banner
-    UIView *topBar = [_hudView viewWithTag:8002];
-    const CGFloat tbW = fmin(370.0, W - L - R - radSz - stW - 20.0);
-    topBar.frame = CGRectMake((W - tbW) * 0.5, T, tbW, 33.0);
-    _missionBanner.frame = CGRectMake((W - 250.0) * 0.5, T + 37.0, 250.0, 32.0);
-    _missionTitleLbl.frame = CGRectMake(6, 2, 238, 15);
-    _missionMetaLbl.frame  = CGRectMake(6, 16, 238, 14);
-    _debugLbl.frame = CGRectMake((W - 420.0) * 0.5, T + 72.0, 420.0, 18.0);
+    // Top-right sleek dark-glass pill toolbar (exact Android order, auto-fits 667pt!)
+    const CGFloat pillH = 29.0 * dp;
+    const CGFloat g = 4.0 * dp;
+    CGFloat rx = W - R;
+    auto placeTop = [&](UIView *v, CGFloat pw) {
+        rx -= pw;
+        v.frame = CGRectMake(rx, T, pw, pillH);
+        rx -= g;
+    };
+    placeTop(_btnSettings, 32 * dp);
+    placeTop(_btnMute,     30 * dp);
+    placeTop(_btnMeme,     48 * dp);
+    placeTop(_btnTime,     50 * dp);
+    placeTop(_btnQual,     46 * dp);
+    placeTop(_btnDist,     42 * dp);
+    placeTop(_btnCars,     48 * dp);
+    // Remaining slot on left of toolbar (on-foot vs driving)
+    CGFloat rxSave = rx;
+    placeTop(_btnArmory,   52 * dp);
+    placeTop(_btnLacoste,  48 * dp);
+    _btnCam.frame = CGRectMake(rxSave - 56 * dp, T, 56 * dp, pillH);
 
-    // Bottom-center Vehicle card
-    _vehCard.frame = CGRectMake((W - 196.0) * 0.5, H - B - 60.0, 196.0, 56.0);
-    _vehNameLbl.frame = CGRectMake(6, 3, 184, 15);
-    _plateLbl.frame   = CGRectMake(42, 20, 112, 14);
-    _speedLbl.frame   = CGRectMake(6, 35, 184, 16);
-    _nitroBar.frame   = CGRectMake(14, 51, 168, 3);
+    // Compact mission pill directly under top-right toolbar
+    const CGFloat mpW = 188.0 * dp;
+    _missionPill.frame  = CGRectMake(W - R - mpW - 44 * dp, T + pillH + 5 * dp, mpW, 27 * dp);
+    _missionTitle.frame = CGRectMake(4, 1, mpW - 8, 13 * dp);
+    _missionMeta.frame  = CGRectMake(4, 13 * dp, mpW - 8, 12 * dp);
+    _debugLbl.frame     = CGRectMake((W - 340 * dp) * 0.5, T + pillH + 34 * dp, 340 * dp, 15 * dp);
 
-    // Subtitle box & flash banner & crosshair & prox button
-    const CGFloat subW = fmin(W - 220.0, 480.0);
-    _subtitleBox.frame = CGRectMake((W - subW) * 0.5, H - B - 118.0, subW, 50.0);
-    _subtitleLbl.frame = CGRectMake(72, 4, subW - 82, 42);
-    UIView *skipDlg = [_subtitleBox viewWithTag:8010];
-    if (skipDlg) skipDlg.frame = CGRectMake(6, 11, 60, 28);
+    // Bottom-center weapon bar (on-foot)
+    const CGFloat ww = 56 * dp, wh = 29 * dp;
+    const CGFloat wy = H - B - wh;
+    const CGFloat totalW = ww + (ww + 12 * dp) + ww + g * 2;
+    const CGFloat wx = (W - totalW) * 0.5;
+    _w0Btn.frame = CGRectMake(wx, wy, ww, wh);
+    _w1Btn.frame = CGRectMake(wx + ww + g, wy, ww + 12 * dp, wh);
+    _w2Btn.frame = CGRectMake(wx + ww * 2 + 12 * dp + g * 2, wy, ww, wh);
 
-    _flashBannerLbl.frame = CGRectMake((W - 340.0) * 0.5, H * 0.28, 340.0, 44.0);
-    _crosshairView.center = CGPointMake(W * 0.5, H * 0.5);
-    _hitMarkLbl.center = CGPointMake(W * 0.5, H * 0.5 - 24.0);
-    _proxActionBtn.frame = CGRectMake((W - 216.0) * 0.5, H - B - 102.0, 216.0, 38.0);
+    // Active Vehicle Card (bottom-center when driving, right above weapon bar when near car on foot!)
+    const CGFloat vcW = 166 * dp, vcH = 49 * dp;
+    const CGFloat vcY = (_driveLayer.hidden) ? (wy - vcH - 6 * dp) : (H - B - vcH);
+    _vehCard.frame    = CGRectMake((W - vcW) * 0.5, vcY, vcW, vcH);
+    _vehNameLbl.frame = CGRectMake(5, 2 * dp, vcW - 10, 12 * dp);
+    _plateLbl.frame   = CGRectMake((vcW - 96 * dp) * 0.5, 15 * dp, 96 * dp, 12 * dp);
+    _speedLbl.frame   = CGRectMake(5, 28 * dp, vcW - 10, 13 * dp);
+    _rpmBar.frame     = CGRectMake(10 * dp, 42 * dp, vcW - 20 * dp, 2.5);
+    _nitroBar.frame   = CGRectMake(10 * dp, 46 * dp, vcW - 20 * dp, 2.5);
 
-    // On-foot right-side cluster (big, ergonomic thumbs!)
-    [_footControls viewWithTag:7001].frame = CGRectMake(W - R - 86,  H - B - 88,  74, 74); // Attack
-    [_footControls viewWithTag:7002].frame = CGRectMake(W - R - 156, H - B - 74,  60, 60); // Sprint
-    [_footControls viewWithTag:7003].frame = CGRectMake(W - R - 84,  H - B - 156, 58, 58); // Jump
-    [_footControls viewWithTag:7004].frame = CGRectMake(W - R - 150, H - B - 140, 52, 52); // Aim
-    [_footControls viewWithTag:7005].frame = CGRectMake(W - R - 224, H - B - 72,  58, 58); // Mount
-    [_footControls viewWithTag:7006].frame = CGRectMake(W - R - 208, H - B - 134, 48, 48); // Weapon
-    [_footControls viewWithTag:7007].frame = CGRectMake(W - R - 60,  H - B - 214, 48, 48); // Cover
-    [_footControls viewWithTag:7008].frame = CGRectMake(W - R - 116, H - B - 206, 46, 46); // Reload
-    // Extra lifestyle buttons on left edge above joystick
-    [_footControls viewWithTag:7009].frame = CGRectMake(L + 2,   H - B - 196, 44, 44); // Smoke
-    [_footControls viewWithTag:7010].frame = CGRectMake(L + 52,  H - B - 196, 44, 44); // Greet
-    [_footControls viewWithTag:7011].frame = CGRectMake(L + 102, H - B - 196, 44, 44); // Lacoste
+    // Hanout proximity button & Café mini-player
+    const CGFloat hw = 176 * dp, hh = 38 * dp;
+    _hanoutProxBtn.frame = CGRectMake((W - hw) * 0.5, wy - hh - 8 * dp, hw, hh);
+    const CGFloat cbW = 290 * dp, cbH = 38 * dp;
+    _cafeBar.frame = CGRectMake((W - cbW) * 0.5, H - B - cbH - 4 * dp, cbW, cbH);
+    [_cafeBar viewWithTag:6101].frame = CGRectMake(6, 4, 28 * dp, 30 * dp);
+    _cafePlayBtn.frame = CGRectMake(6 + 28 * dp, 4, 28 * dp, 30 * dp);
+    [_cafeBar viewWithTag:6103].frame = CGRectMake(6 + 56 * dp, 4, 28 * dp, 30 * dp);
+    _cafeSitBtn.frame = CGRectMake(cbW - 64 * dp, 6, 58 * dp, 26 * dp);
+    _cafeTitleLbl.frame = CGRectMake(10 + 84 * dp, 4, cbW - 160 * dp, 30 * dp);
 
-    // Driving controls (Left steer paddles, Right gas/brake/drift/NOS)
-    [_driveControls viewWithTag:7101].frame = CGRectMake(L + 4,   H - B - 86,  84, 76); // Steer L
-    [_driveControls viewWithTag:7102].frame = CGRectMake(L + 98,  H - B - 86,  84, 76); // Steer R
-    [_driveControls viewWithTag:7109].frame = CGRectMake(L + 8,   H - B - 144, 46, 46); // Horn
-    [_driveControls viewWithTag:7110].frame = CGRectMake(L + 62,  H - B - 144, 46, 46); // Lights
-    [_driveControls viewWithTag:7111].frame = CGRectMake(L + 116, H - B - 144, 46, 46); // Siren
-    [_driveControls viewWithTag:7112].frame = CGRectMake(L + 170, H - B - 144, 46, 46); // Camera
+    // Subtitle box & flash & crosshair
+    const CGFloat subW = fmin(W - 240 * dp, 380 * dp);
+    _subBox.frame     = CGRectMake((W - subW) * 0.5, H - B - 100 * dp, subW, 38 * dp);
+    _subSkipBtn.frame = CGRectMake(5, 7 * dp, 52 * dp, 24 * dp);
+    _subArLbl.frame   = CGRectMake(60 * dp, 3 * dp, subW - 68 * dp, 18 * dp);
+    _subLatLbl.frame  = CGRectMake(60 * dp, 21 * dp, subW - 68 * dp, 13 * dp);
 
-    [_driveControls viewWithTag:7103].frame = CGRectMake(W - R - 82,  H - B - 104, 74, 96); // Gas
-    [_driveControls viewWithTag:7104].frame = CGRectMake(W - R - 160, H - B - 82,  68, 74); // Brake
-    [_driveControls viewWithTag:7105].frame = CGRectMake(W - R - 226, H - B - 66,  58, 56); // Drift
-    [_driveControls viewWithTag:7106].frame = CGRectMake(W - R - 76,  H - B - 172, 60, 60); // NOS
-    [_driveControls viewWithTag:7107].frame = CGRectMake(W - R - 142, H - B - 150, 50, 50); // Wheelie
-    [_driveControls viewWithTag:7108].frame = CGRectMake(W - R - 216, H - B - 134, 54, 54); // Exit
+    _flashLbl.frame   = CGRectMake((W - 280 * dp) * 0.5, T + pillH + 38 * dp, 280 * dp, 34 * dp);
+    _crosshair.center = CGPointMake(W * 0.5, H * 0.5);
+    _hitLbl.center    = CGPointMake(W * 0.5, H * 0.5 - 20.0);
 
-    // Reposition active modal if open
-    if (_modalBackdrop && !_modalBackdrop.hidden) {
-        _modalBackdrop.frame = b;
-        const CGFloat mw = fmin(W - 36.0, 690.0);
-        const CGFloat mh = fmin(H - 28.0, 355.0);
+    // Helper for placing circular button by center (cx, cy, r) — exact AlgiersHudOverlay.java geometry!
+    auto placeC = [&](UIView *v, CGFloat cx, CGFloat cy, CGFloat rad) {
+        v.frame = CGRectMake(cx - rad, cy - rad, rad * 2.0, rad * 2.0);
+    };
+
+    // ON-FOOT right cluster (mirrors AlgiersHudOverlay.java lines 255-272!)
+    const CGFloat bigR = 31.0 * dp;
+    const CGFloat medR = 23.0 * dp;
+    const CGFloat bx = W - R - bigR - 8.0 * dp;
+    const CGFloat by = H - B - bigR - 8.0 * dp;
+    placeC(_fAttack, bx,             by,             bigR);
+    placeC(_fSmoke,  bx - 70 * dp,   by + 5 * dp,    medR);
+    placeC(_fSprint, bx - 56 * dp,   by - 49 * dp,   medR);
+    placeC(_fJump,   bx + 2 * dp,    by - 66 * dp,   medR);
+    placeC(_fCover,  bx - 118 * dp,  by + 16 * dp,   20.5 * dp);
+    placeC(_fReload, bx - 116 * dp,  by - 30 * dp,   20.0 * dp);
+    placeC(_fAim,    bx - 106 * dp,  by - 76 * dp,   20.0 * dp);
+    placeC(_fMount,  bx - 54 * dp,   by - 106 * dp,  24.0 * dp);
+    placeC(_fGreet,  W - R - 20 * dp, T + pillH + 28 * dp, 19.5 * dp);
+    placeC(_fPhone,  W - R - 20 * dp, T + pillH + 74 * dp, 19.5 * dp);
+
+    // DRIVING controls (mirrors AlgiersHudOverlay.java lines 297-318!)
+    const CGFloat steerW = 62 * dp, steerH = 54 * dp;
+    const CGFloat sy = H - B - steerH - 8 * dp;
+    _dLeft.frame  = CGRectMake(L + 6 * dp, sy, steerW, steerH);
+    _dRight.frame = CGRectMake(L + 6 * dp + steerW + 10 * dp, sy, steerW, steerH);
+    placeC(_dExit,  L + 34 * dp, sy - 32 * dp, 22.5 * dp);
+    placeC(_dSiren, L + 90 * dp, sy - 32 * dp, 20.0 * dp);
+
+    const CGFloat pedW = 58 * dp, pedH = 74 * dp;
+    const CGFloat py = H - B - pedH - 6 * dp;
+    _dGas.frame   = CGRectMake(W - R - pedW - 4 * dp, py, pedW, pedH);
+    _dBrake.frame = CGRectMake(W - R - pedW * 2 - 14 * dp, py + 14 * dp, pedW, pedH - 14 * dp);
+    placeC(_dWheelie, W - R - pedW * 2 - 48 * dp, H - B - 36 * dp, 23 * dp);
+    placeC(_dDrift,   W - R - pedW * 2 - 48 * dp, H - B - 36 * dp, 23 * dp);
+    placeC(_dNitro,   W - R - pedW * 2 - 48 * dp, H - B - 90 * dp, 21.5 * dp);
+    placeC(_dHorn,    W - R - 28 * dp, py - 29 * dp, 20 * dp);
+    placeC(_dLights,  W - R - 76 * dp, py - 29 * dp, 20 * dp);
+
+    if (_modalBg) {
+        _modalBg.frame = b;
+        const CGFloat mw = fmin(W - 28, 640);
+        const CGFloat mh = fmin(H - 22, 340);
         _modalCard.frame = CGRectMake((W - mw) * 0.5, (H - mh) * 0.5, mw, mh);
     }
 }
 
-#pragma mark - HUD Actions
+- (void)onSkipParley { if (_engine) DzEngine_SetGraphicsSetting(_engine, 37, 1.0f); }
+- (void)onCafePrev   { [_audio prevChaabiTrack]; }
+- (void)onCafePlay   { [_audio toggleChaabiPlayPause]; }
+- (void)onCafeNext   { [_audio nextChaabiTrack]; }
+- (void)onCafeSit    { if (_engine) DzEngine_SetGraphicsSetting(_engine, 25, -1.0f); }
 
-- (void)onTapMount       { if (_engine) DzEngine_TriggerAction(_engine, 1, 0); }
-- (void)onTapSmoke       { if (_engine) DzEngine_TriggerAction(_engine, 2, 0); }
-- (void)onTapReload      { if (_engine) DzEngine_TriggerAction(_engine, 5, 0); }
-- (void)onTapHorn        { if (_engine) DzEngine_TriggerAction(_engine, 6, 0); }
-- (void)onTapGreet       { if (_engine) DzEngine_TriggerAction(_engine, 7, 0); }
-- (void)onTapLacoste     { if (_engine) DzEngine_TriggerAction(_engine, 9, 0); }
-- (void)onTapCover       { if (_engine) DzEngine_SetGraphicsSetting(_engine, 44, -1.0f); }
-- (void)onTapLights      { if (_engine) DzEngine_SetGraphicsSetting(_engine, 19, -1.0f); }
-- (void)onTapSiren       { if (_engine) DzEngine_SetGraphicsSetting(_engine, 20, -1.0f); }
-- (void)onTapCamMode     { if (_engine) DzEngine_SetGraphicsSetting(_engine, 21, -1.0f); }
-- (void)onSkipParley     { if (_engine) DzEngine_SetGraphicsSetting(_engine, 37, 1.0f); }
-
-- (void)onTapWeaponCycle {
-    _weaponSlot = (_weaponSlot + 1) % 3;
-    if (_engine) DzEngine_TriggerAction(_engine, 4, _weaponSlot);
-}
-
-- (void)onTapProxAction {
-    if (_proxKind == 1) [self openHanout];
-    else if (_proxKind == 2 && _engine) DzEngine_SetGraphicsSetting(_engine, 25, -1.0f);
-}
-
-#pragma mark - Modal Shell Helper
+#pragma mark - Modal Shell
 
 - (void)closeModal {
-    if (_modalBackdrop) {
-        if (_modalCard.tag == 5502 && _engine) {
-            DzEngine_SetGraphicsSetting(_engine, 41 /*SET_HANOUT_EVENT*/, 3.0f); // Ammi Omar bye!
-        }
-        [_modalBackdrop removeFromSuperview];
-        _modalBackdrop = nil;
-        _modalCard = nil;
+    if (_modalBg) {
+        if (_modalCard.tag == 5502 && _engine) DzEngine_SetGraphicsSetting(_engine, 41, 3.0f);
+        [_modalBg removeFromSuperview];
+        _modalBg = nil; _modalCard = nil; _hanoutBubbleLbl = nil;
     }
 }
 
-- (UIScrollView *)presentModalWithTitle:(NSString *)title tag:(NSInteger)tag headerExtra:(UIView *)extra {
+- (UIScrollView *)presentModal:(NSString *)title tag:(NSInteger)tag extra:(UIView *)extra extraH:(CGFloat)eh {
     [self closeModal];
     const CGRect b = self.view.bounds;
-    _modalBackdrop = [[UIView alloc] initWithFrame:b];
-    _modalBackdrop.backgroundColor = ColRGBA(0.0, 0.02, 0.05, 0.68);
-    [self.view addSubview:_modalBackdrop];
+    _modalBg = [[UIView alloc] initWithFrame:b];
+    _modalBg.backgroundColor = ColHex(0xAA02060C);
+    [self.view addSubview:_modalBg];
 
-    const CGFloat mw = fmin(b.size.width - 36.0, 690.0);
-    const CGFloat mh = fmin(b.size.height - 28.0, 355.0);
+    const CGFloat mw = fmin(b.size.width - 28, 640);
+    const CGFloat mh = fmin(b.size.height - 22, 340);
     _modalCard = [[UIView alloc] initWithFrame:CGRectMake((b.size.width - mw) * 0.5, (b.size.height - mh) * 0.5, mw, mh)];
     _modalCard.tag = tag;
-    StylePill(_modalCard, ColRGBA(0.04, 0.09, 0.17, 0.96), ColRGBA(0.98, 0.82, 0.14, 0.80), 1.8, 18);
-    [_modalBackdrop addSubview:_modalCard];
+    StyleBox(_modalCard, 0xF4081526, 0xFFFACA16, 1.6, 16);
+    [_modalBg addSubview:_modalCard];
 
-    UILabel *tl = [[UILabel alloc] initWithFrame:CGRectMake(54, 10, mw - 68, 28)];
+    UILabel *tl = [[UILabel alloc] initWithFrame:CGRectMake(50, 8, mw - 64, 26)];
     tl.text = title;
-    tl.font = [UIFont systemFontOfSize:17 weight:UIFontWeightBlack];
-    tl.textColor = ColRGBA(0.98, 0.84, 0.18, 1.0);
+    tl.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBlack];
+    tl.textColor = ColHex(0xFFFACA16);
     tl.textAlignment = NSTextAlignmentRight;
+    tl.adjustsFontSizeToFitWidth = YES;
     [_modalCard addSubview:tl];
 
     UIButton *cls = [UIButton buttonWithType:UIButtonTypeSystem];
-    cls.frame = CGRectMake(12, 8, 34, 32);
+    cls.frame = CGRectMake(10, 7, 32, 28);
     [cls setTitle:@"✕" forState:UIControlStateNormal];
-    cls.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBlack];
+    cls.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBlack];
     [cls setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    StylePill(cls, ColRGBA(0.76, 0.14, 0.20, 0.9), ColRGBA(1, 0.7, 0.7, 0.7), 1.0, 10);
+    StyleBox(cls, 0xE0C01E28, 0xCCFFFFFF, 1.0, 9);
     [cls addTarget:self action:@selector(closeModal) forControlEvents:UIControlEventTouchUpInside];
     [_modalCard addSubview:cls];
 
-    CGFloat topY = 44.0;
+    CGFloat topY = 40;
     if (extra) {
-        extra.frame = CGRectMake(12, topY, mw - 24, 30);
+        extra.frame = CGRectMake(10, topY, mw - 20, eh);
         [_modalCard addSubview:extra];
-        topY += 36.0;
+        topY += eh + 6;
     }
-
-    UIScrollView *sv = [[UIScrollView alloc] initWithFrame:CGRectMake(10, topY, mw - 20, mh - topY - 10)];
+    UIScrollView *sv = [[UIScrollView alloc] initWithFrame:CGRectMake(8, topY, mw - 16, mh - topY - 8)];
     sv.showsVerticalScrollIndicator = YES;
     [_modalCard addSubview:sv];
     return sv;
 }
 
-#pragma mark - 1. Full 97-Vehicle Showroom (56 v18 UltraCars + 41 Classic/Motos)
+#pragma mark - 1. Full 97-Vehicle Showroom
 
 - (void)openShowroom {
-    UIScrollView *tabScroll = [[UIScrollView alloc] init];
-    tabScroll.showsHorizontalScrollIndicator = NO;
-    NSArray<NSString *> *tabs = @[@"الكل (97)", @"🔥 M4 & v18 (56)", @"🏍️ دراجات (7)", @"🇩🇿 كلاسيك (34)"];
+    UIScrollView *tabs = [[UIScrollView alloc] init];
+    tabs.showsHorizontalScrollIndicator = NO;
+    NSArray<NSString *> *tl = @[@"الكل (97)", @"🔥 BMW M4 & v18 (56)", @"🏍️ دراجات (7)", @"🇩🇿 CC0 / DZ (34)"];
     CGFloat tx = 0;
-    for (int i = 0; i < (int)tabs.count; ++i) {
+    for (int i = 0; i < (int)tl.count; ++i) {
         UIButton *tb = [UIButton buttonWithType:UIButtonTypeSystem];
         tb.tag = i;
-        [tb setTitle:tabs[i] forState:UIControlStateNormal];
-        tb.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBold];
+        [tb setTitle:tl[i] forState:UIControlStateNormal];
+        tb.titleLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightHeavy];
         [tb setTitleColor:(i == _showroomCat ? [UIColor blackColor] : [UIColor whiteColor]) forState:UIControlStateNormal];
-        StylePill(tb, i == _showroomCat ? ColRGBA(0.98, 0.82, 0.12, 1.0) : ColRGBA(0.10, 0.18, 0.30, 0.9),
-                  ColRGBA(0.32, 0.86, 1.0, 0.5), 1.0, 12);
-        tb.frame = CGRectMake(tx, 0, 122, 28);
-        [tb addTarget:self action:@selector(onTapShowroomTab:) forControlEvents:UIControlEventTouchUpInside];
-        [tabScroll addSubview:tb];
-        tx += 128;
+        StyleBox(tb, i == _showroomCat ? 0xFFFACA16 : 0xDD102238, 0xAA3CE0FF, 1.0, 10);
+        tb.frame = CGRectMake(tx, 0, 128, 26);
+        [tb addTarget:self action:@selector(onShowroomTab:) forControlEvents:UIControlEventTouchUpInside];
+        [tabs addSubview:tb];
+        tx += 134;
     }
-    tabScroll.contentSize = CGSizeMake(tx, 28);
+    tabs.contentSize = CGSizeMake(tx, 26);
 
-    UIScrollView *sv = [self presentModalWithTitle:@"🚘 معرض الجزائر حومتي — 97 مركبة كاملة" tag:5501 headerExtra:tabScroll];
+    UIScrollView *sv = [self presentModal:@"🚘 معرض الجزائر حومتي — 97 مركبة كاملة" tag:5501 extra:tabs extraH:26];
     const CGFloat cw = sv.bounds.size.width;
-    const int cols = (cw > 560.0) ? 4 : 3;
-    const CGFloat gap = 8.0;
-    const CGFloat cardW = (cw - gap * (cols + 1)) / cols;
-    const CGFloat cardH = 122.0;
-
+    const int cols = (cw > 520) ? 4 : 3;
+    const CGFloat gap = 7, cardW = (cw - gap * (cols + 1)) / cols, cardH = 110;
     int idx = 0;
-    auto addCard = [&](NSString *name, NSString *meta, NSString *thumbFile, UIColor *swatch, int engineSlot) {
-        const int r = idx / cols;
-        const int c = idx % cols;
-        ++idx;
+    auto addCard = [&](NSString *name, NSString *meta, NSString *thumb, UIColor *swatch, int slot) {
+        int r = idx / cols, c = idx % cols; ++idx;
         UIButton *card = [[UIButton alloc] initWithFrame:CGRectMake(gap + c * (cardW + gap), gap + r * (cardH + gap), cardW, cardH)];
-        card.tag = engineSlot;
-        StylePill(card, ColRGBA(0.08, 0.14, 0.25, 0.95), ColRGBA(0.30, 0.82, 1.0, 0.45), 1.1, 12);
-        [card addTarget:self action:@selector(onSelectVehicle:) forControlEvents:UIControlEventTouchUpInside];
+        card.tag = slot;
+        StyleBox(card, 0xEE0D1E34, 0x883CE0FF, 1.0, 10);
+        [card addTarget:self action:@selector(onPickVeh:) forControlEvents:UIControlEventTouchUpInside];
 
-        UIImageView *iv = [[UIImageView alloc] initWithFrame:CGRectMake(4, 4, cardW - 8, 66)];
-        iv.contentMode = UIViewContentModeScaleAspectFill;
-        iv.clipsToBounds = YES;
-        iv.layer.cornerRadius = 8;
+        UIImageView *iv = [[UIImageView alloc] initWithFrame:CGRectMake(4, 4, cardW - 8, 58)];
+        iv.contentMode = UIViewContentModeScaleAspectFill; iv.clipsToBounds = YES; iv.layer.cornerRadius = 7;
         iv.userInteractionEnabled = NO;
-        iv.image = [self loadAssetImage:[@"textures/shop/" stringByAppendingString:thumbFile]];
+        iv.image = [self assetImg:[@"textures/shop/" stringByAppendingString:thumb]];
         [card addSubview:iv];
 
         if (swatch) {
-            UIView *dot = [[UIView alloc] initWithFrame:CGRectMake(cardW - 22, 10, 12, 12)];
-            dot.backgroundColor = swatch;
-            dot.layer.cornerRadius = 6;
-            dot.layer.borderColor = [UIColor whiteColor].CGColor;
-            dot.layer.borderWidth = 1.0;
+            UIView *dot = [[UIView alloc] initWithFrame:CGRectMake(cardW - 19, 8, 11, 11)];
+            dot.backgroundColor = swatch; dot.layer.cornerRadius = 5.5;
+            dot.layer.borderColor = [UIColor whiteColor].CGColor; dot.layer.borderWidth = 0.9;
             dot.userInteractionEnabled = NO;
             [card addSubview:dot];
         }
-
-        UILabel *nl = [[UILabel alloc] initWithFrame:CGRectMake(5, 74, cardW - 10, 22)];
-        nl.text = name;
-        nl.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBlack];
-        nl.textColor = [UIColor whiteColor];
-        nl.textAlignment = NSTextAlignmentCenter;
-        nl.adjustsFontSizeToFitWidth = YES;
-        nl.userInteractionEnabled = NO;
+        UILabel *nl = [[UILabel alloc] initWithFrame:CGRectMake(4, 65, cardW - 8, 20)];
+        nl.text = name; nl.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightBlack];
+        nl.textColor = [UIColor whiteColor]; nl.textAlignment = NSTextAlignmentCenter;
+        nl.adjustsFontSizeToFitWidth = YES; nl.userInteractionEnabled = NO;
         [card addSubview:nl];
 
-        UILabel *ml = [[UILabel alloc] initWithFrame:CGRectMake(5, 96, cardW - 10, 18)];
-        ml.text = meta;
-        ml.font = [UIFont systemFontOfSize:10 weight:UIFontWeightSemibold];
-        ml.textColor = ColRGBA(0.36, 0.96, 0.72, 1.0);
-        ml.textAlignment = NSTextAlignmentCenter;
+        UILabel *ml = [[UILabel alloc] initWithFrame:CGRectMake(4, 86, cardW - 8, 16)];
+        ml.text = meta; ml.font = [UIFont systemFontOfSize:9.0 weight:UIFontWeightSemibold];
+        ml.textColor = ColHex(0xFF42F59B); ml.textAlignment = NSTextAlignmentCenter;
         ml.userInteractionEnabled = NO;
         [card addSubview:ml];
-
         [sv addSubview:card];
     };
 
@@ -1951,11 +1981,11 @@ static void StylePill(UIView *v, UIColor *bg, UIColor *border, CGFloat bw, CGFlo
         for (int i = 0; i < uCnt; ++i) {
             DzUltraCarInfo info{};
             if (!DzUltraCar_GetInfo(i, &info)) continue;
-            NSString *nm = [NSString stringWithUTF8String:info.nameEn];
             int ch = (int)roundf(info.powerKw * 1.35962f);
-            NSString *mt = [NSString stringWithFormat:@"%d ch · %.0f km/h · %@", ch, info.topSpeedKmh, info.awd ? @"AWD" : @"RWD"];
-            UIColor *sw = ColRGBA(info.paintR / 255.0, info.paintG / 255.0, info.paintB / 255.0, 1.0);
-            addCard(nm, mt, [NSString stringWithUTF8String:ThumbForUltra(i)], sw, 41 + i);
+            UIColor *sw = [UIColor colorWithRed:info.paintR/255.0 green:info.paintG/255.0 blue:info.paintB/255.0 alpha:1.0];
+            addCard(StrUTF8(info.nameEn),
+                    [NSString stringWithFormat:@"%d ch · %.0f km/h · %@", ch, info.topSpeedKmh, info.awd ? @"AWD" : @"RWD"],
+                    StrUTF8(ThumbForUltra(i)), sw, 41 + i);
         }
     }
     if (_showroomCat == 0 || _showroomCat == 2 || _showroomCat == 3) {
@@ -1963,400 +1993,328 @@ static void StylePill(UIView *v, UIColor *bg, UIColor *border, CGFloat bw, CGFlo
             const auto& e = kClassicVehicles[i];
             if (_showroomCat == 2 && e.cat != 1) continue;
             if (_showroomCat == 3 && e.cat != 4) continue;
-            addCard([NSString stringWithUTF8String:e.titleAr],
-                    e.cat == 1 ? @"🏍️ دراجة نارية · مجاني" : @"🇩🇿 الجزائر 16 · مجاني",
-                    [NSString stringWithUTF8String:e.thumb], nil, e.slot);
+            addCard(StrUTF8(e.titleAr), e.cat == 1 ? @"🏍️ دراجة · 3D CC0" : @"🇩🇿 سيارة 3D واقعية",
+                    StrUTF8(e.thumb), nil, e.slot);
         }
     }
-
-    const int rows = (idx + cols - 1) / cols;
-    sv.contentSize = CGSizeMake(cw, gap + rows * (cardH + gap));
+    sv.contentSize = CGSizeMake(cw, gap + ((idx + cols - 1) / cols) * (cardH + gap));
 }
+- (void)onShowroomTab:(UIButton *)b { _showroomCat = (int)b.tag; [self openShowroom]; }
+- (void)onPickVeh:(UIButton *)b     { if (_engine) DzEngine_SetGraphicsSetting(_engine, 13, (float)b.tag); [self closeModal]; }
 
-- (void)onTapShowroomTab:(UIButton *)btn {
-    _showroomCat = (int)btn.tag;
-    [self openShowroom];
-}
-
-- (void)onSelectVehicle:(UIButton *)btn {
-    if (_engine) {
-        DzEngine_SetGraphicsSetting(_engine, 13 /*SET_GARAGE_VEHICLE*/, (float)btn.tag);
-    }
-    [self closeModal];
-}
-
-#pragma mark - 2. Hanout Ammi Omar (14 Algerian Products + Weapons & Ammo!)
+#pragma mark - 2. Hanout Ammi Omar (14 Algerian Products + Live Darija Voice Bubble!)
 
 - (void)openHanout {
     if (_engine) {
-        DzEngine_SetGraphicsSetting(_engine, 41 /*SET_HANOUT_EVENT*/, 1.0f);
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            if (self->_engine && self->_modalCard && self->_modalCard.tag == 5502) {
-                DzEngine_SetGraphicsSetting(self->_engine, 41, 2.0f);
-            }
+        DzEngine_SetGraphicsSetting(_engine, 41, 1.0f);
+        GameViewController * __weak ws = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            GameViewController *s = ws;
+            if (s && s->_engine && s->_modalCard && s->_modalCard.tag == 5502) DzEngine_SetGraphicsSetting(s->_engine, 41, 2.0f);
         });
     }
-    NSString *title = [NSString stringWithFormat:@"🛒 حانوت عمي عمر · رصيدك: %d دج", (int)_hudSnap[105]];
-    UIScrollView *sv = [self presentModalWithTitle:title tag:5502 headerExtra:nil];
-    const CGFloat cw = sv.bounds.size.width;
-    const int cols = (cw > 560.0) ? 4 : 3;
-    const CGFloat gap = 8.0;
-    const CGFloat cardW = (cw - gap * (cols + 1)) / cols;
-    const CGFloat cardH = 92.0;
+    _hanoutBubbleLbl = [[UILabel alloc] init];
+    _hanoutBubbleLbl.text = @"🔊 عمي عمر: «مرحبا بيك وليدي لاما في الحانوت، واش تحب تشري اليوم؟»";
+    _hanoutBubbleLbl.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBold];
+    _hanoutBubbleLbl.textColor = ColHex(0xFF42F59B);
+    _hanoutBubbleLbl.textAlignment = NSTextAlignmentCenter;
+    _hanoutBubbleLbl.adjustsFontSizeToFitWidth = YES;
+    StyleBox(_hanoutBubbleLbl, 0xCC062618, 0xAA3AE892, 1.0, 9);
 
+    UIScrollView *sv = [self presentModal:[NSString stringWithFormat:@"🏪 حانوت عمي عمر · رصيدك: %d دج", (int)_tel[105]]
+                                      tag:5502 extra:_hanoutBubbleLbl extraH:26];
+    const CGFloat cw = sv.bounds.size.width;
+    const int cols = (cw > 520) ? 4 : 3;
+    const CGFloat gap = 7, cardW = (cw - gap * (cols + 1)) / cols, cardH = 86;
     for (int i = 0; i < 14; ++i) {
         const auto& it = kHanoutItems[i];
         int r = i / cols, c = i % cols;
         UIButton *card = [[UIButton alloc] initWithFrame:CGRectMake(gap + c * (cardW + gap), gap + r * (cardH + gap), cardW, cardH)];
         card.tag = it.idx;
-        StylePill(card, ColRGBA(0.06, 0.16, 0.14, 0.94), ColRGBA(0.24, 0.90, 0.56, 0.6), 1.1, 12);
-        [card addTarget:self action:@selector(onBuyHanoutItem:) forControlEvents:UIControlEventTouchUpInside];
+        StyleBox(card, 0xEE09261C, 0xAA2CE086, 1.0, 10);
+        [card addTarget:self action:@selector(onBuyHanout:) forControlEvents:UIControlEventTouchUpInside];
 
-        UILabel *el = [[UILabel alloc] initWithFrame:CGRectMake(0, 6, cardW, 28)];
-        el.text = [NSString stringWithUTF8String:it.emoji];
-        el.font = [UIFont systemFontOfSize:24];
-        el.textAlignment = NSTextAlignmentCenter;
-        el.userInteractionEnabled = NO;
+        UILabel *el = [[UILabel alloc] initWithFrame:CGRectMake(0, 4, cardW, 24)];
+        el.text = StrUTF8(it.emoji); el.font = [UIFont systemFontOfSize:21]; el.textAlignment = NSTextAlignmentCenter; el.userInteractionEnabled = NO;
         [card addSubview:el];
-
-        UILabel *nl = [[UILabel alloc] initWithFrame:CGRectMake(4, 34, cardW - 8, 20)];
-        nl.text = [NSString stringWithUTF8String:it.nameAr];
-        nl.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBlack];
-        nl.textColor = [UIColor whiteColor];
-        nl.textAlignment = NSTextAlignmentCenter;
-        nl.adjustsFontSizeToFitWidth = YES;
-        nl.userInteractionEnabled = NO;
+        UILabel *nl = [[UILabel alloc] initWithFrame:CGRectMake(4, 29, cardW - 8, 18)];
+        nl.text = StrUTF8(it.nameAr); nl.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightBlack];
+        nl.textColor = [UIColor whiteColor]; nl.textAlignment = NSTextAlignmentCenter; nl.adjustsFontSizeToFitWidth = YES; nl.userInteractionEnabled = NO;
         [card addSubview:nl];
-
-        UILabel *fl = [[UILabel alloc] initWithFrame:CGRectMake(4, 53, cardW - 8, 14)];
-        fl.text = [NSString stringWithUTF8String:it.effectAr];
-        fl.font = [UIFont systemFontOfSize:9.5 weight:UIFontWeightSemibold];
-        fl.textColor = ColRGBA(0.72, 0.96, 0.85, 0.9);
-        fl.textAlignment = NSTextAlignmentCenter;
-        fl.userInteractionEnabled = NO;
+        UILabel *fl = [[UILabel alloc] initWithFrame:CGRectMake(4, 47, cardW - 8, 13)];
+        fl.text = StrUTF8(it.effectAr); fl.font = [UIFont systemFontOfSize:8.8 weight:UIFontWeightSemibold];
+        fl.textColor = ColHex(0xFFB8FAD8); fl.textAlignment = NSTextAlignmentCenter; fl.userInteractionEnabled = NO;
         [card addSubview:fl];
-
-        UILabel *pl = [[UILabel alloc] initWithFrame:CGRectMake(cardW * 0.2, 70, cardW * 0.6, 17)];
-        pl.text = [NSString stringWithFormat:@"%d دج", it.price];
-        pl.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightBlack];
-        pl.textColor = [UIColor blackColor];
-        pl.textAlignment = NSTextAlignmentCenter;
-        StylePill(pl, ColRGBA(0.98, 0.82, 0.14, 1.0), [UIColor clearColor], 0, 6);
-        pl.userInteractionEnabled = NO;
+        UILabel *pl = [[UILabel alloc] initWithFrame:CGRectMake(cardW * 0.22, 63, cardW * 0.56, 17)];
+        pl.text = [NSString stringWithFormat:@"%d دج", it.price]; pl.font = [UIFont systemFontOfSize:10 weight:UIFontWeightBlack];
+        pl.textColor = [UIColor blackColor]; pl.textAlignment = NSTextAlignmentCenter;
+        StyleBox(pl, 0xFFFACA16, 0x00000000, 0, 6); pl.userInteractionEnabled = NO;
         [card addSubview:pl];
-
         [sv addSubview:card];
     }
+    sv.contentSize = CGSizeMake(cw, gap + ((14 + cols - 1) / cols) * (cardH + gap));
+}
+- (void)onBuyHanout:(UIButton *)b { if (_engine) DzEngine_SetGraphicsSetting(_engine, 40, (float)b.tag); }
 
-    // Armory & Tuning upgrades row below groceries
-    const int rows = (14 + cols - 1) / cols;
-    CGFloat y = gap + rows * (cardH + gap) + 8.0;
-    NSArray<NSDictionary *> *armory = @[
-        @{@"t": @"🔪 سكين كروندري",       @"tag": @101},
-        @{@"t": @"🔫 مسدس 9mm",           @"tag": @102},
-        @{@"t": @"📦 +15 رصاص (400 دج)",  @"tag": @103},
-        @{@"t": @"⚡ تيربو سيارة",         @"tag": @104},
-        @{@"t": @"🏍️ تعديل TMAX",         @"tag": @105},
+#pragma mark - 3. Dedicated Armory & Tuning Modal (🔫 أسلحة)
+
+- (void)openArmory {
+    UIScrollView *sv = [self presentModal:[NSString stringWithFormat:@"🔫 مستودع الأسلحة والتعديلات · رصيدك: %d دج", (int)_tel[105]]
+                                      tag:5506 extra:nil extraH:0];
+    const CGFloat cw = sv.bounds.size.width;
+    NSArray<NSDictionary *> *items = @[
+        @{@"t": @"✊ قتال أعزل",          @"s": @"تجهيز مجاني",       @"tag": @100, @"c": @0xEE182838},
+        @{@"t": @"🔪 سكين كرونداري",      @"s": @"3 تكات جزائرية",     @"tag": @101, @"c": @0xEE3C2410},
+        @{@"t": @"🔫 مسدس 9mm تكتيكي",    @"s": @"تصويب دقيق + تلقيم", @"tag": @102, @"c": @0xEE4A141C},
+        @{@"t": @"🚬 إشعال سيجارة ريم 16", @"s": @"دخان 3D واقعي",     @"tag": @106, @"c": @0xEE2C2218},
+        @{@"t": @"📦 +15 رصاصة 9mm",      @"s": @"400 دج",            @"tag": @103, @"c": @0xEE5C1C22},
+        @{@"t": @"⚡ تيربو للسيارة",       @"s": @"ترقية المحرك",       @"tag": @104, @"c": @0xEE0B3A6A},
+        @{@"t": @"🏍️ تعديل TMAX 560",     @"s": @"ترقية السكوتر",      @"tag": @105, @"c": @0xEE0A4A36},
+        @{@"t": @"🏪 فتح حانوت عمي عمر",  @"s": @"14 منتج جزائري",     @"tag": @107, @"c": @0xEE006B38},
     ];
-    CGFloat bw = (cw - gap * 6.0) / 5.0;
-    for (int i = 0; i < (int)armory.count; ++i) {
-        UIButton *ab = [UIButton buttonWithType:UIButtonTypeSystem];
-        ab.frame = CGRectMake(gap + i * (bw + gap), y, bw, 42);
-        ab.tag = [armory[i][@"tag"] integerValue];
-        [ab setTitle:armory[i][@"t"] forState:UIControlStateNormal];
-        ab.titleLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBlack];
-        ab.titleLabel.adjustsFontSizeToFitWidth = YES;
-        [ab setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-        StylePill(ab, ColRGBA(0.45, 0.14, 0.16, 0.92), ColRGBA(0.98, 0.80, 0.15, 0.8), 1.2, 10);
-        [ab addTarget:self action:@selector(onTapArmory:) forControlEvents:UIControlEventTouchUpInside];
-        [sv addSubview:ab];
+    const int cols = 2; const CGFloat gap = 8, bw = (cw - gap * 3) / 2, bh = 54;
+    for (int i = 0; i < (int)items.count; ++i) {
+        int r = i / cols, c = i % cols;
+        UIButton *b = [[UIButton alloc] initWithFrame:CGRectMake(gap + c * (bw + gap), gap + r * (bh + gap), bw, bh)];
+        b.tag = [items[i][@"tag"] integerValue];
+        StyleBox(b, [items[i][@"c"] unsignedIntValue], 0xAAFACA16, 1.2, 11);
+        [b addTarget:self action:@selector(onArmoryPick:) forControlEvents:UIControlEventTouchUpInside];
+        UILabel *tl = [[UILabel alloc] initWithFrame:CGRectMake(8, 7, bw - 16, 22)];
+        tl.text = items[i][@"t"]; tl.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBlack];
+        tl.textColor = [UIColor whiteColor]; tl.textAlignment = NSTextAlignmentCenter; tl.userInteractionEnabled = NO;
+        [b addSubview:tl];
+        UILabel *sl = [[UILabel alloc] initWithFrame:CGRectMake(8, 30, bw - 16, 16)];
+        sl.text = items[i][@"s"]; sl.font = [UIFont systemFontOfSize:10 weight:UIFontWeightSemibold];
+        sl.textColor = ColHex(0xFFFACA16); sl.textAlignment = NSTextAlignmentCenter; sl.userInteractionEnabled = NO;
+        [b addSubview:sl];
+        [sv addSubview:b];
     }
-    sv.contentSize = CGSizeMake(cw, y + 54.0);
+    sv.contentSize = CGSizeMake(cw, gap + 4 * (bh + gap));
 }
-
-- (void)onBuyHanoutItem:(UIButton *)btn {
-    if (_engine) DzEngine_SetGraphicsSetting(_engine, 40 /*SET_HANOUT_BUY*/, (float)btn.tag);
-}
-
-- (void)onTapArmory:(UIButton *)btn {
+- (void)onArmoryPick:(UIButton *)b {
     if (!_engine) return;
-    switch (btn.tag) {
-        case 101: DzEngine_SetGraphicsSetting(_engine, 42, 1.0f); break;
-        case 102: DzEngine_SetGraphicsSetting(_engine, 42, 2.0f); break;
+    switch (b.tag) {
+        case 100: DzEngine_SetGraphicsSetting(_engine, 42, 0.0f); [self closeModal]; break;
+        case 101: DzEngine_SetGraphicsSetting(_engine, 42, 1.0f); [self closeModal]; break;
+        case 102: DzEngine_SetGraphicsSetting(_engine, 42, 2.0f); [self closeModal]; break;
         case 103: DzEngine_SetGraphicsSetting(_engine, 43, 1.0f); break;
         case 104: DzEngine_SetGraphicsSetting(_engine, 29, 1.0f); break;
         case 105: DzEngine_SetGraphicsSetting(_engine, 29, 2.0f); break;
+        case 106: DzEngine_TriggerAction(_engine, 2, 0); [self closeModal]; break;
+        case 107: [self openHanout]; break;
         default: break;
     }
 }
 
-#pragma mark - 3. Full 24-Mission Lama Campaign Modal
+#pragma mark - 4. 24-Mission Lama Campaign
 
 - (void)openMissions {
-    UIScrollView *sv = [self presentModalWithTitle:@"🎯 حملة لاما — 24 مهمة بأصوات جزائرية حقيقية" tag:5503 headerExtra:nil];
+    UIScrollView *sv = [self presentModal:@"🎯 حملة لاما — 24 مهمة بـ 48 صوت عربي حقيقي" tag:5503 extra:nil extraH:0];
     const CGFloat cw = sv.bounds.size.width;
-    const int activeM = (int)_hudSnap[128];
-    const int doneCnt = (int)_hudSnap[134];
-    CGFloat y = 6.0;
-
+    const int act = (int)_tel[128], done = (int)_tel[134];
+    CGFloat y = 5;
     for (int i = 0; i < 24; ++i) {
-        NSString *mTitle = [NSString stringWithFormat:@"المهمة %d", i + 1];
-        NSString *boss = @"العاصمة 16";
+        NSString *mt = [NSString stringWithFormat:@"المهمة %d", i + 1];
+        NSString *sp = @"العاصمة 16";
         if ((NSUInteger)i < _missionData.count) {
             NSDictionary *md = _missionData[i];
-            if ([md[@"titleAr"] isKindOfClass:[NSString class]]) mTitle = md[@"titleAr"];
-            if ([md[@"speakerAr"] isKindOfClass:[NSString class]]) boss = md[@"speakerAr"];
+            if ([md[@"titleAr"] isKindOfClass:[NSString class]]) mt = md[@"titleAr"];
+            if ([md[@"speakerAr"] isKindOfClass:[NSString class]]) sp = md[@"speakerAr"];
         }
-        BOOL isAct = (i == activeM);
-        BOOL isDone = (i < doneCnt);
-
-        UIButton *row = [[UIButton alloc] initWithFrame:CGRectMake(6, y, cw - 12, 42)];
+        BOOL isA = (i == act), isD = (i < done);
+        UIButton *row = [[UIButton alloc] initWithFrame:CGRectMake(5, y, cw - 10, 38)];
         row.tag = i;
-        StylePill(row, isAct ? ColRGBA(0.45, 0.34, 0.05, 0.94) : ColRGBA(0.08, 0.14, 0.24, 0.92),
-                  isAct ? ColRGBA(0.98, 0.84, 0.18, 1.0) : ColRGBA(0.32, 0.82, 1.0, 0.35), isAct ? 1.6 : 1.0, 10);
-        [row addTarget:self action:@selector(onSelectMission:) forControlEvents:UIControlEventTouchUpInside];
+        StyleBox(row, isA ? 0xEE5C4408 : 0xEE0D1E34, isA ? 0xFFFACA16 : 0x663CE0FF, isA ? 1.5 : 0.9, 9);
+        [row addTarget:self action:@selector(onPickMission:) forControlEvents:UIControlEventTouchUpInside];
 
-        UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectMake(86, 4, cw - 106, 34)];
-        lbl.text = [NSString stringWithFormat:@"%@  %d. %@ · %@", isAct ? @"🔥" : (isDone ? @"✅" : @"🎯"), i + 1, mTitle, boss];
-        lbl.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBold];
-        lbl.textColor = [UIColor whiteColor];
-        lbl.textAlignment = NSTextAlignmentRight;
-        lbl.userInteractionEnabled = NO;
-        [row addSubview:lbl];
+        UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(76, 4, cw - 92, 30)];
+        l.text = [NSString stringWithFormat:@"%@  %d. %@ · %@", isA ? @"🔥" : (isD ? @"✅" : @"🎯"), i + 1, mt, sp];
+        l.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBold];
+        l.textColor = [UIColor whiteColor]; l.textAlignment = NSTextAlignmentRight; l.userInteractionEnabled = NO;
+        [row addSubview:l];
 
-        UILabel *go = [[UILabel alloc] initWithFrame:CGRectMake(10, 9, 68, 24)];
-        go.text = isAct ? @"جارية" : @"تشغيل ▶";
-        go.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBlack];
-        go.textColor = [UIColor blackColor];
-        go.textAlignment = NSTextAlignmentCenter;
-        StylePill(go, isAct ? ColRGBA(0.32, 0.96, 0.62, 1.0) : ColRGBA(0.98, 0.82, 0.12, 1.0), [UIColor clearColor], 0, 8);
-        go.userInteractionEnabled = NO;
-        [row addSubview:go];
-
+        UILabel *g = [[UILabel alloc] initWithFrame:CGRectMake(8, 8, 60, 22)];
+        g.text = isA ? @"جارية" : @"ابدأ ▶"; g.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightBlack];
+        g.textColor = [UIColor blackColor]; g.textAlignment = NSTextAlignmentCenter;
+        StyleBox(g, isA ? 0xFF42F59B : 0xFFFACA16, 0x00000000, 0, 7); g.userInteractionEnabled = NO;
+        [row addSubview:g];
         [sv addSubview:row];
-        y += 48.0;
+        y += 43;
     }
-    sv.contentSize = CGSizeMake(cw, y + 8.0);
+    sv.contentSize = CGSizeMake(cw, y + 6);
 }
-
-- (void)onSelectMission:(UIButton *)btn {
+- (void)onPickMission:(UIButton *)b {
     if (_engine) {
-        DzEngine_SetGraphicsSetting(_engine, 36 /*SET_MISSION_SELECT*/, (float)btn.tag);
-        [_audio playMissionVoice:(int)btn.tag isDone:NO];
+        DzEngine_SetGraphicsSetting(_engine, 36, (float)b.tag);
+        [_audio playMissionVoice:(int)b.tag isDone:NO];
     }
     [self closeModal];
 }
 
-#pragma mark - 4. Real Human Algerian Audio, Adhan, Chaabi Playlist & Phone
+#pragma mark - 5. All 20 Real Algerian Memes + Full Adhan + Chaabi Playlist!
 
-- (void)openVoices {
-    UIScrollView *sv = [self presentModalWithTitle:@"🎙️ أصوات جزائرية حقيقية · الأذان · الشعبي" tag:5504 headerExtra:nil];
+- (void)openVoicesAndMemes {
+    UIScrollView *sv = [self presentModal:@"🎙️ أصوات وميمز جزائرية حقيقية · الأذان · الشعبي" tag:5504 extra:nil extraH:0];
     const CGFloat cw = sv.bounds.size.width;
-    CGFloat y = 8.0;
+    CGFloat y = 6;
 
+    // Full real human Algerian Adhan button (exact MainActivity.java!)
     UIButton *adhan = [UIButton buttonWithType:UIButtonTypeSystem];
-    adhan.frame = CGRectMake(8, y, (cw - 24) * 0.5, 48);
-    [adhan setTitle:([_audio isAdhanPlaying] ? @"⏹ إيقاف الأذان الجزائري" : @"🕌 تشغيل الأذان الجزائري الحقيقي")
+    adhan.frame = CGRectMake(6, y, (cw - 18) * 0.52, 42);
+    [adhan setTitle:([_audio isAdhanPlaying] ? @"🕌 إيقاف الأذان الجزائري" : @"🕌 تشغيل الأذان الكامل (صمت تلقائي)")
            forState:UIControlStateNormal];
-    adhan.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightBlack];
+    adhan.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBlack];
+    adhan.titleLabel.adjustsFontSizeToFitWidth = YES;
     [adhan setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    StylePill(adhan, ColRGBA(0.05, 0.44, 0.26, 0.95), ColRGBA(0.98, 0.82, 0.16, 0.95), 1.6, 12);
-    [adhan addTarget:self action:@selector(onTapToggleAdhan:) forControlEvents:UIControlEventTouchUpInside];
+    StyleBox(adhan, 0xEE006B38, 0xFFFACA16, 1.5, 11);
+    [adhan addTarget:self action:@selector(onToggleAdhan:) forControlEvents:UIControlEventTouchUpInside];
     [sv addSubview:adhan];
 
-    UIButton *chaabi = [UIButton buttonWithType:UIButtonTypeSystem];
-    chaabi.frame = CGRectMake(16 + (cw - 24) * 0.5, y, (cw - 24) * 0.5, 48);
-    [chaabi setTitle:@"🎵 تشغيل / التالي — شعبي عاصمي" forState:UIControlStateNormal];
-    chaabi.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightBlack];
-    [chaabi setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
-    StylePill(chaabi, ColRGBA(0.98, 0.80, 0.12, 0.95), [UIColor whiteColor], 1.4, 12);
-    [chaabi addTarget:self action:@selector(onTapNextChaabi:) forControlEvents:UIControlEventTouchUpInside];
-    [sv addSubview:chaabi];
-    y += 58.0;
+    // Chaabi café playlist controls
+    UIButton *chNext = [UIButton buttonWithType:UIButtonTypeSystem];
+    chNext.frame = CGRectMake(12 + (cw - 18) * 0.52, y, (cw - 18) * 0.34, 42);
+    [chNext setTitle:[NSString stringWithFormat:@"🎵 شعبي (%ld)", (long)[_audio chaabiTrackCount]] forState:UIControlStateNormal];
+    chNext.titleLabel.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightBlack];
+    chNext.titleLabel.adjustsFontSizeToFitWidth = YES;
+    [chNext setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    StyleBox(chNext, 0xFFFACA16, 0xFFFFFFFF, 1.2, 11);
+    [chNext addTarget:self action:@selector(onNextChaabi:) forControlEvents:UIControlEventTouchUpInside];
+    [sv addSubview:chNext];
 
-    UIButton *stopCh = [UIButton buttonWithType:UIButtonTypeSystem];
-    stopCh.frame = CGRectMake(8, y, (cw - 24) * 0.5, 38);
-    [stopCh setTitle:@"🔇 إيقاف موسيقى الشعبي" forState:UIControlStateNormal];
-    stopCh.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBold];
-    [stopCh setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    StylePill(stopCh, ColRGBA(0.28, 0.12, 0.16, 0.9), ColRGBA(1, 0.6, 0.6, 0.5), 1.0, 10);
-    [stopCh addTarget:self action:@selector(onTapStopChaabi) forControlEvents:UIControlEventTouchUpInside];
-    [sv addSubview:stopCh];
+    UIButton *chStop = [UIButton buttonWithType:UIButtonTypeSystem];
+    chStop.frame = CGRectMake(cw - (cw - 18) * 0.14 - 4, y, (cw - 18) * 0.14, 42);
+    [chStop setTitle:@"⏹" forState:UIControlStateNormal];
+    [chStop setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    StyleBox(chStop, 0xDD6A1A22, 0xAAFFFFFF, 1.0, 11);
+    [chStop addTarget:self action:@selector(onStopChaabi) forControlEvents:UIControlEventTouchUpInside];
+    [sv addSubview:chStop];
+    y += 50;
 
-    UIButton *phone = [UIButton buttonWithType:UIButtonTypeSystem];
-    phone.frame = CGRectMake(16 + (cw - 24) * 0.5, y, (cw - 24) * 0.5, 38);
-    [phone setTitle:@"📱 إمساك الهاتف (مكالمة لاما)" forState:UIControlStateNormal];
-    phone.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBold];
-    [phone setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    StylePill(phone, ColRGBA(0.10, 0.28, 0.48, 0.9), ColRGBA(0.32, 0.86, 1.0, 0.7), 1.0, 10);
-    [phone addTarget:self action:@selector(onTapPhoneAnim) forControlEvents:UIControlEventTouchUpInside];
-    [sv addSubview:phone];
-    y += 48.0;
-
-    // All real human Algerian voice/meme clips bundled from Android pipeline
-    NSArray<NSDictionary *> *clips = [_audio humanVoiceClips];
-    const int cols = 3;
-    const CGFloat bw = (cw - 32) / cols;
-    for (int i = 0; i < (int)clips.count; ++i) {
+    // ALL 20 real human Algerian meme buttons (exact AlgiersAudioManager.ALGERIAN_MEMES!)
+    NSArray<NSDictionary *> *memes = [_audio memeCatalog];
+    const int cols = (cw > 480) ? 2 : 1;
+    const CGFloat gap = 6, bw = (cw - gap * (cols + 1)) / cols, bh = 36;
+    for (int i = 0; i < (int)memes.count; ++i) {
         int r = i / cols, c = i % cols;
-        UIButton *cb = [UIButton buttonWithType:UIButtonTypeSystem];
-        cb.frame = CGRectMake(8 + c * (bw + 8), y + r * 42, bw, 36);
-        cb.tag = i;
-        [cb setTitle:[NSString stringWithFormat:@"🔊 %@", clips[i][@"title"]] forState:UIControlStateNormal];
-        cb.titleLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBold];
-        cb.titleLabel.adjustsFontSizeToFitWidth = YES;
-        [cb setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-        StylePill(cb, ColRGBA(0.12, 0.16, 0.28, 0.92), ColRGBA(0.75, 0.55, 1.0, 0.5), 1.0, 9);
-        [cb addTarget:self action:@selector(onTapHumanClip:) forControlEvents:UIControlEventTouchUpInside];
-        [sv addSubview:cb];
+        UIButton *mb = [UIButton buttonWithType:UIButtonTypeSystem];
+        mb.frame = CGRectMake(gap + c * (bw + gap), y + r * (bh + gap), bw, bh);
+        mb.tag = i;
+        [mb setTitle:memes[i][@"ar"] forState:UIControlStateNormal];
+        mb.titleLabel.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightBold];
+        mb.titleLabel.adjustsFontSizeToFitWidth = YES;
+        [mb setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+        StyleBox(mb, 0xEE122238, 0x99F5BE16, 1.0, 9);
+        [mb addTarget:self action:@selector(onPlayMeme:) forControlEvents:UIControlEventTouchUpInside];
+        [sv addSubview:mb];
     }
-    const int rows = ((int)clips.count + cols - 1) / cols;
-    sv.contentSize = CGSizeMake(cw, y + rows * 42 + 12);
+    sv.contentSize = CGSizeMake(cw, y + ((int)memes.count + cols - 1) / cols * (bh + gap) + 8);
 }
+- (void)onToggleAdhan:(UIButton *)b {
+    BOOL on = [_audio toggleAdhan];
+    [b setTitle:(on ? @"🕌 إيقاف الأذان الجزائري" : @"🕌 تشغيل الأذان الكامل (صمت تلقائي)") forState:UIControlStateNormal];
+}
+- (void)onNextChaabi:(UIButton *)b { [b setTitle:[NSString stringWithFormat:@"🎵 %@", [_audio nextChaabiTrack]] forState:UIControlStateNormal]; }
+- (void)onStopChaabi               { [_audio stopChaabi]; }
+- (void)onPlayMeme:(UIButton *)b   { [_audio playMemeAtIndex:b.tag]; }
 
-- (void)onTapToggleAdhan:(UIButton *)btn {
-    BOOL playing = [_audio toggleAdhan];
-    [btn setTitle:(playing ? @"⏹ إيقاف الأذان الجزائري" : @"🕌 تشغيل الأذان الجزائري الحقيقي") forState:UIControlStateNormal];
-}
-- (void)onTapNextChaabi:(UIButton *)btn {
-    NSString *t = [_audio nextChaabiTrack];
-    [btn setTitle:[NSString stringWithFormat:@"🎵 %@", t] forState:UIControlStateNormal];
-}
-- (void)onTapStopChaabi { [_audio stopChaabi]; }
-- (void)onTapPhoneAnim  { if (_engine) DzEngine_SetGraphicsSetting(_engine, 34, -1.0f); }
-- (void)onTapHumanClip:(UIButton *)btn {
-    NSArray<NSDictionary *> *clips = [_audio humanVoiceClips];
-    if ((NSUInteger)btn.tag < clips.count) {
-        [_audio playRelativeAudio:clips[btn.tag][@"file"] volume:0.95f];
-    }
-}
-
-#pragma mark - 5. Full Native Settings, Character Style, Lacoste & Teleports
+#pragma mark - 6. Full Native Settings & Teleports
 
 - (void)openSettings {
-    UIScrollView *sv = [self presentModalWithTitle:@"⚙️ إعدادات الجرافيك · الشخصية · التنقل السريع" tag:5505 headerExtra:nil];
+    UIScrollView *sv = [self presentModal:@"⚙️ إعدادات الجرافيك · الشخصية · التنقل السريع" tag:5505 extra:nil extraH:0];
     const CGFloat cw = sv.bounds.size.width;
-    CGFloat y = 6.0;
+    CGFloat y = 5;
 
-    auto addHeader = [&](NSString *txt) {
-        UILabel *h = [[UILabel alloc] initWithFrame:CGRectMake(8, y, cw - 16, 22)];
-        h.text = txt;
-        h.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBlack];
-        h.textColor = ColRGBA(0.32, 0.92, 1.0, 1.0);
-        h.textAlignment = NSTextAlignmentRight;
-        [sv addSubview:h];
-        y += 24.0;
+    auto hdr = [&](NSString *t) {
+        UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(6, y, cw - 12, 20)];
+        l.text = t; l.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBlack];
+        l.textColor = ColHex(0xFF42E8FF); l.textAlignment = NSTextAlignmentRight;
+        [sv addSubview:l]; y += 22;
     };
-
-    auto addChoiceRow = [&](NSArray<NSString *> *labels, int selected, int keyBase) {
-        int n = (int)labels.count;
-        CGFloat bw = (cw - 16 - (n - 1) * 6) / n;
+    auto row = [&](NSArray<NSString *> *ls, int sel, int grp) {
+        int n = (int)ls.count;
+        CGFloat bw = (cw - 12 - (n - 1) * 5) / n;
         for (int i = 0; i < n; ++i) {
             UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
-            b.frame = CGRectMake(8 + i * (bw + 6), y, bw, 32);
-            b.tag = keyBase * 100 + i;
-            [b setTitle:labels[i] forState:UIControlStateNormal];
-            b.titleLabel.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightBold];
+            b.frame = CGRectMake(6 + i * (bw + 5), y, bw, 30);
+            b.tag = grp * 100 + i;
+            [b setTitle:ls[i] forState:UIControlStateNormal];
+            b.titleLabel.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightBold];
             b.titleLabel.adjustsFontSizeToFitWidth = YES;
-            [b setTitleColor:(i == selected ? [UIColor blackColor] : [UIColor whiteColor]) forState:UIControlStateNormal];
-            StylePill(b, i == selected ? ColRGBA(0.98, 0.82, 0.12, 1.0) : ColRGBA(0.10, 0.18, 0.30, 0.9),
-                      ColRGBA(0.32, 0.85, 1.0, 0.45), 1.0, 9);
-            [b addTarget:self action:@selector(onSettingChoice:) forControlEvents:UIControlEventTouchUpInside];
+            [b setTitleColor:(i == sel ? [UIColor blackColor] : [UIColor whiteColor]) forState:UIControlStateNormal];
+            StyleBox(b, i == sel ? 0xFFFACA16 : 0xDD102238, 0x883CE0FF, 0.9, 8);
+            [b addTarget:self action:@selector(onSetChoice:) forControlEvents:UIControlEventTouchUpInside];
             [sv addSubview:b];
         }
-        y += 38.0;
+        y += 35;
     };
-
-    auto addSlider = [&](NSString *label, float minV, float maxV, float curV, int settingKey) {
-        UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(cw - 190, y, 182, 26)];
-        l.text = label;
-        l.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBold];
-        l.textColor = [UIColor whiteColor];
-        l.textAlignment = NSTextAlignmentRight;
+    auto sld = [&](NSString *lbl, float mn, float mx, float cur, int key) {
+        UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(cw - 178, y, 172, 24)];
+        l.text = lbl; l.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBold];
+        l.textColor = [UIColor whiteColor]; l.textAlignment = NSTextAlignmentRight;
         [sv addSubview:l];
-
-        UISlider *sl = [[UISlider alloc] initWithFrame:CGRectMake(12, y, cw - 210, 26)];
-        sl.minimumValue = minV; sl.maximumValue = maxV; sl.value = curV;
-        sl.tag = settingKey;
-        sl.minimumTrackTintColor = ColRGBA(0.98, 0.82, 0.12, 1.0);
-        [sl addTarget:self action:@selector(onSettingSlider:) forControlEvents:UIControlEventValueChanged];
-        [sv addSubview:sl];
-        y += 32.0;
+        UISlider *sl = [[UISlider alloc] initWithFrame:CGRectMake(10, y, cw - 196, 24)];
+        sl.minimumValue = mn; sl.maximumValue = mx; sl.value = cur; sl.tag = key;
+        sl.minimumTrackTintColor = ColHex(0xFFFACA16);
+        [sl addTarget:self action:@selector(onSetSlider:) forControlEvents:UIControlEventValueChanged];
+        [sv addSubview:sl]; y += 29;
     };
 
-    addHeader(@"🖥️ جودة الرسوميات (Quality)");
-    addChoiceRow(@[@"منخفض", @"متوسط", @"عالي HD", @"ألترا 4K"], _quality, 1);
+    hdr(@"🖥️ جودة الجرافيك & الظلال");
+    row(@[@"منخفض", @"متوسط", @"عالي HD", @"4K ألترا"], _quality, 1);
+    row(@[@"بدون ظل", @"512", @"1024", @"1536", @"2048"], -1, 9);
 
-    addHeader(@"🌤️ وقت النهار والطقس");
-    addChoiceRow(@[@"☀️ نهار", @"🌅 غروب", @"🌙 ليل", @"🌄 فجر"], _timePreset, 2);
-    addChoiceRow(@[@"صافي", @"ضباب بحري", @"غائم", @"🌧️ مطر"], _weatherMode, 3);
+    hdr(@"🌤️ وقت النهار والطقس");
+    row(@[@"☀️ ظهر", @"🌅 غروب", @"🌙 ليل", @"🌄 فجر"], _timePreset, 2);
+    row(@[@"صافي", @"ضباب بحري", @"غائم", @"🌧️ مطر"], _weatherMode, 3);
 
-    addHeader(@"🐊 بدلة لاكوست & شكل شخصية لاما (3D الواقعية)");
-    addChoiceRow(@[@"أخضر DZ", @"أبيض", @"أسود", @"أحمر", @"أزرق", @"ذهبي"], _lacostePreset, 4);
-    addChoiceRow(@[@"لاما 1 (رياضي)", @"لاما 2 (شاب)", @"لاما 3 (حومة)", @"لاما 4 (كاجوال)"], _heroStyle, 5);
+    hdr(@"🐊 بدلة لاكوست & شكل شخصية لاما (3D الواقعية)");
+    row(@[@"أزرق ملكي", @"أخضر DZ", @"أبيض لؤلؤي", @"أسود", @"عنابي", @"سماوي"], _lacostePreset, 4);
+    row(@[@"لاما 1 (رياضي)", @"لاما 2 (شاب)", @"لاما 3 (حومة)", @"لاما 4 (كاجوال)"], _heroStyle, 5);
 
-    addHeader(@"🎛️ ضبط دقيق (الكاميرا · المدى · البوتات · المرور)");
-    addSlider(@"زاوية الرؤية FOV (48–76°)", 48, 76, _hudSnap[101] > 10 ? _hudSnap[101] : 56, 3);
-    addSlider(@"مدى الرؤية (100–420m)", 100, 420, _hudSnap[99] > 10 ? _hudSnap[99] : 260, 1);
-    addSlider(@"كثافة البوتات الجزائريين", 20, 220, 160, 10);
-    addSlider(@"كثافة السيارات (Traffic)", 4, 24, 20, 9);
-    addSlider(@"حساسية الكاميرا", 0.4f, 2.2f, 1.0f, 4);
-    addSlider(@"الإضاءة Exposure", 0.72f, 1.35f, 1.02f, 5);
-    addSlider(@"حيوية الألوان Vibrance", 0.85f, 1.55f, 1.15f, 6);
+    hdr(@"🎛️ الكاميرا · مدى الرؤية · البوتات · المرور");
+    sld(@"زاوية الرؤية FOV (48–76°)", 48, 76, _tel[101] > 10 ? _tel[101] : 56, 3);
+    sld(@"مدى الرؤية (85–420m)", 85, 420, _tel[99] > 10 ? _tel[99] : 260, 1);
+    sld(@"كثافة البوتات الجزائريين", 0, 220, 160, 10);
+    sld(@"كثافة سيارات المرور", 0, 24, 20, 9);
+    sld(@"حساسية الكاميرا", 0.4f, 2.2f, 1.0f, 4);
+    sld(@"الإضاءة Exposure", 0.72f, 1.35f, 1.02f, 5);
+    sld(@"حيوية الألوان Vibrance", 0.85f, 1.55f, 1.15f, 6);
 
-    addHeader(@"⚡ أدوات سريعة");
-    addChoiceRow(@[@"🚔 مسح النجوم", @"💧 ماء ألترا", @"📊 عداد الأداء", @"💾 حفظ الآن"], -1, 6);
+    hdr(@"⚡ أدوات سريعة");
+    row(@[@"🚔 مسح النجوم", @"💧 ماء ألترا", @"📊 عداد الأداء", @"🏪 حانوت عمر", @"💾 حفظ"], -1, 6);
 
-    addHeader(@"📍 تنقل سريع داخل الجزائر العاصمة 16");
-    addChoiceRow(@[@"مقام الشهيد", @"القصبة", @"باب الوادي", @"الصابلات"], -1, 7);
-    addChoiceRow(@[@"حيدرة", @"ديدوش مراد", @"الحراش", @"جامع الجزائر"], -1, 8);
+    hdr(@"📍 تنقل سريع لمعالم الجزائر العاصمة 16");
+    row(@[@"مقام الشهيد", @"القصبة", @"باب الوادي", @"الصابلات"], -1, 7);
+    row(@[@"حيدرة", @"ديدوش مراد", @"الحراش", @"جامع الجزائر"], -1, 8);
 
-    sv.contentSize = CGSizeMake(cw, y + 12.0);
+    sv.contentSize = CGSizeMake(cw, y + 10);
 }
 
-- (void)onSettingChoice:(UIButton *)btn {
+- (void)onSetChoice:(UIButton *)b {
     if (!_engine) return;
-    const int grp = (int)(btn.tag / 100);
-    const int val = (int)(btn.tag % 100);
+    const int grp = (int)(b.tag / 100), val = (int)(b.tag % 100);
     if (grp == 1) {
-        _quality = val;
-        DzEngine_SetQuality(_engine, val);
-        GLKView *v = (GLKView *)self.view;
-        v.drawableMultisample = (val >= 1) ? GLKViewDrawableMultisample4X : GLKViewDrawableMultisampleNone;
+        _quality = val; DzEngine_SetQuality(_engine, val);
+        _glkView.drawableMultisample = (val >= 1) ? GLKViewDrawableMultisample4X : GLKViewDrawableMultisampleNone;
         [self openSettings];
-    } else if (grp == 2) {
-        _timePreset = val;
-        DzEngine_SetTimeOfDay(_engine, val);
-        [self openSettings];
-    } else if (grp == 3) {
-        _weatherMode = val;
-        DzEngine_SetGraphicsSetting(_engine, 8, (float)val);
-        [self openSettings];
-    } else if (grp == 4) {
-        _lacostePreset = val;
-        DzEngine_SetGraphicsSetting(_engine, 12, (float)val);
-        [self openSettings];
-    } else if (grp == 5) {
-        _heroStyle = val;
-        DzEngine_SetGraphicsSetting(_engine, 17, (float)val);
-        [self openSettings];
+    } else if (grp == 2) { _timePreset = val; DzEngine_SetTimeOfDay(_engine, val); [self openSettings]; }
+    else if (grp == 3)   { _weatherMode = val; DzEngine_SetGraphicsSetting(_engine, 8, (float)val); [self openSettings]; }
+    else if (grp == 4)   { _lacostePreset = val; DzEngine_SetGraphicsSetting(_engine, 12, (float)val); [self openSettings]; }
+    else if (grp == 5)   { _heroStyle = val; DzEngine_SetGraphicsSetting(_engine, 17, (float)val); [self openSettings]; }
+    else if (grp == 9)   {
+        static const float kSh[5] = {0, 512, 1024, 1536, 2048};
+        DzEngine_SetGraphicsSetting(_engine, 2, kSh[val % 5]);
+        [self closeModal];
     } else if (grp == 6) {
         if (val == 0) DzEngine_SetGraphicsSetting(_engine, 39, 1.0f);
         else if (val == 1) DzEngine_SetGraphicsSetting(_engine, 15, 1.0f);
         else if (val == 2) { _debugOn = !_debugOn; DzEngine_SetGraphicsSetting(_engine, 28, _debugOn ? 1.0f : 0.0f); }
-        else if (val == 3) [self persistSignedSave];
+        else if (val == 3) { [self openHanout]; return; }
+        else if (val == 4) [self persistSignedSave];
         [self closeModal];
-    } else if (grp == 7) {
-        DzEngine_SetGraphicsSetting(_engine, 14, (float)val);
-        [self closeModal];
-    } else if (grp == 8) {
-        DzEngine_SetGraphicsSetting(_engine, 14, (float)(4 + val));
-        [self closeModal];
-    }
+    } else if (grp == 7) { DzEngine_SetGraphicsSetting(_engine, 14, (float)val); [self closeModal]; }
+    else if (grp == 8)   { DzEngine_SetGraphicsSetting(_engine, 14, (float)(4 + val)); [self closeModal]; }
 }
-
-- (void)onSettingSlider:(UISlider *)sl {
-    if (_engine) DzEngine_SetGraphicsSetting(_engine, (int)sl.tag, sl.value);
-}
+- (void)onSetSlider:(UISlider *)sl { if (_engine) DzEngine_SetGraphicsSetting(_engine, (int)sl.tag, sl.value); }
 
 @end

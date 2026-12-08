@@ -915,6 +915,7 @@ void NativeEngine::RebuildEnvCubemap()
                          GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
         }
     }
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAX_LEVEL, GfxConfig::kEnvCubeMipCount - 1);
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -2058,7 +2059,7 @@ GpuMesh NativeEngine::UploadSceneModel(const AssetForge::SceneModel& model, floa
             b.matKind = 2.0f;
             b.baseLinear = b.baseLinear * 1.12f;
         }
-        else if (mn.find("Glass") != std::string::npos || mn.find("Window") != std::string::npos)
+        else if (!isUltraCar && (mn.find("Glass") != std::string::npos || mn.find("Window") != std::string::npos))
         {
             b.matKind = 4.0f; // Sky-reflecting glass + glowing warm apartment lights at dusk/night!
             b.clearcoat = 0.55f;
