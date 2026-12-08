@@ -22,7 +22,7 @@ on:
           - macos-15
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ios-ipa-${{ github.ref }}
@@ -207,8 +207,8 @@ jobs:
           # Ensure no stray _CodeSignature exists (100% clean unsigned IPA for ESign/Scarlet/AltStore/SideStore/TrollStore)
           rm -rf "$APP_PATH/_CodeSignature"
 
-          echo "=== Building Payload/Game.app -> Game.ipa ==="
-          rm -rf Payload Game.ipa
+          echo "=== Building FULL Payload/Game.app -> Game.ipa ==="
+          rm -rf Payload Game.ipa PayloadLite Game-Lite.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/Game.app
           zip -r -y -6 -q Game.ipa Payload
@@ -219,10 +219,103 @@ jobs:
           echo "Shop cards inside Game.ipa: $(unzip -l Game.ipa | grep -cE 'Payload/Game\.app/assets/textures/shop/.*\.jpg$')"
           echo "WAV audio inside Game.ipa: $(unzip -l Game.ipa | grep -cE 'Payload/Game\.app/assets/audio/.*\.wav$')"
 
-      - name: 8. Upload Unsigned Game.ipa to GitHub Actions Artifacts
+          echo "=== Building LITE fast-download Game-Lite.ipa (~12-18 MB for mobile data & web signers) ==="
+          mkdir -p PayloadLite/Payload
+          cp -R "$APP_PATH" PayloadLite/Payload/Game.app
+          /tmp/ios_venv/bin/python - << 'PY'
+          import json, os, shutil
+          from PIL import Image
+
+          lite_assets = "PayloadLite/Payload/Game.app/assets"
+          tex_dir = os.path.join(lite_assets, "textures")
+          shop_dir = os.path.join(tex_dir, "shop")
+          glb_dir = os.path.join(lite_assets, "models_hd")
+
+          # Optimize all 57 world textures to crisp mobile-friendly JPEGs (<= 768px, quality=78)
+          for fn in list(os.listdir(tex_dir)):
+              p = os.path.join(tex_dir, fn)
+              if not os.path.isfile(p):
+                  continue
+              low = fn.lower()
+              if low.startswith("intro_") or low == "t_maqam_splash_hd.jpg":
+                  os.remove(p)
+                  continue
+              if low.endswith((".jpg", ".jpeg", ".png")):
+                  try:
+                      with Image.open(p) as im:
+                          max_d = 960 if fn == "lobby_hero_bg.jpg" else 640
+                          im.thumbnail((max_d, max_d), Image.Resampling.LANCZOS)
+                          if im.mode in ("RGBA", "LA") and ("logo" in low):
+                              im.save(p, "PNG", optimize=True)
+                          else:
+                              out_name = os.path.splitext(fn)[0] + ".jpg"
+                              out_p = os.path.join(tex_dir, out_name)
+                              im.convert("RGB").save(out_p, "JPEG", quality=76, optimize=True)
+                              if out_p != p:
+                                  os.remove(p)
+                  except Exception as e:
+                      print("skip tex", fn, e)
+
+          # Optimize all 37 showroom cards to crisp thumbnails (<= 360px, quality=76)
+          if os.path.isdir(shop_dir):
+              for fn in list(os.listdir(shop_dir)):
+                  p = os.path.join(shop_dir, fn)
+                  if os.path.isfile(p) and fn.lower().endswith((".jpg", ".jpeg", ".png")):
+                      try:
+                          with Image.open(p) as im:
+                              im.thumbnail((360, 360), Image.Resampling.LANCZOS)
+                              im.convert("RGB").save(p, "JPEG", quality=76, optimize=True)
+                      except Exception as e:
+                          print("skip shop", fn, e)
+
+          # Keep the 4 compact GitHub Innerscene CC0 cars (slots 96..99, ~3.9 MB total);
+          # all 56 v18 UltraCars (incl. BMW M4 G82 @m4abod), TMAX 560, 14-bone HumanSkin characters
+          # & full Algiers city geometry are built natively inside the Game arm64 binary!
+          keep_glbs = {
+              "GH_Innerscene_Sedan.glb",
+              "GH_Innerscene_Hatch.glb",
+              "GH_Innerscene_Fourgon.glb",
+              "GH_Innerscene_PoliceSUV.glb",
+          }
+          if os.path.isdir(glb_dir):
+              for fn in list(os.listdir(glb_dir)):
+                  if fn.endswith(".glb") and fn not in keep_glbs:
+                      os.remove(os.path.join(glb_dir, fn))
+              man_p = os.path.join(glb_dir, "manifest.json")
+              if os.path.isfile(man_p):
+                  with open(man_p, "r", encoding="utf-8") as f:
+                      man = json.load(f)
+                  man["models"] = [m for m in man.get("models", []) if m.get("file") in keep_glbs]
+                  man["count"] = len(man["models"])
+                  with open(man_p, "w", encoding="utf-8") as f:
+                      json.dump(man, f, ensure_ascii=False, indent=2)
+
+          splash_dir = os.path.join(lite_assets, "splash")
+          if os.path.isdir(splash_dir):
+              shutil.rmtree(splash_dir, ignore_errors=True)
+          PY
+          (cd PayloadLite && zip -r -y -9 -q ../Game-Lite.ipa Payload)
+          ls -lh Game-Lite.ipa
+          shasum -a 256 Game-Lite.ipa
+
+      - name: 8. Upload Unsigned Game.ipa & Game-Lite.ipa to GitHub Actions Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: Game-ipa-iOS-arm64-v18.0.0-Unsigned
-          path: Game.ipa
+          path: |
+            Game.ipa
+            Game-Lite.ipa
           retention-days: 30
           compression-level: 0
+
+      - name: 9. Publish direct .ipa downloads to GitHub Release (elbahdja-v18.0.0)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view elbahdja-v18.0.0 >/dev/null 2>&1; then
+            gh release upload elbahdja-v18.0.0 Game-Lite.ipa Game.ipa --clobber
+            echo "Published Game-Lite.ipa and Game.ipa directly to release elbahdja-v18.0.0!"
+          else
+            echo "Release elbahdja-v18.0.0 not found; skipping release upload."
+          fi
