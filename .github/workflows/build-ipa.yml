@@ -1,0 +1,201 @@
+name: Build Unsigned iOS IPA (Game.ipa)
+
+on:
+  push:
+    paths:
+      - 'AlgiersNative/iOS/**'
+      - 'AlgiersNative/Source/**'
+      - 'AlgiersNative/Tools/AssetForge/**'
+      - 'AlgiersNative/Android/app/src/main/cpp/**'
+      - '.github/workflows/build-ipa.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-unsigned-ipa:
+    name: Build Unsigned iOS arm64 Game.ipa (v18.0.0 APEX M4)
+    runs-on: macos-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: 1. Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 2. Check Xcode & install XcodeGen + Python Pillow
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          python3 -m venv /tmp/ios_venv
+          /tmp/ios_venv/bin/pip install --quiet --upgrade pillow
+
+      - name: 3. Stage full HD textures, shop cards, 29 WAVs & 100 CC0 3D GLBs into iOS bundle
+        run: |
+          set -euo pipefail
+          ASSETS="AlgiersNative/iOS/assets"
+          rm -rf "$ASSETS"
+          mkdir -p "$ASSETS/audio" "$ASSETS/textures" "$ASSETS/textures/shop" "$ASSETS/models_hd" "$ASSETS/splash" "$ASSETS/data"
+
+          # Copy 29 WAV engine/street/foley audio clips
+          cp -f AlgiersNative/Content/Audio/*.wav "$ASSETS/audio/"
+
+          # Download core 2K textures + 96 CC0 GLB 3D models via existing verified pipeline
+          /tmp/ios_venv/bin/python AlgiersNative/Tools/fetch_ultra_assets.py "$ASSETS"
+          rm -rf AlgiersNative/iOS/res AlgiersNative/res
+
+          # Stage upgraded photorealistic Algerian textures & lobby backdrop
+          for f in T_Algeria_Flag_Cloth_D.jpg T_Hanout_AmmiOmar_D.jpg T_DGSN_Police_Sign_D.jpg \
+                   T_Algiers_Ground_Real_D.jpg T_Algiers_Asphalt_Cracked_D.jpg T_Algiers_Wall_Street_D.jpg \
+                   T_Algerian_Brick_Yajour_D.jpg T_Algiers_Facade_Rich_D.jpg T_Dz_SidewalkTile.jpg \
+                   T_Dz_Houma_Signs_D.jpg T_Dz_Houma_Signs2_D.jpg \
+                   T_Dz_Clay_Plaster_D.jpg T_Dz_Club_Mural_1.jpg T_Dz_Club_Mural_2.jpg \
+                   intro_01_casbah.jpg intro_02_hero.jpg intro_03_chase.jpg intro_04_djamaa.jpg \
+                   lobby_hero_bg.jpg; do
+            if [ -f "AlgiersNative/Content/Textures/$f" ]; then
+              cp -f "AlgiersNative/Content/Textures/$f" "$ASSETS/textures/$f"
+              rm -f "$ASSETS/textures/${f%.jpg}.png"
+            fi
+          done
+
+          # Convert plaza concrete slab PNG -> crisp JPEG using built-in macOS sips
+          if [ -f "AlgiersNative/Content/Textures/T_Algiers_PlazaGranite_D.png" ]; then
+            sips -s format jpeg -s formatOptions 90 \
+              AlgiersNative/Content/Textures/T_Algiers_PlazaGranite_D.png \
+              --out "$ASSETS/textures/T_Algiers_PlazaGranite_D.jpg" >/dev/null
+            rm -f "$ASSETS/textures/T_Algiers_PlazaGranite_D.png"
+          fi
+
+          # Copy all 37 showroom preview cards (including BMW M4 G82, Brabus G63, Huracan STO, GT-R R35!)
+          cp -f AlgiersNative/Content/Textures/shop/*.jpg "$ASSETS/textures/shop/"
+
+          # Stage 4 GitHub Innerscene CC0 1.0 realistic 3D cars (slots 96..99 -> 100 total GLBs)
+          python3 - << 'PY'
+          import json, os, shutil
+          assets = "AlgiersNative/iOS/assets"
+          man_path = os.path.join(assets, "models_hd", "manifest.json")
+          with open(man_path, "r", encoding="utf-8") as f:
+              man = json.load(f)
+          models = [m for m in man.get("models", []) if m.get("slot", -1) < 96]
+          extras = [
+              (96, "GH_Innerscene_Sedan.glb",     4.55, 16300, "سيدان زرقاء أصلية (CC0)",  "Innerscene Sedan (GitHub CC0)"),
+              (97, "GH_Innerscene_Hatch.glb",     4.18, 19770, "هاتشباك فضية 5 أبواب",     "Innerscene Compact Hatch (GitHub CC0)"),
+              (98, "GH_Innerscene_Fourgon.glb",   5.20, 19937, "فورغون العاصمة أبيض",      "Innerscene Fourgon Van (GitHub CC0)"),
+              (99, "GH_Innerscene_PoliceSUV.glb", 4.78, 20334, "رباعية الأمن الوطني 1548", "Innerscene DGSN Police SUV (GitHub CC0)"),
+          ]
+          for slot, fname, tm, tris, lar, len_ in extras:
+              src = os.path.join("AlgiersNative/Content/Models", fname)
+              dst = os.path.join(assets, "models_hd", fname)
+              if os.path.isfile(src):
+                  shutil.copy2(src, dst)
+                  models.append({
+                      "slot": slot, "file": fname, "bytes": os.path.getsize(dst),
+                      "triangles": tris, "targetMeters": tm, "fitAxis": "max",
+                      "kind": "car", "yawFixRad": 3.1416, "labelAr": lar, "labelEn": len_,
+                      "license": "CC0-1.0 (Innerscene 3D Library via GitHub)"
+                  })
+          man["models"] = models
+          man["count"] = len(models)
+          man["totalTriangles"] = sum(m.get("triangles", 0) for m in models)
+          with open(man_path, "w", encoding="utf-8") as f:
+              json.dump(man, f, ensure_ascii=False, indent=2)
+          print(f"Staged {len(models)} GLBs ({man['totalTriangles']:,} triangles)")
+          PY
+
+          echo "Staged textures: $(ls "$ASSETS/textures" | wc -l) | shop: $(ls "$ASSETS/textures/shop" | wc -l) | wav: $(ls "$ASSETS/audio" | wc -l) | glb: $(ls "$ASSETS/models_hd"/*.glb | wc -l)"
+
+      - name: 4. Generate iOS AppIcon asset catalog (Assets.xcassets)
+        run: |
+          set -euo pipefail
+          ICON_SRC="AlgiersNative/Content/Textures/Icon_Apex_1024.png"
+          ICON_DIR="AlgiersNative/iOS/Assets.xcassets/AppIcon.appiconset"
+          mkdir -p "$ICON_DIR"
+          cat <<'JSON' > AlgiersNative/iOS/Assets.xcassets/Contents.json
+          {
+            "info": { "author": "xcode", "version": 1 }
+          }
+          JSON
+          sips -z 120 120 "$ICON_SRC" --out "$ICON_DIR/icon-60@2x.png" >/dev/null
+          sips -z 180 180 "$ICON_SRC" --out "$ICON_DIR/icon-60@3x.png" >/dev/null
+          sips -z 152 152 "$ICON_SRC" --out "$ICON_DIR/icon-76@2x.png" >/dev/null
+          sips -z 167 167 "$ICON_SRC" --out "$ICON_DIR/icon-83.5@2x.png" >/dev/null
+          sips -z 1024 1024 "$ICON_SRC" --out "$ICON_DIR/icon-1024.png" >/dev/null
+          cat <<'JSON' > "$ICON_DIR/Contents.json"
+          {
+            "images": [
+              { "filename": "icon-60@2x.png",   "idiom": "iphone",        "scale": "2x", "size": "60x60" },
+              { "filename": "icon-60@3x.png",   "idiom": "iphone",        "scale": "3x", "size": "60x60" },
+              { "filename": "icon-76@2x.png",   "idiom": "ipad",          "scale": "2x", "size": "76x76" },
+              { "filename": "icon-83.5@2x.png", "idiom": "ipad",          "scale": "2x", "size": "83.5x83.5" },
+              { "filename": "icon-1024.png",    "idiom": "ios-marketing", "scale": "1x", "size": "1024x1024" }
+            ],
+            "info": { "author": "xcode", "version": 1 }
+          }
+          JSON
+
+      - name: 5. Generate Xcode project via XcodeGen
+        working-directory: AlgiersNative/iOS
+        run: |
+          set -euo pipefail
+          xcodegen generate --spec project.yml
+          ls -la AlgerHomti.xcodeproj
+
+      - name: 6. Compile Game.app for iOS arm64 (Unsigned — zero Apple Developer cert needed)
+        working-directory: AlgiersNative/iOS
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project AlgerHomti.xcodeproj \
+            -scheme Game \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
+            ONLY_ACTIVE_ARCH=NO \
+            build
+
+      - name: 7. Package Payload/Game.app -> Game.ipa & verify Mach-O arm64 binary
+        run: |
+          set -euo pipefail
+          APP_PATH="AlgiersNative/iOS/build/Build/Products/Release-iphoneos/Game.app"
+          test -d "$APP_PATH"
+          test -f "$APP_PATH/Game"
+          test -f "$APP_PATH/Info.plist"
+          test -d "$APP_PATH/assets/textures"
+          test -d "$APP_PATH/assets/models_hd"
+
+          echo "=== Binary architecture verification ==="
+          file "$APP_PATH/Game"
+          lipo -info "$APP_PATH/Game"
+          # Ensure no stray _CodeSignature exists (100% clean unsigned IPA for ESign/Scarlet/AltStore/SideStore/TrollStore)
+          rm -rf "$APP_PATH/_CodeSignature"
+
+          echo "=== Building Payload/Game.app -> Game.ipa ==="
+          rm -rf Payload Game.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/Game.app
+          zip -r -y -6 -q Game.ipa Payload
+          ls -lh Game.ipa
+          shasum -a 256 Game.ipa
+          echo "GLB count inside Game.ipa: $(unzip -l Game.ipa | grep -cE 'Payload/Game\.app/assets/models_hd/.*\.glb$')"
+          echo "Texture count inside Game.ipa: $(unzip -l Game.ipa | grep -cE 'Payload/Game\.app/assets/textures/[^/]+\.(jpg|png)$')"
+          echo "Shop cards inside Game.ipa: $(unzip -l Game.ipa | grep -cE 'Payload/Game\.app/assets/textures/shop/.*\.jpg$')"
+          echo "WAV audio inside Game.ipa: $(unzip -l Game.ipa | grep -cE 'Payload/Game\.app/assets/audio/.*\.wav$')"
+
+      - name: 8. Upload Unsigned Game.ipa to GitHub Actions Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Game-ipa-iOS-arm64-v18.0.0-Unsigned
+          path: Game.ipa
+          retention-days: 30
+          compression-level: 0

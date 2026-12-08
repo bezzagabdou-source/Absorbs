@@ -778,6 +778,8 @@ void NativeEngine::BuildShadowFBO(int size, int cascades)
     const int atlasW = size * cascades;
     const int atlasH = size;
 
+    GLint prevFbo = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prevFbo);
     glGenFramebuffers(1, &shadowFbo_);
     glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo_);
 
@@ -814,7 +816,7 @@ void NativeEngine::BuildShadowFBO(int size, int cascades)
         shadowCascades_ = 0;
     }
     glBindTexture(GL_TEXTURE_2D, 0);
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(prevFbo));
 }
 
 void NativeEngine::RebuildEnvCubemap()
@@ -6187,14 +6189,20 @@ void NativeEngine::StepSimulation(float dt)
             leanDeg = RadToDeg(cs.bodyRollRad);
             tireSqueal = cs.tireSqueal01;
             activePlateStr_ = cs.plate.formatted;
-            activeVehNameAr_ = sp.displayNameAr;
+            const int uId = carUltraId_[activeVehicleIdx_ - 1];
+            activeVehNameAr_ = (uId >= 0 && uId < ULTRA_CAR_COUNT)
+                ? std::string(AssetForge::kUltraCarCatalog[uId].nameEn)
+                : std::string(sp.displayNameAr);
         }
         else
         {
+            const int nearU = (nearVehicleIdx_ >= 1 && nearVehicleIdx_ <= 7) ? carUltraId_[nearVehicleIdx_ - 1] : -1;
             activeVehNameAr_ = (nearVehicleIdx_ == 0 && nearVehicleDist_ < 6.5f)
                 ? "TMAX 560 قريب"
                 : (nearVehicleIdx_ >= 1 && nearVehicleDist_ < 6.5f)
-                    ? carCatalog_[static_cast<size_t>(nearVehicleIdx_ - 1)].displayNameAr
+                    ? ((nearU >= 0 && nearU < ULTRA_CAR_COUNT)
+                        ? std::string(AssetForge::kUltraCarCatalog[nearU].nameEn)
+                        : std::string(carCatalog_[static_cast<size_t>(nearVehicleIdx_ - 1)].displayNameAr))
                     : "على الأقدام · Lacoste";
             activePlateStr_ = "الجزائر 16";
         }
@@ -6738,6 +6746,10 @@ void NativeEngine::RenderFrame(float dtSec)
     const Mat4 lightVP1 = useFarCascade ? lastFarLightVP_ : lightVP;
     ++shadowFrameCounter_;
 
+    // Preserve caller's default screen FBO (0 on Android EGL, non-zero GLKView FBO on iOS!)
+    GLint screenFbo = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &screenFbo);
+
     const auto tShStart = SteadyClock::now();
     if (shadowFbo_ != 0 && !paused_)
     {
@@ -6746,7 +6758,7 @@ void NativeEngine::RenderFrame(float dtSec)
     const auto tShEnd = SteadyClock::now();
 
     // Main viewport pass
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(screenFbo));
     glViewport(0, 0, viewW_, viewH_);
     glClearColor(fogColor_.x, fogColor_.y, fogColor_.z, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
