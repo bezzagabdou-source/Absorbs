@@ -1,19 +1,21 @@
 #import "GameViewController.h"
 #import "GameAudioIOS.h"
 #import <QuartzCore/QuartzCore.h>
+#ifndef GLES_SILENCE_DEPRECATION
+#  define GLES_SILENCE_DEPRECATION 1
+#endif
+#import <OpenGLES/ES3/gl.h>
 
-#include "NativeEngine.h"
-#include "UltraCarFleet.h"
+#include "EngineBridgeIOS.h"
 #include "GlbLoaderIOS.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdio>
 #include <memory>
 #include <string>
 #include <vector>
-
-using ElBahdja::Android::NativeEngine;
 
 namespace {
 
@@ -298,7 +300,7 @@ static const char* ThumbForUltra(int uid) {
 
 @implementation GameViewController {
     EAGLContext *_glContext;
-    std::unique_ptr<NativeEngine> _engine;
+    DzEngineHandle *_engine;
     std::unique_ptr<ElBahdja::iOS::GlbLoaderIOS> _glbLoader;
     GameAudioIOS *_audio;
     std::string _assetsRoot;
@@ -380,24 +382,27 @@ static const char* ThumbForUltra(int uid) {
     // 4x hardware MSAA for crisp razor-sharp car curves & zero sparkling pixel shimmer!
     glkView.drawableMultisample = (_quality >= 1) ? GLKViewDrawableMultisample4X : GLKViewDrawableMultisampleNone;
     // Full crisp native Retina resolution (capped cleanly at 2x-3x)
-    glkView.contentScaleFactor = (_quality == 0) ? MIN([UIScreen mainScreen].scale, 2.0f) : [UIScreen mainScreen].scale;
+    const CGFloat screenScale = [UIScreen mainScreen].scale;
+    glkView.contentScaleFactor = (_quality == 0) ? (screenScale > 2.0 ? 2.0 : screenScale) : screenScale;
     self.preferredFramesPerSecond = 60;
     self.pauseOnWillResignActive = YES;
     self.resumeOnDidBecomeActive = YES;
 
     [EAGLContext setCurrentContext:_glContext];
-    _engine = std::make_unique<NativeEngine>();
+    _engine = DzEngine_Create();
     _glbLoader = std::make_unique<ElBahdja::iOS::GlbLoaderIOS>();
     _audio = [[GameAudioIOS alloc] initWithAssetsRoot:bundleAssets];
 
-    _glInitialized = _engine->InitGL() ? YES : NO;
+    _glInitialized = DzEngine_InitGL(_engine) ? YES : NO;
     if (_glInitialized) {
-        _engine->SetQuality(_quality);
-        _engine->SetPaused(true);
+        DzEngine_SetQuality(_engine, _quality);
+        DzEngine_SetPaused(_engine, 1);
         for (int s : kCriticalSlots) [self uploadTextureSlot:s];
         _glbLoader->Start(_assetsRoot, _quality);
     } else {
-        NSLog(@"[AlgerHomti] NativeEngine::InitGL failed: %s", _engine->GetLastInitError().c_str());
+        char errBuf[512] = {};
+        DzEngine_GetLastInitError(_engine, errBuf, sizeof(errBuf));
+        NSLog(@"[AlgerHomti] NativeEngine::InitGL failed: %s", errBuf);
     }
 
     [self buildHudUI];
@@ -409,7 +414,11 @@ static const char* ThumbForUltra(int uid) {
     if (_glbLoader) _glbLoader->Stop();
     if (_engine && _glContext) {
         [EAGLContext setCurrentContext:_glContext];
-        _engine->ShutdownGL();
+        DzEngine_ShutdownGL(_engine);
+    }
+    if (_engine) {
+        DzEngine_Destroy(_engine);
+        _engine = nullptr;
     }
     if ([EAGLContext currentContext] == _glContext) {
         [EAGLContext setCurrentContext:nil];
@@ -419,7 +428,7 @@ static const char* ThumbForUltra(int uid) {
 - (void)setGamePaused:(BOOL)paused {
     self.paused = paused;
     [_audio setPaused:paused || _inLobby];
-    if (_engine) _engine->SetPaused(paused || _inLobby);
+    if (_engine) DzEngine_SetPaused(_engine, (paused || _inLobby) ? 1 : 0);
 }
 
 - (void)uploadTextureSlot:(int)slot {
@@ -436,7 +445,7 @@ static const char* ThumbForUltra(int uid) {
     if (!ElBahdja::iOS::DecodeImageFileRGBA(base + ".jpg", cap, rgba, w, h)) {
         if (!ElBahdja::iOS::DecodeImageFileRGBA(base + ".png", cap, rgba, w, h)) return;
     }
-    _engine->UploadTextureRGBA(slot, w, h, rgba.data());
+    DzEngine_UploadTextureRGBA(_engine, slot, w, h, rgba.data());
 }
 
 #pragma mark - GLKViewController Frame Loop
@@ -452,7 +461,7 @@ static const char* ThumbForUltra(int uid) {
     const int dh = (int)view.drawableHeight;
     if (dw > 0 && dh > 0 && (dw != _lastW || dh != _lastH)) {
         _lastW = dw; _lastH = dh;
-        _engine->Resize(dw, dh);
+        DzEngine_Resize(_engine, dw, dh);
     }
 
     // Progressive non-blocking streaming (1 texture/frame + 1 GLB every 2 frames = ZERO stutter!)
@@ -461,22 +470,22 @@ static const char* ThumbForUltra(int uid) {
         [self uploadTextureSlot:_nextTexSlot++];
     }
     if ((++_frameCounter & 1) == 0 && _glbLoader) {
-        _glbLoader->UploadPendingOnGLThread(*_engine, 1);
+        _glbLoader->UploadPendingOnGLThread(_engine, 1);
     }
 
     // Push smooth touch controls
-    _engine->SetMoveStick(_stickX, _stickY);
-    _engine->SetHoldFlags(_sprintHold, _attackHold, NO, _jumpHold);
+    DzEngine_SetMoveStick(_engine, _stickX, _stickY);
+    DzEngine_SetHoldFlags(_engine, _sprintHold ? 1 : 0, _attackHold ? 1 : 0, 0, _jumpHold ? 1 : 0);
     const float steer = (_leftHold ? -1.0f : 0.0f) + (_rightHold ? 1.0f : 0.0f);
-    _engine->SetDrivingControls(_gasHold ? 1.0f : 0.0f, _brakeHold ? 1.0f : 0.0f,
-                                steer, _handbrakeHold, _wheelieHold);
+    DzEngine_SetDrivingControls(_engine, _gasHold ? 1.0f : 0.0f, _brakeHold ? 1.0f : 0.0f,
+                                steer, _handbrakeHold ? 1 : 0, _wheelieHold ? 1 : 0);
 
     const float dt = std::clamp((float)self.timeSinceLastDraw, 0.004f, 0.050f);
-    _engine->RenderFrame(dt);
+    DzEngine_RenderFrame(_engine, dt);
 
     // Drain audio events
     int evBuf[16];
-    const int nEv = _engine->DrainAudioEvents(evBuf, 16);
+    const int nEv = DzEngine_DrainAudioEvents(_engine, evBuf, 16);
     for (int i = 0; i < nEv; ++i) {
         [_audio handleAudioEvent:evBuf[i]];
     }
@@ -489,7 +498,7 @@ static const char* ThumbForUltra(int uid) {
 
 - (void)refreshHud {
     float s[208] = {};
-    _engine->CopyHudTelemetry(s, 208);
+    DzEngine_CopyHudTelemetry(_engine, s, 208);
     const int mode = (int)std::round(s[8]); // 0=foot, 1=TMAX, 2=car
     const float spd = std::max(0.0f, s[4]);
     const float hp  = std::clamp(s[19], 0.0f, 100.0f);
@@ -507,10 +516,12 @@ static const char* ThumbForUltra(int uid) {
         _gasHold = _brakeHold = _leftHold = _rightHold = _handbrakeHold = _wheelieHold = NO;
     }
 
-    std::string vName = _engine->GetActiveVehicleNameAr();
-    std::string plate = _engine->GetActivePlateString();
-    _lblVehName.text = [NSString stringWithUTF8String:vName.c_str()];
-    _lblPlate.text = [NSString stringWithFormat:@"🇩🇿 %@", [NSString stringWithUTF8String:plate.c_str()]];
+    char vName[192] = {};
+    char plate[64] = {};
+    DzEngine_GetActiveVehicleNameAr(_engine, vName, sizeof(vName));
+    DzEngine_GetActivePlateString(_engine, plate, sizeof(plate));
+    _lblVehName.text = [NSString stringWithUTF8String:vName];
+    _lblPlate.text = [NSString stringWithFormat:@"🇩🇿 %@", [NSString stringWithUTF8String:plate]];
     _lblSpeed.text = (mode == 0)
         ? [NSString stringWithFormat:@"%d km/h", (int)std::round(spd)]
         : [NSString stringWithFormat:@"%d km/h  ·  G%d", (int)std::round(spd), std::max(1, (int)std::round(s[7]))];
@@ -577,7 +588,7 @@ static const char* ThumbForUltra(int uid) {
     };
     _touchPad.onCamDrag = ^(float dx, float dy) {
         __strong typeof(weakSelf) s = weakSelf;
-        if (s && s->_engine) s->_engine->AddCameraDrag(dx, dy);
+        if (s && s->_engine) DzEngine_AddCameraDrag(s->_engine, dx, dy);
     };
     [_hudRoot addSubview:_touchPad];
 
@@ -777,7 +788,7 @@ static const char* ThumbForUltra(int uid) {
     btnNitro.tag = 206;
     btnNitro.onHoldChange = ^(BOOL p){
         __strong typeof(weakSelf) s = weakSelf;
-        if (s && s->_engine) { s->_nitroHold = p; s->_engine->SetGraphicsSetting(18, p ? 1.0f : 0.0f); }
+        if (s && s->_engine) { s->_nitroHold = p; DzEngine_SetGraphicsSetting(s->_engine, 18, p ? 1.0f : 0.0f); }
     };
 
     _btnWheelie = [self makeHoldBtn:@"🏍️\nويلي" size:CGSizeMake(56, 48)
@@ -937,7 +948,7 @@ static const char* ThumbForUltra(int uid) {
 - (void)startGameFromLobby {
     _inLobby = NO;
     _hudRoot.hidden = NO;
-    if (_engine) _engine->SetPaused(false);
+    if (_engine) DzEngine_SetPaused(_engine, 0);
     [_audio startAmbient];
     [UIView animateWithDuration:0.30 animations:^{
         self->_lobbyOverlay.alpha = 0.0f;
@@ -969,36 +980,36 @@ static const char* ThumbForUltra(int uid) {
     }
 }
 
-- (void)toggleMount   { if (_engine) _engine->TriggerAction(1, 0); }
-- (void)toggleSmoke   { if (_engine) _engine->TriggerAction(2, 0); }
-- (void)triggerHorn   { if (_engine) _engine->TriggerAction(6, 0); }
-- (void)toggleLights  { if (_engine) _engine->SetGraphicsSetting(19, -1.0f); }
-- (void)cycleCamera   { if (_engine) _engine->SetGraphicsSetting(21, -1.0f); }
+- (void)toggleMount   { if (_engine) DzEngine_TriggerAction(_engine, 1, 0); }
+- (void)toggleSmoke   { if (_engine) DzEngine_TriggerAction(_engine, 2, 0); }
+- (void)triggerHorn   { if (_engine) DzEngine_TriggerAction(_engine, 6, 0); }
+- (void)toggleLights  { if (_engine) DzEngine_SetGraphicsSetting(_engine, 19, -1.0f); }
+- (void)cycleCamera   { if (_engine) DzEngine_SetGraphicsSetting(_engine, 21, -1.0f); }
 
 - (void)cycleWeapon {
     _weaponSlot = (_weaponSlot + 1) % 3;
-    if (_engine) _engine->TriggerAction(4, _weaponSlot);
+    if (_engine) DzEngine_TriggerAction(_engine, 4, _weaponSlot);
     NSArray *names = @[@"✊ بدون سلاح", @"🔪 خنجر كروندري", @"🔫 مسدس 9mm"];
     [self showToast:names[_weaponSlot]];
 }
 
 - (void)cycleTime {
     _timePreset = (_timePreset + 1) % 4;
-    if (_engine) _engine->SetTimeOfDay(_timePreset);
+    if (_engine) DzEngine_SetTimeOfDay(_engine, _timePreset);
     NSArray *labels = @[@"☀️ نهار", @"🌅 غروب", @"🌙 ليل", @"🌤️ فجر"];
     [_btnTime setTitle:labels[_timePreset] forState:UIControlStateNormal];
 }
 
 - (void)cycleQuality {
     _quality = (_quality + 1) % 4;
-    if (_engine) _engine->SetQuality(_quality);
+    if (_engine) DzEngine_SetQuality(_engine, _quality);
     [_btnQuality setTitle:[self qualityLabel:_quality] forState:UIControlStateNormal];
     [self showToast:[NSString stringWithFormat:@"الجرافيك: %@", [self qualityLabel:_quality]]];
 }
 
 - (void)cycleTeleport {
     _teleportIdx = (_teleportIdx + 1) % 6;
-    if (_engine) _engine->SetGraphicsSetting(14, (float)_teleportIdx);
+    if (_engine) DzEngine_SetGraphicsSetting(_engine, 14, (float)_teleportIdx);
     NSArray *spots = @[@"🏛️ مقام الشهيد", @"🕌 جامع الجزائر", @"🌊 باب الواد", @"🏰 القصبة", @"☕ مقهى البهجة", @"🏖️ الصابلات"];
     [self showToast:spots[_teleportIdx]];
 }
@@ -1095,13 +1106,13 @@ static const char* ThumbForUltra(int uid) {
     }
     _showroomOverlay.hidden = NO;
     [self.view bringSubviewToFront:_showroomOverlay];
-    if (_engine) _engine->SetPaused(true);
+    if (_engine) DzEngine_SetPaused(_engine, 1);
     dispatch_async(dispatch_get_main_queue(), ^{ [self rebuildShowroomGrid]; });
 }
 
 - (void)closeShowroom {
     _showroomOverlay.hidden = YES;
-    if (_engine && !_inLobby) _engine->SetPaused(false);
+    if (_engine && !_inLobby) DzEngine_SetPaused(_engine, 0);
 }
 
 - (void)onShowroomTab:(UIButton *)sender {
@@ -1113,21 +1124,33 @@ static const char* ThumbForUltra(int uid) {
     const int slot = (int)sender.tag;
     [self closeShowroom];
     if (_engine) {
-        _engine->SetGraphicsSetting(13 /* SET_GARAGE_VEHICLE */, (float)slot);
+        DzEngine_SetGraphicsSetting(_engine, 13 /* SET_GARAGE_VEHICLE */, (float)slot);
     }
+    DzUltraCarInfo info{};
     if (slot == 41) [self showToast:@"👑 تم استدعاء BMW M4 Competition G82 (@m4abod)!"];
-    else if (slot >= 41) [self showToast:[NSString stringWithFormat:@"🚘 %s", ElBahdja::AssetForge::kUltraCarCatalog[slot - 41].nameEn]];
+    else if (slot >= 41 && DzUltraCar_GetInfo(slot - 41, &info))
+        [self showToast:[NSString stringWithFormat:@"🚘 %s", info.nameEn]];
     else [self showToast:@"🚘 تم استدعاء المركبة!"];
 }
 
 - (void)rebuildShowroomGrid {
     for (UIView *v in _showroomScroll.subviews) [v removeFromSuperview];
-    struct Item { int slot; NSString *title; NSString *sub; const char *thumb; UIColor *swatch; BOOL hero; };
+    struct Item {
+        int slot;
+        std::string title;
+        std::string sub;
+        const char *thumb;
+        uint8_t r, g, b;
+        bool hasSwatch;
+        bool hero;
+    };
     std::vector<Item> items;
 
     // 56 new v18.0.0 UltraCarFleet cars (slots 41..96)
-    for (int i = 0; i < ElBahdja::AssetForge::kUltraCarCount; ++i) {
-        const auto& d = ElBahdja::AssetForge::kUltraCarCatalog[i];
+    const int ultraCnt = DzUltraCar_GetCount();
+    for (int i = 0; i < ultraCnt; ++i) {
+        DzUltraCarInfo d{};
+        if (!DzUltraCar_GetInfo(i, &d)) continue;
         int cat = (i <= 29) ? 2 : (i <= 50 ? 3 : 4);
         BOOL keep = (_showroomTab == 0) || (_showroomTab == 1)
                  || (_showroomTab == 2 && cat == 2)
@@ -1135,10 +1158,10 @@ static const char* ThumbForUltra(int uid) {
                  || (_showroomTab == 4 && cat == 4);
         if (!keep) continue;
         int ch = (int)std::round(d.powerKw * 1.35962f);
-        NSString *t = [NSString stringWithUTF8String:d.nameEn];
-        NSString *s = [NSString stringWithFormat:@"%d ch · %d km/h · %@", ch, (int)std::round(d.topSpeedKmh), d.awd ? @"AWD" : @"RWD"];
-        UIColor *sw = [UIColor colorWithRed:d.paintR/255.0 green:d.paintG/255.0 blue:d.paintB/255.0 alpha:1.0];
-        items.push_back({41 + i, t, s, ThumbForUltra(i), sw, i == 0});
+        char subBuf[96];
+        std::snprintf(subBuf, sizeof(subBuf), "%d ch · %d km/h · %s",
+                      ch, (int)std::round(d.topSpeedKmh), d.awd ? "AWD" : "RWD");
+        items.push_back({41 + i, d.nameEn, subBuf, ThumbForUltra(i), d.paintR, d.paintG, d.paintB, true, i == 0});
     }
     // 41 classic Algerian vehicles & motorcycles
     for (const auto& c : kClassicVehicles) {
@@ -1146,14 +1169,16 @@ static const char* ThumbForUltra(int uid) {
                  || (_showroomTab == 4 && c.cat == 4)
                  || (_showroomTab == 5 && c.cat == 1);
         if (!keep) continue;
-        items.push_back({c.slot, [NSString stringWithUTF8String:c.titleAr], (c.cat == 1 ? @"دراجة / سكوتر 16" : @"كلاسيكية جزائرية CC0"), c.thumb, nil, c.slot == 0});
+        items.push_back({c.slot, c.titleAr, (c.cat == 1 ? "دراجة / سكوتر 16" : "كلاسيكية جزائرية CC0"),
+                         c.thumb, 0, 0, 0, false, c.slot == 0});
     }
 
-    const CGFloat W = MAX(_showroomScroll.bounds.size.width, 520.0f);
-    const int cols = (W > 680.0f) ? 4 : 3;
-    const CGFloat gap = 8.0f;
+    const CGFloat rawW = _showroomScroll.bounds.size.width;
+    const CGFloat W = (rawW > 520.0) ? rawW : 520.0;
+    const int cols = (W > 680.0) ? 4 : 3;
+    const CGFloat gap = 8.0;
     const CGFloat cardW = (W - gap * (cols - 1)) / cols;
-    const CGFloat cardH = 128.0f;
+    const CGFloat cardH = 128.0;
 
     for (size_t idx = 0; idx < items.size(); ++idx) {
         const auto& it = items[idx];
@@ -1179,9 +1204,9 @@ static const char* ThumbForUltra(int uid) {
         iv.userInteractionEnabled = NO;
         [card addSubview:iv];
 
-        if (it.swatch) {
+        if (it.hasSwatch) {
             UIView *dot = [[UIView alloc] initWithFrame:CGRectMake(cardW - 22, 5, 17, 17)];
-            dot.backgroundColor = it.swatch;
+            dot.backgroundColor = [UIColor colorWithRed:it.r/255.0 green:it.g/255.0 blue:it.b/255.0 alpha:1.0];
             dot.layer.cornerRadius = 8.5f;
             dot.layer.borderColor = [UIColor whiteColor].CGColor;
             dot.layer.borderWidth = 1.4f;
@@ -1201,14 +1226,14 @@ static const char* ThumbForUltra(int uid) {
         }
 
         UILabel *l1 = [[UILabel alloc] initWithFrame:CGRectMake(6, 82, cardW - 12, 20)];
-        l1.text = it.title;
+        l1.text = [NSString stringWithUTF8String:it.title.c_str()];
         l1.font = [UIFont boldSystemFontOfSize:11];
         l1.textColor = [UIColor whiteColor];
         l1.lineBreakMode = NSLineBreakByTruncatingTail;
         [card addSubview:l1];
 
         UILabel *l2 = [[UILabel alloc] initWithFrame:CGRectMake(6, 102, cardW - 12, 18)];
-        l2.text = it.sub;
+        l2.text = [NSString stringWithUTF8String:it.sub.c_str()];
         l2.font = [UIFont systemFontOfSize:9.5 weight:UIFontWeightSemibold];
         l2.textColor = [UIColor colorWithRed:0.58 green:0.86 blue:1.0 alpha:0.95];
         [card addSubview:l2];

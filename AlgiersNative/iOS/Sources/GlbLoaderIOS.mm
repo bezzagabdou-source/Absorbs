@@ -1,7 +1,6 @@
 #import <UIKit/UIKit.h>
 #import <CoreGraphics/CoreGraphics.h>
 #include "GlbLoaderIOS.h"
-#include "NativeEngine.h"
 
 #include <algorithm>
 #include <chrono>
@@ -435,8 +434,9 @@ void GlbLoaderIOS::Stop()
     readyQueue_.clear();
 }
 
-int GlbLoaderIOS::UploadPendingOnGLThread(Android::NativeEngine& engine, int maxPerFrame)
+int GlbLoaderIOS::UploadPendingOnGLThread(DzEngineHandle* engine, int maxPerFrame)
 {
+    if (!engine) return 0;
     int uploaded = 0;
     for (int i = 0; i < maxPerFrame; ++i)
     {
@@ -447,7 +447,8 @@ int GlbLoaderIOS::UploadPendingOnGLThread(Android::NativeEngine& engine, int max
             item = std::move(readyQueue_.front());
             readyQueue_.pop_front();
         }
-        engine.UploadExternalMesh(
+        DzEngine_UploadExternalMesh(
+            engine,
             item.slot,
             item.pnuVerts.data(), static_cast<int>(item.pnuVerts.size() / 8u),
             item.indices.data(), static_cast<int>(item.indices.size()),
@@ -482,7 +483,7 @@ void GlbLoaderIOS::WorkerLoop(std::string assetsRoot, int maxTexDim)
         {
             if (![e isKindOfClass:[NSDictionary class]]) continue;
             const int slot = e[@"slot"] ? [e[@"slot"] intValue] : -1;
-            if (slot < 0 || slot >= Android::EXT_GLB_COUNT) continue;
+            if (slot < 0 || slot >= DZ_EXT_GLB_COUNT) continue;
             if (slot == 60 || slot == 61 || slot == 62 || slot == 71 ||
                 slot == 66 || slot == 67 || slot == 6  || slot == 7  || slot == 99)
                 [p0 addObject:e];

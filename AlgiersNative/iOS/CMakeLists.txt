@@ -13,6 +13,8 @@ add_executable(Game MACOSX_BUNDLE
     Sources/main.m
     Sources/AppDelegate.h
     Sources/AppDelegate.mm
+    Sources/EngineBridgeIOS.h
+    Sources/EngineBridgeIOS.cpp
     Sources/GameAudioIOS.h
     Sources/GameAudioIOS.mm
     Sources/GlbLoaderIOS.h

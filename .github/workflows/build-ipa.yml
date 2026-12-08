@@ -168,8 +168,8 @@ jobs:
       - name: 6. Compile Game.app for iOS arm64 (Unsigned — zero Apple Developer cert needed)
         working-directory: AlgiersNative/iOS
         run: |
-          set -euo pipefail
-          xcodebuild \
+          set -o pipefail
+          if ! xcodebuild \
             -project AlgerHomti.xcodeproj \
             -scheme Game \
             -configuration Release \
@@ -181,7 +181,14 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             AD_HOC_CODE_SIGNING_ALLOWED=NO \
             ONLY_ACTIVE_ARCH=NO \
-            build
+            build > /tmp/xcodebuild.log 2>&1; then
+            tail -n 120 /tmp/xcodebuild.log
+            grep -E '(error:|fatal error:|Undefined symbols|ld:|FAILED)' /tmp/xcodebuild.log | head -n 10 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 65
+          fi
+          tail -n 12 /tmp/xcodebuild.log
 
       - name: 7. Package Payload/Game.app -> Game.ipa & verify Mach-O arm64 binary
         run: |

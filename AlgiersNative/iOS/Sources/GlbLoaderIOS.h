@@ -8,7 +8,7 @@
 #include <thread>
 #include <vector>
 
-namespace ElBahdja::Android { class NativeEngine; }
+#include "EngineBridgeIOS.h"
 
 namespace ElBahdja::iOS
 {
@@ -37,7 +37,7 @@ public:
 
     void Start(const std::string& assetsRoot, int qualityLevel);
     void Stop();
-    int UploadPendingOnGLThread(Android::NativeEngine& engine, int maxPerFrame);
+    int UploadPendingOnGLThread(DzEngineHandle* engine, int maxPerFrame);
 
     int GetUploadedCount() const noexcept { return uploadedCount_.load(); }
     int GetTotalCount() const noexcept { return totalCount_.load(); }
