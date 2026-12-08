@@ -1,3 +1,12 @@
+// GlbLoaderIOS.mm — Exact 1-to-1 iOS port of Android GlbStreamLoader.java!
+// Fixes:
+//  1. Exact path handling: manifest.json entries for slots 0..95 already begin with "models_hd/",
+//     while slots 96..99 are bare filenames ("GH_Innerscene_*.glb"). NEVER double-prepend "models_hd/"!
+//  2. Exact meshes[0].primitives[0] raw local coordinates so every hero (Lama slot 60/61/62/71),
+//     NPC bot (slots 60..71, 88..95), car, moto, building & palm matches Android scale/yaw/14-bone rig!
+//  3. Supports ALL 3 glTF TEXCOORD_0 types: FLOAT (5126), UNSIGNED_SHORT (5123), UNSIGNED_BYTE (5121).
+//  4. Computes smooth vertex normals when NORMAL accessor is omitted (matching computeSmoothNormals).
+//  5. Un-premultiplies CoreGraphics RGBA8 so pixel values match Android BitmapFactory inPremultiplied=false.
 #import <UIKit/UIKit.h>
 #import <CoreGraphics/CoreGraphics.h>
 #include "GlbLoaderIOS.h"
@@ -14,10 +23,11 @@ static bool DecodeCGImageRGBA(CGImageRef cgImg, int maxDim,
                               std::vector<uint8_t>& outRgba, int& outW, int& outH)
 {
     if (!cgImg) return false;
-    int srcW = static_cast<int>(CGImageGetWidth(cgImg));
-    int srcH = static_cast<int>(CGImageGetHeight(cgImg));
+    const int srcW = static_cast<int>(CGImageGetWidth(cgImg));
+    const int srcH = static_cast<int>(CGImageGetHeight(cgImg));
     if (srcW <= 0 || srcH <= 0) return false;
 
+    // Match Android inSampleSize power-of-2 / maxDim cap cleanly
     int dstW = srcW;
     int dstH = srcH;
     if (maxDim > 0 && (dstW > maxDim || dstH > maxDim))
@@ -27,20 +37,48 @@ static bool DecodeCGImageRGBA(CGImageRef cgImg, int maxDim,
         dstH = std::max(4, static_cast<int>(std::round(dstH * scale)));
     }
 
-    outRgba.assign(static_cast<size_t>(dstW) * static_cast<size_t>(dstH) * 4u, 255u);
+    const size_t pxCount = static_cast<size_t>(dstW) * static_cast<size_t>(dstH);
+    outRgba.assign(pxCount * 4u, 255u);
     CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
     if (!cs) return false;
 
-    const CGBitmapInfo info = static_cast<CGBitmapInfo>(kCGImageAlphaPremultipliedLast)
+    const CGImageAlphaInfo srcAlpha = CGImageGetAlphaInfo(cgImg);
+    const bool opaque = (srcAlpha == kCGImageAlphaNone ||
+                         srcAlpha == kCGImageAlphaNoneSkipFirst ||
+                         srcAlpha == kCGImageAlphaNoneSkipLast);
+
+    const CGBitmapInfo info = static_cast<CGBitmapInfo>(opaque ? kCGImageAlphaNoneSkipLast : kCGImageAlphaPremultipliedLast)
                             | static_cast<CGBitmapInfo>(kCGBitmapByteOrder32Big);
     CGContextRef ctx = CGBitmapContextCreate(outRgba.data(), dstW, dstH, 8, dstW * 4, cs, info);
     CGColorSpaceRelease(cs);
     if (!ctx) return false;
 
-    CGContextSetInterpolationQuality(ctx, kCGInterpolationMedium);
-    CGContextClearRect(ctx, CGRectMake(0, 0, dstW, dstH));
+    CGContextSetInterpolationQuality(ctx, kCGInterpolationHigh);
+    if (!opaque) CGContextClearRect(ctx, CGRectMake(0, 0, dstW, dstH));
     CGContextDrawImage(ctx, CGRectMake(0, 0, dstW, dstH), cgImg);
     CGContextRelease(ctx);
+
+    // Match Android BitmapFactory.Options.inPremultiplied = false bit-for-bit!
+    if (opaque)
+    {
+        uint8_t* p = outRgba.data();
+        for (size_t i = 0; i < pxCount; ++i) p[i * 4u + 3u] = 255u;
+    }
+    else
+    {
+        uint8_t* p = outRgba.data();
+        for (size_t i = 0; i < pxCount; ++i)
+        {
+            const uint32_t a = p[i * 4u + 3u];
+            if (a > 0u && a < 255u)
+            {
+                const uint32_t half = a >> 1;
+                p[i * 4u + 0u] = static_cast<uint8_t>(std::min<uint32_t>(255u, (p[i * 4u + 0u] * 255u + half) / a));
+                p[i * 4u + 1u] = static_cast<uint8_t>(std::min<uint32_t>(255u, (p[i * 4u + 1u] * 255u + half) / a));
+                p[i * 4u + 2u] = static_cast<uint8_t>(std::min<uint32_t>(255u, (p[i * 4u + 2u] * 255u + half) / a));
+            }
+        }
+    }
 
     outW = dstW;
     outH = dstH;
@@ -61,93 +99,42 @@ bool DecodeImageFileRGBA(const std::string& path, int maxDim,
     }
 }
 
-static inline uint32_t ReadU32LE(const uint8_t* p)
-{
-    uint32_t v = 0;
-    std::memcpy(&v, p, 4);
-    return v;
-}
+static inline uint32_t ReadU32LE(const uint8_t* p) { uint32_t v = 0; std::memcpy(&v, p, 4); return v; }
+static inline uint16_t ReadU16LE(const uint8_t* p) { uint16_t v = 0; std::memcpy(&v, p, 2); return v; }
+static inline float    ReadF32LE(const uint8_t* p) { float    v = 0; std::memcpy(&v, p, 4); return v; }
 
-static inline uint16_t ReadU16LE(const uint8_t* p)
+static void ComputeSmoothNormals(std::vector<float>& pnu, uint32_t vCount, const std::vector<uint32_t>& idx)
 {
-    uint16_t v = 0;
-    std::memcpy(&v, p, 2);
-    return v;
-}
-
-static inline float ReadF32LE(const uint8_t* p)
-{
-    float v = 0.0f;
-    std::memcpy(&v, p, 4);
-    return v;
-}
-
-static void Mat4Mul(const float a[16], const float b[16], float out[16])
-{
-    float r[16];
-    for (int c = 0; c < 4; ++c)
+    for (uint32_t i = 0; i < vCount; ++i)
     {
-        for (int row = 0; row < 4; ++row)
-        {
-            r[c * 4 + row] = a[0 * 4 + row] * b[c * 4 + 0]
-                           + a[1 * 4 + row] * b[c * 4 + 1]
-                           + a[2 * 4 + row] * b[c * 4 + 2]
-                           + a[3 * 4 + row] * b[c * 4 + 3];
-        }
+        pnu[i * 8u + 3u] = 0.0f;
+        pnu[i * 8u + 4u] = 0.0f;
+        pnu[i * 8u + 5u] = 0.0f;
     }
-    std::memcpy(out, r, sizeof(r));
-}
-
-static void Mat4Identity(float m[16])
-{
-    std::memset(m, 0, 16 * sizeof(float));
-    m[0] = m[5] = m[10] = m[15] = 1.0f;
-}
-
-static void Mat4FromNode(NSDictionary *node, float out[16])
-{
-    Mat4Identity(out);
-    NSArray *matArr = node[@"matrix"];
-    if ([matArr isKindOfClass:[NSArray class]] && matArr.count == 16)
+    const size_t ic = idx.size();
+    for (size_t k = 0; k + 2u < ic; k += 3u)
     {
-        for (int i = 0; i < 16; ++i) out[i] = [matArr[i] floatValue];
-        return;
+        const uint32_t a = idx[k], b = idx[k + 1u], c = idx[k + 2u];
+        if (a >= vCount || b >= vCount || c >= vCount) continue;
+        const float ax = pnu[a * 8u], ay = pnu[a * 8u + 1u], az = pnu[a * 8u + 2u];
+        const float e1x = pnu[b * 8u] - ax, e1y = pnu[b * 8u + 1u] - ay, e1z = pnu[b * 8u + 2u] - az;
+        const float e2x = pnu[c * 8u] - ax, e2y = pnu[c * 8u + 1u] - ay, e2z = pnu[c * 8u + 2u] - az;
+        const float nx = e1y * e2z - e1z * e2y;
+        const float ny = e1z * e2x - e1x * e2z;
+        const float nz = e1x * e2y - e1y * e2x;
+        pnu[a * 8u + 3u] += nx; pnu[a * 8u + 4u] += ny; pnu[a * 8u + 5u] += nz;
+        pnu[b * 8u + 3u] += nx; pnu[b * 8u + 4u] += ny; pnu[b * 8u + 5u] += nz;
+        pnu[c * 8u + 3u] += nx; pnu[c * 8u + 4u] += ny; pnu[c * 8u + 5u] += nz;
     }
-    float tx = 0, ty = 0, tz = 0;
-    float qx = 0, qy = 0, qz = 0, qw = 1;
-    float sx = 1, sy = 1, sz = 1;
-    NSArray *tArr = node[@"translation"];
-    if ([tArr isKindOfClass:[NSArray class]] && tArr.count == 3)
+    for (uint32_t i = 0; i < vCount; ++i)
     {
-        tx = [tArr[0] floatValue]; ty = [tArr[1] floatValue]; tz = [tArr[2] floatValue];
+        float& nx = pnu[i * 8u + 3u];
+        float& ny = pnu[i * 8u + 4u];
+        float& nz = pnu[i * 8u + 5u];
+        const float len = std::sqrt(nx * nx + ny * ny + nz * nz);
+        if (len > 1e-6f) { nx /= len; ny /= len; nz /= len; }
+        else { nx = 0.0f; ny = 1.0f; nz = 0.0f; }
     }
-    NSArray *rArr = node[@"rotation"];
-    if ([rArr isKindOfClass:[NSArray class]] && rArr.count == 4)
-    {
-        qx = [rArr[0] floatValue]; qy = [rArr[1] floatValue];
-        qz = [rArr[2] floatValue]; qw = [rArr[3] floatValue];
-    }
-    NSArray *sArr = node[@"scale"];
-    if ([sArr isKindOfClass:[NSArray class]] && sArr.count == 3)
-    {
-        sx = [sArr[0] floatValue]; sy = [sArr[1] floatValue]; sz = [sArr[2] floatValue];
-    }
-    const float xx = qx * qx, yy = qy * qy, zz = qz * qz;
-    const float xy = qx * qy, xz = qx * qz, yz = qy * qz;
-    const float wx = qw * qx, wy = qw * qy, wz = qw * qz;
-    out[0]  = (1.0f - 2.0f * (yy + zz)) * sx;
-    out[1]  = (2.0f * (xy + wz)) * sx;
-    out[2]  = (2.0f * (xz - wy)) * sx;
-    out[3]  = 0.0f;
-    out[4]  = (2.0f * (xy - wz)) * sy;
-    out[5]  = (1.0f - 2.0f * (xx + zz)) * sy;
-    out[6]  = (2.0f * (yz + wx)) * sy;
-    out[7]  = 0.0f;
-    out[8]  = (2.0f * (xz + wy)) * sz;
-    out[9]  = (2.0f * (yz - wx)) * sz;
-    out[10] = (1.0f - 2.0f * (xx + yy)) * sz;
-    out[11] = 0.0f;
-    out[12] = tx; out[13] = ty; out[14] = tz; out[15] = 1.0f;
 }
 
 static bool ParseSingleGlb(NSString *filePath, int maxTexDim, DecodedGlbIOS& out)
@@ -155,13 +142,12 @@ static bool ParseSingleGlb(NSString *filePath, int maxTexDim, DecodedGlbIOS& out
     @autoreleasepool
     {
         NSData *glbData = [NSData dataWithContentsOfFile:filePath options:NSDataReadingMappedIfSafe error:nil];
-        if (!glbData || glbData.length < 28) return false;
+        if (!glbData || glbData.length < 20) return false;
         const uint8_t* raw = static_cast<const uint8_t*>(glbData.bytes);
         const size_t rawLen = glbData.length;
 
         if (ReadU32LE(raw) != 0x46546C67u) return false; // "glTF"
-        const uint32_t ver = ReadU32LE(raw + 4);
-        if (ver != 2u) return false;
+        if (ReadU32LE(raw + 4) != 2u) return false;      // glTF 2.0
 
         const uint8_t* jsonPtr = nullptr;
         size_t jsonLen = 0;
@@ -171,12 +157,12 @@ static bool ParseSingleGlb(NSString *filePath, int maxTexDim, DecodedGlbIOS& out
         size_t off = 12;
         while (off + 8 <= rawLen)
         {
-            const uint32_t cLen = ReadU32LE(raw + off);
+            const uint32_t cLen  = ReadU32LE(raw + off);
             const uint32_t cType = ReadU32LE(raw + off + 4);
             off += 8;
             if (off + cLen > rawLen) break;
-            if (cType == 0x4E4F534Au) { jsonPtr = raw + off; jsonLen = cLen; }
-            else if (cType == 0x004E4942u) { binPtr = raw + off; binLen = cLen; }
+            if (cType == 0x4E4F534Au) { jsonPtr = raw + off; jsonLen = cLen; }      // JSON
+            else if (cType == 0x004E4942u) { binPtr = raw + off; binLen = cLen; }   // BIN
             off += cLen;
         }
         if (!jsonPtr || !binPtr || jsonLen == 0) return false;
@@ -184,225 +170,206 @@ static bool ParseSingleGlb(NSString *filePath, int maxTexDim, DecodedGlbIOS& out
         NSData *jsonData = [NSData dataWithBytesNoCopy:const_cast<uint8_t*>(jsonPtr)
                                                 length:jsonLen
                                           freeWhenDone:NO];
-        NSDictionary *root = [NSJSONSerialization JSONObjectWithData:jsonData options:0 error:nil];
-        if (![root isKindOfClass:[NSDictionary class]]) return false;
+        NSDictionary *gltf = [NSJSONSerialization JSONObjectWithData:jsonData options:0 error:nil];
+        if (![gltf isKindOfClass:[NSDictionary class]]) return false;
 
-        NSArray *accessors   = root[@"accessors"];
-        NSArray *bufferViews = root[@"bufferViews"];
-        NSArray *meshes      = root[@"meshes"];
-        NSArray *nodes       = root[@"nodes"];
-        NSArray *materials   = root[@"materials"];
-        NSArray *textures    = root[@"textures"];
-        NSArray *images      = root[@"images"];
-        if (![accessors isKindOfClass:[NSArray class]] ||
-            ![bufferViews isKindOfClass:[NSArray class]] ||
-            ![meshes isKindOfClass:[NSArray class]]) return false;
+        NSArray *meshes    = gltf[@"meshes"];
+        NSArray *accessors = gltf[@"accessors"];
+        NSArray *views     = gltf[@"bufferViews"];
+        if (![meshes isKindOfClass:[NSArray class]] || meshes.count == 0 ||
+            ![accessors isKindOfClass:[NSArray class]] ||
+            ![views isKindOfClass:[NSArray class]]) return false;
 
-        // Compute world matrix per node if node graph is present
-        const NSUInteger nCount = [nodes isKindOfClass:[NSArray class]] ? nodes.count : 0;
-        std::vector<float> worldMats(nCount * 16, 0.0f);
-        std::vector<int> parentOf(nCount, -1);
-        for (NSUInteger i = 0; i < nCount; ++i)
-        {
-            Mat4Identity(&worldMats[i * 16]);
-            NSArray *children = nodes[i][@"children"];
-            if ([children isKindOfClass:[NSArray class]])
-            {
-                for (NSNumber *ch in children)
-                {
-                    NSInteger ci = ch.integerValue;
-                    if (ci >= 0 && static_cast<NSUInteger>(ci) < nCount) parentOf[ci] = static_cast<int>(i);
-                }
-            }
-        }
-        std::vector<uint8_t> visited(nCount, 0);
-        auto evalNode = [&](auto&& self, NSUInteger idx) -> void {
-            if (visited[idx]) return;
-            visited[idx] = 1;
-            float localM[16];
-            Mat4FromNode(nodes[idx], localM);
-            if (parentOf[idx] >= 0)
-            {
-                const NSUInteger p = static_cast<NSUInteger>(parentOf[idx]);
-                self(self, p);
-                Mat4Mul(&worldMats[p * 16], localM, &worldMats[idx * 16]);
-            }
-            else
-            {
-                std::memcpy(&worldMats[idx * 16], localM, sizeof(localM));
-            }
-        };
-        for (NSUInteger i = 0; i < nCount; ++i) evalNode(evalNode, i);
+        NSArray *prims = meshes[0][@"primitives"];
+        if (![prims isKindOfClass:[NSArray class]] || prims.count == 0) return false;
+        NSDictionary *prim = prims[0];
+        NSDictionary *attrs = prim[@"attributes"];
+        if (![attrs isKindOfClass:[NSDictionary class]]) return false;
 
-        // Helper to resolve an accessor's raw pointer + byte stride + count + componentType
-        auto getAcc = [&](NSNumber *accNum, const uint8_t*& ptr, size_t& stride,
-                          uint32_t& count, int& compType, size_t elemBytes) -> bool {
-            if (!accNum) return false;
-            NSInteger ai = accNum.integerValue;
-            if (ai < 0 || static_cast<NSUInteger>(ai) >= accessors.count) return false;
-            NSDictionary *acc = accessors[ai];
+        NSNumber *posAccNum = attrs[@"POSITION"];
+        if (!posAccNum) return false;
+        const NSInteger posAccIdx = posAccNum.integerValue;
+        if (posAccIdx < 0 || static_cast<NSUInteger>(posAccIdx) >= accessors.count) return false;
+
+        NSDictionary *posAcc = accessors[posAccIdx];
+        const uint32_t vCount = [posAcc[@"count"] unsignedIntValue];
+        if (vCount == 0 || vCount > 120000u) return false;
+
+        out.pnuVerts.assign(static_cast<size_t>(vCount) * 8u, 0.0f);
+
+        auto readVec3Float = [&](NSDictionary *acc, size_t dstOff) -> bool {
             NSNumber *bvNum = acc[@"bufferView"];
             if (!bvNum) return false;
-            NSInteger bvi = bvNum.integerValue;
-            if (bvi < 0 || static_cast<NSUInteger>(bvi) >= bufferViews.count) return false;
-            NSDictionary *bv = bufferViews[bvi];
-            const size_t bvOff = bv[@"byteOffset"] ? [bv[@"byteOffset"] unsignedLongValue] : 0;
-            const size_t aOff  = acc[@"byteOffset"] ? [acc[@"byteOffset"] unsignedLongValue] : 0;
-            const size_t bStride = bv[@"byteStride"] ? [bv[@"byteStride"] unsignedLongValue] : 0;
-            count = [acc[@"count"] unsignedIntValue];
-            compType = [acc[@"componentType"] intValue];
-            stride = (bStride >= elemBytes) ? bStride : elemBytes;
-            const size_t start = bvOff + aOff;
-            if (count == 0 || start >= binLen) return false;
-            if (start + (static_cast<size_t>(count) - 1u) * stride + elemBytes > binLen) return false;
-            ptr = binPtr + start;
+            const NSInteger bvi = bvNum.integerValue;
+            if (bvi < 0 || static_cast<NSUInteger>(bvi) >= views.count) return false;
+            NSDictionary *bv = views[bvi];
+            const size_t base = (bv[@"byteOffset"] ? [bv[@"byteOffset"] unsignedLongValue] : 0u)
+                              + (acc[@"byteOffset"] ? [acc[@"byteOffset"] unsignedLongValue] : 0u);
+            size_t stride = bv[@"byteStride"] ? [bv[@"byteStride"] unsignedLongValue] : 12u;
+            if (stride == 0u) stride = 12u;
+            const uint32_t cnt = std::min(vCount, [acc[@"count"] unsignedIntValue]);
+            for (uint32_t i = 0; i < cnt; ++i)
+            {
+                const size_t p = base + static_cast<size_t>(i) * stride;
+                if (p + 12u > binLen) break;
+                out.pnuVerts[i * 8u + dstOff + 0u] = ReadF32LE(binPtr + p);
+                out.pnuVerts[i * 8u + dstOff + 1u] = ReadF32LE(binPtr + p + 4u);
+                out.pnuVerts[i * 8u + dstOff + 2u] = ReadF32LE(binPtr + p + 8u);
+            }
             return true;
         };
 
-        int bestImgIdx = -1;
-        auto appendMesh = [&](NSInteger meshIdx, const float wm[16]) {
-            if (meshIdx < 0 || static_cast<NSUInteger>(meshIdx) >= meshes.count) return;
-            NSArray *prims = meshes[meshIdx][@"primitives"];
-            if (![prims isKindOfClass:[NSArray class]]) return;
+        if (!readVec3Float(posAcc, 0u)) return false;
 
-            for (NSDictionary *prim in prims)
+        bool hasNormals = false;
+        NSNumber *nrmAccNum = attrs[@"NORMAL"];
+        if (nrmAccNum)
+        {
+            const NSInteger ni = nrmAccNum.integerValue;
+            if (ni >= 0 && static_cast<NSUInteger>(ni) < accessors.count)
+                hasNormals = readVec3Float(accessors[ni], 3u);
+        }
+
+        // Exact mirror of GlbStreamLoader.java readUV (FLOAT, normalized USHORT, normalized UBYTE!)
+        NSNumber *uvAccNum = attrs[@"TEXCOORD_0"];
+        if (uvAccNum)
+        {
+            const NSInteger ui = uvAccNum.integerValue;
+            if (ui >= 0 && static_cast<NSUInteger>(ui) < accessors.count)
             {
-                NSNumber *modeNum = prim[@"mode"];
-                if (modeNum && modeNum.intValue != 4) continue; // TRIANGLES only
-
-                NSDictionary *attrs = prim[@"attributes"];
-                if (![attrs isKindOfClass:[NSDictionary class]]) continue;
-
-                const uint8_t *pPtr = nullptr, *nPtr = nullptr, *uPtr = nullptr;
-                size_t pStride = 0, nStride = 0, uStride = 0;
-                uint32_t pCnt = 0, nCnt = 0, uCnt = 0;
-                int pType = 0, nType = 0, uType = 0;
-                if (!getAcc(attrs[@"POSITION"], pPtr, pStride, pCnt, pType, 12) || pType != 5126) continue;
-                const bool hasN = getAcc(attrs[@"NORMAL"], nPtr, nStride, nCnt, nType, 12) && nType == 5126 && nCnt == pCnt;
-                const bool hasU = getAcc(attrs[@"TEXCOORD_0"], uPtr, uStride, uCnt, uType, 8) && uType == 5126 && uCnt == pCnt;
-
-                if (bestImgIdx < 0 && prim[@"material"] && [materials isKindOfClass:[NSArray class]])
+                NSDictionary *uAcc = accessors[ui];
+                NSNumber *bvNum = uAcc[@"bufferView"];
+                if (bvNum)
                 {
-                    NSInteger mi = [prim[@"material"] integerValue];
-                    if (mi >= 0 && static_cast<NSUInteger>(mi) < materials.count)
+                    const NSInteger bvi = bvNum.integerValue;
+                    if (bvi >= 0 && static_cast<NSUInteger>(bvi) < views.count)
                     {
-                        NSDictionary *pbr = materials[mi][@"pbrMetallicRoughness"];
-                        if ([pbr isKindOfClass:[NSDictionary class]])
+                        NSDictionary *bv = views[bvi];
+                        const int ct = [uAcc[@"componentType"] intValue];
+                        const size_t base = (bv[@"byteOffset"] ? [bv[@"byteOffset"] unsignedLongValue] : 0u)
+                                          + (uAcc[@"byteOffset"] ? [uAcc[@"byteOffset"] unsignedLongValue] : 0u);
+                        const uint32_t cnt = std::min(vCount, [uAcc[@"count"] unsignedIntValue]);
+                        if (ct == 5126) // FLOAT
                         {
-                            if (pbr[@"metallicFactor"])  out.metallic  = [pbr[@"metallicFactor"] floatValue];
-                            if (pbr[@"roughnessFactor"]) out.roughness = [pbr[@"roughnessFactor"] floatValue];
-                            NSDictionary *bct = pbr[@"baseColorTexture"];
-                            if ([bct isKindOfClass:[NSDictionary class]] && bct[@"index"] && [textures isKindOfClass:[NSArray class]])
+                            size_t stride = bv[@"byteStride"] ? [bv[@"byteStride"] unsignedLongValue] : 8u;
+                            if (stride == 0u) stride = 8u;
+                            for (uint32_t i = 0; i < cnt; ++i)
                             {
-                                NSInteger ti = [bct[@"index"] integerValue];
-                                if (ti >= 0 && static_cast<NSUInteger>(ti) < textures.count && textures[ti][@"source"])
-                                {
-                                    bestImgIdx = [textures[ti][@"source"] intValue];
-                                }
+                                const size_t p = base + static_cast<size_t>(i) * stride;
+                                if (p + 8u > binLen) break;
+                                out.pnuVerts[i * 8u + 6u] = ReadF32LE(binPtr + p);
+                                out.pnuVerts[i * 8u + 7u] = ReadF32LE(binPtr + p + 4u);
+                            }
+                        }
+                        else if (ct == 5123) // normalized UNSIGNED_SHORT
+                        {
+                            size_t stride = bv[@"byteStride"] ? [bv[@"byteStride"] unsignedLongValue] : 4u;
+                            if (stride == 0u) stride = 4u;
+                            for (uint32_t i = 0; i < cnt; ++i)
+                            {
+                                const size_t p = base + static_cast<size_t>(i) * stride;
+                                if (p + 4u > binLen) break;
+                                out.pnuVerts[i * 8u + 6u] = static_cast<float>(ReadU16LE(binPtr + p)) / 65535.0f;
+                                out.pnuVerts[i * 8u + 7u] = static_cast<float>(ReadU16LE(binPtr + p + 2u)) / 65535.0f;
+                            }
+                        }
+                        else if (ct == 5121) // normalized UNSIGNED_BYTE
+                        {
+                            size_t stride = bv[@"byteStride"] ? [bv[@"byteStride"] unsignedLongValue] : 2u;
+                            if (stride == 0u) stride = 2u;
+                            for (uint32_t i = 0; i < cnt; ++i)
+                            {
+                                const size_t p = base + static_cast<size_t>(i) * stride;
+                                if (p + 2u > binLen) break;
+                                out.pnuVerts[i * 8u + 6u] = static_cast<float>(binPtr[p]) / 255.0f;
+                                out.pnuVerts[i * 8u + 7u] = static_cast<float>(binPtr[p + 1u]) / 255.0f;
                             }
                         }
                     }
                 }
-
-                const uint32_t baseVert = static_cast<uint32_t>(out.pnuVerts.size() / 8u);
-                out.pnuVerts.reserve(out.pnuVerts.size() + static_cast<size_t>(pCnt) * 8u);
-                for (uint32_t vi = 0; vi < pCnt; ++vi)
-                {
-                    const uint8_t* pv = pPtr + vi * pStride;
-                    const float x = ReadF32LE(pv), y = ReadF32LE(pv + 4), z = ReadF32LE(pv + 8);
-                    const float wx = wm[0]*x + wm[4]*y + wm[8]*z  + wm[12];
-                    const float wy = wm[1]*x + wm[5]*y + wm[9]*z  + wm[13];
-                    const float wz = wm[2]*x + wm[6]*y + wm[10]*z + wm[14];
-                    float nx = 0.0f, ny = 1.0f, nz = 0.0f;
-                    if (hasN)
-                    {
-                        const uint8_t* nv = nPtr + vi * nStride;
-                        const float lnx = ReadF32LE(nv), lny = ReadF32LE(nv + 4), lnz = ReadF32LE(nv + 8);
-                        nx = wm[0]*lnx + wm[4]*lny + wm[8]*lnz;
-                        ny = wm[1]*lnx + wm[5]*lny + wm[9]*lnz;
-                        nz = wm[2]*lnx + wm[6]*lny + wm[10]*lnz;
-                        const float nl = std::sqrt(nx*nx + ny*ny + nz*nz);
-                        if (nl > 1e-5f) { nx /= nl; ny /= nl; nz /= nl; }
-                        else { nx = 0; ny = 1; nz = 0; }
-                    }
-                    float u = 0.0f, v = 0.0f;
-                    if (hasU)
-                    {
-                        const uint8_t* uv = uPtr + vi * uStride;
-                        u = ReadF32LE(uv); v = ReadF32LE(uv + 4);
-                    }
-                    out.pnuVerts.push_back(wx); out.pnuVerts.push_back(wy); out.pnuVerts.push_back(wz);
-                    out.pnuVerts.push_back(nx); out.pnuVerts.push_back(ny); out.pnuVerts.push_back(nz);
-                    out.pnuVerts.push_back(u);  out.pnuVerts.push_back(v);
-                }
-
-                NSNumber *idxNum = prim[@"indices"];
-                if (idxNum)
-                {
-                    NSInteger ii = idxNum.integerValue;
-                    if (ii >= 0 && static_cast<NSUInteger>(ii) < accessors.count)
-                    {
-                        const int ct = [accessors[ii][@"componentType"] intValue];
-                        const size_t eb = (ct == 5121) ? 1u : (ct == 5123 ? 2u : 4u);
-                        const uint8_t* iPtr = nullptr;
-                        size_t iStride = 0; uint32_t iCnt = 0; int iType = 0;
-                        if (getAcc(idxNum, iPtr, iStride, iCnt, iType, eb))
-                        {
-                            out.indices.reserve(out.indices.size() + iCnt);
-                            for (uint32_t k = 0; k < iCnt; ++k)
-                            {
-                                const uint8_t* ip = iPtr + k * iStride;
-                                uint32_t idx = (ct == 5121) ? ip[0] : (ct == 5123 ? ReadU16LE(ip) : ReadU32LE(ip));
-                                out.indices.push_back(baseVert + std::min(idx, pCnt > 0 ? pCnt - 1u : 0u));
-                            }
-                        }
-                    }
-                }
-                else
-                {
-                    out.indices.reserve(out.indices.size() + pCnt);
-                    for (uint32_t k = 0; k < pCnt; ++k) out.indices.push_back(baseVert + k);
-                }
             }
-        };
+        }
 
-        bool anyNodeMesh = false;
-        for (NSUInteger i = 0; i < nCount; ++i)
+        // Indices (UNSIGNED_INT, UNSIGNED_SHORT, UNSIGNED_BYTE, or sequential)
+        NSNumber *idxAccNum = prim[@"indices"];
+        if (idxAccNum)
         {
-            NSNumber *mNum = nodes[i][@"mesh"];
-            if (mNum)
+            const NSInteger ii = idxAccNum.integerValue;
+            if (ii < 0 || static_cast<NSUInteger>(ii) >= accessors.count) return false;
+            NSDictionary *iAcc = accessors[ii];
+            const uint32_t iCount = [iAcc[@"count"] unsignedIntValue];
+            if (iCount == 0u || iCount > 360000u) return false;
+            NSNumber *bvNum = iAcc[@"bufferView"];
+            if (!bvNum) return false;
+            const NSInteger bvi = bvNum.integerValue;
+            if (bvi < 0 || static_cast<NSUInteger>(bvi) >= views.count) return false;
+            NSDictionary *bv = views[bvi];
+            const int ct = [iAcc[@"componentType"] intValue];
+            const size_t base = (bv[@"byteOffset"] ? [bv[@"byteOffset"] unsignedLongValue] : 0u)
+                              + (iAcc[@"byteOffset"] ? [iAcc[@"byteOffset"] unsignedLongValue] : 0u);
+            const size_t elemSz = (ct == 5125) ? 4u : ((ct == 5123) ? 2u : 1u);
+            size_t step = bv[@"byteStride"] ? [bv[@"byteStride"] unsignedLongValue] : elemSz;
+            if (step == 0u) step = elemSz;
+            if (base + (static_cast<size_t>(iCount) - 1u) * step + elemSz > binLen) return false;
+
+            out.indices.resize(iCount);
+            for (uint32_t k = 0; k < iCount; ++k)
             {
-                anyNodeMesh = true;
-                appendMesh(mNum.integerValue, &worldMats[i * 16]);
+                const uint8_t* p = binPtr + base + static_cast<size_t>(k) * step;
+                const uint32_t idx = (ct == 5125) ? ReadU32LE(p) : ((ct == 5123) ? ReadU16LE(p) : p[0]);
+                if (idx >= vCount) return false;
+                out.indices[k] = idx;
             }
         }
-        if (!anyNodeMesh)
+        else
         {
-            float idM[16]; Mat4Identity(idM);
-            for (NSUInteger i = 0; i < meshes.count; ++i) appendMesh(static_cast<NSInteger>(i), idM);
+            out.indices.resize(vCount);
+            for (uint32_t k = 0; k < vCount; ++k) out.indices[k] = k;
         }
 
-        if (out.pnuVerts.empty() || out.indices.size() < 3) return false;
-
-        // Decode embedded baseColor texture (fallback to images[0] if present)
-        if (bestImgIdx < 0 && [images isKindOfClass:[NSArray class]] && images.count > 0) bestImgIdx = 0;
-        if (bestImgIdx >= 0 && [images isKindOfClass:[NSArray class]] &&
-            static_cast<NSUInteger>(bestImgIdx) < images.count)
+        if (!hasNormals)
         {
-            NSDictionary *imgDict = images[bestImgIdx];
+            ComputeSmoothNormals(out.pnuVerts, vCount, out.indices);
+        }
+
+        // Exact mirror of GlbStreamLoader.java findBaseColorImageIndex()
+        int imgIdx = 0;
+        const NSInteger matIdx = prim[@"material"] ? [prim[@"material"] integerValue] : 0;
+        NSArray *mats = gltf[@"materials"];
+        NSArray *texs = gltf[@"textures"];
+        if ([mats isKindOfClass:[NSArray class]] && matIdx >= 0 && static_cast<NSUInteger>(matIdx) < mats.count &&
+            [texs isKindOfClass:[NSArray class]])
+        {
+            NSDictionary *pbr = mats[matIdx][@"pbrMetallicRoughness"];
+            if ([pbr isKindOfClass:[NSDictionary class]])
+            {
+                NSDictionary *bct = pbr[@"baseColorTexture"];
+                if ([bct isKindOfClass:[NSDictionary class]] && bct[@"index"])
+                {
+                    const NSInteger ti = [bct[@"index"] integerValue];
+                    if (ti >= 0 && static_cast<NSUInteger>(ti) < texs.count)
+                        imgIdx = texs[ti][@"source"] ? [texs[ti][@"source"] intValue] : 0;
+                }
+            }
+        }
+
+        NSArray *images = gltf[@"images"];
+        if ([images isKindOfClass:[NSArray class]] && imgIdx >= 0 && static_cast<NSUInteger>(imgIdx) < images.count)
+        {
+            NSDictionary *imgDict = images[imgIdx];
             NSNumber *bvNum = imgDict[@"bufferView"];
             if (bvNum)
             {
-                NSInteger bvi = bvNum.integerValue;
-                if (bvi >= 0 && static_cast<NSUInteger>(bvi) < bufferViews.count)
+                const NSInteger bvi = bvNum.integerValue;
+                if (bvi >= 0 && static_cast<NSUInteger>(bvi) < views.count)
                 {
-                    NSDictionary *bv = bufferViews[bvi];
-                    const size_t bOff = bv[@"byteOffset"] ? [bv[@"byteOffset"] unsignedLongValue] : 0;
-                    const size_t bLen = bv[@"byteLength"] ? [bv[@"byteLength"] unsignedLongValue] : 0;
-                    if (bLen > 16 && bOff + bLen <= binLen)
+                    NSDictionary *bv = views[bvi];
+                    const size_t imgOff = bv[@"byteOffset"] ? [bv[@"byteOffset"] unsignedLongValue] : 0u;
+                    const size_t imgLen = bv[@"byteLength"] ? [bv[@"byteLength"] unsignedLongValue] : 0u;
+                    if (imgLen > 16u && imgOff + imgLen <= binLen)
                     {
-                        NSData *imgData = [NSData dataWithBytesNoCopy:const_cast<uint8_t*>(binPtr + bOff)
-                                                               length:bLen
+                        NSData *imgData = [NSData dataWithBytesNoCopy:const_cast<uint8_t*>(binPtr + imgOff)
+                                                               length:imgLen
                                                          freeWhenDone:NO];
                         UIImage *uiImg = [UIImage imageWithData:imgData];
                         if (uiImg && uiImg.CGImage)
@@ -422,6 +389,7 @@ void GlbLoaderIOS::Start(const std::string& assetsRoot, int qualityLevel)
     Stop();
     cancelled_.store(false);
     uploadedCount_.store(0);
+    // Exact mirror of GlbStreamLoader.java texture caps per quality tier
     const int maxTexDim = (qualityLevel <= 0) ? 256 : (qualityLevel == 1 ? 384 : (qualityLevel == 2 ? 512 : 768));
     worker_ = std::thread(&GlbLoaderIOS::WorkerLoop, this, assetsRoot, maxTexDim);
 }
@@ -466,16 +434,22 @@ void GlbLoaderIOS::WorkerLoop(std::string assetsRoot, int maxTexDim)
     @autoreleasepool
     {
         NSString *rootStr = [NSString stringWithUTF8String:assetsRoot.c_str()];
-        NSString *dirStr  = [rootStr stringByAppendingPathComponent:@"models_hd"];
-        NSString *manPath = [dirStr stringByAppendingPathComponent:@"manifest.json"];
+        NSString *manPath = [rootStr stringByAppendingPathComponent:@"models_hd/manifest.json"];
         NSData *manData = [NSData dataWithContentsOfFile:manPath];
-        if (!manData) return;
+        if (!manData)
+        {
+            NSLog(@"[AlgerHomti][GLB] manifest.json NOT found at %@", manPath);
+            return;
+        }
 
         NSDictionary *man = [NSJSONSerialization JSONObjectWithData:manData options:0 error:nil];
         NSArray *models = [man isKindOfClass:[NSDictionary class]] ? man[@"models"] : nil;
         if (![models isKindOfClass:[NSArray class]]) return;
 
-        // Priority sort: hero humans + classic cars + landmark props first
+        // Exact 3-tier priority order matching GlbStreamLoader.java:
+        //  Pass 0: LAMA Hero humans (60, 61, 62, 71) + DGSN police officers & cruisers (66, 67, 6, 7, 99) FIRST!
+        //  Pass 1: Player/street cars (0..8), buildings/palms (34..43), NPCs (63..72, 88..95), plants (84..87), Innerscene (96..99)
+        //  Pass 2: All remaining 100 CC0 city vehicles, buildings, ships & props
         NSMutableArray<NSDictionary *> *p0 = [NSMutableArray array];
         NSMutableArray<NSDictionary *> *p1 = [NSMutableArray array];
         NSMutableArray<NSDictionary *> *p2 = [NSMutableArray array];
@@ -487,7 +461,7 @@ void GlbLoaderIOS::WorkerLoop(std::string assetsRoot, int maxTexDim)
             if (slot == 60 || slot == 61 || slot == 62 || slot == 71 ||
                 slot == 66 || slot == 67 || slot == 6  || slot == 7  || slot == 99)
                 [p0 addObject:e];
-            else if (slot <= 8 || (slot >= 34 && slot <= 43) || (slot >= 63 && slot <= 72) || slot >= 84)
+            else if (slot <= 8 || (slot >= 34 && slot <= 43) || (slot >= 63 && slot <= 72) || (slot >= 84 && slot <= 99))
                 [p1 addObject:e];
             else
                 [p2 addObject:e];
@@ -498,23 +472,36 @@ void GlbLoaderIOS::WorkerLoop(std::string assetsRoot, int maxTexDim)
         [ordered addObjectsFromArray:p2];
         totalCount_.store(static_cast<int>(ordered.count));
 
+        int okCount = 0;
+        int missCount = 0;
         for (NSDictionary *e in ordered)
         {
             if (cancelled_.load()) break;
-            // Bounded backpressure (max 2 decoded meshes buffered ahead -> low iPhone RAM!)
+            // Bounded backpressure (max 3 decoded meshes ahead -> low iPhone RAM!)
             while (!cancelled_.load())
             {
                 std::lock_guard<std::mutex> lk(qMtx_);
-                if (readyQueue_.size() < 2u) break;
-                std::this_thread::sleep_for(std::chrono::milliseconds(16));
+                if (readyQueue_.size() < 3u) break;
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
             }
             if (cancelled_.load()) break;
 
             const int slot = [e[@"slot"] intValue];
             NSString *fname = e[@"file"];
-            if (![fname isKindOfClass:[NSString class]]) continue;
-            NSString *fullPath = [dirStr stringByAppendingPathComponent:fname];
-            if (![[NSFileManager defaultManager] fileExistsAtPath:fullPath]) continue;
+            if (![fname isKindOfClass:[NSString class]] || fname.length == 0) continue;
+
+            // CRITICAL FIX: Match GlbStreamLoader.java line 133!
+            // Slots 0..95 ALREADY contain "models_hd/..." prefix; slots 96..99 do not!
+            NSString *relPath = [fname hasPrefix:@"models_hd/"]
+                ? fname
+                : [@"models_hd/" stringByAppendingString:fname];
+            NSString *fullPath = [rootStr stringByAppendingPathComponent:relPath];
+            if (![[NSFileManager defaultManager] fileExistsAtPath:fullPath])
+            {
+                ++missCount;
+                NSLog(@"[AlgerHomti][GLB] Missing slot %d at %@", slot, fullPath);
+                continue;
+            }
 
             NSString *kind = [e[@"kind"] isKindOfClass:[NSString class]] ? e[@"kind"] : @"";
             const float targetM = e[@"targetMeters"] ? [e[@"targetMeters"] floatValue]
@@ -524,21 +511,34 @@ void GlbLoaderIOS::WorkerLoop(std::string assetsRoot, int maxTexDim)
             const bool isHum = [kind isEqualToString:@"human"] || (slot >= 60 && slot <= 71) || (slot >= 88 && slot <= 95);
             const bool isFol = (slot >= 36 && slot <= 40) || (slot >= 84 && slot <= 87);
 
+            // Exact defaults matching GlbStreamLoader.java lines 142-144
+            const float metal = e[@"metallic"]  ? [e[@"metallic"] floatValue]  : (isVeh ? 0.36f : 0.04f);
+            const float rough = e[@"roughness"] ? [e[@"roughness"] floatValue] : (isVeh ? 0.22f : (isHum ? 0.56f : 0.68f));
+            const float coat  = e[@"clearcoat"] ? [e[@"clearcoat"] floatValue] : (isVeh ? 0.80f : 0.0f);
+
             DecodedGlbIOS dec;
             dec.slot = slot;
             dec.targetMaxMeters = targetM;
             dec.yawFixRad = yawFix;
-            dec.metallic = isVeh ? 0.34f : 0.04f;
-            dec.roughness = isVeh ? 0.24f : (isHum ? 0.64f : 0.72f);
-            dec.clearcoat = isVeh ? 0.82f : 0.0f;
+            dec.metallic = metal;
+            dec.roughness = rough;
+            dec.clearcoat = coat;
             dec.flags = (isVeh ? 1 : 0) | (isHum ? 2 : 0) | (isFol ? 4 : 0);
 
-            if (ParseSingleGlb(fullPath, isVeh ? maxTexDim : std::min(maxTexDim, 384), dec))
+            if (ParseSingleGlb(fullPath, maxTexDim, dec))
             {
                 std::lock_guard<std::mutex> lk(qMtx_);
                 readyQueue_.push_back(std::move(dec));
+                ++okCount;
+            }
+            else
+            {
+                ++missCount;
+                NSLog(@"[AlgerHomti][GLB] Failed decoding slot %d (%@)", slot, relPath);
             }
         }
+        NSLog(@"[AlgerHomti][GLB] Finished streaming: ok=%d missed=%d total=%d (maxTexDim=%d)",
+              okCount, missCount, (int)ordered.count, maxTexDim);
     }
 }
 

@@ -40,6 +40,7 @@ void DzEngine_UploadExternalMesh(DzEngineHandle* h, int slot,
                                  const uint8_t* rgbaPixels, int texW, int texH,
                                  float targetMaxMeters, float yawFixRad,
                                  float metallic, float roughness, float clearcoat, int flags);
+int  DzEngine_GetLoadedExternalMeshCount(const DzEngineHandle* h);
 
 void DzEngine_SetMoveStick(DzEngineHandle* h, float x, float y);
 void DzEngine_SetDrivingControls(DzEngineHandle* h, float throttle, float brake, float steer,
@@ -55,8 +56,14 @@ void DzEngine_GetActiveVehicleNameAr(const DzEngineHandle* h, char* outBuf, int 
 void DzEngine_GetActivePlateString(const DzEngineHandle* h, char* outBuf, int outCap);
 void DzEngine_GetLastInitError(const DzEngineHandle* h, char* outBuf, int outCap);
 
+int      DzEngine_LoadSignedSave(DzEngineHandle* h, const char* token, const char* deviceSalt, uint32_t minSeq);
+void     DzEngine_ExportSignedSave(DzEngineHandle* h, const char* deviceSalt, char* outBuf, int outCap);
+uint32_t DzEngine_GetShieldSaveSeq(const DzEngineHandle* h);
+void     DzEngine_GetShieldSummary(const DzEngineHandle* h, char* outBuf, int outCap);
+
 int  DzUltraCar_GetCount(void);
 int  DzUltraCar_GetInfo(int index, DzUltraCarInfo* outInfo);
+void DzDistrict_GetNameAr(int districtId, char* outBuf, int outCap);
 
 #ifdef __cplusplus
 }
