@@ -312,7 +312,7 @@ static const char* ThumbForUltra(int uid) {
     int _maxTexDim;
     int _nextTexSlot;
     int _frameCounter;
-    std::array<bool, 57> _texUploaded{};
+    std::array<bool, 57> _texUploaded;
     int _lastW, _lastH;
 
     // Input state
@@ -360,6 +360,7 @@ static const char* ThumbForUltra(int uid) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    _texUploaded.fill(false);
     _thumbCache = [NSMutableDictionary dictionaryWithCapacity:40];
     _inLobby = YES;
     _quality = [self detectDefaultQuality];
@@ -579,15 +580,15 @@ static const char* ThumbForUltra(int uid) {
     _hudRoot.hidden = YES;
     [self.view addSubview:_hudRoot];
 
-    __weak typeof(self) weakSelf = self;
+    __weak GameViewController *weakSelf = self;
     _touchPad = [[TouchPadView alloc] initWithFrame:f];
     _touchPad.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _touchPad.onStick = ^(float x, float y) {
-        __strong typeof(weakSelf) s = weakSelf;
+        __strong GameViewController *s = weakSelf;
         if (s) { s->_stickX = x; s->_stickY = y; }
     };
     _touchPad.onCamDrag = ^(float dx, float dy) {
-        __strong typeof(weakSelf) s = weakSelf;
+        __strong GameViewController *s = weakSelf;
         if (s && s->_engine) DzEngine_AddCameraDrag(s->_engine, dx, dy);
     };
     [_hudRoot addSubview:_touchPad];
@@ -707,19 +708,19 @@ static const char* ThumbForUltra(int uid) {
                                            bg:[UIColor colorWithRed:0.06 green:0.26 blue:0.46 alpha:0.78]
                                        border:[UIColor colorWithRed:0.24 green:0.88 blue:1.0 alpha:0.8] fontSz:10.5];
     btnSprint.tag = 101;
-    btnSprint.onHoldChange = ^(BOOL p){ __strong typeof(weakSelf) s = weakSelf; if (s) s->_sprintHold = p; };
+    btnSprint.onHoldChange = ^(BOOL p){ __strong GameViewController *s = weakSelf; if (s) s->_sprintHold = p; };
 
     HoldButton *btnJump = [self makeHoldBtn:@"⬆️\nقفز" size:CGSizeMake(54, 54)
                                          bg:[UIColor colorWithRed:0.07 green:0.22 blue:0.38 alpha:0.78]
                                      border:[UIColor colorWithWhite:1 alpha:0.65] fontSz:10.5];
     btnJump.tag = 102;
-    btnJump.onHoldChange = ^(BOOL p){ __strong typeof(weakSelf) s = weakSelf; if (s) s->_jumpHold = p; };
+    btnJump.onHoldChange = ^(BOOL p){ __strong GameViewController *s = weakSelf; if (s) s->_jumpHold = p; };
 
     HoldButton *btnAtk = [self makeHoldBtn:@"👊\nهجوم" size:CGSizeMake(62, 62)
                                         bg:[UIColor colorWithRed:0.58 green:0.12 blue:0.16 alpha:0.82]
                                     border:[UIColor colorWithRed:1.0 green:0.55 blue:0.55 alpha:0.85] fontSz:10.5];
     btnAtk.tag = 103;
-    btnAtk.onHoldChange = ^(BOOL p){ __strong typeof(weakSelf) s = weakSelf; if (s) s->_attackHold = p; };
+    btnAtk.onHoldChange = ^(BOOL p){ __strong GameViewController *s = weakSelf; if (s) s->_attackHold = p; };
 
     _btnMount = [self makePill:@"🚘 ركوب"
                             bg:[UIColor colorWithRed:0.06 green:0.55 blue:0.32 alpha:0.90]
@@ -756,38 +757,38 @@ static const char* ThumbForUltra(int uid) {
                                       bg:[UIColor colorWithRed:0.05 green:0.16 blue:0.28 alpha:0.82]
                                   border:[UIColor colorWithRed:0.24 green:0.88 blue:1.0 alpha:0.75] fontSz:24];
     btnL.tag = 201;
-    btnL.onHoldChange = ^(BOOL p){ __strong typeof(weakSelf) s = weakSelf; if (s) s->_leftHold = p; };
+    btnL.onHoldChange = ^(BOOL p){ __strong GameViewController *s = weakSelf; if (s) s->_leftHold = p; };
 
     HoldButton *btnR = [self makeHoldBtn:@"▶" size:CGSizeMake(72, 62)
                                       bg:[UIColor colorWithRed:0.05 green:0.16 blue:0.28 alpha:0.82]
                                   border:[UIColor colorWithRed:0.24 green:0.88 blue:1.0 alpha:0.75] fontSz:24];
     btnR.tag = 202;
-    btnR.onHoldChange = ^(BOOL p){ __strong typeof(weakSelf) s = weakSelf; if (s) s->_rightHold = p; };
+    btnR.onHoldChange = ^(BOOL p){ __strong GameViewController *s = weakSelf; if (s) s->_rightHold = p; };
 
     HoldButton *btnGas = [self makeHoldBtn:@"⛽\nبنزين" size:CGSizeMake(74, 86)
                                         bg:[UIColor colorWithRed:0.04 green:0.48 blue:0.26 alpha:0.86]
                                     border:[UIColor colorWithRed:0.40 green:1.0 blue:0.65 alpha:0.9] fontSz:12];
     btnGas.tag = 203;
-    btnGas.onHoldChange = ^(BOOL p){ __strong typeof(weakSelf) s = weakSelf; if (s) s->_gasHold = p; };
+    btnGas.onHoldChange = ^(BOOL p){ __strong GameViewController *s = weakSelf; if (s) s->_gasHold = p; };
 
     HoldButton *btnBrk = [self makeHoldBtn:@"🛑\nفرامل" size:CGSizeMake(66, 68)
                                         bg:[UIColor colorWithRed:0.64 green:0.12 blue:0.16 alpha:0.86]
                                     border:[UIColor colorWithRed:1.0 green:0.55 blue:0.55 alpha:0.9] fontSz:11];
     btnBrk.tag = 204;
-    btnBrk.onHoldChange = ^(BOOL p){ __strong typeof(weakSelf) s = weakSelf; if (s) s->_brakeHold = p; };
+    btnBrk.onHoldChange = ^(BOOL p){ __strong GameViewController *s = weakSelf; if (s) s->_brakeHold = p; };
 
     HoldButton *btnDrift = [self makeHoldBtn:@"💨\nدريفت" size:CGSizeMake(56, 52)
                                           bg:[UIColor colorWithRed:0.42 green:0.26 blue:0.04 alpha:0.84]
                                       border:[UIColor colorWithRed:0.98 green:0.80 blue:0.09 alpha:0.9] fontSz:10];
     btnDrift.tag = 205;
-    btnDrift.onHoldChange = ^(BOOL p){ __strong typeof(weakSelf) s = weakSelf; if (s) s->_handbrakeHold = p; };
+    btnDrift.onHoldChange = ^(BOOL p){ __strong GameViewController *s = weakSelf; if (s) s->_handbrakeHold = p; };
 
     HoldButton *btnNitro = [self makeHoldBtn:@"🔥\nNOS" size:CGSizeMake(56, 52)
                                           bg:[UIColor colorWithRed:0.08 green:0.32 blue:0.78 alpha:0.86]
                                       border:[UIColor colorWithRed:0.45 green:0.90 blue:1.0 alpha:0.95] fontSz:10.5];
     btnNitro.tag = 206;
     btnNitro.onHoldChange = ^(BOOL p){
-        __strong typeof(weakSelf) s = weakSelf;
+        __strong GameViewController *s = weakSelf;
         if (s && s->_engine) { s->_nitroHold = p; DzEngine_SetGraphicsSetting(s->_engine, 18, p ? 1.0f : 0.0f); }
     };
 
@@ -795,7 +796,7 @@ static const char* ThumbForUltra(int uid) {
                                  bg:[UIColor colorWithRed:0.45 green:0.16 blue:0.62 alpha:0.85]
                              border:[UIColor whiteColor] fontSz:10];
     _btnWheelie.tag = 207;
-    _btnWheelie.onHoldChange = ^(BOOL p){ __strong typeof(weakSelf) s = weakSelf; if (s) s->_wheelieHold = p; };
+    _btnWheelie.onHoldChange = ^(BOOL p){ __strong GameViewController *s = weakSelf; if (s) s->_wheelieHold = p; };
 
     UIButton *btnExit = [self makePill:@"🚪 نزول"
                                     bg:[UIColor colorWithRed:0.68 green:0.14 blue:0.18 alpha:0.90]
