@@ -51,6 +51,7 @@ targets:
       - path: assets
         type: folder
         optional: true
+      - path: ../Source/ElBahdjaCore/Private/RenderDevice.cpp
       - path: ../Source/ElBahdjaCore/Private/AlgiersWorldData.cpp
       - path: ../Source/ElBahdjaCore/Private/VehiclePhysics.cpp
       - path: ../Source/ElBahdjaCore/Private/CharacterMechanics.cpp
