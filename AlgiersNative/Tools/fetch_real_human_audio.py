@@ -525,6 +525,7 @@ def main() -> int:
             else:
                 m4a.unlink(missing_ok=True)
         print(f"  [M4A] {m4a_count} barks transcoded to AAC .m4a for iOS", flush=True)
+        voices = [v for v in voices if (human_dir / v["file"]).with_suffix(".m4a").exists()]
         (human_dir / "barks_manifest.json").write_text(
             json.dumps({"engine": "v20.0.0 FATAKA license-clean barks", "voices": voices, "real_sfx": sfx},
                        ensure_ascii=False, indent=2), encoding="utf-8")

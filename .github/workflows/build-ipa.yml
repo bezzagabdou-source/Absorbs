@@ -180,8 +180,11 @@ jobs:
           # Deletes legacy voice_*.{ogg,m4a,mp3} and sfx_real/{pistol,tire,horn}_* and
           # regenerates 21 Azure-neural Darija/French barks + 3 in-repo DSP SFX.
           /tmp/ios_venv/bin/python AlgiersNative/Tools/fetch_real_human_audio.py "AlgiersNative/iOS/assets/audio" --synth-only
-          ls -1 "AlgiersNative/iOS/assets/audio/human"/voice_*.ogg | wc -l
-          ls -1 "AlgiersNative/iOS/assets/audio/sfx_real"/pistol_shot_real.wav
+          # synth-only emits .m4a (iOS inventory scan ignores .ogg); verify what it made
+          test "$(ls -1 "AlgiersNative/iOS/assets/audio/human"/voice_*.m4a | wc -l)" -ge 12
+          test -s "AlgiersNative/iOS/assets/audio/sfx_real/pistol_shot_real.wav"
+          test -s "AlgiersNative/iOS/assets/audio/sfx_real/tire_drift_real.wav"
+          test -s "AlgiersNative/iOS/assets/audio/sfx_real/horn_dz_real.wav"
 
       - name: 4. Generate iOS AppIcon asset catalog (Assets.xcassets)
         run: |
