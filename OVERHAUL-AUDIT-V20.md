@@ -154,6 +154,14 @@ NativeEngine (god-object)
 
 ## 8. Commits in this overhaul so far
 - `2a7ece6` — **FATAKA single quality mode** (deletes 4-tier ladder, quality UI, RAM-tier decode paths). Tests green.
+- `b3eeec5` — Phase-0 audit report + architecture plan + LICENSES.md (license inventory incl. myinstants quarantine).
+- `7763967` — S1a RenderDevice contract + NullRenderDevice CPU reference backend (28 unit tests, full suite green).
+- `66582e4` — S2a FATAKA PBR pipeline ported to MSL (`FatakaShaders.metal`, v20.0.0/build 23); Metal.framework linked. NOT compile-verified locally (no Metal toolchain in sandbox) — gate = `build-ipa.yml`.
+- `7e69b79` — IPA CI: `xcodebuild -downloadComponent MetalToolchain` (Xcode 16 ships metal as on-demand component) + step 3b purge of legacy myinstants barks/SFX + `--synth-only` regeneration path + LICENSES.md updates.
+- `b475a41` — step 3b fix: synth-only transcodes barks to AAC `.m4a` (iOS inventory scan ignores `.ogg`) and verifies `.m4a` presence (was failing on `.ogg` ls).
+- `41d566b` — step 3b hardening: neural TTS (edge-tts→gTTS) → deterministic in-repo formant placeholder fallback (seeded, stdlib+ffmpeg only, license-free, honestly labeled `formant-fallback`); `probe_duration` parses ffmpeg stderr when ffprobe is broken/missing. Verified end-to-end offline: 21 barks → `.m4a` exit 0.
+- `647eef6` — chore: drop stray `__pycache__` bytecode from repo; ignore `__pycache__/`.
+- `0fb372a` — S2b MetalRenderer: `FatakaMetalUniforms.h` (static_assert'd 432/1152/32/48B ABI vs MSL), `FatakaMetalRenderer.h/.mm` (full IRenderDevice Metal backend: ASTC/sRGB/depth textures, MSAA TBDR resolve, depth-only pass extension, device dummy LBS buffer, per-mesh LBS upload, attachment-usage guards), `fataka_shadow_fragment` in MSL. NOT WIRED into engine yet (S2c). Compile gate = `build-ipa.yml` macOS runner.
 
 ## 9. Open risks & owner decisions needed
 1. **Mint.gg CC0 re-verification** (LICENSES.md §2.1) — if unverified, swap 96 GLBs (CI job, not this sandbox).
