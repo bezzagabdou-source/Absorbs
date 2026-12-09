@@ -161,7 +161,16 @@ NativeEngine (god-object)
 - `b475a41` — step 3b fix: synth-only transcodes barks to AAC `.m4a` (iOS inventory scan ignores `.ogg`) and verifies `.m4a` presence (was failing on `.ogg` ls).
 - `41d566b` — step 3b hardening: neural TTS (edge-tts→gTTS) → deterministic in-repo formant placeholder fallback (seeded, stdlib+ffmpeg only, license-free, honestly labeled `formant-fallback`); `probe_duration` parses ffmpeg stderr when ffprobe is broken/missing. Verified end-to-end offline: 21 barks → `.m4a` exit 0.
 - `647eef6` — chore: drop stray `__pycache__` bytecode from repo; ignore `__pycache__/`.
-- `0fb372a` — S2b MetalRenderer: `FatakaMetalUniforms.h` (static_assert'd 432/1152/32/48B ABI vs MSL), `FatakaMetalRenderer.h/.mm` (full IRenderDevice Metal backend: ASTC/sRGB/depth textures, MSAA TBDR resolve, depth-only pass extension, device dummy LBS buffer, per-mesh LBS upload, attachment-usage guards), `fataka_shadow_fragment` in MSL. NOT WIRED into engine yet (S2c). Compile gate = `build-ipa.yml` macOS runner.
+- `0fb372a` — S2b MetalRenderer: `FatakaMetalUniforms.h` (static_assert'd 432/1152/32/48B ABI vs MSL), `FatakaMetalRenderer.h/.mm` (full IRenderDevice Metal backend: ASTC/sRGB/depth textures, MSAA TBDR resolve, depth-only pass extension, device dummy LBS buffer, per-mesh LBS upload, attachment-usage guards), `fataka_shadow_fragment` in MSL. NOT WIRED into engine yet (S2c).
+- `00deb30` — docs: record S1a/S2a/S2b in this log.
+- `6347417` — IPA step 3b hardened: pip TTS install best-effort (formant fallback needs no network); failures surface as `::error::` annotations.
+- `df7b67b` — barks emitted directly as AAC `.m4a` (root-caused IPA 3b "0 voice barks": bark path encoded via libvorbis, not guaranteed in Homebrew ffmpeg; SFX used PCM and passed). Verified offline 21/21.
+- `a2a21b3` — IPA workflow triggers on the bark-synth tool path too (dispatch is 403 for this token; path filter is the trigger).
+- `3f4e178` — **regression fix (df7b67b):** bark container now mode-aware — `.ogg`/Vorbis for Android full bank (its verify gate greps `voice_*.ogg`), `.m4a`/AAC for iOS synth-only. Both modes verified offline 21/21. Android APK green again.
+- `27cbc3f` — Metal iOS compile fixes from real toolchain: `MTLPixelFormatDepth32Float_Stencil8` (no 24D+S on iOS); free helpers friended into MetalRenderer for `impl_` access.
+- `6727456` — **iOS IPA BUILD GREEN (run 48255016488, all 11 steps incl. step 6 Metal compile + step 9 release publish). Android APK green (48255016460). C++20 CI green (48255016538).** S2a/S2b compile-verified on real Metal toolchain. On-device rendering NOT yet validated (S2c scope).
+
+**CI health 2026-12-09:** all three lanes green on `6727456`. IPA 3b = 21 AAC barks. Remaining S2 gate item: "renders Maqam scene" (needs S2c wiring + a physical device).
 
 ## 9. Open risks & owner decisions needed
 1. **Mint.gg CC0 re-verification** (LICENSES.md §2.1) — if unverified, swap 96 GLBs (CI job, not this sandbox).
