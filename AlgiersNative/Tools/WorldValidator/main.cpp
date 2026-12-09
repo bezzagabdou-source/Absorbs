@@ -253,9 +253,9 @@ int main()
 
     // 8. v7.0.0: Enforce 24 districts & mosques strictly closed/hidden
     const auto& dSpawns = AlgiersWorldData::GetDistrictSpawns();
-    if (AlgiersWorldData::kDistrictCount != 24 || static_cast<int>(dSpawns.size()) != 24)
+    if (AlgiersWorldData::kDistrictCount != 32 || static_cast<int>(dSpawns.size()) != 32)
     {
-        std::cerr << "FAIL [DISTRICTS] Expected 24 districts, got " << dSpawns.size() << "\n";
+        std::cerr << "FAIL [DISTRICTS] Expected 32 districts, got " << dSpawns.size() << "\n";
         ++violations;
     }
     if (AlgiersWorldData::kMosquesVisible)

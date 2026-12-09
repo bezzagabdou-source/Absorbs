@@ -239,15 +239,15 @@ int main()
         Expect(allValid, "All 24 LAMA gang missions have bilingual titles & positive DZD rewards");
     }
 
-    // 13. v7.0.0: 24 Algiers districts, 12 road splines, mosques completely hidden/closed
+    // 13. v20.2.0: 32 Algiers districts, 16 road splines, mosques completely hidden/closed
     {
         AlgiersWorldData w;
         const auto& spawns = AlgiersWorldData::GetDistrictSpawns();
-        Expect(AlgiersWorldData::kDistrictCount == 24 && static_cast<int>(spawns.size()) == 24,
-               "AlgiersWorldData holds all 24 drivable districts (12 original + 12 new incl. narrow alleys)");
+        Expect(AlgiersWorldData::kDistrictCount == 32 && static_cast<int>(spawns.size()) == 32,
+               "AlgiersWorldData holds all 32 drivable districts (24 legacy + 8 Greater Algiers incl. Bordj El Kiffan)");
         Expect(!AlgiersWorldData::kMosquesVisible, "kMosquesVisible is strictly false in v7.0.0");
-        Expect(static_cast<int>(w.GetRoads().size()) >= 12, "At least 12 connected road arteries");
-        Expect(static_cast<int>(w.GetBuildings().size()) >= 130, "Expanded 24-district building skyline loaded");
+        Expect(static_cast<int>(w.GetRoads().size()) >= 16, "At least 16 connected road arteries (incl. BEK corniche & Draria link)");
+        Expect(static_cast<int>(w.GetBuildings().size()) >= 138, "Expanded 32-district building skyline loaded");
         int mosqueCount = 0;
         for (const auto& b : w.GetBuildings()) {
             if (b.archetype == BuildingArchetype::NeighborhoodMosque ||
@@ -257,7 +257,7 @@ int main()
         }
         Expect(mosqueCount == 0, "Zero mosques spawned anywhere in AlgiersWorldData buildings");
 
-        // v8.0.0: Verify all 24 district spawns & all 47 mission waypoints are strictly clear of building OBBs!
+        // v8.0.0: Verify all 32 district spawns & all 47 mission waypoints are strictly clear of building OBBs!
         auto pointInAnyBldg = [&](float x, float z, float pad) {
             for (const auto& b : w.GetBuildings()) {
                 const float dx = x - b.position.x, dz = z - b.position.z;
@@ -282,7 +282,7 @@ int main()
             const auto& sp = AlgiersWorldData::GetDistrictSpawns()[i];
             if (pointInAnyBldg(sp.spawnX, sp.spawnZ, 0.5f)) ++badSpawns;
         }
-        Expect(badSpawns == 0, "v8.0.0: All 24 district spawns are strictly clear of building OBBs");
+        Expect(badSpawns == 0, "v8.0.0: All 32 district spawns are strictly clear of building OBBs");
 
         AlgiersMissionSystem ms;
         int badMissionPts = 0;
@@ -290,7 +290,7 @@ int main()
             if (!m.skipMeetStage && pointInAnyBldg(m.meetX, m.meetZ, 0.4f)) ++badMissionPts;
             if (pointInAnyBldg(m.targetX, m.targetZ, 0.4f)) ++badMissionPts;
         }
-        Expect(badMissionPts == 0, "v8.0.0: All 24 LAMA mission meet/target waypoints clear of buildings");
+        Expect(badMissionPts == 0, "v8.0.0: All LAMA mission meet/target waypoints clear of buildings");
     }
 
     // 10. v8.0.0: New LBS14 combat/smoking/panic/ragdoll modes & exact hand/mouth sockets!

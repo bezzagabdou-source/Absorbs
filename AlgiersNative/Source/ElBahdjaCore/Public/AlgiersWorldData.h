@@ -35,6 +35,15 @@ enum class AlgiersDistrict : uint8_t
     Bouzareah,           // 21: بوزريعة — high western mountain crest & pine hairpin roads
     Cheraga,             // 22: الشراقة — western vibrant avenues & night hangout strip
     OuledFayet,          // 23: أولاد فايت — south-western modern district & student cafes
+    // --- 8 NEW v20.2.0 Greater Algiers Districts (Bordj El Kiffan & beyond!) ---
+    BordjElKiffan,       // 24: برج الكيفان — الكورنيش والليدو (Lido beach · Ottoman 1723 fort · SETRAM Citadis 402)
+    SidiMhamed,          // 25: سيدي أمحمد · ساحة الشهداء — dense colonial downtown grid
+    Bachdjarah,          // 26: باش جراح · سوق الحي الشعبي — eastern popular souq & market lanes
+    ElMouradia,          // 27: المرادية · تلة قصر الشعب — wooded presidential heights
+    BenAknoun,           // 28: بن عكنون · المرصد الوطني — west-south research hills
+    ElAchour,            // 29: العاشور · الطريق الوطني — southern RN31 commute corridor
+    Draria,              // 30: الدرارية · حي السلام — south-western satellite new town
+    OuedSmar,            // 31: وادي السمار · المدينة الجديدة — eastern new-city growth front
     Count
 };
 
@@ -169,7 +178,7 @@ public:
 
     // v7.0.0: Mosques completely closed & hidden inside all open-world districts per user request
     static constexpr bool kMosquesVisible = false;
-    static constexpr int  kDistrictCount  = static_cast<int>(AlgiersDistrict::Count); // 24 drivable districts!
+    static constexpr int  kDistrictCount  = static_cast<int>(AlgiersDistrict::Count); // 32 drivable districts (24 legacy + 8 Greater Algiers incl. Bordj El Kiffan)!
 
     // Playable world bounds (1.16 km x 1.16 km seamless dense city inside 3.2km hills — ZERO blue edge void!)
     static constexpr float kWorldHalfExtentM = 580.0f;

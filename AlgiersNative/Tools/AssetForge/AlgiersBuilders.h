@@ -3859,4 +3859,268 @@ inline SceneModel BuildDinarPickupProp()
     return m;
 }
 
+// ============================================================================
+// v20.2.0 BORDJ EL KIFFAN PACK — SETRAM Citadis 402 tram, Cité Clair Matin
+// station, walkable Polyclinique Municipale & the Ottoman Bordj (1723)
+// ============================================================================
+
+// Full low-floor articulated 7-module Citadis 402 (42.1 m) — SETRAM teal/pearl
+// livery, orange door shells, night-running LED markers & pantograph.
+inline SceneModel BuildSeTramCitadis402()
+{
+    SceneModel m;
+    m.name = "SeTramCitadis402";
+    MeshBuilder b(m);
+    const int matWhite  = m.AddMaterial({"SeTram_PearlWhite",  ColorRGBA::FromSRGB8(232, 236, 238), 0.18f, 0.32f});
+    const int matTeal   = m.AddMaterial({"SeTram_TealSwoosh",  ColorRGBA::FromSRGB8(0, 146, 152),   0.10f, 0.30f});
+    const int matOrange = m.AddMaterial({"SeTram_DoorShell",   ColorRGBA::FromSRGB8(226, 88, 24),   0.06f, 0.38f});
+    const int matDark   = m.AddMaterial({"SeTram_SkirtDark",   ColorRGBA::FromSRGB8(28, 32, 38),    0.30f, 0.55f});
+    const int matGlass  = m.AddMaterial({"SeTram_WindowGlass", ColorRGBA::FromSRGB8(18, 38, 54),    0.45f, 0.14f});
+    const int matWheel  = m.AddMaterial({"SeTram_BogieDark",   ColorRGBA::FromSRGB8(18, 20, 24),    0.55f, 0.42f});
+    const int matSteel  = m.AddMaterial({"SeTram_RoofGrey",    ColorRGBA::FromSRGB8(158, 162, 168), 0.62f, 0.48f});
+    const int matLedW   = m.AddMaterial({"SeTram_HeadlightLED",ColorRGBA::FromSRGB8(255, 248, 226), 0.0f, 0.10f, {1.65f, 1.55f, 1.30f}});
+    const int matLedR   = m.AddMaterial({"SeTram_TaillightLED",ColorRGBA::FromSRGB8(255, 34, 30),   0.0f, 0.10f, {1.9f, 0.18f, 0.14f}});
+    const int matDest   = m.AddMaterial({"SeTram_DestAmber",   ColorRGBA::FromSRGB8(255, 176, 32),  0.0f, 0.12f, {1.5f, 0.95f, 0.18f}});
+
+    // 7 articulated modules, 42.1 m overall (front at -Z)
+    const float moduleLen[7] = {5.9f, 5.6f, 5.6f, 6.1f, 5.6f, 5.6f, 7.7f};
+    const float segGap = 0.32f;
+    float cursor = -21.05f; // front bumper -Z
+    for (int i = 0; i < 7; ++i)
+    {
+        const float L = moduleLen[i];
+        const float cz = cursor + L * 0.5f;
+        const bool endCar = (i == 0 || i == 6);
+        const float roofH = endCar ? 3.62f : 3.52f;
+        // Low-floor hull (0.35 m floor, full height)
+        b.AddFrustumBox(matWhite, {0.0f, 0.35f, cz}, 2.62f, L, {0.0f, roofH, cz}, 2.52f, L - 0.10f);
+        // Dark skirt + roof  оборудования pod
+        b.AddBox(matDark,  {0.0f, 0.42f, cz}, {2.66f, 0.34f, L + 0.01f});
+        b.AddBox(matSteel, {0.0f, roofH + 0.13f, cz}, {2.18f, 0.26f, L * 0.72f});
+        // SETRAM teal swoosh along both flanks
+        for (int side = -1; side <= 1; side += 2)
+        {
+            const float sx = side * 1.315f;
+            b.AddBox(matTeal, {sx, 1.62f, cz}, {0.045f, 0.46f, L * 0.94f});
+            b.AddBox(matTeal, {sx, 1.05f, cz + L * 0.18f}, {0.045f, 0.16f, L * 0.42f});
+            // Full-height dark window band (passenger saloon)
+            b.AddBox(matGlass, {sx, 2.46f, cz}, {0.04f, 0.78f, L * 0.80f});
+            // Orange double doors every other module edge
+            if (i % 2 == 0)
+            {
+                b.AddBox(matOrange, {sx, 1.32f, cz - L * 0.30f}, {0.05f, 1.94f, 1.34f});
+                b.AddBox(matGlass,  {sx, 2.10f, cz - L * 0.30f}, {0.055f, 0.62f, 1.02f});
+            }
+        }
+        cursor += L + segGap;
+    }
+    // Sloped aerodynamic nose cone (front -Z) + rear cab
+    b.AddFrustumBox(matWhite, {0.0f, 0.42f, -21.05f}, 2.62f, 2.1f, {0.0f, 3.28f, -22.55f}, 1.9f, 0.9f);
+    b.AddFrustumBox(matWhite, {0.0f, 0.42f,  21.05f}, 2.62f, 2.1f, {0.0f, 3.28f,  22.55f}, 1.9f, 0.9f);
+    // Swept black windshields (front/rear)
+    b.AddBox(matGlass, {0.0f, 2.62f, -22.42f}, {1.66f, 1.02f, 0.10f});
+    b.AddBox(matGlass, {0.0f, 2.62f,  22.42f}, {1.66f, 1.02f, 0.10f});
+    // Amber destination displays + LED light signatures
+    b.AddBox(matDest, {0.0f, 3.24f, -22.47f}, {1.30f, 0.30f, 0.06f});
+    b.AddBox(matDest, {0.0f, 3.24f,  22.47f}, {1.30f, 0.30f, 0.06f});
+    for (int side = -1; side <= 1; side += 2)
+    {
+        b.AddBox(matLedW, {side * 0.78f, 1.06f, -22.46f}, {0.42f, 0.22f, 0.06f});
+        b.AddBox(matLedR, {side * 0.78f, 1.06f,  22.46f}, {0.42f, 0.22f, 0.06f});
+    }
+    // Teal SETRAM front badge bar below the windshield
+    b.AddBox(matTeal, {0.0f, 1.78f, -22.47f}, {2.05f, 0.24f, 0.06f});
+    b.AddBox(matTeal, {0.0f, 1.78f,  22.47f}, {2.05f, 0.24f, 0.06f});
+    // 4 bogies + 8 flanged wheels (standard gauge 1435 mm)
+    const float bogieZ[4] = {-15.5f, -5.2f,  5.2f, 15.5f};
+    for (const float bz : bogieZ)
+    {
+        b.AddBox(matWheel, {0.0f, 0.42f, bz}, {2.10f, 0.50f, 2.6f});
+        for (int side = -1; side <= 1; side += 2)
+        {
+            b.AddCylinderX(matWheel, {side * 0.76f, 0.37f, bz - 0.82f}, 0.335f, 0.19f, 14);
+            b.AddCylinderX(matWheel, {side * 0.76f, 0.37f, bz + 0.82f}, 0.335f, 0.19f, 14);
+        }
+    }
+    // Scissor pantograph (raised, touching 750 V DC catenary wire height 5.6 m)
+    b.AddCylinderBetween(matSteel, {-0.75f, 3.90f, 8.2f}, {-0.12f, 5.28f, 8.2f}, 0.055f, 0.045f, 6);
+    b.AddCylinderBetween(matSteel, { 0.75f, 3.90f, 8.2f}, { 0.12f, 5.28f, 8.2f}, 0.055f, 0.045f, 6);
+    b.AddCylinderBetween(matSteel, {-0.12f, 5.28f, 8.2f}, {-0.95f, 5.52f, 8.2f}, 0.040f, 0.030f, 6);
+    b.AddCylinderBetween(matSteel, { 0.12f, 5.28f, 8.2f}, { 0.95f, 5.52f, 8.2f}, 0.040f, 0.030f, 6);
+    b.AddBox(matDark, {0.0f, 5.55f, 8.2f}, {2.30f, 0.07f, 0.24f});
+    return m;
+}
+
+// Cité Clair Matin SETRAM station: 34 m island platform, cantilever canopy,
+// timetable pylon, tactile warning strip & bench. Faces -Z (track at -Z).
+inline SceneModel BuildSeTramStationBordjElKiffan()
+{
+    SceneModel m;
+    m.name = "SeTramStationBordjElKiffan";
+    MeshBuilder b(m);
+    const int matPlat  = m.AddMaterial({"SeTram_PlatformSlab", ColorRGBA::FromSRGB8(168, 166, 158), 0.0f, 0.82f});
+    const int matPlatB = m.AddMaterial({"SeTram_PlatformEdge", ColorRGBA::FromSRGB8(240, 200, 32),  0.05f, 0.55f});
+    const int matPave  = m.AddMaterial({"SeTram_TactilePav",   ColorRGBA::FromSRGB8(226, 176, 26),  0.05f, 0.48f});
+    const int matSteel = m.AddMaterial({"SeTram_CanopySteel",  ColorRGBA::FromSRGB8(44, 52, 62),    0.72f, 0.38f});
+    const int matRoof  = m.AddMaterial({"SeTram_CanopyTeal",   ColorRGBA::FromSRGB8(0, 128, 134),   0.18f, 0.42f});
+    const int matGlass = m.AddMaterial({"SeTram_ShelterGlass", ColorRGBA::FromSRGB8(30, 58, 78),    0.40f, 0.12f});
+    const int matBench = m.AddMaterial({"SeTram_BenchTimber",  ColorRGBA::FromSRGB8(112, 66, 34),   0.0f, 0.62f});
+    const int matSign  = m.AddMaterial({"SeTram_SignTeal",     ColorRGBA::FromSRGB8(0, 146, 152),   0.05f, 0.30f, {0.10f, 0.75f, 0.78f}});
+    const int matWhite = m.AddMaterial({"SeTram_SignWhite",    ColorRGBA::FromSRGB8(240, 244, 244), 0.0f, 0.35f, {0.55f, 0.60f, 0.60f}});
+
+    // Island platform slab (raised 0.55 m for step-free boarding)
+    b.AddBox(matPlat, {0.0f, 0.275f, 0.0f}, {34.0f, 0.55f, 7.2f});
+    // Yellow safety edges both sides + tactile blister paving rows
+    for (int side = -1; side <= 1; side += 2)
+    {
+        b.AddBox(matPlatB, {0.0f, 0.565f, side * 3.28f}, {34.0f, 0.045f, 0.34f});
+        for (int i = 0; i < 17; ++i)
+            b.AddBox(matPave, {-16.0f + i * 2.0f, 0.568f, side * 2.55f}, {0.9f, 0.035f, 0.5f});
+    }
+    // Cantilevered canopy on 4 slim columns (clear span, no obstruction)
+    const float colX[4] = {-9.0f, -3.0f, 3.0f, 9.0f};
+    for (const float cx : colX)
+        b.AddCylinderY(matSteel, {cx, 0.55f, 0.0f}, 0.14f, 0.11f, 2.62f, 10);
+    b.AddBox(matRoof, {0.0f, 3.30f, 0.0f}, {22.5f, 0.18f, 5.6f});
+    b.AddBox(matSteel,{0.0f, 3.16f, 0.0f}, {22.5f, 0.10f, 0.30f});
+    // Back-of-platform full-height glazed windbreak screen
+    b.AddBox(matGlass, {0.0f, 1.85f, 2.05f}, {21.0f, 2.15f, 0.10f});
+    // Slatted timber bench
+    b.AddBox(matBench, {0.0f, 1.02f, 1.55f}, {6.4f, 0.10f, 0.52f});
+    for (const float lx : {-2.6f, -0.85f, 0.85f, 2.6f})
+        b.AddBox(matSteel, {lx, 0.76f, 1.55f}, {0.12f, 0.44f, 0.44f});
+    // Timetable pylon + SETRAM teal roundel sign (emissive for dusk legibility)
+    b.AddCylinderY(matSteel, {12.5f, 0.55f, 0.0f}, 0.10f, 0.085f, 3.6f, 10);
+    b.AddBox(matSign, {12.5f, 3.65f, 0.0f}, {1.75f, 1.05f, 0.14f});
+    b.AddBox(matWhite, {12.5f, 3.82f, -0.085f}, {1.30f, 0.16f, 0.02f});
+    b.AddBox(matWhite, {12.5f, 3.48f, -0.085f}, {0.95f, 0.14f, 0.02f});
+    b.AddCylinderY(matSteel, {-12.5f, 0.55f, 0.0f}, 0.10f, 0.085f, 3.6f, 10);
+    b.AddBox(matSign, {-12.5f, 3.65f, 0.0f}, {1.75f, 1.05f, 0.14f});
+    b.AddBox(matWhite, {-12.5f, 3.82f, -0.085f}, {1.30f, 0.16f, 0.02f});
+    b.AddBox(matWhite, {-12.5f, 3.48f, -0.085f}, {0.95f, 0.14f, 0.02f});
+    return m;
+}
+
+// Polyclinique Municipale Bordj El Kiffan — walkable single-storey + mezzanine
+// clinic block (hollow, door on -Z): reception desk, 2 exam beds, medicine
+// cabinet & waiting chairs. Plaster-white walls, Algerian green cross.
+inline SceneModel BuildPolyclinicBordj()
+{
+    SceneModel m;
+    m.name = "PolyclinicBordjElKiffan";
+    MeshBuilder b(m);
+    const int matWall   = m.AddMaterial({"Clinic_PlasterWhite", ColorRGBA::FromSRGB8(240, 240, 236), 0.0f, 0.62f});
+    const int matTrim   = m.AddMaterial({"Clinic_TealTrim",     ColorRGBA::FromSRGB8(0, 120, 120),   0.08f, 0.40f});
+    const int matRoof   = m.AddMaterial({"Clinic_RedTileEdge",  ColorRGBA::FromSRGB8(166, 44, 34),   0.0f, 0.66f});
+    const int matDark   = m.AddMaterial({"Clinic_BasePlinth",   ColorRGBA::FromSRGB8(84, 84, 88),    0.0f, 0.78f});
+    const int matDoor   = m.AddMaterial({"Clinic_DoorGlass",    ColorRGBA::FromSRGB8(22, 44, 58),    0.35f, 0.15f});
+    const int matFloor  = m.AddMaterial({"Clinic_FloorTile",    ColorRGBA::FromSRGB8(206, 212, 208), 0.02f, 0.30f});
+    const int matCross  = m.AddMaterial({"Clinic_GreenCross",   ColorRGBA::FromSRGB8(16, 168, 80),   0.0f, 0.20f, {0.15f, 1.25f, 0.42f}});
+    const int matBed    = m.AddMaterial({"Clinic_BedFrame",     ColorRGBA::FromSRGB8(210, 214, 218), 0.55f, 0.30f});
+    const int matSheet  = m.AddMaterial({"Clinic_BedSheet",     ColorRGBA::FromSRGB8(246, 248, 250), 0.0f, 0.85f});
+    const int matWood   = m.AddMaterial({"Clinic_CedarWood",    ColorRGBA::FromSRGB8(96, 56, 30),    0.0f, 0.52f});
+    const int matSteel  = m.AddMaterial({"Clinic_SteelCab",     ColorRGBA::FromSRGB8(188, 194, 200), 0.72f, 0.34f});
+
+    // --- Shell (hollow): interior hall x in [-3.35, 3.35], z in [-2.35, 2.35], floor y=0.18
+    b.AddBox(matFloor, {0.0f, 0.09f, 0.0f}, {6.9f, 0.18f, 4.9f});
+    // Back wall (+Z), side walls
+    b.AddBox(matWall, {0.0f, 2.35f, 2.425f}, {6.9f, 4.34f, 0.15f});
+    b.AddBox(matWall, {-3.375f, 2.35f, 0.0f}, {0.15f, 4.34f, 4.9f});
+    b.AddBox(matWall, { 3.375f, 2.35f, 0.0f}, {0.15f, 4.34f, 4.9f});
+    // Mezzanine back-of-hall examination rooms band
+    b.AddBox(matWall, {0.0f, 4.72f, 0.9f}, {6.9f, 0.76f, 3.1f});
+    // Front (-Z): two pillars + sign band, leaving a 4.9 m clear door opening
+    for (int side = -1; side <= 1; side += 2)
+        b.AddBox(matWall, {side * 3.05f, 2.35f, -2.425f}, {0.80f, 4.34f, 0.15f});
+    b.AddBox(matWall, {0.0f, 4.24f, -2.425f}, {5.3f, 0.86f, 0.15f});
+    // Teal fascia band + red tile parapet edge
+    b.AddBox(matTrim, {0.0f, 3.28f, -2.46f}, {6.94f, 0.34f, 0.06f});
+    b.AddBox(matRoof, {0.0f, 5.16f, 0.0f}, {7.05f, 0.30f, 5.05f});
+    b.AddBox(matDark, {0.0f, 0.14f, -2.48f}, {6.95f, 0.28f, 0.10f});
+    // Glazed door leaves folded open (recessed) + teal door frames
+    for (int side = -1; side <= 1; side += 2)
+    {
+        b.AddBox(matDoor, {side * 2.62f, 1.28f, -2.30f}, {0.72f, 2.18f, 0.06f});
+        b.AddBox(matTrim, {side * 1.86f, 1.28f, -2.44f}, {0.14f, 2.36f, 0.10f});
+    }
+    // Luminous Algerian green cross on the facade sign band (clinic signage)
+    b.AddBox(matCross, {0.0f, 4.26f, -2.51f}, {0.30f, 1.14f, 0.05f});
+    b.AddBox(matCross, {0.0f, 4.26f, -2.51f}, {1.14f, 0.30f, 0.05f});
+    // Exterior wall-mounted AC units + downpipes
+    b.AddBox(matSteel, {-2.6f, 4.15f, 2.52f}, {0.85f, 0.55f, 0.30f});
+    b.AddBox(matSteel, { 2.2f, 4.15f, 2.52f}, {0.85f, 0.55f, 0.30f});
+    b.AddCylinderBetween(matSteel, {-3.30f, 0.2f, 2.52f}, {-3.30f, 4.6f, 2.52f}, 0.055f, 0.055f, 6);
+    b.AddCylinderBetween(matSteel, { 3.30f, 0.2f, 2.52f}, { 3.30f, 4.6f, 2.52f}, 0.055f, 0.055f, 6);
+    // --- Interior fit-out: reception desk, 2 exam beds, steel medicine cabinet, 4 chairs
+    b.AddBox(matWood, {-2.35f, 0.62f, 1.55f}, {1.7f, 0.10f, 0.62f});
+    b.AddBox(matWood, {-2.35f, 0.36f, 1.55f}, {1.6f, 0.42f, 0.55f});
+    b.AddBox(matSheet,{-2.45f, 0.56f, -0.9f}, {0.92f, 0.14f, 1.95f});
+    b.AddBox(matBed,  {-2.45f, 0.40f, -0.9f}, {0.98f, 0.16f, 2.02f});
+    b.AddBox(matSheet,{ 1.1f, 0.56f, -1.15f}, {0.92f, 0.14f, 1.95f});
+    b.AddBox(matBed,  { 1.1f, 0.40f, -1.15f}, {0.98f, 0.16f, 2.02f});
+    b.AddBox(matSteel,{ 3.05f, 1.32f, 2.18f}, {0.52f, 1.9f, 0.42f});
+    for (int i = 0; i < 4; ++i)
+        b.AddBox(matWood, {-0.9f + i * 0.95f, 0.32f, 0.62f}, {0.42f, 0.09f, 0.42f});
+    return m;
+}
+
+// Ottoman Bordj (Bordj El Kiffan, 1723) — cylindrical coralline-limestone
+// watchtower, crenellated parapet, arched gate, gold crescent finial & flag.
+inline SceneModel BuildOttomanBordj1723()
+{
+    SceneModel m;
+    m.name = "OttomanBordj1723";
+    MeshBuilder b(m);
+    const int matStone  = m.AddMaterial({"Fort_CorallineStone", ColorRGBA::FromSRGB8(206, 186, 152), 0.0f, 0.84f});
+    const int matStoneD = m.AddMaterial({"Fort_StoneShadow",    ColorRGBA::FromSRGB8(168, 148, 116), 0.0f, 0.88f});
+    const int matDark   = m.AddMaterial({"Fort_GateIron",       ColorRGBA::FromSRGB8(38, 30, 24),    0.45f, 0.62f});
+    const int matGold   = m.AddMaterial({"Fort_GoldCrescent",   ColorRGBA::FromSRGB8(212, 175, 55),  0.85f, 0.22f});
+    const int matWood   = m.AddMaterial({"Fort_CedarGate",      ColorRGBA::FromSRGB8(88, 50, 26),    0.0f, 0.68f});
+    const int matFlagG  = m.AddMaterial({"Fort_FlagGreen",      ColorRGBA::FromSRGB8(0, 98, 51),     0.05f, 0.62f});
+    const int matFlagW  = m.AddMaterial({"Fort_FlagWhite",      ColorRGBA::FromSRGB8(240, 240, 236), 0.0f, 0.62f});
+    const int matFlagR  = m.AddMaterial({"Fort_FlagRed",        ColorRGBA::FromSRGB8(210, 16, 52),   0.10f, 0.35f, {0.5f, 0.03f, 0.06f}});
+
+    // Main drum: slightly tapered 16-sided bastion, ~13 m tall
+    b.AddCylinderY(matStone, {0.0f, 0.0f, 0.0f}, 9.6f, 8.35f, 13.0f, 16);
+    b.AddCylinderY(matStoneD,{0.0f, 13.0f, 0.0f}, 8.9f, 8.9f, 1.1f, 16);
+    // Shadow-course string lines (Ottoman masonry banding)
+    b.AddCylinderY(matStoneD,{0.0f, 4.2f, 0.0f}, 9.25f, 9.25f, 0.28f, 16, false);
+    b.AddCylinderY(matStoneD,{0.0f, 8.4f, 0.0f}, 8.75f, 8.75f, 0.28f, 16, false);
+    // Crenellated crown: 20 merlons around the rim
+    for (int i = 0; i < 20; ++i)
+    {
+        const float a = (static_cast<float>(i) / 20.0f) * Core::kTwoPi;
+        const float mx = std::cos(a) * 8.35f;
+        const float mz = std::sin(a) * 8.35f;
+        b.AddBox(matStone, {mx, 14.62f, mz}, {1.15f, 0.85f, 0.72f}, -a);
+    }
+    // Upper lantern drum + crescent finial (Ottoman crescent & star silhouette)
+    b.AddCylinderY(matStone, {0.0f, 14.1f, 0.0f}, 3.4f, 3.05f, 3.6f, 12);
+    b.AddCylinderY(matGold,  {0.0f, 17.7f, 0.0f}, 0.16f, 0.16f, 1.15f, 8);
+    b.AddSphere(matGold, {0.0f, 19.05f, 0.0f}, 0.42f, 0.50f, 0.42f, 8, 12);
+    // Arched main gate on the -Z face (dark recess + cedar double doors + arch cap)
+    b.AddBox(matDark, {0.0f, 1.62f, -9.02f}, {3.15f, 3.25f, 0.55f});
+    b.AddBox(matWood, {-0.78f, 1.34f, -9.28f}, {1.42f, 2.42f, 0.08f});
+    b.AddBox(matWood, { 0.78f, 1.34f, -9.28f}, {1.42f, 2.42f, 0.08f});
+    b.AddCylinderBetween(matStoneD, {-1.62f, 3.22f, -9.28f}, {1.62f, 3.22f, -9.28f}, 0.34f, 0.34f, 12);
+    // Cannon-port embrasures around the main drum (dark slits, two tiers)
+    for (int tier = 0; tier < 2; ++tier)
+    {
+        const float y = 5.6f + tier * 3.4f;
+        const float rr = (tier == 0) ? 9.05f : 8.75f;
+        for (int i = 0; i < 7; ++i)
+        {
+            const float a = (static_cast<float>(i) / 7.0f) * Core::kTwoPi + 0.36f + tier * 0.22f;
+            const float ex = std::cos(a) * rr;
+            const float ez = std::sin(a) * rr;
+            b.AddBox(matDark, {ex, y, ez}, {0.62f, 0.95f, 0.30f}, -a);
+        }
+    }
+    // Flag pole + Algerian flag (vertical green-white bicolour + red disc)
+    b.AddCylinderY(matDark, {6.4f, 0.0f, 3.2f}, 0.09f, 0.07f, 11.4f, 8);
+    b.AddBox(matFlagG, {6.4f, 10.6f, 4.05f}, {0.02f, 1.15f, 0.78f});
+    b.AddBox(matFlagW, {6.4f, 10.6f, 4.83f}, {0.02f, 1.15f, 0.78f});
+    b.AddBox(matFlagR, {6.4f, 10.6f, 4.44f}, {0.04f, 0.52f, 0.52f});
+    return m;
+}
 } // namespace ElBahdja::AssetForge

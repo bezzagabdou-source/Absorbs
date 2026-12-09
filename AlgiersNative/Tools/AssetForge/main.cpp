@@ -59,8 +59,12 @@ int main(int argc, char** argv)
     ok &= emit(BuildHighwayGantry(),                   "Prop_AlgiersHighwayGantry.glb");
     ok &= emit(BuildBusStopShelter(),                  "Prop_AlgiersBusShelter.glb");
     ok &= emit(BuildAlgiersDistrictShowcase(),         "AlgiersDistrictChunk.glb");
+    ok &= emit(BuildSeTramCitadis402(),               "SeTramCitadis402.glb");
+    ok &= emit(BuildSeTramStationBordjElKiffan(),     "SeTramStationBordjElKiffan.glb");
+    ok &= emit(BuildPolyclinicBordj(),                "PolyclinicBordjElKiffan.glb");
+    ok &= emit(BuildOttomanBordj1723(),               "OttomanBordj1723.glb");
 
     if (!ok) return 1;
-    std::cout << "\n==> Generated 30 native binary glTF 2.0 (.glb) 3D models successfully in " << outDir << "\n";
+    std::cout << "\n==> Generated 34 native binary glTF 2.0 (.glb) 3D models successfully in " << outDir << "\n";
     return 0;
 }

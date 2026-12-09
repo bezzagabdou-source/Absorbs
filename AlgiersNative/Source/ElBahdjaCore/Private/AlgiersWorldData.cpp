@@ -52,6 +52,16 @@ float AlgiersWorldData::SampleTerrainHeight(float x, float z) const noexcept
     const float ketchaouaBlend = 1.0f - Smoothstep(24.0f, 52.0f, std::sqrt(dxK * dxK + dzK * dzK));
     h = Lerp(h, 11.5f, ketchaouaBlend);
 
+    // 5B. Bordj El Kiffan / Plage du Lido — low Mediterranean beach shelf (Lido ~2-4 m ASL),
+    //     rising gently through the fort hill (~8 m) toward Dergana inland plateaus
+    if (x > 415.0f && z < 95.0f)
+    {
+        const float eastBlend  = Smoothstep(415.0f, 545.0f, x);
+        const float coastBlend = 1.0f - Smoothstep(-60.0f, 92.0f, z); // 1 = waterline, 0 = inland
+        const float target     = Lerp(9.5f, 2.6f, coastBlend);
+        h = Lerp(h, target, eastBlend * 0.94f);
+    }
+
     // 6. Bay of Algiers water basin far north (z < -395)
     if (z < -370.0f)
     {
@@ -183,6 +193,16 @@ AlgiersDistrict AlgiersWorldData::QueryDistrict(float x, float z) const noexcept
     if (r < 78.0f) return AlgiersDistrict::RiadhElFeth;
     if (z < -342.0f) return AlgiersDistrict::AlgiersBayHorizon;
 
+    // v20.2.0 NEW GREATER ALGIERS ZONES (checked FIRST so they take precedence)
+    if (x >= 475.0f && z < 85.0f)                                   return AlgiersDistrict::BordjElKiffan;  // 24 الكورنيش والليدو
+    if (x > 560.0f && z >= 85.0f && z < 250.0f)                     return AlgiersDistrict::OuedSmar;        // 31 وادي السمار
+    if (x >= 330.0f && x < 575.0f && z >= 250.0f && z < 382.0f)     return AlgiersDistrict::Bachdjarah;      // 26 باش جراح
+    if (x >= -95.0f && x <= 25.0f && z >= -165.0f && z < -60.0f)    return AlgiersDistrict::SidiMhamed;      // 25 سيدي أمحمد
+    if (x >= 20.0f && x <= 140.0f && z >= 150.0f && z < 305.0f)     return AlgiersDistrict::ElMouradia;      // 27 المرادية (قصر الشعب heights)
+    if (x >= -280.0f && x < -45.0f && z >= 330.0f)                  return AlgiersDistrict::BenAknoun;       // 28 بن عكنون
+    if (x >= -20.0f && x <= 280.0f && z >= 412.0f)                  return AlgiersDistrict::ElAchour;        // 29 العاشور
+    if (x < -280.0f && z >= 180.0f)                                 return AlgiersDistrict::Draria;          // 30 الدرارية
+
     // Preserve exact Casbah lower stairs coordinates around (-165, -230)
     if (std::hypot(x + 165.0f, z + 230.0f) < 52.0f) return AlgiersDistrict::CasbahLowerStairs;
 
@@ -240,6 +260,14 @@ const std::vector<DistrictSpawnInfo>& AlgiersWorldData::GetDistrictSpawns()
         { AlgiersDistrict::Bouzareah,          "بوزريعة — المرتفعات",         "Bouzareah Mountain Crest", -418.5f,   68.0f,   85.0f, false },
         { AlgiersDistrict::Cheraga,            "الشراقة — الشارع الغربي",     "Cheraga West Strip",       -375.0f,  295.0f,   35.0f, false },
         { AlgiersDistrict::OuledFayet,         "أولاد فايت — حي الشباب",      "Ouled Fayet Avenue",       -190.0f,  388.0f,   10.0f, false },
+        { AlgiersDistrict::BordjElKiffan,       "برج الكيفان — الكورنيش والليدو", "Bordj El Kiffan · Lido",  612.0f,  -96.0f,  -90.0f, false },
+        { AlgiersDistrict::SidiMhamed,          "سيدي أمحمد — ساحة الشهداء",      "Sidi M'Hamed · Martyrs",   -12.0f,  -95.0f,    0.0f, false },
+        { AlgiersDistrict::Bachdjarah,          "باش جراح — سوق الحي الشعبي",     "Bachdjarah Souq",           452.0f,  292.0f,  -30.0f, true  },
+        { AlgiersDistrict::ElMouradia,          "المرادية — تلة قصر الشعب",       "El Mouradia Heights",        48.0f,  228.0f,   20.0f, false },
+        { AlgiersDistrict::BenAknoun,           "بن عكنون — المرصد الوطني",       "Ben Aknoun Observatory",   -160.0f,  415.0f,   15.0f, false },
+        { AlgiersDistrict::ElAchour,            "العاشور — الطريق الوطني",        "El Achour RN31",            135.0f,  470.0f,    0.0f, false },
+        { AlgiersDistrict::Draria,              "الدرارية — حي السلام",           "Draria New Town",          -490.0f,  320.0f,   45.0f, false },
+        { AlgiersDistrict::OuedSmar,            "وادي السمار — المدينة الجديدة",  "Oued Smar New City",        645.0f,  140.0f,   90.0f, false },
     };
     return kSpawns;
 }
@@ -289,8 +317,8 @@ Vec3 AlgiersWorldData::ResolveStaticCollisionsXZ(const Vec3& pos, float radius, 
         if (!hitPass) break;
     }
     // Keep strictly inside continuous terrain bowl & seawall (never reach void or deep sea floor!)
-    const float clampedX = Clamp(resolved.x, -512.0f, 512.0f);
-    const float clampedZ = Clamp(resolved.z, -342.0f, 505.0f);
+    const float clampedX = Clamp(resolved.x, -700.0f, 756.0f);
+    const float clampedZ = Clamp(resolved.z, -342.0f, 628.0f);
     if (clampedX != resolved.x || clampedZ != resolved.z) outCollided = true;
     resolved.x = clampedX;
     resolved.z = clampedZ;
@@ -609,6 +637,66 @@ void AlgiersWorldData::BuildRoadNetwork()
         wp(-145.0f,  282.0f, 4.6f, 50.0f, false),
     };
     roads_.push_back(std::move(crossTelemly));
+
+    // 13. v20.2.0 — Bordj El Kiffan Corniche: Sablettes RN11 -> Dergana coast highway (Plage du Lido!)
+    RoadSpline bekCorniche;
+    bekCorniche.id = "rn24_bordj_el_kiffan_corniche";
+    bekCorniche.nameAr = "الكورنيش — برج الكيفان — الشاطئ";
+    bekCorniche.nameFr = "Corniche Bordj El Kiffan - Plage du Lido";
+    bekCorniche.closedLoop = false;
+    bekCorniche.waypoints = {
+        wp( 335.0f, -268.0f, 7.4f, 95.0f, true),
+        wp( 432.0f, -250.0f, 7.4f, 95.0f, false),
+        wp( 522.0f, -213.0f, 7.6f, 95.0f, true),
+        wp( 600.0f, -172.0f, 7.6f, 95.0f, true),
+        wp( 668.0f, -118.0f, 7.2f, 90.0f, false),
+        wp( 706.0f,  -52.0f, 6.8f, 85.0f, true),
+    };
+    roads_.push_back(std::move(bekCorniche));
+
+    // 14. v20.2.0 — Bordj El Kiffan town spine (Cité Clair Matin -> Ottoman fort -> Dergana)
+    RoadSpline bekSpine;
+    bekSpine.id = "bek_traite_dartigues";
+    bekSpine.nameAr = "شارع برج الكيفان — عين البنيان";
+    bekSpine.nameFr = "Boulevard Mohamed V - Bordj El Kiffan";
+    bekSpine.closedLoop = false;
+    bekSpine.waypoints = {
+        wp( 478.0f,  -18.0f, 5.8f, 60.0f, true),
+        wp( 556.0f,    6.0f, 5.8f, 60.0f, false),
+        wp( 628.0f,   -2.0f, 6.0f, 60.0f, true),
+        wp( 700.0f,   55.0f, 6.0f, 65.0f, false),
+        wp( 715.0f,  122.0f, 5.6f, 60.0f, false),
+    };
+    roads_.push_back(std::move(bekSpine));
+
+    // 15. v20.2.0 — Sidi M'Hamed downtown spine (Martyrs Square -> Belcourt ring)
+    RoadSpline sidiMhamed;
+    sidiMhamed.id = "bek_sidi_mhamed_boulevard";
+    sidiMhamed.nameAr = "جادة سيدي أمحمد — ساحة الشهداء";
+    sidiMhamed.nameFr = "Boulevard Sidi M'Hamed - Place des Martyrs";
+    sidiMhamed.closedLoop = false;
+    sidiMhamed.waypoints = {
+        wp(  -8.0f,  -62.0f, 5.6f, 55.0f, true),
+        wp(   0.0f, -100.0f, 5.4f, 50.0f, false),
+        wp(   6.0f, -132.0f, 5.2f, 50.0f, true),
+        wp(  18.0f, -168.0f, 5.6f, 55.0f, false),
+        wp(  36.0f, -205.0f, 6.0f, 60.0f, true),
+    };
+    roads_.push_back(std::move(sidiMhamed));
+
+    // 16. v20.2.0 — Draria -> Ben Aknoun southern expressway link (new-town connector)
+    RoadSpline drariaLink;
+    drariaLink.id = "draria_benaknoun_link";
+    drariaLink.nameAr = "الطريق الرابط بين الدرارية وبن عكنون";
+    drariaLink.nameFr = "Rocade Draria - Ben Aknoun";
+    drariaLink.closedLoop = false;
+    drariaLink.waypoints = {
+        wp(-278.0f,  192.0f, 6.4f, 75.0f, true),
+        wp(-375.0f,  246.0f, 6.6f, 80.0f, false),
+        wp(-475.0f,  310.0f, 6.8f, 85.0f, true),
+        wp(-556.0f,  384.0f, 7.0f, 90.0f, false),
+    };
+    roads_.push_back(std::move(drariaLink));
 }
 
 void AlgiersWorldData::BuildSpeedBumpsAndStairs()
@@ -1072,6 +1160,29 @@ void AlgiersWorldData::BuildNeighborhoods()
                      bx, bz, DegToRad(side < 0 ? 80.0f : -100.0f),
                      {11.5f, fl * 3.4f + 1.4f, 11.0f}, fl, (i == 0), true);
     }
+
+    // v20.2.0: Bordj El Kiffan — colonial Lido villas, beach hanout, Ottoman garden house & Dergana blocks
+    pushBuilding("bek_villa_lido_01", BuildingArchetype::HaussmannApartment,
+                 520.0f, -150.0f, DegToRad(8.0f), {14.5f, 3 * 3.45f + 1.5f, 12.0f}, 3, false, true);
+    pushBuilding("bek_villa_lido_02", BuildingArchetype::HaussmannApartment,
+                 585.0f, -128.0f, DegToRad(-6.0f), {13.5f, 3 * 3.5f + 1.5f, 11.5f}, 3, false, false);
+    pushBuilding("bek_hanout_lido", BuildingArchetype::HanoutGroceryBlock,
+                 548.0f, -84.0f, DegToRad(2.0f), {12.5f, 3 * 3.3f + 1.3f, 11.0f}, 3, true, true);
+    pushBuilding("bek_casa_ottoman_01", BuildingArchetype::CasbahTerracedHouse,
+                 640.0f,  10.0f, DegToRad(-12.0f), {11.5f, 3 * 3.35f + 1.3f, 10.5f}, 3, true, true);
+    pushBuilding("bek_cafe_lido", BuildingArchetype::CafeElBahdjaCorner,
+                 655.0f, -152.0f, DegToRad(0.0f), {13.0f, 3 * 3.5f + 1.6f, 11.5f}, 3, true, true);
+    pushBuilding("bek_apartments_dergana", BuildingArchetype::HaussmannApartment,
+                 668.0f, 128.0f, DegToRad(14.0f), {15.0f, 5 * 3.5f + 1.7f, 12.5f}, 5, true, false);
+    // v20.2.0: New-town & downtown infill (Sidi M'Hamed, Mouradia, Draria, El Achour)
+    pushBuilding("sidimhamed_colonial_01", BuildingArchetype::HaussmannApartment,
+                 -38.0f, -88.0f, DegToRad(-10.0f), {15.0f, 4 * 3.55f + 1.7f, 12.0f}, 4, true, true);
+    pushBuilding("mouradia_residence_01", BuildingArchetype::HaussmannApartment,
+                 78.0f, 252.0f, DegToRad(20.0f), {14.5f, 3 * 3.5f + 1.5f, 12.5f}, 3, false, false);
+    pushBuilding("draria_hillside_hanout", BuildingArchetype::HanoutGroceryBlock,
+                 -462.0f, 352.0f, DegToRad(35.0f), {12.0f, 3 * 3.3f + 1.3f, 10.5f}, 3, true, true);
+    pushBuilding("achour_market_01", BuildingArchetype::CafeElBahdjaCorner,
+                 118.0f, 430.0f, DegToRad(-8.0f), {13.5f, 4 * 3.5f + 1.6f, 11.5f}, 4, true, true);
 }
 
 } // namespace ElBahdja::Core
