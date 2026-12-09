@@ -6,9 +6,6 @@ name: El Bahdja · Publish v21.0.0 Release
 # then packages the FULL source bundles (git archive of the new tag) and uploads them too.
 # Self-triggers on push of this file; also dispatchable manually.
 on:
-  push:
-    paths:
-      - '.github/workflows/elbahdja-v21-publish.yml'
   workflow_dispatch:
     inputs:
       tag:
@@ -69,7 +66,7 @@ jobs:
             gh release create "$TARGET_TAG" --target "$TARGET_SHA" --title "$TITLE" --notes-file /tmp/notes-v21.md --latest
           fi
 
-      - name: Download the CI-built APK & Game.ipa (104556b = HEAD, doc-only delta) and sanity-check them
+      - name: Download the CI-built APK & Game.ipa (rolling v19 line, freshly published) and sanity-check versions
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -87,6 +84,10 @@ jobs:
           echo "GLB_CNT=$GLB_CNT SHOP_TEX=$SHOP_TEX"
           test "$GLB_CNT" -ge 100
           unzip -l Game.ipa | grep -E 'Payload/Game\.app/(Game|Info\.plist|assets/models_hd/manifest\.json)' | tail -5
+          echo '--- version identity assertions ---'
+          unzip -p Alger-Homti-v21.0.0-Hyperbikes.apk AndroidManifest.xml | strings -n 4 | grep -F '21.0.0' | head -3
+          unzip -p Game.ipa Payload/Game.app/Info.plist > /tmp/v21_Info.plist
+          python3 -c "import plistlib; p=plistlib.load(open('/tmp/v21_Info.plist','rb')); print('IPA CFBundleShortVersionString:', p.get('CFBundleShortVersionString'), 'CFBundleVersion:', p.get('CFBundleVersion')); assert p.get('CFBundleShortVersionString') == '21.0.0'; assert str(p.get('CFBundleVersion')) == '24'"
           sha256sum Alger-Homti-v21.0.0-Hyperbikes.apk Game.ipa
 
       - name: Upload APK & Game.ipa to elbahdja-v21.0.0
