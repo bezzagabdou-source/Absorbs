@@ -27,6 +27,10 @@ extern "C" {
 DzEngineHandle* DzEngine_Create(void) { return new DzEngineHandle(); }
 void DzEngine_Destroy(DzEngineHandle* h) { delete h; }
 
+void DzEngine_SetMetalLayer(DzEngineHandle* h, void* caMetalLayer) { if (h) h->engine.SetMetalLayer(caMetalLayer); }
+int  DzEngine_InitMetal(DzEngineHandle* h) { return (h && h->engine.InitMetal()) ? 1 : 0; }
+int  DzEngine_MetalEnabled(const DzEngineHandle* h) { return (h && h->engine.MetalEnabled()) ? 1 : 0; }
+
 int  DzEngine_InitGL(DzEngineHandle* h) { return (h && h->engine.InitGL()) ? 1 : 0; }
 void DzEngine_ShutdownGL(DzEngineHandle* h) { if (h) h->engine.ShutdownGL(); }
 void DzEngine_Resize(DzEngineHandle* h, int width, int height) { if (h) h->engine.Resize(width, height); }

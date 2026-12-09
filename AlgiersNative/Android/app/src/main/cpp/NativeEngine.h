@@ -37,6 +37,12 @@
 #  include <GLES3/gl3.h>
 #endif
 
+// v20.0.0 FATAKA: Metal backend availability (iOS builds define ELBAHDJA_METAL).
+#if defined(ELBAHDJA_METAL)
+#  include "RenderDevice.h"
+namespace ElBahdja::Render::Metal { struct FatakaDrawUniforms; }
+#endif
+
 namespace ElBahdja::Android
 {
 
@@ -310,6 +316,7 @@ struct GpuDrawBatch
     float triplanarFreq = 0.0f; // 0 = mesh UV, >0 = world-space seamless triplanar freq (1/m)
     float matKind = 0.0f;       // 0=std,1=travertine,2=plaster,3=asphalt,4=glass,5=car,6=foliage
     float bumpStrength = 0.0f;  // derivative relief bump intensity
+    std::uint64_t metalMesh = 0; // IRenderDevice MeshHandle (0 = Metal mesh not created)
 };
 
 struct BarrierCollider
@@ -531,6 +538,38 @@ public:
     bool InitGL();
     void ShutdownGL();
     void Resize(int width, int height);
+#if defined(ELBAHDJA_METAL)
+    void EnsureMetalTargets(std::uint32_t width, std::uint32_t height);
+    void CreateMetalPipelines();
+    void MetalPushFrameUniforms(const Mat4& viewProj, const Mat4& lightVP0, const Mat4& lightVP1) const;
+    struct MetalDrawParams {
+        std::uint64_t mesh = 0;
+        std::uint32_t indexCount = 0;
+        Mat4 model = Mat4::Identity();
+        Mat4 localNorm = Mat4::Identity();
+        bool hasLocalNorm = false;          // false → identity (rigid static)
+        bool hasBones = false;              // false → zeroed dummy LBS bound by backend
+        const float* bones = nullptr;       // 14 * 16 floats, column-major (required if hasBones)
+        float rigA[4] = {1.0f, 0.0f, 0.0f, 0.0f};   // rigA.w: 0 rigid, 1 LBS-14, 3 wheel, <0 wind/flag
+        float rigB[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+        float rigC[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+        Core::Vec3 base{1.0f, 1.0f, 1.0f};
+        float alpha = 1.0f;
+        Core::Vec3 emissive{0.0f, 0.0f, 0.0f};
+        float emissiveBoost = 1.0f;
+        float uvScaleX = 1.0f, uvScaleY = 1.0f;
+        float metallic = 0.0f, roughness = 0.8f, clearcoat = 0.0f;
+        float triplanar = 0.0f, matKind = 0.0f, bumpStrength = 0.0f;
+        float hasTex = 0.0f, texMode = 0.0f;
+        std::uint64_t albedo = 0;           // 0 → 1x1 white dummy
+        std::uint64_t lacoste = 0;          // 0 → bound only when texMode != 0
+        bool blend = false, doubleSided = false;
+    };
+    void MetalDraw(const MetalDrawParams& p);
+    void MetalDrawShadow(const MetalDrawParams& p);
+    void MetalShadowPass(const Mat4& nearVP, float nearCullRadiusM);
+    void MetalFillDraw(const MetalDrawParams& p, ElBahdja::Render::Metal::FatakaDrawUniforms& du) const;
+#endif
     void UploadTextureRGBA(int slot, int width, int height, const uint8_t* rgbaPixels);
     void SetQuality(int qualityLevel);
     void SetTimeOfDay(int preset);
@@ -553,6 +592,15 @@ public:
 
     // Main GL render-thread frame tick
     void RenderFrame(float dtSec);
+
+    // v20.0.0 FATAKA: iOS Metal (MSL) backend. Default-off at runtime; enabled
+    // explicitly by the iOS shell AFTER the CAMetalLayer is attached. Engine
+    // never creates the layer — the shell owns it.
+    bool InitMetal();
+    void SetMetalLayer(void* caMetalLayer); // CAMetalLayer* — required before InitMetal()
+    void SetMetalEnabled(bool enabled);
+    bool MetalEnabled() const { return metalEnabled_; }
+    ElBahdja::Render::IRenderDevice* MetalDevicePtr() { return metalDevice_.get(); }
 
     // Snapshot & audio queue for Java HUD / AudioManager
     int DrainAudioEvents(int* outBuf, int maxCount);
@@ -690,6 +738,28 @@ private:
     float prevHeroYaw_ = 0.0f;
     bool paused_ = false;
     bool glReady_ = false;
+#if defined(ELBAHDJA_METAL)
+    bool metalEnabled_ = false;   // runtime toggle (iOS shell can disable)
+    bool metalReady_ = false;     // world fully built on Metal
+    // Metal backend state (v20 FATAKA). Handles are IRenderDevice handles (0 = invalid).
+    std::unique_ptr<ElBahdja::Render::IRenderDevice> metalDevice_;
+    std::uint64_t metalDrawable_ = 0;   // frame-scoped drawable wrapper (AttachDrawable)
+    std::uint64_t metalDepthTex_ = 0;   // main-pass MSAA resolve depth (DepthTarget)
+    std::uint64_t metalShadowTex_ = 0;  // single-cascade shadow depth (DepthTarget + ShaderRead)
+    std::uint64_t metalWhiteTex_ = 0;   // 1x1 white albedo fallback
+    std::uint64_t metalEnvTex_ = 0;     // procedural sky/IBL cube (all 5 mips owned)
+    std::uint64_t metalPsoOpaque_ = 0;     // back-cull, no blend
+    std::uint64_t metalPsoOpaqueDbl_ = 0;  // no cull, no blend
+    std::uint64_t metalPsoBlend_ = 0;      // back-cull + alpha blend
+    std::uint64_t metalPsoBlendDbl_ = 0;   // no cull + alpha blend
+    std::uint64_t metalPsoShadow_ = 0;     // depth-only, 2x depth bias slope
+    std::uint64_t metalTex_[TEX_COUNT] = {};
+    std::uint64_t metalExtMesh_[EXT_GLB_COUNT] = {};
+    std::uint64_t metalExtTex_[EXT_GLB_COUNT] = {};
+    std::uint32_t metalDepthW_ = 0;
+    std::uint32_t metalDepthH_ = 0;
+    void* metalLayer_ = nullptr; // CAMetalLayer* owned by the iOS shell (never freed here)
+#endif
     TimeOfDayPreset timePreset_ = TimeOfDayPreset::Midday; // v16.0.0 DEFAULT: Crisp sunlit Mediterranean Algiers (true grey concrete Maqam & vivid sky!)
     GraphicsQuality quality_ = GraphicsQuality::Ultra4K; // FATAKA single mode
     std::string lastError_;

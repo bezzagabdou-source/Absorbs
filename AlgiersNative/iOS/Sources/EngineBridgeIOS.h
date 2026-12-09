@@ -26,6 +26,11 @@ void DzEngine_Destroy(DzEngineHandle* h);
 
 int  DzEngine_InitGL(DzEngineHandle* h);
 void DzEngine_ShutdownGL(DzEngineHandle* h);
+// v20.0.0 FATAKA Metal: call DzEngine_SetMetalLayer with the view's CAMetalLayer*
+// (void*) BEFORE DzEngine_InitMetal. InitMetal builds the world on the Metal backend.
+void DzEngine_SetMetalLayer(DzEngineHandle* h, void* caMetalLayer);
+int  DzEngine_InitMetal(DzEngineHandle* h);
+int  DzEngine_MetalEnabled(const DzEngineHandle* h);
 void DzEngine_Resize(DzEngineHandle* h, int width, int height);
 void DzEngine_RenderFrame(DzEngineHandle* h, float dtSec);
 

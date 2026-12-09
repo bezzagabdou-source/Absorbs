@@ -1,9 +1,10 @@
 // GameViewController.mm — Exact 1-to-1 iOS arm64 port of Android Alger-Homti v18.0.0 APK
-// Plain UIViewController + AutoLayout edge-to-edge GLKView + 60 FPS CADisplayLink
+// v20.0.0 FATAKA: CAMetalLayer swapchain + 60 FPS CADisplayLink (GLKView fully removed)
 // (GUARANTEES 100% full-screen landscape — ZERO black bars, ZERO portrait cropping on iPhone SE/7/8/X/11..16 & iPad!)
 #import "GameViewController.h"
 #import "GameAudioIOS.h"
 #import <GLKit/GLKit.h>
+#import <Metal/Metal.h>
 #import <QuartzCore/QuartzCore.h>
 #ifndef GLES_SILENCE_DEPRECATION
 #  define GLES_SILENCE_DEPRECATION 1
@@ -554,12 +555,20 @@ static const char* ThumbForUltra(int uid) {
 }
 @end
 
-@interface GameViewController () <GLKViewDelegate>
+// v20.0.0 FATAKA: Metal swapchain view — CAMetalLayer-backed UIView (replaces GLKView).
+@interface FatakaMetalView : UIView
+@end
+@implementation FatakaMetalView
++ (Class)layerClass { return [CAMetalLayer class]; }
+@end
+
+@interface GameViewController ()
 @end
 
 @implementation GameViewController {
-    EAGLContext *_glContext;
-    GLKView *_glkView;
+    EAGLContext *_glContext; // kept current: the engine still issues (now-inert) GLES calls into an incomplete FBO 0; real pixels go through Metal
+    FatakaMetalView *_metalView;
+    CAMetalLayer *_metalLayer;
     CADisplayLink *_displayLink;
     CFTimeInterval _lastFrameTs;
 
@@ -723,27 +732,31 @@ static const char* ThumbForUltra(int uid) {
     _assetsRoot = _assetsRootNS.UTF8String;
     [self loadMissionManifest];
 
-    // Child GLKView pinned strictly edge-to-edge (NOT safeArea!) via AutoLayout -> IMPOSSIBLE to crop/shrink!
+    // v20.0.0 FATAKA: CAMetalLayer-backed swapchain view (4X MSAA resolve in TBDR tile memory).
     _glContext = [[EAGLContext alloc] initWithAPI:kEAGLRenderingAPIOpenGLES3];
-    _glkView = [[GLKView alloc] initWithFrame:self.view.bounds context:_glContext];
-    _glkView.translatesAutoresizingMaskIntoConstraints = NO;
-    _glkView.delegate = self;
-    _glkView.enableSetNeedsDisplay = NO;
-    _glkView.drawableColorFormat = GLKViewDrawableColorFormatRGBA8888;
-    _glkView.drawableDepthFormat = GLKViewDrawableDepthFormat24;
-    _glkView.drawableMultisample = GLKViewDrawableMultisample4X; // FATAKA: always 4X MSAA
+    [EAGLContext setCurrentContext:_glContext]; // engine GLES no-op path requires a current (incomplete-FBO) context
+    _metalView = [[FatakaMetalView alloc] initWithFrame:self.view.bounds];
+    _metalView.translatesAutoresizingMaskIntoConstraints = NO;
     const CGFloat sc = [UIScreen mainScreen].scale;
-    _glkView.contentScaleFactor = sc;                              // FATAKA: 100% native Retina always
-    [self.view addSubview:_glkView];
+    _metalView.contentScaleFactor = sc;                            // FATAKA: 100% native Retina always
+    _metalView.opaque = YES;
+    _metalLayer = (CAMetalLayer *)_metalView.layer;
+    _metalLayer.device = MTLCreateSystemDefaultDevice();
+    _metalLayer.pixelFormat = MTLPixelFormatBGRA8Unorm;
+    _metalLayer.framebufferOnly = YES;
+    _metalLayer.maximumDrawableCount = 3;
+    _metalLayer.allowsNextDrawableTimeout = NO;
+    _metalLayer.drawableSize = CGSizeMake(self.view.bounds.size.width * sc, self.view.bounds.size.height * sc);
+    [self.view addSubview:_metalView];
     [NSLayoutConstraint activateConstraints:@[
-        [_glkView.topAnchor constraintEqualToAnchor:self.view.topAnchor],
-        [_glkView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
-        [_glkView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
-        [_glkView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [_metalView.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+        [_metalView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+        [_metalView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [_metalView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
     ]];
 
-    [EAGLContext setCurrentContext:_glContext];
     _engine = DzEngine_Create();
+    DzEngine_SetMetalLayer(_engine, (__bridge void *)_metalLayer);
     _glbLoader = std::make_unique<ElBahdja::iOS::GlbLoaderIOS>();
     _audio = [[GameAudioIOS alloc] initWithAssetsRoot:_assetsRootNS];
 
@@ -763,7 +776,11 @@ static const char* ThumbForUltra(int uid) {
         }
     };
 
-    if (DzEngine_InitGL(_engine) != 0) {
+    const int metalInit = DzEngine_InitMetal(_engine);
+    if (metalInit == 0) {
+        NSLog(@"[AlgerHomti] InitMetal FAILED — Metal backend unavailable on this device.");
+    }
+    if (metalInit != 0) {
         _glInitialized = YES;
         DzEngine_SetQuality(_engine, 3 /*FATAKA*/);
         DzEngine_SetGraphicsSetting(_engine, 16 /*SET_USE_EXT_HUMANS*/, 1.0f);
@@ -907,21 +924,29 @@ static const char* ThumbForUltra(int uid) {
 #pragma mark - 60 FPS Render Loop
 
 - (void)onDisplayLink:(CADisplayLink *)link {
-    if (_pausedFlag || !_glkView) return;
+    if (_pausedFlag || !_metalView) return;
     if (_lastFrameTs == 0) _lastFrameTs = link.timestamp;
-    [_glkView display];
+    [self renderFrameOnMetalLayer];
 }
 
-- (void)glkView:(GLKView *)view drawInRect:(CGRect)rect {
-    (void)rect;
+- (void)renderFrameOnMetalLayer {
+    if (!_metalView || !_metalLayer) return;
+    // Keep the swapchain sized to physical pixels (handles rotation / drawable recreation).
+    const CGFloat sc = [UIScreen mainScreen].scale;
+    const CGSize lb = self.view.bounds.size;
+    const CGSize want = CGSizeMake(MAX(1.0, lb.width * sc), MAX(1.0, lb.height * sc));
+    if (!CGSizeEqualToSize(_metalLayer.drawableSize, want)) _metalLayer.drawableSize = want;
+    [self renderFrame];
+}
+
+- (void)renderFrame {
     if (!_glInitialized || !_engine) {
-        glClearColor(0.024f, 0.055f, 0.098f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT);
-        return;
+        return; // no pixels yet — HUD/lobby overlay still shows brand screen
     }
 
-    const int dw = (int)view.drawableWidth;
-    const int dh = (int)view.drawableHeight;
+    const CGSize dSize = _metalLayer.drawableSize;
+    const int dw = (int)dSize.width;
+    const int dh = (int)dSize.height;
     if (dw > 0 && dh > 0 && (dw != _lastW || dh != _lastH)) {
         _lastW = dw; _lastH = dh;
         DzEngine_Resize(_engine, dw, dh);

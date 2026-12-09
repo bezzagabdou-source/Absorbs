@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <functional>
 
 #if defined(__ANDROID__)
 #  define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "ElBahdja", __VA_ARGS__)
@@ -17,8 +18,20 @@
 #  define LOGE(...) ((void)0)
 #endif
 
+#if defined(ELBAHDJA_METAL)
+#  include "FatakaMetalRenderer.h"  // IRenderDevice Metal backend + free helpers
+#  include "FatakaMetalUniforms.h"  // packed FatakaFrameUniforms/FatakaDrawUniforms
+#endif
+
 namespace ElBahdja::Android
 {
+
+// v20.0.0 FATAKA: set by NativeEngine::InitMetal(). UploadRawBatch (a free function
+// shared by all mesh builders) reports every uploaded batch here so the Metal
+// backend can create the matching IRenderDevice mesh. No-op when unset (Android, GLES path).
+#if defined(ELBAHDJA_METAL)
+std::function<void(const std::vector<struct GpuVertex>&, const std::vector<std::uint32_t>&, GpuDrawBatch&)> gMetalBatchSink;
+#endif
 
 using Core::Clamp;
 using Core::ColorRGBA;
@@ -177,6 +190,9 @@ GpuDrawBatch UploadRawBatch(const std::vector<GpuVertex>& verts, const std::vect
     glEnableVertexAttribArray(3);
     glVertexAttribPointer(3, 4, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(8 * sizeof(float)));
     glBindVertexArray(0);
+#if defined(ELBAHDJA_METAL)
+    if (gMetalBatchSink) gMetalBatchSink(verts, indices, b);
+#endif
     return b;
 }
 
@@ -508,6 +524,349 @@ bool NativeEngine::InitGL()
     return true;
 }
 
+#if defined(ELBAHDJA_METAL)
+// ============================================================================
+// v20.0.0 FATAKA — Metal (MSL) backend wiring. All of this compiles ONLY for
+// the iOS target (ELBAHDJA_METAL). The GLES path above stays byte-identical.
+// The Metal path is render-equivalent in intent, but sky/terrain/particles/
+// water are not yet ported (no MSL entry points) — they no-op in Metal mode.
+// ============================================================================
+
+static void MetalFillIdentityMat4(float* out16)
+{
+    std::memset(out16, 0, 16 * sizeof(float));
+    out16[0] = out16[5] = out16[10] = out16[15] = 1.0f;
+}
+
+void NativeEngine::SetMetalLayer(void* caMetalLayer)
+{
+    metalLayer_ = caMetalLayer;
+}
+
+void NativeEngine::SetMetalEnabled(bool enabled)
+{
+    metalEnabled_ = enabled && metalDevice_ != nullptr;
+}
+
+ElBahdja::Render::IRenderDevice* NativeEngine::MetalDevicePtr()
+{
+    return metalDevice_.get();
+}
+
+void NativeEngine::EnsureMetalTargets(std::uint32_t width, std::uint32_t height)
+{
+    if (!metalDevice_) return;
+    if (width == 0 || height == 0) return;
+    if (metalDepthTex_ != 0 && metalDepthW_ == width && metalDepthH_ == height) return;
+    if (metalDepthTex_ != 0) metalDevice_->DestroyTexture(metalDepthTex_);
+    ElBahdja::Render::TextureDesc dd{};
+    dd.format = ElBahdja::Render::PixelFormat::Depth32Float;
+    dd.width = width;
+    dd.height = height;
+    dd.mipLevels = 1;
+    dd.usage = static_cast<std::uint32_t>(ElBahdja::Render::TextureUsage::DepthTarget);
+    dd.debugName = "metal_main_depth";
+    metalDepthTex_ = metalDevice_->CreateTexture(dd, nullptr, 0);
+    metalDepthW_ = width;
+    metalDepthH_ = height;
+}
+
+void NativeEngine::CreateMetalPipelines()
+{
+    using namespace ElBahdja::Render;
+    if (!metalDevice_) return;
+    const float slope = GfxConfig::kShadowPolySlopeFactor;
+    const float units = GfxConfig::kShadowPolyUnits;
+
+    auto makePbr = [&](CullMode cull, bool blend) -> std::uint64_t {
+        PipelineDesc pd{};
+        pd.vertexShader = "fataka_pbr_vertex";
+        pd.fragmentShader = "fataka_pbr_fragment";
+        pd.topology = Topology::Triangles;
+        pd.cull = cull;
+        pd.msaaSamples = 4;
+        pd.depth.enabled = true;
+        pd.depth.write = true;
+        pd.depth.compare = CompareOp::LessEqual;
+        pd.depthFormat = PixelFormat::Depth32Float;
+        pd.colorFormat0 = PixelFormat::BGRA8Unorm;
+        if (blend) {
+            pd.blend.enabled = true;               // SrcAlpha / OneMinusSrcAlpha (defaults)
+            pd.blend.srcColor = BlendFactor::SrcAlpha;
+            pd.blend.dstColor = BlendFactor::OneMinusSrcAlpha;
+            pd.blend.srcAlpha = BlendFactor::One;
+            pd.blend.dstAlpha = BlendFactor::OneMinusSrcAlpha;
+        }
+        pd.debugName = "fataka_pbr";
+        return metalDevice_->CreatePipeline(pd);
+    };
+
+    metalPsoOpaque_    = makePbr(CullMode::Back, false);
+    metalPsoOpaqueDbl_ = makePbr(CullMode::None, false);
+    metalPsoBlend_     = makePbr(CullMode::Back, true);
+    metalPsoBlendDbl_  = makePbr(CullMode::None, true);
+
+    PipelineDesc sd{};
+    sd.vertexShader = "fataka_pbr_vertex";
+    sd.fragmentShader = "fataka_shadow_fragment"; // backend sniffs "shadow" → depth-only PSO
+    sd.topology = Topology::Triangles;
+    sd.cull = CullMode::Back;
+    sd.msaaSamples = 1; // depth-only shadow map: no MSAA (perf + no depth-resolve semantics)
+    sd.depth.enabled = true;
+    sd.depth.write = true;
+    sd.depth.compare = CompareOp::LessEqual;
+    sd.depthFormat = PixelFormat::Depth32Float;
+    sd.depthBias = true;
+    sd.depthBiasConst = units;
+    sd.depthBiasSlope = slope;
+    sd.colorFormat0 = ElBahdja::Render::PixelFormat::Depth32Float; // depth-only PSO (backend drops color attachments)
+    sd.debugName = "fataka_shadow";
+    metalPsoShadow_ = metalDevice_->CreatePipeline(sd);
+}
+
+void NativeEngine::MetalPushFrameUniforms(const Mat4& viewProj, const Mat4& lightVP0, const Mat4& lightVP1) const
+{
+    if (!metalDevice_) return;
+    namespace MR = ElBahdja::Render::Metal;
+    auto* renderer = static_cast<MR::MetalRenderer*>(metalDevice_.get());
+    MR::FatakaFrameUniforms fu{};
+    std::memcpy(fu.viewProj, viewProj.m, sizeof(fu.viewProj));
+    std::memcpy(fu.lightVP0, lightVP0.m, sizeof(fu.lightVP0));
+    std::memcpy(fu.lightVP1, lightVP1.m, sizeof(fu.lightVP1));
+    fu.camPosExposure[0] = camPos_.x;
+    fu.camPosExposure[1] = camPos_.y;
+    fu.camPosExposure[2] = camPos_.z;
+    fu.camPosExposure[3] = exposure_;
+    fu.sunDirNight[0] = sunDir_.x;
+    fu.sunDirNight[1] = sunDir_.y;
+    fu.sunDirNight[2] = sunDir_.z;
+    fu.sunDirNight[3] = nightFactor_;
+    fu.sunColor[0] = sunColor_.x;
+    fu.sunColor[1] = sunColor_.y;
+    fu.sunColor[2] = sunColor_.z;
+    fu.skyColor[0] = skyColor_.x;
+    fu.skyColor[1] = skyColor_.y;
+    fu.skyColor[2] = skyColor_.z;
+    fu.bounceColor[0] = bounceColor_.x;
+    fu.bounceColor[1] = bounceColor_.y;
+    fu.bounceColor[2] = bounceColor_.z;
+    fu.fogColorFogStart[0] = fogColor_.x;
+    fu.fogColorFogStart[1] = fogColor_.y;
+    fu.fogColorFogStart[2] = fogColor_.z;
+    fu.fogColorFogStart[3] = fogStart_;
+    const auto& qProf = GfxConfig::GetQualityProfile(static_cast<int>(quality_));
+    fu.screenParams[0] = 1.0f / static_cast<float>(std::max(viewW_, 1));
+    fu.screenParams[1] = 1.0f / static_cast<float>(std::max(viewH_, 1));
+    fu.screenParams[2] = qProf.enableFilmPolish ? 1.0f : 0.0f;
+    fu.screenParams[3] = qProf.enableSunShafts ? 1.0f : 0.0f;
+    fu.pointLightPosR0[0] = pt0Pos_.x; fu.pointLightPosR0[1] = pt0Pos_.y; fu.pointLightPosR0[2] = pt0Pos_.z; fu.pointLightPosR0[3] = pt0Rad_;
+    fu.pointLightPosR1[0] = pt1Pos_.x; fu.pointLightPosR1[1] = pt1Pos_.y; fu.pointLightPosR1[2] = pt1Pos_.z; fu.pointLightPosR1[3] = pt1Rad_;
+    fu.pointLightPosR2[0] = pt2Pos_.x; fu.pointLightPosR2[1] = pt2Pos_.y; fu.pointLightPosR2[2] = pt2Pos_.z; fu.pointLightPosR2[3] = pt2Rad_;
+    fu.pointLightCol0[0] = pt0Col_.x; fu.pointLightCol0[1] = pt0Col_.y; fu.pointLightCol0[2] = pt0Col_.z;
+    fu.pointLightCol1[0] = pt1Col_.x; fu.pointLightCol1[1] = pt1Col_.y; fu.pointLightCol1[2] = pt1Col_.z;
+    fu.pointLightCol2[0] = pt2Col_.x; fu.pointLightCol2[1] = pt2Col_.y; fu.pointLightCol2[2] = pt2Col_.z;
+    fu.fogEnd = fogEnd_;
+    fu.vibrance = vibrance_;
+    fu.time = worldTimeS_;
+    fu.shadowTexel = 1.0f / static_cast<float>(std::max(shadowSize_, 1));
+    fu.hasCascade1 = 0.0f; // single cascade (Metal path, v20 alpha)
+    fu.useShadow = (metalShadowTex_ != 0) ? 1.0f : 0.0f;
+    MR::MetalRendererSetFrameUniforms(*renderer, fu);
+}
+
+void NativeEngine::MetalFillDraw(const MetalDrawParams& p, ElBahdja::Render::Metal::FatakaDrawUniforms& du) const
+{
+    std::memcpy(du.model, p.model.m, sizeof(du.model));
+    if (p.hasLocalNorm)
+        std::memcpy(du.localNorm, p.localNorm.m, sizeof(du.localNorm));
+    else
+        MetalFillIdentityMat4(du.localNorm);
+    if (p.hasBones && p.bones)
+        std::memcpy(du.bones, p.bones, sizeof(du.bones));
+    else
+        for (int i = 0; i < 14; ++i) MetalFillIdentityMat4(du.bones[i]);
+    std::memcpy(du.rigA, p.rigA, sizeof(du.rigA));
+    std::memcpy(du.rigB, p.rigB, sizeof(du.rigB));
+    std::memcpy(du.rigC, p.rigC, sizeof(du.rigC));
+    du.baseColor[0] = p.base.x; du.baseColor[1] = p.base.y; du.baseColor[2] = p.base.z; du.baseColor[3] = p.alpha;
+    du.emissive[0] = p.emissive.x * p.emissiveBoost;
+    du.emissive[1] = p.emissive.y * p.emissiveBoost;
+    du.emissive[2] = p.emissive.z * p.emissiveBoost;
+    du.uvScalePad[0] = p.uvScaleX; du.uvScalePad[1] = p.uvScaleY;
+    du.metallic = p.metallic;
+    du.roughness = p.roughness;
+    du.clearcoat = p.clearcoat;
+    du.triplanar = p.triplanar;
+    du.matKind = p.matKind;
+    du.bumpStrength = p.bumpStrength;
+    du.hasTex = p.hasTex;
+    du.texMode = p.texMode;
+}
+
+void NativeEngine::MetalDraw(const MetalDrawParams& p)
+{
+    using namespace ElBahdja::Render;
+    if (!metalDevice_ || metalPsoOpaque_ == 0) return;
+    namespace MR = ElBahdja::Render::Metal;
+    auto* renderer = static_cast<MR::MetalRenderer*>(metalDevice_.get());
+
+    std::uint64_t pso = 0;
+    if (p.blend)       pso = p.doubleSided ? metalPsoBlendDbl_ : metalPsoBlend_;
+    else               pso = p.doubleSided ? metalPsoOpaqueDbl_ : metalPsoOpaque_;
+    if (pso == 0) pso = metalPsoOpaque_;
+    metalDevice_->SetPipeline(pso);
+
+    MR::FatakaDrawUniforms du{};
+    MetalFillDraw(p, du);
+    MR::MetalRendererSetDrawUniforms(*renderer, du);
+
+    metalDevice_->SetTexture(0, p.albedo != 0 ? p.albedo : metalWhiteTex_);
+    metalDevice_->SetTexture(1, metalShadowTex_);                 // depth2d — PBR sampler(1)
+    metalDevice_->SetTexture(2, metalEnvTex_);                    // texturecube — always bound (IBL unconditional)
+    if (p.lacoste != 0) metalDevice_->SetTexture(3, p.lacoste);   // albedo Lacoste decal (optional)
+    else if (metalTex_[TEX_LACOSTE_LOGO] != 0) metalDevice_->SetTexture(3, metalTex_[TEX_LACOSTE_LOGO]);
+    else metalDevice_->SetTexture(3, metalWhiteTex_);
+
+    metalDevice_->SetMeshAndDrawIndexed(p.mesh, 0, p.indexCount, 1);
+    ++frameDrawCalls_;
+    frameTriangles_ += p.indexCount / 3;
+}
+
+void NativeEngine::MetalDrawShadow(const MetalDrawParams& p)
+{
+    using namespace ElBahdja::Render;
+    if (!metalDevice_ || metalPsoShadow_ == 0) return;
+    namespace MR = ElBahdja::Render::Metal;
+    auto* renderer = static_cast<MR::MetalRenderer*>(metalDevice_.get());
+    metalDevice_->SetPipeline(metalPsoShadow_);
+    MR::FatakaDrawUniforms du{};
+    MetalFillDraw(p, du);
+    MR::MetalRendererSetDrawUniforms(*renderer, du);
+    metalDevice_->SetMeshAndDrawIndexed(p.mesh, 0, p.indexCount, 1);
+    ++frameDrawCalls_;
+    frameTriangles_ += p.indexCount / 3;
+}
+
+void NativeEngine::MetalShadowPass(const Mat4& nearVP, float nearCullRadiusM)
+{
+    using namespace ElBahdja::Render;
+    if (!metalDevice_ || metalShadowTex_ == 0 || metalPsoShadow_ == 0) return;
+
+    metalDevice_->SetPipeline(metalPsoShadow_); // before the pass: backend derives sample count from bound pipeline
+    RenderPassDesc sp{};
+    sp.colorCount = 0;                    // depth-only extension (S2b documented)
+    sp.hasDepth = true;
+    sp.depth.texture = metalShadowTex_;
+    sp.depth.load = LoadOp::Clear;
+    sp.depth.store = StoreOp::Store;
+    sp.depth.clearDepth = 1.0f;
+    metalDevice_->BeginRenderPass(sp);
+    metalDevice_->SetViewport(Viewport{0.0f, 0.0f, static_cast<float>(shadowSize_), static_cast<float>(shadowSize_), 0.0f, 1.0f});
+    metalDevice_->SetScissor(ScissorRect{0, 0, static_cast<std::uint32_t>(shadowSize_), static_cast<std::uint32_t>(shadowSize_)});
+    // Frame block with lightVP as viewProj: wp = casters are drawn with draw.model; lightVP transforms light space.
+    MetalPushFrameUniforms(nearVP, nearVP, nearVP);
+    // Reuses the exact GLES caster list (Maqam / mosques / casbah / sandbags / vehicles / etc.)
+    RenderShadowCasters(nearVP, nearCullRadiusM, false);
+    metalDevice_->EndRenderPass();
+    // NOTE: far cascade (cascade 1) is NOT ported yet — single cascade only in the Metal path v1.
+}
+
+bool NativeEngine::InitMetal()
+{
+    metalReady_ = false;
+    metalEnabled_ = false;
+    lastError_.clear();
+
+    metalDevice_ = ElBahdja::Render::CreateMetalRenderer();
+    if (!metalDevice_) {
+        lastError_ = "CreateMetalRenderer failed";
+        return false;
+    }
+    if (!metalLayer_ ||
+        !ElBahdja::Render::Metal::MetalRendererAttachLayer(
+            *static_cast<ElBahdja::Render::Metal::MetalRenderer*>(metalDevice_.get()), metalLayer_))
+    {
+        lastError_ = "MetalRendererAttachLayer failed (CAMetalLayer missing or Metal unsupported)";
+        metalDevice_.reset();
+        return false;
+    }
+    // Enable IMMEDIATELY so texture/env uploads from the world builds below all
+    // take the Metal branch (InitGL parity path leaves glReady_ == false — no GL context).
+    metalEnabled_ = true;
+
+    // 1x1 white albedo fallback (untextured batches still sample a valid texture).
+    {
+        const std::uint8_t px[4] = {255, 255, 255, 255};
+        ElBahdja::Render::TextureDesc td{};
+        td.format = ElBahdja::Render::PixelFormat::RGBA8Unorm;
+        td.width = 1; td.height = 1; td.mipLevels = 1;
+        td.usage = static_cast<std::uint32_t>(ElBahdja::Render::TextureUsage::ShaderRead);
+        td.debugName = "metal_white";
+        metalWhiteTex_ = metalDevice_->CreateTexture(td, px, sizeof(px));
+    }
+
+    // Wire the batch sink BEFORE any mesh build so every uploaded batch also
+    // gets a Metal mesh handle. Captures `this`; lifecycle == this engine.
+    gMetalBatchSink = [this](const std::vector<GpuVertex>& verts, const std::vector<std::uint32_t>& indices, GpuDrawBatch& b) {
+        ElBahdja::Render::MeshDesc md{};
+        md.vertexStride = static_cast<std::uint32_t>(sizeof(GpuVertex)); // 48 == FatakaGpuVertex layout
+        md.vertexCount = static_cast<std::uint32_t>(verts.size());
+        md.indexCount = static_cast<std::uint32_t>(indices.size());
+        md.indexed = true;
+        md.debugName = "engine_batch";
+        b.metalMesh = metalDevice_->CreateMesh(md, verts.data(), verts.size() * sizeof(GpuVertex),
+                                               indices.data(), indices.size() * sizeof(std::uint32_t));
+    };
+
+    CreateMetalPipelines();
+
+    // Identical time-of-day state init as InitGL (IBL bake happens via metal branch).
+    const auto& initPal = GfxConfig::GetTimeOfDayPalette(static_cast<int>(timePreset_));
+    sunDir_      = initPal.sunDirRaw.Normalized();
+    sunColor_    = initPal.sunColor;
+    skyColor_    = initPal.skyColor;
+    bounceColor_ = initPal.bounceColor;
+    fogColor_    = initPal.fogColor;
+    skyZenith_   = initPal.skyZenith;
+    skyHorizon_  = initPal.skyHorizon;
+    sunDiscCol_  = initPal.sunDiscCol;
+    nightFactor_ = initPal.nightFactor;
+    envBakedTimePreset_ = -1;
+    envBakedWeather_ = -1;
+    RebuildEnvCubemap(); // metal branch rebuilds as cube texture
+
+    const auto& qProf = GfxConfig::GetQualityProfile(static_cast<int>(quality_));
+    shadowSize_    = qProf.shadowCascadeSize;
+    shadowCascades_ = 1; // metal path: single cascade (far cascade unported)
+    {
+        ElBahdja::Render::TextureDesc sd{};
+        sd.format = ElBahdja::Render::PixelFormat::Depth32Float;
+        sd.width = static_cast<std::uint32_t>(shadowSize_);
+        sd.height = static_cast<std::uint32_t>(shadowSize_);
+        sd.mipLevels = 1;
+        sd.usage = static_cast<std::uint32_t>(ElBahdja::Render::TextureUsage::DepthTarget) |
+                   static_cast<std::uint32_t>(ElBahdja::Render::TextureUsage::ShaderRead); // sampled as depth2d
+        sd.debugName = "metal_shadow_map";
+        metalShadowTex_ = metalDevice_->CreateTexture(sd, nullptr, 0);
+    }
+
+    // Same world builds as GLES init — GL calls inside are inert without a context;
+    // every uploaded batch additionally flows through gMetalBatchSink into Metal meshes.
+    BuildStaticWorldMeshes();
+    BuildCharacterAndVehicleMeshes();
+    BuildProceduralPropsAndDecals();
+    BuildCafeTerraceAndHarbor();
+    BuildDzairStreetDetails();
+    BuildAlgiersStreetRealismV9();
+    InitAlgerianNpcs();
+
+    metalReady_ = true;
+    LOGI("ALGER HOMTI v20.0.0 FATAKA — Metal backend ready (%dx%d shadow, %d C++ meshes)",
+         shadowSize_, shadowSize_, EXT_GLB_COUNT);
+    return true;
+}
+#endif // ELBAHDJA_METAL
+
 void ExternalGlbSlot::Destroy()
 {
     if (ebo) glDeleteBuffers(1, &ebo);
@@ -821,12 +1180,20 @@ void NativeEngine::BuildShadowFBO(int size, int cascades)
 
 void NativeEngine::RebuildEnvCubemap()
 {
-    if (!envCubeTex_)
+#if defined(ELBAHDJA_METAL)
+    const bool metalEnv = metalEnabled_ && metalDevice_ != nullptr;
+#else
+    const bool metalEnv = false;
+#endif
+    if (!metalEnv && !envCubeTex_)
     {
         glGenTextures(1, &envCubeTex_);
     }
-    glBindTexture(GL_TEXTURE_CUBE_MAP, envCubeTex_);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    if (!metalEnv)
+    {
+        glBindTexture(GL_TEXTURE_CUBE_MAP, envCubeTex_);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    }
 
     const Vec3 L = sunDir_.Normalized();
     const float dayAmt = Clamp(1.0f - nightFactor_, 0.0f, 1.0f);
@@ -847,6 +1214,8 @@ void NativeEngine::RebuildEnvCubemap()
     };
 
     std::vector<uint8_t> pixels;
+    std::vector<uint8_t> metalAll; // all mips contiguous, mip-major, faces inner (Metal upload order)
+    if (metalEnv) metalAll.reserve(GfxConfig::kEnvCubeBaseSize * GfxConfig::kEnvCubeBaseSize * 4 * 6 * 2);
     for (int mip = 0; mip < GfxConfig::kEnvCubeMipCount; ++mip)
     {
         const int sz = std::max(1, GfxConfig::kEnvCubeBaseSize >> mip);
@@ -911,17 +1280,44 @@ void NativeEngine::RebuildEnvCubemap()
                     pixels[idx + 3] = 255;
                 }
             }
-            glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, mip, GL_RGBA8, sz, sz, 0,
-                         GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+            if (metalEnv)
+            {
+                // `pixels` holds exactly one face — append faces in +X,-X,+Y,-Y,+Z,-Z order (mip-major)
+                metalAll.insert(metalAll.end(), pixels.begin(), pixels.end());
+            }
+            else
+            {
+                glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, mip, GL_RGBA8, sz, sz, 0,
+                             GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+            }
         }
     }
-    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAX_LEVEL, GfxConfig::kEnvCubeMipCount - 1);
-    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
-    glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
+    if (metalEnv)
+    {
+#if defined(ELBAHDJA_METAL)
+        if (metalEnvTex_ != 0) metalDevice_->DestroyTexture(metalEnvTex_);
+        ElBahdja::Render::TextureDesc ed{};
+        ed.kind = ElBahdja::Render::TextureKind::TexCube;
+        ed.format = ElBahdja::Render::PixelFormat::RGBA8Unorm; // procedural HDR pre-scaled by kEnvHdrScale — matches GLES RGBA8
+        ed.width = GfxConfig::kEnvCubeBaseSize;
+        ed.height = GfxConfig::kEnvCubeBaseSize;
+        ed.depth = 1;
+        ed.mipLevels = GfxConfig::kEnvCubeMipCount;
+        ed.usage = static_cast<std::uint32_t>(ElBahdja::Render::TextureUsage::ShaderRead);
+        ed.debugName = "metal_env_cube";
+        metalEnvTex_ = metalDevice_->CreateTexture(ed, metalAll.data(), metalAll.size());
+#endif
+    }
+    else
+    {
+        glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAX_LEVEL, GfxConfig::kEnvCubeMipCount - 1);
+        glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
+    }
 
     envBakedTimePreset_ = static_cast<int>(timePreset_);
     envBakedWeather_ = weatherMode_;
@@ -973,7 +1369,34 @@ Mat4 NativeEngine::BuildSnappedLightVP(const Vec3& center, float halfExtent, int
 
 void NativeEngine::UploadTextureRGBA(int slot, int width, int height, const uint8_t* rgbaPixels)
 {
-    if (!glReady_ || slot < 0 || slot >= TEX_COUNT || !rgbaPixels || width <= 0 || height <= 0) return;
+#if defined(ELBAHDJA_METAL)
+    const bool metalUpload = metalEnabled_ && metalDevice_ != nullptr;
+#else
+    const bool metalUpload = false;
+#endif
+    if ((!glReady_ && !metalUpload) || slot < 0 || slot >= TEX_COUNT || !rgbaPixels || width <= 0 || height <= 0) return;
+#if defined(ELBAHDJA_METAL)
+    if (metalUpload)
+    {
+        if (metalTex_[slot] != 0) metalDevice_->DestroyTexture(metalTex_[slot]);
+        std::uint32_t mips = 1;
+        for (std::uint32_t dim = static_cast<std::uint32_t>(std::max(width, height)); dim > 1; dim >>= 1) ++mips;
+        ElBahdja::Render::TextureDesc td{};
+        td.format = ElBahdja::Render::PixelFormat::RGBA8Unorm; // raw texels — matches GLES path
+        td.width = static_cast<std::uint32_t>(width);
+        td.height = static_cast<std::uint32_t>(height);
+        td.mipLevels = mips;
+        td.usage = static_cast<std::uint32_t>(ElBahdja::Render::TextureUsage::ShaderRead);
+        td.anisotropy = static_cast<std::uint8_t>(activeAniso_ >= 7.5f ? 8 : (activeAniso_ >= 3.5f ? 4 : (activeAniso_ >= 1.5f ? 2 : 1)));
+        td.generateMips = true; // GLES used glGenerateMipmap
+        td.debugName = "world_texture";
+        metalTex_[slot] = metalDevice_->CreateTexture(td, rgbaPixels, static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4u);
+        // Metal impl provides its own mip chain; keep GL-side bookkeeping identical.
+        texUploaded_[slot] = true;
+        if (!glReady_) return; // no GL context path (Metal mode): nothing else to do
+    }
+#endif
+    if (!glReady_) return;
     glBindTexture(GL_TEXTURE_2D, textures_[slot]);
 
     // v16.0.0 TITAN VRAM OPTIMIZER: Automatically pack opaque textures into 16-bit GL_RGB565
@@ -1041,7 +1464,12 @@ void NativeEngine::UploadExternalMesh(
     float targetMaxMeters, float yawFixRad,
     float metallic, float roughness, float clearcoat, int flags)
 {
-    if (!glReady_ || slot < 0 || slot >= EXT_GLB_COUNT || !pnuVerts || !indices || vertCount <= 0 || indexCount <= 0)
+#if defined(ELBAHDJA_METAL)
+    const bool metalGlb = metalEnabled_ && metalDevice_ != nullptr;
+#else
+    const bool metalGlb = false;
+#endif
+    if ((!glReady_ && !metalGlb) || slot < 0 || slot >= EXT_GLB_COUNT || !pnuVerts || !indices || vertCount <= 0 || indexCount <= 0)
         return;
 
     // DZAIR-SHIELD v14.0.0: Strict geometry & index bounds sanitizer (blocks crafted/modded GLB DoS & NaN!)
@@ -1089,8 +1517,52 @@ void NativeEngine::UploadExternalMesh(
     es.isHuman   = (flags & 2) != 0;
     es.isFoliage = (flags & 4) != 0;
 
+#if defined(ELBAHDJA_METAL)
+    if (metalGlb)
+    {
+        if (metalExtMesh_[slot] != 0) metalDevice_->DestroyMesh(metalExtMesh_[slot]);
+        if (metalExtTex_[slot] != 0) metalDevice_->DestroyTexture(metalExtTex_[slot]);
+        metalExtMesh_[slot] = 0;
+        metalExtTex_[slot] = 0;
+
+        // Repack 8-float PNU -> 12-float FatakaGpuVertex (constant opaque white color)
+        std::vector<float> repacked(static_cast<std::size_t>(vertCount) * 12);
+        for (int i = 0; i < vertCount; ++i)
+        {
+            const float* src = pnuVerts + static_cast<std::size_t>(i) * 8;
+            float* dst = repacked.data() + static_cast<std::size_t>(i) * 12;
+            for (int k = 0; k < 8; ++k) dst[k] = src[k];
+            dst[8] = dst[9] = dst[10] = dst[11] = 1.0f;
+        }
+        ElBahdja::Render::MeshDesc md{};
+        md.vertexStride = sizeof(GpuVertex); // 48 == FatakaGpuVertex
+        md.vertexCount = static_cast<std::uint32_t>(vertCount);
+        md.indexCount = static_cast<std::uint32_t>(indexCount);
+        md.indexed = true;
+        md.debugName = "glb_slot";
+        metalExtMesh_[slot] = metalDevice_->CreateMesh(md, repacked.data(), repacked.size() * sizeof(float),
+                                                       indices, static_cast<std::size_t>(indexCount) * sizeof(std::uint32_t));
+        if (rgbaPixels && texW > 0 && texH > 0)
+        {
+            std::uint32_t mips = 1;
+            for (std::uint32_t dim = static_cast<std::uint32_t>(std::max(texW, texH)); dim > 1; dim >>= 1) ++mips;
+            ElBahdja::Render::TextureDesc td{};
+            td.format = ElBahdja::Render::PixelFormat::RGBA8Unorm;
+            td.width = static_cast<std::uint32_t>(texW);
+            td.height = static_cast<std::uint32_t>(texH);
+            td.mipLevels = mips;
+            td.usage = static_cast<std::uint32_t>(ElBahdja::Render::TextureUsage::ShaderRead);
+            td.anisotropy = 4;
+            td.generateMips = true;
+            td.debugName = "glb_albedo";
+            metalExtTex_[slot] = metalDevice_->CreateTexture(td, rgbaPixels, static_cast<std::size_t>(texW) * static_cast<std::size_t>(texH) * 4u);
+            es.hasTex = true;
+        }
+    }
+#endif
+
     // 8-float interleaved PNU vertex buffer (32 bytes/vert — saves 33% VRAM vs 12-float!)
-    glGenVertexArrays(1, &es.vao);
+    if (glReady_) glGenVertexArrays(1, &es.vao);
     glGenBuffers(1, &es.vbo);
     glGenBuffers(1, &es.ebo);
     glBindVertexArray(es.vao);
@@ -1134,6 +1606,12 @@ void NativeEngine::UploadExternalMesh(
         glEnableVertexAttribArray(5);
         glVertexAttribPointer(5, 4, GL_FLOAT, GL_FALSE, sizeof(Core::VertexLbsWeight), reinterpret_cast<void*>(4 * sizeof(float)));
         es.hasLbsSkin = true;
+#if defined(ELBAHDJA_METAL)
+        if (metalGlb && metalExtMesh_[slot] != 0)
+            ElBahdja::Render::Metal::MetalRendererSetLBSWeights(
+                *static_cast<ElBahdja::Render::Metal::MetalRenderer*>(metalDevice_.get()),
+                metalExtMesh_[slot], skinW.data(), skinW.size() * sizeof(Core::VertexLbsWeight));
+#endif
     }
     else if (es.isCar)
     {
@@ -1222,6 +1700,12 @@ void NativeEngine::UploadExternalMesh(
             glEnableVertexAttribArray(5);
             glVertexAttribPointer(5, 4, GL_FLOAT, GL_FALSE, 8 * sizeof(float), reinterpret_cast<void*>(4 * sizeof(float)));
             es.hasWheelRig = true;
+#if defined(ELBAHDJA_METAL)
+            if (metalGlb && metalExtMesh_[slot] != 0)
+                ElBahdja::Render::Metal::MetalRendererSetLBSWeights(
+                    *static_cast<ElBahdja::Render::Metal::MetalRenderer*>(metalDevice_.get()),
+                    metalExtMesh_[slot], skinData.data(), skinData.size() * sizeof(float));
+#endif
         }
         else
         {
@@ -1395,6 +1879,30 @@ void NativeEngine::RenderExternalGlb(int slot, const Mat4& worldModel, float ext
 
     if (shadowOnly && lightVP)
     {
+#if defined(ELBAHDJA_METAL)
+        if (metalEnabled_ && metalDevice_ != nullptr && metalExtMesh_[slot] != 0)
+        {
+            MetalDrawParams p{};
+            p.mesh = metalExtMesh_[slot];
+            p.indexCount = static_cast<std::uint32_t>(es.indexCount);
+            p.model = model;
+            if (useLbs)
+            {
+                p.hasLocalNorm = true;
+                p.localNorm = localNorm;
+                p.hasBones = true;
+                p.bones = boneMats[0].m;
+                p.rigA[0] = std::max(0.5f, es.skeleton.heightM); p.rigA[3] = 1.0f;
+            }
+            else if (useWind)
+            {
+                p.rigA[0] = 1.0f; p.rigA[1] = windPhase; p.rigA[3] = -1.0f;
+                p.rigB[2] = worldTimeS_;
+            }
+            MetalDrawShadow(p);
+            return;
+        }
+#endif
         const Mat4 lmvp = (*lightVP) * model;
         glUniformMatrix4fv(shadowLoc_.uLightMVP >= 0 ? shadowLoc_.uLightMVP : glGetUniformLocation(progShadow_, "uLightMVP"),
                            1, GL_FALSE, lmvp.m);
@@ -1472,6 +1980,44 @@ void NativeEngine::RenderExternalGlb(int slot, const Mat4& worldModel, float ext
 
     // v17.0.0: Disable backface culling & strictly disable blending for vehicles so mirrored/single-sided
     //          GLB car panels are ALWAYS 100% solid opaque from every camera angle (ZERO transparent X-ray cars!).
+#if defined(ELBAHDJA_METAL)
+    if (metalEnabled_ && metalDevice_ != nullptr && metalExtMesh_[slot] != 0)
+    {
+        MetalDrawParams p{};
+        p.mesh = metalExtMesh_[slot];
+        p.indexCount = static_cast<std::uint32_t>(es.indexCount);
+        p.model = model;
+        p.base = col;
+        p.emissiveBoost = 1.0f;
+        p.metallic = es.metallic; p.roughness = es.roughness; p.clearcoat = es.clearcoat;
+        p.matKind = mk;
+        p.bumpStrength = es.isHuman ? 0.14f : (es.isCar ? 0.08f : 0.34f);
+        p.hasTex = es.hasTex ? 1.0f : 0.0f;
+        p.albedo = (es.hasTex && metalExtTex_[slot] != 0) ? metalExtTex_[slot] : 0;
+        p.blend = false;
+        p.doubleSided = (es.isFoliage || es.isCar);
+        if (mk > 10.5f && mk < 11.5f && texUploaded_[TEX_LAMA_LACOSTE_BACK] && metalTex_[TEX_LAMA_LACOSTE_BACK] != 0)
+        {
+            p.texMode = 1.0f;
+            p.lacoste = metalTex_[TEX_LAMA_LACOSTE_BACK];
+        }
+        if (useLbs)
+        {
+            p.hasLocalNorm = true;
+            p.localNorm = localNorm;
+            p.hasBones = true;
+            p.bones = boneMats[0].m;
+            p.rigA[0] = std::max(0.5f, es.skeleton.heightM * extraScale); p.rigA[3] = 1.0f;
+        }
+        else if (useWind)
+        {
+            p.rigA[0] = 1.0f; p.rigA[1] = windPhase; p.rigA[3] = -1.0f;
+            p.rigB[2] = worldTimeS_;
+        }
+        MetalDraw(p);
+        return;
+    }
+#endif
     const bool noCull = (es.isFoliage || es.isCar);
     if (es.isCar) { glDisable(GL_BLEND); glDepthMask(GL_TRUE); }
     if (noCull) glDisable(GL_CULL_FACE);
@@ -1490,7 +2036,19 @@ void NativeEngine::RenderExternalGlbVehicle(int slot, const Mat4& worldModel, fl
 {
     if (slot < 0 || slot >= EXT_GLB_COUNT) return;
     const auto& es = extGlbs_[slot];
-    if (!es.ready || !es.vao || es.indexCount <= 0) return;
+#if defined(ELBAHDJA_METAL)
+    const bool metalVeh = metalEnabled_ && metalDevice_ != nullptr;
+    if (!metalVeh)
+#endif
+    {
+        if (!es.ready || !es.vao || es.indexCount <= 0) return;
+    }
+#if defined(ELBAHDJA_METAL)
+    else
+    {
+        if (!es.ready || metalExtMesh_[slot] == 0 || es.indexCount <= 0) return;
+    }
+#endif
     if (!es.hasWheelRig)
     {
         RenderExternalGlb(slot, worldModel, 1.0f, nullptr, 5.0f, shadowOnly, lightVP);
@@ -1503,6 +2061,21 @@ void NativeEngine::RenderExternalGlbVehicle(int slot, const Mat4& worldModel, fl
                          * Mat4::Translate({-es.centerX, -es.minY, -es.centerZ});
     if (shadowOnly && lightVP)
     {
+#if defined(ELBAHDJA_METAL)
+        if (metalEnabled_ && metalDevice_ != nullptr && metalExtMesh_[slot] != 0)
+        {
+            MetalDrawParams p{};
+            p.mesh = metalExtMesh_[slot];
+            p.indexCount = static_cast<std::uint32_t>(es.indexCount);
+            p.model = worldModel;
+            p.hasLocalNorm = true;
+            p.localNorm = localNorm;
+            p.rigA[0] = 1.0f; p.rigA[1] = spinRad; p.rigA[2] = steerRad; p.rigA[3] = 3.0f;
+            p.rigB[0] = es.wheelFrontZ; p.rigB[1] = es.wheelRearZ; p.rigB[2] = es.wheelY; p.rigB[3] = es.wheelTrackHalfX;
+            MetalDrawShadow(p);
+            return;
+        }
+#endif
         const Mat4 lmvp = (*lightVP) * worldModel;
         glUniformMatrix4fv(shadowLoc_.uLightMVP >= 0 ? shadowLoc_.uLightMVP : glGetUniformLocation(progShadow_, "uLightMVP"),
                            1, GL_FALSE, lmvp.m);
@@ -1522,6 +2095,27 @@ void NativeEngine::RenderExternalGlbVehicle(int slot, const Mat4& worldModel, fl
     if (pbrLoc_.uRigA >= 0) glUniform4f(pbrLoc_.uRigA, 1.0f, spinRad, steerRad, 3.0f);
     if (pbrLoc_.uRigB >= 0) glUniform4f(pbrLoc_.uRigB, es.wheelFrontZ, es.wheelRearZ, es.wheelY, es.wheelTrackHalfX);
     pbrRigDirty_ = true;
+#if defined(ELBAHDJA_METAL)
+    if (metalEnabled_ && metalDevice_ != nullptr && metalExtMesh_[slot] != 0)
+    {
+        MetalDrawParams p{};
+        p.mesh = metalExtMesh_[slot];
+        p.indexCount = static_cast<std::uint32_t>(es.indexCount);
+        p.model = worldModel;
+        p.hasLocalNorm = true;
+        p.localNorm = localNorm;
+        p.rigA[0] = 1.0f; p.rigA[1] = spinRad; p.rigA[2] = steerRad; p.rigA[3] = 3.0f;
+        p.rigB[0] = es.wheelFrontZ; p.rigB[1] = es.wheelRearZ; p.rigB[2] = es.wheelY; p.rigB[3] = es.wheelTrackHalfX;
+        p.metallic = es.metallic; p.roughness = es.roughness; p.clearcoat = std::max(es.clearcoat, 0.62f);
+        p.matKind = 5.0f;
+        p.bumpStrength = 0.08f;
+        p.hasTex = es.hasTex ? 1.0f : 0.0f;
+        p.albedo = (es.hasTex && metalExtTex_[slot] != 0) ? metalExtTex_[slot] : 0;
+        p.doubleSided = true; // v17.0.0: GLB cars are 100% opaque solid from every angle
+        MetalDraw(p);
+        return;
+    }
+#endif
     glUniform2f(pbrLoc_.uUVScale, 1.0f, 1.0f);
     glUniform4f(pbrLoc_.uBaseColor, 1.0f, 1.0f, 1.0f, 1.0f);
     glUniform3f(pbrLoc_.uEmissive, 0.0f, 0.0f, 0.0f);
@@ -3862,6 +4456,14 @@ void NativeEngine::Resize(int width, int height)
 {
     viewW_ = std::max(width, 1);
     viewH_ = std::max(height, 1);
+#if defined(ELBAHDJA_METAL)
+    if (metalDevice_)
+        ElBahdja::Render::Metal::MetalRendererSetDrawableSize(
+            *static_cast<ElBahdja::Render::Metal::MetalRenderer*>(metalDevice_.get()),
+            static_cast<std::uint32_t>(viewW_), static_cast<std::uint32_t>(viewH_));
+    metalDepthW_ = 0; // force depth recreate at new size
+    metalDepthH_ = 0;
+#endif
 }
 
 void NativeEngine::SetQuality(int /*qualityLevel (ignored: single FATAKA mode)*/)
@@ -6660,7 +7262,12 @@ void NativeEngine::UpdateCamera(float dt)
 
 void NativeEngine::RenderFrame(float dtSec)
 {
-    if (!glReady_) return;
+#if defined(ELBAHDJA_METAL)
+    const bool metalFrame = metalEnabled_ && metalDevice_ != nullptr;
+#else
+    const bool metalFrame = false;
+#endif
+    if (!glReady_ && !metalFrame) return;
     using SteadyClock = std::chrono::steady_clock;
     const auto tFrameStart = SteadyClock::now();
     frameDrawCalls_ = 0;
@@ -6830,7 +7437,12 @@ void NativeEngine::RenderFrame(float dtSec)
     const auto tSimEnd = SteadyClock::now();
 
     // Auto-rebake dynamic 5-mip procedural HDR Sky Cubemap whenever time-of-day or weather changes (<0.3ms!)
-    if (!envCubeTex_ || envBakedTimePreset_ != static_cast<int>(timePreset_) || envBakedWeather_ != weatherMode_)
+#if defined(ELBAHDJA_METAL)
+    const bool envMissing = metalEnabled_ ? (metalEnvTex_ == 0) : (envCubeTex_ == 0);
+#else
+    const bool envMissing = envCubeTex_ == 0;
+#endif
+    if (envMissing || envBakedTimePreset_ != static_cast<int>(timePreset_) || envBakedWeather_ != weatherMode_)
     {
         RebuildEnvCubemap();
     }
@@ -6855,17 +7467,56 @@ void NativeEngine::RenderFrame(float dtSec)
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &screenFbo);
 
     const auto tShStart = SteadyClock::now();
+#if defined(ELBAHDJA_METAL)
+    if (metalFrame && !paused_)
+    {
+        MetalShadowPass(lightVP, qProf.nearCullRadiusM); // single cascade (v20 metal alpha)
+    }
+    else if (shadowFbo_ != 0 && !paused_)
+#else
     if (shadowFbo_ != 0 && !paused_)
+#endif
     {
         RenderShadowPass(lightVP, lightVP1, updateFar);
     }
     const auto tShEnd = SteadyClock::now();
 
-    // Main viewport pass
-    glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(screenFbo));
-    glViewport(0, 0, viewW_, viewH_);
-    glClearColor(fogColor_.x, fogColor_.y, fogColor_.z, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+#if defined(ELBAHDJA_METAL)
+    if (metalFrame)
+    {
+        // Main pass — resolves MSAA straight into the CAMetalLayer drawable (TBDR tile memory).
+        EnsureMetalTargets(static_cast<std::uint32_t>(std::max(viewW_, 1)), static_cast<std::uint32_t>(std::max(viewH_, 1)));
+        metalDevice_->BeginFrame();
+        metalDrawable_ = ElBahdja::Render::Metal::MetalRendererAttachDrawable(
+            *static_cast<ElBahdja::Render::Metal::MetalRenderer*>(metalDevice_.get()));
+        metalDevice_->SetPipeline(metalPsoOpaque_); // 4X-MSAA → MSAA resolve into the drawable (TBDR tile memory)
+        ElBahdja::Render::RenderPassDesc mp{};
+        mp.colorCount = 1;
+        mp.colors[0].texture = metalDrawable_;
+        mp.colors[0].load = ElBahdja::Render::LoadOp::Clear;
+        mp.colors[0].store = ElBahdja::Render::StoreOp::Store;
+        mp.colors[0].clearColor[0] = fogColor_.x;
+        mp.colors[0].clearColor[1] = fogColor_.y;
+        mp.colors[0].clearColor[2] = fogColor_.z;
+        mp.colors[0].clearColor[3] = 1.0f;
+        mp.hasDepth = true;
+        mp.depth.texture = metalDepthTex_;
+        mp.depth.load = ElBahdja::Render::LoadOp::Clear;
+        mp.depth.store = ElBahdja::Render::StoreOp::Store;
+        mp.depth.clearDepth = 1.0f;
+        metalDevice_->BeginRenderPass(mp);
+        metalDevice_->SetViewport(ElBahdja::Render::Viewport{0.0f, 0.0f, static_cast<float>(viewW_), static_cast<float>(viewH_), 0.0f, 1.0f});
+        metalDevice_->SetScissor(ElBahdja::Render::ScissorRect{0, 0, static_cast<std::uint32_t>(std::max(viewW_, 0)), static_cast<std::uint32_t>(std::max(viewH_, 0))});
+    }
+    else
+#endif
+    {
+        // Main viewport pass
+        glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(screenFbo));
+        glViewport(0, 0, viewW_, viewH_);
+        glClearColor(fogColor_.x, fogColor_.y, fogColor_.z, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    }
 
     const float aspect = static_cast<float>(viewW_) / std::max(viewH_, 1);
     const Mat4 view = Mat4::LookAt(camPos_, camTarget_, {0, 1, 0});
@@ -6887,6 +7538,9 @@ void NativeEngine::RenderFrame(float dtSec)
     RenderTerrain(viewProj, lightVP, lightVP1);
 
     // 2. Main PBR World Pass (Triplanar HD Textures + Dynamic HDR Sky Cubemap IBL + 2-Cascade HW PCF Shadows)
+#if defined(ELBAHDJA_METAL)
+    if (metalFrame) MetalPushFrameUniforms(viewProj, lightVP, lightVP1);
+#endif
     glUseProgram(progPbr_);
     glUniformMatrix4fv(pbrLoc_.uViewProj, 1, GL_FALSE, viewProj.m);
     glUniformMatrix4fv(pbrLoc_.uLightVP, 1, GL_FALSE, lightVP.m);
@@ -7583,6 +8237,14 @@ void NativeEngine::RenderFrame(float dtSec)
     // 4. Volumetric Soft 3D Cigarette Smoke (240 Curl-Noise Particles!) + Sparks + Flame + Drift Smoke + Night Halos
     RenderParticles(viewProj, camRight, camUp);
 
+#if defined(ELBAHDJA_METAL)
+    if (metalFrame)
+    {
+        metalDevice_->EndRenderPass();
+        metalDevice_->EndFrame(); // commits + presents the drawable
+        metalDrawable_ = 0;
+    }
+#endif
     // v11.0 Live Frame Profiler timings (EMA-smoothed ms + exact draw call & triangle counts)
     const auto tFrameEnd = SteadyClock::now();
     const float simMs = std::chrono::duration<float, std::milli>(tSimEnd - tFrameStart).count();
@@ -7973,6 +8635,35 @@ void NativeEngine::RenderWater(const Mat4& viewProj)
 
 void NativeEngine::RenderBatch(const GpuDrawBatch& b, const Mat4& model, const Vec3* colorTint, float emissiveBoost)
 {
+#if defined(ELBAHDJA_METAL)
+    if (metalEnabled_ && metalDevice_ != nullptr && b.metalMesh != 0 && b.indexCount > 0)
+    {
+        int effSlot = b.texSlot;
+        if (effSlot == TEX_ASPHALT && texUploaded_[TEX_ASPHALT_CRACKED]) effSlot = TEX_ASPHALT_CRACKED;
+        else if (effSlot == TEX_MED_GRASS && texUploaded_[TEX_GROUND_REAL]) effSlot = TEX_GROUND_REAL;
+        const bool hasTex = (effSlot >= 0 && effSlot < TEX_COUNT && texUploaded_[effSlot] && metalTex_[effSlot] != 0);
+        const Vec3 col = colorTint ? *colorTint : b.baseLinear;
+        MetalDrawParams p{};
+        p.mesh = b.metalMesh;
+        p.indexCount = static_cast<std::uint32_t>(b.indexCount);
+        p.model = model;
+        p.base = col;
+        p.alpha = b.alpha;
+        p.emissive = b.emissive;
+        p.emissiveBoost = emissiveBoost;
+        p.uvScaleX = b.uvScaleX; p.uvScaleY = b.uvScaleY;
+        p.metallic = b.metallic; p.roughness = b.roughness; p.clearcoat = b.clearcoat;
+        p.triplanar = hasTex ? b.triplanarFreq : 0.0f;
+        p.matKind = b.matKind;
+        p.bumpStrength = b.bumpStrength;
+        p.hasTex = hasTex ? 1.0f : 0.0f;
+        p.albedo = hasTex ? metalTex_[effSlot] : 0;
+        p.blend = b.alphaBlend;
+        p.doubleSided = b.doubleSided;
+        MetalDraw(p);
+        return;
+    }
+#endif
     if (!b.vao || b.indexCount <= 0) return;
     glUniformMatrix4fv(pbrLoc_.uModel, 1, GL_FALSE, model.m);
     glUniform2f(pbrLoc_.uUVScale, b.uvScaleX, b.uvScaleY);
@@ -8020,6 +8711,23 @@ void NativeEngine::RenderPbrMesh(const GpuMesh& mesh, const Mat4& model, const V
 {
     if (castShadowOnly && lightVP)
     {
+#if defined(ELBAHDJA_METAL)
+        if (metalEnabled_ && metalDevice_ != nullptr)
+        {
+            for (const auto& b : mesh.batches)
+            {
+                if (b.alphaBlend || b.metalMesh == 0) continue;
+                MetalDrawParams p{};
+                p.mesh = b.metalMesh;
+                p.indexCount = static_cast<std::uint32_t>(b.indexCount);
+                p.model = model;
+                p.emissiveBoost = emissiveBoost;
+                p.hasTex = 0.0f;
+                MetalDrawShadow(p);
+            }
+            return;
+        }
+#endif
         ResetGpuRigUniforms(true);
         const Mat4 lmvp = (*lightVP) * model;
         glUniformMatrix4fv(shadowLoc_.uLightMVP >= 0 ? shadowLoc_.uLightMVP : glGetUniformLocation(progShadow_, "uLightMVP"),
@@ -8049,6 +8757,21 @@ void NativeEngine::RenderHumanMeshTinted(const GpuMesh& mesh, const Mat4& model,
 {
     if (shadowOnly && lightVP)
     {
+#if defined(ELBAHDJA_METAL)
+        if (metalEnabled_ && metalDevice_ != nullptr)
+        {
+            for (const auto& b : mesh.batches)
+            {
+                if (b.metalMesh == 0) continue;
+                MetalDrawParams p{};
+                p.mesh = b.metalMesh;
+                p.indexCount = static_cast<std::uint32_t>(b.indexCount);
+                p.model = model;
+                MetalDrawShadow(p);
+            }
+            return;
+        }
+#endif
         const Mat4 lmvp = (*lightVP) * model;
         glUniformMatrix4fv(shadowLoc_.uLightMVP >= 0 ? shadowLoc_.uLightMVP : glGetUniformLocation(progShadow_, "uLightMVP"),
                            1, GL_FALSE, lmvp.m);
