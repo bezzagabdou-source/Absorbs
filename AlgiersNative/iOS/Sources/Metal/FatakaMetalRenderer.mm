@@ -546,8 +546,8 @@ TextureHandle MetalRenderer::CreateTexture(const TextureDesc &desc,
         const std::uint64_t rw = ((wCur + bw - 1) / bw) * blockBytes;
         const std::uint64_t rh = (hCur + bh - 1) / bh;
         need += rw * rh * sliceCount0;
-        wCur = std::max(1u, wCur / 2);
-        hCur = std::max(1u, hCur / 2);
+        wCur = std::max<std::uint64_t>(1, wCur / 2);
+        hCur = std::max<std::uint64_t>(1, hCur / 2);
       }
       if (pixelBytes < need) {
         impl_->setError(
