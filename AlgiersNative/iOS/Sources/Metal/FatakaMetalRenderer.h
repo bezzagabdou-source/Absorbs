@@ -59,7 +59,6 @@ const std::string& MetalRendererLastError(const MetalRenderer& renderer);
 class MetalRenderer final : public IRenderDevice
 {
     friend bool MetalRendererAttachLayer(MetalRenderer&, void*);
-    friend TextureHandle MetalRendererAttachDrawable(MetalRenderer&);
     friend void MetalRendererSetDrawableSize(MetalRenderer&, std::uint32_t, std::uint32_t);
     friend void MetalRendererSetFrameUniforms(MetalRenderer&, const Metal::FatakaFrameUniforms&);
     friend void MetalRendererSetDrawUniforms(MetalRenderer&, const Metal::FatakaDrawUniforms&);
@@ -91,6 +90,10 @@ public:
     void SetTexture(std::uint8_t slot, TextureHandle handle) override;
     void SetMeshAndDrawIndexed(MeshHandle mesh, std::uint32_t indexOffset, std::uint32_t indexCount,
                                std::uint32_t instanceCount) override;
+
+    // Frame-scoped wrapper around the current drawable's texture; call after
+    // BeginFrame(). Backs the free helper MetalRendererAttachDrawable().
+    TextureHandle AttachDrawable();
 
     // iOS/macOS only — do not call cross-platform code paths on this class.
     void* NativeDevice() const;  // id<MTLDevice>

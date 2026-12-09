@@ -396,8 +396,8 @@ bool MetalRendererAttachLayer(MetalRenderer &renderer, void *caMetalLayer) {
   return true;
 }
 
-TextureHandle MetalRendererAttachDrawable(MetalRenderer &renderer) {
-  auto *impl = renderer.impl_;
+TextureHandle MetalRenderer::AttachDrawable() {
+  auto *impl = impl_;
   if (!impl->inFrame || !impl->drawable) {
     impl->setError("AttachDrawable: no active frame (call after BeginFrame)");
     return kInvalidTexture;
@@ -416,6 +416,10 @@ TextureHandle MetalRendererAttachDrawable(MetalRenderer &renderer) {
   rec.desc.debugName = "drawable";
   impl->textures[impl->drawableTextureHandle] = rec;
   return impl->drawableTextureHandle;
+}
+
+TextureHandle MetalRendererAttachDrawable(MetalRenderer &renderer) {
+  return renderer.AttachDrawable();
 }
 
 void MetalRendererSetDrawableSize(MetalRenderer &renderer, std::uint32_t width,
