@@ -890,7 +890,7 @@ void main() {
 
     // Clean photographic Khronos PBR Neutral + soft ACES grade + gentle optical vignette (ZERO animated TV-static grain!)
     vec3 warmBalance = mix(vec3(1.015, 0.995, 0.955), vec3(0.95, 0.97, 1.04), uNightFactor);
-    vec3 outCol = filmicGrade(color * warmBalance, uExposure, mix(0.96, 1.02, uNightFactor) * clamp(uVibrance, 0.88, 1.08));
+    vec3 outCol = filmicGrade(color * warmBalance, uExposure, mix(1.05, 1.13, uNightFactor) * clamp(uVibrance, 0.90, 1.12));
     if (uScreenParams.z > 0.5) {
         vec2 sc = gl_FragCoord.xy * uScreenParams.xy * 2.0 - 1.0;
         float vig = clamp(dot(sc, sc) * 0.095, 0.0, 0.15);

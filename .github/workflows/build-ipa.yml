@@ -30,7 +30,7 @@ concurrency:
 
 jobs:
   build-unsigned-ipa:
-    name: Build Full 1:1 Unsigned iOS arm64 Game.ipa (v18.0.0 APEX M4)
+    name: Build Full 1:1 Unsigned iOS arm64 Game.ipa (v19.0.0 FATAKA)
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 45
 
@@ -57,7 +57,8 @@ jobs:
           rm -rf "$ASSETS" /tmp/android_apk_extract /tmp/android_v18.apk
           mkdir -p "$ASSETS"
 
-          # Fast, 100% byte-for-byte 1:1 path: extract the EXACT assets/ tree from the official v18.0.0 Android APK!
+          # Fast, 100% byte-for-byte 1:1 path: assets are byte-identical between v18.0.0 and v19.0.0 FATAKA (code-only release),
+      # so the official v18.0.0 Android APK remains the canonical asset source here!
           if gh release download elbahdja-v18.0.0 -p "Alger-Homti-v18.0.0-ApexM4Algiers.apk" -O /tmp/android_v18.apk 2>/tmp/dl_err.log; then
             ls -lh /tmp/android_v18.apk
             mkdir -p /tmp/android_apk_extract
@@ -280,17 +281,22 @@ jobs:
       - name: 8. Upload Full Unsigned Game.ipa to GitHub Actions Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Game-ipa-iOS-arm64-v18.0.0-FULL-Unsigned
+          name: Game-ipa-iOS-arm64-v19.0.0-FULL-Unsigned
           path: Game.ipa
           retention-days: 30
           compression-level: 0
 
-      - name: 9. Publish FULL Game.ipa to GitHub Release (elbahdja-v18.0.0)
+      - name: 9. Publish FULL Game.ipa to GitHub Release (elbahdja-v19.0.0)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if gh release view elbahdja-v18.0.0 >/dev/null 2>&1; then
-            gh release delete-asset elbahdja-v18.0.0 Game-Lite.ipa -y || true
-            gh release upload elbahdja-v18.0.0 Game.ipa --clobber
+          if gh release view elbahdja-v19.0.0 >/dev/null 2>&1; then
+            gh release delete-asset elbahdja-v19.0.0 Game-Lite.ipa -y || true
+            gh release upload elbahdja-v19.0.0 Game.ipa --clobber
+          else
+            gh release create elbahdja-v19.0.0 Game.ipa \
+              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D iOS Game.ipa (v19.0.0 · FATAKA)" \
+              --notes "v19.0.0 FATAKA: grounded natural walk cycle · GTA-style street carjacking (زر 🚗 سرق) · cinematic DGSN 1548 arrest (handcuff fade + fine) · distance-accurate police gunfire · mirrored-text fix on club murals · 12 NPC outfits · 6 skin tones · Djamaa El Djazair pearl lattice minaret · richer filmic vibrance. Full 1:1 iOS arm64 port (assets byte-for-byte from the Android build)." \
+              --latest
           fi

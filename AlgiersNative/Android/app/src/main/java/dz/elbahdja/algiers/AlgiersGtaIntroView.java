@@ -383,7 +383,7 @@ public final class AlgiersGtaIntroView extends View {
         textPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
         textPaint.setTextSize(10.5f * dp);
         textPaint.setColor(0xDDF4D98C);
-        canvas.drawText("🇩🇿  ALGER HOMTI 16  ·  v18.0 APEX M4", padX, topY + 13f * dp, textPaint);
+        canvas.drawText("🇩🇿  ALGER HOMTI 16  ·  v19.0 FATAKA", padX, topY + 13f * dp, textPaint);
 
         // Subtle audio clarity badge (confirms intro plays music only, street noise enters in-game)
         textPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL));

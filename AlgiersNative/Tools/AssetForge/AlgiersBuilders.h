@@ -933,7 +933,7 @@ inline SceneModel BuildDjamaaElDjazair()
     const int matSebka      = m.AddMaterial({"Mosque_MinaretSebka",ColorRGBA::FromSRGB8(255, 255, 255), 0.06f, 0.52f});
     const int matZellige    = m.AddMaterial({"Mosque_ZelligeTeal", ColorRGBA::FromSRGB8(255, 255, 255), 0.14f, 0.22f});
     const int matTeal       = m.AddMaterial({"Djamaa_TurqRing",    ColorRGBA::FromSRGB8(12, 138, 152),  0.20f, 0.20f});
-    const int matGlass      = m.AddMaterial({"Djamaa_SummitGlass", ColorRGBA::FromSRGB8(28, 148, 212),  0.34f, 0.08f, {0.14f, 0.42f, 0.64f}});
+    const int matGlass      = m.AddMaterial({"Djamaa_SummitGlass", ColorRGBA::FromSRGB8(236, 241, 247), 0.10f, 0.16f, {0.05f, 0.07f, 0.09f}}); // v19 FATAKA: near-white Maghrebi lattice (real 265m look!)
     const int matStained    = m.AddMaterial({"Mosque_StainedGlass",ColorRGBA::FromSRGB8(255, 255, 255), 0.10f, 0.12f, {0.62f, 0.50f, 0.30f}});
     const int matGold       = m.AddMaterial({"Djamaa_GoldSpire",   ColorRGBA::FromSRGB8(232, 186, 52),  0.96f, 0.15f});
     const int matCarpet     = m.AddMaterial({"Mosque_PrayerCarpet",ColorRGBA::FromSRGB8(255, 255, 255), 0.0f,  0.88f});

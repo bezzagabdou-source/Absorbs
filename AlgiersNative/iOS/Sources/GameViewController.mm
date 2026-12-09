@@ -681,7 +681,8 @@ static const char* ThumbForUltra(int uid) {
 
     // On-foot buttons
     DzPassView *_footLayer;
-    DzGlassBtn *_fAttack, *_fSmoke, *_fSprint, *_fJump, *_fCover, *_fReload, *_fAim, *_fGreet, *_fPhone, *_fMount;
+    DzGlassBtn *_fAttack, *_fSmoke, *_fSprint, *_fJump, *_fCover, *_fReload, *_fAim, *_fGreet, *_fPhone, *_fMount, *_fSteal;
+    UIView *_bustedFade; UILabel *_bustedTitle, *_bustedSub, *_bustedEmoji;
     DzGlassBtn *_w0Btn, *_w1Btn, *_w2Btn;
 
     // Driving buttons
@@ -1046,6 +1047,28 @@ static const char* ThumbForUltra(int uid) {
     _fAim.hidden    = (wSlot != 2);
     // Show mount button only when close to a vehicle (exact AlgiersHudOverlay.java!)
     _fMount.hidden  = (_tel[11] > 6.6f);
+    _fSteal.hidden  = NO; // Always jackable when on foot
+
+    // Cinematic BUSTED fade — mirrors Android drawBustedFade()
+    {
+        const float bt = _tel[164];
+        const float total = 4.6f, fadeInEnd = 3.05f, holdEnd = 2.15f;
+        float fa = 0.0f;
+        if (bt > 0.05f) {
+            if (bt > fadeInEnd)    fa = (total - bt) / (total - fadeInEnd);
+            else if (bt > holdEnd) fa = 1.0f;
+            else                   fa = bt / holdEnd;
+        }
+        fa = fminf(1.0f, fmaxf(0.0f, fa));
+        _bustedFade.alpha = fa * 0.92f;
+        if (fa > 0.001f) [_hudView bringSubviewToFront:_bustedFade]; // Blackout rides ABOVE every HUD element
+        if (_bustedFade.alpha > 0.4f) {
+            const int fine = (int)roundf(_tel[31]);
+            _bustedSub.text = (fine > 0)
+                ? [NSString stringWithFormat:@"غرامة الشرطة: -%d دج  ·  أُفرج عنك خارج مركز DGSN 1548", fine]
+                : @"أُفرج عنك خارج مركز DGSN 1548 · صحة كاملة";
+        }
+    }
 
     // Wanted stars
     const int wanted = std::min(5, std::max(0, (int)roundf(_tel[104])));
@@ -1214,7 +1237,7 @@ static const char* ThumbForUltra(int uid) {
         StyleBox(l, bg, bd, 1.0, 11);
         [topPills addArrangedSubview:l];
     };
-    addBadge(@"🇩🇿 DZ · 16  |  v18.0 APEX M4", 0xCC061C2E, 0xFFFACA16, 0xFFFACA16);
+    addBadge(@"🇩🇿 DZ · 16  |  v19.0 FATAKA", 0xCC061C2E, 0xFFFACA16, 0xFFFACA16);
     addBadge(@"🛡️ DZAIR-SHIELD", 0xCC06281C, 0xFF3AE892, 0xFF42F59B);
     addBadge([NSString stringWithFormat:@"⚡ %.1f GB RAM", ramMB / 1024.0], 0xAA0C1E30, 0xAA6AC6FF, 0xFFFFFFFF);
 
@@ -1589,6 +1612,34 @@ static const char* ThumbForUltra(int uid) {
     _flashLbl.hidden = YES;
     [_hudView addSubview:_flashLbl];
 
+    // v19.0.0 FATAKA: cinematic BUSTED paddy-wagon fade (black in → DGSN 1548 reveal)
+    _bustedFade = [[UIView alloc] initWithFrame:self.view.bounds];
+    _bustedFade.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    _bustedFade.backgroundColor = ColHex(0xFF02040A);
+    _bustedFade.alpha = 0.0f;
+    _bustedFade.hidden = NO;
+    _bustedFade.userInteractionEnabled = NO;
+    _bustedEmoji = [[UILabel alloc] init];
+    _bustedEmoji.text = @"🚓";
+    _bustedEmoji.font = [UIFont systemFontOfSize:52 weight:UIFontWeightRegular];
+    _bustedEmoji.textAlignment = NSTextAlignmentCenter;
+    _bustedEmoji.frame = CGRectMake(0, 0, 64, 66);
+    _bustedTitle = [[UILabel alloc] init];
+    _bustedTitle.text = @"تم القبض عليك من طرف الأمن الوطني";
+    _bustedTitle.font = [UIFont systemFontOfSize:21 weight:UIFontWeightBlack];
+    _bustedTitle.textColor = ColHex(0xFFF1F0CD);
+    _bustedTitle.textAlignment = NSTextAlignmentCenter;
+    _bustedTitle.numberOfLines = 0;
+    _bustedSub = [[UILabel alloc] init];
+    _bustedSub.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightHeavy];
+    _bustedSub.textColor = ColHex(0xFFFACA16);
+    _bustedSub.textAlignment = NSTextAlignmentCenter;
+    _bustedSub.numberOfLines = 0;
+    [_bustedFade addSubview:_bustedEmoji];
+    [_bustedFade addSubview:_bustedTitle];
+    [_bustedFade addSubview:_bustedSub];
+    [_hudView addSubview:_bustedFade];
+
     // Crosshair + Hitmarker
     _crosshair = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 22, 22)];
     _crosshair.userInteractionEnabled = NO; _crosshair.hidden = YES;
@@ -1655,12 +1706,13 @@ static const char* ThumbForUltra(int uid) {
     _fGreet  = [self mkTap: @"👋" sub:@"سلام"   fill:0x99005832 stroke:0xFF4CF09C round:YES blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 7, 0); }];
     _fPhone  = [self mkTap: @"📱" sub:@"هاتف"   fill:0xB81E1A12 stroke:0xFFD9B252 round:YES blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_SetGraphicsSetting(s->_engine, 34, -1.0f); }];
     _fMount  = [self mkTap: @"🏍️" sub:@"ركوب"   fill:0xCC007E42 stroke:0xFF72FFB2 round:YES blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 1, 0); }];
+    _fSteal  = [self mkTap: @"🚗" sub:@"سرق"    fill:0xCC202E3E stroke:0xFFF5BE16 round:YES blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 12, 0); }];
 
     _w0Btn = [self mkTap:@"✊ يد"       sub:nil fill:0x990C1926 stroke:0xAA88B0C8 round:NO blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 4, 0); }];
     _w1Btn = [self mkTap:@"🔪 كرونداري" sub:nil fill:0x992C1612 stroke:0xCCF5BE16 round:NO blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 4, 1); }];
     _w2Btn = [self mkTap:@"🔫 9mm"      sub:nil fill:0x991A222E stroke:0xCCFF6B6B round:NO blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 4, 2); }];
 
-    for (UIView *v in @[_fAttack, _fSmoke, _fSprint, _fJump, _fCover, _fReload, _fAim, _fGreet, _fPhone, _fMount, _w0Btn, _w1Btn, _w2Btn]) {
+    for (UIView *v in @[_fAttack, _fSmoke, _fSprint, _fJump, _fCover, _fReload, _fAim, _fGreet, _fPhone, _fMount, _fSteal, _w0Btn, _w1Btn, _w2Btn]) {
         [_footLayer addSubview:v];
     }
 
@@ -1811,6 +1863,13 @@ static const char* ThumbForUltra(int uid) {
     _subLatLbl.frame  = CGRectMake(60 * dp, 21 * dp, subW - 68 * dp, 13 * dp);
 
     _flashLbl.frame   = CGRectMake((W - 280 * dp) * 0.5, T + pillH + 38 * dp, 280 * dp, 34 * dp);
+    _bustedFade.frame = b;
+    {
+        const CGFloat cyF = H * 0.5f;
+        _bustedEmoji.frame = CGRectMake(W * 0.5f - 33 * dp, cyF - 96 * dp, 66 * dp, 68 * dp);
+        _bustedTitle.frame = CGRectMake(W * 0.5f - 210 * dp, cyF - 30 * dp, 420 * dp, 58 * dp);
+        _bustedSub.frame   = CGRectMake(W * 0.5f - 230 * dp, cyF + 26 * dp, 460 * dp, 44 * dp);
+    }
     _crosshair.center = CGPointMake(W * 0.5, H * 0.5);
     _hitLbl.center    = CGPointMake(W * 0.5, H * 0.5 - 20.0);
 
@@ -1832,6 +1891,7 @@ static const char* ThumbForUltra(int uid) {
     placeC(_fReload, bx - 116 * dp,  by - 30 * dp,   20.0 * dp);
     placeC(_fAim,    bx - 106 * dp,  by - 76 * dp,   20.0 * dp);
     placeC(_fMount,  bx - 54 * dp,   by - 106 * dp,  24.0 * dp);
+    placeC(_fSteal,  bx - 112 * dp,  by - 106 * dp,  21.0 * dp);
     placeC(_fGreet,  W - R - 20 * dp, T + pillH + 28 * dp, 19.5 * dp);
     placeC(_fPhone,  W - R - 20 * dp, T + pillH + 74 * dp, 19.5 * dp);
 

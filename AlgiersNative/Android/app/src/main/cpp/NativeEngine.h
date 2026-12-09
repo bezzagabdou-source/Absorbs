@@ -517,6 +517,7 @@ struct TouchInputState
     bool pulseNextLacoste = false;
     bool pulseNextTime = false;
     bool pulseNextDistrict = false;
+    bool pulseStealCar = false; // v19.0.0 FATAKA: GTA-style street carjacking of the nearest AI traffic car
     int  pendingWeaponSlot = -1;
 
     float pendingCamDeltaX = 0.0f;
@@ -607,7 +608,9 @@ private:
     void UpdateCamera(float dt);
     void MountNearestOrExit();
     void CycleAndMountNextVehicle();
+    void CarjackNearestTrafficVehicle();
     void TeleportToDistrict(int idx);
+    void EmitTexturedQuadDouble(const Mat4& model);
     void PushAudio(AudioEventCode code);
 
     void RenderShadowCasters(const Mat4& lightVP, float shCull, bool farMacroOnly);
@@ -882,7 +885,7 @@ private:
     GpuMesh meshHumanHead_[4]; // 0=fade hair, 1=Lacoste cap, 2=white chachia, 3=DGSN police cap
     GpuMesh meshHumanPhone_;
     GpuDrawBatch batchUnitBox_;
-    GpuDrawBatch batchTexQuad_;
+    GpuDrawBatch batchTexQuad_; // v19.0.0 FATAKA: mirrored-UV rear face so club/sign text reads correctly from BOTH sides
 
     // Static world prop transforms & solid barriers ("حواجز")
     struct PropInst { Core::Vec3 pos; float yaw = 0.0f; float scale = 1.0f; };
@@ -1090,6 +1093,8 @@ private:
     float heroHealth_ = 100.0f;
     float bustedBannerT_ = 0.0f;
     float escapedBannerT_ = 0.0f;
+    float arrestTeleportT_ = 0.0f; // v19.0.0 FATAKA: 1.55s handcuff fade-to-black before DGSN station teleport
+    int lastArrestFineDinar_ = 0;  // Fine deducted at the moment of arrest (for HUD receipt display)
     float policeDamageCdS_ = 0.0f;
     float playerHitFlashT_ = 0.0f;
     float trafficWheelSpin_ = 0.0f;

@@ -86,6 +86,7 @@ public final class NativeBridge {
     public static final int ACT_NEXT_LACOSTE  = 9;
     public static final int ACT_NEXT_TIME     = 10;
     public static final int ACT_NEXT_DISTRICT = 11;
+    public static final int ACT_STEAL_CAR      = 12; // v19.0.0 FATAKA: GTA street carjacking
 
     // Live glassmorphic Settings keys matching SettingKey enum in NativeEngine.h
     public static final int SET_QUALITY         = 0;

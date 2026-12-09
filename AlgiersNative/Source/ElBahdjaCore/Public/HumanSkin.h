@@ -404,10 +404,12 @@ inline void SkinVertexCanonical(Vec3& pos, Vec3& nrm, const HumanPoseParams& p) 
     const float wFore = SmoothStepF(0.665f, 0.575f, ny);
     const float wHead = SmoothStepF(0.825f, 0.885f, ny) * SmoothStepF(0.165f, 0.085f, std::abs(nx));
 
-    const float strideAmp = Lerp(0.46f, 0.86f, sp) * mv;
-    const float bobY = (0.024f * std::abs(sL) * mv + 0.004f * breath - 0.11f * cr + 0.06f * jt) * H;
-    const float swayX = 0.010f * cL * mv * H;
-    const float pelvisYaw = 0.075f * sL * mv;
+    // v19.0.0 FATAKA: grounded, natural human gait — zero hyper-bob, zero flailing arms.
+    // Stride amplitude tuned to real walking cadence; pelvis & torso counter-rotation kept subtle.
+    const float strideAmp = Lerp(0.40f, 0.78f, sp) * mv;
+    const float bobY = (0.013f * std::abs(sL) * mv + 0.003f * breath - 0.11f * cr + 0.06f * jt) * H;
+    const float swayX = 0.006f * cL * mv * H;
+    const float pelvisYaw = 0.055f * sL * mv;
 
     Vec3 q = pos;
     Vec3 n = nrm;
@@ -456,8 +458,8 @@ inline void SkinVertexCanonical(Vec3& pos, Vec3& nrm, const HumanPoseParams& p) 
     if (wUpper > 1e-4f)
     {
         const Vec3 spP{0.0f, 0.52f * H, 0.0f};
-        const float chestYaw = -0.115f * sL * mv * wUpper;
-        const float leanFwd  = -(Lerp(0.04f, 0.19f, sp) * mv + 0.22f * cr - 0.012f * breath) * wUpper;
+        const float chestYaw = -0.088f * sL * mv * wUpper;
+        const float leanFwd  = -(Lerp(0.035f, 0.16f, sp) * mv + 0.22f * cr - 0.012f * breath) * wUpper;
         Vec3 rel = q - spP;
         // Subtle idle chest breathing expansion
         rel.z *= 1.0f + 0.014f * breath * wUpper;
@@ -470,8 +472,8 @@ inline void SkinVertexCanonical(Vec3& pos, Vec3& nrm, const HumanPoseParams& p) 
     if (wArmL > 1e-4f)
     {
         const Vec3 sh{-0.175f * H, 0.798f * H + bobY, 0.0f};
-        const float shPitch = (sR * Lerp(0.42f, 0.82f, sp) * mv + 0.55f * jt) * wArmL;
-        const float elBend  = (Lerp(0.16f, 0.74f, sp) * mv + 0.35f * jt + 0.08f) * wArmL * wFore;
+        const float shPitch = (sR * Lerp(0.30f, 0.60f, sp) * mv + 0.55f * jt) * wArmL;
+        const float elBend  = (Lerp(0.14f, 0.55f, sp) * mv + 0.35f * jt + 0.07f) * wArmL * wFore;
         q = sh + RotX(q - sh, shPitch);
         n = RotX(n, shPitch);
         if (wFore > 1e-4f)
@@ -486,8 +488,8 @@ inline void SkinVertexCanonical(Vec3& pos, Vec3& nrm, const HumanPoseParams& p) 
     if (wArmR > 1e-4f)
     {
         const Vec3 sh{ 0.175f * H, 0.798f * H + bobY, 0.0f};
-        const float basePitch = sL * Lerp(0.42f, 0.82f, sp) * mv + 0.55f * jt;
-        const float baseElbow = Lerp(0.16f, 0.74f, sp) * mv + 0.35f * jt + 0.08f;
+        const float basePitch = sL * Lerp(0.30f, 0.60f, sp) * mv + 0.55f * jt;
+        const float baseElbow = Lerp(0.14f, 0.55f, sp) * mv + 0.35f * jt + 0.07f;
         float actPitch = basePitch;
         float actElbow = baseElbow;
         float actRoll  = 0.0f;
@@ -1227,26 +1229,26 @@ inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneGlobalPoses(
     {
         // v18.0.0: Biomechanical multi-phase 14-bone gait (stance knee yield + delayed swing lift +
         //          lateral weight-shift + Trendelenburg pelvic drop + counter-rotating shoulders + heel-strike/toe-off!)
-        const float hipAmp  = Lerp(0.56f, 0.94f, sp) * mv * d;
-        const float kneeAmp = Lerp(0.76f, 1.28f, sp) * mv * d;
-        const float armAmp  = Lerp(0.50f, 0.92f, sp) * mv * (0.48f + 0.52f * d);
+        const float hipAmp  = Lerp(0.46f, 0.80f, sp) * mv * d;
+        const float kneeAmp = Lerp(0.66f, 1.12f, sp) * mv * d;
+        const float armAmp  = Lerp(0.38f, 0.72f, sp) * mv * (0.48f + 0.52f * d);
         const float s2 = std::cos(ph * 2.0f); // Smooth double-frequency inverted-pendulum step bounce (no sharp |sin| cusp!)
         const float idleSway = (1.0f - mv) * 0.024f * std::sin(t * 1.15f);
         const float idleLook = (1.0f - mv) * 0.065f * std::sin(t * 0.58f);
 
         // Smooth inverted-pendulum vertical pelvis arc (highest at mid-stance, lowest at double-support!)
-        const float walkBob = (0.5f - 0.5f * s2) * Lerp(0.024f, 0.044f, sp) * mv * d;
+        const float walkBob = (0.5f - 0.5f * s2) * Lerp(0.016f, 0.032f, sp) * mv * d;
         rootOffset.y = (walkBob
                         - 0.016f * sp * mv
                         + 0.0065f * breath
                         - 0.185f * cr
                         + 0.058f * jt) * H;
         // Lateral weight transfer toward the planted stance leg during walk + gentle idle balance shift!
-        rootOffset.x = (-0.018f * sL * mv * d + (1.0f - mv) * 0.014f * std::sin(t * 0.85f)) * H;
+        rootOffset.x = (-0.014f * sL * mv * d + (1.0f - mv) * 0.012f * std::sin(t * 0.85f)) * H;
 
         // Pelvic axial twist + subtle hip drop (Trendelenburg) + banking lean into curved turns!
-        localRot[LBS_PELVIS] = LbsMat4::RotY(0.105f * sL * mv * d + (1.0f - mv) * 0.036f * std::sin(t * 0.68f) - 0.12f * cr * (1.0f - mv))
-                             * LbsMat4::RotZ(idleSway + 0.044f * cL * mv * d + Clamp(p.turnBankRad * 0.34f, -0.09f, 0.09f));
+        localRot[LBS_PELVIS] = LbsMat4::RotY(0.085f * sL * mv * d + (1.0f - mv) * 0.030f * std::sin(t * 0.68f) - 0.12f * cr * (1.0f - mv))
+                             * LbsMat4::RotZ(idleSway + 0.032f * cL * mv * d + Clamp(p.turnBankRad * 0.34f, -0.09f, 0.09f));
 
         // Combat/smoking expressive upper-body modifiers
         float extraTwist = 0.0f;
@@ -1277,9 +1279,9 @@ inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneGlobalPoses(
             }
         }
 
-        const float leanX = -(Lerp(0.045f, 0.21f, sp) * mv + 0.22f * cr) + extraLeanX;
+        const float leanX = -(Lerp(0.038f, 0.17f, sp) * mv + 0.22f * cr) + extraLeanX;
         // Phase-shifted thoracic counter-rotation creates natural athletic swagger!
-        const float twistY = -0.128f * std::sin(ph - 0.18f) * mv * d + extraTwist;
+        const float twistY = -0.105f * std::sin(ph - 0.18f) * mv * d + extraTwist;
         const float chestRoll = -0.030f * cL * mv * d;
         localRot[LBS_SPINE] = LbsMat4::RotY(twistY * 0.42f) * LbsMat4::RotX(leanX * 0.52f + 0.010f * breath) * LbsMat4::RotZ(chestRoll * 0.45f);
         localRot[LBS_CHEST] = LbsMat4::RotY(twistY * 0.58f) * LbsMat4::RotX(leanX * 0.48f + 0.015f * breath) * LbsMat4::RotZ(chestRoll * 0.55f);

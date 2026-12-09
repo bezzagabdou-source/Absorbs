@@ -2108,8 +2108,17 @@ GpuDrawBatch NativeEngine::CreateTexturedQuadBatch()
     };
     std::vector<uint32_t> idx = {0, 1, 2, 0, 2, 3};
     GpuDrawBatch b = UploadRawBatch(gv, idx);
-    b.doubleSided = true;
+    b.doubleSided = false; // v19.0.0 FATAKA: front-only — sign text NEVER reads mirrored from behind!
     return b;
+}
+
+// v19.0.0 FATAKA: Draw the sign twice — once as-is (front), once rotated 180° about Y (rear).
+// The rotated copy faces -Z with the SAME uvs; a back viewer's right-hand is world -X, so the
+// lettering reads perfectly left-to-right from BOTH sides. No U-mirroring, no double-side cull hacks.
+void NativeEngine::EmitTexturedQuadDouble(const Mat4& model)
+{
+    RenderBatch(batchTexQuad_, model);
+    RenderBatch(batchTexQuad_, model * Mat4::RotateY(Core::kPi));
 }
 
 void NativeEngine::BuildStaticWorldMeshes()
@@ -4564,6 +4573,7 @@ void NativeEngine::TriggerAction(int actionId, int param)
         case 9: input_.pulseNextLacoste = true; break;
         case 10: input_.pulseNextTime   = true; break;
         case 11: input_.pulseNextDistrict = true; break;
+        case 12: input_.pulseStealCar       = true; break; // GTA carjack (سيارات الشوارع!)
         default: break;
     }
 }
@@ -4670,6 +4680,86 @@ void NativeEngine::MountNearestOrExit()
             PushAudio(AE_VOICE_ENTER_CAR);
         }
     }
+}
+
+void NativeEngine::CarjackNearestTrafficVehicle()
+{
+    // v19.0.0 FATAKA: Full GTA-style street carjacking — rip an AI Algiers traffic car off the road!
+    if (activeVehicleIdx_ != -1) return; // On foot only — it's a jack, not a taxi!
+    const Vec3 pPos = hero_.GetState().position;
+    auto& agents = traffic_.MutableAgents();
+    const size_t jackLim = std::min(agents.size(), static_cast<size_t>(maxTrafficDraw_)); // Same cap the renderer draws — jack what you can SEE
+
+    // Exact same mix the renderer uses, so the stolen car LOOKS identical to what you jacked!
+    static constexpr int kTrafficUltraMix[12] = {1, 11, 19, 24, 26, 28, 34, 40, 46, 51, 52, 54};
+    static constexpr int kTrafficCarSlots[32] = {
+        1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,
+        72,73,74,75,76,77,78,79,
+        96,97,98
+    };
+
+    int best = -1;
+    float bestD2 = 4.4f * 4.4f;
+    for (size_t ti = 0; ti < jackLim; ++ti)
+    {
+        const float dx = agents[ti].position.x - pPos.x;
+        const float dz = agents[ti].position.z - pPos.z;
+        const float d2 = dx * dx + dz * dz;
+        if (d2 < bestD2) { bestD2 = d2; best = static_cast<int>(ti); }
+    }
+    if (best < 0)
+    {
+        PushAudio(AE_TMAX_BEEP);   // UI-denied blip when no traffic car is in reach to jack
+        return;
+    }
+    const Core::TrafficAgent ag = agents[static_cast<size_t>(best)]; // snapshot before erasing
+
+    const bool isTaxi = (ag.model == Core::AlgerianCarModel::RenaultSymbolTaxi);
+    const bool isUltra = !isTaxi && (best % 3 == 1);
+    int ultraId = -1, chosenGlb = -1;
+    if (isUltra) ultraId = kTrafficUltraMix[(best / 3) % 12];
+    else chosenGlb = isTaxi ? 0 : kTrafficCarSlots[best % 32];
+
+    // Physically swap the nearest player-towable car slot to exactly the stolen model
+    const int baseId = (ultraId >= 0) ? ultraId : chosenGlb;
+    const int physIdx = (baseId == 0) ? 0
+        : (1 + ((baseId - 1) % std::max(1, static_cast<int>(cars_.size()) - 1)));
+
+    carHidden_[physIdx] = false;
+    carWheelSpin_[physIdx] = 0.0f;
+    carSteerRad_[physIdx] = 0.0f;
+    customCarGlbOverride_ = -1;
+    if (ultraId >= 0)
+    {
+        carUltraId_[physIdx] = ultraId;
+        EnsureUltraCarBuilt(ultraId);
+    }
+    else
+    {
+        carUltraId_[physIdx] = -1;
+        carGlbSlot_[physIdx] = chosenGlb;
+    }
+    cars_[static_cast<size_t>(physIdx)].Reset(Vec3{ag.position.x, ag.position.y, ag.position.z}, ag.yawRad, world_);
+    agents.erase(agents.begin() + best);
+
+    heroCrouchToggle_ = false;
+    heroInCover_ = false;
+    sittingInCafe_ = false;
+    salat_.CancelPrayer();
+    mountAnimT_ = 1.0f;
+    activeVehicleIdx_ = 1 + physIdx;
+    wheelSpinRad_ = 0.0f;
+    steerSmoothRad_ = 0.0f;
+    hero_.BeginMountVehicle(activeVehicleIdx_, false);
+    camYawRad_ = ag.yawRad;
+    camShake_ = std::min(0.35f, camShake_ + 0.12f);
+
+    // Grand theft Algiers: the DGSN does NOT forgive! +1 star, pursuit cruisers inbound!
+    if (wantedStars_ < 5) { wantedStars_ = std::min(5, wantedStars_ + 1); wantedDecayTimer_ = std::max(wantedDecayTimer_, 26.0f); }
+    PushAudio(AE_CAR_DOOR_SLAM);
+    PushAudio(AE_HORN_DZ);
+    PushAudio(AE_VOICE_ENTER_CAR);
+    ++saveDirtyCounter_;
 }
 
 void NativeEngine::CycleAndMountNextVehicle()
@@ -4850,6 +4940,7 @@ void NativeEngine::StepSimulation(float dt)
         input_.pulseNextLacoste = false;
         input_.pulseNextTime = false;
         input_.pulseNextDistrict = false;
+        input_.pulseStealCar = false;
         input_.pendingWeaponSlot = -1;
         input_.pendingCamDeltaX = 0.0f;
         input_.pendingCamDeltaY = 0.0f;
@@ -4902,6 +4993,10 @@ void NativeEngine::StepSimulation(float dt)
     if (in.pulseMountToggle)
     {
         MountNearestOrExit();
+    }
+    if (in.pulseStealCar)
+    {
+        CarjackNearestTrafficVehicle();
     }
     if (in.pulseGreet)
     {
@@ -5817,6 +5912,11 @@ void NativeEngine::StepSimulation(float dt)
     if (currentGangDialogTimerS_ > 0.0f) currentGangDialogTimerS_ = std::max(0.0f, currentGangDialogTimerS_ - dt);
     if (activeRivalFlashT_ > 0.0f) activeRivalFlashT_ = std::max(0.0f, activeRivalFlashT_ - dt);
     if (playerHitFlashT_ > 0.0f) playerHitFlashT_ = std::max(0.0f, playerHitFlashT_ - dt);
+    if (arrestTeleportT_ > 0.0f)
+    {
+        arrestTeleportT_ = std::max(0.0f, arrestTeleportT_ - dt);
+        if (arrestTeleportT_ == 0.0f) TeleportToDistrict(4); // Simulate ride to DGSN 1548 under the black fade
+    }
     if (bustedBannerT_ > 0.0f) bustedBannerT_ = std::max(0.0f, bustedBannerT_ - dt);
     if (escapedBannerT_ > 0.0f) escapedBannerT_ = std::max(0.0f, escapedBannerT_ - dt);
     if (policeDamageCdS_ > 0.0f) policeDamageCdS_ = std::max(0.0f, policeDamageCdS_ - dt);
@@ -6333,7 +6433,7 @@ void NativeEngine::StepSimulation(float dt)
                 s[170 + ci * 3 + 2] = chaseCruisers_[ci].pos.z;
             }
             s[19] = heroHealth_;
-            s[31] = 0.0f; // Mosques closed -> zero mosque proximity
+            s[31] = (bustedBannerT_ > 0.1f) ? static_cast<float>(lastArrestFineDinar_) : 0.0f; // v19.0.0: BUSTED fine receipt (DZD)
             s[96] = 0.0f; // Mosques closed -> never inside mosque
             // v8.0.0: Combat reticle, hit/kill/headshot X-markers, kill counter & live cigarette meter [179..185]
             s[179] = hitMarkerTimerS_;
@@ -7058,7 +7158,7 @@ void NativeEngine::RenderFrame(float dtSec)
         batchTexQuad_.metallic = dq.metallic;
         batchTexQuad_.matKind = dq.isSign ? 7.0f : 0.0f;
         batchTexQuad_.emissive = dq.emissive * (dq.isSign ? (1.0f + nightFactor_ * 1.4f) : nightEmissive);
-        RenderBatch(batchTexQuad_, dq.model);
+        EmitTexturedQuadDouble(dq.model);
     }
     batchTexQuad_.matKind = 0.0f;
     glDisable(GL_POLYGON_OFFSET_FILL);
@@ -7078,7 +7178,7 @@ void NativeEngine::RenderFrame(float dtSec)
         batchTexQuad_.roughness = 0.62f;
         batchTexQuad_.metallic = 0.02f;
         batchTexQuad_.emissive = {0.02f, 0.02f, 0.02f};
-        RenderBatch(batchTexQuad_, baseM * Mat4::Translate({0, h * 0.5f + 0.22f, -0.30f}) *
+        EmitTexturedQuadDouble(baseM * Mat4::Translate({0, h * 0.5f + 0.22f, -0.30f}) *
                                    Mat4::RotateY(Core::kPi) * Mat4::Scale({w, h, 1.0f}));
     };
     (void)drawShowcaseWall;
@@ -8342,14 +8442,17 @@ void NativeEngine::InitAlgerianNpcs()
     npcs_.clear();
     npcWaypoints_.clear();
 
-    const Vec3 skinTones[4] = {
+    // v19.0.0 FATAKA: 6 rich North-African skin tones (warm shaurya → deep mahogany)
+    const Vec3 skinTones[6] = {
+        SrgbColorToLin(ColorRGBA::FromSRGB8(228, 186, 156)),
         SrgbColorToLin(ColorRGBA::FromSRGB8(216, 172, 138)),
         SrgbColorToLin(ColorRGBA::FromSRGB8(202, 154, 118)),
         SrgbColorToLin(ColorRGBA::FromSRGB8(184, 136, 102)),
-        SrgbColorToLin(ColorRGBA::FromSRGB8(152, 108, 78))
+        SrgbColorToLin(ColorRGBA::FromSRGB8(166, 118, 86)),
+        SrgbColorToLin(ColorRGBA::FromSRGB8(128, 90, 62))
     };
     struct Outfit { ColorRGBA pri, sec, acc, pants; bool lacoste; int hat; };
-    const Outfit streetOutfits[8] = {
+    const Outfit streetOutfits[12] = {
         { ColorRGBA::FromSRGB8(0, 122, 68),   ColorRGBA::FromSRGB8(232,236,240), ColorRGBA::FromSRGB8(12,34,74),   ColorRGBA::FromSRGB8(0, 104, 58),  true,  1 }, // Lacoste Emerald
         { ColorRGBA::FromSRGB8(18, 42, 86),   ColorRGBA::FromSRGB8(228,232,236), ColorRGBA::FromSRGB8(210,32,42),  ColorRGBA::FromSRGB8(18, 28, 48),  true,  0 }, // Lacoste Navy
         { ColorRGBA::FromSRGB8(32, 36, 44),   ColorRGBA::FromSRGB8(62, 68, 78),  ColorRGBA::FromSRGB8(230,185,32), ColorRGBA::FromSRGB8(28, 32, 38),  false, 0 }, // Algiers charcoal jacket
@@ -8358,6 +8461,11 @@ void NativeEngine::InitAlgerianNpcs()
         { ColorRGBA::FromSRGB8(186, 152, 114),ColorRGBA::FromSRGB8(228,220,204), ColorRGBA::FromSRGB8(84,62,42),   ColorRGBA::FromSRGB8(44, 58, 86),  false, 0 }, // Beige overshirt + denim
         { ColorRGBA::FromSRGB8(42, 84, 142),  ColorRGBA::FromSRGB8(226,232,238), ColorRGBA::FromSRGB8(20,38,72),   ColorRGBA::FromSRGB8(34, 40, 52),  true,  0 }, // Royal blue tracksuit
         { ColorRGBA::FromSRGB8(226, 224, 218),ColorRGBA::FromSRGB8(216,214,208), ColorRGBA::FromSRGB8(190,170,130),ColorRGBA::FromSRGB8(218,214,206), false, 2 }, // Respectful white qamis + chachia!
+        // v19.0.0 FATAKA: +4 everyday authentic looks so Algiers crowds feel alive & varied:
+        { ColorRGBA::FromSRGB8(94, 52, 78),   ColorRGBA::FromSRGB8(216,128,158), ColorRGBA::FromSRGB8(240,214,168),ColorRGBA::FromSRGB8(58, 34, 50),  false, 2 }, // Plum karakou + golden trim (women)
+        { ColorRGBA::FromSRGB8(30, 74, 88),   ColorRGBA::FromSRGB8(228,232,236), ColorRGBA::FromSRGB8(222,64,48),  ColorRGBA::FromSRGB8(24, 56, 68),  false, 3 }, // Dockworker teal jacket + DGSN-blue cap
+        { ColorRGBA::FromSRGB8(168, 30, 30),  ColorRGBA::FromSRGB8(240,240,240), ColorRGBA::FromSRGB8(16,16,16),   ColorRGBA::FromSRGB8(238,238,238), true,  0 }, // MCA red-white tracksuit stripes
+        { ColorRGBA::FromSRGB8(52, 56, 62),   ColorRGBA::FromSRGB8(40, 44, 50),  ColorRGBA::FromSRGB8(200,186,148),ColorRGBA::FromSRGB8(34, 38, 46),  false, 0 }, // Slate suit + champagne accent
     };
 
     auto pushSafeNpc = [&](float x, float z, float yawDeg, NpcBehavior beh, int outfitIdx,
@@ -8382,7 +8490,7 @@ void NativeEngine::InitAlgerianNpcs()
         n.stateTimer = 4.0f + static_cast<float>(npcs_.size() % 7) * 1.9f;
         n.actionPhase = static_cast<float>(npcs_.size()) * 1.37f;
         n.heightScale = hScale;
-        n.colSkin = skinTones[skinIdx & 3];
+        n.colSkin = skinTones[skinIdx % 6];
 
         if (isPolice)
         {
@@ -8396,7 +8504,7 @@ void NativeEngine::InitAlgerianNpcs()
         }
         else
         {
-            const auto& of = streetOutfits[outfitIdx % 8];
+            const auto& of = streetOutfits[outfitIdx % 12];
             n.colPrimary   = SrgbColorToLin(of.pri);
             n.colSecondary = SrgbColorToLin(of.sec);
             n.colAccent    = SrgbColorToLin(of.acc);
@@ -9889,12 +9997,16 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
                 // Arrest player on foot if 1* officer catches close and player stops
                 if (!inVeh && dist < 2.2f && std::abs(vehSpd) < 1.2f && bustedBannerT_ <= 0.0f)
                 {
-                    bustedBannerT_ = 3.8f;
-                    PushAudio(AE_POLICE_BUSTED);
-                    dinarScore_ = std::max(0, dinarScore_ - 250 * wantedStars_);
+                    // v19.0.0 FATAKA: CINEMATIC ARREST — paddy-wagon fade to black, then handcuffed before DGSN 1548 HQ!
+                    const int starsAtBust = std::max(1, wantedStars_);
+                    lastArrestFineDinar_ = 250 * starsAtBust;
+                    dinarScore_ = std::max(0, dinarScore_ - lastArrestFineDinar_);
                     wantedStars_ = 0;
+                    wantedDecayTimer_ = 0.0f;
                     heroHealth_ = 100.0f;
-                    TeleportToDistrict(4); // Respawn right outside DGSN 1548 HQ!
+                    bustedBannerT_ = 4.6f;
+                    arrestTeleportT_ = 1.55f;
+                    PushAudio(AE_POLICE_BUSTED);
                     for (auto& cc : chaseCruisers_) cc.active = false;
                     return;
                 }
@@ -9922,11 +10034,12 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
                         {
                             SpawnImpactSparksAndDust(wHit, wNorm, false);
                         }
-                        else if (policeDamageCdS_ <= 0.0f && fxRng_.NextFloat01() < (inVeh ? 0.20f : (heroInCover_ ? 0.16f : 0.42f)))
+                        else if (policeDamageCdS_ <= 0.0f && fxRng_.NextFloat01() < Clamp(0.68f - dist * 0.0115f, 0.15f, inVeh ? 0.34f : 0.52f) * (heroInCover_ ? 0.55f : 1.0f))
                         {
+                            // v19.0.0: Officer accuracy & damage scale with range (Duck & cover matters!)
                             // v12.0.0: Tactical Cover ('اختباء') cuts incoming gunfire damage by 68% (32% crouched in open)!
                             const float covMult = heroInCover_ ? 0.32f : (heroCrouchToggle_ ? 0.68f : 1.0f);
-                            heroHealth_ -= (inVeh ? 4.5f : 9.0f * covMult);
+                            heroHealth_ -= (inVeh ? 3.5f : Lerp(10.5f, 4.5f, Clamp(dist / 44.0f, 0.0f, 1.0f)) * covMult);
                             playerHitFlashT_ = heroInCover_ ? 0.16f : 0.35f;
                             policeDamageCdS_ = heroInCover_ ? 1.05f : 0.75f;
                         }
@@ -10123,10 +10236,10 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
                 {
                     SpawnImpactSparksAndDust(wHit, wNorm, false);
                 }
-                else if (policeDamageCdS_ <= 0.0f && fxRng_.NextFloat01() < (inVeh ? 0.15f : (heroInCover_ ? 0.12f : 0.30f)))
+                else if (policeDamageCdS_ <= 0.0f && fxRng_.NextFloat01() < Clamp(0.56f - dist * 0.0095f, 0.12f, inVeh ? 0.28f : 0.46f) * (heroInCover_ ? 0.5f : 1.0f))
                 {
                     const float covMult = heroInCover_ ? 0.32f : (heroCrouchToggle_ ? 0.68f : 1.0f);
-                    heroHealth_ -= (inVeh ? 3.5f : 6.5f * covMult);
+                    heroHealth_ -= (inVeh ? 3.0f : Lerp(8.5f, 4.0f, Clamp(dist / 40.0f, 0.0f, 1.0f)) * covMult);
                     playerHitFlashT_ = heroInCover_ ? 0.14f : 0.30f;
                     policeDamageCdS_ = heroInCover_ ? 1.15f : 0.85f;
                 }
@@ -10138,12 +10251,14 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
     if (heroHealth_ <= 0.0f)
     {
         heroHealth_ = 100.0f;
-        bustedBannerT_ = 3.8f;
-        PushAudio(AE_POLICE_BUSTED);
-        dinarScore_ = std::max(0, dinarScore_ - 400);
+        lastArrestFineDinar_ = 400;
         wantedStars_ = 0;
+        wantedDecayTimer_ = 0.0f;
+        bustedBannerT_ = 4.6f;
+        arrestTeleportT_ = 1.55f;
+        PushAudio(AE_POLICE_BUSTED);
+        dinarScore_ = std::max(0, dinarScore_ - lastArrestFineDinar_);
         for (auto& cc : chaseCruisers_) cc.active = false;
-        TeleportToDistrict(4);
     }
 }
 
@@ -11168,7 +11283,7 @@ void NativeEngine::RenderAlgiersStreetRealismV9(bool shadowOnly, const Mat4* lig
                 ? Vec3{0.05f + nightFactor_ * 0.24f, 0.05f + nightFactor_ * 0.22f, 0.04f + nightFactor_ * 0.16f}
                 : Vec3{0.02f + nightFactor_ * 0.14f, 0.02f + nightFactor_ * 0.12f, 0.01f + nightFactor_ * 0.08f};
             const Mat4 sm = Mat4::TransformModel(hq.pos, hq.yaw, {hq.w, hq.h, 1.0f});
-            RenderBatch(batchTexQuad_, sm);
+            EmitTexturedQuadDouble(sm);
         }
         batchTexQuad_.emissive = {0.0f, 0.0f, 0.0f};
         batchTexQuad_.matKind = 0.0f;

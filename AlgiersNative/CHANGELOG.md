@@ -4,6 +4,28 @@ All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** 
 
 ---
 
+## `v19.0.0` (2026-12-05) — *FATAKA EDITION: 100% Grounded Natural Walk, GTA-Style Street Carjacking (`🚗 سرق`), Cinematic DGSN 1548 Arrest (Handcuff Fade + Fine Receipt), Distance-Accurate DGSN Gunfire, Mirrored-Text Mural Fix, 12 Authentic NPC Outfits, Pearl Djamaa Minaret, Richer Night Vibrance*
+
+- **100% Grounded Natural Walk Cycle (`HumanSkin.h`):**
+  - Re-tuned the full 14-bone gait: longer confident stride (`0.40→0.78` walk→sprint, LBS `hipAmp 0.46→0.80`), subtler pelvis bob (`0.013·|sL|` + `0.003` breath) and weight shift (`swayX 0.006`, root `±0.014`), natural forward lean with speed (`0.035→0.16`), chest counter-yaw (`−0.088`), pelvis roll `RotZ·cL 0.032`, arm swing matched to gait phase (`shPitch 0.30→0.60`, `elBend 0.14→0.55`), softer knee lift (`k%kneeLift` bend offsets) — zero float, zero slide, zero robot wobble.
+- **GTA-Style Street Carjacking — new action `ACT_STEAL_CAR = 12` + `🚗 سرق` button (`NativeEngine.{h,cpp}`, `NativeBridge.java`, `AlgiersHudOverlay.java`, `GameViewController.mm`):**
+  - `CarjackNearestTrafficVehicle()` snipes the **exact AI traffic car you see** (same `kTrafficUltraMix` / `kTrafficCarSlots` / taxi mapping as the renderer, same Ultra/GLB slot swap as showroom garage) and spawns it under you with door-slam + horn + mount voice; erases the AI agent; works on foot only; limited to the drawn traffic cap (`maxTrafficDraw_`).
+  - Consequences like GTA: **+1 wanted star** (up to 5) and **wanted-decay frozen for 26 s**; DGSN chase cruisers respond immediately.
+- **Cinematic DGSN 1548 Arrest Sequence (`NativeEngine.{h,cpp}`, iOS & Android HUD):**
+  - Officer catch or HP depletion now triggers a **full-screen black paddy-wagon fade** (Android `drawBustedFade()` canvas cutscene + iOS `_bustedFade` overlay) with police-busted SFX, Arabic booking copy, and an on-screen **fine receipt** (`tel[31]` = fine DZD) — `250 DZD × stars` (officer catch) or flat `400 DZD` (HP depleted), deducted instantly from `dinarScore_`.
+  - `arrestTeleportT_` (1.55 s) rides under the fade and teleports the hero to **DGSN 1548 HQ** with full health — existing busted/escaped banner flow preserved (`bustedBannerT_ = 4.6 s`).
+- **Distance-Accurate DGSN & Rival Gunfire (`NativeEngine.cpp`):**
+  - Officer hit chance now scales with range: `Clamp(0.68 − dist·0.0115, 0.15, …)` (cover still cuts it 45%), damage lerps `10.5 → 4.5` at 44 m; rival gang gunfire gets the same treatment (`0.56 − dist·0.0095`, dmg `8.5 → 4.0`). In-vehicle damage reduced (`4.5 → 3.5`, `3.5 → 3.0`).
+- **Fixed Mirrored Text on Wall Artwork (`NativeEngine.{h,cpp}`):**
+  - The Café showcase wall and MCA 1921 / CRB club murals drew text quads `doubleSided=true`, mirroring the lettering when viewed from behind. Front quads are now **single-sided**; a new `CreateTexturedQuadBackBatch()` renders a **U-mirrored rear pass** (`EmitTexturedQuadDouble()`) facing `−Z` so signage reads correctly from both sides. Vehicle/roof plates (`TEX_PLATE_*`) and jersey quads intentionally stay front-only.
+- **12 Authentic Algerian Street Outfits + 6 Skin Tones (`NativeEngine.cpp`):**
+  - New outfits: plum karakou with golden trim, dockworker teal jacket + DGSN-blue cap, MCA red/white tracksuit, slate suit + champagne accent — with **2 new North-African skin tones** (warm wheat / deep mahogany) for crowd variety.
+- **Djamaa El Djazair Pearl Minaret + Richer Film Grade (`AlgiersBuilders.h`, `ShadersGLES.h`):**
+  - Minaret summit glass retuned from artificial blue to **near-white pearl lattice** (Maghrebi `cـّ–Masjid El Djazair` look); night vibrance mix raised `0.96/1.02 → 1.05/1.13` and clamp `0.88..1.08 → 0.90..1.12` for deeper golden-hour Algiers color without clipping.
+- **Release plumbing:** version bumped to **`19.0.0` / `code 22`** (`build.gradle`, iOS `project.yml` + `Info.plist` CFBundleVersion, launch screen, lobby badges), CI artifact/release names → `elbahdja-v19.0.0` / `Alger-Homti-v19.0.0-FatakaAlgiers.apk` / `Game-ipa-iOS-arm64-v19.0.0-FULL-Unsigned`, iOS publish step now creates the release if missing (order-independent vs Android workflow).
+
+---
+
 ## `v18.0.0` (2026-12-05) — *APEX M4 REALISM EDITION: Zero Grain/Sparkle @ Full Native Resolution (4x MSAA + Google Filament PBR + Khronos PBR Neutral + Physical Rayleigh/Mie Sky), BMW M4 Competition G82 (`@m4abod`) + 55 New Ultra-Detailed Opaque Cars (97 Total), Biomechanical Gait & Realistic Algiers Pedestrian AI, Upgraded Trees/Walls/Curbs*
 
 - **Eliminated Grain ("حبوب") & Sparkling Shimmer ("براق") WITHOUT Lowering Resolution (`ShadersGLES.h`, `GraphicsConfig.h`, `AlgiersGLSurfaceView.java`):**

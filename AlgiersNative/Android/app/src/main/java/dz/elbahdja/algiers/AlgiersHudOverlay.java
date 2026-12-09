@@ -269,6 +269,7 @@ public final class AlgiersHudOverlay extends View {
             addCircle("greet",  "👋", "سلام",  w - pad - 24f * dp, topY + pillH + 34f * dp, 22f * dp, 0x99005832, 0xFF4CF09C, false);
             addCircle("phone",  "📱", "هاتف",  w - pad - 24f * dp, topY + pillH + 86f * dp, 22f * dp, 0xB81E1A12, 0xFFD9B252, false);
             addCircle("mount",  "🏍️", "ركوب",  bx - 64f * dp, by - 122f * dp, 26f * dp, 0xCC007E42, 0xFF72FFB2, false);
+            addCircle("steal",  "🚗", "سرق",   bx - 130f * dp, by - 122f * dp, 25f * dp, 0xCC202E3E, 0xFFF5BE16, false); // v19 FATAKA: GTA carjack!
 
             // Weapon bar (bottom-center): 1 Unarmed / 2 Krondari / 3 Pistol 9mm
             float ww = 64f * dp, wh = 33f * dp;
@@ -456,6 +457,7 @@ public final class AlgiersHudOverlay extends View {
     private void onButtonDown(String id) {
         switch (id) {
             case "mount":   NativeBridge.nativeTriggerAction(NativeBridge.ACT_MOUNT_TOGGLE, 0); break;
+            case "steal":   NativeBridge.nativeTriggerAction(NativeBridge.ACT_STEAL_CAR, 0); break;
             case "smoke": {
                 int st = Math.round(tel[15]);
                 if (st == 0) NativeBridge.nativeTriggerAction(NativeBridge.ACT_SMOKE_TOGGLE, 0);
@@ -664,6 +666,9 @@ public final class AlgiersHudOverlay extends View {
         if (SystemClock.uptimeMillis() < subExpireMs && !subAr.isEmpty()) {
             drawSubtitleBanner(c, w, h, mode);
         }
+
+        // 8. v19.0.0 FATAKA: Cinematic BUSTED paddy-wagon fade — drawn LAST so it blacks out the ENTIRE HUD
+        drawBustedFade(c, w, h);
     }
 
     private void drawMinimap(Canvas c) {
@@ -926,6 +931,35 @@ public final class AlgiersHudOverlay extends View {
             drawCenterToast(c, w, ty, 152f * dp, 0xDD1A482A, 0xFFF5CA46, "💵 +" + Math.round(tel[137]) + " دج");
         } else if (tel[135] > 0.1f) {
             drawCenterToast(c, w, ty, 230f * dp, 0xDD6C4E08, 0xFFFFE066, "🏆 تم إنجاز مهمة LAMA! مهمة جديدة");
+        }
+    }
+
+    // Cinematic arrest: fade to black over ~1.5s, hold at the station, fade out revealing freedom outside DGSN 1548.
+    private void drawBustedFade(Canvas c, int w, int h) {
+        float bt = (tel != null && tel.length > 164) ? tel[164] : 0f;   // 4.6 → 0 s
+        if (bt <= 0.05f) return;
+        final float total = 4.6f, fadeInEnd = 3.05f, holdEnd = 2.15f;
+        float a;
+        if (bt > fadeInEnd)      a = (total - bt) / (total - fadeInEnd);   // 0→1 fade to black
+        else if (bt > holdEnd)   a = 1.0f;                                  // Hold black (arrival at station)
+        else                     a = bt / holdEnd;                          // 1→0 reveal
+        a = Math.max(0f, Math.min(1f, a));
+        pFill.setColor(Color.argb((int)(a * 235f), 2, 4, 10));
+        c.drawRect(0, 0, w, h, pFill);
+        if (a > 0.45f) {
+            float cy = h * 0.5f;
+            int ink = Color.argb((int)(Math.min(1f, (a - 0.45f) / 0.55f) * 255f), 250, 214, 120);
+            pText.setColor(ink);
+            pText.setTextSize(15f * dp);
+            c.drawText("🚓", w * 0.5f, cy - 44f * dp, pText);
+            pText.setColor(Color.argb((int)(Math.min(1f, (a - 0.45f) / 0.55f) * 255f), 255, 240, 205));
+            c.drawText("تم القبض عليك من طرف الأمن الوطني", w * 0.5f, cy - 2f * dp, pText);
+            pSub.setColor(Color.argb((int)(Math.min(1f, (a - 0.45f) / 0.55f) * 230f), 255, 214, 130));
+            pSub.setTextSize(10.2f * dp);
+            int fine = (tel != null && tel.length > 31) ? Math.round(tel[31]) : 0;
+            String line2 = fine > 0 ? ("غرامة الشرطة: -" + fine + " دج  ·  أُفرج عنك خارج مركز DGSN 1548")
+                                    : "أُفرج عنك خارج مركز DGSN 1548 · صحة كاملة";
+            c.drawText(line2, w * 0.5f, cy + 20f * dp, pSub);
         }
     }
 
