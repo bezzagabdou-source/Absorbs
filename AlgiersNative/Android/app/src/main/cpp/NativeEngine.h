@@ -593,6 +593,7 @@ public:
     // Main GL render-thread frame tick
     void RenderFrame(float dtSec);
 
+#if defined(ELBAHDJA_METAL)
     // v20.0.0 FATAKA: iOS Metal (MSL) backend. Default-off at runtime; enabled
     // explicitly by the iOS shell AFTER the CAMetalLayer is attached. Engine
     // never creates the layer — the shell owns it.
@@ -601,6 +602,7 @@ public:
     void SetMetalEnabled(bool enabled);
     bool MetalEnabled() const { return metalEnabled_; }
     ElBahdja::Render::IRenderDevice* MetalDevicePtr() { return metalDevice_.get(); }
+#endif
 
     // Snapshot & audio queue for Java HUD / AudioManager
     int DrainAudioEvents(int* outBuf, int maxCount);

@@ -548,11 +548,6 @@ void NativeEngine::SetMetalEnabled(bool enabled)
     metalEnabled_ = enabled && metalDevice_ != nullptr;
 }
 
-ElBahdja::Render::IRenderDevice* NativeEngine::MetalDevicePtr()
-{
-    return metalDevice_.get();
-}
-
 void NativeEngine::EnsureMetalTargets(std::uint32_t width, std::uint32_t height)
 {
     if (!metalDevice_) return;
@@ -627,9 +622,8 @@ void NativeEngine::CreateMetalPipelines()
 void NativeEngine::MetalPushFrameUniforms(const Mat4& viewProj, const Mat4& lightVP0, const Mat4& lightVP1) const
 {
     if (!metalDevice_) return;
-    namespace MR = ElBahdja::Render::Metal;
-    auto* renderer = static_cast<MR::MetalRenderer*>(metalDevice_.get());
-    MR::FatakaFrameUniforms fu{};
+    auto* renderer = static_cast<ElBahdja::Render::MetalRenderer*>(metalDevice_.get());
+    ElBahdja::Render::Metal::FatakaFrameUniforms fu{};
     std::memcpy(fu.viewProj, viewProj.m, sizeof(fu.viewProj));
     std::memcpy(fu.lightVP0, lightVP0.m, sizeof(fu.lightVP0));
     std::memcpy(fu.lightVP1, lightVP1.m, sizeof(fu.lightVP1));
@@ -671,7 +665,7 @@ void NativeEngine::MetalPushFrameUniforms(const Mat4& viewProj, const Mat4& ligh
     fu.shadowTexel = 1.0f / static_cast<float>(std::max(shadowSize_, 1));
     fu.hasCascade1 = 0.0f; // single cascade (Metal path, v20 alpha)
     fu.useShadow = (metalShadowTex_ != 0) ? 1.0f : 0.0f;
-    MR::MetalRendererSetFrameUniforms(*renderer, fu);
+    ElBahdja::Render::MetalRendererSetFrameUniforms(*renderer, fu);
 }
 
 void NativeEngine::MetalFillDraw(const MetalDrawParams& p, ElBahdja::Render::Metal::FatakaDrawUniforms& du) const
@@ -707,8 +701,7 @@ void NativeEngine::MetalDraw(const MetalDrawParams& p)
 {
     using namespace ElBahdja::Render;
     if (!metalDevice_ || metalPsoOpaque_ == 0) return;
-    namespace MR = ElBahdja::Render::Metal;
-    auto* renderer = static_cast<MR::MetalRenderer*>(metalDevice_.get());
+    auto* renderer = static_cast<ElBahdja::Render::MetalRenderer*>(metalDevice_.get());
 
     std::uint64_t pso = 0;
     if (p.blend)       pso = p.doubleSided ? metalPsoBlendDbl_ : metalPsoBlend_;
@@ -716,9 +709,9 @@ void NativeEngine::MetalDraw(const MetalDrawParams& p)
     if (pso == 0) pso = metalPsoOpaque_;
     metalDevice_->SetPipeline(pso);
 
-    MR::FatakaDrawUniforms du{};
+    ElBahdja::Render::Metal::FatakaDrawUniforms du{};
     MetalFillDraw(p, du);
-    MR::MetalRendererSetDrawUniforms(*renderer, du);
+    ElBahdja::Render::MetalRendererSetDrawUniforms(*renderer, du);
 
     metalDevice_->SetTexture(0, p.albedo != 0 ? p.albedo : metalWhiteTex_);
     metalDevice_->SetTexture(1, metalShadowTex_);                 // depth2d — PBR sampler(1)
@@ -736,12 +729,11 @@ void NativeEngine::MetalDrawShadow(const MetalDrawParams& p)
 {
     using namespace ElBahdja::Render;
     if (!metalDevice_ || metalPsoShadow_ == 0) return;
-    namespace MR = ElBahdja::Render::Metal;
-    auto* renderer = static_cast<MR::MetalRenderer*>(metalDevice_.get());
+    auto* renderer = static_cast<ElBahdja::Render::MetalRenderer*>(metalDevice_.get());
     metalDevice_->SetPipeline(metalPsoShadow_);
-    MR::FatakaDrawUniforms du{};
+    ElBahdja::Render::Metal::FatakaDrawUniforms du{};
     MetalFillDraw(p, du);
-    MR::MetalRendererSetDrawUniforms(*renderer, du);
+    ElBahdja::Render::MetalRendererSetDrawUniforms(*renderer, du);
     metalDevice_->SetMeshAndDrawIndexed(p.mesh, 0, p.indexCount, 1);
     ++frameDrawCalls_;
     frameTriangles_ += p.indexCount / 3;
@@ -783,8 +775,8 @@ bool NativeEngine::InitMetal()
         return false;
     }
     if (!metalLayer_ ||
-        !ElBahdja::Render::Metal::MetalRendererAttachLayer(
-            *static_cast<ElBahdja::Render::Metal::MetalRenderer*>(metalDevice_.get()), metalLayer_))
+        !ElBahdja::Render::MetalRendererAttachLayer(
+            *static_cast<ElBahdja::Render::MetalRenderer*>(metalDevice_.get()), metalLayer_))
     {
         lastError_ = "MetalRendererAttachLayer failed (CAMetalLayer missing or Metal unsupported)";
         metalDevice_.reset();
@@ -1608,8 +1600,8 @@ void NativeEngine::UploadExternalMesh(
         es.hasLbsSkin = true;
 #if defined(ELBAHDJA_METAL)
         if (metalGlb && metalExtMesh_[slot] != 0)
-            ElBahdja::Render::Metal::MetalRendererSetLBSWeights(
-                *static_cast<ElBahdja::Render::Metal::MetalRenderer*>(metalDevice_.get()),
+            ElBahdja::Render::MetalRendererSetLBSWeights(
+                *static_cast<ElBahdja::Render::MetalRenderer*>(metalDevice_.get()),
                 metalExtMesh_[slot], skinW.data(), skinW.size() * sizeof(Core::VertexLbsWeight));
 #endif
     }
@@ -1702,8 +1694,8 @@ void NativeEngine::UploadExternalMesh(
             es.hasWheelRig = true;
 #if defined(ELBAHDJA_METAL)
             if (metalGlb && metalExtMesh_[slot] != 0)
-                ElBahdja::Render::Metal::MetalRendererSetLBSWeights(
-                    *static_cast<ElBahdja::Render::Metal::MetalRenderer*>(metalDevice_.get()),
+                ElBahdja::Render::MetalRendererSetLBSWeights(
+                    *static_cast<ElBahdja::Render::MetalRenderer*>(metalDevice_.get()),
                     metalExtMesh_[slot], skinData.data(), skinData.size() * sizeof(float));
 #endif
         }
@@ -4458,8 +4450,8 @@ void NativeEngine::Resize(int width, int height)
     viewH_ = std::max(height, 1);
 #if defined(ELBAHDJA_METAL)
     if (metalDevice_)
-        ElBahdja::Render::Metal::MetalRendererSetDrawableSize(
-            *static_cast<ElBahdja::Render::Metal::MetalRenderer*>(metalDevice_.get()),
+        ElBahdja::Render::MetalRendererSetDrawableSize(
+            *static_cast<ElBahdja::Render::MetalRenderer*>(metalDevice_.get()),
             static_cast<std::uint32_t>(viewW_), static_cast<std::uint32_t>(viewH_));
     metalDepthW_ = 0; // force depth recreate at new size
     metalDepthH_ = 0;
@@ -7487,8 +7479,8 @@ void NativeEngine::RenderFrame(float dtSec)
         // Main pass — resolves MSAA straight into the CAMetalLayer drawable (TBDR tile memory).
         EnsureMetalTargets(static_cast<std::uint32_t>(std::max(viewW_, 1)), static_cast<std::uint32_t>(std::max(viewH_, 1)));
         metalDevice_->BeginFrame();
-        metalDrawable_ = ElBahdja::Render::Metal::MetalRendererAttachDrawable(
-            *static_cast<ElBahdja::Render::Metal::MetalRenderer*>(metalDevice_.get()));
+        metalDrawable_ = ElBahdja::Render::MetalRendererAttachDrawable(
+            *static_cast<ElBahdja::Render::MetalRenderer*>(metalDevice_.get()));
         metalDevice_->SetPipeline(metalPsoOpaque_); // 4X-MSAA → MSAA resolve into the drawable (TBDR tile memory)
         ElBahdja::Render::RenderPassDesc mp{};
         mp.colorCount = 1;
