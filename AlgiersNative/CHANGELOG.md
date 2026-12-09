@@ -17,6 +17,7 @@ All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** 
 
 - **Paint finish classes (`ShadersGLES.h`, Metal shaders, `NativeEngine.cpp`):** fractional `matKind = 5.0 + band*0.1` paint-finish branch (Metallic / Pearlescent / Candy Tri-Coat / Matte / Frozen) with mica hue-flip on Metal GLES parity; vehicle materials (incl. `Bike_*_Paint`) hard-locked opaque; `Bike_` added to the zero-transparency vehicle material set.
 - **Version & release plumbing:** every version surface bumped to **`21.0.0` / `code 24`** (Android `build.gradle` versionName/versionCode, iOS `Info.plist` CFBundleShortVersionString/BundleVersion 24, `project.yml` MARKETING_VERSION/CURRENT_PROJECT_VERSION); new release line **`elbahdja-v21.0.0`** (APK `Alger-Homti-v21.0.0-Hyperbikes.apk` + `Game.ipa` + FullSource/CodeOnly bundles, marked Latest).
+- **Release integrity gate:** the `elbahdja-v21.0.0` publisher verifies the APK `AndroidManifest.xml` actually contains `21.0.0` (UTF-8/UTF-16 byte scan) and the IPA `Info.plist` reports `CFBundleShortVersionString=21.0.0` / `CFBundleVersion=24` before any asset is clobbered — a stale mid-release republish was detected and blocked by this check on 2026-12-09.
 - **Physics test evidence (unchanged suite, all green):** core 52/52, renderdevice 28/28, security 60/60, humanskin 104/104, WorldValidator PASS; measured 9-second runs — R1 **224.4 km/h** (147.1 kW limited), ZX-10R **228.0 km/h** (149.3 kW), MT-09 **191.7 km/h** (87.5 kW), wheelie 21.0°, lean 56°/50°, ABS stop clean.
 
 ---
