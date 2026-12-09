@@ -288,6 +288,15 @@ def transcode_audio(
         st = max(0.0, use_dur - fade_out_sec)
         filters.append(f"afade=t=out:st={st:.3f}:d={fade_out_sec:.3f}")
 
+    suf = dst.suffix.lower()
+    if is_wav:
+        enc_args = ["-c:a", "pcm_s16le"]
+    elif suf in (".m4a", ".mp4"):
+        # AAC is guaranteed present in any ffmpeg build (incl. Homebrew); libvorbis is not.
+        enc_args = ["-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart"]
+    else:
+        enc_args = ["-c:a", "libvorbis", "-q:a", vorbis_q]
+
     cmd = [
         "ffmpeg", "-y", "-v", "error",
         "-i", str(src),
@@ -296,10 +305,7 @@ def transcode_audio(
     ]
     if filters:
         cmd += ["-af", ",".join(filters)]
-    if is_wav:
-        cmd += ["-c:a", "pcm_s16le", str(dst)]
-    else:
-        cmd += ["-c:a", "libvorbis", "-q:a", vorbis_q, str(dst)]
+    cmd += enc_args + [str(dst)]
 
     try:
         subprocess.run(cmd, check=True, timeout=120, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -310,7 +316,7 @@ def transcode_audio(
             "-i", str(src), "-t", f"{use_dur:.2f}",
             "-vn", "-ac", "1", "-ar", str(sample_rate),
         ]
-        simple += ["-c:a", "pcm_s16le", str(dst)] if is_wav else ["-c:a", "libvorbis", "-q:a", vorbis_q, str(dst)]
+        simple += enc_args + [str(dst)]
         try:
             subprocess.run(simple, check=True, timeout=120, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except Exception:
@@ -447,10 +453,11 @@ def synthesize_voice_barks(human_dir: Path, tmp_path: Path) -> List[dict]:
         results: List[dict] = []
         for fname, voice_key, text, label in VOICE_BARK_SPECS:
             ok, raw, engine = await _synth_bark(text, voice_key, fname, tmp_path)
+            out_name = (fname[:-4] + ".m4a") if fname.lower().endswith(".ogg") else fname
             if not ok:
-                results.append((fname, None))
+                results.append((out_name, None))
                 continue
-            out_file = human_dir / fname
+            out_file = human_dir / out_name
             ok2, dur = transcode_audio(raw, out_file, max_sec=8.5,
                                        fade_in_sec=0.02, fade_out_sec=0.06,
                                        sample_rate=24000, vorbis_q="3", loudnorm=True)
@@ -461,8 +468,8 @@ def synthesize_voice_barks(human_dir: Path, tmp_path: Path) -> List[dict]:
                 lic = ("Public domain (generated in-repo)" if engine == "formant-fallback"
                        else "see LICENSES.md (edge-tts/Azure ToS — verify before store submission)" if engine == "edge-tts"
                        else "see LICENSES.md (gTTS / Google ToS — verify before store submission)")
-                results.append((fname, {
-                    "file": fname, "label": label, "text": text,
+                results.append((out_name, {
+                    "file": out_name, "label": label, "text": text,
                     "voice": BARK_TTS_VOICES[voice_key][0] if engine != "formant-fallback" else "in-repo formant synth",
                     "engine": engine,
                     "source": src,
@@ -470,7 +477,7 @@ def synthesize_voice_barks(human_dir: Path, tmp_path: Path) -> List[dict]:
                     "duration_s": round(dur, 2), "bytes": out_file.stat().st_size,
                 }))
             else:
-                results.append((fname, None))
+                results.append((out_name, None))
         return results
     raw_results = asyncio.run(run_all())
     ok_list: List[dict] = []
@@ -590,20 +597,9 @@ def main() -> int:
             tmp_path = Path(tmp)
             voices = synthesize_voice_barks(human_dir, tmp_path)
             sfx = synthesize_sfx_bank(sfx_dir)
-        # iOS expects .m4a (inventory scan ignores .ogg) — transcode and prune
-        m4a_count = 0
-        for ogg in human_dir.glob("voice_*.ogg"):
-            m4a = ogg.with_suffix(".m4a")
-            r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(ogg),
-                                "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(m4a)],
-                               check=False)
-            if r.returncode == 0 and m4a.exists() and m4a.stat().st_size > 500:
-                ogg.unlink()
-                m4a_count += 1
-            else:
-                m4a.unlink(missing_ok=True)
-        print(f"  [M4A] {m4a_count} barks transcoded to AAC .m4a for iOS", flush=True)
-        voices = [v for v in voices if (human_dir / v["file"]).with_suffix(".m4a").exists()]
+        # barks are emitted directly as AAC .m4a (iOS inventory scan ignores .ogg)
+        voices = [v for v in voices if (human_dir / v["file"]).exists()]
+        print(f"  [M4A] {len(voices)} barks emitted as AAC .m4a for iOS", flush=True)
         (human_dir / "barks_manifest.json").write_text(
             json.dumps({"engine": "v20.0.0 FATAKA license-clean barks", "voices": voices, "real_sfx": sfx},
                        ensure_ascii=False, indent=2), encoding="utf-8")
