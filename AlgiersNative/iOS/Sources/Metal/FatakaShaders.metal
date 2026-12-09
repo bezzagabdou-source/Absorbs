@@ -921,3 +921,12 @@ fragment float4 fataka_pbr_fragment(
     }
     return float4(outCol, isVehicleMat ? 1.0 : alpha);
 }
+
+// ============================================================================
+// Shadow-pass entry points (depth-only). Reuses the full vertex rig so skinned /
+// wheel / wind casters match the camera pass exactly; fragment writes nothing.
+// ============================================================================
+fragment float4 fataka_shadow_fragment()
+{
+    return float4(0.0);
+}
