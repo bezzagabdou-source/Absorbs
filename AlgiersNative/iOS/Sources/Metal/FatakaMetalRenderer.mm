@@ -210,6 +210,7 @@ struct MetalRenderer::Impl {
   // Zero-initialized uniform blocks — safe defaults (matte, no maps, kind 0).
   Metal::FatakaFrameUniforms frameUniforms{};
   Metal::FatakaDrawUniforms drawUniforms{};
+  Metal::FatakaSkyUniforms skyUniforms{};
   bool frameUniformsSet = false;
   bool drawUniformsSet = false;
 
@@ -439,6 +440,11 @@ void MetalRendererSetDrawUniforms(MetalRenderer &renderer,
                                   const Metal::FatakaDrawUniforms &u) {
   renderer.impl_->drawUniforms = u;
   renderer.impl_->drawUniformsSet = true;
+}
+
+void MetalRendererSetSkyUniforms(MetalRenderer &renderer,
+                                 const Metal::FatakaSkyUniforms &u) {
+  renderer.impl_->skyUniforms = u;
 }
 
 bool MetalRendererSetLBSWeights(MetalRenderer &renderer, MeshHandle mesh,
@@ -710,8 +716,18 @@ PipelineHandle MetalRenderer::CreatePipeline(const PipelineDesc &desc) {
   std::string vsName, fsName;
   const bool depthOnly = desc.colorFormat0 == PixelFormat::Depth32Float &&
                          desc.debugName.find("shadow") != std::string::npos;
-  if (desc.vertexShader.find("shadow") != std::string::npos ||
-      desc.fragmentShader.find("shadow") != std::string::npos) {
+  const bool isSky = desc.vertexShader.find("sky") != std::string::npos ||
+                     desc.fragmentShader.find("sky") != std::string::npos;
+  const bool isTerrain = desc.vertexShader.find("terrain") != std::string::npos ||
+                         desc.fragmentShader.find("terrain") != std::string::npos;
+  if (isSky) {
+    vsName = "fataka_sky_vertex";
+    fsName = "fataka_sky_fragment";
+  } else if (isTerrain) {
+    vsName = "fataka_pbr_vertex";
+    fsName = "fataka_terrain_fragment";
+  } else if (desc.vertexShader.find("shadow") != std::string::npos ||
+             desc.fragmentShader.find("shadow") != std::string::npos) {
     vsName = "fataka_pbr_vertex";
     fsName = "fataka_shadow_fragment";
   } else {
@@ -1104,6 +1120,9 @@ void MetalRenderer::SetMeshAndDrawIndexed(MeshHandle mesh,
   [impl->enc setFragmentBytes:&impl->drawUniforms
                        length:sizeof(Metal::FatakaDrawUniforms)
                       atIndex:3];
+  [impl->enc setFragmentBytes:&impl->skyUniforms
+                       length:sizeof(Metal::FatakaSkyUniforms)
+                      atIndex:4];
 
   for (std::uint8_t slot = 0; slot < 16; ++slot) {
     const TextureHandle h = impl->boundTextures[slot];

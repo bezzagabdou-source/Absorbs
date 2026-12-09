@@ -930,3 +930,443 @@ fragment float4 fataka_shadow_fragment()
 {
     return float4(0.0);
 }
+
+// ============================================================================
+// Sky dome — fullscreen procedural sky (Rayleigh + Mie + cumulus/cirrus + sun/moon)
+// Faithful port of kSkyFrag. Runs before any opaque geometry; depth test off.
+// ============================================================================
+struct FatakaSky
+{
+    float4 camFwd;      // xyz
+    float4 camRight;    // xyz
+    float4 camUp;       // xyz
+    float4 zenithCol;   // rgb
+    float4 horizonCol;  // rgb
+    float4 sunDiscCol;  // rgb
+    float4 misc;        // x = tanHalfFov, y = aspect, z = time (seconds), w = nightFactor 0..1
+    float4 sunDir;      // xyz
+    float4 screenParams; // x = 1/viewW, y = 1/viewH, z = polishOn, w = shaftsOn
+};
+
+struct SkyVertexOut
+{
+    float4 position [[position]];
+    float2 ndc;
+};
+
+vertex SkyVertexOut fataka_sky_vertex(uint vid [[vertex_id]])
+{
+    // Explicit selects — never dynamically index a local array in MSL.
+    SkyVertexOut out;
+    float2 p = float2(-1.0, -1.0);
+    if (vid == 1u)      { p = float2(1.0, -1.0); }
+    else if (vid == 2u) { p = float2(-1.0, 1.0); }
+    else if (vid >= 3u) { p = float2(1.0, 1.0); }
+    out.position = float4(p, 0.9999, 1.0);
+    out.ndc = p;
+    return out;
+}
+
+static float hash21(float2 p)
+{
+    p = fract(p * float2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+static float noise2(float2 p)
+{
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash21(i), hash21(i + float2(1.0, 0.0)), f.x),
+               mix(hash21(i + float2(0.0, 1.0)), hash21(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// 4-octave rotated domain-warped fbm for soft photographic cumulus clouds
+static float fbmSky(float2 p)
+{
+    const float2x2 kSkyRot = float2x2(float2(0.80, -0.60), float2(0.60, 0.80));
+    float v = 0.500 * noise2(p); p = kSkyRot * p * 2.03 + float2(1.7, 9.2);
+    v += 0.265 * noise2(p);      p = kSkyRot * p * 2.05 + float2(8.3, 2.8);
+    v += 0.145 * noise2(p);      p = kSkyRot * p * 2.02 + float2(3.1, 6.4);
+    v += 0.090 * noise2(p);
+    return v;
+}
+
+// Physical Rayleigh + Cornette-Shanks Mie scattering (wwwtyro/glsl-atmosphere, Unlicense)
+static float2 raySphereAtmo(float3 r0, float3 rd, float sr)
+{
+    float b = 2.0 * dot(rd, r0);
+    float c = dot(r0, r0) - sr * sr;
+    float d = b * b - 4.0 * c;
+    if (d < 0.0) { return float2(1e5, -1e5); }
+    float s = sqrt(d);
+    return float2((-b - s) * 0.5, (-b + s) * 0.5);
+}
+
+static float3 physicalAtmosphere(float3 rd, float3 sunDir)
+{
+    const float rPlanet = 6371e3;
+    const float rAtmos  = 6471e3;
+    const float3 kRlh   = float3(5.5e-6, 13.0e-6, 22.4e-6);
+    const float kMie    = 18.0e-6;
+    const float shRlh   = 8.0e3;
+    const float shMie   = 1.2e3;
+    const float g       = 0.78;
+    const float iSun    = 21.0;
+
+    float3 r0 = float3(0.0, rPlanet + 140.0, 0.0);
+    float2 p = raySphereAtmo(r0, rd, rAtmos);
+    if (p.x > p.y) { return float3(0.0); }
+    float stepSz = (p.y - max(p.x, 0.0)) / 6.0;
+    float tCur = max(p.x, 0.0);
+    float3 totRlh = float3(0.0);
+    float3 totMie = float3(0.0);
+    float iOdR = 0.0, iOdM = 0.0;
+
+    float mu = dot(rd, sunDir);
+    float mumu = mu * mu;
+    float gg = g * g;
+    float pRlh = 3.0 / (16.0 * 3.14159265) * (1.0 + mumu);
+    float pMie = 3.0 / (8.0 * 3.14159265) * ((1.0 - gg) * (mumu + 1.0)) / (pow(max(1.0 + gg - 2.0 * mu * g, 0.02), 1.5) * (2.0 + gg));
+
+    for (int i = 0; i < 6; ++i)
+    {
+        float3 ip = r0 + rd * (tCur + stepSz * 0.5);
+        float ih = max(length(ip) - rPlanet, 0.0);
+        float odR = exp(-ih / shRlh) * stepSz;
+        float odM = exp(-ih / shMie) * stepSz;
+        iOdR += odR; iOdM += odM;
+
+        float jStep = raySphereAtmo(ip, sunDir, rAtmos).y * 0.5;
+        float jOdR = 0.0, jOdM = 0.0;
+        for (int j = 0; j < 2; ++j)
+        {
+            float3 jp = ip + sunDir * ((float(j) + 0.5) * jStep);
+            float jh = max(length(jp) - rPlanet, 0.0);
+            jOdR += exp(-jh / shRlh) * jStep;
+            jOdM += exp(-jh / shMie) * jStep;
+        }
+        float3 attn = exp(-(kMie * (iOdM + jOdM) * 1.11 + kRlh * (iOdR + jOdR)));
+        totRlh += odR * attn;
+        totMie += odM * attn;
+        tCur += stepSz;
+    }
+    return iSun * (pRlh * kRlh * totRlh + pMie * kMie * totMie);
+}
+
+fragment float4 fataka_sky_fragment(
+    SkyVertexOut in                     [[stage_in]],
+    constant FatakaSky& sky             [[buffer(4)]])
+{
+    const float tanHalfFov = sky.misc.x;
+    const float aspect = sky.misc.y;
+    const float timeS = sky.misc.z;
+    const float nightFactor = sky.misc.w;
+    const float3 fwd = sky.camFwd.xyz;
+    const float3 right = sky.camRight.xyz;
+    const float3 up = sky.camUp.xyz;
+    const float3 L = normalize(sky.sunDir.xyz);
+
+    float3 dir = normalize(fwd + in.ndc.x * aspect * tanHalfFov * right + in.ndc.y * tanHalfFov * up);
+    float elev = clamp(dir.y, 0.0, 1.0);
+    float sunCos = max(dot(dir, L), 0.0);
+    float antiSunCos = max(dot(dir, -L), 0.0);
+    float dayAmt = 1.0 - nightFactor;
+    float sunsetBand = clamp(1.0 - abs(L.y - 0.17) * 3.0, 0.0, 1.0) * (1.0 - nightFactor * 0.72);
+
+    // True physical Rayleigh + Mie sky blended with the Algiers artistic palette
+    float3 physDir = normalize(float3(dir.x, max(dir.y, 0.008), dir.z));
+    float3 physSky = physicalAtmosphere(physDir, normalize(float3(L.x, max(L.y, 0.025), L.z)));
+    float3 artMid = mix(sky.horizonCol.rgb, sky.zenithCol.rgb, 0.52);
+    float3 artSky = mix(sky.horizonCol.rgb, artMid, smoothstep(0.0, 0.22, elev));
+    artSky = mix(artSky, sky.zenithCol.rgb, pow(elev, 0.56));
+    float3 col = mix(artSky, mix(artSky, physSky * 0.86, 0.68), dayAmt);
+
+    // Warm humid Mediterranean marine horizon + sodium/LED night city glow
+    float marineBand = exp(-elev * 13.0);
+    float3 marineTint = mix(float3(0.84, 0.89, 0.94), float3(0.085, 0.078, 0.095), nightFactor);
+    marineTint = mix(marineTint, float3(0.98, 0.74, 0.48), sunsetBand * 0.74);
+    col = mix(col, marineTint * (0.82 + 0.18 * sunCos), marineBand * mix(0.32, 0.55, nightFactor));
+
+    // Golden-rose sunset arc + anti-solar Belt of Venus
+    float3 sunsetGlow = mix(float3(1.02, 0.46, 0.18), float3(0.46, 0.24, 0.50), smoothstep(0.02, 0.30, elev));
+    col += sunsetGlow * (0.20 + 0.48 * pow(sunCos, 2.2)) * sunsetBand * (1.0 - smoothstep(0.0, 0.44, elev));
+    float venusBand = smoothstep(0.01, 0.09, elev) * (1.0 - smoothstep(0.09, 0.26, elev)) * pow(antiSunCos, 1.6);
+    col += float3(0.38, 0.20, 0.32) * venusBand * sunsetBand * 0.34;
+
+    // Clean photospheric solar disc & natural soft corona
+    float sunHalo = pow(sunCos, 160.0) * 0.52 + pow(sunCos, 18.0) * 0.11;
+    col += sky.sunDiscCol.rgb * sunHalo * dayAmt;
+    float discMask = smoothstep(0.9990, 0.99968, sunCos);
+    col += sky.sunDiscCol.rgb * float3(1.10, 1.03, 0.92) * discMask * 2.60 * dayAmt;
+
+    // Layer 1: high-altitude silky Mediterranean cirrus streaks
+    if (dir.y > 0.025)
+    {
+        float2 cuv = dir.xz / (dir.y + 0.18) * 0.72 + float2(timeS * 0.0014, timeS * 0.0007);
+        float warpC = noise2(cuv * 1.4);
+        float ci = fbmSky(cuv * float2(0.84, 2.55) + float2(warpC * 0.35, -warpC * 0.20));
+        float ciMask = smoothstep(0.55, 0.84, ci) * smoothstep(0.025, 0.22, dir.y) * (1.0 - smoothstep(0.66, 0.99, dir.y));
+        float3 ciCol = mix(float3(0.94, 0.96, 1.00), float3(0.11, 0.13, 0.20), nightFactor);
+        ciCol = mix(ciCol, sky.sunDiscCol.rgb * 1.04, clamp(sunsetBand * 0.74 + pow(sunCos, 3.0) * 0.26, 0.0, 0.88));
+        col = mix(col, ciCol, ciMask * 0.30);
+    }
+
+    // Layer 2: soft volumetric 2-tap sun-marched Mediterranean cumulus
+    if (dir.y > 0.03)
+    {
+        float2 baseUv = dir.xz / (dir.y + 0.22) * 1.18 + float2(timeS * 0.0032, -timeS * 0.0014);
+        float2 qWarp = float2(noise2(baseUv * 1.15 + 3.1), noise2(baseUv * 1.15 - 2.4)) - 0.5;
+        float c0 = fbmSky(baseUv + qWarp * 0.42);
+        float dens = smoothstep(0.49, 0.80, c0);
+        float horizFade = smoothstep(0.03, 0.24, dir.y);
+        float cloudAlpha = dens * horizFade;
+        if (cloudAlpha > 0.005)
+        {
+            float2 sunStep = L.xz * (0.12 / max(L.y + 0.38, 0.38));
+            float cS1 = fbmSky(baseUv + qWarp * 0.42 + sunStep * 0.65);
+            float cS2 = fbmSky(baseUv + qWarp * 0.42 + sunStep * 1.55);
+            float optDepth = max(0.0, (cS1 - 0.45) * 1.85) + max(0.0, (cS2 - 0.45) * 1.45);
+            float beer = exp(-optDepth * 1.18);
+            float powder = 1.0 - exp(-dens * 3.0);
+            float hgCloud = 0.28 + 0.72 * pow(sunCos, 3.5);
+            float litFactor = clamp(mix(beer, beer * powder * 1.65, 0.50) * 0.88 + 0.22, 0.0, 1.0);
+            float silverRim = smoothstep(0.47, 0.59, c0) * (1.0 - smoothstep(0.59, 0.75, c0)) * pow(sunCos, 4.5);
+
+            float3 litCol  = mix(float3(0.99, 0.99, 0.98), float3(0.10, 0.12, 0.19), nightFactor);
+            float3 nightBelly = float3(0.055, 0.052, 0.072);
+            float3 ambBase = mix(mix(sky.zenithCol.rgb * 0.68, float3(0.52, 0.62, 0.76), 0.66), nightBelly, nightFactor);
+            litCol  = mix(litCol,  sky.sunDiscCol.rgb * 1.08, clamp(pow(sunCos, 2.2) * 0.38 + sunsetBand * 0.68, 0.0, 0.88));
+            ambBase = mix(ambBase, float3(0.48, 0.34, 0.40), sunsetBand * 0.46);
+
+            float3 cloudCol = mix(ambBase, litCol, litFactor)
+                            + sky.sunDiscCol.rgb * (silverRim * 0.95 + dens * (1.0 - dens) * hgCloud * 0.20) * dayAmt;
+            cloudCol = mix(sky.horizonCol.rgb, cloudCol, smoothstep(0.03, 0.30, dir.y));
+            col = mix(col, cloudCol, cloudAlpha * 0.80);
+        }
+    }
+
+    // Layer 3: lunar mare moon + multi-temperature stars
+    if (nightFactor > 0.12 && dir.y > 0.03)
+    {
+        float3 moonDir = normalize(float3(-0.42, 0.52, -0.74));
+        float moonCos = max(dot(dir, moonDir), 0.0);
+        float moonDisc = smoothstep(0.9988, 0.99945, moonCos);
+        if (moonDisc > 0.001)
+        {
+            float2 mUv = (dir.xz - moonDir.xz) * 42.0;
+            float mare = 0.74 + 0.26 * noise2(mUv * 2.4 + 4.2) * noise2(mUv * 5.2 - 1.3);
+            col += float3(0.92, 0.95, 1.0) * mare * moonDisc * 1.65 * nightFactor;
+        }
+        float moonHalo = pow(moonCos, 72.0) * 0.24 + pow(moonCos, 12.0) * 0.045;
+        col += float3(0.76, 0.84, 0.98) * moonHalo * nightFactor;
+
+        float2 starP = dir.xz / (dir.y + 0.32) * 155.0;
+        float2 sg = floor(starP);
+        float2 sf = fract(starP) - 0.5;
+        float st = hash21(sg);
+        if (st > 0.987)
+        {
+            float rStar = length(sf - (float2(fract(st * 19.3), fract(st * 43.7)) - 0.5) * 0.45);
+            float dotSoft = 1.0 - smoothstep(0.04, 0.24, rStar);
+            float tw = 0.76 + 0.24 * sin(timeS * 1.9 + st * 140.0);
+            float mag = mix(0.32, 1.05, fract(st * 137.5));
+            float3 starCol = mix(float3(0.78, 0.87, 1.0), float3(1.0, 0.90, 0.76), fract(st * 519.3));
+            col += starCol * dotSoft * tw * mag * nightFactor * smoothstep(0.05, 0.30, dir.y);
+        }
+    }
+
+    // Below horizon: deep Mediterranean sea backdrop
+    if (dir.y < 0.0)
+    {
+        float3 seaDeep = mix(float3(0.016, 0.12, 0.30), float3(0.009, 0.020, 0.058), nightFactor);
+        col = mix(sky.horizonCol.rgb * 0.78, seaDeep, clamp(-dir.y * 5.6, 0.0, 1.0));
+    }
+
+    // Photographic filmic rolloff + static debanding
+    float3 x = max(col, float3(0.0)) * 0.94;
+    float3 mapped = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 0.99);
+    float dither = (hash21(in.position.xy) - 0.5) * (0.40 / 255.0);
+    float3 outSky = clamp(pow(mapped, float3(1.0 / 2.2)) + float3(dither), 0.0, 0.985);
+    if (sky.screenParams.z > 0.5)
+    {
+        float vig = clamp(dot(in.ndc, in.ndc) * 0.095, 0.0, 0.15);
+        outSky *= (1.0 - vig);
+    }
+    return float4(outSky, 1.0);
+}
+
+// ============================================================================
+// Terrain — 4-texture splat (plaza granite / med-grass-ochre dirt / limestone /
+// cracked asphalt), Maqam qibla-esplanade ring, cliff-band slope rock reveal,
+// wet-puddle damp polish + IBL, 2-cascade Vogel PCF shadows, filmic grade.
+// Faithful port of kTerrainFrag (GLES3). Reuses fataka_pbr_vertex (model = identity).
+// ============================================================================
+fragment float4 fataka_terrain_fragment(
+    VertexOut in                       [[stage_in]],
+    texture2d<float> plazaTex          [[texture(0)]],
+    texture2d<float> grassTex          [[texture(1)]],
+    texture2d<float> rockTex           [[texture(2)]],
+    texture2d<float> asphaltTex        [[texture(3)]],
+    depth2d<float> shadowMap           [[texture(4)]],
+    texturecube<float> envMap          [[texture(5)]],
+    sampler linearSampler              [[sampler(0)]],
+    sampler shadowSampler              [[sampler(1)]],
+    constant FatakaFrame& frame        [[buffer(2)]],
+    bool frontFacing                   [[front_facing]])
+{
+    float3 geomN = normalize(frontFacing ? in.worldNormal : -in.worldNormal);
+    float2 wp = in.worldPos.xz;
+
+    // Dual-scale anti-tiling splat (zero flat repetition)
+    const float2x2 rotA = float2x2(float2(0.80, -0.60), float2(0.60, 0.80));
+    const float2x2 rotB = float2x2(float2(0.52,  0.85), float2(-0.85, 0.52));
+    // Worn Algiers concrete / travertine plaza slabs (fine Sahara sand & hairline cracks)
+    float3 tPlaza = mix(plazaTex.sample(linearSampler, wp * 0.24).rgb,
+                        plazaTex.sample(linearSampler, rotA * wp * 0.062 + 0.17).rgb, 0.24);
+    // Pale dusty Algerian 'tuf' ochre-beige urban dirt & crushed white limestone gravel
+    float3 tGrass = mix(grassTex.sample(linearSampler, wp * 0.26).rgb,
+                        grassTex.sample(linearSampler, rotB * wp * 0.054 + 0.37).rgb, 0.36);
+    float3 tRock  = mix(rockTex.sample(linearSampler,  wp * 0.16).rgb,
+                        rockTex.sample(linearSampler,  rotA * wp * 0.036 + 0.19).rgb, 0.36);
+    // Sun-bleached cracked Algerian street asphalt
+    float3 tAsph  = mix(asphaltTex.sample(linearSampler, wp * 0.28).rgb,
+                        asphaltTex.sample(linearSampler, rotA * wp * 0.068 + 0.11).rgb, 0.26);
+
+    // Maqam Echahid honed travertine esplanade + esplanade joint ring
+    float rMaqam = length(wp);
+    float maqamRing = 1.0 - smoothstep(42.0, 82.0, rMaqam);
+    float borderBand = (1.0 - smoothstep(0.0, 0.055, abs(fract(rMaqam * 0.125) - 0.5))) * maqamRing;
+    tPlaza *= mix(float3(0.88, 0.84, 0.78), float3(0.96, 0.92, 0.85), maqamRing);
+    tPlaza = mix(tPlaza, float3(0.34, 0.35, 0.36), borderBand * 0.42);
+    // Warm dusty North African ochre limestone tones (no neon green / mud-brown shift)
+    tGrass *= float3(0.92, 0.89, 0.83);
+    tRock  *= float3(0.80, 0.72, 0.58);
+    tAsph  *= float3(0.76, 0.76, 0.77);
+    // Smooth low-frequency wind-swept Algiers dust tonal variation
+    float dustPatch = smoothstep(0.28, 0.82, sin(wp.x * 0.048 + cos(wp.y * 0.042) * 1.2) * 0.5 + 0.5);
+    tPlaza = mix(tPlaza, tPlaza * float3(0.93, 0.89, 0.82), dustPatch * 0.26);
+    tGrass = mix(tGrass, tGrass * float3(0.90, 0.86, 0.78), dustPatch * 0.20);
+    tAsph  = mix(tAsph, mix(tAsph, float3(0.58, 0.54, 0.48), 0.16), dustPatch * 0.22);
+
+    // Steep Algiers hillside cliffs reveal warm Mediterranean limestone rock
+    float slope = clamp((0.86 - geomN.y) * 4.5, 0.0, 1.0);
+    float4 w = max(in.color, float4(0.0));
+    w.g *= (1.0 - slope * 0.82);
+    w.b += slope * 0.88;
+    float wSum = max(w.r + w.g + w.b + w.a, 1e-4);
+    w /= wSum;
+
+    float3 srgbCol = tPlaza * w.r + tGrass * w.g + tRock * w.b + tAsph * w.a;
+
+    // Warm golden sand strip only near the Algiers Bay waterline (-355 .. -395)
+    float sandMask = (1.0 - smoothstep(-372.0, -340.0, in.worldPos.z)) * (1.0 - w.a) * step(in.worldPos.y, 4.5);
+    srgbCol = mix(srgbCol, float3(0.66, 0.56, 0.39) * (0.88 + 0.20 * tRock.r), clamp(sandMask * 0.72, 0.0, 0.72));
+
+    // Distant Bouzareah/Sahel macro tonal variation
+    float macro = 0.90 + 0.10 * sin(wp.x * 0.017 + cos(wp.y * 0.013)) * cos(wp.y * 0.019);
+    srgbCol *= macro;
+
+    float3 albedo = min(pow(max(srgbCol, float3(0.0)), float3(2.2)), float3(0.56, 0.55, 0.52));
+    float microH = dot(srgbCol, float3(0.299, 0.587, 0.114));
+
+    float3 V = normalize(frame.camPosExposure.xyz - in.worldPos);
+    float geomNdv = max(dot(geomN, V), 0.0);
+
+    // Anti-shimmer soft terrain micro-relief (rapid distance fade)
+    float3 N = geomN;
+    float3 dPdx = dfdx(in.worldPos);
+    float3 dPdy = dfdy(in.worldPos);
+    float3 r1 = cross(dPdy, geomN);
+    float3 r2 = cross(geomN, dPdx);
+    float det = dot(dPdx, r1);
+    float absDet = abs(det);
+    if (absDet > 1e-5)
+    {
+        float3 surfGrad = ((det >= 0.0) ? 1.0 : -1.0) * (dfdx(microH) * r1 + dfdy(microH) * r2);
+        float gradLen = length(surfGrad);
+        float maxGrad = absDet * 0.36;
+        if (gradLen > maxGrad) { surfGrad *= (maxGrad / max(gradLen, 1e-6)); }
+        float distFade = (1.0 - smoothstep(10.0, 44.0, length(frame.camPosExposure.xyz - in.worldPos)))
+                       * smoothstep(0.22, 0.58, geomNdv);
+        N = normalize(absDet * geomN - 0.28 * distFade * surfGrad);
+    }
+
+    float3 L = normalize(frame.sunDirNight.xyz);
+    float3 H = normalize(L + V);
+    float ndl = max(dot(N, L), 0.0);
+    // Satin-matte street patina + specular AA (zero fireflies)
+    float3 dNdx = dfdx(N);
+    float3 dNdy = dfdy(N);
+    float tRoughVar = min(0.45 * (dot(dNdx, dNdx) + dot(dNdy, dNdy)), 0.35);
+    float damp = smoothstep(0.78, 0.95, sin(wp.x * 0.09 + cos(wp.y * 0.08) * 1.6) * cos(wp.y * 0.07 - sin(wp.x * 0.06))) * (w.a * 0.55 + w.r * 0.14);
+    albedo *= mix(1.0, 0.84, damp * 0.45);
+    N = normalize(mix(N, geomN, damp * 0.78));
+    float specExp = mix(18.0, 46.0, damp) / (1.0 + tRoughVar * 8.0);
+    float spec = pow(max(dot(N, H), 0.0), specExp) * mix(mix(0.008, 0.018, w.r), 0.075, damp);
+
+    float shadow = (ndl > 0.001) ? calcShadow(shadowMap, shadowSampler, in.lightSpace, in.lightSpace1,
+                                              max(dot(geomN, L), 0.0), frame.shadowTexel,
+                                              frame.hasCascade1, frame.useShadow, in.position.xy) : 0.0;
+    float3 direct = (albedo / 3.14159265 + float3(spec)) * frame.sunColor.rgb * ndl * mix(0.04, 1.0, shadow);
+
+    float hemi = N.y * 0.5 + 0.5;
+    float cavity = mix(0.72, 1.0, clamp(microH * 0.55 + 0.45, 0.0, 1.0));
+    float3 shadowCol = mix(float3(0.40, 0.46, 0.57), float3(1.0), shadow);
+    float3 envIrrT = envMap.sample(linearSampler, N, level(4.0)).rgb * 2.8;
+    float3 envDiffT = mix(mix(frame.bounceColor.rgb, frame.skyColor.rgb, hemi), envIrrT * 0.42, 0.32);
+    float3 ambient = albedo * envDiffT * cavity * shadowCol;
+    if (damp > 0.06)
+    {
+        float3 Rt = reflect(-V, N);
+        float ndvT = max(dot(N, V), 0.001);
+        float fresT = 0.02 + 0.65 * pow(1.0 - ndvT, 4.6);
+        float3 pudRefl = envMap.sample(linearSampler, Rt, level(mix(2.8, 1.1, damp))).rgb * 2.2;
+        ambient += pudRefl * fresT * damp * 0.18 * mix(0.45, 1.0, shadow);
+    }
+
+    // Dynamic vehicle headlights, eternal flame & flashing police beacon on the ground
+    float3 pt = float3(0.0);
+    if (frame.pointLightPosR0.w > 0.01)
+    {
+        float3 d0 = frame.pointLightPosR0.xyz - in.worldPos;
+        float a0 = clamp(1.0 - length(d0) / frame.pointLightPosR0.w, 0.0, 1.0);
+        pt += albedo * frame.pointLightCol0.rgb * (a0 * a0);
+    }
+    if (frame.pointLightPosR1.w > 0.01)
+    {
+        float3 d1 = frame.pointLightPosR1.xyz - in.worldPos;
+        float a1 = clamp(1.0 - length(d1) / frame.pointLightPosR1.w, 0.0, 1.0);
+        pt += albedo * frame.pointLightCol1.rgb * (a1 * a1);
+    }
+    if (frame.pointLightPosR2.w > 0.01)
+    {
+        float3 d2 = frame.pointLightPosR2.xyz - in.worldPos;
+        float a2 = clamp(1.0 - length(d2) / frame.pointLightPosR2.w, 0.0, 1.0);
+        pt += albedo * frame.pointLightCol2.rgb * (a2 * a2);
+    }
+
+    float3 color = direct + ambient + pt;
+    float camDist = length(frame.camPosExposure.xyz - in.worldPos);
+    float fogT = clamp((camDist - frame.fogColorFogStart.w * 0.56) / max(frame.fogEnd - frame.fogColorFogStart.w * 0.56, 1.0), 0.0, 1.0);
+    float valleyMist = exp(-max(in.worldPos.y - 2.0, 0.0) * 0.028) * (1.0 - exp(-camDist * 0.0020)) * 0.16;
+    float fMix = clamp(fogT * fogT * 0.56 + valleyMist, 0.0, 0.62);
+    float sunIn = pow(max(dot(-V, L), 0.0), 4.0);
+    float isDay = clamp(frame.sunDirNight.y * 4.0 + 0.2, 0.0, 1.0);
+    float3 tFogCol = mix(frame.fogColorFogStart.rgb, float3(0.96, 0.85, 0.68), (0.18 + 0.34 * sunIn) * isDay)
+                   + frame.sunColor.rgb * sunIn * (0.26 * isDay);
+    color = mix(color, tFogCol, fMix);
+
+    float3 outCol = filmicGrade(color, frame.camPosExposure.w, frame.vibrance);
+    if (frame.screenParams.z > 0.5)
+    {
+        float2 sc = in.position.xy * frame.screenParams.xy * 2.0 - 1.0;
+        float vig = clamp(dot(sc, sc) * 0.095, 0.0, 0.15);
+        outCol *= (1.0 - vig);
+        float dither = (hash12(in.position.xy) - 0.5) * (0.35 / 255.0);
+        outCol = clamp(outCol + float3(dither), 0.0, 0.985);
+    }
+    return float4(outCol, 1.0);
+}

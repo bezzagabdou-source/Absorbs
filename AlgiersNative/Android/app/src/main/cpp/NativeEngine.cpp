@@ -528,8 +528,9 @@ bool NativeEngine::InitGL()
 // ============================================================================
 // v20.0.0 FATAKA — Metal (MSL) backend wiring. All of this compiles ONLY for
 // the iOS target (ELBAHDJA_METAL). The GLES path above stays byte-identical.
-// The Metal path is render-equivalent in intent, but sky/terrain/particles/
-// water are not yet ported (no MSL entry points) — they no-op in Metal mode.
+// The Metal path is render-equivalent in intent. Sky dome + terrain splat were
+// ported to MSL in the follow-up commit (fataka_sky_*, fataka_terrain_fragment);
+// water/particles/flags still have no MSL entry points and no-op in Metal mode.
 // ============================================================================
 
 static void MetalFillIdentityMat4(float* out16)
@@ -617,7 +618,104 @@ void NativeEngine::CreateMetalPipelines()
     sd.colorFormat0 = ElBahdja::Render::PixelFormat::Depth32Float; // depth-only PSO (backend drops color attachments)
     sd.debugName = "fataka_shadow";
     metalPsoShadow_ = metalDevice_->CreatePipeline(sd);
+
+    // Fullscreen sky dome — no depth test/write, no cull, 4x MSAA (matches main pass).
+    {
+        PipelineDesc pd{};
+        pd.vertexShader = "fataka_sky_vertex";
+        pd.fragmentShader = "fataka_sky_fragment";
+        pd.topology = Topology::Triangles;
+        pd.cull = CullMode::None;
+        pd.msaaSamples = 4;
+        pd.depth.enabled = false; // compare Always, write off (drawn first; sky owns the clear)
+        pd.depthFormat = PixelFormat::Depth32Float;
+        pd.colorFormat0 = PixelFormat::BGRA8Unorm;
+        pd.debugName = "fataka_sky";
+        metalPsoSky_ = metalDevice_->CreatePipeline(pd);
+    }
+    // Splat terrain — depth on (LessEqual, write), no cull (robust to any winding), 4x MSAA.
+    {
+        PipelineDesc pd{};
+        pd.vertexShader = "fataka_terrain_vertex"; // routed to fataka_pbr_vertex (MSL reuse)
+        pd.fragmentShader = "fataka_terrain_fragment";
+        pd.topology = Topology::Triangles;
+        pd.cull = CullMode::None;
+        pd.msaaSamples = 4;
+        pd.depth.enabled = true;
+        pd.depth.write = true;
+        pd.depth.compare = CompareOp::LessEqual;
+        pd.depthFormat = PixelFormat::Depth32Float;
+        pd.colorFormat0 = PixelFormat::BGRA8Unorm;
+        pd.debugName = "fataka_terrain";
+        metalPsoTerrain_ = metalDevice_->CreatePipeline(pd);
+    }
 }
+
+#if defined(ELBAHDJA_METAL)
+void NativeEngine::MetalSkyDraw(const Vec3& fwd, const Vec3& right, const Vec3& up, float fovDeg, float aspect)
+{
+    if (!metalDevice_ || metalPsoSky_ == 0 || metalSkyMesh_ == 0) return;
+    auto* renderer = static_cast<ElBahdja::Render::MetalRenderer*>(metalDevice_.get());
+    const auto& qProf = GfxConfig::GetQualityProfile(static_cast<int>(quality_));
+    ElBahdja::Render::Metal::FatakaSkyUniforms su{};
+    const float fv[3] = {fwd.x, fwd.y, fwd.z};
+    const float rv[3] = {right.x, right.y, right.z};
+    const float uv[3] = {up.x, up.y, up.z};
+    const float zv[3] = {skyZenith_.x, skyZenith_.y, skyZenith_.z};
+    const float hv[3] = {skyHorizon_.x, skyHorizon_.y, skyHorizon_.z};
+    const float dvc[3] = {sunDiscCol_.x, sunDiscCol_.y, sunDiscCol_.z};
+    const float sdv[3] = {sunDir_.x, sunDir_.y, sunDir_.z};
+    std::memcpy(su.camFwd, fv, sizeof(fv));
+    std::memcpy(su.camRight, rv, sizeof(rv));
+    std::memcpy(su.camUp, uv, sizeof(uv));
+    std::memcpy(su.zenithCol, zv, sizeof(zv));
+    std::memcpy(su.horizonCol, hv, sizeof(hv));
+    std::memcpy(su.sunDiscCol, dvc, sizeof(dvc));
+    su.misc[0] = std::tan(DegToRad(fovDeg) * 0.5f);
+    su.misc[1] = aspect;
+    su.misc[2] = worldTimeS_;
+    su.misc[3] = nightFactor_;
+    std::memcpy(su.sunDir, sdv, sizeof(sdv));
+    su.screenParams[0] = 1.0f / static_cast<float>(std::max(viewW_, 1));
+    su.screenParams[1] = 1.0f / static_cast<float>(std::max(viewH_, 1));
+    su.screenParams[2] = qProf.enableFilmPolish ? 1.0f : 0.0f;
+    su.screenParams[3] = qProf.enableSunShafts ? 1.0f : 0.0f;
+    ElBahdja::Render::MetalRendererSetSkyUniforms(*renderer, su);
+    metalDevice_->SetPipeline(metalPsoSky_);
+    metalDevice_->SetMeshAndDrawIndexed(metalSkyMesh_, 0, 6, 1);
+    ++frameDrawCalls_;
+    frameTriangles_ += 2;
+}
+
+void NativeEngine::MetalTerrainDraw(const std::uint64_t mesh, int indexCount)
+{
+    if (!metalDevice_ || metalPsoTerrain_ == 0 || mesh == 0) return;
+    auto* renderer = static_cast<ElBahdja::Render::MetalRenderer*>(metalDevice_.get());
+    const int groundTex = texUploaded_[TEX_GROUND_REAL] ? TEX_GROUND_REAL : TEX_MED_GRASS;
+    const int asphTex   = texUploaded_[TEX_ASPHALT_CRACKED] ? TEX_ASPHALT_CRACKED : TEX_ASPHALT;
+    auto texOrWhite = [this](std::uint64_t h) { return h != 0 ? h : metalWhiteTex_; };
+    metalDevice_->SetPipeline(metalPsoTerrain_);
+    // FatakaDraw carries identity model + neutral material (terrain fragment ignores most fields).
+    MetalDrawParams p{};
+    p.mesh = mesh;
+    p.indexCount = static_cast<std::uint32_t>(indexCount);
+    p.roughness = 0.86f;
+    p.base = {1.0f, 1.0f, 1.0f};
+    p.alpha = 1.0f;
+    ElBahdja::Render::Metal::FatakaDrawUniforms du{};
+    MetalFillDraw(p, du);
+    ElBahdja::Render::MetalRendererSetDrawUniforms(*renderer, du);
+    metalDevice_->SetTexture(0, texOrWhite(metalTex_[TEX_PLAZA_GRANITE]));
+    metalDevice_->SetTexture(1, texOrWhite(metalTex_[groundTex]));
+    metalDevice_->SetTexture(2, texOrWhite(metalTex_[TEX_LIMESTONE]));
+    metalDevice_->SetTexture(3, texOrWhite(metalTex_[asphTex]));
+    metalDevice_->SetTexture(4, metalShadowTex_);
+    metalDevice_->SetTexture(5, metalEnvTex_);
+    metalDevice_->SetMeshAndDrawIndexed(mesh, 0, static_cast<std::uint32_t>(indexCount), 1);
+    ++frameDrawCalls_;
+    frameTriangles_ += static_cast<std::uint32_t>(indexCount / 3);
+}
+#endif // ELBAHDJA_METAL
 
 void NativeEngine::MetalPushFrameUniforms(const Mat4& viewProj, const Mat4& lightVP0, const Mat4& lightVP1) const
 {
@@ -811,6 +909,20 @@ bool NativeEngine::InitMetal()
     };
 
     CreateMetalPipelines();
+
+    // Fullscreen sky quad (4 NDC verts + 6 indices; content irrelevant — fataka_sky_vertex synthesizes from vertex_id).
+    if (metalDevice_)
+    {
+        const ElBahdja::Render::Metal::FatakaGpuVertex quad[4] = {};
+        const std::uint32_t quadIdx[6] = {0, 1, 2, 0, 2, 3};
+        ElBahdja::Render::MeshDesc skyMd{};
+        skyMd.vertexStride = static_cast<std::uint32_t>(sizeof(ElBahdja::Render::Metal::FatakaGpuVertex));
+        skyMd.vertexCount = 4;
+        skyMd.indexCount = 6;
+        skyMd.indexed = true;
+        skyMd.debugName = "metal_sky_quad";
+        metalSkyMesh_ = metalDevice_->CreateMesh(skyMd, quad, sizeof(quad), quadIdx, sizeof(quadIdx));
+    }
 
     // Identical time-of-day state init as InitGL (IBL bake happens via metal branch).
     const auto& initPal = GfxConfig::GetTimeOfDayPalette(static_cast<int>(timePreset_));
@@ -7515,6 +7627,9 @@ void NativeEngine::RenderFrame(float dtSec)
     // Near=0.42 / Far=2100 gives >2.3x higher Z-buffer precision across the entire Algiers skyline (ZERO Z-fighting!)
     const Mat4 proj = Mat4::Perspective(camFovDeg_, aspect, 0.42f, 2100.0f);
     const Mat4 viewProj = proj * view;
+#if defined(ELBAHDJA_METAL)
+    if (metalFrame) MetalPushFrameUniforms(viewProj, lightVP, lightVP1);
+#endif
 
     const Vec3 camFwd = (camTarget_ - camPos_).Normalized();
     const Vec3 camRight = camFwd.Cross({0, 1, 0}).Normalized();
@@ -7530,9 +7645,6 @@ void NativeEngine::RenderFrame(float dtSec)
     RenderTerrain(viewProj, lightVP, lightVP1);
 
     // 2. Main PBR World Pass (Triplanar HD Textures + Dynamic HDR Sky Cubemap IBL + 2-Cascade HW PCF Shadows)
-#if defined(ELBAHDJA_METAL)
-    if (metalFrame) MetalPushFrameUniforms(viewProj, lightVP, lightVP1);
-#endif
     glUseProgram(progPbr_);
     glUniformMatrix4fv(pbrLoc_.uViewProj, 1, GL_FALSE, viewProj.m);
     glUniformMatrix4fv(pbrLoc_.uLightVP, 1, GL_FALSE, lightVP.m);
@@ -8502,6 +8614,13 @@ void NativeEngine::RenderShadowPass(const Mat4& nearVP, const Mat4& farVP, bool 
 
 void NativeEngine::RenderSkyDome(const Vec3& fwd, const Vec3& right, const Vec3& up, float fovDeg, float aspect)
 {
+#if defined(ELBAHDJA_METAL)
+    if (metalEnabled_ && metalDevice_ && metalPsoSky_ != 0)
+    {
+        MetalSkyDraw(fwd, right, up, fovDeg, aspect);
+        return;
+    }
+#endif
     const auto& prof = GfxConfig::GetQualityProfile(static_cast<int>(quality_));
     glDepthMask(GL_FALSE);
     glDisable(GL_CULL_FACE);
@@ -8537,7 +8656,15 @@ void NativeEngine::RenderTerrain(const Mat4& viewProj, const Mat4& lightVP, cons
 {
     if (meshTerrain_.batches.empty()) return;
     const auto& tb = meshTerrain_.batches[0];
-    if (!tb.vao || tb.indexCount <= 0) return;
+    if (tb.indexCount <= 0) return;
+#if defined(ELBAHDJA_METAL)
+    if (metalEnabled_ && metalDevice_ && metalPsoTerrain_ != 0)
+    {
+        if (tb.metalMesh != 0) MetalTerrainDraw(tb.metalMesh, tb.indexCount);
+        return;
+    }
+#endif
+    if (!tb.vao) return;
     const auto& prof = GfxConfig::GetQualityProfile(static_cast<int>(quality_));
 
     glUseProgram(progTerrain_);

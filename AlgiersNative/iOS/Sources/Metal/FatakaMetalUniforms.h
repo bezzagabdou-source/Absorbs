@@ -66,6 +66,23 @@ struct alignas(16) FatakaDrawUniforms
 };
 static_assert(sizeof(FatakaDrawUniforms) == 1152, "FatakaDrawUniforms must match MSL FatakaDraw (1152 bytes)");
 
+// Sky-dome uniforms (fullscreen procedural sky: Rayleigh + Mie + FBM cumulus).
+// Own block at fragment buffer index 4 so the frozen FatakaFrame/FatakaDraw
+// layouts stay untouched.
+struct FatakaSkyUniforms
+{
+    float camFwd[4];      // xyz = forward vector (w unused)
+    float camRight[4];    // xyz
+    float camUp[4];       // xyz
+    float zenithCol[4];   // rgb (linear-ish sRGB authored palette, shader grades)
+    float horizonCol[4];
+    float sunDiscCol[4];
+    float misc[4];        // x = tanHalfFov, y = aspect, z = time (seconds), w = nightFactor 0..1
+    float sunDir[4];      // xyz = sun direction (w unused)
+    float screenParams[4]; // x = 1/viewW, y = 1/viewH, z = polishOn, w = shaftsOn
+};
+static_assert(sizeof(FatakaSkyUniforms) == 144, "FatakaSkyUniforms must match MSL FatakaSky (144 bytes)");
+
 // Mirrors ElBahdja::Render / HumanSkin.h: j[4] then w[4] — 32 bytes.
 struct FatakaLbsWeight
 {

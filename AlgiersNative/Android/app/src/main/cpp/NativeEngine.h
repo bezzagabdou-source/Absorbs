@@ -40,7 +40,7 @@
 // v20.0.0 FATAKA: Metal backend availability (iOS builds define ELBAHDJA_METAL).
 #if defined(ELBAHDJA_METAL)
 #  include "RenderDevice.h"
-namespace ElBahdja::Render::Metal { struct FatakaDrawUniforms; }
+namespace ElBahdja::Render::Metal { struct FatakaDrawUniforms; struct FatakaSkyUniforms; }
 #endif
 
 namespace ElBahdja::Android
@@ -568,6 +568,8 @@ public:
     void MetalDraw(const MetalDrawParams& p);
     void MetalDrawShadow(const MetalDrawParams& p);
     void MetalShadowPass(const Mat4& nearVP, float nearCullRadiusM);
+    void MetalSkyDraw(const Vec3& fwd, const Vec3& right, const Vec3& up, float fovDeg, float aspect);
+    void MetalTerrainDraw(const std::uint64_t mesh, int indexCount);
     void MetalFillDraw(const MetalDrawParams& p, ElBahdja::Render::Metal::FatakaDrawUniforms& du) const;
 #endif
     void UploadTextureRGBA(int slot, int width, int height, const uint8_t* rgbaPixels);
@@ -755,6 +757,9 @@ private:
     std::uint64_t metalPsoBlend_ = 0;      // back-cull + alpha blend
     std::uint64_t metalPsoBlendDbl_ = 0;   // no cull + alpha blend
     std::uint64_t metalPsoShadow_ = 0;     // depth-only, 2x depth bias slope
+    std::uint64_t metalPsoSky_ = 0;        // fullscreen procedural sky (depth off)
+    std::uint64_t metalPsoTerrain_ = 0;    // splat terrain (depth on, no cull)
+    std::uint64_t metalSkyMesh_ = 0;       // 4-vert fullscreen quad (indexed)
     std::uint64_t metalTex_[TEX_COUNT] = {};
     std::uint64_t metalExtMesh_[EXT_GLB_COUNT] = {};
     std::uint64_t metalExtTex_[EXT_GLB_COUNT] = {};
