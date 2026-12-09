@@ -311,7 +311,8 @@ NativeEngine::NativeEngine()
     }
 
     // Pre-size HUD telemetry buffer (160 floats: 0..127 v5 compatible + 128..159 v6 missions/debug!)
-    hudSnapshot_.assign(208, 0.0f);
+    // v20.2.0: 212 floats — 208 legacy + s[208..211] Bordj El Kiffan interior/SETRAM proximity telemetry
+    hudSnapshot_.assign(212, 0.0f);
     npcVisCache_.reserve(256);
     useExtHumans_ = true;
     heroGlbStyle_ = 0; // Slot 60: neutral upright realistic young man ("Lama")!
@@ -1204,6 +1205,10 @@ void NativeEngine::ShutdownGL()
     meshBusShelter_.Destroy();
     meshDgsnStation_.Destroy();
     meshGrandCafe_.Destroy();
+    meshSeTramCitadis_.Destroy();
+    meshSeTramStation_.Destroy();
+    meshPolyclinicBordj_.Destroy();
+    meshOttomanFort_.Destroy();
     meshCommuneSign_.Destroy();
     meshStopSign_.Destroy();
     meshLimeTree_.Destroy();
@@ -2584,6 +2589,18 @@ float NativeEngine::SampleWalkableFloorY(float x, float z, bool& outInsideMosque
     {
         floorY = std::max(floorY, grandCafePos_.y + 0.25f);
     }
+    // v20.2.0: Walkable Polyclinique Municipale Bordj El Kiffan (door ramp on -Z, hall x in [-3.3,3.3], z in [-2.4,2.4])
+    const float pdx = x - polyclinicPos_.x;
+    const float pdz = z - polyclinicPos_.z;
+    if (std::abs(pdx) <= 2.1f && pdz >= 4.35f && pdz <= 5.45f)
+    {
+        const float rt = Clamp((5.45f - pdz) / 1.1f, 0.0f, 1.0f);
+        floorY = std::max(floorY, polyclinicPos_.y + rt * 0.18f);
+    }
+    else if (std::abs(pdx) <= 3.35f && pdz >= -2.3f && pdz <= 2.4f)
+    {
+        floorY = std::max(floorY, polyclinicPos_.y + 0.18f);
+    }
     return floorY;
 }
 
@@ -3375,6 +3392,10 @@ void NativeEngine::BuildStaticWorldMeshes()
     meshBusShelter_  = UploadSceneModel(AssetForge::BuildBusStopShelter());
     meshDgsnStation_ = UploadSceneModel(AssetForge::BuildDgsnPoliceStation());
     meshGrandCafe_   = UploadSceneModel(AssetForge::BuildGrandChaabiCafe());
+    meshSeTramCitadis_ = UploadSceneModel(AssetForge::BuildSeTramCitadis402());
+    meshSeTramStation_ = UploadSceneModel(AssetForge::BuildSeTramStationBordjElKiffan());
+    meshPolyclinicBordj_ = UploadSceneModel(AssetForge::BuildPolyclinicBordj());
+    meshOttomanFort_   = UploadSceneModel(AssetForge::BuildOttomanBordj1723());
     meshCommuneSign_ = UploadSceneModel(AssetForge::BuildCommuneWelcomeSign());
     meshStopSign_    = UploadSceneModel(AssetForge::BuildAlgerianStopSign());
     meshLimeTree_    = UploadSceneModel(AssetForge::BuildWhitewashedAlgiersTree());
@@ -4374,6 +4395,13 @@ bool NativeEngine::IsPointInsideGrandCafe(float x, float z, float marginM) const
            std::abs(z - grandCafePos_.z) <= (8.5f + marginM);
 }
 
+bool NativeEngine::IsPointInsidePolyclinic(float x, float z, float marginM) const
+{
+    // Polyclinic is NOT a mosque — clinic sanctuary logic only (outInsideMosque flag untouched)
+    return std::abs(x - polyclinicPos_.x) <= (3.55f + marginM) &&
+           std::abs(z - polyclinicPos_.z) <= (2.55f + marginM);
+}
+
 void NativeEngine::EnforceVehicleSanctuaryExclusion(Vec3& pos, Vec3& vel, float vehRadiusM) const
 {
     // Push any player car/TMAX strictly outside EVERY mosque sanctuary & stairs!
@@ -4415,12 +4443,37 @@ void NativeEngine::EnforceVehicleSanctuaryExclusion(Vec3& pos, Vec3& vel, float 
             if (vel.z * s < 0.0f) vel.z *= -0.2f;
         }
     }
+    // v20.2.0: Keep vehicles outside the Polyclinique Municipale BEK too!
+    {
+        const float pdx = pos.x - polyclinicPos_.x;
+        const float pdz = pos.z - polyclinicPos_.z;
+        const float hx = 3.6f + vehRadiusM;
+        const float hz = 2.6f + vehRadiusM;
+        if (std::abs(pdx) < hx && std::abs(pdz) < hz)
+        {
+            const float px = hx - std::abs(pdx);
+            const float pz = hz - std::abs(pdz);
+            if (px < pz)
+            {
+                const float sg = (pdx >= 0.0f) ? 1.0f : -1.0f;
+                pos.x = polyclinicPos_.x + sg * (hx + 0.1f);
+                if (vel.x * sg < 0.0f) vel.x *= -0.2f;
+            }
+            else
+            {
+                const float sg = (pdz >= 0.0f) ? 1.0f : -1.0f;
+                pos.z = polyclinicPos_.z + sg * (hz + 0.1f);
+                if (vel.z * sg < 0.0f) vel.z *= -0.2f;
+            }
+        }
+    }
 }
 
 bool NativeEngine::IsPointClearForNpc(float x, float z, float radiusM, bool allowRoad, int ignoreNpcIdx) const
 {
-    if (z < -330.0f || z > 335.0f || x < -385.0f || x > 385.0f) return false;
+    if (z < -330.0f || z > 605.0f || x < -640.0f || x > 728.0f) return false;
     if (world_.SampleTerrainHeight(x, z) < 1.2f) return false;
+    if (IsPointInsidePolyclinic(x, z, radiusM + 0.5f)) return false;
     // Keep strictly outside Maqam Echahid raised monument deck (r < 42.5m)
     if (std::hypot(x, z) < 42.5f) return false;
     if (!allowRoad && IsPointOnRoadAsphalt(x, z, 0.85f)) return false;
@@ -5858,6 +5911,19 @@ void NativeEngine::StepSimulation(float dt)
     }
 
     worldTimeS_ += dt;
+    // v20.2.0: SETRAM Citadis 402 service — smooth cruise + dwell at both Cité Clair Matin & Dergana termini (~14 min round trip)
+    {
+        constexpr float kServicePeriodS = 28.0f;   // accelerated game-time round trip so the tram is usually visible
+        constexpr float kDwellS = 4.5f;
+        const float cycleT = std::fmod(worldTimeS_, kServicePeriodS);
+        const float legT = kServicePeriodS * 0.5f - kDwellS;
+        if (cycleT < kDwellS)              { tramRunT_ = 0.0f; tramRunDir_ = 1; }   // dwell Cité Clair Matin
+        else if (cycleT < kDwellS + legT)  { tramRunT_ = (cycleT - kDwellS) / legT; tramRunDir_ = 1; }   // eastbound
+        else if (cycleT < kDwellS * 2.0f + legT) { tramRunT_ = 1.0f; tramRunDir_ = -1; }                  // dwell Dergana
+        else                               { tramRunT_ = 1.0f - (cycleT - kDwellS * 2.0f - legT) / legT; tramRunDir_ = -1; } // westbound
+        tramRunT_ = Clamp(tramRunT_, 0.0f, 1.0f);
+        tramPos_ = {550.0f + tramRunT_ * 156.0f, world_.SampleTerrainHeight(550.0f + tramRunT_ * 156.0f, -35.6f), -35.6f};
+    }
     voiceCooldownS_ = std::max(0.0f, voiceCooldownS_ - dt);
     fastTmaxVoiceCooldownS_ = std::max(0.0f, fastTmaxVoiceCooldownS_ - dt);
     wheelieVoiceCooldownS_ = std::max(0.0f, wheelieVoiceCooldownS_ - dt);
@@ -7340,7 +7406,7 @@ void NativeEngine::StepSimulation(float dt)
             s[165] = escapedBannerT_;
             s[166] = playerHitFlashT_;
             s[167] = static_cast<float>(activePoliceArrests_);
-            s[168] = static_cast<float>(Core::AlgiersWorldData::kDistrictCount); // 24
+            s[168] = static_cast<float>(Core::AlgiersWorldData::kDistrictCount); // 32
             s[169] = kMosquesEnabled ? 1.0f : 0.0f;                     // 0.0 (mosques closed!)
             // Active police cruiser positions for radar flashing blips [170..178]
             for (int ci = 0; ci < 3; ++ci)
@@ -7394,6 +7460,19 @@ void NativeEngine::StepSimulation(float dt)
                 s[205] = static_cast<float>((fl >> 16) & 0xFFFFu);
                 s[206] = static_cast<float>(shield_.LedgerCount());
                 s[207] = static_cast<float>(shield_.RekeyCount() % 100000u);
+            }
+            // v20.2.0: Bordj El Kiffan interior/SETRAM proximity telemetry [208..211]
+            {
+                const Vec3 hp = hero_.GetState().position;
+                const bool onFoot = (activeVehicleIdx_ == -1);
+                const float dClinic = LengthXZ(hp - Vec3{polyclinicPos_.x, hp.y, polyclinicPos_.z});
+                const float dCafe   = LengthXZ(hp - Vec3{grandCafePos_.x, hp.y, grandCafePos_.z});
+                const float dNear   = std::min(dClinic, dCafe);
+                const float dTram   = LengthXZ(hp - Vec3{tramStationPos_.x, hp.y, tramStationPos_.z});
+                s[208] = !onFoot ? 0.0f : ((dClinic <= 8.5f) ? 2.0f : ((dCafe <= 8.5f) ? 1.0f : 0.0f)); // 0=none, 1=café, 2=polyclinic
+                s[209] = onFoot ? dNear : 999.0f;                                                 // distance to nearest enterable interior
+                s[210] = (IsPointInsideGrandCafe(hp.x, hp.z, 0.0f) || IsPointInsidePolyclinic(hp.x, hp.z, 0.0f)) ? 1.0f : 0.0f; // inside enterable interior
+                s[211] = (dTram <= 13.0f) ? 1.0f : 0.0f;                                          // SETRAM Citadis 402 station nearby
             }
         }
 
@@ -7956,6 +8035,27 @@ void NativeEngine::RenderFrame(float dtSec)
     {
         RenderPbrMesh(meshGrandCafe_, Mat4::TransformModel(grandCafePos_, 0.0f),
                       nullptr, false, nullptr, 1.45f + nightFactor_ * 1.35f);
+    }
+    // v20.2.0 BORDJ EL KIFFAN — Ottoman Bordj 1723, LIVE SETRAM Citadis 402, Cité Clair Matin station & walkable Polyclinique!
+    {
+        const float fortY = world_.SampleTerrainHeight(fortPos_.x, fortPos_.z);
+        fortPos_.y = fortY;
+        if (IsSphereVisible({fortPos_.x, fortY + 7.5f, fortPos_.z}, 30.0f, maxDrawDist))
+            RenderPbrMesh(meshOttomanFort_, Mat4::TransformModel(fortPos_, DegToRad(-38.0f)),
+                          nullptr, false, nullptr, 1.0f + nightFactor_ * 0.55f);
+        const float polyY = world_.SampleTerrainHeight(polyclinicPos_.x, polyclinicPos_.z);
+        polyclinicPos_.y = polyY;
+        if (IsSphereVisible({polyclinicPos_.x, polyY + 2.6f, polyclinicPos_.z}, 18.0f, maxDrawDist))
+            RenderPbrMesh(meshPolyclinicBordj_, Mat4::TransformModel(polyclinicPos_, 0.0f),
+                          nullptr, false, nullptr, 1.05f + nightFactor_ * 0.85f);
+        const float stY = world_.SampleTerrainHeight(tramStationPos_.x, tramStationPos_.z);
+        tramStationPos_.y = stY;
+        if (IsSphereVisible({tramStationPos_.x, stY + 1.7f, tramStationPos_.z}, 34.0f, maxDrawDist))
+            RenderPbrMesh(meshSeTramStation_, Mat4::TransformModel({tramStationPos_.x, stY, tramStationPos_.z}, 0.0f),
+                          nullptr, false, nullptr, 1.1f + nightFactor_ * 1.15f);
+        if (IsSphereVisible({tramPos_.x, tramPos_.y + 1.9f, tramPos_.z}, 48.0f, maxDrawDist))
+            RenderPbrMesh(meshSeTramCitadis_, Mat4::TransformModel(tramPos_, tramRunDir_ * Core::kHalfPi),
+                          nullptr, false, nullptr, 1.15f + nightFactor_ * 1.35f);
     }
     // 24 Lush Maqam Echahid Botanical Garden Plants (tiered LOD throttles 19.9k-tri rose bush 87 beyond 52m for max FPS!)
     for (const auto& gp : gardenProps_)
@@ -11164,7 +11264,7 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
                     n.pos.z += (toP.z / dist) * step;
                     float wImp = 0.0f;
                     ResolveCircleBarriers(n.pos, pVel, 0.56f, wImp);
-                    n.pos.x = Clamp(n.pos.x, -512.0f, 512.0f); n.pos.z = Clamp(n.pos.z, -342.0f, 505.0f);
+                    n.pos.x = Clamp(n.pos.x, -700.0f, 756.0f); n.pos.z = Clamp(n.pos.z, -342.0f, 628.0f);
                     n.pos.y = world_.SampleTerrainHeight(n.pos.x, n.pos.z);
                     n.moveBlend01 = ExpDecay(n.moveBlend01, 1.0f, 8.0f, dt);
                     n.gaitPhase = std::fmod(n.gaitPhase + dt * 9.5f, Core::kTwoPi * 16.0f);
@@ -11245,7 +11345,7 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
                     n.pos.z += nVel.z * dt;
                     float wImp = 0.0f;
                     ResolveCircleBarriers(n.pos, nVel, 0.56f, wImp);
-                    n.pos.x = Clamp(n.pos.x, -512.0f, 512.0f); n.pos.z = Clamp(n.pos.z, -342.0f, 505.0f);
+                    n.pos.x = Clamp(n.pos.x, -700.0f, 756.0f); n.pos.z = Clamp(n.pos.z, -342.0f, 628.0f);
                     n.pos.y = world_.SampleTerrainHeight(n.pos.x, n.pos.z);
                     n.moveBlend01 = 1.0f;
                     n.gaitPhase = std::fmod(n.gaitPhase + dt * 8.8f, Core::kTwoPi * 16.0f);
@@ -11255,7 +11355,7 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
                     cr.pos.x += cVel.x * dt;
                     cr.pos.z += cVel.z * dt;
                     ResolveCircleBarriers(cr.pos, cVel, 0.56f, wImp);
-                    cr.pos.x = Clamp(cr.pos.x, -512.0f, 512.0f); cr.pos.z = Clamp(cr.pos.z, -342.0f, 505.0f);
+                    cr.pos.x = Clamp(cr.pos.x, -700.0f, 756.0f); cr.pos.z = Clamp(cr.pos.z, -342.0f, 628.0f);
                     cr.pos.y = world_.SampleTerrainHeight(cr.pos.x, cr.pos.z);
                     cr.moveBlend01 = 1.0f;
                     cr.gaitPhase = std::fmod(cr.gaitPhase + dt * 8.2f, Core::kTwoPi * 16.0f);
@@ -11328,7 +11428,7 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
             nextP.z += (pdz / pd) * push;
             cc.speedMs *= 0.45f;
         }
-        nextP.x = Clamp(nextP.x, -512.0f, 512.0f); nextP.z = Clamp(nextP.z, -342.0f, 505.0f);
+        nextP.x = Clamp(nextP.x, -700.0f, 756.0f); nextP.z = Clamp(nextP.z, -342.0f, 628.0f);
         nextP.y = world_.SampleTerrainHeight(nextP.x, nextP.z);
         cc.pos = nextP;
         cc.wheelSpin = std::fmod(cc.wheelSpin + cc.speedMs * dt / 0.34f, Core::kTwoPi * 32.0f);
@@ -11379,7 +11479,7 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
             rv.pos.z += (toP.z / dist) * step;
             float wImp = 0.0f;
             ResolveCircleBarriers(rv.pos, rVel, 0.56f, wImp);
-            rv.pos.x = Clamp(rv.pos.x, -512.0f, 512.0f); rv.pos.z = Clamp(rv.pos.z, -342.0f, 505.0f);
+            rv.pos.x = Clamp(rv.pos.x, -700.0f, 756.0f); rv.pos.z = Clamp(rv.pos.z, -342.0f, 628.0f);
             rv.pos.y = world_.SampleTerrainHeight(rv.pos.x, rv.pos.z);
             rv.move01 = 0.85f;
             rv.gaitPhase = std::fmod(rv.gaitPhase + dt * 7.2f, Core::kTwoPi * 16.0f);

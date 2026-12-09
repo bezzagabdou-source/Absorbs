@@ -200,6 +200,8 @@ public final class AlgiersHudOverlay extends View {
         boolean sitting  = (tel.length > 111 && tel[111] > 0.5f);
         if (inCafe && sitting) return 6; // Seated inside Grand Chaabi Cafe
         if (inCafe) return 5;            // Walking inside Grand Chaabi Cafe
+        boolean inClinic = (tel.length > 210 && tel[208] > 1.5f && tel[210] > 0.5f); // v20.2.0 BEK Polyclinique
+        if (inClinic) return 7;          // Walking inside Polyclinique Municipale Bordj El Kiffan
         return 0;                        // Outdoors on foot
     }
 
@@ -280,12 +282,19 @@ public final class AlgiersHudOverlay extends View {
             float hw = 188f * dp, hh = 42f * dp;
             addPill("hanout", "🏪 حانوت عمي عمر", "اضغط للدخول والشراء · 🔊 محادثة",
                     w * 0.5f - hw * 0.5f, wy - hh - 12f * dp, hw, hh, 0xEE006A36, 0xFFFACA16, false);
+            // v20.2.0 Passive proximity pill: SETRAM ترامواي سيتاديس 402 — Cité Clair Matin station (visible when tel[211] > 0.5f!)
+            float tw = 226f * dp, th = 40f * dp;
+            addPill("tram", "🚋 سيترام سيتاديس 402", "محطة سيتي كلير ماتان — برج الكيفان",
+                    w * 0.5f - tw * 0.5f, wy - hh - 12f * dp - th - 12f * dp, tw, th, 0xEE0A4E64, 0xFF3ED2DE, false);
         } else if (ctxKey == 3) {
             // === INSIDE MOSQUE (Auto-Qamis!) — Respectful minimal UI, ZERO weapon/combat/smoke/driving! ===
             addCircle("greet", "🕌", "سلام", w - pad - 24f * dp, topY + pillH + 34f * dp, 22f * dp, 0xCC005832, 0xFFFACA16, false);
         } else if (ctxKey == 5) {
             // === WALKING INSIDE GRAND CHAABI CAFE — Peaceful lounge UI (ZERO weapons/combat, mini-player has center-bottom) ===
             addCircle("greet", "👋", "سلام", w - pad - 24f * dp, topY + pillH + 34f * dp, 22f * dp, 0xCC6B4214, 0xFFFACA16, false);
+        } else if (ctxKey == 7) {
+            // === INSIDE POLYCLINIQUE MUNICIPALE BORDJ EL KIFFAN — Calm clinical UI (ZERO weapons/combat) ===
+            addCircle("greet", "🩺", "التحية", w - pad - 24f * dp, topY + pillH + 34f * dp, 22f * dp, 0xCC083B3B, 0xFFFACA16, false);
         } else if (ctxKey == 6) {
             // === SEATED INSIDE GRAND CHAABI CAFE — Relaxed camera orbit + Chaabi mini-player only! ===
             NativeBridge.nativeSetMoveStick(0f, 0f);
@@ -335,6 +344,7 @@ public final class AlgiersHudOverlay extends View {
             TouchBtn b = buttons.get(i);
             if (b.id.equals("mount") && Math.round(tel[8]) == 0 && tel[11] > 6.6f) continue;
             if (b.id.equals("hanout") && !(Math.round(tel[8]) == 0 && tel.length > 186 && tel[186] > 0.5f)) continue;
+            if (b.id.equals("tram") && !(tel.length > 211 && tel[211] > 0.5f)) continue;
             if ((b.id.equals("reload") || b.id.equals("aim")) && Math.round(tel[12]) != 2) continue;
             if (x >= b.rect.left - slop && x <= b.rect.right + slop &&
                 y >= b.rect.top - slop && y <= b.rect.bottom + slop) {
@@ -351,7 +361,7 @@ public final class AlgiersHudOverlay extends View {
         int pid = ev.getPointerId(idx);
         int mode = Math.round(tel[8]);
         int ctxKey = computeHudContextKey();
-        boolean allowStick = (ctxKey == 0 || ctxKey == 3 || ctxKey == 5);
+        boolean allowStick = (ctxKey == 0 || ctxKey == 3 || ctxKey == 5 || ctxKey == 7);
 
         switch (action) {
             case MotionEvent.ACTION_DOWN:
@@ -1090,6 +1100,7 @@ public final class AlgiersHudOverlay extends View {
         for (TouchBtn b : buttons) {
             if (b.id.equals("mount") && mode == 0 && tel[11] > 6.6f) continue;
             if (b.id.equals("hanout") && !(mode == 0 && tel.length > 186 && tel[186] > 0.5f)) continue;
+            if (b.id.equals("tram") && !(mode == 0 && tel.length > 211 && tel[211] > 0.5f)) continue;
             if ((b.id.equals("reload") || b.id.equals("aim")) && weapon != 2) continue;
 
             boolean selected = (b.id.equals("w0") && weapon == 0) ||

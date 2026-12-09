@@ -937,6 +937,18 @@ private:
     GpuMesh meshBusShelter_;
     GpuMesh meshDgsnStation_;
     GpuMesh meshGrandCafe_;
+    // v20.2.0 Bordj El Kiffan set (procedural at startup, zero asset staging)
+    GpuMesh meshSeTramCitadis_;
+    GpuMesh meshSeTramStation_;
+    GpuMesh meshPolyclinicBordj_;
+    GpuMesh meshOttomanFort_;
+    Vec3 polyclinicPos_{578.0f, 10.3f, 55.0f};      // Polyclinique Municipale BEK (walkable, door faces -Z)
+    Vec3 polyclinicDoorPos_{578.0f, 10.3f, 51.2f};  // Door threshold for HUD proximity & entry telemetry
+    Vec3 tramStationPos_{628.0f, 3.2f, -35.6f};    // Cité Clair Matin SETRAM station (Citadis 402 stop)
+    Vec3 tramPos_{522.0f, 3.1f, -35.6f};           // Live SETRAM Citadis 402 (slides along the BEK corniche)
+    float tramRunT_ = 0.15f;                        // 0..1 along the BEK track (Cité Clair Matin -> Dergana)
+    int   tramRunDir_ = 1;                          // +1 eastbound, -1 westbound (reverses at terminus)
+    Vec3 fortPos_{672.0f, 8.4f, 46.0f};            // Ottoman Bordj (Bordj El Kiffan, 1723)
     GpuMesh meshCommuneSign_;
     GpuMesh meshStopSign_;
     GpuMesh meshLimeTree_;
@@ -1062,6 +1074,7 @@ private:
     bool IsPointOnRoadAsphalt(float x, float z, float extraMarginM = 0.0f) const;
     bool IsPointInsideAnyMosque(float x, float z, float marginM = 0.0f) const;
     bool IsPointInsideGrandCafe(float x, float z, float marginM = 0.0f) const;
+    bool IsPointInsidePolyclinic(float x, float z, float marginM = 0.0f) const;
     bool IsPointClearForNpc(float x, float z, float radiusM, bool allowRoad = false, int ignoreNpcIdx = -1) const;
     bool PickFreeSidewalkGoal(float originX, float originZ, float minR, float maxR,
                               float& outX, float& outZ, Core::DeterministicRng& rng) const;

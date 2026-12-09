@@ -72,7 +72,7 @@ public final class NativeBridge {
     public static final int TEX_CLUB_MURAL_2      = 56;
 
     public static final int EXT_GLB_COUNT       = 100;
-    public static final int HUD_TELEMETRY_SIZE  = 208;
+    public static final int HUD_TELEMETRY_SIZE  = 212; // v20.2.0: +4 Bordj El Kiffan interior/SETRAM proximity slots
 
     // One-shot action IDs matching JniBridge / NativeEngine::TriggerAction
     public static final int ACT_MOUNT_TOGGLE  = 1;

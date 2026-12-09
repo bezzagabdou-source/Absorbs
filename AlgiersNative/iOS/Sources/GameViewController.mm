@@ -423,7 +423,7 @@ static const char* ThumbForUltra(int uid) {
 
 // Exact AlgiersHudOverlay.java circular radar minimap (incl. Algiers Bay water line z < -375!)
 @interface DzRadarView : UIView {
-    float _tel[208];
+    float _tel[212];
     BOOL _ready;
     int _tick;
 }
@@ -613,7 +613,7 @@ static const char* ThumbForUltra(int uid) {
     int _heroStyle;
     int _showroomCat;
 
-    float _tel[208];
+    float _tel[212];
     NSArray<NSDictionary *> *_missionData;
 
     // Voice / Meme subtitle banner timer
@@ -678,6 +678,7 @@ static const char* ThumbForUltra(int uid) {
     UILabel *_subLatLbl;
     UIButton *_subSkipBtn;
     UILabel *_flashLbl;
+    UILabel *_tramProxLbl; // v20.2.0 SETRAM Citadis 402 / Station proximity banner
     UIView *_crosshair;
     UILabel *_hitLbl;
     DzGlassBtn *_hanoutProxBtn;
@@ -1003,7 +1004,7 @@ static const char* ThumbForUltra(int uid) {
 
 - (void)refreshHud {
     if (!_engine) return;
-    DzEngine_CopyHudTelemetry(_engine, _tel, 208);
+    DzEngine_CopyHudTelemetry(_engine, _tel, 212);
 
     const int glbLoaded = (int)_tel[97];
     const int glbTotal  = _glbLoader ? std::max(100, _glbLoader->GetTotalCount()) : 100;
@@ -1205,6 +1206,7 @@ static const char* ThumbForUltra(int uid) {
 
     // Hanout proximity button & Grand Chaabi Café mini-player bar
     _hanoutProxBtn.hidden = !(!driving && _tel[186] > 0.5f);
+    _tramProxLbl.hidden = !(_tel[211] > 0.5f);
     _cafeBar.hidden = !inCafe;
     if (inCafe) {
         _cafeTitleLbl.text = [NSString stringWithFormat:@"☕ %@", [_audio currentChaabiTitle]];
@@ -1630,6 +1632,16 @@ static const char* ThumbForUltra(int uid) {
     _flashLbl.hidden = YES;
     [_hudView addSubview:_flashLbl];
 
+    // v20.2.0 SETRAM Citadis 402 proximity pill (passive; shown when tel[211] > 0.5f within 13m of Cité Clair Matin station)
+    _tramProxLbl = [[UILabel alloc] init];
+    _tramProxLbl.font = [UIFont systemFontOfSize:12 weight:UIFontWeightHeavy];
+    _tramProxLbl.textColor = ColHex(0xFFD9FBFF);
+    _tramProxLbl.textAlignment = NSTextAlignmentCenter;
+    _tramProxLbl.text = @"🚋 سيترام سيتاديس 402 — محطة سيتي كلير ماتان · برج الكيفان";
+    StyleBox(_tramProxLbl, 0xEE0A4E64, 0xFF3ED2DE, 1.4, 12);
+    _tramProxLbl.hidden = YES;
+    [_hudView addSubview:_tramProxLbl];
+
     // v19.0.0 FATAKA: cinematic BUSTED paddy-wagon fade (black in → DGSN 1548 reveal)
     _bustedFade = [[UIView alloc] initWithFrame:self.view.bounds];
     _bustedFade.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -1864,6 +1876,7 @@ static const char* ThumbForUltra(int uid) {
     // Hanout proximity button & Café mini-player
     const CGFloat hw = 176 * dp, hh = 38 * dp;
     _hanoutProxBtn.frame = CGRectMake((W - hw) * 0.5, wy - hh - 8 * dp, hw, hh);
+    _tramProxLbl.frame   = CGRectMake((W - hw - 60 * dp) * 0.5, wy - hh - 8 * dp - 12 * dp - 26 * dp, hw + 60 * dp, 26 * dp);
     const CGFloat cbW = 290 * dp, cbH = 38 * dp;
     _cafeBar.frame = CGRectMake((W - cbW) * 0.5, H - B - cbH - 4 * dp, cbW, cbH);
     [_cafeBar viewWithTag:6101].frame = CGRectMake(6, 4, 28 * dp, 30 * dp);

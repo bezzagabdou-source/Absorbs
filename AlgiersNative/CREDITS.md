@@ -29,6 +29,9 @@ All **96 external `.glb` models** (`1,855,618` total triangles) downloaded durin
 - **30 parametric `.glb` models** (Maqam Echahid, Haussmann/Casbah blocks, Algerian road signs, Yamaha TMAX 560, VMS Driver 150, Coxi 115, Jockey 125, Algerian vehicles, Grand Café terrace, 9mm pistol, Krondari knife, waving Algerian flag cloth, Hanout Ammi Omar facade):
   - **Author:** ALGER HOMTI / El Bahdja Project (`AlgiersNative/Tools/AssetForge/`)
   - **License:** Project Original
+- **4 NEW v20.2.0 Bordj El Kiffan parametric `.glb` models** (`SeTramCitadis402.glb` 7-module low-floor tram w/ pantograph & LED markers, `SeTramStationBordjElKiffan.glb` Cité Clair Matin island platform + cantilever canopy, `PolyclinicBordjElKiffan.glb` walkable municipal clinic interior, `OttomanBordj1723.glb` coralline-limestone Ottoman watchtower w/ crescent finial):
+  - **Author:** ALGER HOMTI / El Bahdja Project (`AlgiersNative/Tools/AssetForge/AlgiersBuilders.h`)
+  - **License:** Project Original
 
 - **56 parametric ultra-detailed opaque vehicles (`Tools/AssetForge/UltraCarFleet.h` — v18.0.0):**
   - Led by BMW M4 Competition G82 (`@m4abod` Isle of Man Green + Yellow CSL Laser DRL), plus 55 German/AMG/Audi/VW/Cupra/Supercar/Hypercar/Muscle/JDM/Algerian-street & SUV models with recessed laser headlights, horned M side mirrors, carbon aero splitters/canards/diffusers, concave forged wheels, drilled brake discs, painted calipers, and Wilaya 16 plates.
