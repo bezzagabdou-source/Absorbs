@@ -58,7 +58,7 @@ jobs:
           mkdir -p "$ASSETS"
 
           # Fast, 100% byte-for-byte 1:1 path: assets are byte-identical between v18.0.0 and v19.0.0 FATAKA (code-only release),
-      # so the official v18.0.0 Android APK remains the canonical asset source here!
+          # so the official v18.0.0 Android APK remains the canonical asset source here!
           if gh release download elbahdja-v18.0.0 -p "Alger-Homti-v18.0.0-ApexM4Algiers.apk" -O /tmp/android_v18.apk 2>/tmp/dl_err.log; then
             ls -lh /tmp/android_v18.apk
             mkdir -p /tmp/android_apk_extract
