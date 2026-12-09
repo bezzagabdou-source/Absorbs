@@ -188,4 +188,6 @@ jobs:
       - name: Verify all v21.0.0 assets are non-zero and listed
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release view "$TARGET_TAG" --json assets,isLatest,isDraft --jq '{isLatest,isDraft,assets:[.assets[]|{name,size,url}]}'
+        run: |
+          gh release view "$TARGET_TAG" --json tagName,isDraft,isPrerelease,assets --jq '{tagName,isDraft,isPrerelease,assets:[.assets[]|{name,size}]}'
+          gh api repos/bezzagabdou-source/Absorbs/releases/latest --jq '"LATEST: \(.tag_name)"'
