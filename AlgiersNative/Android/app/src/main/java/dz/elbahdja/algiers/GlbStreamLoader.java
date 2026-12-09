@@ -110,7 +110,7 @@ public final class GlbStreamLoader {
             // 3-tier priority order:
             //  Pass 0: Playable Hero GLBs (88, 60, 89, 61) + DGSN police (6, 7) -> hero & plaza are realistic IMMEDIATELY!
             //  Pass 1: Player cars (0..8), Maqam botanical plants (84..87), palms (36..40), cafe waiter/officers (93,94), core humans (62..68)
-            //  Pass 2: All remaining 96 CC0 city vehicles, buildings, ships & extra realistic humans
+            //  Pass 2: All remaining CC0 city vehicles, buildings, ships & extra realistic humans
             for (int pass = 0; pass < 3 && !cancelled.get(); pass++) {
                 for (int i = 0; i < entries.length() && !cancelled.get(); i++) {
                     JSONObject e = entries.optJSONObject(i);
@@ -122,7 +122,7 @@ public final class GlbStreamLoader {
                         slot == 66 || slot == 67 || slot == 6  || slot == 7  || slot == 99) {
                         prio = 0; // LAMA neutral human hero + DGSN police + patrol cruisers (incl. v13 Police SUV!) FIRST!
                     } else if ((slot <= 8) || (slot >= 34 && slot <= 43) ||
-                               (slot >= 63 && slot <= 72) || (slot >= 84 && slot <= 99)) {
+                               (slot >= 63 && slot <= 72) || (slot >= 84 && slot <= 104)) {
                         prio = 1;
                     }
                     if (pass != prio) continue;
@@ -217,7 +217,7 @@ public final class GlbStreamLoader {
 
             JSONObject posAcc = accessors.getJSONObject(posAccIdx);
             int vCount = posAcc.getInt("count");
-            if (vCount <= 0 || vCount > 120000) return null;
+            if (vCount <= 0 || vCount > 160000) return null; // v20: high-detail CC0 Innerscene cars
 
             float[] pnu = new float[vCount * 8];
             readVecFloat(bb, binOff, binLen, posAcc, views, pnu, 0, 3);
@@ -234,7 +234,7 @@ public final class GlbStreamLoader {
             if (idxAccIdx >= 0) {
                 JSONObject iAcc = accessors.getJSONObject(idxAccIdx);
                 int iCount = iAcc.getInt("count");
-                if (iCount <= 0 || iCount > 360000) return null;
+                if (iCount <= 0 || iCount > 520000) return null; // v20: high-detail CC0 Innerscene cars
                 indices = new int[iCount];
                 int compType = iAcc.getInt("componentType");
                 JSONObject iv = views.getJSONObject(iAcc.getInt("bufferView"));

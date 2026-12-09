@@ -590,8 +590,8 @@ public:
 // =============================================================================
 struct GlbSanitizer
 {
-    static constexpr int32_t kMaxVerts   = 120'000;
-    static constexpr int32_t kMaxIndices = 360'000;
+    static constexpr int32_t kMaxVerts   = 160'000; // v20: high-detail CC0 Innerscene cars
+    static constexpr int32_t kMaxIndices = 520'000; // v20: high-detail CC0 Innerscene cars
     static constexpr int32_t kMaxTexDim  = 4096;
     static constexpr float   kMaxCoord   = 100'000.0f;
 

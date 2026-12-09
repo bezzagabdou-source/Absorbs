@@ -55,8 +55,10 @@ def should_include_full_hash(rel: str) -> bool:
         return True
     if rel == "audio/human/chaabi_playlist.json":
         return True
-    # All GitHub CC0 flagship GLBs (slots 96..99)
+    # All GitHub CC0 flagship GLBs (slots 96..99 + v20.0.0 slots 100..104)
     if rel.startswith("models_hd/GH_Innerscene_") and rel.endswith(".glb"):
+        return True
+    if rel == "models_hd/GH_SpectralGTRS.glb":
         return True
     # Key gameplay textures (kept crisp so on-device async verify completes in <120 ms!)
     key_tex = {

@@ -19,7 +19,7 @@ typedef struct DzUltraCarInfo {
     int awd;
 } DzUltraCarInfo;
 
-enum { DZ_EXT_GLB_COUNT = 100 };
+enum { DZ_EXT_GLB_COUNT = 105 }; // v20: +100..104 GitHub CC0 realistic high-detail cars
 
 DzEngineHandle* DzEngine_Create(void);
 void DzEngine_Destroy(DzEngineHandle* h);

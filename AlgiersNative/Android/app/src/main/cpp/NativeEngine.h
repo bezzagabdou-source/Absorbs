@@ -112,7 +112,7 @@ enum TextureSlot : int
     TEX_COUNT             = 57
 };
 
-inline constexpr int EXT_GLB_COUNT = 100; // 0..95 CC0 catalog + 96..99 GitHub Innerscene CC0 1.0 realistic vehicles (+Police SUV!)
+inline constexpr int EXT_GLB_COUNT = 105; // 0..95 CC0 catalog + 96..99 GitHub Innerscene CC0 1.0 realistic vehicles (+Police SUV!) + 100..104 v20 GitHub CC0 realistic high-detail cars (RedSedan/BlueHatch/CharcoalSUV/CrewPickup/SpectralGTRS)
 inline constexpr bool kNoRoadBarriers = false; // v16.0.0: Clean perimeter stone bollards, coastal seawall Jersey barriers & shoulder guardrails (ZERO mid-road blockers!)
 inline constexpr bool kMosquesEnabled = true; // v13.0.0: Mosques RE-ENABLED (Djamaa el Djazair walkable, Ketchaoua, neighborhood mosques + live praying worshipers + auto Adhan!)
 
@@ -1008,26 +1008,42 @@ private:
                                   bool shadowOnly, const Mat4* lightVP);
     // v18.0.0: 56 Ultra-Detailed Opaque Legendary Cars (led by #0 BMW M4 Competition G82 @m4abod!)
     static constexpr int ULTRA_CAR_COUNT = 56;
-    struct UltraCarGpuEntry
-    {
-        GpuMesh body;
-        GpuMesh wheelFL;
-        GpuMesh wheelFR;
-        GpuMesh wheelRL;
-        GpuMesh wheelRR;
-        bool ready = false;
-        void Destroy()
-        {
-            body.Destroy();
-            wheelFL.Destroy();
-            wheelFR.Destroy();
-            wheelRL.Destroy();
-            wheelRR.Destroy();
-            ready = false;
-        }
+    // v20.0.0: Realistic CC0 3D car slots used everywhere a car must be drawn (showroom "UltraCar"
+    // entries, AI traffic, carjack swaps, HUD names). The procedural UltraCarFleet loft renderer is
+    // RETIRED — what you see is always a real CC0 vehicle GLB. Order mirrors the showroom UI list.
+    static constexpr int kShowcaseGlbSlots[37] = {
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+        72, 73, 74, 75, 76, 77, 78, 79,
+        96, 97, 98,
+        100, 101, 102, 103, 104 // v20.0.0: 5 high-detail GitHub CC0 realistic cars (130k-152k tris)
     };
-    UltraCarGpuEntry ultraCarCache_[ULTRA_CAR_COUNT]{};
-    bool EnsureUltraCarBuilt(int ultraId);
+    static constexpr const char* kShowcaseGlbNamesAr[37] = {
+        "رونو سيمبول فضية", "غولف 7 GTI حمراء", "كليو 4 GT زرقاء", "بيجو 208 صفراء",
+        "سانديرو ستيبواي رمادية", "سيارة الأمن الوطني DGSN", "رباعية BRI 4x4", "ياسير أبيض",
+        "هيونداي i10 بيضاء", "بيجو 206 فضية", "كيا بيكانتو زرقاء", "ستيبواي برتقالية",
+        "فولكسفاغن باسات سوداء", "هيونداي أكسنت كحلية", "فيات تيبو حمراء", "سيات إيبيزا FR",
+        "هيونداي توسان بيضاء", "رونو كانغو نفعية", "حافلة إيتوزا", "إسعاف الحماية المدنية",
+        "فاستباك رياضية", "كوبيه حمراء GT", "رياضية زرقاء البهجة", "هاتشباك كلاسيكية توربو",
+        "كوبيه فارهة", "رباعية بيضاء رياضية", "كلاسيكية عتيقة", "مدرعة BRI سوداء",
+        "طاكسي فان الجزائر", "سيدان Innerscene (CC0)", "هاتشباك Innerscene (CC0)", "فورغون Innerscene (CC0)",
+        "سيدان حمراء واقعية (CC0)", "هاتشباك زرقاء واقعية (CC0)", "SUV فحمية واقعية (CC0)",
+        "بيك أب مكشوف (CC0)", "سبكترال GT RS (CC0)"
+    };
+    static constexpr const char* kShowcaseGlbNamesEn[37] = {
+        "Renault Symbol Silver", "VW Golf 7 GTI", "Renault Clio 4 GT", "Peugeot 208 GT",
+        "Dacia Sandero Stepway", "DGSN Police Sedan", "DGSN Police SUV", "Yassir VTC Sedan",
+        "Hyundai i10", "Peugeot 206", "Kia Picanto", "Stepway Copper",
+        "VW Passat Black", "Hyundai Accent Navy", "Fiat Tipo Rosso", "Seat Ibiza FR",
+        "Hyundai Tucson", "Kangoo Utility Van", "ETUSA City Bus", "Civil Protection",
+        "Sport Fastback", "Red GT Sports", "Blue Sports", "Classic Hot Hatch",
+        "Luxury Coupe", "White Sport SUV", "Classic Luxury Sedan", "Armored Black SUV",
+        "Yellow Taxi Van", "Innerscene Sedan (CC0)", "Innerscene Hatch (CC0)", "Innerscene Van (CC0)",
+        "Innerscene Real Sedan (CC0)", "Innerscene Real Hatch (CC0)", "Innerscene Real SUV (CC0)",
+        "Innerscene Crew Pickup (CC0)", "Spectral GT-RS (CC0)"
+    };
+    // v20.0.0: Procedural UltraCarFleet loft renderer RETIRED — every showroom/traffic/carjack
+    // vehicle that used to draw lofted stylized cars now renders a real CC0 3D car GLB instead
+    // (kShowcaseGlbSlots above). ULTRA_CAR_COUNT kept for showroom index maths + UI.
     void RenderUltraCar(int ultraId, const Mat4& worldModel, float spinRad, float steerRad,
                         bool brakeLights, bool headlightsOn, bool shadowOnly, const Mat4* lightVP);
     void RenderGroundContactShadow(const Core::Vec3& worldPos, float radiusX, float radiusZ, float yawRad, float opacity);
@@ -1061,7 +1077,7 @@ private:
     float userVibranceMul_ = 0.96f;
     float userFovDeg_ = 56.0f;
     int weatherMode_ = 0;       // 0=Clear, 1=Mist, 2=Overcast, 3=Rain
-    int maxTrafficDraw_ = 14;   // v16.0.0: Scaled cleanly by SetQuality() (10/14/18/24)
+    int maxTrafficDraw_ = 36;   // v20.0.0: full Algiers traffic (36 live cars, matches spawn)
     int maxNpcDraw_ = 16;       // v16.0.0: Scaled cleanly by SetQuality() (10/16/24/34) — 3.5x faster GPU skinning!
     bool autoCamFollow_ = true;
     bool waterUltra_ = true;

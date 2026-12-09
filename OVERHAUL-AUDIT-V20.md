@@ -180,3 +180,28 @@ NativeEngine (god-object)
 3. **Asset CDN reachability** — asset fetching must happen in CI or from user-provided offline packs.
 4. **App size ≤ 500 MB** — ASTC 6×6/4×4 + selective 4K on hero assets only (Maqam, monuments, hero car interiors).
 5. **Crash telemetry budget** — MetricKit (on-device, no network) recommended; adding a network crash SDK changes privacy posture → owner decision.
+
+---
+
+## 10. Addendum — v20.0.0 batch 3 (commits `6ccf664` … `4df639e` + current), Dec 2026
+
+**Commits recorded (all on `arena/c7db1089-absorbs`, CI green where noted):**
+- `6ccf664`, `a6fdeb7` — iOS launch crash root-cause & fix (Metal `CreateMesh` vs `ValidateMeshDesc` unresolved symbol at app start) — RELEASED to the public v19.0.0 IPA.
+- `ce8806e` — Metal std::max type mismatch (iOS lane compile). **v19.0.0 IPA republished** (`Game.ipa`, 268,792,335 B, in `elbahdja-v19.0.0` release, auto-published by `build-ipa.yml`).
+- `371fa4d` — **External-GLB Metal invisibility root cause** (`RenderExternalGlb` required a GLES VAO; on iOS `glReady_ == false` ⇒ hero/NPCs/cars/ships/buildings ALL returned silently — "شخصيات اختفى"). Metal-aware guard, LBS NaN/Inf audit → rigid bind-pose fallback, procedural smooth-shaded anatomical human fallback for hero AND NPCs (6-tone realistic skin palette + full outfit), 24 m Maqam "floodlight aura" billboard removed (Metal + GL), GLB decode cap 768→1536 (both platforms), world non-hero texture cap 1024→1536, `anisoCap 16`, env cube 64²/6 mips, vibrance (saturation) +0.10–0.16 on all 4 time-of-day palettes, missing-texture slots marked uploaded **only on success** (permanent 1×1 dark placeholder = the giant sky square, incl. flag slot 47), `MockGLES3.h` host syntax-check harness (passes warning-clean on Linux).
+- `022d83f` — ObjC ivar default-member-initializer fix (native build failure) — **CI iOS/Android/C++ all green; v19.0.0 IPA + APK republished automatically.**
+- `4df639e` — **5 new realistic CC0 cars** baked to single-prim GLBs (`Tools/merge_glb_single_prim.py`): Innerscene Red Sedan / Blue Hatch / Charcoal SUV / Crew Pickup (CC0, via `Wenhuaren5/car-dna`) + Spectral GT-RS (CC0, via `JaronKBragg7337/spectral-gt-rs`). Slots **100–104**.
+
+**Current uncommitted-delta (this batch, committed with this addendum):**
+- `EXT_GLB_COUNT`/`DZ_EXT_GLB_COUNT` 100→**105**; stream caps raised to **160,000 verts / 520,000 indices** (loaders Java+iOS, DzairShield `kMaxVerts/kMaxIndices`).
+- **UltraCarFleet procedural loft renderer RETIRED from every draw path** (`RenderUltraCar` → realistic CC0 GLB substitute via `kShowcaseGlbSlots`/`kShowcaseGlbNamesAr/En`; names in HUD are the substitute car's name). Traffic, showroom 41..96, carjack swaps, shadow pass all render realistic CC0 cars. Mesh-car placeholder in airports/police/cruisers now substitutes slot 0/1 before falling back to `meshCars_`.
+- AI traffic **28 → 36** live cars (spawn + draw cap + settings clamp).
+- iOS workflow injects the 5 new GLBs into the frozen v18 APK asset tree + manifest (→ **105/105 GLBs**); Android APK stages the same 5 (→ 105); `build-ipa.yml`/`elbahdja-android-apk.yml` assertions updated to 105; integrity manifest hashes the new cars; CREDITS.md §5.1 records sources & licenses (CC0 1.0).
+
+**Known gaps / open items (carried, not fixed in this batch):**
+- `maxAniso_` runtime clamp still 1–8 (anisoCap=16 has no effect until clamp raised).
+- `kEnvCubeMipCount` (6) vs hardcoded mip-5 sites — unverified on Metal.
+- GLB humans have NO per-instance skin-tone tint path; variety comes from the procedural fallback + catalog skin spread. Full LUT-based skin variety = needs skinned-shader work.
+- Driving-physics repos (Pacejka/tire-friction-circle from open-source physics repos) NOT yet integrated — roadmap: stage 1 current fix review, stage 2 Guo/`Car Physics for Games`-class tire model port, stage 3 suspension/damage. **Requires user review of which repo to adopt (license).**
+- Buildings: GLB albedo cap 1536 (2×) done; geometry-level multi-fold detail = S5 asset phase (scanned PBR GLBs), not reachable in this sandbox (network-limited).
+- On-device validation of this whole batch is outstanding (no GPU in sandbox); gate = 3 CI lanes + S2 device test.

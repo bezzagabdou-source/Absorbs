@@ -95,6 +95,29 @@ All four realistic vehicles below are dedicated to the **Public Domain under CC0
 
 Offline geometry decompression (`EXT_meshopt_compression` / `EXT_texture_webp` → standard glTF 2.0) used **`@gltf-transform/core`** (MIT) and **`meshoptimizer`** (MIT).
 
+### 5.1 GitHub Open-Source 3D Car Models Added in v20.0.0 (CC0 1.0 Public Domain — high-detail)
+
+Five new realistic PBR cars (v20.0.0), fetched from open-source GitHub repositories and baked to
+single-mesh / single-primitive / single-albedo-atlas GLBs with the in-repo tool
+**`Tools/merge_glb_single_prim.py`** (node TRS → world space, inverse-transpose normals,
+baseColor atlas → JPEG 4096², UV cell remap; the engine's streaming loaders decode exactly
+`meshes[0].primitives[0]` per slot). All five are **CC0 1.0 Universal (Public Domain)**:
+
+- **`GH_Innerscene_RedSedan.glb` (Slot 100 · 132,082 tris):** Innerscene 3D Parts Library — *Red four-door sedan*. GitHub Source: `https://github.com/Wenhuaren5/car-dna` → `public/models/sedan.glb` (provenance & CC0 license: `src/components/glbCarModel.js` in the same repo).
+- **`GH_Innerscene_BlueHatch.glb` (Slot 101 · 130,902 tris):** Innerscene 3D Parts Library — *Blue five-door compact hatchback*. Same source repository (`public/models/hatchback.glb`).
+- **`GH_Innerscene_CharcoalSUV.glb` (Slot 102 · 133,178 tris):** Innerscene 3D Parts Library — *Charcoal five-door crossover SUV*. Same source repository (`public/models/suv.glb`).
+- **`GH_Innerscene_CrewPickup.glb` (Slot 103 · 145,816 tris):** Innerscene 3D Parts Library — *Crew-cab pickup with open bed*. Same source repository (`public/models/pickup.glb`).
+- **`GH_SpectralGTRS.glb` (Slot 104 · 151,722 tris):** *Spectral GT-RS* original game-ready sports car — GitHub Source: `https://github.com/JaronKBragg7337/spectral-gt-rs` (repo `LICENSE`: CC0 1.0 Universal).
+
+CC0 licenses: `https://creativecommons.org/publicdomain/zero/1.0/`. No attribution required (credited anyway as a courtesy).
+
+> **v20.0.0 rendering change:** the procedural "UltraCarFleet" lofted stylized cars
+> (`Tools/AssetForge/UltraCarFleet.h`, BMW M4 et al.) were **retired from all game draw paths**
+> at the user's request (v19 → "نحي سيارات بشعة"). Showroom entries `41..96`, AI traffic every-3rd
+> slots and carjack swaps now render the realistic CC0 GLB substitutes listed in
+> `NativeEngine::kShowcaseGlbSlots` (slots 96–104). The loft code remains in-tree for reference
+> only and is no longer reachable from the game.
+
 ---
 
 ## 6. Shaders, Code & Open-Source Tooling

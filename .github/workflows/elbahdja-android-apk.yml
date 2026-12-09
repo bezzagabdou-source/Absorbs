@@ -65,7 +65,7 @@ jobs:
           ./build/WorldValidator
           make clean
 
-      - name: Stage 52 2K HD Textures, 26 Shop/Showroom Cards, Maqam Splash, Poly Haven PBR & 96 Realistic CC0 GLB Models
+      - name: Stage 52 2K HD Textures, 26 Shop/Showroom Cards, Maqam Splash, Poly Haven PBR & 105 Realistic CC0 GLB Models
         run: |
           ASSETS="AlgiersNative/Android/app/src/main/assets"
           rm -rf "$ASSETS"
@@ -74,7 +74,7 @@ jobs:
           # Native C++ AudioSynth engine & mechanical foley + v9.0.0 physical street/Hanout SFX (29 WAVs)
           cp AlgiersNative/Content/Audio/*.wav "$ASSETS/audio/"
 
-          # Stage core 2K HD textures + Maqam splash drawable + logo + launcher icons + 96 CC0 GLBs
+          # Stage core 2K HD textures + Maqam splash drawable + logo + launcher icons + 100 CC0 GLBs (96 ultra catalog + Innerscene v12/v13)
           python3 AlgiersNative/Tools/fetch_ultra_assets.py "$ASSETS"
 
           # v9.0.0..v15.0.0: Photoreal Algerian world textures + GTA Intro slides + AAA Lobby backdrop
@@ -93,7 +93,7 @@ jobs:
           rm -f "$ASSETS/textures/T_Algiers_PlazaGranite_D.png"
           cp -f AlgiersNative/Content/Textures/shop/*.jpg "$ASSETS/textures/shop/"
 
-          # v13.0.0: Stage 4 verified GitHub Innerscene CC0 1.0 realistic 3D cars (slots 96, 97, 98, 99 -> 100 total GLBs!)
+          # v13.0.0+v20.0.0: Stage 9 verified GitHub CC0 realistic 3D cars (slots 96..104 -> 105 total GLBs!)
           python3 - << 'PY'
           import json, os, shutil
           assets = "AlgiersNative/Android/app/src/main/assets"
@@ -106,6 +106,11 @@ jobs:
               (97, "GH_Innerscene_Hatch.glb",     4.18, 19770, "هاتشباك فضية 5 أبواب",       "Innerscene Compact Hatch (GitHub CC0)"),
               (98, "GH_Innerscene_Fourgon.glb",   5.20, 19937, "فورغون العاصمة أبيض",        "Innerscene Fourgon Van (GitHub CC0)"),
               (99, "GH_Innerscene_PoliceSUV.glb", 4.78, 20334, "رباعية الأمن الوطني 1548",   "Innerscene DGSN Police SUV (GitHub CC0)"),
+              (100, "GH_Innerscene_RedSedan.glb",   4.84, 132082, "سيدان حمراء واقعية (CC0)",   "Innerscene Real Sedan (GitHub CC0)"),
+              (101, "GH_Innerscene_BlueHatch.glb",  4.29, 130902, "هاتشباك زرقاء واقعية (CC0)", "Innerscene Real Hatch (GitHub CC0)"),
+              (102, "GH_Innerscene_CharcoalSUV.glb", 4.79, 133178, "SUV فحمية واقعية (CC0)",    "Innerscene Real SUV (GitHub CC0)"),
+              (103, "GH_Innerscene_CrewPickup.glb", 5.73, 145816, "بيك أب مكشوف (CC0)",         "Innerscene Crew Pickup (GitHub CC0)"),
+              (104, "GH_SpectralGTRS.glb",          4.70, 151722, "سبكترال GT RS (CC0)",        "Spectral GT-RS (GitHub CC0)"),
           ]
           for slot, fname, tm, tris, lar, len_ in extras:
               src = os.path.join("AlgiersNative/Content/Models", fname)
@@ -129,7 +134,7 @@ jobs:
           man["totalTriangles"] = sum(int(m.get("triangles", 0)) for m in models)
           with open(man_path, "w", encoding="utf-8") as f:
               json.dump(man, f, ensure_ascii=False, indent=2)
-          print(f"Staged {len(models)} total CC0 GLBs (incl. 3 GitHub Innerscene v12 cars!)")
+          print(f"Staged {len(models)} total CC0 GLBs (incl. 9 GitHub CC0 realistic cars!)")
           PY
 
           # Authentic golden-hour Maqam Echahid HD splash art
@@ -312,6 +317,11 @@ jobs:
           unzip -l "$OUT_APK" | grep -q "assets/models_hd/GH_Innerscene_Hatch.glb"
           unzip -l "$OUT_APK" | grep -q "assets/models_hd/GH_Innerscene_Fourgon.glb"
           unzip -l "$OUT_APK" | grep -q "assets/models_hd/GH_Innerscene_PoliceSUV.glb"
+          unzip -l "$OUT_APK" | grep -q "assets/models_hd/GH_Innerscene_RedSedan.glb"
+          unzip -l "$OUT_APK" | grep -q "assets/models_hd/GH_Innerscene_BlueHatch.glb"
+          unzip -l "$OUT_APK" | grep -q "assets/models_hd/GH_Innerscene_CharcoalSUV.glb"
+          unzip -l "$OUT_APK" | grep -q "assets/models_hd/GH_Innerscene_CrewPickup.glb"
+          unzip -l "$OUT_APK" | grep -q "assets/models_hd/GH_SpectralGTRS.glb"
           unzip -l "$OUT_APK" | grep -q "assets/data/lama_missions_manifest.json"
           unzip -l "$OUT_APK" | grep -q "assets/data/hanout_voices.json"
 

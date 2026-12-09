@@ -1,6 +1,5 @@
 #include "NativeEngine.h"
 #include "AlgiersBuilders.h"
-#include "UltraCarFleet.h"
 #include "GraphicsConfig.h"
 #include "ShadersGLES.h"
 
@@ -289,8 +288,8 @@ NativeEngine::NativeEngine()
         cars_[i].MutableState().plate = Core::AlgiersWorldData::GenerateWilayaPlate(plateRng, 1, 16);
     }
 
-    // Spawn 28 live bidirectional AI traffic cars across all 6 Algiers boulevard arteries (0 mosque/cafe hits!)
-    traffic_.Initialize(world_, 28, 160001ULL);
+    // Spawn 36 live bidirectional AI traffic cars across all 6 Algiers boulevard arteries (0 mosque/cafe hits!) — v20.0.0 fuller Algiers streets
+    traffic_.Initialize(world_, 36, 160001ULL);
     missions_.Initialize();
     dinarScore_ = missions_.GetSave().dinar; // 3,000 DZD starting balance -> Objective #1: Collect 4000 DZD!
 
@@ -1221,7 +1220,6 @@ void NativeEngine::ShutdownGL()
     meshStreetRealismV9_.Destroy();
     for (auto& cm : meshCars_) cm.Destroy();
     meshCars_.clear();
-    for (int u = 0; u < ULTRA_CAR_COUNT; ++u) ultraCarCache_[u].Destroy();
     meshKrondari_.Destroy();
     meshPistol_.Destroy();
     meshHumanTorso_.Destroy();
@@ -4789,7 +4787,7 @@ void NativeEngine::SetQuality(int /*qualityLevel (ignored: single FATAKA mode)*/
     drawDistanceM_ = prof.drawDistanceM;
     activeAniso_ = std::min(maxAniso_, prof.anisoCap);
     maxNpcDraw_ = 34;      // Full GPU-skinned crowd — never decimated by device tier
-    maxTrafficDraw_ = 24;  // Full Algiers traffic density
+    maxTrafficDraw_ = 36;  // v20.0.0: full Algiers traffic density (matches 36 spawned agents)
     if (glReady_)
     {
         if (prof.shadowCascadeSize != shadowSize_ || prof.cascadeCount != shadowCascades_)
@@ -4863,7 +4861,7 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
             weatherMode_ = Clamp(static_cast<int>(std::round(value)), 0, 3);
             break;
         case SET_TRAFFIC_DENSITY:
-            maxTrafficDraw_ = Clamp(static_cast<int>(std::round(value)), 0, 24);
+            maxTrafficDraw_ = Clamp(static_cast<int>(std::round(value)), 0, 36);
             break;
         case SET_NPC_DENSITY:
             maxNpcDraw_ = Clamp(static_cast<int>(std::round(value)), 0, 120);
@@ -4948,7 +4946,6 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
                 wheelSpinRad_ = 0.0f;
                 steerSmoothRad_ = 0.0f;
                 hero_.BeginMountVehicle(activeVehicleIdx_, false);
-                EnsureUltraCarBuilt(ultraId);
                 PushAudio(AE_CAR_DOOR_SLAM);
                 PushAudio(AE_HORN_DZ);
             }
@@ -5606,10 +5603,11 @@ void NativeEngine::CarjackNearestTrafficVehicle()
 
     // Exact same mix the renderer uses, so the stolen car LOOKS identical to what you jacked!
     static constexpr int kTrafficUltraMix[12] = {1, 11, 19, 24, 26, 28, 34, 40, 46, 51, 52, 54};
-    static constexpr int kTrafficCarSlots[32] = {
+    static constexpr int kTrafficCarSlots[37] = {
         1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,
         72,73,74,75,76,77,78,79,
-        96,97,98
+        96,97,98,
+        100,101,102,103,104        // v20.0.0: high-detail GitHub CC0 realistic cars
     };
 
     int best = -1;
@@ -5632,7 +5630,7 @@ void NativeEngine::CarjackNearestTrafficVehicle()
     const bool isUltra = !isTaxi && (best % 3 == 1);
     int ultraId = -1, chosenGlb = -1;
     if (isUltra) ultraId = kTrafficUltraMix[(best / 3) % 12];
-    else chosenGlb = isTaxi ? 0 : kTrafficCarSlots[best % 32];
+    else chosenGlb = isTaxi ? 0 : kTrafficCarSlots[best % 37];
 
     // Physically swap the nearest player-towable car slot to exactly the stolen model
     const int baseId = (ultraId >= 0) ? ultraId : chosenGlb;
@@ -5646,7 +5644,6 @@ void NativeEngine::CarjackNearestTrafficVehicle()
     if (ultraId >= 0)
     {
         carUltraId_[physIdx] = ultraId;
-        EnsureUltraCarBuilt(ultraId);
     }
     else
     {
@@ -7212,7 +7209,7 @@ void NativeEngine::StepSimulation(float dt)
             activePlateStr_ = cs.plate.formatted;
             const int uId = carUltraId_[activeVehicleIdx_ - 1];
             activeVehNameAr_ = (uId >= 0 && uId < ULTRA_CAR_COUNT)
-                ? std::string(AssetForge::kUltraCarCatalog[uId].nameEn)
+                ? std::string(kShowcaseGlbNamesAr[uId % 37])
                 : std::string(sp.displayNameAr);
         }
         else
@@ -7222,7 +7219,7 @@ void NativeEngine::StepSimulation(float dt)
                 ? "TMAX 560 قريب"
                 : (nearVehicleIdx_ >= 1 && nearVehicleDist_ < 6.5f)
                     ? ((nearU >= 0 && nearU < ULTRA_CAR_COUNT)
-                        ? std::string(AssetForge::kUltraCarCatalog[nearU].nameEn)
+                        ? std::string(kShowcaseGlbNamesAr[nearU % 37])
                         : std::string(carCatalog_[static_cast<size_t>(nearVehicleIdx_ - 1)].displayNameAr))
                     : "على الأقدام · Lacoste";
             activePlateStr_ = "الجزائر 16";
@@ -7975,6 +7972,8 @@ void NativeEngine::RenderFrame(float dtSec)
         const Mat4 pm = Mat4::TransformWorld(pc.pos, pc.yaw);
         if (extGlbs_[pc.slot].ready)
             RenderExternalGlb(pc.slot, pm, 1.0f, nullptr, 5.0f, false, nullptr);
+        else if (!meshCars_.empty() && extGlbs_[0].ready)
+            RenderExternalGlb(0, pm, 1.0f, nullptr, 5.0f, false, nullptr);
         else if (!meshCars_.empty())
             RenderPbrMesh(meshCars_[0], pm, nullptr, false, nullptr, nightEmissive);
     }
@@ -8311,8 +8310,8 @@ void NativeEngine::RenderFrame(float dtSec)
         const float steer = isActiveCar ? steerSmoothRad_ : carSteerRad_[i];
         if (isUltra)
         {
-            const auto& ud = AssetForge::kUltraCarCatalog[uId];
-            RenderGroundContactShadow(cRenderPos, ud.widthM * 0.58f, ud.lengthM * 0.51f, cs.yawRad, 0.58f);
+            // v20.0.0: realistic substitute GLB — footprint shadow from the Algerian car catalog spec
+            RenderGroundContactShadow(cRenderPos, sp.trackWidthM * 0.60f, sp.lengthM * 0.52f, cs.yawRad, 0.58f);
             RenderUltraCar(uId, cm, spin, steer, cs.brakeLightsOn,
                            (isActiveCar && headlightsOn_) || nightFactor_ > 0.30f, false, nullptr);
         }
@@ -8328,6 +8327,10 @@ void NativeEngine::RenderFrame(float dtSec)
             {
                 RenderExternalGlbVehicle(glbSlot, cm, spin, steer, false, nullptr);
             }
+            else if (extGlbs_[0].ready) // v20.0.0: NEVER draw the placeholder procedural car if any realistic GLB is available
+            {
+                RenderExternalGlbVehicle(0, cm, spin, steer, false, nullptr);
+            }
             else
             {
                 RenderPbrMesh(meshCars_[i], cm, nullptr, false, nullptr,
@@ -8335,7 +8338,8 @@ void NativeEngine::RenderFrame(float dtSec)
             }
         }
         // Only overlay procedural 3D wheels on fallback procedural car (ZERO double-wheels on CC0 GLB or UltraCar!)
-        const bool usedGlb = isUltra || (carGlbSlot_[i] >= 0 && carGlbSlot_[i] < EXT_GLB_COUNT && extGlbs_[carGlbSlot_[i]].ready);
+        const bool usedGlb = isUltra || (carGlbSlot_[i] >= 0 && carGlbSlot_[i] < EXT_GLB_COUNT && extGlbs_[carGlbSlot_[i]].ready)
+                                     || (!(carGlbSlot_[i] >= 0 && carGlbSlot_[i] < EXT_GLB_COUNT && extGlbs_[carGlbSlot_[i]].ready) && extGlbs_[0].ready);
         if (isActiveCar)
         {
             // Keep per-car saved spin/steer updated live every frame
@@ -8413,7 +8417,7 @@ void NativeEngine::RenderFrame(float dtSec)
         }
     }
 
-    // Up to 28 Live AI Algiers Traffic Cars — mix of iconic CC0 vehicles (taxis, police, bus, vans) + UltraCarFleet legends!
+    // Up to 36 Live AI Algiers Traffic Cars — iconic CC0 realistic vehicles only (taxis, police, bus, vans, sports)
     const auto& trAgents = traffic_.GetAgents();
     const size_t trLim = std::min<size_t>(trAgents.size(), static_cast<size_t>(maxTrafficDraw_));
     static constexpr int kTrafficUltraMix[12] = {1, 11, 19, 24, 26, 28, 34, 40, 46, 51, 52, 54};
@@ -8424,29 +8428,29 @@ void NativeEngine::RenderFrame(float dtSec)
         // v16.0.0: Exact road asphalt lift (+14.5cm) so AI traffic car tires rest solidly ON TOP of asphalt!
         const Vec3 agPos{ag.position.x, ag.position.y + 0.145f, ag.position.z};
         const Mat4 am = Mat4::TransformWorld(agPos, ag.yawRad, ag.pitchRad, 0.0f);
-        // Every 3rd non-taxi AI car cruises in a crisp 100% opaque UltraCarFleet model (M3, C63, Golf 8 R, Cupra, RS3, 911, Supra, Hilux, etc.!)
+        // Every 3rd non-taxi AI car cruises in a distinctive realistic CC0 showroom car (sequential, varied)
         if (ag.model != Core::AlgerianCarModel::RenaultSymbolTaxi && (ti % 3 == 1))
         {
             const int uIdx = kTrafficUltraMix[(ti / 3) % 12];
             const float spdFrac = Clamp(ag.speedMs / 10.5f, 0.0f, 1.8f);
             const float aiSpin = (ag.speedMs < 0.18f) ? 0.0f : (trafficWheelSpin_ * spdFrac + static_cast<float>(ti) * 0.9f);
-            const auto& ud = AssetForge::kUltraCarCatalog[uIdx];
             RenderUltraCar(uIdx, am, aiSpin, ag.steerRad, ag.braking, nightFactor_ > 0.30f, false, nullptr);
             if ((ag.position - pPos).LengthSq() < 80.0f * 80.0f)
             {
-                RenderGroundContactShadow(agPos, ud.widthM * 0.56f, ud.lengthM * 0.50f, ag.yawRad, 0.46f);
+                RenderGroundContactShadow(agPos, 1.02f, 2.08f, ag.yawRad, 0.46f);
             }
             continue;
         }
-        static constexpr int kTrafficCarSlots[32] = {
+        static constexpr int kTrafficCarSlots[37] = {
             1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,
             72,73,74,75,76,77,78,79, // Sports, coupe, rally, luxury & armored SUVs
-            96,97,98                 // v12.0.0: GitHub Innerscene CC0 1.0 Sedan, Hatchback & Algiers Fourgon!
+            96,97,98,                 // v12.0.0: GitHub Innerscene CC0 1.0 Sedan, Hatchback & Algiers Fourgon!
+            100,101,102,103,104       // v20.0.0: high-detail GitHub CC0 realistic cars
         };
         int glbSlot = (ag.model == Core::AlgerianCarModel::RenaultSymbolTaxi)
                     ? 0
-                    : kTrafficCarSlots[ti % 32];
-        if (!extGlbs_[glbSlot].ready && glbSlot >= 96) glbSlot = kTrafficCarSlots[ti % 21];
+                    : kTrafficCarSlots[ti % 37];
+        if (!extGlbs_[glbSlot].ready && glbSlot >= 96) glbSlot = kTrafficCarSlots[ti % 22];
         if (extGlbs_[glbSlot].ready)
         {
             const float distSq = (ag.position - pPos).LengthSq();
@@ -8485,6 +8489,12 @@ void NativeEngine::RenderFrame(float dtSec)
                                            Mat4::Scale({0.14f, 0.08f, 0.05f}), &ac);
                 batchUnitBox_.emissive = {0, 0, 0};
             }
+        }
+        else if (extGlbs_[1].ready) // v20.0.0: substitute realistic GLB before the placeholder mesh
+        {
+            const float aiSpin = (ag.speedMs < 0.18f) ? 0.0f : (trafficWheelSpin_ * Clamp(ag.speedMs / 10.5f, 0.0f, 1.8f) + static_cast<float>(ti) * 0.9f);
+            RenderExternalGlbVehicle((ag.model == Core::AlgerianCarModel::RenaultSymbolTaxi && extGlbs_[0].ready) ? 0 : 1,
+                                     am, aiSpin, ag.steerRad, false, nullptr);
         }
         else
         {
@@ -8714,7 +8724,14 @@ void NativeEngine::RenderShadowCasters(const Mat4& lightVP, float shCull, bool f
         }
         else
         {
-            RenderPbrMesh(meshCars_[i], cm, nullptr, true, &lightVP);
+            // v20.0.0: never leave the player car shadowless/placeholder — substitute a ready realistic GLB
+            static constexpr int kDefaultPlayerCarGlb[7] = {0, 1, 2, 3, 4, 5, 8};
+            const int sub = (gs >= 0 && gs < EXT_GLB_COUNT) ? gs : kDefaultPlayerCarGlb[i % 7];
+            if (sub >= 0 && sub < EXT_GLB_COUNT && extGlbs_[sub].ready && LengthXZ(cs.position - pPos) < 58.0f)
+                RenderExternalGlbVehicle(sub, cm, isAct ? wheelSpinRad_ : carWheelSpin_[i],
+                                         isAct ? steerSmoothRad_ : carSteerRad_[i], true, &lightVP);
+            else
+                RenderPbrMesh(meshCars_[i], cm, nullptr, true, &lightVP);
         }
     }
     if (!farMacroOnly)
@@ -8729,60 +8746,18 @@ void NativeEngine::RenderShadowCasters(const Mat4& lightVP, float shCull, bool f
     RenderAlgiersStreetRealismV9(true, &lightVP);
 }
 
-bool NativeEngine::EnsureUltraCarBuilt(int ultraId)
-{
-    if (ultraId < 0 || ultraId >= ULTRA_CAR_COUNT) return false;
-    auto& entry = ultraCarCache_[ultraId];
-    if (entry.ready) return true;
-    const auto& def = AssetForge::kUltraCarCatalog[ultraId];
-    const auto bodyModel = AssetForge::BuildUltraDetailedCar(def, false); // Separate spinning/steering forged wheels!
-    entry.body    = UploadSceneModel(bodyModel, 0.88f);
-    entry.wheelFL = UploadSceneModel(AssetForge::BuildUltraCarSingleWheel(def, false, false), 0.35f);
-    entry.wheelFR = UploadSceneModel(AssetForge::BuildUltraCarSingleWheel(def, true,  false), 0.35f);
-    entry.wheelRL = UploadSceneModel(AssetForge::BuildUltraCarSingleWheel(def, false, true),  0.35f);
-    entry.wheelRR = UploadSceneModel(AssetForge::BuildUltraCarSingleWheel(def, true,  true),  0.35f);
-    entry.ready   = true;
-    return true;
-}
-
+// v20.0.0: Procedural UltraCarFleet loft renderer RETIRED (user-reported "ugly stylized cars").
+// Every call site now draws a real CC0 3D car GLB — wheel spin/steer are handled natively by
+// RenderExternalGlbVehicle (built-in wheel rig auto-detection at upload time).
 void NativeEngine::RenderUltraCar(int ultraId, const Mat4& worldModel, float spinRad, float steerRad,
                                   bool brakeLights, bool headlightsOn, bool shadowOnly, const Mat4* lightVP)
 {
-    if (!EnsureUltraCarBuilt(ultraId)) return;
-    const auto& entry = ultraCarCache_[ultraId];
-    const auto& d = AssetForge::kUltraCarCatalog[ultraId];
-    const float emBoost = brakeLights ? 2.15f : (headlightsOn ? (1.45f + nightFactor_ * 1.15f) : (0.95f + nightFactor_ * 0.85f));
-    RenderPbrMesh(entry.body, worldModel, nullptr, shadowOnly, lightVP, emBoost);
-
-    // Independently steered & rolling concave forged wheels (exact wheelbase & track!)
-    const float fAxZ    = -d.wheelbaseM * 0.5f;
-    const float rAxZ    =  d.wheelbaseM * 0.5f;
-    const float wTrackX = d.widthM * 0.5f - (d.isBoxySuv ? 0.11f : 0.095f);
-    const float wr      = d.wheelRadiusM;
-    const Mat4 spinM    = Mat4::RotateX(-spinRad);
-    const Mat4 steerSpin = Mat4::RotateY(steerRad) * spinM;
-
-    RenderPbrMesh(entry.wheelFL, worldModel * Mat4::Translate({-wTrackX, wr, fAxZ}) * steerSpin, nullptr, shadowOnly, lightVP, 1.0f);
-    RenderPbrMesh(entry.wheelFR, worldModel * Mat4::Translate({ wTrackX, wr, fAxZ}) * steerSpin, nullptr, shadowOnly, lightVP, 1.0f);
-    RenderPbrMesh(entry.wheelRL, worldModel * Mat4::Translate({-wTrackX, wr, rAxZ}) * spinM,     nullptr, shadowOnly, lightVP, 1.0f);
-    RenderPbrMesh(entry.wheelRR, worldModel * Mat4::Translate({ wTrackX, wr, rAxZ}) * spinM,     nullptr, shadowOnly, lightVP, 1.0f);
-
-    if (!shadowOnly)
-    {
-        // Flush authentic Algerian Wilaya 16 plates (white front -Z, yellow rear +Z)
-        batchTexQuad_.texSlot = TEX_PLATE_WHITE;
-        batchTexQuad_.roughness = 0.28f;
-        batchTexQuad_.matKind = 7.0f;
-        batchTexQuad_.emissive = {0.05f, 0.05f, 0.05f};
-        RenderBatch(batchTexQuad_, worldModel * Mat4::Translate({0.0f, d.groundClearM + 0.18f, -d.lengthM * 0.5f - 0.022f}) *
-                                   Mat4::RotateY(Core::kPi) * Mat4::Scale({0.48f, 0.105f, 1.0f}));
-        batchTexQuad_.texSlot = TEX_PLATE_YELLOW;
-        batchTexQuad_.emissive = {0.08f, 0.07f, 0.01f};
-        RenderBatch(batchTexQuad_, worldModel * Mat4::Translate({0.0f, d.groundClearM + 0.28f,  d.lengthM * 0.5f + 0.022f}) *
-                                   Mat4::Scale({0.48f, 0.105f, 1.0f}));
-        batchTexQuad_.matKind = 0.0f;
-        batchTexQuad_.emissive = {0.0f, 0.0f, 0.0f};
-    }
+    (void)brakeLights; (void)headlightsOn;
+    if (ultraId < 0 || ultraId >= ULTRA_CAR_COUNT) return;
+    int slot = kShowcaseGlbSlots[ultraId % 37];
+    if (!extGlbs_[slot].ready) // stream still in flight — fall back to the guaranteed staples before drawing nothing
+        slot = extGlbs_[0].ready ? 0 : (extGlbs_[1].ready ? 1 : (extGlbs_[96].ready ? 96 : slot));
+    RenderExternalGlbVehicle(slot, worldModel, spinRad, steerRad, shadowOnly, lightVP);
 }
 
 void NativeEngine::RenderShadowPass(const Mat4& nearVP, const Mat4& farVP, bool updateFar)
@@ -11477,6 +11452,8 @@ void NativeEngine::RenderGangMissionWorld(bool shadowOnly, const Mat4* lightVP)
         if (!shadowOnly) RenderGroundContactShadow(cc.pos, 1.02f, 2.25f, cc.yawRad, 0.50f);
         if (extGlbs_[6].ready)
             RenderExternalGlbVehicle(6, cm, cc.wheelSpin, cc.steerRad, shadowOnly, lightVP);
+        else if (extGlbs_[0].ready)
+            RenderExternalGlbVehicle(0, cm, cc.wheelSpin, cc.steerRad, shadowOnly, lightVP);
         else if (!meshCars_.empty())
             RenderPbrMesh(meshCars_[0], cm, nullptr, shadowOnly, lightVP);
         if (!shadowOnly)
