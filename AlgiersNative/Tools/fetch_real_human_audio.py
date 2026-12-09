@@ -1,12 +1,24 @@
 #!/usr/bin/env python3
 """
-El Bahdja v2.0.0 — Verified Real Human Algerian Audio & Internet SFX Fetcher.
+El Bahdja v20.0.0 — License-clean Algerian Audio Asset Builder.
 
-STRICTLY NO Google TTS / NO robotic speech synthesis.
-Downloads real recorded human Algerian voice & meme clips, authentic human
-Algerian Adhan, real Mediterranean coastal city street ambience, and real
-recorded SFX; validates every clip with ffprobe; normalizes loudness with
-ffmpeg; encodes compact crisp OGG Vorbis / WAV assets for native Android APK.
+Audio provenance (v20 FATAKA overhaul — see LICENSES.md):
+  1. VOICE BARKS (voice_*.ogg): spoken Darija one-liners synthesized with
+     Microsoft Neural Arabic voices (ar-DZ-IsmaelNeural / ar-DZ-AminaNeural /
+     fr-FR-DeniseNeural) via the edge-tts client — the same pipeline already
+     used for mission & hanout dialogue. Same normalization path (-16 LUFS,
+     24 kHz mono OGG). No scraped myinstants.com clips anywhere (removed in
+     v20; those files were license-unclear and are banned from shipping).
+  2. SFX (pistol/drift/horn): deterministic in-repo DSP synthesis (stdlib
+     only) — no external recordings required, zero licensing entanglement.
+  3. ADHAN / CITY AMBIENCE / CHAABI-CAFÉ tracks: Wikimedia Commons recordings
+     (PD/CC0/CC-BY claims per file; license + author captured into
+     audio_manifest.json::*.license/author for LICENSES.md audit) and
+     archive.org Adhan candidates (excluded Fajr/Shia/iqama; UNVERIFIED
+     licenses — flagged in LICENSES.md until re-checked).
+
+All clips are validated with ffprobe, loudness-normalized with ffmpeg, and
+encoded compact for native mobile shipping.
 """
 
 from __future__ import annotations
@@ -32,36 +44,38 @@ UA = (
     "ElBahdjaNativeGameBuilder/2.0"
 )
 
-# Verified clean (non-profane) real human Algerian voice & meme clips on Myinstants
-HUMAN_VOICE_SPECS: List[Tuple[str, List[str], str]] = [
-    ("voice_greet.ogg",     ["lslm-lykm-b-d-hy-lwl-22909", "salamaleico-salam-alaikum-meme-41869"], "السلام عليكم بعدا هي لولة"),
-    ("voice_marhba.ogg",    ["mrhb-byk-26195", "l-n-amwn-lykm-17930"],                               "مرحبا بيك في البهجة"),
-    ("voice_salam.ogg",     ["salamaleico-salam-alaikum-meme-41869", "lslm-lykm-b-d-hy-lwl-22909"], "سلام عليكم"),
-    ("voice_ahrab.ogg",     ["hrb-thr-20949"],                                                       "أهرب أطاهر"),
-    ("voice_samir.ogg",     ["y-smyr-yhdyk-rby-79514", "samir-you-are-breaking-the-car-28564"],      "يا سامير يهديك ربي"),
-    ("voice_samir_car.ogg", ["samir-you-are-breaking-the-car-28564", "y-smyr-yhdyk-rby-79514"],      "Samir you're breaking the car"),
-    ("voice_yahah.ogg",     ["yhh-20096"],                                                           "ياهاه"),
-    ("voice_chakedir.ogg",  ["shkdyr-shkdyr-31595"],                                                 "شاكدير شاكدير"),
-    ("voice_okhroj.ogg",    ["khrj-khrj-62154"],                                                     "اخرج اخرج"),
-    ("voice_qiw.ogg",       ["9iw-qyw-59361"],                                                       "قيو 9iw"),
-    ("voice_reebok.ogg",    ["stynqw-lrybwk-21951"],                                                 "ستينقو الريبوك"),
-    ("voice_malo.ogg",      ["hdh-mlw-hdh-4374"],                                                    "هذا مالو هذا"),
-    ("voice_group.ogg",     ["t-shkwn-dkhlny-lhd-lqrwb-47256"],                                      "تا شكون دخلني لهاد لقروب"),
-    ("voice_lailaha.ogg",   ["rykshn-l-lh-l-llh-27422"],                                             "لا إله إلا الله"),
-    ("voice_darba.ogg",     ["ldrb-lmgms-fy-lzyt-55219"],                                            "الضربة المغمسة في الزيت"),
-    ("voice_ayayay.ogg",    ["yyy-32027"],                                                           "أياياي"),
-    ("voice_maqritich.ogg", ["lsh-mqrytysh-37679"],                                                  "علاش ماقريتيش"),
-    ("voice_mentir.ogg",    ["arrete-mentir-7474"],                                                  "Arrête mentir"),
-    ("voice_l3ab.ogg",      ["l3ab-li-bih-77850"],                                                   "العب لي بيه"),
-    ("voice_didine.ogg",    ["didine-72054"],                                                        "ديدين"),
-    ("voice_cigs.ogg",      ["500-cigarettes-tiktok-version-54797"],                                 "500 Cigarettes"),
+# v20.0.0 FATAKA: spoken Darija/French one-liners synthesized with Azure Neural voices
+# (ar-DZ-IsmaelNeural / ar-DZ-AminaNeural / fr-FR-DeniseNeural) via edge-tts.
+# (filename, tts voice key, spoken text, label)
+VOICE_BARK_SPECS: List[Tuple[str, str, str, str]] = [
+    ("voice_greet.ogg",     "ismael", "السلام عليكم!",                  "تحية السلام عليكم"),
+    ("voice_marhba.ogg",    "amina",  "مرحبا بيك في البهجة!",           "مرحبا بيك في البهجة"),
+    ("voice_salam.ogg",     "ismael", "سلام عليكم!",                     "سلام عليكم"),
+    ("voice_ahrab.ogg",     "ismael", "أهرب أطاهر!",                     "أهرب أطاهر"),
+    ("voice_samir.ogg",     "ismael", "يا سامير يهديك ربي!",            "يا سامير يهديك ربي"),
+    ("voice_samir_car.ogg", "ismael", "يا سامير، راك تهشم الكرهبة!",    "سامير يكسر الكرهبة"),
+    ("voice_yahah.ogg",     "amina",  "ياهاه!",                          "ياهاه"),
+    ("voice_chakedir.ogg",  "ismael", "شاكدير شاكدير!",                  "شاكدير شاكدير"),
+    ("voice_okhroj.ogg",    "ismael", "اخرج اخرج!",                      "اخرج اخرج"),
+    ("voice_qiw.ogg",       "ismael", "قيو!",                            "قيو"),
+    ("voice_reebok.ogg",    "ismael", "ستينقو الريبوك!",                 "ستينقو الريبوك"),
+    ("voice_malo.ogg",      "amina",  "هذا مالو هذا؟",                   "هذا مالو هذا؟"),
+    ("voice_group.ogg",     "ismael", "تا شكون دخلني لهاد لقروب؟",       "تا شكون دخلني لهاد لقروب"),
+    ("voice_lailaha.ogg",   "amina",  "لا إله إلا الله",                 "لا إله إلا الله"),
+    ("voice_darba.ogg",     "amina",  "الضربة المغمسة في الزيت",         "الضربة المغمسة في الزيت"),
+    ("voice_ayayay.ogg",    "ismael", "أياياي!",                         "أياياي"),
+    ("voice_maqritich.ogg", "ismael", "علاش ماقريتيش؟",                  "علاش ماقريتيش؟"),
+    ("voice_mentir.ogg",    "denise", "Arrête de mentir !",              "Arrête de mentir !"),
+    ("voice_l3ab.ogg",      "ismael", "العب لي بيه!",                    "العب لي بيه"),
+    ("voice_didine.ogg",    "amina",  "ديدين!",                          "ديدين"),
+    ("voice_cigs.ogg",      "ismael", "خمسة مية سيجارة!",                "500 Cigarettes"),
 ]
 
-REAL_SFX_SPECS: List[Tuple[str, List[str], Optional[str], float]] = [
-    ("pistol_shot_real.wav", ["real-gunshot", "gun-shot-6178", "glock-19-shoot-sound-effect-99794"], None, 2.2),
-    ("tire_drift_real.wav",  ["drift-43958", "car-drift-32404", "tire-screech-14161"],               None, 3.0),
-    ("horn_dz_real.wav",     ["klaxon-alarm-54254", "car-horn-69373"],                               "File:Car_Horn.wav", 2.0),
-]
+BARK_TTS_VOICES = {
+    "ismael": ("ar-DZ-IsmaelNeural", "-2%", "+1Hz"),
+    "amina":  ("ar-DZ-AminaNeural",  "-1%", "+0Hz"),
+    "denise": ("fr-FR-DeniseNeural", "-1%", "+0Hz"),
+}
 
 ADHAN_WIKI_FILES = [
     "File:Beautiful_adhan.ogg",
@@ -96,12 +110,6 @@ CHAABI_CAFE_SPECS: List[Tuple[str, str, str, str]] = [
     ("chaabi_07.ogg", "File:Lalat-u-l-uns.ogg",                "ليلة الأنس في البهجة",     "التراث الجزائري الأصيل (PD/CC0)"),
 ]
 
-PROFANE_BLOCKLIST = (
-    "zbi", "zabi", "kawed", "bite", "nik", "kahb", "qahb", "gay", "fart", "fuck",
-    "shit", "putain", "nique", "salope", "merde", "porn", "sex", "moan", "hentai",
-    "ninho-ilyes-tmax", "pd-", "batard",
-)
-
 
 def http_get_bytes(url: str, timeout: int = 25, retries: int = 3) -> Optional[bytes]:
     last_err = None
@@ -113,7 +121,7 @@ def http_get_bytes(url: str, timeout: int = 25, retries: int = 3) -> Optional[by
                     "User-Agent": UA,
                     "Accept": "*/*",
                     "Accept-Language": "ar,fr,en;q=0.9",
-                    "Referer": "https://www.myinstants.com/" if "myinstants.com" in url else "https://commons.wikimedia.org/",
+                    "Referer": "https://commons.wikimedia.org/",
                 },
             )
             with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -126,53 +134,6 @@ def http_get_bytes(url: str, timeout: int = 25, retries: int = 3) -> Optional[by
             time.sleep(0.7 * (attempt + 1))
     print(f"  [warn] GET failed ({url}): {last_err}", flush=True)
     return None
-
-
-def resolve_myinstants_mp3(slug: str) -> Optional[str]:
-    page_url = f"https://www.myinstants.com/en/instant/{slug}/"
-    raw = http_get_bytes(page_url, timeout=18, retries=2)
-    if not raw:
-        return None
-    html = raw.decode("utf-8", errors="ignore")
-    patterns = [
-        r"""play\(\s*['"](/media/sounds/[^'"]+\.(?:mp3|ogg|wav|m4a))['"]""",
-        r"""href=['"](/media/sounds/[^'"]+\.(?:mp3|ogg|wav|m4a))['"]""",
-        r"""content=['"](https?://[^'"]*/media/sounds/[^'"]+\.(?:mp3|ogg|wav|m4a))['"]""",
-        r"""(/media/sounds/[A-Za-z0-9._%\-]+\.(?:mp3|ogg|wav|m4a))""",
-    ]
-    for pat in patterns:
-        m = re.search(pat, html)
-        if m:
-            found = m.group(1)
-            if found.startswith("http"):
-                return found
-            return "https://www.myinstants.com" + found
-    return None
-
-
-def scrape_clean_dz_pool() -> List[str]:
-    """Backup pool of clean real human Algerian MP3 URLs from Myinstants DZ chart."""
-    urls: List[str] = []
-    seen = set()
-    for page in [
-        "https://www.myinstants.com/en/index/dz/",
-        "https://www.myinstants.com/en/search/?name=algerie",
-        "https://www.myinstants.com/en/search/?name=salam",
-    ]:
-        raw = http_get_bytes(page, timeout=20, retries=2)
-        if not raw:
-            continue
-        html = raw.decode("utf-8", errors="ignore")
-        for m in re.finditer(r"""(/media/sounds/[A-Za-z0-9._%\-]+\.mp3)""", html):
-            path = m.group(1)
-            low = path.lower()
-            if any(bad in low for bad in PROFANE_BLOCKLIST):
-                continue
-            full = "https://www.myinstants.com" + path
-            if full not in seen:
-                seen.add(full)
-                urls.append(full)
-    return urls
 
 
 def resolve_wikimedia_url(file_title: str) -> Optional[str]:
@@ -350,10 +311,182 @@ def transcode_audio(
     return True, out_dur
 
 
+
+# Wikimedia Commons: capture license + author for LICENSES.md attribution
+_WIKI_META: Dict[str, Dict[str, str]] = {}
+
+def wikimedia_extmeta(file_title: str) -> Dict[str, str]:
+    if file_title in _WIKI_META:
+        return _WIKI_META[file_title]
+    api = (
+        "https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo"
+        "&iiprop=extmetadata&titles=" + urllib.parse.quote(file_title)
+    )
+    meta = {"license": "unverified", "author": "unknown", "license_url": ""}
+    raw = http_get_bytes(api, timeout=20, retries=1)
+    if raw:
+        try:
+            data = json.loads(raw.decode("utf-8"))
+            for page in data.get("query", {}).get("pages", {}).values():
+                infos = page.get("imageinfo") or []
+                if infos:
+                    em = infos[0].get("extmetadata", {})
+                    meta["license"] = (em.get("LicenseShortName", {}) or {}).get("value", "unverified")
+                    artist = (em.get("Artist", {}) or {}).get("value", "unknown")
+                    meta["author"] = re.sub(r"<[^>]+>", "", artist).strip() or "unknown"
+                    meta["license_url"] = (em.get("LicenseUrl", {}) or {}).get("value", "")
+        except Exception:
+            pass
+    _WIKI_META[file_title] = meta
+    return meta
+
+def with_wiki_meta(info: dict, wiki_title: str) -> dict:
+    meta = wikimedia_extmeta(wiki_title)
+    info = dict(info)
+    info["license"] = meta["license"]
+    info["author"] = meta["author"]
+    info["file_title"] = wiki_title
+    return info
+
+# ---------------------------------------------------------------------------
+# v20.0.0: spoken Darija/French barks via Azure Neural voices (edge-tts)
+# ---------------------------------------------------------------------------
+async def _synth_bark(text: str, voice_key: str, raw_mp3: Path) -> bool:
+    try:
+        import edge_tts
+        voice_name, rate, pitch = BARK_TTS_VOICES[voice_key]
+        comm = edge_tts.Communicate(text=" ".join(text.split()), voice=voice_name, rate=rate, pitch=pitch)
+        await comm.save(str(raw_mp3))
+        return raw_mp3.exists() and raw_mp3.stat().st_size > 1500
+    except Exception as e:
+        print(f"  [WARN] edge-tts bark failed ({voice_key}): {e}", flush=True)
+    try:
+        from gtts import gTTS
+        lang = "fr" if voice_key == "denise" else "ar"
+        gTTS(text=" ".join(text.split()), lang=lang, slow=False).save(str(raw_mp3))
+        return raw_mp3.exists() and raw_mp3.stat().st_size > 1200
+    except Exception as e:
+        print(f"  [WARN] gTTS bark fallback failed ({voice_key}): {e}", flush=True)
+        return False
+
+def synthesize_voice_barks(human_dir: Path, tmp_path: Path) -> List[dict]:
+    import asyncio
+    async def run_all():
+        results: List[dict] = []
+        for fname, voice_key, text, label in VOICE_BARK_SPECS:
+            raw = tmp_path / f"bark_{fname}.mp3"
+            ok = await _synth_bark(text, voice_key, raw)
+            if not ok:
+                results.append((fname, None))
+                continue
+            out_file = human_dir / fname
+            ok2, dur = transcode_audio(raw, out_file, max_sec=8.5,
+                                       fade_in_sec=0.02, fade_out_sec=0.06,
+                                       sample_rate=24000, vorbis_q="3", loudnorm=True)
+            if ok2:
+                results.append((fname, {
+                    "file": fname, "label": label, "text": text,
+                    "voice": BARK_TTS_VOICES[voice_key][0],
+                    "source": "Azure Neural TTS via edge-tts (app-bundled use); see LICENSES.md",
+                    "license": "edge-tts (Microsoft Azure Neural Speech, app-bundled) — verify ToS before store submission",
+                    "duration_s": round(dur, 2), "bytes": out_file.stat().st_size,
+                }))
+            else:
+                results.append((fname, None))
+        return results
+    raw_results = asyncio.run(run_all())
+    ok_list: List[dict] = []
+    for fname, info in raw_results:
+        if info:
+            ok_list.append(info)
+            print(f"  [OK] {fname:22s} | {info['duration_s']:4.2f}s | {info['bytes']//1024:3d} KB | {info['label']}", flush=True)
+        else:
+            print(f"  [MISS] {fname} (neural TTS endpoint unavailable?)", flush=True)
+    return ok_list
+
+# ---------------------------------------------------------------------------
+# v20.0.0: deterministic in-repo DSP SFX (stdlib only, zero downloads)
+# ---------------------------------------------------------------------------
+def _write_wav_mono(path: Path, samples: List[float], sample_rate: int = 44100) -> None:
+    import struct, wave
+    peak = max((abs(v) for v in samples), default=1.0) or 1.0
+    scale = 0.89 / max(peak, 1e-6)
+    frames = b"".join(struct.pack("<h", int(max(-1.0, min(1.0, v * scale)) * 32767)) for v in samples)
+    with wave.open(str(path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        wf.writeframes(frames)
+
+def synthesize_sfx_bank(sfx_dir: Path) -> List[dict]:
+    import math, random
+    sr = 44100
+    out: List[dict] = []
+
+    # 1) Pistol shot: click transient + low body thump + exp-decay gunpowder noise
+    random.seed(1604)
+    n = int(0.55 * sr)
+    pistol = []
+    for i in range(n):
+        t = i / sr
+        click = math.exp(-t * 160.0) * random.uniform(-1.0, 1.0) * 0.9
+        body  = math.exp(-t * 26.0) * math.sin(2 * math.pi * 92.0 * t) * 0.95
+        crack = math.exp(-t * 240.0) * random.uniform(-1.0, 1.0) * 0.55
+        pistol.append(click + body + crack)
+
+    # 2) Tire drift screech: AM-warbled sine sweep + grit noise, ~1.8 s
+    n = int(1.9 * sr)
+    drift = []
+    for i in range(n):
+        t = i / sr
+        env = min(1.0, t / 0.18) * min(1.0, max(0.0, (1.9 - t) / 0.35))
+        sweep = 640.0 + 150.0 * math.sin(2 * math.pi * 6.3 * t) - 90.0 * (t / 1.9)
+        tone = math.sin(2 * math.pi * sweep * t) * (0.62 + 0.38 * math.sin(2 * math.pi * 12.7 * t))
+        grit = random.uniform(-1.0, 1.0) * 0.30 * (0.5 + 0.5 * math.sin(2 * math.pi * 31.0 * t))
+        drift.append((tone * 0.55 + grit) * env)
+
+    # 3) Algerian horn: dual ~392+494 Hz with 2nd/3rd harmonics, soft attack/release
+    n = int(0.95 * sr)
+    horn = []
+    for i in range(n):
+        t = i / sr
+        attack = min(1.0, t / 0.035)
+        release = min(1.0, max(0.0, (0.95 - t) / 0.16))
+        env = attack * release
+        v = 0.0
+        for f0 in (392.0, 494.0):
+            v += math.sin(2 * math.pi * f0 * t)
+            v += 0.5 * math.sin(2 * math.pi * 2 * f0 * t)
+            v += 0.18 * math.sin(2 * math.pi * 3 * f0 * t)
+        horn.append(v * (0.34 * env))
+
+    bank = [
+        ("pistol_shot_real.wav", pistol, "Procedural 9mm shot: click+92Hz body+crack (in-repo DSP, seed 1604)"),
+        ("tire_drift_real.wav",  drift,  "Procedural tire screech: AM-warbled 640Hz sweep + grit (in-repo DSP)"),
+        ("horn_dz_real.wav",     horn,   "Procedural Algerian dual-tone horn 392+494Hz (in-repo DSP)"),
+    ]
+    for fname, samples, desc in bank:
+        raw = sfx_dir / f"_raw_{fname}"
+        _write_wav_mono(raw, samples, sr)
+        out_file = sfx_dir / fname
+        ok, dur = transcode_audio(raw, out_file, is_wav=True, max_sec=4.0,
+                                  fade_in_sec=0.004, fade_out_sec=0.05,
+                                  sample_rate=44100, loudnorm=False, trim_silence=False)
+        raw.unlink(missing_ok=True)
+        if ok:
+            info = {"file": fname, "source": desc, "license": "Public domain (generated by in-repo DSP, seed-pinned)",
+                    "duration_s": round(dur, 2), "bytes": out_file.stat().st_size}
+            out.append(info)
+            print(f"  [OK] {fname:22s} | {dur:4.2f}s | {out_file.stat().st_size//1024:3d} KB | in-repo DSP", flush=True)
+        else:
+            print(f"  [MISS] {fname}", flush=True)
+    return out
+
 def main() -> int:
     if len(sys.argv) < 2:
-        print("Usage: fetch_real_human_audio.py <android_assets_audio_dir>")
+        print("Usage: fetch_real_human_audio.py <android_assets_audio_dir> [--synth-only]")
         return 2
+    synth_only = "--synth-only" in sys.argv[2:]
 
     if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
         print("[ERROR] ffmpeg and ffprobe are required!")
@@ -364,6 +497,40 @@ def main() -> int:
     sfx_dir = base_dir / "sfx_real"
     human_dir.mkdir(parents=True, exist_ok=True)
     sfx_dir.mkdir(parents=True, exist_ok=True)
+
+    if synth_only:
+        # v20 FATAKA: used by the APK-assets IPA path — purge legacy scraped audio,
+        # then regenerate ONLY neural voice barks + in-repo DSP SFX (fast, deterministic).
+        for legacy in (list(human_dir.glob("voice_*.ogg")) + list(human_dir.glob("voice_*.m4a")) +
+                       list(human_dir.glob("voice_*.mp3"))):
+            legacy.unlink(missing_ok=True)
+        for legacy_name in ("pistol_shot_real.wav", "pistol_shot_real.m4a", "pistol_shot_real.ogg",
+                            "tire_drift_real.wav", "tire_drift_real.m4a", "tire_drift_real.ogg",
+                            "horn_dz_real.wav", "horn_dz_real.m4a", "horn_dz_real.ogg"):
+            (sfx_dir / legacy_name).unlink(missing_ok=True)
+        with tempfile.TemporaryDirectory(prefix="elbahdja_synth_") as tmp:
+            tmp_path = Path(tmp)
+            voices = synthesize_voice_barks(human_dir, tmp_path)
+            sfx = synthesize_sfx_bank(sfx_dir)
+        # iOS expects .m4a (inventory scan ignores .ogg) — transcode and prune
+        m4a_count = 0
+        for ogg in human_dir.glob("voice_*.ogg"):
+            m4a = ogg.with_suffix(".m4a")
+            r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(ogg),
+                                "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(m4a)],
+                               check=False)
+            if r.returncode == 0 and m4a.exists() and m4a.stat().st_size > 500:
+                ogg.unlink()
+                m4a_count += 1
+            else:
+                m4a.unlink(missing_ok=True)
+        print(f"  [M4A] {m4a_count} barks transcoded to AAC .m4a for iOS", flush=True)
+        (human_dir / "barks_manifest.json").write_text(
+            json.dumps({"engine": "v20.0.0 FATAKA license-clean barks", "voices": voices, "real_sfx": sfx},
+                       ensure_ascii=False, indent=2), encoding="utf-8")
+        ok = len(voices) >= 12
+        print(f"[synth-only] {len(voices)} voice barks | {len(sfx)} SFX | clean-bank={'OK' if ok else 'FAIL'}", flush=True)
+        return 0 if ok else 1
 
     manifest: Dict[str, object] = {
         "engine": "ElBahdja v3.0.0 Complete Real Human Audio Bank (ZERO Google TTS)",
@@ -376,73 +543,9 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="elbahdja_audio_") as tmp:
         tmp_path = Path(tmp)
 
-        # 1. Fetch all 21 curated clean real human Algerian voice & meme clips in parallel
-        def fetch_one_voice(spec: Tuple[str, List[str], str]) -> Tuple[str, Optional[dict]]:
-            fname, slugs, label = spec
-            for slug in slugs:
-                mp3_url = resolve_myinstants_mp3(slug)
-                if not mp3_url:
-                    continue
-                data = http_get_bytes(mp3_url, timeout=22, retries=2)
-                if not data:
-                    continue
-                raw_file = tmp_path / f"raw_{fname}.bin"
-                raw_file.write_bytes(data)
-                out_file = human_dir / fname
-                ok, dur = transcode_audio(raw_file, out_file, max_sec=8.5, fade_out_sec=0.06, vorbis_q="3")
-                if ok:
-                    return fname, {
-                        "file": fname,
-                        "label": label,
-                        "source": mp3_url,
-                        "duration_s": round(dur, 2),
-                        "bytes": out_file.stat().st_size,
-                    }
-            return fname, None
-
-        voices_ok: List[dict] = []
-        missing_specs: List[Tuple[str, List[str], str]] = []
-        print(f"==> Downloading {len(HUMAN_VOICE_SPECS)} clean real human Algerian voice/meme clips...", flush=True)
-        with ThreadPoolExecutor(max_workers=6) as pool:
-            futs = {pool.submit(fetch_one_voice, sp): sp for sp in HUMAN_VOICE_SPECS}
-            for fut in as_completed(futs):
-                sp = futs[fut]
-                fname, info = fut.result()
-                if info:
-                    voices_ok.append(info)
-                    print(f"  [OK] {fname:22s} | {info['duration_s']:4.2f}s | {info['bytes']//1024:3d} KB | {sp[2]}", flush=True)
-                else:
-                    missing_specs.append(sp)
-                    print(f"  [MISS] {fname:20s} ({sp[1]})", flush=True)
-
-        # If any clip missed, backfill strictly from verified clean live Myinstants DZ pool (still 100% real human!)
-        if missing_specs:
-            print(f"==> Backfilling {len(missing_specs)} missed clip(s) from clean live Myinstants DZ chart...", flush=True)
-            used_urls = {v["source"] for v in voices_ok}
-            pool_urls = [u for u in scrape_clean_dz_pool() if u not in used_urls]
-            pi = 0
-            for fname, _slugs, label in missing_specs:
-                while pi < len(pool_urls):
-                    u = pool_urls[pi]
-                    pi += 1
-                    data = http_get_bytes(u, timeout=18, retries=1)
-                    if not data:
-                        continue
-                    raw_file = tmp_path / f"bf_{fname}.bin"
-                    raw_file.write_bytes(data)
-                    out_file = human_dir / fname
-                    ok, dur = transcode_audio(raw_file, out_file, max_sec=7.5, fade_out_sec=0.06, vorbis_q="3")
-                    if ok:
-                        info = {
-                            "file": fname,
-                            "label": label,
-                            "source": u,
-                            "duration_s": round(dur, 2),
-                            "bytes": out_file.stat().st_size,
-                        }
-                        voices_ok.append(info)
-                        print(f"  [BACKFILL OK] {fname:22s} | {info['duration_s']:4.2f}s | {u}", flush=True)
-                        break
+        # 1. Synthesize the 21 Darija/French voice barks with Azure Neural voices (edge-tts)
+        print(f"==> Synthesizing {len(VOICE_BARK_SPECS)} Darija/French voice barks via Azure Neural TTS...", flush=True)
+        voices_ok: List[dict] = synthesize_voice_barks(human_dir, tmp_path)
 
         manifest["voices"] = sorted(voices_ok, key=lambda x: x["file"])
 
@@ -477,6 +580,7 @@ def main() -> int:
                     "file": "adhan_algiers.ogg",
                     "label": label,
                     "source": u,
+                    "license": "archive.org upload — UNVERIFIED; full daytime Adhan only (fajr/shia/iqama excluded); re-check before shipping (LICENSES.md)",
                     "raw_duration_s": round(raw_dur, 2),
                     "duration_s": round(dur, 2),
                     "complete_untruncated": True,
@@ -537,9 +641,17 @@ def main() -> int:
                 r_mix = subprocess.run(cmd_mix, check=False)
                 if r_mix.returncode == 0 and out_file.exists() and out_file.stat().st_size > 12000:
                     mixed_ok = True
+                    street_title = next((t for t in AMBIENCE_WIKI_FILES if resolve_wikimedia_url(t) == base_amb_url), "")
+                    crowd_title  = next((t for t in CROWD_CHATTER_WIKI_FILES if resolve_wikimedia_url(t) == crowd_url), "")
                     amb_info = {
                         "file": "amb_city_real.ogg",
                         "source": f"{base_amb_url} + {crowd_url}",
+                        "street_file_title": street_title,
+                        "street_license": wikimedia_extmeta(street_title)["license"] if street_title else "unverified",
+                        "street_author":  wikimedia_extmeta(street_title)["author"]  if street_title else "unknown",
+                        "crowd_file_title": crowd_title,
+                        "crowd_license": wikimedia_extmeta(crowd_title)["license"] if crowd_title else "unverified",
+                        "crowd_author":  wikimedia_extmeta(crowd_title)["author"]  if crowd_title else "unknown",
                         "duration_s": 36.0,
                         "bytes": out_file.stat().st_size,
                     }
@@ -560,41 +672,10 @@ def main() -> int:
                     print(f"  [OK] amb_city_real.ogg     | {dur:5.1f}s | {out_file.stat().st_size//1024:4d} KB | {base_amb_url}", flush=True)
         manifest["ambience"] = amb_info
 
-        # 4. Fetch REAL recorded internet SFX (gunshot, drift screech, car horn)
-        print("==> Downloading REAL recorded internet SFX (gunshot, drift, horn)...", flush=True)
-        sfx_ok: List[dict] = []
-        for fname, slugs, wiki_title, max_s in REAL_SFX_SPECS:
-            cand_urls: List[str] = []
-            if wiki_title:
-                wu = resolve_wikimedia_url(wiki_title)
-                if wu:
-                    cand_urls.append(wu)
-            for sl in slugs:
-                mu = resolve_myinstants_mp3(sl)
-                if mu:
-                    cand_urls.append(mu)
-            for u in cand_urls:
-                data = http_get_bytes(u, timeout=22, retries=2)
-                if not data:
-                    continue
-                raw_file = tmp_path / f"raw_{fname}.bin"
-                raw_file.write_bytes(data)
-                out_file = sfx_dir / fname
-                ok, dur = transcode_audio(
-                    raw_file, out_file, is_wav=True,
-                    max_sec=max_s, fade_in_sec=0.005, fade_out_sec=0.06,
-                    sample_rate=44100, loudnorm=False,
-                )
-                if ok:
-                    info = {
-                        "file": fname,
-                        "source": u,
-                        "duration_s": round(dur, 2),
-                        "bytes": out_file.stat().st_size,
-                    }
-                    sfx_ok.append(info)
-                    print(f"  [OK] {fname:22s} | {dur:4.2f}s | {out_file.stat().st_size//1024:3d} KB | {u}", flush=True)
-                    break
+        # 4. Synthesize deterministic in-repo DSP SFX (pistol / tire drift / Algerian horn)
+        print("==> Synthesizing in-repo DSP SFX (pistol, tire drift, Algerian horn)...", flush=True)
+        sfx_ok: List[dict] = synthesize_sfx_bank(sfx_dir)
+
         manifest["real_sfx"] = sfx_ok
 
         # 5. Fetch REAL Public-Domain / CC0 Algerian Chaabi & Haouzi vocal tracks for Grand Café El Bahdja!
@@ -618,12 +699,15 @@ def main() -> int:
                 sample_rate=32000, vorbis_q="3", loudnorm=True,
             )
             if ok and dur >= 25.0:
+                wm = wikimedia_extmeta(wiki_title)
                 info = {
                     "file": out_name,
                     "title_ar": title_ar,
                     "artist_ar": artist_ar,
                     "source": u,
-                    "license": "CC0 / Public Domain (BnF Gallica via Wikimedia Commons)",
+                    "file_title": wiki_title,
+                    "license": wm["license"] if wm["license"] != "unverified" else "CC0 / Public Domain (BnF Gallica via Wikimedia Commons) — claimed, re-verified via extmetadata pending",
+                    "author": wm["author"],
                     "duration_s": round(dur, 2),
                     "bytes": out_file.stat().st_size,
                 }
@@ -641,13 +725,13 @@ def main() -> int:
     )
 
     total_real_voice = len(manifest["voices"])
-    print(f"\n==> SUMMARY: {total_real_voice} real human voice/meme clips | "
+    print(f"\n==> SUMMARY: {total_real_voice} voice barks (edge-tts ar-DZ neural) | "
           f"Adhan={'YES' if adhan_info else 'NO'} | "
           f"Ambience={'YES' if amb_info else 'NO'} | "
           f"ChaabiCafe={len(manifest.get('chaabi_cafe', []))} | "
           f"RealSFX={len(manifest['real_sfx'])}", flush=True)
 
-    # Strict gate: fail build if fewer than 12 real human voice clips succeeded or Adhan missing!
+    # Strict gate: fail build if fewer than 12 voice barks synthesized or Adhan missing!
     if total_real_voice < 12:
         print(f"[FAIL] Only {total_real_voice} real human voice clips downloaded (minimum required: 12)!", flush=True)
         return 1

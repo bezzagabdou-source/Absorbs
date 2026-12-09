@@ -43,6 +43,9 @@ jobs:
           set -euo pipefail
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
+          # Xcode 16+ ships the Metal compiler as an on-demand component; without it,
+          # compiling .metal files fails with "cannot execute tool 'metal'".
+          xcodebuild -downloadComponent MetalToolchain || echo "::warning::MetalToolchain component download failed; relying on default toolchain"
           HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen ffmpeg
           which ffmpeg ffprobe
           python3 -m venv /tmp/ios_venv
@@ -169,6 +172,16 @@ jobs:
           test "$M_M4A" -ge 48  || { echo "::error::Expected >=48 Lama mission voices, got $M_M4A"; exit 1; }
           test "$H_M4A" -ge 12  || { echo "::error::Expected >=12 Hanout Darija voices, got $H_M4A"; exit 1; }
           test "$W_CNT" -ge 29  || { echo "::error::Expected >=29 WAV clips, got $W_CNT"; exit 1; }
+
+      - name: 3b. Purge legacy myinstants-sourced barks/SFX; synthesize license-clean bank (v20 FATAKA)
+        run: |
+          set -euo pipefail
+          /tmp/ios_venv/bin/pip install --quiet --upgrade edge-tts gTTS
+          # Deletes legacy voice_*.{ogg,m4a,mp3} and sfx_real/{pistol,tire,horn}_* and
+          # regenerates 21 Azure-neural Darija/French barks + 3 in-repo DSP SFX.
+          /tmp/ios_venv/bin/python AlgiersNative/Tools/fetch_real_human_audio.py "AlgiersNative/iOS/assets/audio" --synth-only
+          ls -1 "AlgiersNative/iOS/assets/audio/human"/voice_*.ogg | wc -l
+          ls -1 "AlgiersNative/iOS/assets/audio/sfx_real"/pistol_shot_real.wav
 
       - name: 4. Generate iOS AppIcon asset catalog (Assets.xcassets)
         run: |
