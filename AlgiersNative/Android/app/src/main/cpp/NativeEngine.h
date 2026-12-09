@@ -653,7 +653,7 @@ private:
     void BuildProceduralPropsAndDecals();
     void BuildCharacterAndVehicleMeshes();
 
-    GpuMesh UploadSceneModel(const AssetForge::SceneModel& model, float clearcoatForPaint = 0.0f);
+    GpuMesh UploadSceneModel(const AssetForge::SceneModel& model, float clearcoatForPaint = 0.0f, float paintFinishCode = 0.0f);
     GpuDrawBatch CreateUnitBoxBatch(const Core::Vec3& linearCol, float metallic, float roughness,
                                     const Core::Vec3& emissive = {0, 0, 0});
     GpuDrawBatch CreateTexturedQuadBatch();

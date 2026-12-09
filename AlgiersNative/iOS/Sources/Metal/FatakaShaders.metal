@@ -427,6 +427,7 @@ fragment float4 fataka_pbr_fragment(
 
     float rough = clamp(draw.roughness, 0.05, 1.0);
     float metal = draw.metallic;
+    float coatScale = 1.0; // v21.0.0 FORZA-GRADE: paint finish scales the clearcoat layer
     float3 emissive = draw.emissive.rgb;
 
     // Material-class finish (matches GLES3 material table 1..12)
@@ -475,11 +476,52 @@ fragment float4 fataka_pbr_fragment(
     }
     else if (draw.matKind > 4.5 && draw.matKind < 5.5)
     {
-        // 5: Showroom-opaque metallic automotive paint
+        // 5.x: v21.0.0 FORZA-GRADE Paint Finish Classes (fractional band selects finish)
+        //   5.0 Metallic, 5.1 Pearlescent, 5.2 Candy tri-coat, 5.3 Matte, 5.4 Frozen Pearl
+        float paintFinish = clamp(floor((draw.matKind - 5.0) * 10.0 + 0.5), 0.0, 4.0);
         float dustH = 1.0 - smoothstep(0.05, 0.34, max(in.localPos.y, 0.0));
         albedo = mix(albedo, float3(0.20, 0.18, 0.16), dustH * 0.07);
-        rough = clamp(mix(rough * 0.86, 0.62, dustH * 0.18), 0.13, 0.62);
-        metal = clamp(metal, 0.08, 0.68);
+        float3 V5 = normalize(frame.camPosExposure.xyz - in.worldPos);
+        float ndvF = max(dot(geomN, V5), 0.0);
+        if (paintFinish < 0.5)
+        {
+            metal = clamp(max(metal, 0.62), 0.55, 0.78);
+            rough = clamp(rough * 0.82, 0.14, 0.50);
+            rough *= (0.90 + 0.20 * microH);           // orange-peel depth under clear
+        }
+        else if (paintFinish < 1.5)
+        {
+            metal = clamp(max(metal, 0.30), 0.22, 0.45);
+            rough = clamp(rough * 0.70, 0.16, 0.45);
+            float hue = pow(1.0 - ndvF, 1.7);
+            float3 irid = 0.5 + 0.5 * cos(6.28318 * (float3(0.0, 0.33, 0.67) + hue * 1.28 + 0.12));
+            albedo = mix(albedo, albedo * (0.72 + 0.55 * irid) + irid * 0.055, 0.62);
+        }
+        else if (paintFinish < 2.5)
+        {
+            metal = clamp(max(metal, 0.34), 0.25, 0.50);
+            rough = clamp(rough * 0.62, 0.12, 0.40);
+            float lum = dot(albedo, float3(0.3333));
+            albedo = clamp(float3(lum) + (albedo - float3(lum)) * 1.42, 0.0, 1.0) * 0.82;
+            coatScale = 1.35;
+        }
+        else if (paintFinish < 3.5)
+        {
+            metal = clamp(metal, 0.0, 0.12);
+            rough = clamp(rough * 2.50 + 0.18, 0.48, 0.68);
+            coatScale = 0.0;
+        }
+        else
+        {
+            metal = clamp(max(metal, 0.22), 0.15, 0.34);
+            rough = clamp(rough * 1.55 + 0.08, 0.36, 0.55);
+            coatScale = 0.35;
+            float hue = pow(1.0 - ndvF, 2.1);
+            float3 irid = 0.5 + 0.5 * cos(6.28318 * (float3(0.15, 0.48, 0.81) + hue * 0.90));
+            albedo = mix(albedo, albedo * (0.82 + 0.30 * irid), 0.50);
+        }
+        rough = clamp(mix(rough, 0.62, dustH * 0.18), 0.10, 0.72);
+        metal = clamp(metal, 0.0, 0.78);
     }
     else if (draw.matKind > 6.5 && draw.matKind < 7.5)
     {
@@ -750,12 +792,13 @@ fragment float4 fataka_pbr_fragment(
     float3 envIrradRaw = envMap.sample(linearSampler, N, level(4.0)).rgb * 2.85;
 
     float3 clearcoatEnv = float3(0.0);
-    if (draw.clearcoat > 0.01)
+    float ccAmount = draw.clearcoat * coatScale;
+    if (ccAmount > 0.01)
     {
         float ccD = filamentD_GGX(aaCoatRough, max(dot(geomN, H), 0.0), geomN, H);
         float ccF = 0.04 + 0.96 * pow(1.0 - hdv, 5.0);
-        spec += float3(min(ccD * ccF * 0.24 * draw.clearcoat, 0.85));
-        float fresRim = (0.04 + 0.56 * pow(1.0 - ndv, 4.5)) * draw.clearcoat * specAO;
+        spec += float3(min(ccD * ccF * 0.24 * ccAmount, 0.85));
+        float fresRim = (0.04 + 0.56 * pow(1.0 - ndv, 4.5)) * ccAmount * specAO;
         float3 ccCube = envMap.sample(linearSampler, R, level(clamp(aaCoatRough * 3.2, 0.25, 3.0))).rgb * 2.3;
         float ccLuma = dot(ccCube, float3(0.299, 0.587, 0.114));
         float3 ccBalanced = mix(float3(ccLuma), ccCube, 0.38);

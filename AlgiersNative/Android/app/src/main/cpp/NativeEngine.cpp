@@ -2604,7 +2604,7 @@ float NativeEngine::SampleWalkableFloorY(float x, float z, bool& outInsideMosque
     return floorY;
 }
 
-GpuMesh NativeEngine::UploadSceneModel(const AssetForge::SceneModel& model, float clearcoatForPaint)
+GpuMesh NativeEngine::UploadSceneModel(const AssetForge::SceneModel& model, float clearcoatForPaint, float paintFinishCode)
 {
     GpuMesh out;
     out.batches.reserve(model.submeshes.size());
@@ -2656,7 +2656,7 @@ GpuMesh NativeEngine::UploadSceneModel(const AssetForge::SceneModel& model, floa
                                mn.find("_Caliper") != std::string::npos ||
                                mn.find("_Mirror") != std::string::npos))
                 {
-                    b.matKind = 5.0f; // Opaque automotive paint/clearcoat shader branch!
+                    b.matKind = 5.0f + Clamp(paintFinishCode, 0.0f, 4.0f) * 0.1f; // Opaque automotive paint/clearcoat shader branch!
                 }
             }
         }
@@ -2741,7 +2741,8 @@ GpuMesh NativeEngine::UploadSceneModel(const AssetForge::SceneModel& model, floa
         }
         else if (isPaint)
         {
-            b.matKind = 5.0f; // Metallic automotive clearcoat + horizon reflection
+            // v21.0.0 FORZA-GRADE: fractional band 5.0x selects paint finish class (metallic/pearl/candy/matte/frozen)
+            b.matKind = 5.0f + Clamp(paintFinishCode, 0.0f, 4.0f) * 0.1f;
         }
         else if (mn.find("Algiers_BrickYajour") != std::string::npos)
         {
@@ -3417,7 +3418,7 @@ void NativeEngine::BuildCharacterAndVehicleMeshes()
     meshCars_.reserve(carCatalog_.size());
     for (const auto& spec : carCatalog_)
     {
-        meshCars_.push_back(UploadSceneModel(AssetForge::BuildAlgerianCar(spec), 0.92f));
+        meshCars_.push_back(UploadSceneModel(AssetForge::BuildAlgerianCar(spec), 0.92f, static_cast<float>(spec.paintFinish)));
     }
     meshKrondari_ = UploadSceneModel(AssetForge::BuildWeaponKrondari(), 0.25f);
     meshPistol_   = UploadSceneModel(AssetForge::BuildWeaponPistol9mm(), 0.15f);

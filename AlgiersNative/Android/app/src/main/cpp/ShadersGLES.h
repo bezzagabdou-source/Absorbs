@@ -436,6 +436,7 @@ void main() {
 
     float rough = clamp(uRoughness, 0.05, 1.0);
     float metal = uMetallic;
+    float coatScale = 1.0; // v21.0.0 FORZA-GRADE: paint finish scales the clearcoat layer
     vec3 emissive = uEmissive;
 
     // Material-class micro-detail & clean photoreal Algiers surfaces (v18.0.0: zero grainy high-freq noise!)
@@ -474,11 +475,48 @@ void main() {
         rough = 0.14;
         metal = 0.20;
     } else if (uMatKind > 4.5 && uMatKind < 5.5) {
-        // 5: v18.0.0 Showroom-Grade 100% OPAQUE Metallic Automotive Paint (deep mirror enamel, ZERO sparkles or ghosting!)
+        // 5.x: v21.0.0 FORZA-GRADE Paint Finish Classes — fractional band selects finish
+        //   5.0 Metallic (liquid-metal basecoat), 5.1 Pearlescent (mica hue flip),
+        //   5.2 Candy tri-coat (deep candied saturation), 5.3 Matte (satin-dead), 5.4 Frozen Pearl (ceramic satin)
+        float paintFinish = clamp(floor((uMatKind - 5.0) * 10.0 + 0.5), 0.0, 4.0);
         float dustH = 1.0 - smoothstep(0.05, 0.34, max(vLocalPos.y, 0.0));
         albedo = mix(albedo, vec3(0.20, 0.18, 0.16), dustH * 0.07);
-        rough = clamp(mix(rough * 0.86, 0.62, dustH * 0.18), 0.13, 0.62);
-        metal = clamp(metal, 0.08, 0.68);
+        float ndvF = max(dot(geomN, normalize(uCamPos - vWorldPos)), 0.0);
+        if (paintFinish < 0.5) {
+            // Metallic — deep liquid-metal basecoat under a thick high-gloss clear
+            metal = clamp(max(metal, 0.62), 0.55, 0.78);
+            rough = clamp(rough * 0.82, 0.14, 0.50);
+            rough *= (0.90 + 0.20 * microH);           // orange-peel depth variation under clear
+        } else if (paintFinish < 1.5) {
+            // Pearlescent — pearlescent mica flips hue cyan->magenta with viewing angle
+            metal = clamp(max(metal, 0.30), 0.22, 0.45);
+            rough = clamp(rough * 0.70, 0.16, 0.45);
+            float hue = pow(1.0 - ndvF, 1.7);
+            vec3 irid = 0.5 + 0.5 * cos(6.28318 * (vec3(0.0, 0.33, 0.67) + hue * 1.28 + 0.12));
+            albedo = mix(albedo, albedo * (0.72 + 0.55 * irid) + irid * 0.055, 0.62);
+        } else if (paintFinish < 2.5) {
+            // Candy tri-coat — deep candied saturation + heavy clear film
+            metal = clamp(max(metal, 0.34), 0.25, 0.50);
+            rough = clamp(rough * 0.62, 0.12, 0.40);
+            float lum = dot(albedo, vec3(0.3333));
+            albedo = clamp(vec3(lum) + (albedo - vec3(lum)) * 1.42, 0.0, 1.0) * 0.82;
+            coatScale = 1.35;
+        } else if (paintFinish < 3.5) {
+            // Matte / satin-matte — dead-flat enamel, ZERO gloss (show cars)
+            metal = clamp(metal, 0.0, 0.12);
+            rough = clamp(rough * 2.50 + 0.18, 0.48, 0.68);
+            coatScale = 0.0;
+        } else {
+            // Frozen — satin ceramic look with a whisper of pearl
+            metal = clamp(max(metal, 0.22), 0.15, 0.34);
+            rough = clamp(rough * 1.55 + 0.08, 0.36, 0.55);
+            coatScale = 0.35;
+            float hue = pow(1.0 - ndvF, 2.1);
+            vec3 irid = 0.5 + 0.5 * cos(6.28318 * (vec3(0.15, 0.48, 0.81) + hue * 0.90));
+            albedo = mix(albedo, albedo * (0.82 + 0.30 * irid), 0.50);
+        }
+        rough = clamp(mix(rough, 0.62, dustH * 0.18), 0.10, 0.72);
+        metal = clamp(metal, 0.0, 0.78);
     } else if (uMatKind > 6.5 && uMatKind < 7.5) {
         // 7: Crisp Printed Algerian Billboards, Road Signs, MCA 1921 Murals, Mosque Calligraphy & TFT Dash!
         emissive += albedo * mix(0.04, 0.46, uNightFactor);
@@ -745,11 +783,12 @@ void main() {
 
     // Single energy-conserving Google Filament GGX clearcoat (replaces double-stacked noisy Phong spikes!)
     vec3 clearcoatEnv = vec3(0.0);
-    if (uClearcoat > 0.01) {
+    float ccAmount = uClearcoat * coatScale;
+    if (ccAmount > 0.01) {
         float ccD = filamentD_GGX(aaCoatRough, max(dot(geomN, H), 0.0), geomN, H);
         float ccF = 0.04 + 0.96 * pow(1.0 - hdv, 5.0);
-        spec += vec3(min(ccD * ccF * 0.24 * uClearcoat, 0.85));
-        float fresRim = (0.04 + 0.56 * pow(1.0 - ndv, 4.5)) * uClearcoat * specAO;
+        spec += vec3(min(ccD * ccF * 0.24 * ccAmount, 0.85));
+        float fresRim = (0.04 + 0.56 * pow(1.0 - ndv, 4.5)) * ccAmount * specAO;
         vec3 ccCube = textureLod(uEnvMap, R, clamp(aaCoatRough * 3.2, 0.25, 3.0)).rgb * 2.3;
         float ccLuma = dot(ccCube, vec3(0.299, 0.587, 0.114));
         vec3 ccBalanced = mix(vec3(ccLuma), ccCube, 0.38);
