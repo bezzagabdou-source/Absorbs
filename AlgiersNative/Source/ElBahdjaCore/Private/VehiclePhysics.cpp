@@ -3,6 +3,20 @@
 namespace ElBahdja::Core
 {
 
+// v21.0.0 FORZA-GRADE: tire grip multiplier from carcass temperature (parabolic window peaking ~70-85 C)
+inline float TireGripCurve(float tempC) noexcept
+{
+    if (tempC < 55.0f) return Lerp(0.84f, 1.02f, Clamp((tempC - 5.0f) / 50.0f, 0.0f, 1.0f));
+    if (tempC <= 88.0f) return Lerp(1.02f, 1.07f, Clamp((tempC - 55.0f) / 33.0f, 0.0f, 1.0f));
+    return Lerp(1.07f, 0.86f, Clamp((tempC - 88.0f) / 62.0f, 0.0f, 1.0f));
+}
+
+// v21.0.0 FORZA-GRADE: tread wear subtracts up to 14% peak grip at full history (track-day fatigue!)
+inline float TireWearFactor(float wear01) noexcept
+{
+    return 1.0f - 0.14f * Clamp(wear01, 0.0f, 1.0f);
+}
+
 // ============================================================================
 // Yamaha TMAX 560 Tech MAX — Native High-Precision Two-Wheeler Physics
 // ============================================================================
@@ -537,7 +551,23 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
     state_.terrainRollRad  = ExpDecay(state_.terrainRollRad,  rawTRoll,  12.5f, h);
 
     const SurfaceType surf = world.SampleSurfaceType(state_.position.x, state_.position.z);
-    const float surfaceMu  = world.GetSurfaceFriction(surf);
+    const float surfaceMuBase  = world.GetSurfaceFriction(surf);
+
+    // v21.0.0 FORZA-GRADE: aerodynamic downforce (v^2, ClA per spec, zero in the air)
+    const float speedSq = vFwd * vFwd + vLat * vLat;
+    const float aeroDownforceN = (state_.grounded ? 1.0f : 0.0f) * 0.5f * 1.225f * spec_.downforceCdA * speedSq;
+    const float aeroFrontN = aeroDownforceN * spec_.aeroBalanceFront01;
+    const float aeroRearN  = aeroDownforceN * (1.0f - spec_.aeroBalanceFront01);
+    state_.downforceN = aeroDownforceN;
+
+    // v21.0.0: per-axle grip from tire temperature & tread wear (cold = greasy, worn = greasy)
+    const float tempF = 0.5f * (state_.tireTempC[0] + state_.tireTempC[1]);
+    const float tempR = 0.5f * (state_.tireTempC[2] + state_.tireTempC[3]);
+    const float wearF = 0.5f * (state_.tireWear01[0] + state_.tireWear01[1]);
+    const float wearR = 0.5f * (state_.tireWear01[2] + state_.tireWear01[3]);
+    const float muFront = surfaceMuBase * TireGripCurve(tempF) * TireWearFactor(wearF);
+    const float muRear  = surfaceMuBase * TireGripCurve(tempR) * TireWearFactor(wearR);
+    const float surfaceMu = 0.5f * (muFront + muRear);
 
     // Longitudinal drive force + brake + slope + aero drag
     float fLong = 0.0f;
@@ -548,27 +578,44 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
         {
             const float engT = EvaluateEngineTorqueNm(state_.engineRPM) * throttle;
             const float wheelT = engT * activeRatio * spec_.finalDrive * 0.87f;
-            const float maxTraction = staticNormal * 0.58f * surfaceMu * spec_.pacejkaD;
-            fLong += std::min(wheelT / spec_.wheelRadiusM, maxTraction);
+            const float wheelF = wheelT / spec_.wheelRadiusM;
+            // FWD driven axle: static share + aero downforce pressing the nose down
+            const float maxTraction = (staticNormal * 0.58f + aeroFrontN) * muFront * spec_.pacejkaD;
+            if (wheelF > maxTraction)
+            {
+                // v21.0.0: breaking loose — wheels spin, excess torque is lost, tail stability assisted
+                const float excess = wheelF - maxTraction;
+                fLong += maxTraction + excess * 0.22f;
+                state_.wheelspin01 = ExpDecay(state_.wheelspin01, Clamp(excess / (maxTraction * 0.85f + 1.0f), 0.0f, 1.0f), 7.0f, h);
+            }
+            else
+            {
+                fLong += wheelF;
+                state_.wheelspin01 = ExpDecay(state_.wheelspin01, 0.0f, 9.0f, h);
+            }
         }
         else if (!input.handbrake && state_.gear == -1 && brake > 0.01f && vFwd > -12.0f)
         {
             const float engT = EvaluateEngineTorqueNm(state_.engineRPM) * brake;
             const float wheelT = engT * std::abs(spec_.reverseRatio) * spec_.finalDrive * 0.82f;
-            fLong -= std::min(wheelT / spec_.wheelRadiusM, staticNormal * 0.45f * surfaceMu);
+            fLong -= std::min(wheelT / spec_.wheelRadiusM, (staticNormal * 0.45f + aeroFrontN * 0.5f) * muFront);
         }
 
         // Braking when moving forward
         if (state_.gear >= 1 && brake > 0.01f && std::abs(vFwd) > 0.1f)
         {
             const float reqBrake = brake * spec_.maxBrakeForceN;
-            const float gripMax = staticNormal * surfaceMu * spec_.pacejkaD;
+            const float gripMax = (staticNormal + aeroDownforceN) * surfaceMu * spec_.pacejkaD;
             state_.absActive = (reqBrake > gripMax * 0.92f);
+            // v21.0.0: fade & lockup tracking (locked wheels plough & lose steering authority!)
+            state_.brakeLockup01 = ExpDecay(state_.brakeLockup01,
+                                            Clamp((reqBrake - gripMax) / (gripMax * 0.55f + 1.0f), 0.0f, 1.0f), 8.0f, h);
             fLong -= (vFwd > 0.0f ? 1.0f : -1.0f) * std::min(reqBrake, gripMax) * (state_.absActive ? 0.95f : 1.0f);
         }
         else
         {
             state_.absActive = false;
+            state_.brakeLockup01 = ExpDecay(state_.brakeLockup01, 0.0f, 9.0f, h);
         }
 
         if (input.handbrake)
@@ -612,19 +659,24 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
         const float alphaR = std::atan2(vLat - lr * state_.yawRate, std::abs(vxSafe));
 
         const float rearGripScale = input.handbrake ? 0.34f : 1.0f;
-        // v20.0.0: longitudinal weight transfer (brake dive / throttle squat) — axle grip shifts with real cg height
+        // v21.0.0 FORZA-GRADE: lateral load transfer from real lateral acceleration (not a constant)
+        const float latAccelEst = vLat * state_.yawRate;
+        const float latTransfer = (spec_.massKg * latAccelEst * spec_.cgHeightM) / spec_.trackWidthM;
+        const float latF = 0.5f * latTransfer;
+        const float latR = 0.5f * latTransfer;
+        // v20.0.0+v21.0.0: longitudinal + aero downforce combined with true cg height transfer
         const float longAccelEst = fLong / spec_.massKg;
         const float axleTransfer = (spec_.massKg * longAccelEst * spec_.cgHeightM) / spec_.wheelbaseM;
-        const float fzF = Clamp(staticNormal * (lr / spec_.wheelbaseM) - axleTransfer, 0.08f * staticNormal, 1.6f * staticNormal);
-        const float fzR = Clamp(staticNormal * (lf / spec_.wheelbaseM) + axleTransfer, 0.08f * staticNormal, 1.6f * staticNormal);
+        const float fzF = Clamp((staticNormal + aeroDownforceN) * (lr / spec_.wheelbaseM) + aeroFrontN - axleTransfer, 0.06f * staticNormal, 1.9f * staticNormal);
+        const float fzR = Clamp((staticNormal + aeroDownforceN) * (lf / spec_.wheelbaseM) + aeroRearN  + axleTransfer, 0.06f * staticNormal, 1.9f * staticNormal);
 
         // v20.0.0: combined-slip friction ellipse — hard braking/throttle consumes lateral grip
-        // (progressive, stable understeer instead of the old "infinite corner grip at full brake")
         const float longSaturation = Clamp(std::abs(fLong) / std::max(staticNormal * surfaceMu * spec_.pacejkaD, 1.0f), 0.0f, 1.0f);
         const float combinedGripScale = 0.35f + 0.65f * std::sqrt(std::max(0.0f, 1.0f - longSaturation * longSaturation));
 
-        const float fyF = -fzF * surfaceMu * combinedGripScale * PacejkaMagicFormula(alphaF, spec_.pacejkaB, spec_.pacejkaC, spec_.pacejkaD, spec_.pacejkaE);
-        const float fyR = -fzR * surfaceMu * rearGripScale * combinedGripScale * PacejkaMagicFormula(alphaR, spec_.pacejkaB * 1.05f, spec_.pacejkaC, spec_.pacejkaD, spec_.pacejkaE);
+        // v21.0.0: per-axle mu from tire temperature & wear (cold/worn tires greasy)
+        const float fyF = -fzF * muFront * combinedGripScale * PacejkaMagicFormula(alphaF, spec_.pacejkaB, spec_.pacejkaC, spec_.pacejkaD, spec_.pacejkaE);
+        const float fyR = -fzR * muRear  * rearGripScale * combinedGripScale * PacejkaMagicFormula(alphaR, spec_.pacejkaB * 1.05f, spec_.pacejkaC, spec_.pacejkaD, spec_.pacejkaE);
 
         fLat = fyF * std::cos(centerSteer) + fyR;
         yawTorque = lf * fyF * std::cos(centerSteer) - lr * fyR;
@@ -632,6 +684,12 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
         state_.wheels[0].slipAngleRad = state_.wheels[1].slipAngleRad = alphaF;
         state_.wheels[2].slipAngleRad = state_.wheels[3].slipAngleRad = alphaR;
         maxSkid = std::max(std::abs(alphaF), std::abs(alphaR));
+
+        // Per-wheel vertical loads (skid-mark density, suspension force)
+        state_.wheels[0].normalLoadN = Clamp(fzF - latF, 0.04f * staticNormal, 1.7f * staticNormal);
+        state_.wheels[1].normalLoadN = Clamp(fzF + latF, 0.04f * staticNormal, 1.7f * staticNormal);
+        state_.wheels[2].normalLoadN = Clamp(fzR - latR, 0.04f * staticNormal, 1.7f * staticNormal);
+        state_.wheels[3].normalLoadN = Clamp(fzR + latR, 0.04f * staticNormal, 1.7f * staticNormal);
     }
     else if (state_.grounded)
     {
@@ -666,6 +724,7 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
             vLat = ExpDecay(vLat, 0.0f, 5.2f, h);
         }
     }
+    state_.steerAngleRad = centerSteer;
     state_.yawRad += state_.yawRate * h;
 
     // Weight transfer visual body pitch & roll + plush 4-wheel suspension compression
@@ -687,7 +746,21 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
         state_.wheels[i].normalLoadN = (staticNormal * 0.25f) * (0.5f + state_.wheels[i].compression01);
         state_.wheels[i].grounded = state_.grounded;
         state_.wheels[i].spinRad += (vFwd / spec_.wheelRadiusM) * h;
-        state_.wheels[i].skidding = (std::abs(state_.wheels[i].slipAngleRad) > 0.24f || (input.handbrake && i >= 2 && speedAbs > 4.0f));
+        state_.wheels[i].skidding = (std::abs(state_.wheels[i].slipAngleRad) > 0.24f || (input.handbrake && i >= 2 && speedAbs > 4.0f) || state_.wheelspin01 > 0.55f || state_.brakeLockup01 > 0.6f);
+    }
+
+    // v21.0.0 FORZA-GRADE: tire thermal & wear model — sliding/spin/lockup build heat; airflow cools
+    for (int i = 0; i < 4; ++i)
+    {
+        const float slipWork = std::abs(state_.wheels[i].slipAngleRad);
+        float heatSrc = slipWork * 26.0f + state_.wheelspin01 * (i >= 2 ? 34.0f : 8.0f) + state_.brakeLockup01 * 18.0f;
+        if (i < 2 && input.brake > 0.05f) heatSrc += input.brake * 6.0f;         // brakes soak the fronts
+        const float cooling = 3.2f + speedAbs * 0.085f;
+        state_.tireTempC[i] += (heatSrc - (state_.tireTempC[i] - 22.0f) * 0.018f * cooling) * h;
+        state_.tireTempC[i] = Clamp(state_.tireTempC[i], 5.0f, 165.0f);
+        const float wearRate = (slipWork * 0.00042f + state_.wheelspin01 * (i >= 2 ? 0.00065f : 0.00012f)
+                              + state_.brakeLockup01 * 0.00038f + std::abs(input.throttle) * 0.00005f) * (0.6f + speedAbs * 0.02f);
+        state_.tireWear01[i] = Clamp(state_.tireWear01[i] + wearRate * h, 0.0f, 1.0f);
     }
 
     state_.tireSqueal01 = Clamp((maxSkid - 0.18f) * 2.8f + (input.handbrake && speedAbs > 5.0f ? 0.5f : 0.0f), 0.0f, 1.0f);

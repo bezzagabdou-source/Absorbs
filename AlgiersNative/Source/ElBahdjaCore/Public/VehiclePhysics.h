@@ -40,6 +40,11 @@ struct TMAXState
     float frontForkCompM     = 0.025f;
     float rearShockCompM     = 0.028f;
     float windscreenLift01   = 0.35f; // 0..1 maps to 0..110 mm
+    // v21.0.0 FORZA-GRADE: tire thermal model (parallel-twin perf street tire)
+    float frontTireTempC     = 25.0f;
+    float rearTireTempC      = 25.0f;
+    float tireWear01         = 0.0f;
+    float wheelspin01        = 0.0f;
 
     float engineRPM          = 1250.0f;
     float cvtRatio           = 2.42f;
@@ -121,6 +126,14 @@ struct CarState
     bool  collidedThisStep = false;
     float impactSpeedMs    = 0.0f;
     float tireSqueal01     = 0.0f;
+
+    // v21.0.0 FORZA-GRADE: per-corner tire thermal + wear model (FL, FR, RL, RR)
+    std::array<float, 4> tireTempC{{25.0f, 25.0f, 25.0f, 25.0f}};
+    std::array<float, 4> tireWear01{{0.0f, 0.0f, 0.0f, 0.0f}};
+    float wheelspin01 = 0.0f;   // 0..1: driven-axle slip beyond grip (burnouts/launches)
+    float brakeLockup01 = 0.0f; // 0..1: braking beyond the friction ellipse
+    float steerAngleRad = 0.0f; // actual front steer angle (for HUD & future force feedback)
+    float downforceN = 0.0f;    // current aero downforce load (N), linear in v^2
 
     // 0: FL, 1: FR, 2: RL, 3: RR
     std::array<CarWheelState, 4> wheels{};

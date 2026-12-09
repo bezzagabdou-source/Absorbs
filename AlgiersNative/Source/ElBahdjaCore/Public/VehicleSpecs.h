@@ -68,6 +68,16 @@ enum class AlgerianCarModel : uint8_t
     HyundaiAccentRB
 };
 
+// v21.0.0 FORZA-GRADE: automotive paint finish classes (encoded into matKind = 5.0 + finish*0.1 for the clearcoat shader)
+enum class PaintFinish : uint8_t
+{
+    Metallic    = 0, // Classic metallic basecoat + high-gloss clear (algebraic flakes)
+    Pearlescent = 1, // Pearl-mica shimmer, rainbow rim flip (Symbol Glacier White)
+    CandyTriCoat= 2, // Deep candied tri-coat — saturated flip at grazing angles (Rouge Flamme)
+    Matte       = 3, // Satin/matte, zero gloss (show cars)
+    Frozen      = 4  // Frozen satin-pearl (ceramic-look satin)
+};
+
 struct CarSpec
 {
     AlgerianCarModel model;
@@ -98,13 +108,15 @@ struct CarSpec
     int forwardGears   = 5;
     float reverseRatio = -3.55f;
 
-    // Suspension & Aerodynamics
+    // Suspension & Aerodynamics (v21.0.0 FORZA-GRADE: downforce pushes the car onto the road at speed)
     float suspensionRestM   = 0.24f;
     float suspensionTravelM = 0.14f;
     float springStiffness   = 29000.0f;
     float damperRate        = 3200.0f;
     float antiRollStiffness = 12000.0f;
     float dragAreaCdA       = 0.68f;
+    float downforceCdA      = 0.30f;   // ClA — aerodynamic lift coefficient (front+rear, linear in v²)
+    float aeroBalanceFront01 = 0.55f;  // share of aero downforce on the front axle
     float maxSteerDeg       = 35.0f;
     float maxBrakeForceN    = 14500.0f;
 
@@ -114,9 +126,10 @@ struct CarSpec
     float pacejkaD = 1.12f;
     float pacejkaE = 0.35f;
 
-    // Saturated realistic Algerian street palette
+    // Saturated realistic Algerian street palette (v21.0.0 FORZA-grade finish classes)
     ColorRGBA primaryPaint;
     ColorRGBA trimColor = ColorRGBA::FromSRGB8(28, 32, 38);
+    PaintFinish paintFinish = PaintFinish::Metallic;
 };
 
 inline std::vector<CarSpec> GetAlgerianCarCatalog()
@@ -137,6 +150,7 @@ inline std::vector<CarSpec> GetAlgerianCarCatalog()
         s.maxPowerKW = 75.0f; s.maxTorqueNm = 148.0f; s.peakTorqueRPM = 3750.0f;
         s.redlineRPM = 6300.0f; s.forwardGears = 5; s.finalDrive = 4.07f;
         s.primaryPaint = ColorRGBA::FromSRGB8(248, 198, 18); // Vibrant Algiers Taxi yellow
+        s.paintFinish = PaintFinish::Metallic; s.downforceCdA = 0.28f;
         list.push_back(s);
     }
 
@@ -148,7 +162,8 @@ inline std::vector<CarSpec> GetAlgerianCarCatalog()
         s.displayName = "Renault Symbol 1.6 MPI";
         s.displayNameAr = "رونو سيمبول";
         s.isTaxi = false;
-        s.primaryPaint = ColorRGBA::FromSRGB8(236, 240, 245); // Pearl glacier white
+        s.primaryPaint = ColorRGBA::FromSRGB8(238, 242, 247); // Pearl glacier white (pearl-mica flip)
+        s.paintFinish = PaintFinish::Pearlescent; s.downforceCdA = 0.34f;
         list.push_back(s);
     }
 
@@ -166,8 +181,9 @@ inline std::vector<CarSpec> GetAlgerianCarCatalog()
         s.gearRatios = {3.77f, 2.09f, 1.47f, 1.09f, 0.86f, 0.72f};
         s.springStiffness = 38000.0f; s.damperRate = 4100.0f; s.maxBrakeForceN = 19500.0f;
         s.pacejkaD = 1.28f; s.dragAreaCdA = 0.62f;
-        s.primaryPaint = ColorRGBA::FromSRGB8(16, 102, 224); // Saturated Lapiz / Electric Blue
+        s.primaryPaint = ColorRGBA::FromSRGB8(13, 98, 226); // Saturated Lapiz / Electric Blue metallic
         s.trimColor = ColorRGBA::FromSRGB8(220, 26, 36);    // GTI red accent
+        s.paintFinish = PaintFinish::Metallic; s.downforceCdA = 0.46f; s.aeroBalanceFront01 = 0.50f;
         list.push_back(s);
     }
 
@@ -183,7 +199,8 @@ inline std::vector<CarSpec> GetAlgerianCarCatalog()
         s.maxPowerKW = 88.0f; s.maxTorqueNm = 205.0f; s.peakTorqueRPM = 2200.0f;
         s.redlineRPM = 6400.0f; s.forwardGears = 6; s.finalDrive = 4.11f;
         s.pacejkaD = 1.18f;
-        s.primaryPaint = ColorRGBA::FromSRGB8(216, 28, 38); // Rouge Flamme vivid red
+        s.primaryPaint = ColorRGBA::FromSRGB8(226, 22, 34); // Rouge Flamme — deep candy tri-coat
+        s.paintFinish = PaintFinish::CandyTriCoat; s.downforceCdA = 0.36f;
         list.push_back(s);
     }
 
@@ -199,7 +216,8 @@ inline std::vector<CarSpec> GetAlgerianCarCatalog()
         s.maxPowerKW = 81.0f; s.maxTorqueNm = 205.0f; s.peakTorqueRPM = 1750.0f;
         s.redlineRPM = 6200.0f; s.forwardGears = 6; s.finalDrive = 3.88f;
         s.pacejkaD = 1.17f;
-        s.primaryPaint = ColorRGBA::FromSRGB8(0, 148, 212); // Saturated Sky/Vertigo Teal-Blue
+        s.primaryPaint = ColorRGBA::FromSRGB8(0, 152, 216); // Saturated Sky/Vertigo Teal-Blue pearl
+        s.paintFinish = PaintFinish::Pearlescent; s.downforceCdA = 0.34f;
         list.push_back(s);
     }
 
@@ -215,7 +233,8 @@ inline std::vector<CarSpec> GetAlgerianCarCatalog()
         s.suspensionRestM = 0.28f; s.suspensionTravelM = 0.165f;
         s.maxPowerKW = 74.0f; s.maxTorqueNm = 160.0f; s.peakTorqueRPM = 2400.0f;
         s.redlineRPM = 6100.0f; s.forwardGears = 5; s.finalDrive = 4.18f;
-        s.primaryPaint = ColorRGBA::FromSRGB8(232, 92, 22); // Vibrant Stepway Orange
+        s.primaryPaint = ColorRGBA::FromSRGB8(234, 96, 20); // Vibrant Stepway Atacama Orange metallic
+        s.paintFinish = PaintFinish::Metallic; s.downforceCdA = 0.27f;
         list.push_back(s);
     }
 
@@ -230,7 +249,8 @@ inline std::vector<CarSpec> GetAlgerianCarCatalog()
         s.trackWidthM = 1.506f; s.massKg = 1135.0f; s.wheelRadiusM = 0.300f;
         s.maxPowerKW = 91.0f; s.maxTorqueNm = 156.0f; s.peakTorqueRPM = 4850.0f;
         s.redlineRPM = 6500.0f; s.forwardGears = 6; s.finalDrive = 4.06f;
-        s.primaryPaint = ColorRGBA::FromSRGB8(18, 152, 108); // Vivid Mediterranean Emerald
+        s.primaryPaint = ColorRGBA::FromSRGB8(13, 150, 106); // Vivid Mediterranean Emerald metallic
+        s.paintFinish = PaintFinish::Metallic; s.downforceCdA = 0.25f;
         list.push_back(s);
     }
 
