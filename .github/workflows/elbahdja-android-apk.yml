@@ -383,7 +383,7 @@ jobs:
           - إصابة الضابط تعتمد الآن على **المسافة**: دقة 68% لصيق الجسم تهبط إلى 15% من بعيد، والضرر يهبط من 10.5 إلى 4.5 حسب المدى (التغطية تبقى تقلل الضرر 68%). نفس النظام طُبّق على عصابات المنافسين.
 
           ### 5️⃣ 🖼️ إصلاح النص المعكوس على الجداريات:
-          - النص على واجهة مقهى العرض وجداريات النوادي (MCA 1921 / CRB) كان يظهر **معكوساً** من الخلف (مشكلة UV double-sided). الحل: الوجه الأمامي أصبح أحادي الجانب + **وجه خلفي مخصص بإحداثيات U معكوسة** — تقرأ الجدارية بشكل صحيح من أي جهة، والرسالة تُرى بشكل سليم من الأمام ومن الخلف.
+          - النص على واجهة مقهى العرض وجداريات النوادي (MCA 1921 / CRB) كان يظهر **معكوساً** من الخلف (مشكلة UV double-sided). الحل: الوجه الأمامي أصبح أحادي الجانب + **وجه خلفي مرسوم بدوران 180° حول Y** بنفس إحداثيات U — تقرأ الجدارية بشكل صحيح من الجهتين بدون أي انعكاس مرآتي.
 
           ### 6️⃣ 👥 6 ألوان بشرة + 12 زي شارع جزائري حقيقي:
           - إضافات: **كاركو مِرج عنابي مع تطريز ذهبي** (كاراكو تقليدي)، **جاكيت تيّلسيني للبحارة (teal) + كيبة DGSN زرقاء**، **طراسيط MCA أحمر/أبيض**، و**بدلة Slate مع لمسة شمبانيا** — + لونان بشرة جديدان (قمحي دافئ / بني عميق) لجموع أكثر واقعية.
@@ -413,13 +413,27 @@ jobs:
             -e "s/__SHA__/${SHA}/g" \
             /tmp/release_notes.md
 
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" --clobber
-            gh release edit "$TAG" --notes-file /tmp/release_notes.md --prerelease=false --latest=true
-          else
-            gh release create "$TAG" "$APK" \
-              --target "${GITHUB_SHA}" \
-              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v19.0.0 · FATAKA · Grounded Walk · GTA Carjacking · DGSN Arrest · 97 Vehicles)" \
-              --notes-file /tmp/release_notes.md \
-              --latest
+          ok=0
+          for attempt in 1 2 3 4; do
+            if gh release view "$TAG" > /dev/null 2>&1; then
+              if gh release upload "$TAG" "$APK" --clobber && \
+                 gh release edit "$TAG" --notes-file /tmp/release_notes.md --prerelease=false --latest=true; then
+                ok=1; break
+              fi
+            else
+              if gh release create "$TAG" "$APK" \
+                   --target "${GITHUB_SHA}" \
+                   --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v19.0.0 · FATAKA · Grounded Walk · GTA Carjacking · DGSN Arrest · 97 Vehicles)" \
+                   --notes-file /tmp/release_notes.md \
+                   --latest; then
+                ok=1; break
+              fi
+            fi
+            echo "::warning::Release publish attempt ${attempt} failed (exit $?); retrying in 20s…"
+            sleep 20
+          done
+          if [ "$ok" != "1" ]; then
+            echo "::error::Failed to publish $APK to release $TAG after 4 attempts"
+            exit 1
           fi
+          gh release view "$TAG" --json assets --jq '.assets[] | "RELEASE ASSET: \(.name) \(.size) bytes"'
