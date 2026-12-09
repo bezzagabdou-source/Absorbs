@@ -582,7 +582,7 @@ static const char* ThumbForUltra(int uid) {
     BOOL _inGame;
     BOOL _pausedFlag;
     BOOL _texUploaded[57];
-    int _texFail[57] = {};
+    int _texFail[57];
     int _nextTexSlot;
     int _maxWorldTexDim;
     int _lastW;
@@ -722,6 +722,7 @@ static const char* ThumbForUltra(int uid) {
     self.extendedLayoutIncludesOpaqueBars = YES;
 
     std::memset(_texUploaded, 0, sizeof(_texUploaded));
+    std::memset(_texFail, 0, sizeof(_texFail));
     std::memset(_tel, 0, sizeof(_tel));
     _lastDialogKey = -1;
     _lastSaveCnt = -1;
