@@ -6,6 +6,12 @@ name: El Bahdja · Publish v21.0.0 Release
 # then packages the FULL source bundles (git archive of the new tag) and uploads them too.
 # Self-triggers on push of this file; also dispatchable manually.
 on:
+  # Self-triggers on push of this file (the integration can't create dispatch events).
+  # Safe to re-run: strict APK/IPA version-identity assertions fail the job before
+  # any asset is clobbered if the rolling v19 line doesn't carry 21.0.0/code 24 builds.
+  push:
+    paths:
+      - '.github/workflows/elbahdja-v21-publish.yml'
   workflow_dispatch:
     inputs:
       tag:
