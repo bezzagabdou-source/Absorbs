@@ -219,6 +219,8 @@ struct MetalRenderer::Impl {
   std::uint32_t dummyLBSVertices = 65536;
 
   std::uint64_t nextTexture = 1, nextMesh = 1, nextPipeline = 1;
+  std::uint64_t drawableTextureHandle =
+      kInvalidTexture; // stable per-frame wrapper for drawable.texture
   std::uint64_t frames = 0, renderPasses = 0, drawCalls = 0, instancesDrawn = 0;
   bool inFrame = false;
   bool inPass = false;
@@ -392,6 +394,28 @@ bool MetalRendererAttachLayer(MetalRenderer &renderer, void *caMetalLayer) {
   renderer.impl_->layer = layer;
   renderer.impl_->setError(nullptr);
   return true;
+}
+
+TextureHandle MetalRendererAttachDrawable(MetalRenderer &renderer) {
+  auto *impl = renderer.impl_;
+  if (!impl->inFrame || !impl->drawable) {
+    impl->setError("AttachDrawable: no active frame (call after BeginFrame)");
+    return kInvalidTexture;
+  }
+  id<MTLTexture> dtex = impl->drawable.texture;
+  if (impl->drawableTextureHandle == kInvalidTexture)
+    impl->drawableTextureHandle = impl->nextTexture++;
+  Impl::TextureRecord rec;
+  rec.tex = dtex;
+  rec.desc.format = PixelFormat::BGRA8Unorm; // layer.pixelFormat
+  rec.desc.width = static_cast<std::uint32_t>(dtex.width);
+  rec.desc.height = static_cast<std::uint32_t>(dtex.height);
+  rec.desc.mipLevels = 1;
+  rec.desc.usage = static_cast<std::uint32_t>(TextureUsage::RenderTarget) |
+                   static_cast<std::uint32_t>(TextureUsage::ShaderRead);
+  rec.desc.debugName = "drawable";
+  impl->textures[impl->drawableTextureHandle] = rec;
+  return impl->drawableTextureHandle;
 }
 
 void MetalRendererSetDrawableSize(MetalRenderer &renderer, std::uint32_t width,

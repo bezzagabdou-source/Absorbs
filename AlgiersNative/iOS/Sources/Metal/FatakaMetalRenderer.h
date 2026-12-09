@@ -36,6 +36,13 @@ std::unique_ptr<MetalRenderer> CreateMetalRenderer();
 // Attach the CAMetalLayer* (pass as void*) the renderer presents into.
 // Required before the first BeginFrame(). Returns false on Metal device failure.
 bool MetalRendererAttachLayer(MetalRenderer& renderer, void* caMetalLayer);
+
+// Returns a frame-scoped TextureHandle that wraps the CURRENT drawable's texture.
+// MUST be called after BeginFrame() each frame (the drawable is re-acquired per
+// frame). Use it as the color attachment of the final (resolve) render pass —
+// MSAA then resolves straight into the drawable (TBDR tile-memory path).
+// The handle is invalid after EndFrame(). kInvalidTexture on failure.
+TextureHandle MetalRendererAttachDrawable(MetalRenderer& renderer);
 void MetalRendererSetDrawableSize(MetalRenderer& renderer, std::uint32_t width, std::uint32_t height);
 
 // Per-frame / per-draw uniforms (copied; safe to reuse storage immediately).
@@ -52,6 +59,7 @@ const std::string& MetalRendererLastError(const MetalRenderer& renderer);
 class MetalRenderer final : public IRenderDevice
 {
     friend bool MetalRendererAttachLayer(MetalRenderer&, void*);
+    friend TextureHandle MetalRendererAttachDrawable(MetalRenderer&);
     friend void MetalRendererSetDrawableSize(MetalRenderer&, std::uint32_t, std::uint32_t);
     friend void MetalRendererSetFrameUniforms(MetalRenderer&, const Metal::FatakaFrameUniforms&);
     friend void MetalRendererSetDrawUniforms(MetalRenderer&, const Metal::FatakaDrawUniforms&);
