@@ -364,7 +364,7 @@ bool NativeEngine::InitGL()
     {
         float ma = 1.0f;
         glGetFloatv(0x84FF /* GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT */, &ma);
-        maxAniso_ = Clamp(ma, 1.0f, 8.0f);
+        maxAniso_ = Clamp(ma, 1.0f, 16.0f); // v20.0.0: up to 16x anisotropic (matches anisoCap) — razor-sharp roads/facades at grazing angles
     }
     activeAniso_ = std::min(maxAniso_, GfxConfig::GetQualityProfile(static_cast<int>(quality_)).anisoCap);
 
