@@ -44,7 +44,7 @@ jobs:
           CODE_ZIP="$OUT_DIR/Alger-Homti-${VER}-ULTRA-CodeOnly.zip"
           CODE_TXT="$OUT_DIR/Alger-Homti-${VER}-ULTRA-ALL-CODE.txt"
 
-          # 1. Complete game repository bundle (code + 57 HD textures + 34 GLBs + 29 WAVs + UE5 + Android + CI)
+          # 1. Complete game repository bundle (code + 57 HD textures + 39 GLBs + 29 WAVs + UE5 + Android + CI)
           git archive --format=zip -9 --prefix="Alger-Homti-${VER}-ULTRA/" \
             -o "$FULL_ZIP" "$TARGET_TAG" \
             AlgiersNative \
