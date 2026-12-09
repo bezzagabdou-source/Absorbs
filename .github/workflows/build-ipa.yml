@@ -175,16 +175,30 @@ jobs:
 
       - name: 3b. Purge legacy myinstants-sourced barks/SFX; synthesize license-clean bank (v20 FATAKA)
         run: |
-          set -euo pipefail
-          /tmp/ios_venv/bin/pip install --quiet --upgrade edge-tts gTTS
+          set -uo pipefail
+          # Neural TTS is BEST-EFFORT: the in-repo deterministic formant synth needs no
+          # network, so a failed pip install must not break the build.
+          if ! /tmp/ios_venv/bin/pip install --quiet --upgrade edge-tts gTTS; then
+            echo "::warning::edge-tts/gTTS pip install failed — using in-repo formant synth (license-clean placeholder)"
+          fi
+          set -e
           # Deletes legacy voice_*.{ogg,m4a,mp3} and sfx_real/{pistol,tire,horn}_* and
-          # regenerates 21 Azure-neural Darija/French barks + 3 in-repo DSP SFX.
-          /tmp/ios_venv/bin/python AlgiersNative/Tools/fetch_real_human_audio.py "AlgiersNative/iOS/assets/audio" --synth-only
+          # regenerates 21 Darija/French barks + 3 in-repo DSP SFX.
+          LOG=/tmp/synth_3b.log
+          if ! /tmp/ios_venv/bin/python AlgiersNative/Tools/fetch_real_human_audio.py "AlgiersNative/iOS/assets/audio" --synth-only > "$LOG" 2>&1; then
+            tail -n 80 "$LOG"
+            # Surface the failure as annotations (log download may be unavailable)
+            grep -iE "error|fail|traceback|missing|exception" "$LOG" | tail -n 15 | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
+          cat "$LOG"
           # synth-only emits .m4a (iOS inventory scan ignores .ogg); verify what it made
-          test "$(ls -1 "AlgiersNative/iOS/assets/audio/human"/voice_*.m4a | wc -l)" -ge 12
-          test -s "AlgiersNative/iOS/assets/audio/sfx_real/pistol_shot_real.wav"
-          test -s "AlgiersNative/iOS/assets/audio/sfx_real/tire_drift_real.wav"
-          test -s "AlgiersNative/iOS/assets/audio/sfx_real/horn_dz_real.wav"
+          M4A_COUNT=$(ls -1 "AlgiersNative/iOS/assets/audio/human"/voice_*.m4a 2>/dev/null | wc -l | tr -d ' ')
+          echo "::notice::3b produced ${M4A_COUNT} .m4a barks"
+          test "$M4A_COUNT" -ge 12 || { echo "::error::only ${M4A_COUNT} .m4a barks (<12)"; exit 1; }
+          test -s "AlgiersNative/iOS/assets/audio/sfx_real/pistol_shot_real.wav" || { echo "::error::missing pistol_shot_real.wav"; exit 1; }
+          test -s "AlgiersNative/iOS/assets/audio/sfx_real/tire_drift_real.wav" || { echo "::error::missing tire_drift_real.wav"; exit 1; }
+          test -s "AlgiersNative/iOS/assets/audio/sfx_real/horn_dz_real.wav" || { echo "::error::missing horn_dz_real.wav"; exit 1; }
 
       - name: 4. Generate iOS AppIcon asset catalog (Assets.xcassets)
         run: |
