@@ -83,6 +83,18 @@ struct FatakaSkyUniforms
 };
 static_assert(sizeof(FatakaSkyUniforms) == 144, "FatakaSkyUniforms must match MSL FatakaSky (144 bytes)");
 
+// Per-particle billboard uniforms (smoke/flame/spark/halo). Fragment buffer(5).
+// Vertex also reads it (buffer(5)) to expand the camera-facing quad.
+struct FatakaParticleUniforms
+{
+    float worldPosSize[4]; // xyz = world pos, w = half-extent size (meters)
+    float color[4];        // rgba
+    float camRight[4];     // xyz
+    float camUp[4];        // xyz
+    float misc[4];         // x = rotation (radians), y = softness
+};
+static_assert(sizeof(FatakaParticleUniforms) == 80, "FatakaParticleUniforms must match MSL FatakaParticle (80 bytes)");
+
 // Mirrors ElBahdja::Render / HumanSkin.h: j[4] then w[4] — 32 bytes.
 struct FatakaLbsWeight
 {

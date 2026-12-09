@@ -211,6 +211,7 @@ struct MetalRenderer::Impl {
   Metal::FatakaFrameUniforms frameUniforms{};
   Metal::FatakaDrawUniforms drawUniforms{};
   Metal::FatakaSkyUniforms skyUniforms{};
+  Metal::FatakaParticleUniforms particleUniforms{};
   bool frameUniformsSet = false;
   bool drawUniformsSet = false;
 
@@ -445,6 +446,11 @@ void MetalRendererSetDrawUniforms(MetalRenderer &renderer,
 void MetalRendererSetSkyUniforms(MetalRenderer &renderer,
                                  const Metal::FatakaSkyUniforms &u) {
   renderer.impl_->skyUniforms = u;
+}
+
+void MetalRendererSetParticleUniforms(MetalRenderer &renderer,
+                                      const Metal::FatakaParticleUniforms &u) {
+  renderer.impl_->particleUniforms = u;
 }
 
 bool MetalRendererSetLBSWeights(MetalRenderer &renderer, MeshHandle mesh,
@@ -720,9 +726,19 @@ PipelineHandle MetalRenderer::CreatePipeline(const PipelineDesc &desc) {
                      desc.fragmentShader.find("sky") != std::string::npos;
   const bool isTerrain = desc.vertexShader.find("terrain") != std::string::npos ||
                          desc.fragmentShader.find("terrain") != std::string::npos;
+  const bool isWater = desc.vertexShader.find("water") != std::string::npos ||
+                       desc.fragmentShader.find("water") != std::string::npos;
+  const bool isParticle = desc.vertexShader.find("particle") != std::string::npos ||
+                          desc.fragmentShader.find("particle") != std::string::npos;
   if (isSky) {
     vsName = "fataka_sky_vertex";
     fsName = "fataka_sky_fragment";
+  } else if (isWater) {
+    vsName = "fataka_water_vertex";
+    fsName = "fataka_water_fragment";
+  } else if (isParticle) {
+    vsName = "fataka_particle_vertex";
+    fsName = "fataka_particle_fragment";
   } else if (isTerrain) {
     vsName = "fataka_pbr_vertex";
     fsName = "fataka_terrain_fragment";
@@ -1114,6 +1130,9 @@ void MetalRenderer::SetMeshAndDrawIndexed(MeshHandle mesh,
   [impl->enc setVertexBytes:&impl->drawUniforms
                      length:sizeof(Metal::FatakaDrawUniforms)
                     atIndex:3];
+  [impl->enc setVertexBytes:&impl->particleUniforms
+                     length:sizeof(Metal::FatakaParticleUniforms)
+                    atIndex:5];
   [impl->enc setFragmentBytes:&impl->frameUniforms
                        length:sizeof(Metal::FatakaFrameUniforms)
                       atIndex:2];
@@ -1123,6 +1142,9 @@ void MetalRenderer::SetMeshAndDrawIndexed(MeshHandle mesh,
   [impl->enc setFragmentBytes:&impl->skyUniforms
                        length:sizeof(Metal::FatakaSkyUniforms)
                       atIndex:4];
+  [impl->enc setFragmentBytes:&impl->particleUniforms
+                       length:sizeof(Metal::FatakaParticleUniforms)
+                      atIndex:5];
 
   for (std::uint8_t slot = 0; slot < 16; ++slot) {
     const TextureHandle h = impl->boundTextures[slot];

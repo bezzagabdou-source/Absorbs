@@ -40,7 +40,7 @@
 // v20.0.0 FATAKA: Metal backend availability (iOS builds define ELBAHDJA_METAL).
 #if defined(ELBAHDJA_METAL)
 #  include "RenderDevice.h"
-namespace ElBahdja::Render::Metal { struct FatakaDrawUniforms; struct FatakaSkyUniforms; }
+namespace ElBahdja::Render::Metal { struct FatakaDrawUniforms; struct FatakaSkyUniforms; struct FatakaParticleUniforms; }
 #endif
 
 namespace ElBahdja::Android
@@ -570,6 +570,10 @@ public:
     void MetalShadowPass(const Mat4& nearVP, float nearCullRadiusM);
     void MetalSkyDraw(const Vec3& fwd, const Vec3& right, const Vec3& up, float fovDeg, float aspect);
     void MetalTerrainDraw(const std::uint64_t mesh, int indexCount);
+    void MetalWaterDraw();
+    void MetalParticlesDraw(const Vec3& camRight, const Vec3& camUp);
+    void MetalParticleEmit(const Vec3& camRight, const Vec3& camUp, const Vec3& worldPos, float size, float rot,
+                           const Vec3& rgb, float alpha, float softness, bool additive);
     void MetalFillDraw(const MetalDrawParams& p, ElBahdja::Render::Metal::FatakaDrawUniforms& du) const;
 #endif
     void UploadTextureRGBA(int slot, int width, int height, const uint8_t* rgbaPixels);
@@ -685,7 +689,7 @@ private:
     void RenderPbrMesh(const GpuMesh& mesh, const Mat4& model, const Core::Vec3* paintOverride = nullptr,
                        bool castShadowOnly = false, const Mat4* lightVP = nullptr, float emissiveBoost = 1.0f);
     void RenderBatch(const GpuDrawBatch& b, const Mat4& model, const Core::Vec3* colorTint = nullptr,
-                     float emissiveBoost = 1.0f);
+                     float emissiveBoost = 1.0f, const float (*rigA)[4] = nullptr, const float (*rigB)[4] = nullptr);
     void RenderArticulatedHero(bool seatedOnTmax, const Mat4& seatTransform, bool shadowOnly, const Mat4* lightVP);
     void RenderAnatomicalHuman(const Mat4& rootMat, const HumanPalette& pal, const HumanPose& pose,
                                bool shadowOnly, const Mat4* lightVP);
@@ -759,7 +763,13 @@ private:
     std::uint64_t metalPsoShadow_ = 0;     // depth-only, 2x depth bias slope
     std::uint64_t metalPsoSky_ = 0;        // fullscreen procedural sky (depth off)
     std::uint64_t metalPsoTerrain_ = 0;    // splat terrain (depth on, no cull)
+    std::uint64_t metalPsoWater_ = 0;      // Bay of Algiers water (alpha blend)
+    std::uint64_t metalPsoParticle_ = 0;   // billboards, normal alpha blend
+    std::uint64_t metalPsoParticleAdd_ = 0;// billboards, additive (SrcAlpha, One)
     std::uint64_t metalSkyMesh_ = 0;       // 4-vert fullscreen quad (indexed)
+    std::uint64_t metalParticleQuadMesh_ = 0; // 4-vert billboard quad (indexed)
+    std::uint64_t metalWaterMesh_ = 0;     // Bay water warped grid
+    std::uint32_t metalWaterIdxCount_ = 0;
     std::uint64_t metalTex_[TEX_COUNT] = {};
     std::uint64_t metalExtMesh_[EXT_GLB_COUNT] = {};
     std::uint64_t metalExtTex_[EXT_GLB_COUNT] = {};

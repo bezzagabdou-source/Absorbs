@@ -49,6 +49,7 @@ void MetalRendererSetDrawableSize(MetalRenderer& renderer, std::uint32_t width, 
 void MetalRendererSetFrameUniforms(MetalRenderer& renderer, const Metal::FatakaFrameUniforms& u);
 void MetalRendererSetDrawUniforms(MetalRenderer& renderer, const Metal::FatakaDrawUniforms& u);
 void MetalRendererSetSkyUniforms(MetalRenderer& renderer, const Metal::FatakaSkyUniforms& u);
+void MetalRendererSetParticleUniforms(MetalRenderer& renderer, const Metal::FatakaParticleUniforms& u);
 
 // Attach skinning weights (32 bytes per vertex, see FatakaLbsWeight) to a mesh.
 // Must be called before first draw of that mesh if it is LBS/wheel skinned.
@@ -64,6 +65,7 @@ class MetalRenderer final : public IRenderDevice
     friend void MetalRendererSetFrameUniforms(MetalRenderer&, const Metal::FatakaFrameUniforms&);
     friend void MetalRendererSetDrawUniforms(MetalRenderer&, const Metal::FatakaDrawUniforms&);
     friend void MetalRendererSetSkyUniforms(MetalRenderer&, const Metal::FatakaSkyUniforms&);
+    friend void MetalRendererSetParticleUniforms(MetalRenderer&, const Metal::FatakaParticleUniforms&);
     friend bool MetalRendererSetLBSWeights(MetalRenderer&, MeshHandle, const void*, std::size_t);
     friend const std::string& MetalRendererLastError(const MetalRenderer&);
 

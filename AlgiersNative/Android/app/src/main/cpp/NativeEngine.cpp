@@ -649,6 +649,51 @@ void NativeEngine::CreateMetalPipelines()
         pd.debugName = "fataka_terrain";
         metalPsoTerrain_ = metalDevice_->CreatePipeline(pd);
     }
+    // Bay of Algiers water — Gerstner swells; src-alpha blend, depth LessEqual + write (GLES parity).
+    {
+        PipelineDesc pd{};
+        pd.vertexShader = "fataka_water_vertex";
+        pd.fragmentShader = "fataka_water_fragment";
+        pd.topology = Topology::Triangles;
+        pd.cull = CullMode::None;
+        pd.msaaSamples = 4;
+        pd.depth.enabled = true;
+        pd.depth.write = true;
+        pd.depth.compare = CompareOp::LessEqual;
+        pd.depthFormat = PixelFormat::Depth32Float;
+        pd.colorFormat0 = PixelFormat::BGRA8Unorm;
+        pd.blend.enabled = true;
+        pd.blend.srcColor = BlendFactor::SrcAlpha;
+        pd.blend.dstColor = BlendFactor::OneMinusSrcAlpha;
+        pd.blend.srcAlpha = BlendFactor::One;
+        pd.blend.dstAlpha = BlendFactor::OneMinusSrcAlpha;
+        pd.debugName = "fataka_water";
+        metalPsoWater_ = metalDevice_->CreatePipeline(pd);
+    }
+    // Billboard particles — smoke/flame/spark/halo; depth test, no write, 4x MSAA.
+    // Two flavors: normal alpha blend + additive (GL_SRC_ALPHA, GL_ONE).
+    auto makeParticle = [&](bool additive) -> std::uint64_t {
+        PipelineDesc pd{};
+        pd.vertexShader = "fataka_particle_vertex";
+        pd.fragmentShader = "fataka_particle_fragment";
+        pd.topology = Topology::Triangles;
+        pd.cull = CullMode::None;
+        pd.msaaSamples = 4;
+        pd.depth.enabled = true;
+        pd.depth.write = false;
+        pd.depth.compare = CompareOp::LessEqual;
+        pd.depthFormat = PixelFormat::Depth32Float;
+        pd.colorFormat0 = PixelFormat::BGRA8Unorm;
+        pd.blend.enabled = true;
+        pd.blend.srcColor = BlendFactor::SrcAlpha;
+        pd.blend.dstColor = additive ? BlendFactor::One : BlendFactor::OneMinusSrcAlpha;
+        pd.blend.srcAlpha = BlendFactor::One;
+        pd.blend.dstAlpha = additive ? BlendFactor::One : BlendFactor::OneMinusSrcAlpha;
+        pd.debugName = additive ? "fataka_particle_add" : "fataka_particle_normal";
+        return metalDevice_->CreatePipeline(pd);
+    };
+    metalPsoParticle_ = makeParticle(false);
+    metalPsoParticleAdd_ = makeParticle(true);
 }
 
 #if defined(ELBAHDJA_METAL)
@@ -716,6 +761,105 @@ void NativeEngine::MetalTerrainDraw(const std::uint64_t mesh, int indexCount)
     frameTriangles_ += static_cast<std::uint32_t>(indexCount / 3);
 }
 #endif // ELBAHDJA_METAL
+
+void NativeEngine::MetalWaterDraw()
+{
+    if (!metalDevice_ || metalPsoWater_ == 0 || metalWaterMesh_ == 0) return;
+    metalDevice_->SetPipeline(metalPsoWater_);
+    metalDevice_->SetTexture(0, metalEnvTex_);
+    metalDevice_->SetMeshAndDrawIndexed(metalWaterMesh_, 0, metalWaterIdxCount_, 1);
+    ++frameDrawCalls_;
+    frameTriangles_ += metalWaterIdxCount_ / 3;
+}
+
+void NativeEngine::MetalParticleEmit(const Vec3& camRight, const Vec3& camUp, const Vec3& worldPos, float size,
+                                     float rot, const Vec3& rgb, float alpha, float softness, bool additive)
+{
+    if (!metalDevice_ || metalParticleQuadMesh_ == 0) return;
+    auto* renderer = static_cast<ElBahdja::Render::MetalRenderer*>(metalDevice_.get());
+    ElBahdja::Render::Metal::FatakaParticleUniforms pu{};
+    pu.worldPosSize[0] = worldPos.x; pu.worldPosSize[1] = worldPos.y; pu.worldPosSize[2] = worldPos.z;
+    pu.worldPosSize[3] = size;
+    pu.color[0] = rgb.x; pu.color[1] = rgb.y; pu.color[2] = rgb.z; pu.color[3] = alpha;
+    pu.camRight[0] = camRight.x; pu.camRight[1] = camRight.y; pu.camRight[2] = camRight.z;
+    pu.camUp[0] = camUp.x; pu.camUp[1] = camUp.y; pu.camUp[2] = camUp.z;
+    pu.misc[0] = rot; pu.misc[1] = softness;
+    ElBahdja::Render::MetalRendererSetParticleUniforms(*renderer, pu);
+    metalDevice_->SetPipeline(additive ? metalPsoParticleAdd_ : metalPsoParticle_);
+    metalDevice_->SetMeshAndDrawIndexed(metalParticleQuadMesh_, 0, 6, 1);
+    ++frameDrawCalls_;
+    frameTriangles_ += 2;
+}
+
+void NativeEngine::MetalParticlesDraw(const Vec3& camRight, const Vec3& camUp)
+{
+    if (!metalDevice_ || metalPsoParticle_ == 0) return;
+
+    // 1. Curl-noise cigarette smoke wisps (hero)
+    const Vec3 smokeTint = (timePreset_ == TimeOfDayPreset::GoldenSunset)
+        ? Vec3{0.96f, 0.84f, 0.72f}
+        : (timePreset_ == TimeOfDayPreset::AlgiersNight)
+            ? Vec3{0.62f, 0.72f, 0.86f}
+            : Vec3{0.92f, 0.96f, 1.0f};
+    for (const auto& sp : hero_.GetSmokeParticles())
+    {
+        const float a = Clamp(sp.opacity * (sp.fromMouth ? 0.56f : 0.44f), 0.0f, 0.78f);
+        if (a < 0.01f) continue;
+        MetalParticleEmit(camRight, camUp, sp.position, std::max(0.045f, sp.radiusM * 2.4f), sp.rotation,
+                          smokeTint, a, sp.fromMouth ? 1.35f : 1.65f, false);
+    }
+
+    // 2. Alpha-blended FX (tire drift smoke, gunpowder wisps)
+    for (const auto& p : fxParticles_)
+    {
+        if (p.additive) continue;
+        const float u = Clamp(p.age / std::max(p.life, 0.01f), 0.0f, 1.0f);
+        const float a = p.alpha * (1.0f - u);
+        MetalParticleEmit(camRight, camUp, p.pos, p.size, p.rot, p.color, a, p.softness, false);
+    }
+
+    // 3. Additive glowing FX (lighter sparks, eternal flame embers, night halos)
+    for (const auto& p : fxParticles_)
+    {
+        if (!p.additive) continue;
+        const float u = Clamp(p.age / std::max(p.life, 0.01f), 0.0f, 1.0f);
+        const float a = p.alpha * (1.0f - u * u);
+        MetalParticleEmit(camRight, camUp, p.pos, p.size, p.rot, p.color, a, p.softness, true);
+    }
+
+    if (nightFactor_ > 0.15f)
+    {
+        const Vec3 pPos = hero_.GetState().position;
+        for (const auto& l : lamps_)
+        {
+            if (LengthXZ(l.pos - pPos) > 165.0f) continue;
+            MetalParticleEmit(camRight, camUp, Vec3{l.pos.x, l.pos.y + 6.4f, l.pos.z}, 2.3f, 0.0f,
+                              Vec3{1.0f, 0.78f, 0.36f}, 0.34f * nightFactor_, 2.4f, true);
+        }
+        // Emerald/gold monument night floodlight aura on Maqam Echahid
+        const float my = world_.SampleTerrainHeight(0, 0);
+        MetalParticleEmit(camRight, camUp, Vec3{0.0f, my + 48.0f, 0.0f}, 24.0f, 0.0f,
+                          Vec3{0.25f, 0.95f, 0.58f}, 0.18f * nightFactor_, 2.6f, true);
+    }
+
+    // Flashing Blue/Red Police Barrage DGSN rooftop beacon halos
+    {
+        const Vec3 pPos = hero_.GetState().position;
+        const bool blueOn = (std::fmod(worldTimeS_ * 4.2f, 1.0f) < 0.5f);
+        const float haloAlpha = 0.26f + nightFactor_ * 0.42f;
+        for (const auto& br : barrages_)
+        {
+            if (LengthXZ(br.pos - pPos) > 190.0f) continue;
+            const float c = std::cos(br.yaw), s = std::sin(br.yaw);
+            const float lx = blueOn ? 4.42f : 5.18f;
+            const float bx = br.pos.x + lx * c;
+            const float bz = br.pos.z + lx * s;
+            MetalParticleEmit(camRight, camUp, Vec3{bx, br.pos.y + 3.05f, bz}, 1.45f + nightFactor_ * 1.15f, 0.0f,
+                              blueOn ? Vec3{0.14f, 0.58f, 1.0f} : Vec3{1.0f, 0.16f, 0.12f},
+                              haloAlpha, 2.2f, true);
+        }
+    }
+}
 
 void NativeEngine::MetalPushFrameUniforms(const Mat4& viewProj, const Mat4& lightVP0, const Mat4& lightVP1) const
 {
@@ -922,6 +1066,55 @@ bool NativeEngine::InitMetal()
         skyMd.indexed = true;
         skyMd.debugName = "metal_sky_quad";
         metalSkyMesh_ = metalDevice_->CreateMesh(skyMd, quad, sizeof(quad), quadIdx, sizeof(quadIdx));
+        // Particle billboard quad (same shape; fataka_particle_vertex synthesizes corners from vertex_id).
+        ElBahdja::Render::MeshDesc pqMd{};
+        pqMd.vertexStride = static_cast<std::uint32_t>(sizeof(ElBahdja::Render::Metal::FatakaGpuVertex));
+        pqMd.vertexCount = 4;
+        pqMd.indexCount = 6;
+        pqMd.indexed = true;
+        pqMd.debugName = "metal_particle_quad";
+        metalParticleQuadMesh_ = metalDevice_->CreateMesh(pqMd, quad, sizeof(quad), quadIdx, sizeof(quadIdx));
+        // Algiers Bay water mesh — same warped grid as the GLES build (±2600 m to the horizon).
+        {
+            constexpr int gx = 56, gz = 34;
+            std::vector<ElBahdja::Render::Metal::FatakaGpuVertex> wv(static_cast<std::size_t>((gx + 1) * (gz + 1)));
+            std::vector<std::uint32_t> wi;
+            wi.reserve(static_cast<std::size_t>(gx * gz * 6));
+            for (int j = 0; j <= gz; ++j)
+            {
+                const float tz = static_cast<float>(j) / gz;
+                const float z = Lerp(-2600.0f, -352.0f, tz * tz * 0.45f + tz * 0.55f);
+                for (int i = 0; i <= gx; ++i)
+                {
+                    const float tx = static_cast<float>(i) / gx;
+                    const float x = Lerp(-2600.0f, 2600.0f, tx);
+                    auto& vx = wv[static_cast<std::size_t>(j * (gx + 1) + i)];
+                    vx.position[0] = x; vx.position[1] = -0.25f; vx.position[2] = z;
+                    vx.normal[1] = 1.0f;
+                    vx.uv[0] = x * 0.01f; vx.uv[1] = z * 0.01f;
+                    vx.color[3] = 1.0f;
+                }
+            }
+            for (int j = 0; j < gz; ++j)
+            {
+                for (int i = 0; i < gx; ++i)
+                {
+                    const std::uint32_t row0 = static_cast<std::uint32_t>(j * (gx + 1) + i);
+                    const std::uint32_t row1 = row0 + (gx + 1);
+                    wi.push_back(row0); wi.push_back(row1); wi.push_back(row0 + 1);
+                    wi.push_back(row0 + 1); wi.push_back(row1); wi.push_back(row1 + 1);
+                }
+            }
+            ElBahdja::Render::MeshDesc wmd{};
+            wmd.vertexStride = static_cast<std::uint32_t>(sizeof(ElBahdja::Render::Metal::FatakaGpuVertex));
+            wmd.vertexCount = static_cast<std::uint32_t>(wv.size());
+            wmd.indexCount = static_cast<std::uint32_t>(wi.size());
+            wmd.indexed = true;
+            wmd.debugName = "metal_water_bay";
+            metalWaterMesh_ = metalDevice_->CreateMesh(wmd, wv.data(), wv.size() * sizeof(ElBahdja::Render::Metal::FatakaGpuVertex),
+                                                      wi.data(), wi.size() * sizeof(std::uint32_t));
+            metalWaterIdxCount_ = static_cast<std::uint32_t>(wi.size());
+        }
     }
 
     // Identical time-of-day state init as InitGL (IBL bake happens via metal branch).
@@ -8726,6 +8919,14 @@ void NativeEngine::RenderTerrain(const Mat4& viewProj, const Mat4& lightVP, cons
 
 void NativeEngine::RenderWater(const Mat4& viewProj)
 {
+    (void)viewProj;
+#if defined(ELBAHDJA_METAL)
+    if (metalEnabled_ && metalDevice_ && metalPsoWater_ != 0)
+    {
+        MetalWaterDraw();
+        return;
+    }
+#endif
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDisable(GL_CULL_FACE);
@@ -8752,7 +8953,8 @@ void NativeEngine::RenderWater(const Mat4& viewProj)
     glDisable(GL_BLEND);
 }
 
-void NativeEngine::RenderBatch(const GpuDrawBatch& b, const Mat4& model, const Vec3* colorTint, float emissiveBoost)
+void NativeEngine::RenderBatch(const GpuDrawBatch& b, const Mat4& model, const Vec3* colorTint, float emissiveBoost,
+                               const float (*rigA)[4], const float (*rigB)[4])
 {
 #if defined(ELBAHDJA_METAL)
     if (metalEnabled_ && metalDevice_ != nullptr && b.metalMesh != 0 && b.indexCount > 0)
@@ -8777,6 +8979,8 @@ void NativeEngine::RenderBatch(const GpuDrawBatch& b, const Mat4& model, const V
         p.bumpStrength = b.bumpStrength;
         p.hasTex = hasTex ? 1.0f : 0.0f;
         p.albedo = hasTex ? metalTex_[effSlot] : 0;
+        if (rigA) { for (int i = 0; i < 4; ++i) p.rigA[i] = (*rigA)[i]; }
+        if (rigB) { for (int i = 0; i < 4; ++i) p.rigB[i] = (*rigB)[i]; }
         p.blend = b.alphaBlend;
         p.doubleSided = b.doubleSided;
         MetalDraw(p);
@@ -10469,6 +10673,14 @@ void NativeEngine::RenderAlgerianNpcs(bool shadowOnly, const Mat4* lightVP)
 
 void NativeEngine::RenderParticles(const Mat4& viewProj, const Vec3& camRight, const Vec3& camUp)
 {
+#if defined(ELBAHDJA_METAL)
+    if (metalEnabled_ && metalDevice_ && metalPsoParticle_ != 0)
+    {
+        (void)viewProj;
+        MetalParticlesDraw(camRight, camUp);
+        return;
+    }
+#endif
     glEnable(GL_BLEND);
     glDepthMask(GL_FALSE);
     glDisable(GL_CULL_FACE);
@@ -12226,6 +12438,20 @@ void NativeEngine::RenderAlgiersStreetRealismV9(bool shadowOnly, const Mat4* lig
             const Mat4 fm = Mat4::Translate(attach) * Mat4::RotateY(fl.yawRad) * Mat4::Scale({fl.widthM, fl.heightM, 1.0f});
             if (shadowOnly && lightVP)
             {
+#if defined(ELBAHDJA_METAL)
+                if (metalEnabled_ && metalDevice_ && batchAlgeriaFlag_.metalMesh != 0)
+                {
+                    MetalDrawParams p{};
+                    p.mesh = batchAlgeriaFlag_.metalMesh;
+                    p.indexCount = static_cast<std::uint32_t>(batchAlgeriaFlag_.indexCount);
+                    p.model = fm;
+                    p.doubleSided = true;
+                    p.rigA[0] = 1.0f; p.rigA[1] = fl.phase; p.rigA[3] = -2.0f; // waving flag rig
+                    p.rigB[2] = worldTimeS_;
+                    MetalDrawShadow(p);
+                    continue;
+                }
+#endif
                 const Mat4 lmvp = (*lightVP) * fm;
                 if (shadowLoc_.uRigA >= 0) glUniform4f(shadowLoc_.uRigA, 1.0f, fl.phase, 0.0f, -2.0f);
                 if (shadowLoc_.uRigB >= 0) glUniform4f(shadowLoc_.uRigB, 0.0f, 0.0f, worldTimeS_, 0.0f);
@@ -12237,9 +12463,15 @@ void NativeEngine::RenderAlgiersStreetRealismV9(bool shadowOnly, const Mat4* lig
             }
             else if (!shadowOnly)
             {
-                if (pbrLoc_.uRigA >= 0) glUniform4f(pbrLoc_.uRigA, 1.0f, fl.phase, 0.0f, -2.0f);
-                if (pbrLoc_.uRigB >= 0) glUniform4f(pbrLoc_.uRigB, 0.0f, 0.0f, worldTimeS_, 0.0f);
+                const float rigA[4] = {1.0f, fl.phase, 0.0f, -2.0f};
+                const float rigB[4] = {0.0f, 0.0f, worldTimeS_, 0.0f};
+#if defined(ELBAHDJA_METAL)
+                RenderBatch(batchAlgeriaFlag_, fm, nullptr, 1.0f, &rigA, &rigB);
+#else
+                if (pbrLoc_.uRigA >= 0) glUniform4f(pbrLoc_.uRigA, rigA[0], rigA[1], rigA[2], rigA[3]);
+                if (pbrLoc_.uRigB >= 0) glUniform4f(pbrLoc_.uRigB, rigB[0], rigB[1], rigB[2], rigB[3]);
                 RenderBatch(batchAlgeriaFlag_, fm);
+#endif
             }
         }
         glEnable(GL_CULL_FACE);

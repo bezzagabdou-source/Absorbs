@@ -1370,3 +1370,169 @@ fragment float4 fataka_terrain_fragment(
     }
     return float4(outCol, 1.0);
 }
+
+// ============================================================================
+// Bay of Algiers water — Gerstner swells + multi-octave normal + caustics +
+// jewel-tone depth gradient + cube-map sky reflection + filmic grade.
+// Faithful port of kWaterVert/kWaterFrag (GLES3). Blend on, depth LessEqual.
+// ============================================================================
+struct WaterVertexOut
+{
+    float4 position [[position]];
+    float3 worldPos;
+    float crest;
+};
+
+vertex WaterVertexOut fataka_water_vertex(
+    uint vertexID                      [[vertex_id]],
+    device const GpuVertex* vertices   [[buffer(0)]],
+    constant FatakaFrame& frame        [[buffer(2)]])
+{
+    GpuVertex v = vertices[vertexID];
+    float3 p = float3(v.position);
+    float t = frame.time;
+    // 4 directional Gerstner swells rolling toward the Algiers corniche (-Z -> +Z)
+    float ph1 = dot(p.xz, float2(0.055,  0.072)) - t * 1.45;
+    float ph2 = dot(p.xz, float2(-0.088, 0.064)) - t * 1.18;
+    float ph3 = dot(p.xz, float2(0.145, -0.095)) - t * 1.92;
+    float ph4 = dot(p.xz, float2(-0.210, 0.175)) - t * 2.35;
+    float dy = sin(ph1) * 0.24 + sin(ph2) * 0.17 + sin(ph3) * 0.09 + sin(ph4) * 0.05;
+    p.x += cos(ph1) * 0.14 - cos(ph2) * 0.11;
+    p.z += cos(ph1) * 0.18 + cos(ph2) * 0.08;
+    p.y += dy;
+    WaterVertexOut out;
+    out.worldPos = p;
+    out.crest = clamp((dy + 0.12) * 1.65, 0.0, 1.0);
+    out.position = frame.viewProj * float4(p, 1.0);
+    return out;
+}
+
+static float waveHeight(float2 p, float t)
+{
+    float h = 0.0;
+    h += sin(p.x * 0.16 + p.y * 0.12 - t * 1.75) * 0.34;
+    h += cos(p.y * 0.24 - p.x * 0.18 - t * 1.42) * 0.26;
+    h += sin((p.x + p.y * 1.25) * 0.48 + t * 2.45) * 0.14;
+    h += cos((p.x * 1.35 - p.y) * 0.86 - t * 3.10) * 0.08;
+    h += sin((p.x * 2.1 + p.y * 1.9) * 0.92 + t * 3.85) * 0.04;
+    return h;
+}
+
+fragment float4 fataka_water_fragment(
+    WaterVertexOut in                  [[stage_in]],
+    texturecube<float> envMap          [[texture(0)]],
+    sampler linearSampler              [[sampler(0)]],
+    constant FatakaFrame& frame        [[buffer(2)]])
+{
+    float2 p = in.worldPos.xz;
+    const float3 camPos = frame.camPosExposure.xyz;
+    const float t = frame.time;
+    float dist = length(camPos - in.worldPos);
+    // Analytic multi-octave normal attenuated gracefully with distance
+    float eps = 0.35;
+    float hC = waveHeight(p, t);
+    float hX = waveHeight(p + float2(eps, 0.0), t);
+    float hZ = waveHeight(p + float2(0.0, eps), t);
+    float normFade = mix(0.24, 0.06, clamp((dist - 120.0) / 700.0, 0.0, 1.0));
+    float3 N = normalize(float3((hC - hX) / eps * normFade, 1.0, (hC - hZ) / eps * normFade));
+    float3 V = normalize(camPos - in.worldPos);
+    float3 L = normalize(frame.sunDirNight.xyz);
+    float3 H = normalize(L + V);
+
+    float ndv = max(dot(N, V), 0.001);
+    float fres = 0.02 + 0.98 * pow(1.0 - ndv, 4.2);
+
+    // Jewel-toned Bay of Algiers depth gradient: abyssal cobalt -> azure -> emerald-turquoise
+    float3 abyssSea   = float3(0.004, 0.052, 0.21);
+    float3 midAzure   = float3(0.008, 0.145, 0.36);
+    float3 shallowTur = float3(0.014, 0.34,  0.47);
+    float midT   = smoothstep(-820.0, -470.0, in.worldPos.z);
+    float shoreT = smoothstep(-490.0, -360.0, in.worldPos.z);
+    float3 waterCol = mix(mix(abyssSea, midAzure, midT), shallowTur, shoreT);
+
+    // Dual-layer sunlit shallow-water caustics near the corniche & harbor seawall
+    if (shoreT > 0.01)
+    {
+        float c1 = abs(sin(p.x * 0.62 + sin(p.y * 0.45 + t * 1.4)) * cos(p.y * 0.58 - t * 1.1));
+        float c2 = abs(sin(p.x * 0.94 - t * 1.6) * cos((p.x + p.y) * 0.72 + t * 1.3));
+        float caust = pow(clamp(1.0 - min(c1, c2), 0.0, 1.0), 4.0);
+        waterCol += float3(0.09, 0.28, 0.30) * caust * shoreT * (1.0 - clamp(dist / 450.0, 0.0, 1.0));
+    }
+
+    // Translucent emerald subsurface wave-crest scatter toward the sun
+    float sss = pow(max(dot(V, -L + N * 0.4), 0.0), 3.0) * in.crest;
+    waterCol += float3(0.02, 0.32, 0.38) * frame.sunColor.rgb * sss * 0.24;
+
+    // Real sky cubemap reflection + warm horizon mirror + dual-lobe Mediterranean sun glitter
+    float3 R = reflect(-V, N);
+    float3 cubeSky = envMap.sample(linearSampler, float3(R.x, max(R.y, 0.015), R.z), level(0.35)).rgb * 3.0;
+    float3 skyRefl = mix(mix(frame.fogColorFogStart.rgb * 0.92, frame.skyColor.rgb * 1.18,
+                             smoothstep(0.0, 0.55, max(R.y, 0.0))), cubeSky * 0.72, 0.68);
+    float3 col = mix(waterCol, skyRefl, clamp(fres * 0.86 + 0.06, 0.0, 0.92));
+    col += frame.sunColor.rgb * (pow(max(dot(N, H), 0.0), 320.0) * 2.15 + pow(max(dot(N, H), 0.0), 48.0) * 0.14);
+
+    // Wind whitecaps on open-sea swells + lacy shoreline breaking foam
+    float cap = smoothstep(0.76, 0.98, in.crest) * smoothstep(0.32, 0.68, hC + 0.3) * (1.0 - clamp(dist / 650.0, 0.0, 1.0));
+    float surfWave = 0.5 + 0.5 * sin(in.worldPos.z * 0.62 - t * 3.1 + sin(p.x * 0.19) * 1.8);
+    float shoreFoam = smoothstep(-400.0, -366.0, in.worldPos.z) * smoothstep(0.30, 0.85, surfWave);
+    float foamAmt = clamp(shoreFoam * 0.62 + cap * 0.24, 0.0, 0.72);
+    col = mix(col, float3(0.74, 0.86, 0.92), foamAmt);
+
+    float fogT = clamp((dist - 460.0) / 1780.0, 0.0, 0.82);
+    col = mix(col, frame.fogColorFogStart.rgb, fogT);
+    return float4(pow(clamp(col, 0.0, 0.96), float3(1.0 / 2.2)), 0.97);
+}
+
+// ============================================================================
+// Billboard particles — soft 3D smoke/flame/spark/halo quads (smoke wisps,
+// drift smoke, muzzle flashes, eternal flame embers, lamp halos, DGSN beacons).
+// Faithful port of kParticleVert/kParticleFrag (GLES3). Per-particle uniforms.
+// ============================================================================
+struct FatakaParticle
+{
+    float4 worldPosSize;   // xyz = world pos, w = size (meters, half-extent)
+    float4 color;          // rgba (alpha premultiplied at draw time)
+    float4 camRight;       // xyz
+    float4 camUp;          // xyz
+    float4 misc;           // x = rot (radians), y = softness
+};
+
+struct ParticleVertexOut
+{
+    float4 position [[position]];
+    float2 uv;
+};
+
+vertex ParticleVertexOut fataka_particle_vertex(
+    uint vid                             [[vertex_id]],
+    constant FatakaFrame& frame          [[buffer(2)]],
+    constant FatakaParticle& billboard   [[buffer(5)]])
+{
+    // Corner (-1..1) synthesized from vertex_id — indexed draw of 4 corners.
+    float2 corner = float2(-1.0, -1.0);
+    if (vid == 1u)      { corner = float2(1.0, -1.0); }
+    else if (vid == 2u) { corner = float2(-1.0, 1.0); }
+    else if (vid >= 3u) { corner = float2(1.0, 1.0); }
+
+    float c = cos(billboard.misc.x), s = sin(billboard.misc.x);
+    float2 r = float2(corner.x * c - corner.y * s, corner.x * s + corner.y * c);
+    float3 wp = billboard.worldPosSize.xyz + (billboard.camRight.xyz * r.x + billboard.camUp.xyz * r.y) * billboard.worldPosSize.w;
+
+    ParticleVertexOut out;
+    out.uv = corner;
+    out.position = frame.viewProj * float4(wp, 1.0);
+    return out;
+}
+
+fragment float4 fataka_particle_fragment(
+    ParticleVertexOut in                [[stage_in]],
+    constant FatakaParticle& billboard  [[buffer(5)]])
+{
+    float2 vUV = in.uv;
+    float r = length(vUV);
+    if (r >= 1.0) { discard_fragment(); }
+    float falloff = pow(1.0 - r * r, max(billboard.misc.y, 0.5));
+    // Subtle swirling noise inside smoke wisps
+    float wisp = 0.80 + 0.20 * sin(vUV.x * 4.5 + vUV.y * 3.8);
+    return float4(billboard.color.rgb, billboard.color.a * falloff * wisp);
+}
