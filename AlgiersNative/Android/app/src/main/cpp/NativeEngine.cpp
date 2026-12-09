@@ -263,12 +263,30 @@ NativeEngine::NativeEngine()
         cars_.emplace_back(spec);
     }
 
+    // v21.0.0: 3 geared hyper sport machines (factory public specs — see VehicleSpecs.h sources)
+    {
+        const auto bikeCatalog = Core::GetSportBikeCatalog();
+        bikes_.reserve(bikeCatalog.size());
+        for (const auto& spec : bikeCatalog)
+        {
+            bikes_.emplace_back(spec);
+        }
+    }
+
     // v16.0.0: Spawn Hero cleanly on sunlit Riadh El Feth promenade (r=48m, well south of 42.2m Maqam outer curb!)
     hero_.Reset({0.0f, 42.0f, 48.0f}, 0.0f, world_);
     hero_.MutableState().outfit = GetLacostePreset(0);
 
     // v16.0.0: Yamaha TMAX 560 parked cleanly beside hero on flat granite promenade (r=48.7m — NEVER inside Maqam stairs!)
     tmax_.Reset({4.8f, 42.0f, 48.5f}, DegToRad(-24.0f), world_);
+
+    // v21.0.0: Hyperbikes parked as a proper Maqam showcase row (R1 leads, ZX-10R, then the MT-09 naked)
+    if (bikes_.size() >= 3)
+    {
+        bikes_[0].Reset({ 8.6f, 42.0f, 50.6f}, DegToRad(-32.0f), world_); // Yamaha YZF-R1 — Icon Blue
+        bikes_[1].Reset({12.4f, 42.0f, 51.4f}, DegToRad(-14.0f), world_); // Kawasaki ZX-10R — KRT lime
+        bikes_[2].Reset({16.2f, 42.0f, 52.4f}, DegToRad(  6.0f), world_); // Yamaha MT-09 — Cyan Storm
+    }
 
     // v18.0.0: Iconic showcase parking bays facing Maqam Echahid — led by the hero BMW M4 Competition G82 @m4abod!
     struct ParkSpot { float x, z, yawDeg; };
@@ -1219,6 +1237,7 @@ void NativeEngine::ShutdownGL()
     meshWheel3d_.Destroy();
     for (int qp = 0; qp < 4; ++qp) meshQamisPart_[qp].Destroy();
     meshTmax_.Destroy();
+    for (auto& bm : meshBikes_) bm.Destroy();
     meshMotoDriver_.Destroy();
     meshMotoCoxi_.Destroy();
     meshMotoJockey_.Destroy();
@@ -2641,7 +2660,8 @@ GpuMesh NativeEngine::UploadSceneModel(const AssetForge::SceneModel& model, floa
                                mn.find("Symbol") != std::string::npos || mn.find("Golf") != std::string::npos ||
                                mn.find("Clio") != std::string::npos || mn.find("Peugeot") != std::string::npos ||
                                mn.find("Dacia") != std::string::npos || mn.find("Hyundai") != std::string::npos ||
-                               mn.find("Moto_") != std::string::npos);
+                               mn.find("Moto_") != std::string::npos ||
+                               mn.find("Bike_") != std::string::npos); // v21.0.0 hyperbikes: zero-transparency contract
         if (isVehMat)
         {
             b.alpha = 1.0f;
@@ -3411,6 +3431,12 @@ void NativeEngine::BuildStaticWorldMeshes()
 void NativeEngine::BuildCharacterAndVehicleMeshes()
 {
     meshTmax_       = UploadSceneModel(AssetForge::BuildYamahaTMAX560(), 0.88f);
+    meshBikes_.clear();
+    meshBikes_.reserve(Core::GetSportBikeCatalog().size());
+    for (const auto& bikeSpec : Core::GetSportBikeCatalog())
+    {
+        meshBikes_.push_back(UploadSceneModel(AssetForge::BuildSportBike(bikeSpec), 0.90f, static_cast<float>(bikeSpec.paintFinish)));
+    }
     meshMotoDriver_ = UploadSceneModel(AssetForge::BuildMotoDriver150(), 0.86f);
     meshMotoCoxi_   = UploadSceneModel(AssetForge::BuildMotoCoxi115(),   0.88f);
     meshMotoJockey_ = UploadSceneModel(AssetForge::BuildMotoJockey125(), 0.86f);
@@ -4261,20 +4287,27 @@ void NativeEngine::ResolveVehicleToVehicleAndHero()
         return 0.0f;
     };
 
-    auto& tms = tmax_.MutableState();
-    // TMAX vs all 7 non-hidden parked/driven cars
-    if (!tmaxHidden_ || activeVehicleIdx_ == 0)
-    for (size_t i = 0; i < cars_.size(); ++i)
+    Core::TwoWheelerSim& tms = *ActiveTwoWheeler();
+    // Every visible two-wheeler (TMAX + hyperbikes) vs all 7 non-hidden parked/driven cars
+    for (size_t twI = 0; twI < (1 + bikes_.size()); ++twI)
     {
-        if (carHidden_[i] && activeVehicleIdx_ != static_cast<int>(i + 1)) continue;
-        auto& cms = cars_[i].MutableState();
-        const float imp = pushPair(tms.position, tms.velocity, 0.90f, activeVehicleIdx_ == 0,
-                                   cms.position, cms.velocity, 1.58f, activeVehicleIdx_ == static_cast<int>(i + 1));
-        if (imp > 4.2f)
+        Core::TwoWheelerSim* tw = (twI == 0) ? static_cast<Core::TwoWheelerSim*>(&tmax_)
+                                             : static_cast<Core::TwoWheelerSim*>(&bikes_[twI - 1]);
+        const int twIdx = (twI == 0) ? 0 : (kSportBikeIdxBase + static_cast<int>(twI - 1));
+        const bool twHidden = (twI == 0) ? tmaxHidden_ : bikeHidden_[twI - 1];
+        if (twHidden && activeVehicleIdx_ != twIdx) continue;
+        for (size_t i = 0; i < cars_.size(); ++i)
         {
-            SpawnImpactSparks((tms.position + cms.position) * 0.5f, 8);
-            PushAudio(AE_CRASH);
-            camShake_ = std::min(0.45f, imp * 0.03f);
+            if (carHidden_[i] && activeVehicleIdx_ != static_cast<int>(i + 1)) continue;
+            auto& cms = cars_[i].MutableState();
+            const float imp = pushPair(tw->GetPosition(), tw->GetVelocity(), 0.90f, activeVehicleIdx_ == twIdx,
+                                       cms.position, cms.velocity, 1.58f, activeVehicleIdx_ == static_cast<int>(i + 1));
+            if (imp > 4.2f)
+            {
+                SpawnImpactSparks((tw->GetPosition() + cms.position) * 0.5f, 8);
+                PushAudio(AE_CRASH);
+                camShake_ = std::min(0.45f, imp * 0.03f);
+            }
         }
     }
     // Car vs Car solid bumper bumps (skip hidden swapped cars!)
@@ -4304,13 +4337,13 @@ void NativeEngine::ResolveVehicleToVehicleAndHero()
         {
             auto& ag = trAgents[ti];
             Vec3 av{std::sin(ag.yawRad) * ag.speedMs, 0.0f, -std::cos(ag.yawRad) * ag.speedMs};
-            if (activeVehicleIdx_ == 0)
+            if (IsTwoWheelerIndex(activeVehicleIdx_))
             {
-                const float imp = pushPair(tms.position, tms.velocity, 0.92f, true, ag.position, av, 1.72f, false);
+                const float imp = pushPair(tms.GetPosition(), tms.GetVelocity(), 0.92f, true, ag.position, av, 1.72f, false);
                 if (imp > 0.25f) { ++collisionAccum_; traffic_.NotifyBump(static_cast<int>(ti)); }
-                if (imp > 4.0f) { SpawnImpactSparks((tms.position + ag.position) * 0.5f, 8); PushAudio(AE_CRASH); camShake_ = std::min(0.42f, imp * 0.03f); }
+                if (imp > 4.0f) { SpawnImpactSparks((tms.GetPosition() + ag.position) * 0.5f, 8); PushAudio(AE_CRASH); camShake_ = std::min(0.42f, imp * 0.03f); }
             }
-            else if (activeVehicleIdx_ >= 1)
+            else if (IsCarIndex(activeVehicleIdx_))
             {
                 auto& cms = cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].MutableState();
                 const float imp = pushPair(cms.position, cms.velocity, 1.65f, true, ag.position, av, 1.72f, false);
@@ -4319,19 +4352,28 @@ void NativeEngine::ResolveVehicleToVehicleAndHero()
             }
         }
         // Hard Mosque & Grand Café Sanctuary Vehicle-Exclusion Guard (ZERO vehicle EVER enters a mosque or café!)
-        EnforceVehicleSanctuaryExclusion(tms.position, tms.velocity, 1.15f);
+        EnforceVehicleSanctuaryExclusion(tms.GetPosition(), tms.GetVelocity(), 1.15f);
+        for (auto& bike : bikes_)
+        {
+            EnforceVehicleSanctuaryExclusion(bike.GetPosition(), bike.GetVelocity(), 1.05f);
+        }
         for (auto& c : cars_)
         {
             auto& cs = c.MutableState();
             EnforceVehicleSanctuaryExclusion(cs.position, cs.velocity, 2.20f);
         }
     }
-    // On-foot Hero vs non-hidden TMAX & cars (never clip through visible vehicles, never bump hidden swapped cars!)
+    // On-foot Hero vs non-hidden two-wheelers & cars (never clip through visible vehicles, never bump hidden swapped cars!)
     if (activeVehicleIdx_ == -1)
     {
         auto& hms = hero_.MutableState();
         Vec3 dummyV{0, 0, 0};
-        if (!tmaxHidden_ && pushPair(hms.position, hms.velocity, 0.44f, true, tms.position, dummyV, 0.82f, false) > 0.1f) ++collisionAccum_;
+        if (!tmaxHidden_ && pushPair(hms.position, hms.velocity, 0.44f, true, tms.GetPosition(), dummyV, 0.82f, false) > 0.1f) ++collisionAccum_;
+        for (size_t bi = 0; bi < bikes_.size(); ++bi)
+        {
+            if (bikeHidden_[bi]) continue;
+            if (pushPair(hms.position, hms.velocity, 0.44f, true, bikes_[bi].GetPosition(), dummyV, 0.72f, false) > 0.1f) ++collisionAccum_;
+        }
         for (size_t ci = 0; ci < cars_.size(); ++ci)
         {
             if (carHidden_[ci]) continue;
@@ -4490,10 +4532,15 @@ bool NativeEngine::IsPointClearForNpc(float x, float z, float radiusM, bool allo
         const float lz = -dx * ob.sinY + dz * ob.cosY;
         if (std::abs(lx) < ob.hx + radiusM && std::abs(lz) < ob.hz + radiusM) return false;
     }
-    // Check player parked cars & TMAX
+    // Check player parked two-wheelers (TMAX + hyperbikes) & cars
     {
         const auto& tp = tmax_.GetState().position;
         if (std::hypot(x - tp.x, z - tp.z) < 1.85f + radiusM) return false;
+        for (const auto& bike : bikes_)
+        {
+            const auto& bp = bike.GetState().position;
+            if (std::hypot(x - bp.x, z - bp.z) < 1.45f + radiusM) return false;
+        }
         for (const auto& c : cars_)
         {
             const auto& cp = c.GetState().position;
@@ -4934,21 +4981,22 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
             { std::lock_guard<std::mutex> slk(shieldMtx_); shield_.GrantTeleportToken(18); }
             const int v = static_cast<int>(std::round(value));
             const int prevIdx = activeVehicleIdx_;
-            const Vec3 rawBase = (prevIdx == 0) ? tmax_.GetState().position
-                               : (prevIdx >= 1) ? cars_[static_cast<size_t>(prevIdx - 1)].GetState().position
+            const Vec3 rawBase = IsTwoWheelerIndex(prevIdx) ? ActiveTwoWheeler()->GetPosition()
+                               : (IsCarIndex(prevIdx)) ? cars_[static_cast<size_t>(prevIdx - 1)].GetState().position
                                : hero_.GetState().position + Vec3{std::sin(hero_.GetState().yawRad) * 3.2f, 0, -std::cos(hero_.GetState().yawRad) * 3.2f};
-            const float yaw = (prevIdx == 0) ? tmax_.GetState().yawRad
-                            : (prevIdx >= 1) ? cars_[static_cast<size_t>(prevIdx - 1)].GetState().yawRad
+            const float yaw = IsTwoWheelerIndex(prevIdx) ? ActiveTwoWheeler()->GetYaw()
+                            : (IsCarIndex(prevIdx)) ? cars_[static_cast<size_t>(prevIdx - 1)].GetState().yawRad
                             : hero_.GetState().yawRad;
             // v12.0.0: Safe spawn clearance check so showroom vehicles NEVER spawn trapped inside a wall!
-            const float spawnRad = (v == 0 || (v >= 31 && v <= 36)) ? 0.95f : 1.55f;
+            const float spawnRad = (v == 0 || (v >= 31 && v <= 36) || (v >= 97 && v <= 99)) ? 0.95f : 1.55f;
             const Vec3 heroRef = hero_.GetState().position;
             const Vec3 basePos = (prevIdx == -1) ? FindSafeStandingPos(rawBase, spawnRad, yaw, &heroRef) : rawBase;
             heroCrouchToggle_ = false;
             heroInCover_ = false;
             // v7.0.0: Hide previous vehicle immediately when swapping so two cars NEVER stack at the same spot!
             if (prevIdx == 0) tmaxHidden_ = true;
-            else if (prevIdx >= 1 && prevIdx <= 7) carHidden_[prevIdx - 1] = true;
+            else if (IsTwoWheelerIndex(prevIdx)) bikeHidden_[prevIdx - kSportBikeIdxBase] = true;
+            else if (IsCarIndex(prevIdx)) carHidden_[prevIdx - 1] = true;
             sittingInCafe_ = false;
             salat_.CancelPrayer();
             mountAnimT_ = 1.0f;
@@ -5024,6 +5072,21 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
                 activeVehicleIdx_ = 0;
                 hero_.BeginMountVehicle(0, true);
                 PushAudio(AE_SCOOTER_REV);
+            }
+            else if (v >= 97 && v <= 99)
+            {
+                // v21.0.0 FORZA-GRADE: 3 geared factory hyper sport bikes with published specs!
+                // 97 = Yamaha YZF-R1 (Icon Blue, CP4 crossplane, 200 PS) · 98 = Kawasaki Ninja ZX-10R (KRT Lime, 203 PS)
+                // 99 = Yamaha MT-09 (Cyan Storm, CP3 triple, 119 PS)
+                const int bikeSlot = v - 97;
+                bikeHidden_[bikeSlot] = false;
+                bikes_[static_cast<size_t>(bikeSlot)].Reset(basePos, yaw, world_);
+                activeVehicleIdx_ = kSportBikeIdxBase + bikeSlot;
+                activeMotoGlbSlot_ = -1;
+                activeCustomMoto_ = 0;
+                hero_.BeginMountVehicle(activeVehicleIdx_, true);
+                PushAudio(AE_SCOOTER_REV);
+                PushAudio(AE_HORN_DZ);
             }
             camYawRad_ = yaw;
             break;
@@ -5589,20 +5652,20 @@ std::string NativeEngine::GetLastInitError() const
 void NativeEngine::MountNearestOrExit()
 {
     { std::lock_guard<std::mutex> slk(shieldMtx_); shield_.GrantTeleportToken(14); }
-    if (activeVehicleIdx_ == 0)
+    if (IsTwoWheelerIndex(activeVehicleIdx_))
     {
-        // Dismount Yamaha TMAX 560 gracefully at a 100% collider-clear spot (NEVER trapped inside a wall!)
-        const auto& ts = tmax_.GetState();
-        const Vec3 left{-std::cos(ts.yawRad), 0.0f, -std::sin(ts.yawRad)};
-        const Vec3 safeExit = FindSafeStandingPos(ts.position + left * 1.55f, 0.54f, ts.yawRad, &ts.position);
+        // Dismount two-wheeler gracefully at a 100% collider-clear spot (NEVER trapped inside a wall!)
+        const Core::TwoWheelerSim& ts = *ActiveTwoWheeler();
+        const Vec3 left{-std::cos(ts.GetYaw()), 0.0f, -std::sin(ts.GetYaw())};
+        const Vec3 safeExit = FindSafeStandingPos(ts.GetPosition() + left * 1.55f, 0.54f, ts.GetYaw(), &ts.GetPosition());
         hero_.BeginDismountVehicle(safeExit, world_);
-        hero_.MutableState().yawRad = ts.yawRad;
+        hero_.MutableState().yawRad = ts.GetYaw();
         heroCrouchToggle_ = false;
         heroInCover_ = false;
         activeVehicleIdx_ = -1;
         return;
     }
-    if (activeVehicleIdx_ >= 1 && activeVehicleIdx_ <= static_cast<int>(cars_.size()))
+    if (IsCarIndex(activeVehicleIdx_))
     {
         // v12.0.0: Preserve exact wheel spin/steer AND exact carGlbSlot_[ci] (ZERO color/model morph on exit!)
         const size_t ci = static_cast<size_t>(activeVehicleIdx_ - 1);
@@ -5626,12 +5689,12 @@ void NativeEngine::MountNearestOrExit()
         heroCrouchToggle_ = false;
         heroInCover_ = false;
         activeVehicleIdx_ = nearVehicleIdx_;
-        if (activeVehicleIdx_ == 0)
+        if (IsTwoWheelerIndex(activeVehicleIdx_))
         {
-            hero_.BeginMountVehicle(0, true);
-            camYawRad_ = tmax_.GetState().yawRad;
-            PushAudio(AE_TMAX_BEEP);
-            PushAudio(AE_VOICE_MOUNT_TMAX);
+            hero_.BeginMountVehicle(activeVehicleIdx_, true);
+            camYawRad_ = ActiveTwoWheeler()->GetYaw();
+            if (activeVehicleIdx_ == 0) { PushAudio(AE_TMAX_BEEP); PushAudio(AE_VOICE_MOUNT_TMAX); }
+            else { PushAudio(AE_SCOOTER_REV); PushAudio(AE_VOICE_MOUNT_TMAX); }
         }
         else
         {
@@ -5731,26 +5794,35 @@ void NativeEngine::CycleAndMountNextVehicle()
 {
     const int prevIdx = activeVehicleIdx_;
     const Vec3 curPos = (prevIdx == -1) ? hero_.GetState().position
-                      : (prevIdx == 0)  ? tmax_.GetState().position
+                      : IsTwoWheelerIndex(prevIdx) ? ActiveTwoWheeler()->GetPosition()
                       : cars_[static_cast<size_t>(prevIdx - 1)].GetState().position;
     const float curYaw = (prevIdx == -1) ? hero_.GetState().yawRad
-                       : (prevIdx == 0)  ? tmax_.GetState().yawRad
+                       : IsTwoWheelerIndex(prevIdx) ? ActiveTwoWheeler()->GetYaw()
                        : cars_[static_cast<size_t>(prevIdx - 1)].GetState().yawRad;
 
     // v7.0.0: Hide previous vehicle immediately when cycling so new car cleanly replaces old car!
     if (prevIdx == 0) tmaxHidden_ = true;
-    else if (prevIdx >= 1 && prevIdx <= 7) carHidden_[prevIdx - 1] = true;
+    else if (IsTwoWheelerIndex(prevIdx)) bikeHidden_[prevIdx - kSportBikeIdxBase] = true;
+    else if (IsCarIndex(prevIdx)) carHidden_[prevIdx - 1] = true;
 
-    const int nextIdx = (prevIdx + 1) % (1 + static_cast<int>(cars_.size()));
+    // v21.0.0 cycle: TMAX -> 3 hyperbikes -> Algerian cars -> back to the TMAX!
+    static constexpr int kCycleOrder[] = { 0, kSportBikeIdxBase + 0, kSportBikeIdxBase + 1, kSportBikeIdxBase + 2,
+                                           1, 2, 3, 4, 5, 6, 7 };
+    constexpr int kCycleCount = static_cast<int>(sizeof(kCycleOrder) / sizeof(kCycleOrder[0]));
+    int curSlot = 0;
+    for (int k = 0; k < kCycleCount; ++k)
+        if (kCycleOrder[k] == prevIdx) { curSlot = k; break; }
+    const int nextIdx = kCycleOrder[(curSlot + 1) % kCycleCount];
     { std::lock_guard<std::mutex> slk(shieldMtx_); shield_.GrantTeleportToken(14); }
     activeVehicleIdx_ = nextIdx;
     customCarGlbOverride_ = -1;
-    if (nextIdx == 0)
+    if (IsTwoWheelerIndex(nextIdx))
     {
-        tmaxHidden_ = false;
+        if (nextIdx != 0) bikeHidden_[nextIdx - kSportBikeIdxBase] = false;
+        else tmaxHidden_ = false;
         activeMotoGlbSlot_ = -1;
-        tmax_.Reset(curPos, curYaw, world_);
-        hero_.BeginMountVehicle(0, true);
+        ActiveTwoWheeler()->Reset(curPos, curYaw, world_);
+        hero_.BeginMountVehicle(nextIdx, true);
         PushAudio(AE_TMAX_BEEP);
         PushAudio(AE_VOICE_MOUNT_TMAX);
     }
@@ -5768,8 +5840,8 @@ void NativeEngine::CycleAndMountNextVehicle()
 
 void NativeEngine::SnapCameraImmediate()
 {
-    const Vec3 focus = (activeVehicleIdx_ == 0) ? (tmax_.GetState().position + Vec3{0, 1.38f, 0})
-                     : (activeVehicleIdx_ >= 1) ? (cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().position + Vec3{0, 1.55f, 0})
+    const Vec3 focus = IsTwoWheelerIndex(activeVehicleIdx_) ? (ActiveTwoWheeler()->GetPosition() + Vec3{0, 1.38f, 0})
+                     : IsCarIndex(activeVehicleIdx_) ? (cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().position + Vec3{0, 1.55f, 0})
                      : (hero_.GetState().position + Vec3{0, 1.55f, 0});
     const float dist = (activeVehicleIdx_ == -1) ? 4.55f : 6.1f;
     const float pitch = 0.24f;
@@ -5837,11 +5909,20 @@ void NativeEngine::TeleportToDistrict(int idx)
             bool dummyM = false;
             const float ty = SampleWalkableFloorY(tx, tz, dummyM);
             tmax_.Reset({tx, ty, tz}, yaw - 0.42f, world_);
+            // Hyperbikes stage themselves beside the TMAX in a rider-ready arc!
+            for (size_t bi = 0; bi < bikes_.size(); ++bi)
+            {
+                const float bx = tx + 3.8f + static_cast<float>(bi) * 3.6f;
+                const float bz = tz + 1.6f + static_cast<float>(bi) * 1.1f;
+                bool dummyM2 = false;
+                const float by = SampleWalkableFloorY(bx, bz, dummyM2);
+                bikes_[bi].Reset({bx, by, bz}, yaw - 0.42f + DegToRad(18.0f * static_cast<float>(bi + 1)), world_);
+            }
         }
     }
-    else if (activeVehicleIdx_ == 0)
+    else if (IsTwoWheelerIndex(activeVehicleIdx_))
     {
-        tmax_.Reset({sp.x, y, sp.z}, yaw, world_);
+        ActiveTwoWheeler()->Reset({sp.x, y, sp.z}, yaw, world_);
     }
     else
     {
@@ -6445,71 +6526,88 @@ void NativeEngine::StepSimulation(float dt)
     // v17.0.0 CRITICAL FIX: brake MUST be 0.0f for parked vehicles! (brake=0.85f triggered automatic reverse gear on ALL 7 parked cars!)
     const Core::VehicleControlInput parkedIn{0.0f, 0.0f, 0.0f, true, false, false, false, false, false};
 
-    // Step Yamaha TMAX 560 + substepped anti-tunneling solid barrier collision!
+    // Step Yamaha TMAX 560 + 3 hyperbikes (player-driven gets vIn, parked get neutral) + substepped anti-tunneling solid barrier collision!
     const Vec3 prevTmax = tmax_.GetState().position;
+    std::array<Vec3, 3> prevBikePos{};
+    for (size_t bi = 0; bi < bikes_.size() && bi < prevBikePos.size(); ++bi)
+    {
+        prevBikePos[bi] = bikes_[bi].GetState().position;
+    }
     tmax_.Step((activeVehicleIdx_ == 0) ? vIn : parkedIn, world_, dt);
+    for (size_t bi = 0; bi < bikes_.size(); ++bi)
+    {
+        const bool drivenBike = (activeVehicleIdx_ == kSportBikeIdxBase + static_cast<int>(bi));
+        bikes_[bi].Step(drivenBike ? vIn : parkedIn, world_, dt);
+    }
+    // Anti-tunneling barrier resolve for EVERY two-wheeler (TMAX + hyperbikes)
+    auto resolveTwoWheelerBarriers = [&](Core::TwoWheelerSim& tw, const Vec3& prevPos, bool playerDriven)
     {
         float bImp = 0.0f;
-        auto& tms = tmax_.MutableState();
         bool hitB = false;
-        const float tDisp = LengthXZ(tms.position - prevTmax);
-        if (activeVehicleIdx_ == 0 && tDisp > 1.0f)
+        Vec3& twPos = tw.GetPosition();
+        Vec3& twVel = tw.GetVelocity();
+        const float tDisp = LengthXZ(twPos - prevPos);
+        if (playerDriven && tDisp > 1.0f)
         {
             const int sub = std::min(4, static_cast<int>(std::ceil(tDisp / 0.95f)));
-            Vec3 sw = prevTmax;
+            Vec3 sw = prevPos;
             for (int si = 1; si <= sub; ++si)
             {
-                sw.x = Lerp(prevTmax.x, tms.position.x, static_cast<float>(si) / static_cast<float>(sub));
-                sw.z = Lerp(prevTmax.z, tms.position.z, static_cast<float>(si) / static_cast<float>(sub));
+                sw.x = Lerp(prevPos.x, twPos.x, static_cast<float>(si) / static_cast<float>(sub));
+                sw.z = Lerp(prevPos.z, twPos.z, static_cast<float>(si) / static_cast<float>(sub));
                 float sImp = 0.0f;
-                if (ResolveCircleBarriers(sw, tms.velocity, 0.92f, sImp))
+                if (ResolveCircleBarriers(sw, twVel, 0.92f, sImp))
                 {
                     bImp = std::max(bImp, sImp);
-                    tms.position.x = sw.x;
-                    tms.position.z = sw.z;
+                    twPos.x = sw.x;
+                    twPos.z = sw.z;
                     hitB = true;
                     break;
                 }
             }
         }
         float fImp = 0.0f;
-        if (ResolveCircleBarriers(tms.position, tms.velocity, 0.92f, fImp))
+        if (ResolveCircleBarriers(twPos, twVel, 0.92f, fImp))
         {
             bImp = std::max(bImp, fImp);
             hitB = true;
         }
         if (hitB)
         {
-            tms.speedMs = LengthXZ(tms.velocity);
-            tms.speedKmh = tms.speedMs * 3.6f;
-            if (activeVehicleIdx_ == 0 && bImp > 3.8f)
+            tw.RecomputeSpeed();
+            if (playerDriven && bImp > 3.8f)
             {
-                SpawnImpactSparks(tms.position, 10);
+                SpawnImpactSparks(twPos, 10);
                 PushAudio(AE_CRASH);
                 camShake_ = std::min(0.45f, bImp * 0.032f);
                 if (voiceCooldownS_ <= 0.0f) { PushAudio(AE_VOICE_CRASH); voiceCooldownS_ = 7.5f; }
             }
         }
-    }
-    if (activeVehicleIdx_ == 0)
+    };
+    resolveTwoWheelerBarriers(tmax_, prevTmax, activeVehicleIdx_ == 0);
+    for (size_t bi = 0; bi < bikes_.size(); ++bi)
     {
-        const auto& ts = tmax_.GetState();
-        hero_.MutableState().position = ts.position + Vec3{0, 0.82f, 0};
-        hero_.MutableState().yawRad = ts.yawRad;
+        resolveTwoWheelerBarriers(bikes_[bi], prevBikePos[bi], activeVehicleIdx_ == kSportBikeIdxBase + static_cast<int>(bi));
+    }
+    if (IsTwoWheelerIndex(activeVehicleIdx_))
+    {
+        const Core::TwoWheelerSim& ts = *ActiveTwoWheeler();
+        hero_.MutableState().position = ts.GetPosition() + Vec3{0, 0.82f, 0};
+        hero_.MutableState().yawRad = ts.GetYaw();
         if (in.pulseHorn) PushAudio(AE_TMAX_BEEP);
-        if (ts.collidedThisStep && ts.impactSpeedMs > 5.0f)
+        if (ts.GetCollidedThisStep() && ts.GetImpactSpeedMs() > 5.0f)
         {
-            SpawnImpactSparks(ts.position, 8);
+            SpawnImpactSparks(ts.GetPosition(), 8);
             PushAudio(AE_CRASH);
-            camShake_ = std::min(0.45f, ts.impactSpeedMs * 0.03f);
+            camShake_ = std::min(0.45f, ts.GetImpactSpeedMs() * 0.03f);
             if (voiceCooldownS_ <= 0.0f) { PushAudio(AE_VOICE_CRASH); voiceCooldownS_ = 8.0f; }
         }
-        if (RadToDeg(ts.wheelieAngleRad) > 13.0f && wheelieVoiceCooldownS_ <= 0.0f)
+        if (RadToDeg(ts.GetWheelieAngleRad()) > 13.0f && wheelieVoiceCooldownS_ <= 0.0f)
         {
             PushAudio(AE_VOICE_WHEELIE);
             wheelieVoiceCooldownS_ = 14.0f;
         }
-        if (ts.speedKmh > 120.0f && fastTmaxVoiceCooldownS_ <= 0.0f)
+        if (ts.GetSpeedKmh() > 120.0f && fastTmaxVoiceCooldownS_ <= 0.0f)
         {
             PushAudio(AE_VOICE_FAST_TMAX);
             fastTmaxVoiceCooldownS_ = 16.0f;
@@ -6650,6 +6748,10 @@ void NativeEngine::StepSimulation(float dt)
             if (d < nearVehicleDist_) { nearVehicleDist_ = d; nearVehicleIdx_ = id; }
         };
         if (!tmaxHidden_) consider(0, tmax_.GetState().position);
+        for (size_t i = 0; i < bikes_.size(); ++i)
+        {
+            if (!bikeHidden_[i]) consider(kSportBikeIdxBase + static_cast<int>(i), bikes_[i].GetState().position);
+        }
         for (size_t i = 0; i < cars_.size(); ++i)
         {
             if (!carHidden_[i]) consider(static_cast<int>(i + 1), cars_[i].GetState().position);
@@ -6659,31 +6761,36 @@ void NativeEngine::StepSimulation(float dt)
     // Solid vehicle-vs-vehicle & player-vs-vehicle bumper collisions (ZERO ghosting!)
     ResolveVehicleToVehicleAndHero();
     // Re-sync hero coordinates if driven vehicle was pushed out by a collision
-    if (activeVehicleIdx_ == 0)
+    if (IsTwoWheelerIndex(activeVehicleIdx_))
     {
-        auto& ts = tmax_.MutableState();
-        // Smooth Turbo Nitro boost on Yamaha TMAX 560!
-        if ((nitroHeld_ || nitroBurstT_ > 0.0f) && nitro01_ > 0.02f && ts.speedKmh < 215.0f)
+        Core::TwoWheelerSim& ts = *ActiveTwoWheeler();
+        // Smooth Turbo Nitro boost (TMAX: 215 km/h ceiling · hyperbikes: 299 km/h factory limiter)!
+        const float nitroCap = (activeVehicleIdx_ == 0) ? 215.0f : 299.0f;
+        const float nitroAccel = (activeVehicleIdx_ == 0) ? 11.5f : 16.0f;
+        if ((nitroHeld_ || nitroBurstT_ > 0.0f) && nitro01_ > 0.02f && ts.GetSpeedKmh() < nitroCap)
         {
-            const Vec3 fwd{std::sin(ts.yawRad), 0, -std::cos(ts.yawRad)};
-            ts.velocity += fwd * (11.5f * dt);
-            ts.speedMs = LengthXZ(ts.velocity);
-            ts.speedKmh = ts.speedMs * 3.6f;
+            const Vec3 twPos = ts.GetPosition();
+            const float twYaw = ts.GetYaw();
+            const Vec3 fwd{std::sin(twYaw), 0, -std::cos(twYaw)};
+            Vec3& twVel = ts.GetVelocity();
+            twVel += fwd * (nitroAccel * dt);
+            ts.RecomputeSpeed();
             nitro01_ = std::max(0.0f, nitro01_ - dt * 0.28f);
-            camShake_ = std::max(camShake_, 0.035f);
+            camShake_ = std::max(camShake_, 0.038f);
+            (void)twPos;
         }
         else
         {
             nitro01_ = std::min(1.0f, nitro01_ + dt * 0.11f);
         }
-        hero_.MutableState().position = ts.position + Vec3{0, 0.82f, 0};
+        hero_.MutableState().position = ts.GetPosition() + Vec3{0, 0.82f, 0};
         insideGrandCafe_ = false;
         insideMosque_ = false;
         salat_.Update(dt, false);
-        const float cd = LengthXZ(ts.position - grandCafePos_);
+        const float cd = LengthXZ(ts.GetPosition() - grandCafePos_);
         cafeProx01_ = Clamp(1.0f - (cd - 10.0f) / 24.0f, 0.0f, 0.45f);
     }
-    else if (activeVehicleIdx_ >= 1)
+    else if (IsCarIndex(activeVehicleIdx_))
     {
         auto& cms = cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].MutableState();
         // Smooth Turbo Nitro boost + blue-amber exhaust flame puffs on active car!
@@ -6757,7 +6864,7 @@ void NativeEngine::StepSimulation(float dt)
             wantedDecayTimer_ = 22.0f;
         }
     }
-    else if (activeVehicleIdx_ >= 1)
+    else if (IsCarIndex(activeVehicleIdx_))
     {
         const auto& cs = cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState();
         hero_.MutableState().position = cs.position + Vec3{0, 0.90f, 0};
@@ -6989,9 +7096,13 @@ void NativeEngine::StepSimulation(float dt)
     {
         std::vector<Core::TrafficObstacle> dynObs;
         dynObs.reserve(12);
-        if (activeVehicleIdx_ != 0 && !tmaxHidden_)
+        for (size_t twI = 0; twI < (1 + bikes_.size()); ++twI)
         {
-            const auto& tp = tmax_.GetState().position;
+            const bool isBike = (twI > 0);
+            const int twIdx = isBike ? (kSportBikeIdxBase + static_cast<int>(twI - 1)) : 0;
+            const bool hidden = isBike ? bikeHidden_[twI - 1] : tmaxHidden_;
+            if (activeVehicleIdx_ == twIdx || hidden) continue;
+            const Vec3 tp = isBike ? bikes_[twI - 1].GetState().position : tmax_.GetState().position;
             dynObs.push_back({tp.x, tp.z, 1.35f});
         }
         for (size_t ci = 0; ci < cars_.size(); ++ci)
@@ -7178,17 +7289,18 @@ void NativeEngine::StepSimulation(float dt)
         shield_.SetAuthorizedMissionState(sdPost.currentMissionIdx, sdPost.completedMissions, pk);
 
         // Physics position & velocity validation with snapback on unauthorized coordinate hacks
-        if (activeVehicleIdx_ == 0)
+        if (IsTwoWheelerIndex(activeVehicleIdx_))
         {
-            auto& ts = tmax_.MutableState();
-            Vec3 p = ts.position;
-            if (!shield_.ValidatePositionAndSpeed(p, ts.speedKmh / 3.6f, dt, 1))
+            Core::TwoWheelerSim& ts = *ActiveTwoWheeler();
+            Vec3 p = ts.GetPosition();
+            if (!shield_.ValidatePositionAndSpeed(p, ts.GetSpeedMs(), dt, 1))
             {
-                ts.position = p;
-                ts.velocity = {0.0f, 0.0f, 0.0f};
+                ts.GetPosition() = p;
+                ts.GetVelocity() = {0.0f, 0.0f, 0.0f};
+                ts.RecomputeSpeed();
             }
         }
-        else if (activeVehicleIdx_ >= 1 && activeVehicleIdx_ <= static_cast<int>(cars_.size()))
+        else if (IsCarIndex(activeVehicleIdx_))
         {
             auto& cs = cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].MutableState();
             Vec3 p = cs.position;
@@ -7223,11 +7335,15 @@ void NativeEngine::StepSimulation(float dt)
             const float gY = std::max(SampleWalkableFloorY(hsG.position.x, hsG.position.z, inM), -0.25f);
             if (hsG.position.y < gY) { hsG.position.y = gY; if (hsG.velocity.y < 0.0f) hsG.velocity.y = 0.0f; hsG.grounded = true; }
         }
-        auto& tsG = tmax_.MutableState();
-        if (std::isfinite(tsG.position.x) && std::isfinite(tsG.position.z))
+        for (size_t twI = 0; twI < (1 + bikes_.size()); ++twI)
         {
-            const float tY = std::max(world_.SampleTerrainHeight(tsG.position.x, tsG.position.z) + SampleSurfaceLift(tsG.position.x, tsG.position.z), -0.20f);
-            if (!std::isfinite(tsG.position.y) || tsG.position.y < tY) { tsG.position.y = tY; tsG.velocity.y = std::max(0.0f, tsG.velocity.y); tsG.grounded = true; }
+            Core::TwoWheelerSim& tw = (twI == 0) ? static_cast<Core::TwoWheelerSim&>(tmax_)
+                                                 : static_cast<Core::TwoWheelerSim&>(bikes_[twI - 1]);
+            Vec3& twPos = tw.GetPosition();
+            Vec3& twVel = tw.GetVelocity();
+            if (!std::isfinite(twPos.x) || !std::isfinite(twPos.z)) continue;
+            const float tY = std::max(world_.SampleTerrainHeight(twPos.x, twPos.z) + SampleSurfaceLift(twPos.x, twPos.z), -0.20f);
+            if (!std::isfinite(twPos.y) || twPos.y < tY) { twPos.y = tY; twVel.y = std::max(0.0f, twVel.y); tw.SetGrounded(true); }
         }
         for (auto& car : cars_)
         {
@@ -7253,18 +7369,28 @@ void NativeEngine::StepSimulation(float dt)
         Vec3 pos = hs.position;
         float yaw = hs.yawRad;
 
-        if (activeVehicleIdx_ == 0)
+        if (IsTwoWheelerIndex(activeVehicleIdx_))
         {
-            const auto& ts = tmax_.GetState();
-            pos = ts.position; yaw = ts.yawRad;
-            spd = ts.speedKmh; rpm = ts.engineRPM;
-            leanDeg = RadToDeg(ts.leanRad);
-            wheelieDeg = RadToDeg(ts.wheelieAngleRad);
-            tireSqueal = ts.absActive ? 0.6f : 0.0f;
-            activePlateStr_ = ts.plate.formatted;
-            activeVehNameAr_ = "ياماها TMAX 560 Tech MAX";
+            const Core::TwoWheelerSim& ts = *ActiveTwoWheeler();
+            pos = ts.GetPosition(); yaw = ts.GetYaw();
+            spd = ts.GetSpeedKmh(); rpm = ts.GetEngineRPM();
+            gear = ts.GetGear();
+            leanDeg = RadToDeg(ts.GetLeanRad());
+            wheelieDeg = RadToDeg(ts.GetWheelieAngleRad());
+            tireSqueal = ts.GetTireSqueal01();
+            activePlateStr_ = ts.GetPlate().formatted;
+            if (activeVehicleIdx_ == 0)
+            {
+                activeVehNameAr_ = "ياماها TMAX 560 Tech MAX";
+            }
+            else
+            {
+                const auto& bikeCatalog = Core::GetSportBikeCatalog();
+                const size_t bi = static_cast<size_t>(activeVehicleIdx_ - kSportBikeIdxBase);
+                activeVehNameAr_ = (bi < bikeCatalog.size()) ? bikeCatalog[bi].displayNameAr : std::string("دباب رياضي");
+            }
         }
-        else if (activeVehicleIdx_ >= 1)
+        else if (IsCarIndex(activeVehicleIdx_))
         {
             const auto& cs = cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState();
             const auto& sp = carCatalog_[static_cast<size_t>(activeVehicleIdx_ - 1)];
@@ -7281,14 +7407,24 @@ void NativeEngine::StepSimulation(float dt)
         }
         else
         {
-            const int nearU = (nearVehicleIdx_ >= 1 && nearVehicleIdx_ <= 7) ? carUltraId_[nearVehicleIdx_ - 1] : -1;
+            const int nearU = IsCarIndex(nearVehicleIdx_) ? carUltraId_[nearVehicleIdx_ - 1] : -1;
+            const bool nearTwoWheeler = IsTwoWheelerIndex(nearVehicleIdx_);
+            std::string nearBikeAr = "دباب رياضي قريب";
+            if (nearTwoWheeler && nearVehicleIdx_ != 0)
+            {
+                const auto& bikeCatalog = Core::GetSportBikeCatalog();
+                const size_t nbi = static_cast<size_t>(nearVehicleIdx_ - kSportBikeIdxBase);
+                if (nbi < bikeCatalog.size()) nearBikeAr = bikeCatalog[nbi].displayNameAr + " قريب";
+            }
             activeVehNameAr_ = (nearVehicleIdx_ == 0 && nearVehicleDist_ < 6.5f)
                 ? "TMAX 560 قريب"
-                : (nearVehicleIdx_ >= 1 && nearVehicleDist_ < 6.5f)
-                    ? ((nearU >= 0 && nearU < ULTRA_CAR_COUNT)
-                        ? std::string(kShowcaseGlbNamesAr[nearU % 38])
-                        : std::string(carCatalog_[static_cast<size_t>(nearVehicleIdx_ - 1)].displayNameAr))
-                    : "على الأقدام · Lacoste";
+                : (nearTwoWheeler && nearVehicleDist_ < 6.5f)
+                    ? nearBikeAr
+                    : (IsCarIndex(nearVehicleIdx_) && nearVehicleDist_ < 6.5f)
+                        ? ((nearU >= 0 && nearU < ULTRA_CAR_COUNT)
+                            ? std::string(kShowcaseGlbNamesAr[nearU % 38])
+                            : std::string(carCatalog_[static_cast<size_t>(nearVehicleIdx_ - 1)].displayNameAr))
+                        : "على الأقدام · Lacoste";
             activePlateStr_ = "الجزائر 16";
         }
 
@@ -7300,7 +7436,7 @@ void NativeEngine::StepSimulation(float dt)
         s[5]  = rpm;
         s[6]  = leanDeg;
         s[7]  = static_cast<float>(gear);
-        s[8]  = (activeVehicleIdx_ == -1) ? 0.0f : (activeVehicleIdx_ == 0 ? 1.0f : 2.0f);
+        s[8]  = (activeVehicleIdx_ == -1) ? 0.0f : (IsTwoWheelerIndex(activeVehicleIdx_) ? 1.0f : 2.0f);
         s[9]  = static_cast<float>(activeVehicleIdx_);
         s[10] = static_cast<float>(nearVehicleIdx_);
         s[11] = nearVehicleDist_;
@@ -7355,9 +7491,9 @@ void NativeEngine::StepSimulation(float dt)
         s[123] = static_cast<float>(sal.completedCount);
         s[124] = sal.hasShortSurah ? 1.0f : 0.0f;
         s[125] = static_cast<float>(quality_);
-        s[126] = (activeVehicleIdx_ >= 1)
+        s[126] = IsCarIndex(activeVehicleIdx_)
                  ? static_cast<float>(cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().gear)
-                 : ((activeVehicleIdx_ == 0) ? 1.0f : 0.0f);
+                 : (IsTwoWheelerIndex(activeVehicleIdx_) ? static_cast<float>(ActiveTwoWheeler()->GetGear()) : 0.0f);
         s[127] = speedTrapFlashT_;
 
         // v6.0.0 + v7.0.0 extended telemetry slots [128..185] — LAMA 24-Mission Campaign, Subtitles, GTA Police & Diagnostics!
@@ -7477,7 +7613,9 @@ void NativeEngine::StepSimulation(float dt)
             }
         }
 
-        // Pack 8 player-drivable vehicles (x, z) at indices [32..47]
+        // Pack 8 radar-anchored player vehicles (x, z) at indices [32..47]: TMAX + 7 Algerian cars.
+        // (v21.0.0: the 3 hyperbikes are surfaced via s[9] activeVehicleIdx_ == 8..10 + activeVehNameAr_ / s[4] speed —
+        //  the 212-float HUD ABI is full, so no new minimap pairs are added.)
         s[32] = tmax_.GetState().position.x;
         s[33] = tmax_.GetState().position.z;
         for (size_t i = 0; i < 7 && i < cars_.size(); ++i)
@@ -7526,21 +7664,22 @@ void NativeEngine::UpdateCamera(float dt)
         desiredPitch = 0.14f;
         desiredFov = 54.0f;
     }
-    else if (activeVehicleIdx_ == 0)
+    else if (IsTwoWheelerIndex(activeVehicleIdx_))
     {
-        const auto& ts = tmax_.GetState();
+        const Core::TwoWheelerSim& ts = *ActiveTwoWheeler();
+        const bool isHyper = (activeVehicleIdx_ != 0); // hyperbikes: lower, sleeker sport-tuck camera
         const float swoop = mountAnimT_ * 1.4f;
-        focus = ts.position + Vec3{0, (camViewMode_ == 2) ? 1.48f : 1.25f, 0};
-        dist = (camViewMode_ == 2) ? 0.55f
-             : ((camViewMode_ == 1) ? 3.45f : 4.75f) + Clamp(ts.speedKmh / 160.0f, 0.0f, 1.0f) * 1.05f + swoop;
-        desiredFov = Lerp(userFovDeg_ + 2.0f, userFovDeg_ + 18.0f, Clamp(ts.speedKmh / 165.0f, 0.0f, 1.0f))
+        focus = ts.GetPosition() + Vec3{0, (camViewMode_ == 2) ? (isHyper ? 1.30f : 1.48f) : (isHyper ? 1.12f : 1.25f), 0};
+        dist = (camViewMode_ == 2) ? 0.50f
+             : ((camViewMode_ == 1) ? 3.35f : (isHyper ? 4.45f : 4.75f)) + Clamp(ts.GetSpeedKmh() / 160.0f, 0.0f, 1.0f) * 1.10f + swoop;
+        desiredFov = Lerp(userFovDeg_ + 2.0f, userFovDeg_ + 19.0f, Clamp(ts.GetSpeedKmh() / 170.0f, 0.0f, 1.0f))
                    + ((nitroHeld_ && nitro01_ > 0.05f) ? 6.5f : 0.0f);
-        if (autoCamFollow_ && camDragIdleTimer_ > 0.9f && (ts.speedKmh > 2.5f || camViewMode_ == 2))
+        if (autoCamFollow_ && camDragIdleTimer_ > 0.9f && (ts.GetSpeedKmh() > 2.5f || camViewMode_ == 2))
         {
-            camYawRad_ += WrapAngleDiff(ts.yawRad, camYawRad_) * Clamp(dt * 5.2f, 0.0f, 1.0f);
+            camYawRad_ += WrapAngleDiff(ts.GetYaw(), camYawRad_) * Clamp(dt * 5.2f, 0.0f, 1.0f);
         }
     }
-    else if (activeVehicleIdx_ >= 1)
+    else if (IsCarIndex(activeVehicleIdx_))
     {
         const auto& cs = cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState();
         const float swoop = mountAnimT_ * 1.8f;
@@ -7785,15 +7924,15 @@ void NativeEngine::RenderFrame(float dtSec)
     }
 
     // Dynamic Point Light 1: Driven vehicle LED headlight pool on Algiers asphalt (especially vivid at night!)
-    if (activeVehicleIdx_ == 0)
+    if (IsTwoWheelerIndex(activeVehicleIdx_))
     {
-        const auto& ts = tmax_.GetState();
-        const Vec3 fwd{std::sin(ts.yawRad), 0, -std::cos(ts.yawRad)};
-        pt1Pos_ = ts.position + fwd * 9.5f + Vec3{0, 1.1f, 0};
+        const Core::TwoWheelerSim& ts = *ActiveTwoWheeler();
+        const Vec3 fwd{std::sin(ts.GetYaw()), 0, -std::cos(ts.GetYaw())};
+        pt1Pos_ = ts.GetPosition() + fwd * 9.5f + Vec3{0, 1.1f, 0};
         pt1Rad_ = 18.0f + nightFactor_ * 14.0f;
         pt1Col_ = Vec3{1.8f, 2.0f, 2.3f} * (0.25f + nightFactor_ * 1.6f);
     }
-    else if (activeVehicleIdx_ >= 1)
+    else if (IsCarIndex(activeVehicleIdx_))
     {
         const auto& cs = cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState();
         const Vec3 fwd{std::sin(cs.yawRad), 0, -std::cos(cs.yawRad)};
@@ -8353,23 +8492,39 @@ void NativeEngine::RenderFrame(float dtSec)
         batchUnitBox_.emissive = {0, 0, 0};
     }
 
-    // Yamaha TMAX 560 Tech MAX (or selected bonus CC0 moto slot 22..24) + yellow Wilaya 16 plate!
-    if (!tmaxHidden_ || activeVehicleIdx_ == 0)
+    // Two-wheelers: Yamaha TMAX 560 (or bonus CC0 moto slot 22..24) + the 3 v21.0.0 hyper sport bikes!
+    for (size_t twI = 0; twI < (1 + bikes_.size()); ++twI)
     {
-        const auto& ts = tmax_.GetState();
-        const float totalPitch = ts.pitchRad + ts.wheelieAngleRad;
-        const Vec3 tRenderPos{ts.position.x,
-                              std::max(ts.position.y, world_.SampleTerrainHeight(ts.position.x, ts.position.z) + SampleSurfaceLift(ts.position.x, ts.position.z)),
-                              ts.position.z};
-        const Mat4 tm = Mat4::TransformWorld(tRenderPos, ts.yawRad, totalPitch, ts.leanRad);
-        RenderGroundContactShadow(tRenderPos, 0.56f, 1.18f, ts.yawRad, 0.44f);
-        if (activeMotoGlbSlot_ >= 22 && activeMotoGlbSlot_ <= 24 && extGlbs_[activeMotoGlbSlot_].ready)
+        const bool isBike = (twI > 0);
+        const int bikeSlot = isBike ? static_cast<int>(twI - 1) : -1;
+        const int twIdx = isBike ? (kSportBikeIdxBase + bikeSlot) : 0;
+        const bool hidden = isBike ? bikeHidden_[bikeSlot] : tmaxHidden_;
+        const bool isActiveTw = (activeVehicleIdx_ == twIdx);
+        if (hidden && !isActiveTw) continue; // Previous swapped machine stays cleanly hidden!
+
+        const Core::TwoWheelerSim& ts = isBike ? static_cast<const Core::TwoWheelerSim&>(bikes_[bikeSlot])
+                                               : static_cast<const Core::TwoWheelerSim&>(tmax_);
+        const Vec3 rawTwPos = ts.GetPosition();
+        if (!IsSphereVisible(rawTwPos + Vec3{0, 0.6f, 0}, isBike ? 2.2f : 2.6f, maxDrawDist)) continue;
+        const float totalPitch = ts.GetPitchRad() + ts.GetWheelieAngleRad();
+        const Vec3 tRenderPos{rawTwPos.x,
+                              std::max(rawTwPos.y, world_.SampleTerrainHeight(rawTwPos.x, rawTwPos.z) + SampleSurfaceLift(rawTwPos.x, rawTwPos.z)),
+                              rawTwPos.z};
+        const Mat4 tm = Mat4::TransformWorld(tRenderPos, ts.GetYaw(), totalPitch, ts.GetLeanRad());
+        RenderGroundContactShadow(tRenderPos, isBike ? 0.46f : 0.56f, isBike ? 1.02f : 1.18f, ts.GetYaw(), 0.44f);
+        if (!isBike && activeMotoGlbSlot_ >= 22 && activeMotoGlbSlot_ <= 24 && extGlbs_[activeMotoGlbSlot_].ready)
         {
-            RenderExternalGlbVehicle(activeMotoGlbSlot_, tm, tmaxWheelSpin_, Clamp(-ts.leanRad * 0.55f, -0.45f, 0.45f), false, nullptr);
+            RenderExternalGlbVehicle(activeMotoGlbSlot_, tm, tmaxWheelSpin_, Clamp(-ts.GetLeanRad() * 0.55f, -0.45f, 0.45f), false, nullptr);
+        }
+        else if (isBike)
+        {
+            // v21.0.0 hyperbike: GLB-baked DZ plate + forged wheels — LOD-0 PBR from the parametric builder!
+            RenderPbrMesh(meshBikes_[bikeSlot], tm, nullptr, false, nullptr,
+                          ts.GetBrakeLightOn() ? 2.6f : (1.0f + nightFactor_ * 1.8f));
         }
         else
         {
-            RenderPbrMesh(GetActiveMotoMesh(), tm, nullptr, false, nullptr, ts.brakeLightOn ? 2.6f : (1.0f + nightFactor_ * 1.8f));
+            RenderPbrMesh(GetActiveMotoMesh(), tm, nullptr, false, nullptr, ts.GetBrakeLightOn() ? 2.6f : (1.0f + nightFactor_ * 1.8f));
             // Crisp textured yellow Algerian rear plate (01656 / 926 16) tuned cleanly for each bike!
             batchTexQuad_.texSlot = TEX_PLATE_TMAX;
             batchTexQuad_.roughness = 0.28f;
@@ -8383,10 +8538,10 @@ void NativeEngine::RenderFrame(float dtSec)
             batchTexQuad_.matKind = 0.0f;
         }
 
-        // Render photorealistic LAMA hero in EXACT Lacoste tracksuit seated on 2026 TMAX 560 (ZERO robot!)
-        if (activeVehicleIdx_ == 0)
+        // Render photorealistic LAMA hero in EXACT Lacoste tracksuit seated on the machine (ZERO robot!)
+        if (isActiveTw)
         {
-            RenderArticulatedHero(true, tm * Mat4::Translate({0.0f, 0.34f, 0.12f}), false, nullptr);
+            RenderArticulatedHero(true, tm * Mat4::Translate({0.0f, 0.32f, isBike ? 0.02f : 0.12f}), false, nullptr);
         }
     }
 
@@ -8788,14 +8943,22 @@ void NativeEngine::RenderShadowCasters(const Mat4& lightVP, float shCull, bool f
                 RenderPbrMesh(meshCommuneSign_, Mat4::TransformModel(cs.pos, cs.yaw, {cs.scale, cs.scale, cs.scale}),
                               nullptr, true, &lightVP);
         }
-        if (!tmaxHidden_ || activeVehicleIdx_ == 0)
+        for (size_t twI = 0; twI < (1 + bikes_.size()); ++twI)
         {
-            const auto& ts = tmax_.GetState();
-            if (LengthXZ(ts.position - pPos) < shCull)
+            const bool isBike = (twI > 0);
+            const int bikeSlot = isBike ? static_cast<int>(twI - 1) : -1;
+            const int twIdx = isBike ? (kSportBikeIdxBase + bikeSlot) : 0;
+            const bool hidden = isBike ? bikeHidden_[bikeSlot] : tmaxHidden_;
+            const bool isAct = (activeVehicleIdx_ == twIdx);
+            if (hidden && !isAct) continue;
+            const Core::TwoWheelerSim& ts = isBike ? static_cast<const Core::TwoWheelerSim&>(bikes_[bikeSlot])
+                                                   : static_cast<const Core::TwoWheelerSim&>(tmax_);
+            if (LengthXZ(ts.GetPosition() - pPos) < shCull)
             {
-                const Mat4 tm = Mat4::TransformWorld(ts.position, ts.yawRad, ts.pitchRad + ts.wheelieAngleRad, ts.leanRad);
-                RenderPbrMesh(GetActiveMotoMesh(), tm, nullptr, true, &lightVP);
-                if (activeVehicleIdx_ == 0)
+                const Mat4 tm = Mat4::TransformWorld(ts.GetPosition(), ts.GetYaw(),
+                                                     ts.GetPitchRad() + ts.GetWheelieAngleRad(), ts.GetLeanRad());
+                RenderPbrMesh(isBike ? meshBikes_[bikeSlot] : GetActiveMotoMesh(), tm, nullptr, true, &lightVP);
+                if (isAct)
                 {
                     RenderArticulatedHero(true, tm * Mat4::Translate({0.0f, 0.34f, 0.12f}), true, &lightVP);
                 }
@@ -9431,20 +9594,22 @@ void NativeEngine::RenderArticulatedHero(bool seatedOnTmax, const Mat4& seatTran
     if (seatedOnTmax)
     {
         // v12.0.0: Realistic human LAMA seated cleanly on TMAX 560 OR inside car cabin with live steering hands!
-        const bool inCar = (activeVehicleIdx_ >= 1);
-        const auto& ts = tmax_.GetState();
+        const bool inCar = IsCarIndex(activeVehicleIdx_);
+        const Core::TwoWheelerSim* twoWheeler = IsTwoWheelerIndex(activeVehicleIdx_) ? ActiveTwoWheeler() : nullptr;
+        const float twLean = twoWheeler ? twoWheeler->GetLeanRad() : 0.0f;
+        const float twSpdKmh = twoWheeler ? twoWheeler->GetSpeedKmh() : 0.0f;
         Core::HumanPoseParams rp = heroBlender_.current;
         rp.heightM = extGlbs_[chosenSlot].skeleton.heightM;
         rp.mode = Core::HumanAnimMode::Seated;
         rp.rightArm = Core::RightArmAction::NaturalSwing;
         rp.crouch01 = inCar ? 0.85f : 0.35f; // Enables 10-and-2 steering hands (+ lowered seat inside car!)
         rp.turnBankRad = inCar ? Clamp(steerSmoothRad_ * 1.35f, -0.70f, 0.70f)
-                               : Clamp(-ts.leanRad * 0.85f, -0.60f, 0.60f);
+                               : Clamp(-twLean * 0.85f, -0.60f, 0.60f);
         rp.headYawRad = inCar ? Clamp(steerSmoothRad_ * 0.45f, -0.40f, 0.40f)
-                              : Clamp(-ts.leanRad * 0.38f, -0.38f, 0.38f);
+                              : Clamp(-twLean * 0.38f, -0.38f, 0.38f);
         rp.actionPhase = worldTimeS_;
         rp.move01 = 0.0f;
-        const float tiltDeg = inCar ? 4.0f : (14.0f + Clamp(ts.speedKmh / 150.0f, 0.0f, 1.0f) * 9.0f);
+        const float tiltDeg = inCar ? 4.0f : (14.0f + Clamp(twSpdKmh / 170.0f, 0.0f, 1.0f) * 9.0f);
         const Mat4 rideM = seatTransform * Mat4::RotateX(DegToRad(tiltDeg));
         RenderExternalGlb(chosenSlot, rideM, inCar ? 0.94f : 0.98f, nullptr, heroMatKind, shadowOnly, lightVP, nullptr, -999.0f, &rp);
         return;
@@ -10127,11 +10292,11 @@ void NativeEngine::InitAlgerianNpcs()
 void NativeEngine::StepAlgerianNpcs(float dt)
 {
     const Vec3 heroPos = hero_.GetState().position;
-    const Vec3 vehPos  = (activeVehicleIdx_ == 0) ? tmax_.GetState().position
-                       : (activeVehicleIdx_ >= 1) ? cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().position
+    const Vec3 vehPos  = IsTwoWheelerIndex(activeVehicleIdx_) ? ActiveTwoWheeler()->GetPosition()
+                       : IsCarIndex(activeVehicleIdx_) ? cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().position
                        : heroPos;
-    const float vehSpd = (activeVehicleIdx_ == 0) ? tmax_.GetState().speedMs
-                       : (activeVehicleIdx_ >= 1) ? cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().speedMs
+    const float vehSpd = IsTwoWheelerIndex(activeVehicleIdx_) ? ActiveTwoWheeler()->GetSpeedMs()
+                       : IsCarIndex(activeVehicleIdx_) ? cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().speedMs
                        : heroSpeedSmooth_;
 
     // Algiers time-of-day crowd schedule curve
@@ -10593,6 +10758,7 @@ void NativeEngine::StepAlgerianNpcs(float dt)
                 n.pos.z += (dz / d) * push;
             }
         };
+        for (const auto& bike : bikes_) avoidCircle(bike.GetState().position, 1.20f);
         avoidCircle(tmax_.GetState().position, 1.40f);
         for (const auto& c : cars_) avoidCircle(c.GetState().position, 2.25f);
         for (const auto& pc : parkedCruisers_) avoidCircle(pc.pos, 2.35f);
@@ -11203,8 +11369,8 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
 {
     const Vec3 pPos = hero_.GetState().position;
     const bool inVeh = (activeVehicleIdx_ >= 0);
-    const float vehSpd = (activeVehicleIdx_ == 0) ? tmax_.GetState().speedMs
-                       : (activeVehicleIdx_ >= 1) ? cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().speedMs
+    const float vehSpd = IsTwoWheelerIndex(activeVehicleIdx_) ? ActiveTwoWheeler()->GetSpeedMs()
+                       : IsCarIndex(activeVehicleIdx_) ? cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().speedMs
                        : hero_.GetState().speedMs;
 
     // 1. Trigger alert audio on wanted rise; gentle health regen when safe!
@@ -11716,6 +11882,32 @@ const GpuMesh& NativeEngine::GetActiveMotoMesh() const noexcept
         case 3: return meshMotoJockey_;
         default: return meshTmax_;
     }
+}
+
+const Core::TwoWheelerSim* NativeEngine::ActiveTwoWheeler() const noexcept
+{
+    if (activeVehicleIdx_ == 0) return &tmax_;
+    const int bikeSlot = BikeSlotForIndex(activeVehicleIdx_);
+    if (bikeSlot >= 0 && bikeSlot < static_cast<int>(bikes_.size())) return &bikes_[static_cast<size_t>(bikeSlot)];
+    return &tmax_; // Fallback so callers can always dereference; guard driving logic with IsTwoWheelerIndex().
+}
+
+Core::TwoWheelerSim* NativeEngine::ActiveTwoWheeler() noexcept
+{
+    if (activeVehicleIdx_ == 0) return &tmax_;
+    const int bikeSlot = BikeSlotForIndex(activeVehicleIdx_);
+    if (bikeSlot >= 0 && bikeSlot < static_cast<int>(bikes_.size())) return &bikes_[static_cast<size_t>(bikeSlot)];
+    return &tmax_; // Fallback so callers can always dereference; guard driving logic with IsTwoWheelerIndex().
+}
+
+const GpuMesh& NativeEngine::GetActiveTwoWheelerMesh() const noexcept
+{
+    if (activeVehicleIdx_ >= kSportBikeIdxBase)
+    {
+        const int bikeSlot = BikeSlotForIndex(activeVehicleIdx_);
+        if (bikeSlot >= 0 && bikeSlot < static_cast<int>(meshBikes_.size())) return meshBikes_[static_cast<size_t>(bikeSlot)];
+    }
+    return GetActiveMotoMesh();
 }
 
 void NativeEngine::BuildAlgiersStreetRealismV9()
@@ -12439,10 +12631,9 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
 
 void NativeEngine::RenderAlgiersStreetRealismV9(bool shadowOnly, const Mat4* lightVP)
 {
-    const Vec3 pPos = (activeVehicleIdx_ == 0) ? tmax_.GetState().position
-                    : (activeVehicleIdx_ >= 1 && activeVehicleIdx_ <= static_cast<int>(cars_.size()))
-                        ? cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().position
-                        : hero_.GetState().position;
+    const Vec3 pPos = IsTwoWheelerIndex(activeVehicleIdx_) ? ActiveTwoWheeler()->GetPosition()
+                    : IsCarIndex(activeVehicleIdx_) ? cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().position
+                    : hero_.GetState().position;
 
     // 1. Static batched El Houma architecture, brick/clay/stucco houses, walls, dumpsters, trash, curbs & manholes
     RenderPbrMesh(meshStreetRealismV9_, Mat4::Identity(), nullptr, shadowOnly, lightVP);
@@ -12703,10 +12894,9 @@ void NativeEngine::RenderAlgiersStreetRealismV9(bool shadowOnly, const Mat4* lig
 void NativeEngine::StepRealismAudioAndHanout(float dt)
 {
     const auto& hs = hero_.GetState();
-    const Vec3 pPos = (activeVehicleIdx_ == 0) ? tmax_.GetState().position
-                    : (activeVehicleIdx_ >= 1 && activeVehicleIdx_ <= static_cast<int>(cars_.size()))
-                        ? cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().position
-                        : hs.position;
+    const Vec3 pPos = IsTwoWheelerIndex(activeVehicleIdx_) ? ActiveTwoWheeler()->GetPosition()
+                    : IsCarIndex(activeVehicleIdx_) ? cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().position
+                    : hs.position;
 
     // 1. Live proximity check to all 5 'حانوت عمي عمر' corner grocery shops (8.2 m doorway radius!)
     nearHanoutOmar_ = false;
@@ -12731,8 +12921,8 @@ void NativeEngine::StepRealismAudioAndHanout(float dt)
     if (dodaneSfxCdS_ > 0.0f) dodaneSfxCdS_ = std::max(0.0f, dodaneSfxCdS_ - dt);
     if (activeVehicleIdx_ >= 0)
     {
-        const float spd = (activeVehicleIdx_ == 0) ? std::abs(tmax_.GetState().speedMs)
-                                                   : std::abs(cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().speedMs);
+        const float spd = IsTwoWheelerIndex(activeVehicleIdx_) ? std::abs(ActiveTwoWheeler()->GetSpeedMs())
+                                                               : std::abs(cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().speedMs);
         const float bump = world_.SampleSpeedBumpOffset(pPos.x, pPos.z);
         if (bump > 0.025f && prevDodaneLift_ <= 0.025f && spd > 2.8f && dodaneSfxCdS_ <= 0.0f)
         {

@@ -132,3 +132,25 @@ CC0 licenses: `https://creativecommons.org/publicdomain/zero/1.0/`. No attributi
 - **Companion Unreal Engine 5.5 project (`ElBahdja.uproject`):** Project Original (uses standard Epic UE 5.5 engine modules).
 - **Khronos `glslangValidator`** (`Apache-2.0` / `BSD-3-Clause`): CI GLSL ES 3.00 compilation & program linking verification (`Tools/validate_shaders.py`).
 - **Android NDK / Gradle / OpenGL ES 3.0 Headers** (`Apache-2.0` / `MIT`).
+
+---
+
+## 7. v21.0.0 FORZA-Grade Hyper Sport Bikes (`Content/Models/Bike_*.glb`)
+
+Three **project-original parametric hyperbikes** authored with the in-repo AssetForge (exactly like the TMAX 560 / Algerian fleet above; NOT derived from any manufacturer CAD or third-party 3D asset):
+
+- **`Bike_YamahaYZFR1.glb`** — Yamaha YZF-R1 (2020+ EU)
+- **`Bike_KawasakiZX10R.glb`** — Kawasaki Ninja ZX-10R (2021+)
+- **`Bike_YamahaMT09.glb`** — Yamaha MT-09 (2021+)
+
+**Factory data sources (publicly published manufacturer figures, used for simulation constants only):**
+- Yamaha Motor Co. — YZF-R1 technical specifications (998 cc CP4 crossplane, 147.1 kW (200 PS) @ 13,500 rpm, 112.4 Nm @ 11,500 rpm, WB 1,405 mm, rake 24°, trail 102 mm) — `yamahamotor.com`.
+- bikez.com — Yamaha YZF-R1 2020 model sheet (same figures; corroborates).
+- Kawasaki Heavy Industries — Ninja ZX-10R ABS technical data (998 cc inline-4, 149.3 kW (203 PS) @ 13,200 rpm, 114.9 Nm @ 11,400 rpm, WB 1,450 mm, ram-air rated 156.8 kW) — `kawasaki.com`; corroborated by moto-data.net.
+- Yamaha Motor Co. / moto-data.net — MT-09 2021 technical data (890 cc CP3 crossplane triple, 87.5 kW (119 PS) @ 10,000 rpm, 93.0 Nm @ 7,000 rpm, WB 1,430 mm, 120/70ZR17 + 180/55ZR17).
+
+Gear ratios, CdA/downforce coefficients and lean limits are **engineering estimates** (market- and year-dependent), not published factory figures — the simulation uses manufacturer redline/speed limiter semantics throughout. No Yamaha or Kawasaki logos, wordmarks, trade dress, or decals are reproduced; liveries (Icon Blue / KRT Lime / Cyan Storm) are generic racing-paint homages in original colors.
+
+**GitHub usage policy for v21.0.0:** open-source repositories (e.g. game physics engines, glTF tooling) were consulted for *techniques only* (reference-open-source discipline); no source code was copied. Specifically no GPL/AGPL code entered the tree (GPL is incompatible with this project's distribution model).
+
+**Showroom card photos (AI-generated, disclosed):** `Content/Textures/shop/moto_r1.jpg`, `moto_zx10r.jpg`, `moto_mt09.jpg` are AI-generated studio-style illustrations produced locally by the project's image toolchain for the garage UI (no external photographer, no scraped stock imagery, no real rider likeness). All other `shop/` card textures remain project-original or CC0 as documented above.

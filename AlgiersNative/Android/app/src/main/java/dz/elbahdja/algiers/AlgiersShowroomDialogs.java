@@ -606,6 +606,9 @@ public final class AlgiersShowroomDialogs {
         new VehCard(31, true, "دراجة رياضية زرقاء",       "Algiers Blue Sportbike",        "🏍️ رياضية",      "textures/shop/moto_jockey.jpg",    94, 92, 86),
         new VehCard(32, true, "دراجة الأمن الوطني DGSN",  "DGSN Police Motorcycle",        "🚓 أمن 1548",    "textures/shop/moto_police.jpg",    88, 86, 89),
         new VehCard(33, true, "سكوتر مديني أسود",         "Urban Matte Black Scooter",     "🛵 حومة",        "textures/shop/moto_coxi.jpg",      66, 72, 95),
+        new VehCard(97, true, "ياماها R1 آيكون بلو 2021",  "Yamaha YZF-R1 Icon Blue",       "👑 فورزا هايبر · ٢٠٠ حصان", "textures/shop/moto_r1.jpg",    100, 99, 82),
+        new VehCard(98, true, "كاواساكي ZX-10R KRT 2021", "Kawasaki Ninja ZX-10R",         "🟢 ٢٠٣ حصان · رام آير",     "textures/shop/moto_zx10r.jpg", 100, 99, 84),
+        new VehCard(99, true, "ياماها MT-09 سايان ستورم",  "Yamaha MT-09 Cyan Storm",       "⚡ CP3 تيربل · ١١٩ حصان",   "textures/shop/moto_mt09.jpg",   94, 93, 97),
 
         // ---- ICONIC ALGERIAN CARS (34 real photographic preview cards — zero blocky model renders!) ----
         new VehCard(1,  false, "طاكسي العاصمة صفراء 16",  "Renault Symbol Taxi DZ",        "🚕 أصيلة 16",    "textures/shop/car_taxi.jpg",        76, 72, 84),
@@ -712,7 +715,7 @@ public final class AlgiersShowroomDialogs {
             "🇩🇪 BMW/AMG/Audi (30)",
             "🏎️ سوبركار و JDM (21)",
             "🚗 الجزائرية (39)",
-            "🏍️ الدراجات (7)"
+            "🏍️ الدراجات (10)"
         };
         final Runnable[] rebuild = new Runnable[1];
         rebuild[0] = () -> {
@@ -737,7 +740,7 @@ public final class AlgiersShowroomDialogs {
             List<VehCard> list = new ArrayList<>();
             for (VehCard vc : VEHICLES) {
                 boolean keep = (tab[0] == 0)
-                        || (tab[0] == 1 && vc.slot >= 41)
+                        || (tab[0] == 1 && vc.slot >= 41 && vc.slot <= 96)
                         || (tab[0] == 2 && vc.cat == 2)
                         || (tab[0] == 3 && vc.cat == 3)
                         || (tab[0] == 4 && vc.cat == 4)
@@ -767,7 +770,7 @@ public final class AlgiersShowroomDialogs {
     }
 
     private static View buildVehCard(Context ctx, Host host, Dialog dlg, VehCard vc) {
-        boolean heroBike = (vc.slot == 0 || vc.slot >= 34);
+        boolean heroBike = (vc.slot == 0 || vc.slot >= 34 || vc.slot >= 97);
         LinearLayout card = new LinearLayout(ctx);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(makeGradBg(

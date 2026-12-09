@@ -132,7 +132,7 @@ enum SettingKey : int
     SET_NPC_DENSITY     = 10, // 0..220 (draws closest crisp humans!)
     SET_AUTO_CAM        = 11, // 0/1
     SET_LACOSTE_PRESET  = 12, // 0..5
-    SET_GARAGE_VEHICLE  = 13, // 0=TMAX560, 1..30=Cars(GLB 0..21 & 72..79), 31..33=Bonus Motos(GLB 22..24)
+    SET_GARAGE_VEHICLE  = 13, // 0=TMAX560, 1..30=Cars(GLB 0..21 & 72..79), 31..33=Bonus Motos(GLB 22..24), 34..36=Scooters, 37..40=Innerscene CC0, 41..96=Ultra Cars, 97..99=Hyper sport bikes (v21)
     SET_TELEPORT_SPOT   = 14, // 0..7 landmarks incl. inside walkable Mosque!
     SET_WATER_ULTRA     = 15, // 0/1
     SET_USE_EXT_HUMANS  = 16, // 0/1 (always realistic downloaded 20k-tri CC0 humans!)
@@ -709,7 +709,7 @@ private:
     std::vector<Core::CarSimulator> cars_;
     Core::AlgiersTrafficSimulation traffic_;
 
-    // Vehicle index: -1 = on foot, 0 = TMAX 560, 1..7 = cars_[0..6]
+    // Vehicle index: -1 = on foot, 0 = TMAX 560, 1..7 = cars_[0..6], 8..10 = bikes_[0..2] (v21 hyperbikes)
     int activeVehicleIdx_ = -1;
     int nearVehicleIdx_ = -1;
     float nearVehicleDist_ = 999.0f;
@@ -963,6 +963,9 @@ private:
     GpuMesh meshMotoDriver_;
     GpuMesh meshMotoCoxi_;
     GpuMesh meshMotoJockey_;
+    // v21.0.0 FORZA-GRADE: 3 geared hyper sport machines (YZF-R1 / ZX-10R / MT-09) — real manufacturer specs!
+    std::vector<Core::SportBikeSimulator> bikes_;
+    std::vector<GpuMesh> meshBikes_;
     // v9.0.0: El Houma Realism static batches (yajour brick houses, peeling walls, trash/dumpsters, curbs, manholes)
     GpuMesh meshStreetRealismV9_;
     GpuDrawBatch batchAlgeriaFlag_;   // 16x10 subdivided double-sided GPU-waving cloth mesh!
@@ -1068,6 +1071,14 @@ private:
     void StepRealismAudioAndHanout(float dt);
     void HandleHanoutPurchase(int itemIdx);
     const GpuMesh& GetActiveMotoMesh() const noexcept;
+    static constexpr int kSportBikeIdxBase = 8;  // activeVehicleIdx_ 8..10 = bikes_[0..2]
+    static constexpr int kCarCount = 7;          // 1..7 = cars_[0..6]
+    static bool IsTwoWheelerIndex(int idx) noexcept { return idx == 0 || (idx >= kSportBikeIdxBase && idx < kSportBikeIdxBase + 3); }
+    static bool IsCarIndex(int idx) noexcept { return idx >= 1 && idx <= kCarCount; }
+    static int BikeSlotForIndex(int idx) noexcept { return (idx >= kSportBikeIdxBase && idx < kSportBikeIdxBase + 3) ? idx - kSportBikeIdxBase : -1; }
+    const Core::TwoWheelerSim* ActiveTwoWheeler() const noexcept;
+    Core::TwoWheelerSim* ActiveTwoWheeler() noexcept;
+    const GpuMesh& GetActiveTwoWheelerMesh() const noexcept;
     void SnapCameraImmediate();
     float SampleSurfaceLift(float x, float z) const;
     float SampleWalkableFloorY(float x, float z, bool& outInsideMosque) const;
@@ -1165,6 +1176,7 @@ private:
     struct NpcVisCand { size_t idx; float d2; };
     std::vector<NpcVisCand> npcVisCache_;
     bool carHidden_[7]{};
+    bool bikeHidden_[3]{}; // v21.0.0: hyperbike visibility (same contract as carHidden_)
     // v12.0.0: Per-car persistent GLB model & wheel state — eliminates color/model morphing on mount/dismount!
     int carGlbSlot_[7]{0, 1, 2, 3, 4, 5, 8};
     // v18.0.0: Per-car UltraCarFleet override (-1 = use CC0 GLB, 0..55 = UltraCarFleet #0..#55!).

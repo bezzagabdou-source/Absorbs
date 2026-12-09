@@ -363,14 +363,19 @@ void TMAXSimulator::Substep(const VehicleControlInput& input, const AlgiersWorld
 SportBikeSimulator::SportBikeSimulator(const SportBikeSpec& spec)
     : spec_(spec)
 {
-    DeterministicRng rng(0x1BABE5ULL, 9ULL);
+    // Deterministic but distinct plate per bike (hash of the catalog id — Wilaya 16 series)
+    uint64_t seed = 0x1BABE5ULL;
+    for (const char c : spec_.id) seed = seed * 1315423911u + static_cast<uint8_t>(c);
+    DeterministicRng rng(seed, 9ULL);
     state_.plate = AlgiersWorldData::GenerateWilayaPlate(rng, 9, 16);
 }
 
 void SportBikeSimulator::Reset(const Vec3& pos, float yawRad, const AlgiersWorldData& world)
 {
     state_ = SportBikeState{};
-    DeterministicRng rng(0x1AB515E5ULL, 9ULL);
+    uint64_t seed = 0x1AB515E5ULL;
+    for (const char c : spec_.id) seed = seed * 1315423911u + static_cast<uint8_t>(c);
+    DeterministicRng rng(seed, 9ULL);
     state_.plate = AlgiersWorldData::GenerateWilayaPlate(rng, 9, 16);
     state_.position = {pos.x, world.SampleTerrainHeight(pos.x, pos.z), pos.z};
     state_.yawRad = yawRad;

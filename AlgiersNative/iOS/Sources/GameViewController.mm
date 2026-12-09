@@ -99,7 +99,7 @@ static const char* kTimeLabels[4] = { "☀️ ظهر", "🌅 غروب", "🌙 ل
 static const char* kCamLabels[4]  = { "📷 متابعة", "📷 قريبة", "📷 مقصورة", "📷 سينما" };
 
 struct ClassicVehEntry { int slot; int cat; const char* titleAr; const char* thumb; };
-static const ClassicVehEntry kClassicVehicles[41] = {
+static const ClassicVehEntry kClassicVehicles[44] = {
     {0,  1, "ياماها TMAX 560 Tech MAX",    "moto_tmax.jpg"},
     {34, 1, "سكوتر VMS Driver 150",        "moto_driver.jpg"},
     {35, 1, "سكوتر VMS Coxi 115",          "moto_coxi.jpg"},
@@ -107,6 +107,9 @@ static const ClassicVehEntry kClassicVehicles[41] = {
     {31, 1, "دراجة رياضية زرقاء",          "moto_jockey.jpg"},
     {32, 1, "دراجة الأمن الوطني DGSN",     "moto_police.jpg"},
     {33, 1, "سكوتر مديني أسود",            "moto_coxi.jpg"},
+    {97, 1, "ياماها R1 آيكون بلو",         "moto_r1.jpg"},
+    {98, 1, "كاواساكي ZX-10R KRT",         "moto_zx10r.jpg"},
+    {99, 1, "ياماها MT-09 سايان",          "moto_mt09.jpg"},
     {1,  4, "طاكسي العاصمة صفراء 16",      "car_taxi.jpg"},
     {3,  4, "فولكسفاغن غولف 7 GTI",        "car_golf7.jpg"},
     {4,  4, "رونو كليو 4 GT Line",         "car_clio4.jpg"},
@@ -2015,7 +2018,7 @@ static const char* ThumbForUltra(int uid) {
 - (void)openShowroom {
     UIScrollView *tabs = [[UIScrollView alloc] init];
     tabs.showsHorizontalScrollIndicator = NO;
-    NSArray<NSString *> *tl = @[@"الكل (97)", @"🔥 BMW M4 & v18 (56)", @"🏍️ دراجات (7)", @"🇩🇿 CC0 / DZ (34)"];
+    NSArray<NSString *> *tl = @[@"الكل (100)", @"🔥 BMW M4 & v18 (56)", @"🏍️ دراجات (10)", @"🇩🇿 CC0 / DZ (34)"];
     CGFloat tx = 0;
     for (int i = 0; i < (int)tl.count; ++i) {
         UIButton *tb = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -2083,7 +2086,7 @@ static const char* ThumbForUltra(int uid) {
         }
     }
     if (_showroomCat == 0 || _showroomCat == 2 || _showroomCat == 3) {
-        for (int i = 0; i < 41; ++i) {
+        for (int i = 0; i < 44; ++i) {
             const auto& e = kClassicVehicles[i];
             if (_showroomCat == 2 && e.cat != 1) continue;
             if (_showroomCat == 3 && e.cat != 4) continue;

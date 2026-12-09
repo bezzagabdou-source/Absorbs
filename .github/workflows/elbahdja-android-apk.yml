@@ -65,7 +65,7 @@ jobs:
           ./build/WorldValidator
           make clean
 
-      - name: Stage 52 2K HD Textures, 26 Shop/Showroom Cards, Maqam Splash, Poly Haven PBR & 106 Realistic CC0 GLB Models
+      - name: Stage 52 2K HD Textures, 40 Shop/Showroom Cards (incl. v21 hyperbikes), Maqam Splash, Poly Haven PBR & 106 Realistic CC0 GLB Models
         run: |
           ASSETS="AlgiersNative/Android/app/src/main/assets"
           rm -rf "$ASSETS"
