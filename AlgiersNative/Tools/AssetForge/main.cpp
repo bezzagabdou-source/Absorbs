@@ -38,6 +38,12 @@ int main(int argc, char** argv)
     ok &= emit(BuildAlgiersCasbahHouse(),              "AlgiersCasbahHouse.glb");
     ok &= emit(BuildHeroLacoste(),                     "HeroLacoste.glb");
     ok &= emit(BuildYamahaTMAX560(),                   "YamahaTMAX560.glb");
+    {
+        const auto sportBikes = ElBahdja::Core::GetSportBikeCatalog();
+        ok &= emit(BuildSportBike(sportBikes[0]),      "Bike_YamahaYZFR1.glb");
+        ok &= emit(BuildSportBike(sportBikes[1]),      "Bike_KawasakiZX10R.glb");
+        ok &= emit(BuildSportBike(sportBikes[2]),      "Bike_YamahaMT09.glb");
+    }
     ok &= emit(BuildMotoDriver150(),                   "Moto_Driver150.glb");
     ok &= emit(BuildMotoCoxi115(),                     "Moto_Coxi115.glb");
     ok &= emit(BuildMotoJockey125(),                   "Moto_Jockey125.glb");

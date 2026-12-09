@@ -4123,4 +4123,319 @@ inline SceneModel BuildOttomanBordj1723()
     b.AddBox(matFlagR, {6.4f, 10.6f, 4.44f}, {0.04f, 0.52f, 0.52f});
     return m;
 }
+
+// ============================================================================
+// v21.0.0 FORZA-GRADE: Parametric Hyper Sport bike builder (R1 / ZX-10R / MT-09)
+// 998cc/890cc crossplane monsters — full-fairing superbike or muscular naked.
+// Forward = -Z ( Algiers convention ), origin at ground center, wheelbase from spec.
+// ============================================================================
+inline SceneModel BuildSportBike(const Core::SportBikeSpec& spec)
+{
+    SceneModel m;
+    m.name = spec.id;
+    MeshBuilder b(m);
+    const bool naked   = spec.isNaked;
+    const bool isR1    = (spec.model == Core::SportBikeModel::YamahaYZFR1);
+    const bool isZX10R = (spec.model == Core::SportBikeModel::KawasakiZX10R);
+
+    // --- Paint & material palette (names must contain "_Paint" for the engine finish-class shader!) ---
+    const int matPaint   = m.AddMaterial({spec.id + "_Paint",      spec.paintColor,  0.62f, 0.16f});
+    const int matCarbon  = m.AddMaterial({spec.id + "_Carbon",     ColorRGBA::FromSRGB8(16, 17, 20), 0.35f, 0.32f});
+    const int matBlack   = m.AddMaterial({spec.id + "_MatteBlack", ColorRGBA::FromSRGB8(22, 23, 27), 0.08f, 0.58f});
+    const int matSeat    = m.AddMaterial({spec.id + "_LeatherSeat",ColorRGBA::FromSRGB8(26, 27, 31), 0.02f, 0.66f});
+    const int matEngine  = m.AddMaterial({spec.id + "_Crankcase",  ColorRGBA::FromSRGB8(62, 64, 70), 0.88f, 0.30f});
+    const int matFrame   = m.AddMaterial({spec.id + "_AluFrame",   (isR1 ? ColorRGBA::FromSRGB8(150, 158, 168) : (isZX10R ? ColorRGBA::FromSRGB8(34, 36, 40) : ColorRGBA::FromSRGB8(44, 46, 52))), 0.90f, 0.26f});
+    const int matRad     = m.AddMaterial({spec.id + "_Radiator",   ColorRGBA::FromSRGB8(18, 19, 22), 0.30f, 0.62f});
+    const int matTire    = m.AddMaterial({spec.id + "_Tire",       ColorRGBA::FromSRGB8(18, 19, 23), 0.0f,  0.86f});
+    const int matRim     = m.AddMaterial({spec.id + "_RimDark",    ColorRGBA::FromSRGB8(26, 27, 31), 0.82f, 0.22f});
+    const int matRimLip  = m.AddMaterial({spec.id + "_MachinedLip",ColorRGBA::FromSRGB8(214, 219, 225), 0.95f, 0.15f});
+    const int matDisc    = m.AddMaterial({spec.id + "_BrakeDisc",  ColorRGBA::FromSRGB8(198, 204, 210), 0.92f, 0.21f});
+    const int matCaliper = m.AddMaterial({spec.id + "_Caliper",    (isR1 ? ColorRGBA::FromSRGB8(212, 168, 44) : (isZX10R ? ColorRGBA::FromSRGB8(30, 32, 38) : ColorRGBA::FromSRGB8(30, 32, 38))), 0.55f, 0.32f});
+    const int matFork    = m.AddMaterial({spec.id + "_ForkUSD",    (isR1 ? ColorRGBA::FromSRGB8(196, 152, 34) : (isZX10R ? ColorRGBA::FromSRGB8(28, 30, 34) : ColorRGBA::FromSRGB8(24, 25, 29))), 0.88f, 0.19f});
+    const int matChrome  = m.AddMaterial({spec.id + "_Chrome",     ColorRGBA::FromSRGB8(226, 231, 237), 0.96f, 0.12f});
+    const int matGlass   = m.AddMaterial({spec.id + "_Glass",      ColorRGBA::FromSRGB8(22, 28, 38, 255), 0.30f, 0.05f, {0,0,0}, true, false});
+    const int matLED     = m.AddMaterial({spec.id + "_HeadlightLED", ColorRGBA::FromSRGB8(238, 250, 255), 0.0f, 0.04f, {1.55f, 1.72f, 1.95f}});
+    const int matTail    = m.AddMaterial({spec.id + "_TaillightLED", ColorRGBA::FromSRGB8(252, 20, 26), 0.0f, 0.05f, {1.6f, 0.12f, 0.09f}});
+    const int matTFT     = m.AddMaterial({spec.id + "_TFTDash",    ColorRGBA::FromSRGB8(28, 170, 252), 0.0f, 0.07f, {0.25f, 0.82f, 1.3f}});
+    const int matPlateY  = m.AddMaterial({"DZ_RearPlateYellow",   ColorRGBA::FromSRGB8(244, 194, 18), 0.08f, 0.32f});
+    const int matAccent  = m.AddMaterial({spec.id + "_Accent",     spec.accentColor, 0.45f, 0.30f});
+
+    const float wheelbase = spec.wheelbaseM;
+    const float halfWb    = wheelbase * 0.5f;
+    const float frontZ    = -halfWb;
+    const float rearZ     =  halfWb;
+    const float frontR    = spec.frontTireRadiusM;
+    const float rearR     = spec.rearTireRadiusM;
+
+    // --- Wheels: forged 5 Y-spoke alloys, machined lips, drilled rotors ---
+    auto buildWheel = [&](const Vec3& c, float outerR, float tireW, bool isFront)
+    {
+        const float rimR = outerR * 0.66f;
+        const float minorR = std::max(0.020f, (outerR - rimR) * 0.55f);
+        const float majorR = outerR - minorR;
+        b.AddTorusX(matTire, c, majorR, std::min(minorR, tireW * 0.52f), 26, 12);
+        b.AddCylinderX(matTire, c, outerR * 0.985f, tireW * 0.64f, 26);
+        b.AddTorusX(matRimLip, c + Vec3{ tireW * 0.34f, 0.0f, 0.0f}, rimR * 0.97f, 0.012f, 22, 8);
+        b.AddTorusX(matRimLip, c + Vec3{-tireW * 0.34f, 0.0f, 0.0f}, rimR * 0.97f, 0.012f, 22, 8);
+        b.AddCylinderX(matRim, c, rimR * 0.90f, tireW * 0.60f, 22);
+        b.AddCylinderX(matRim, c, rimR * 0.22f, tireW * 0.86f, 14);
+        b.AddCylinderX(matChrome, c, rimR * 0.10f, tireW * 1.04f, 10);
+        for (int s = 0; s < 5; ++s)
+        {
+            const float a0 = (static_cast<float>(s) / 5.0f) * Core::kTwoPi;
+            for (int v = -1; v <= 1; v += 2)
+            {
+                const float a1 = a0 + static_cast<float>(v) * 0.26f;
+                const Vec3 pIn {0, std::cos(a0) * rimR * 0.22f, std::sin(a0) * rimR * 0.22f};
+                const Vec3 pOut{0, std::cos(a1) * rimR * 0.92f, std::sin(a1) * rimR * 0.92f};
+                for (int sx = -1; sx <= 1; sx += 2)
+                {
+                    b.AddCylinderBetween(matRim, c + Vec3{sx * tireW * 0.27f, 0, 0} + pIn,
+                                               c + Vec3{sx * tireW * 0.29f, 0, 0} + pOut, 0.011f, 0.008f, 6);
+                }
+            }
+        }
+        // Drilled wave rotors (front dual 320/330mm, rear single 220/245mm) + radial calipers
+        if (isFront)
+        {
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                b.AddCylinderX(matDisc, c + Vec3{sx * (tireW * 0.50f), 0, 0}, rimR * 0.76f, 0.008f, 20);
+                b.AddCylinderX(matRim,  c + Vec3{sx * (tireW * 0.51f), 0, 0}, rimR * 0.47f, 0.009f, 14);
+                b.AddBox(matCaliper,    c + Vec3{sx * (tireW * 0.55f), 0.028f, rimR * 0.56f}, {0.040f, 0.088f, 0.058f}, 0, Core::DegToRad(-16.0f));
+            }
+        }
+        else
+        {
+            b.AddCylinderX(matDisc, c + Vec3{ tireW * 0.47f, 0, 0}, rimR * 0.74f, 0.009f, 20);
+            b.AddBox(matCaliper,    c + Vec3{ tireW * 0.52f, rimR * 0.56f, 0.028f}, {0.040f, 0.070f, 0.072f});
+        }
+    };
+    buildWheel({0, frontR, frontZ}, frontR, 0.115f, true);   // 120-section front
+    buildWheel({0, rearR,  rearZ }, rearR,  0.190f, false);  // 180/190-section rear
+
+    // --- Steering head + twin-spar frame ---
+    const float steerHeadY = frontR + 0.335f;
+    const float steerHeadZ = frontZ + 0.115f;
+    // Twin spars (R1 silver alu / ZX-10R black / MT-09 black alu)
+    for (int s = -1; s <= 1; s += 2)
+    {
+        b.AddCylinderBetween(matFrame, {s * 0.052f, steerHeadY - 0.02f, steerHeadZ},
+                                      {s * 0.062f, 0.62f, rearZ - 0.42f}, 0.052f, 0.062f, 10);
+        b.AddCylinderBetween(matFrame, {s * 0.066f, 0.60f, rearZ - 0.40f},
+                                      {s * 0.070f, 0.34f, rearZ - 0.05f}, 0.036f, 0.030f, 8);
+    }
+
+    // --- Inline-4 / CP3 engine block + crankcase + airbox ---
+    b.AddBox(matEngine, {0, 0.335f, frontZ + 0.52f}, {0.24f, 0.20f, 0.42f}, 0, 0.0f);   // engine mass
+    b.AddBox(matEngine, {0, 0.245f, frontZ + 0.55f}, {0.28f, 0.09f, 0.30f}, 0, 0.0f);   // crankcase sump
+    b.AddBox(matEngine, {0, 0.415f, frontZ + 0.46f}, {0.20f, 0.075f, 0.26f}, 0, 0.0f);  // head cover
+    for (int i = 0; i < 4; ++i) // cam covers / throttle trumpets hint (inline-4) — MT-09 gets 3
+    {
+        const int cyl = naked ? 3 : 4;
+        if (i < cyl) b.AddCylinderBetween(matChrome, {0, 0.452f + 0.0f, frontZ + 0.395f + i * 0.050f},
+                                          {0, 0.472f, frontZ + 0.395f + i * 0.050f}, 0.020f, 0.016f, 8);
+    }
+    b.AddBox(matRad, {0, 0.315f, frontZ + 0.155f}, {0.175f, 0.225f, 0.035f}, 0, 0.0f);  // radiator core
+
+    // --- Inverted USD front forks (gold R1 / black ZX-10R / black MT-09) ---
+    for (int s = -1; s <= 1; s += 2)
+    {
+        const float fx = s * 0.098f;
+        b.AddCylinderBetween(matFork,   {fx, frontR + 0.185f, frontZ + 0.035f}, {fx, frontR + 0.52f, -frontZ * 0.62f}, 0.023f, 0.024f, 12);
+        b.AddCylinderBetween(matChrome, {fx, frontR + 0.02f, frontZ}, {fx, frontR + 0.20f, frontZ + 0.04f}, 0.016f, 0.016f, 10);
+        b.AddBox(matBlack, {fx, frontR + 0.15f, frontZ + 0.02f}, {0.042f, 0.21f, 0.078f}, 0, Core::DegToRad(-24.0f));
+    }
+    // Triple clamp + clip-ons
+    b.AddBox(matFork, {0, frontR + 0.485f, -frontZ * 0.60f}, {0.235f, 0.030f, 0.075f}, 0, 0.0f);
+    for (int s = -1; s <= 1; s += 2)
+    {
+        b.AddCylinderBetween(matBlack, {s * 0.115f, frontR + 0.485f, -frontZ * 0.60f},
+                                      {s * 0.235f, frontR + 0.455f, -frontZ * 0.60f + 0.135f}, 0.013f, 0.013f, 8);
+        b.AddCylinderX(matChrome, {s * 0.245f, frontR + 0.452f, -frontZ * 0.60f + 0.145f}, 0.017f, 0.012f, 8); // bar-end weight
+    }
+
+    // --- Steering stops / frame head gusset ---
+    b.AddCylinderBetween(matFrame, {0, steerHeadY, steerHeadZ}, {0, steerHeadY + 0.085f, steerHeadZ - 0.045f}, 0.035f, 0.030f, 10);
+
+    // --- Fuel tank (sculpted) — R1: sharp knee scoops; ZX-10R: angular; MT-09: big shoulders ---
+    if (naked)
+    {
+        b.AddSphere(matPaint, {0, 0.665f, frontZ + 0.78f}, 0.175f, 0.135f, 0.29f, 12, 18);   // MT-09 tank shoulders
+        b.AddSphere(matAccent,{0, 0.655f, frontZ + 0.78f}, 0.182f, 0.045f, 0.245f, 8, 14);   // side fairing plates (belly)
+        b.AddSphere(matCarbon,{0, 0.770f, frontZ + 0.66f}, 0.082f, 0.022f, 0.085f, 8, 12);   // tank protector pad
+    }
+    else
+    {
+        b.AddSphere(matPaint, {0, 0.645f, frontZ + 0.70f}, 0.155f, 0.115f, 0.26f, 12, 18);   // tank core
+        b.AddBox(matPaint,    {0, 0.605f, frontZ + 0.46f}, {0.30f, 0.16f, 0.30f}, 0, 0.0f);  // shoulder line into frame
+        b.AddSphere(matCarbon,{0, 0.755f, frontZ + 0.60f}, 0.075f, 0.020f, 0.078f, 8, 12);   // carbon filler cover
+    }
+
+    // --- Seat (stepped rider + pillion) ---
+    const float seatY = naked ? 0.800f : 0.815f;
+    b.AddBox(matSeat, {0, seatY, frontZ + 1.235f}, {0.235f, 0.038f, 0.330f}, 0, Core::DegToRad(1.2f)); // rider saddle
+    b.AddBox(matSeat, {0, seatY + 0.040f, frontZ + 1.585f}, {0.195f, 0.030f, 0.230f}, 0, Core::DegToRad(4.0f)); // pillion step
+
+    // --- Swingarm (braced aluminium, right side offset) + chain ---
+    b.AddCylinderBetween(matFrame, {0.055f, 0.315f, rearZ - 0.40f}, {0.062f, rearR, rearZ}, 0.042f, 0.034f, 8);
+    b.AddCylinderBetween(matFrame, {-0.055f, 0.315f, rearZ - 0.40f}, {-0.062f, rearR, rearZ}, 0.042f, 0.034f, 8);
+    b.AddTorusX(matRim, {0.062f, rearR, rearZ}, 0.055f, 0.012f, 12, 6);   // rear sprocket
+    b.AddCylinderBetween(matBlack, {0.075f, rearR + 0.005f, rearZ}, {0.078f, 0.345f, rearZ - 0.42f}, 0.008f, 0.008f, 6); // chain run
+
+    // --- Exhaust: R1 4-into-2 short titanium can right; ZX-10R under-belly + can; MT-09 side can ---
+    if (isZX10R)
+    {
+        b.AddBox(matCarbon, {0, 0.135f, frontZ + 0.62f}, {0.185f, 0.075f, 0.46f}, 0, 0.0f);   // belly collector
+        b.AddCylinderBetween(matChrome, {0.155f, 0.155f, frontZ + 0.60f}, {0.155f, 0.300f, rearZ - 0.26f}, 0.030f, 0.034f, 10);
+        b.AddCylinderBetween(matChrome, {0.155f, 0.300f, rearZ - 0.26f}, {0.155f, 0.335f, rearZ - 0.10f}, 0.040f, 0.044f, 12);
+    }
+    else if (naked)
+    {
+        b.AddCylinderBetween(matEngine, {0, 0.195f, frontZ + 0.52f}, {0.10f, 0.185f, frontZ + 0.90f}, 0.048f, 0.044f, 10);
+        b.AddCylinderBetween(matChrome, {0.115f, 0.185f, frontZ + 0.88f}, {0.175f, 0.235f, rearZ - 0.42f}, 0.038f, 0.046f, 12);
+    }
+    else // R1
+    {
+        b.AddCylinderBetween(matChrome, {0.0f, 0.150f, frontZ + 0.50f}, {0.0f, 0.150f, frontZ + 0.82f}, 0.046f, 0.043f, 10);
+        b.AddCylinderBetween(matChrome, {0.075f, 0.175f, frontZ + 0.80f}, {0.135f, 0.255f, rearZ - 0.30f}, 0.032f, 0.038f, 10);
+        b.AddCylinderBetween(matCarbon, {0.135f, 0.255f, rearZ - 0.30f}, {0.145f, 0.295f, rearZ - 0.13f}, 0.042f, 0.047f, 12);
+    }
+
+    // --- Radiator + oil cooler guards ---
+    b.AddBox(matBlack, {0, 0.315f, frontZ + 0.128f}, {0.19f, 0.20f, 0.02f}, 0, 0.0f);
+
+    if (!naked)
+    {
+        // --- Full aero bodywork: nose cone + side fairings + belly pan (SmoothLoft rings) ---
+        auto noseRing = [&](float z, float yOff, float w, float hTop, float hBot)
+        {
+            std::vector<Vec3> rg;
+            constexpr int S = 10;
+            rg.reserve(S);
+            for (int i = 0; i < S; ++i)
+            {
+                const float a = (static_cast<float>(i) / S) * Core::kTwoPi;
+                const float cx = std::sin(a) * w * (std::cos(a) > 0.0f ? 1.0f : 0.82f);
+                const float cy = yOff + std::cos(a) * (std::cos(a) > 0.0f ? hTop : hBot);
+                rg.push_back({cx, cy, z});
+            }
+            return rg;
+        };
+        const float noseZ = frontZ - 0.045f;
+        std::vector<std::vector<Vec3>> rings = {
+            noseRing(noseZ,        0.545f, 0.030f, 0.055f, 0.075f),
+            noseRing(noseZ + 0.09f,0.560f, 0.085f, 0.095f, 0.110f),
+            noseRing(noseZ + 0.20f,0.575f, 0.135f, 0.125f, 0.135f),
+            noseRing(noseZ + 0.33f,0.590f, 0.165f, 0.150f, 0.150f),
+            noseRing(noseZ + 0.48f,0.600f, 0.175f, 0.170f, 0.160f),
+        };
+        b.AddSmoothLoft(matPaint, rings, true);
+        // Side fairing sweeps (knee scoops)
+        for (int s = -1; s <= 1; s += 2)
+        {
+            b.AddBox(matPaint, {s * 0.155f, 0.470f, frontZ + 0.50f}, {0.085f, 0.235f, 0.62f}, 0, Core::DegToRad(4.0f), s * Core::DegToRad(-7.0f));
+            b.AddBox(matPaint, {s * 0.150f, 0.330f, frontZ + 0.62f}, {0.075f, 0.115f, 0.55f}, 0, Core::DegToRad(-2.0f), s * Core::DegToRad(-5.0f)); // belly sweep
+            // Aero winglets (R1 & ZX-10R signature devices!)
+            if (isR1 || isZX10R)
+            {
+                const Vec3 wl{s * 0.205f, 0.630f, noseZ + 0.165f};
+                b.AddBox(matCarbon, wl, {0.030f, 0.022f, 0.135f}, s * Core::DegToRad(-19.0f), Core::DegToRad(6.0f));
+                b.AddBox(matCarbon, wl + Vec3{s * 0.028f, 0.035f, 0.012f}, {0.026f, 0.016f, 0.115f}, s * Core::DegToRad(-19.0f), Core::DegToRad(10.0f));
+            }
+        }
+        b.AddBox(matCarbon, {0, 0.215f, frontZ + 0.58f}, {0.235f, 0.055f, 0.66f}, 0, 0.0f); // belly pan
+        // Nose air intake (ram-air mouth)
+        b.AddBox(matBlack, {0, 0.520f, noseZ + 0.012f}, {0.075f, 0.055f, 0.03f}, 0, 0.0f);
+        // Windscreen bubble
+        b.AddBox(matGlass, {0, 0.775f, noseZ + 0.345f}, {0.155f, 0.115f, 0.028f}, 0, Core::DegToRad(-26.0f));
+        // Tail unit + upswept rear cowl
+        b.AddFrustumBox(matPaint, {0, seatY + 0.024f, frontZ + 1.70f}, 0.190f, 0.30f,
+                        {0, seatY + 0.085f, frontZ + 1.78f}, 0.115f, 0.17f);
+        b.AddBox(matPaint, {0, seatY + 0.020f, frontZ + 1.865f}, {0.105f, 0.045f, 0.075f}, 0, Core::DegToRad(11.0f)); // tail tip
+        // Headlights: R1 = twin projector "angry eyes"; ZX-10R = dual L-shaped DRL strips
+        if (isR1)
+        {
+            for (int s = -1; s <= 1; s += 2)
+            {
+                b.AddBox(matLED, {s * 0.072f, 0.615f, noseZ + 0.025f}, {0.052f, 0.018f, 0.022f}, s * Core::DegToRad(-14.0f), Core::DegToRad(-9.0f));
+            }
+        }
+        else // ZX-10R
+        {
+            for (int s = -1; s <= 1; s += 2)
+            {
+                b.AddBox(matLED, {s * 0.066f, 0.640f, noseZ + 0.028f}, {0.036f, 0.034f, 0.020f}, s * Core::DegToRad(-21.0f));
+                b.AddBox(matLED, {s * 0.095f, 0.585f, noseZ + 0.028f}, {0.020f, 0.052f, 0.018f}, s * Core::DegToRad(-21.0f));
+            }
+        }
+    }
+    else
+    {
+        // --- Naked (MT-09): round LED projector + minimal cowl + trellis accents ---
+        b.AddCylinderX(matBlack, {0, 0.640f, frontZ + 0.115f}, 0.030f, 0.055f, 12);
+        b.AddSphere(matLED, {0, 0.640f, frontZ + 0.082f}, 0.052f, 0.042f, 0.028f, 8, 12);    // round LED eye
+        b.AddSphere(matBlack,{0, 0.698f, frontZ + 0.135f}, 0.075f, 0.020f, 0.055f, 6, 10);  // glare hood
+        for (int s = -1; s <= 1; s += 2)
+        {
+            // Exposed trellis frame accents (MT-09 signature-ish alu twin-spar already present)
+            b.AddBox(matAccent, {s * 0.088f, 0.490f, frontZ + 0.52f}, {0.028f, 0.20f, 0.40f}, 0, Core::DegToRad(3.0f), s * Core::DegToRad(-4.0f));
+        }
+        // Compact belly tray
+        b.AddBox(matCarbon, {0, 0.225f, frontZ + 0.55f}, {0.225f, 0.045f, 0.52f}, 0, 0.0f);
+        // Short tail tidy
+        b.AddFrustumBox(matPaint, {0, seatY + 0.024f, frontZ + 1.66f}, 0.175f, 0.24f,
+                        {0, seatY + 0.070f, frontZ + 1.74f}, 0.100f, 0.135f);
+        b.AddBox(matPaint, {0, seatY + 0.045f, frontZ + 1.80f}, {0.088f, 0.032f, 0.062f}, 0, Core::DegToRad(9.0f));
+        // Riser bar (MT-09 upright ergonomics) instead of clip-ons
+        for (int s = -1; s <= 1; s += 2)
+        {
+            b.AddCylinderBetween(matBlack, {s * 0.095f, frontR + 0.49f, -frontZ * 0.60f}, {s * 0.135f, frontR + 0.575f, -frontZ * 0.60f + 0.02f}, 0.012f, 0.012f, 8);
+        }
+        b.AddCylinderBetween(matBlack, {-0.145f, frontR + 0.585f, -frontZ * 0.60f + 0.03f}, {0.145f, frontR + 0.585f, -frontZ * 0.60f + 0.03f}, 0.012f, 0.012f, 8);
+    }
+
+    // --- LED tail light (all variants) ---
+    b.AddBox(matTail, {0, seatY + 0.015f, frontZ + (naked ? 1.835f : 1.905f)}, {0.068f, 0.016f, 0.018f}, 0, 0.0f);
+
+    // --- TFT dash (angled, always on) ---
+    b.AddBox(matTFT, {0, frontR + 0.435f, -frontZ * 0.60f + 0.052f}, {0.075f, 0.042f, 0.012f}, 0, Core::DegToRad(-32.0f));
+
+    // --- Mirrors (stalk + head) ---
+    if (!naked)
+    {
+        for (int s = -1; s <= 1; s += 2)
+        {
+            b.AddCylinderBetween(matBlack, {s * 0.145f, frontR + 0.475f, -frontZ * 0.60f + 0.03f},
+                                          {s * 0.205f, frontR + 0.565f, -frontZ * 0.60f + 0.085f}, 0.006f, 0.007f, 6);
+            b.AddBox(matBlack, {s * 0.215f, frontR + 0.575f, -frontZ * 0.60f + 0.095f}, {0.055f, 0.028f, 0.018f});
+        }
+    }
+
+    // --- Front fender hugging the tire arc (painted!) ---
+    for (int k = 0; k < 4; ++k)
+    {
+        const float ang = Core::DegToRad(-48.0f + static_cast<float>(k) * 26.0f);
+        const Vec3 fp{0, frontR + std::cos(ang) * 0.285f, frontZ + std::sin(ang) * 0.285f};
+        b.AddBox(matPaint, fp, {0.145f, 0.020f, 0.125f}, 0, -ang);
+    }
+
+    // --- Rear Hugger / chain guard ---
+    b.AddBox(matBlack, {0.06f, rearR + 0.155f, rearZ - 0.22f}, {0.075f, 0.015f, 0.30f}, 0, Core::DegToRad(-8.0f));
+
+    // --- Radiator side shrouds / frame sliders (superbike) ---
+    if (!naked)
+    {
+        for (int s = -1; s <= 1; s += 2)
+        {
+            b.AddCylinderX(matCarbon, {s * 0.145f, 0.435f, frontZ + 0.42f}, 0.022f, 0.030f, 10); // frame slider puck
+        }
+    }
+
+    // --- Algerian 2023 rear plate (class 9 motorcycle) ---
+    b.AddBox(matPlateY, {0, seatY - 0.055f, frontZ + (naked ? 1.870f : 1.940f)}, {0.105f, 0.075f, 0.008f}, 0, Core::DegToRad(8.0f));
+
+    return m;
+}
+
 } // namespace ElBahdja::AssetForge
