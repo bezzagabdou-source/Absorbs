@@ -29,7 +29,6 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
 
     public interface Callback {
         void onSettingChanged(int key, float value);
-        void onQualityPresetChanged(int qualityLevel);
         void onCloseSettings();
         void onMasterVol(float v);
         void onEngineVol(float v);
@@ -67,7 +66,6 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
     private TextView shieldDiagText;
 
     // Mirrored state for responsive UI controls (defaults = Ultra 4K on ALL devices!)
-    private int curQuality = 3;
     private int curDrawDist = 380;
     private int curShadow = 2048;
     private int curFov = 56;
@@ -365,26 +363,24 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
 
     private void buildGraphicsTab() {
         addSectionTitle("🎨  جودة الرسوميات والأداء (فوري بدون إعادة تشغيل)");
-        addChoiceRow("مستوى الجودة العام (الافتراضي: 4K فائق)",
-                new String[]{"منخفض", "متوسط", "عالي", "4K فائق ✓"},
-                curQuality, idx -> {
-                    curQuality = idx;
-                    curDrawDist = idx == 0 ? 135 : idx == 1 ? 185 : idx == 2 ? 235 : 340;
-                    curShadow = idx == 0 ? 1024 : 2048;
-                    cb.onQualityPresetChanged(idx);
-                    rebuildTabContent();
-                });
+        // v20.0.0 FATAKA-OVERHAUL: single quality mode — lower tiers deleted; full Ultra4K path always.
+        TextView fatakaInfo = new TextView(getContext());
+        fatakaInfo.setText("الجودة: فاتاكا — كل التفاصيل مفعّلة دائماً (2048 Fast-Z CSM · 8x Aniso · 4x MSAA · دقة أصلية 100%)");
+        fatakaInfo.setTextColor(0xFF8FF0B4);
+        fatakaInfo.setTextSize(11f);
+        fatakaInfo.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        contentCol.addView(fatakaInfo);
 
-        addSlider("مسافة الرؤية (Draw Distance LOD)", 85, 420, curDrawDist, "m", v -> {
+        addSlider("مسافة الرؤية (Draw Distance LOD)", 235, 420, curDrawDist, "m", v -> {
             curDrawDist = v;
             cb.onSettingChanged(NativeBridge.SET_DRAW_DIST, v);
         });
 
-        int shIdx = curShadow == 0 ? 0 : curShadow <= 1024 ? 1 : curShadow <= 2048 ? 2 : curShadow <= 3072 ? 3 : 4;
+        int shIdx = curShadow <= 2048 ? 0 : curShadow <= 3072 ? 1 : 2;
         addChoiceRow("دقة الظلال الديناميكية (2048+ HD)",
-                new String[]{"إيقاف", "1024", "2048 HD", "3072 UHD", "4096 MAX"},
+                new String[]{"2048 HD", "3072 UHD", "4096 MAX"},
                 shIdx, idx -> {
-                    int[] vals = {0, 1024, 2048, 3072, 4096};
+                    int[] vals = {2048, 3072, 4096};
                     curShadow = vals[idx];
                     cb.onSettingChanged(NativeBridge.SET_SHADOW_SIZE, curShadow);
                 });
@@ -656,12 +652,11 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
 
         Button reset = makeGlassPill("↺  استعادة الإعدادات الافتراضية", 0x99582626, 0xFFFF9898, Color.WHITE);
         reset.setOnClickListener(v -> {
-            curQuality = 2; curDrawDist = 250; curShadow = 1536; curFov = 56;
+            curDrawDist = 360; curShadow = 2048; curFov = 56;
             curExposure = 100; curVibrance = 100; curSens = 100;
-            curTraffic = 29; curNpcs = 220; curTime = 0; curWeather = 0; curQuality = 3; curDrawDist = 380; curShadow = 2048;
+            curTraffic = 29; curNpcs = 220; curTime = 0; curWeather = 0; curDrawDist = 380; curShadow = 2048;
             curWaterUltra = true; curExtHumans = true; curAutoCam = true;
             curDebugOverlay = false; curAutoFpsGuard = false; curTrafficPace = 100; curNpcPace = 100;
-            cb.onQualityPresetChanged(3);
             cb.onSettingChanged(NativeBridge.SET_FOV_DEG, 56);
             cb.onSettingChanged(NativeBridge.SET_EXPOSURE, 1f);
             cb.onSettingChanged(NativeBridge.SET_VIBRANCE, 1f);

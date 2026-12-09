@@ -113,9 +113,9 @@ inline constexpr bool kMosquesEnabled = true; // v13.0.0: Mosques RE-ENABLED (Dj
 // Settings keys controlled live by the transparent glassmorphic AlgiersSettingsOverlay!
 enum SettingKey : int
 {
-    SET_QUALITY         = 0,  // 0=Low, 1=Med, 2=High, 3=Ultra
+    SET_QUALITY         = 0,  // legacy key (single FATAKA mode — value ignored; kept for save-file compat)
     SET_DRAW_DIST       = 1,  // 85..420 meters
-    SET_SHADOW_SIZE     = 2,  // 0(off), 512, 1024, 1536, 2048
+    SET_SHADOW_SIZE     = 2,  // 2048 HD .. 4096 MAX (sub-HD shadows deleted)
     SET_FOV_DEG         = 3,  // 48..76 deg
     SET_CAM_SENS        = 4,  // 0.4..2.2
     SET_EXPOSURE        = 5,  // 0.72..1.35
@@ -274,11 +274,9 @@ enum class TimeOfDayPreset : int
     FajrDawn = 3
 };
 
+// v20.0.0 FATAKA-OVERHAUL: single quality mode. All lower tiers deleted — Ultra4K only.
 enum class GraphicsQuality : int
 {
-    Low = 0,
-    Medium = 1,
-    High = 2,
     Ultra4K = 3
 };
 
@@ -693,7 +691,7 @@ private:
     bool paused_ = false;
     bool glReady_ = false;
     TimeOfDayPreset timePreset_ = TimeOfDayPreset::Midday; // v16.0.0 DEFAULT: Crisp sunlit Mediterranean Algiers (true grey concrete Maqam & vivid sky!)
-    GraphicsQuality quality_ = GraphicsQuality::Medium;
+    GraphicsQuality quality_ = GraphicsQuality::Ultra4K; // FATAKA single mode
     std::string lastError_;
 
     // Input & thread-safe telemetry/audio queues

@@ -1,6 +1,5 @@
 package dz.elbahdja.algiers;
 
-import android.app.ActivityManager;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -85,28 +84,9 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
      * and stays >=86% crisp high-resolution even on entry-level 2-3GB phones (paired with MSAA + Specular AA!).
      */
     private void applySmartResolutionScale(Context ctx) {
-        try {
-            long totalMb = RendererImpl.detectTotalRamMb(ctx);
-            float scale = (totalMb <= 3100L) ? 0.86f
-                        : (totalMb <= 4400L) ? 0.94f
-                        : 1.0f;
-            if (scale >= 0.99f) {
-                Log.i(TAG, "APEX CLARITY: 100% FULL NATIVE resolution (RAM=" + totalMb + "MB)");
-                return;
-            }
-            android.util.DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
-            int natW = Math.max(dm.widthPixels, dm.heightPixels);
-            int natH = Math.min(dm.widthPixels, dm.heightPixels);
-            int scaledW = Math.max(1152, Math.round(natW * scale) & ~1);
-            int scaledH = Math.max(648, Math.round(natH * scale) & ~1);
-            getHolder().setFixedSize(scaledW, scaledH);
-            Log.i(TAG, "APEX CLARITY: " + scaledW + "x" + scaledH + " (" + Math.round(scale * 100f) + "% of " + natW + "x" + natH + ", RAM=" + totalMb + "MB)");
-        } catch (Throwable ignored) { }
-    }
-
-    public void applyQuality(int level) {
-        renderer.currentQuality = level;
-        queueEvent(() -> NativeBridge.nativeSetQuality(level));
+        // v20.0.0 FATAKA-OVERHAUL: single quality mode — 100% native HD/FHD always, no scaled fallback.
+        android.util.DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
+        Log.i(TAG, "FATAKA: 100% FULL NATIVE resolution (" + dm.widthPixels + "x" + dm.heightPixels + ")");
     }
 
     public void applySetting(int key, float value) {
@@ -131,43 +111,18 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
         private final FrameCallback callback;
         private long lastNs = 0L;
         private boolean initialized = false;
-        private volatile int currentQuality; // Smart device-RAM tier default (user can override anytime!)
         private GlbStreamLoader glbLoader;
         private int nextTexSlotToStream = 0;
         private int uploadedTexCount = 0;
         private byte[] pooledTexBuf = null;
         private boolean[] texDone = null;
-        private int cachedMaxWorldTexDim = 1024;
-        private int glFrameCounter = 0;
+        private int cachedMaxWorldTexDim = 2048;
         // v17.0.0: Preload core terrain + Algiers limestone facade (35) + crisp MCA 1921 skyline murals (55, 56) on frame 1!
         private static final int[] CRITICAL_TEX_SLOTS = { 0, 8, 9, 10, 11, 24, 35, 49, 55, 56 };
 
-        private static long detectTotalRamMb(Context ctx) {
-            try {
-                ActivityManager am = (ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
-                if (am != null) {
-                    ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
-                    am.getMemoryInfo(mi);
-                    return mi.totalMem / (1024L * 1024L);
-                }
-            } catch (Throwable ignored) { }
-            return 4096L;
-        }
-
-        private static int detectDefaultQuality(Context ctx) {
-            long totalMb = detectTotalRamMb(ctx);
-            if (totalMb <= 2800L) return 0; // Low (2-3GB entry devices)
-            if (totalMb <= 4700L) return 1; // 4GB RAM APEX-Tuned Medium (768x2 Fast-Z CSM, 4x Aniso, golden shafts!)
-            if (totalMb <= 7200L) return 2; // High (6GB phones: 1024x2 CSM, 4x Aniso, 512px GLB tex)
-            return 3;                       // Ultra4K (8GB+ flagship phones: 1536x2 CSM, 8x Aniso, 768px GLB tex)
-        }
-
-        private static int computeMaxWorldTexDim(Context ctx) {
-            // v15.0.0 4GB RAM Optimization: prevents decoding 57 full 2048x2048 RGBA8 bitmaps (~912 MB peak!)
-            // On 4GB phones, 1024px mipmapped + 4x Aniso looks razor-sharp while slashing RAM/VRAM by ~68%!
-            long totalMb = detectTotalRamMb(ctx);
-            if (totalMb <= 3100L) return 512;
-            if (totalMb <= 4800L) return 1024;
+        // v20.0.0 FATAKA: single quality mode — full 2048px world textures everywhere
+        // (decode uses inSampleSize probing, so peak decode memory stays bounded per-texture).
+        private static int computeMaxWorldTexDim() {
             return 2048;
         }
 
@@ -234,7 +189,7 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
         RendererImpl(Context ctx, FrameCallback cb) {
             this.appCtx = ctx;
             this.callback = cb;
-            this.currentQuality = detectDefaultQuality(ctx);
+            // v20.0.0 FATAKA-OVERHAUL: single quality mode — no tier detection.
         }
 
         int getLoadedGlbCount() {
@@ -261,11 +216,11 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
                 if (callback != null) callback.onInitFailed(err);
                 return;
             }
-            NativeBridge.nativeSetQuality(currentQuality);
+            NativeBridge.nativeSetQuality(3); // FATAKA: always Ultra4K
             // v16.0.0 TITAN ENGINE: Non-blocking chunked texture streaming!
             // Upload ONLY 6 critical base terrain/Maqam/road textures inside onSurfaceCreated (<180ms, ZERO ANR/freeze!)
             // then progressively stream 3 textures/frame during the cinematic intro (packed to GL_RGB565 in C++ = 50% less VRAM!)
-            cachedMaxWorldTexDim = computeMaxWorldTexDim(appCtx);
+            cachedMaxWorldTexDim = computeMaxWorldTexDim();
             texDone = new boolean[TEX_BASES.length];
             nextTexSlotToStream = 0;
             uploadedTexCount = 0;
@@ -273,7 +228,7 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
                 if (crit >= 0 && crit < TEX_BASES.length) uploadSingleTextureSlot(crit);
             }
             stopStreamer();
-            glbLoader = new GlbStreamLoader(appCtx, currentQuality);
+            glbLoader = new GlbStreamLoader(appCtx, 3 /*FATAKA*/);
             glbLoader.start();
             lastNs = System.nanoTime();
         }
@@ -284,7 +239,7 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
                                 slot == 24 || slot == 35 || slot == 49 || slot == 50 || slot == 51 ||
                                 slot == 54 || slot == 55 || slot == 56);
             if (heroSlot) return cachedMaxWorldTexDim;
-            return Math.min(cachedMaxWorldTexDim, currentQuality <= 2 ? 512 : 1024);
+            return Math.min(cachedMaxWorldTexDim, 1024); // v20.0.0: single FATAKA cap (1024px GLB tex)
         }
 
         private void uploadSingleTextureSlot(int slot) {
@@ -359,11 +314,10 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
         @Override
         public void onDrawFrame(GL10 gl) {
             if (!initialized) return;
-            glFrameCounter++;
-            // v17.0.0: Smooth time-budgeted streaming (1 texture/frame + 1 GLB every 2 frames = ZERO stutter/freeze spikes!)
+            // v17.0.0: Smooth time-budgeted streaming (1 texture/frame + 1 GLB within 5ms budget = ZERO stutter/freeze spikes!)
             long streamStartNs = System.nanoTime();
             streamNextTextures(1);
-            if (glbLoader != null && ((glFrameCounter & 1) == 0 || currentQuality >= 3)) {
+            if (glbLoader != null) {
                 long elapsedMs = (System.nanoTime() - streamStartNs) / 1_000_000L;
                 if (elapsedMs < 5L) {
                     glbLoader.uploadPendingOnGLThread(1);

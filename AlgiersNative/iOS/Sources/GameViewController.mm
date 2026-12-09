@@ -95,7 +95,6 @@ static const char* kDistrictNamesAr[24] = {
 };
 
 static const char* kTimeLabels[4] = { "☀️ ظهر", "🌅 غروب", "🌙 ليل", "🌄 فجر" };
-static const char* kQualLabels[4] = { "منخفض", "متوسط", "عالي", "4K" };
 static const char* kCamLabels[4]  = { "📷 متابعة", "📷 قريبة", "📷 مقصورة", "📷 سينما" };
 
 struct ClassicVehEntry { int slot; int cat; const char* titleAr; const char* thumb; };
@@ -575,7 +574,6 @@ static const char* ThumbForUltra(int uid) {
     BOOL _pausedFlag;
     BOOL _texUploaded[57];
     int _nextTexSlot;
-    int _quality;
     int _maxWorldTexDim;
     int _lastW;
     int _lastH;
@@ -645,7 +643,6 @@ static const char* ThumbForUltra(int uid) {
     DzGlassBtn *_btnMute;
     DzGlassBtn *_btnMeme;
     DzGlassBtn *_btnTime;
-    DzGlassBtn *_btnQual;
     DzGlassBtn *_btnDist;
     DzGlassBtn *_btnCars;
     DzGlassBtn *_btnArmory;
@@ -719,16 +716,8 @@ static const char* ThumbForUltra(int uid) {
     _lastDialogKey = -1;
     _lastSaveCnt = -1;
 
-    // Exact RAM-tier quality parity with Android AlgiersGLSurfaceView.java
-    const uint64_t ramMB = [NSProcessInfo processInfo].physicalMemory / (1024ULL * 1024ULL);
-    if (ramMB <= 2800ULL)      _quality = 0;
-    else if (ramMB <= 4700ULL) _quality = 1;
-    else if (ramMB <= 7200ULL) _quality = 2;
-    else                       _quality = 3;
-
-    if (ramMB <= 3100ULL)      _maxWorldTexDim = 512;
-    else if (ramMB <= 4800ULL) _maxWorldTexDim = 1024;
-    else                       _maxWorldTexDim = 2048;
+    // v20.0.0 FATAKA-OVERHAUL: SINGLE quality mode — no RAM tiers, no lower paths.
+    _maxWorldTexDim = 2048;  // full-res world textures on every supported device
 
     _assetsRootNS = [[[NSBundle mainBundle] resourcePath] stringByAppendingPathComponent:@"assets"];
     _assetsRoot = _assetsRootNS.UTF8String;
@@ -742,9 +731,9 @@ static const char* ThumbForUltra(int uid) {
     _glkView.enableSetNeedsDisplay = NO;
     _glkView.drawableColorFormat = GLKViewDrawableColorFormatRGBA8888;
     _glkView.drawableDepthFormat = GLKViewDrawableDepthFormat24;
-    _glkView.drawableMultisample = (_quality >= 1) ? GLKViewDrawableMultisample4X : GLKViewDrawableMultisampleNone;
+    _glkView.drawableMultisample = GLKViewDrawableMultisample4X; // FATAKA: always 4X MSAA
     const CGFloat sc = [UIScreen mainScreen].scale;
-    _glkView.contentScaleFactor = (_quality == 0) ? fmin(sc, 2.0) : sc;
+    _glkView.contentScaleFactor = sc;                              // FATAKA: 100% native Retina always
     [self.view addSubview:_glkView];
     [NSLayoutConstraint activateConstraints:@[
         [_glkView.topAnchor constraintEqualToAnchor:self.view.topAnchor],
@@ -776,19 +765,20 @@ static const char* ThumbForUltra(int uid) {
 
     if (DzEngine_InitGL(_engine) != 0) {
         _glInitialized = YES;
-        DzEngine_SetQuality(_engine, _quality);
+        DzEngine_SetQuality(_engine, 3 /*FATAKA*/);
         DzEngine_SetGraphicsSetting(_engine, 16 /*SET_USE_EXT_HUMANS*/, 1.0f);
         DzEngine_SetGraphicsSetting(_engine, 35 /*SET_AUTO_FPS_GUARD*/, 1.0f);
         [self restoreSignedSave];
 
         for (int s : kCriticalSlots) [self uploadTextureSlot:s];
-        _glbLoader->Start(_assetsRoot, _quality);
+        _glbLoader->Start(_assetsRoot, 3 /*FATAKA*/);
     } else {
         char err[256] = {};
         DzEngine_GetLastInitError(_engine, err, sizeof(err));
         NSLog(@"[AlgerHomti] InitGL FAILED: %@", StrUTF8(err));
     }
 
+    const uint64_t ramMB = [NSProcessInfo processInfo].physicalMemory / (1024ULL * 1024ULL); // informational badge only
     [self buildHudUI];
     [self buildLobbyUIWithRamMB:ramMB];
     [self buildIntroUI];
@@ -904,7 +894,7 @@ static const char* ThumbForUltra(int uid) {
     _texUploaded[slot] = YES;
     const int cap = IsHeroTexSlot(slot)
         ? _maxWorldTexDim
-        : std::min(_maxWorldTexDim, (_quality <= 2) ? 512 : 1024);
+        : std::min(_maxWorldTexDim, 1024); // FATAKA single mode
     const std::string base = _assetsRoot + "/" + kTexBases[slot];
     std::vector<uint8_t> rgba;
     int w = 0, h = 0;
@@ -1009,8 +999,6 @@ static const char* ThumbForUltra(int uid) {
 
     // Dynamic toolbar labels matching Android
     _btnTime.iconLbl.text = StrUTF8(kTimeLabels[std::max(0, (int)roundf(_tel[21])) % 4]);
-    int curQ = std::max(0, std::min(3, (int)roundf(_tel[125])));
-    _btnQual.iconLbl.text = StrUTF8(kQualLabels[curQ]);
     _btnCam.iconLbl.text  = StrUTF8(kCamLabels[std::max(0, std::min(3, (int)roundf(_tel[109])))]);
     _btnMute.iconLbl.text = _audio.muted ? @"🔇" : @"🔊";
 
@@ -1500,14 +1488,6 @@ static const char* ThumbForUltra(int uid) {
     _btnMute     = [self mkTap:@"🔊" sub:nil fill:0x990A1622 stroke:0xCC7FB8DA round:NO blk:^{ [ws onTapMute]; }];
     _btnMeme     = [self mkTap:@"😂 ميم" sub:nil fill:0xBB8A4F00 stroke:0xFFF5BE16 round:NO blk:^{ [ws openVoicesAndMemes]; }];
     _btnTime     = [self mkTap:@"☀️ ظهر" sub:nil fill:0x990A1D33 stroke:0xCC58B8FF round:NO blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 10, 0); }];
-    _btnQual     = [self mkTap:@"متوسط" sub:nil fill:0x990A1D33 stroke:0xCC58E89A round:NO blk:^{
-        GameViewController *s = ws;
-        if (s && s->_engine) {
-            s->_quality = (s->_quality + 1) % 4;
-            DzEngine_SetQuality(s->_engine, s->_quality);
-            s->_glkView.drawableMultisample = (s->_quality >= 1) ? GLKViewDrawableMultisample4X : GLKViewDrawableMultisampleNone;
-        }
-    }];
     _btnDist     = [self mkTap:@"📍 حي" sub:nil fill:0x990A2E24 stroke:0xCC3AE892 round:NO blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 11, 0); }];
     _btnCars     = [self mkTap:@"🚘 97" sub:nil fill:0xCC0D3256 stroke:0xFF3CE0FF round:NO blk:^{ [ws openShowroom]; }];
     _btnArmory   = [self mkTap:@"🔫 أسلحة" sub:nil fill:0xCC4A141C stroke:0xFFFF7B7B round:NO blk:^{ [ws openArmory]; }];
@@ -1515,7 +1495,7 @@ static const char* ThumbForUltra(int uid) {
     _btnCam      = [self mkTap:@"📷 متابعة" sub:nil fill:0x99102A42 stroke:0xCC74D4FF round:NO blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_SetGraphicsSetting(s->_engine, 21, -1.0f); }];
     _btnCam.hidden = YES;
 
-    for (UIView *v in @[_btnSettings, _btnMute, _btnMeme, _btnTime, _btnQual, _btnDist, _btnCars, _btnArmory, _btnLacoste, _btnCam]) {
+    for (UIView *v in @[_btnSettings, _btnMute, _btnMeme, _btnTime, _btnDist, _btnCars, _btnArmory, _btnLacoste, _btnCam]) {
         [_hudView addSubview:v];
     }
 
@@ -1809,7 +1789,6 @@ static const char* ThumbForUltra(int uid) {
     placeTop(_btnMute,     30 * dp);
     placeTop(_btnMeme,     48 * dp);
     placeTop(_btnTime,     50 * dp);
-    placeTop(_btnQual,     46 * dp);
     placeTop(_btnDist,     42 * dp);
     placeTop(_btnCars,     48 * dp);
     // Remaining slot on left of toolbar (on-foot vs driving)
@@ -2324,8 +2303,16 @@ static const char* ThumbForUltra(int uid) {
     };
 
     hdr(@"🖥️ جودة الجرافيك & الظلال");
-    row(@[@"منخفض", @"متوسط", @"عالي HD", @"4K ألترا"], _quality, 1);
-    row(@[@"بدون ظل", @"512", @"1024", @"1536", @"2048"], -1, 9);
+    {
+        UILabel *qLbl = [[UILabel alloc] init];
+        qLbl.text = @"الجودة: فاتاكا — كل التفاصيل مفعّلة دائماً (2048 Fast-Z CSM · 8x Aniso · 4X MSAA · دقة أصلية)";
+        qLbl.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightBold];
+        qLbl.textColor = ColHex(0xFF8FF0B4);
+        qLbl.numberOfLines = 0;
+        qLbl.frame = CGRectMake(10, y, cw - 20, 34);
+        [sv addSubview:qLbl]; y += 40;
+    }
+    row(@[@"2048 HD", @"3072 UHD", @"4096 MAX"], -1, 9);
 
     hdr(@"🌤️ وقت النهار والطقس");
     row(@[@"☀️ ظهر", @"🌅 غروب", @"🌙 ليل", @"🌄 فجر"], _timePreset, 2);
@@ -2337,7 +2324,7 @@ static const char* ThumbForUltra(int uid) {
 
     hdr(@"🎛️ الكاميرا · مدى الرؤية · البوتات · المرور");
     sld(@"زاوية الرؤية FOV (48–76°)", 48, 76, _tel[101] > 10 ? _tel[101] : 56, 3);
-    sld(@"مدى الرؤية (85–420m)", 85, 420, _tel[99] > 10 ? _tel[99] : 260, 1);
+    sld(@"مدى الرؤية (235–420m)", 235, 420, _tel[99] > 10 ? _tel[99] : 340, 1);
     sld(@"كثافة البوتات الجزائريين", 0, 220, 160, 10);
     sld(@"كثافة سيارات المرور", 0, 24, 20, 9);
     sld(@"حساسية الكاميرا", 0.4f, 2.2f, 1.0f, 4);
@@ -2357,17 +2344,13 @@ static const char* ThumbForUltra(int uid) {
 - (void)onSetChoice:(UIButton *)b {
     if (!_engine) return;
     const int grp = (int)(b.tag / 100), val = (int)(b.tag % 100);
-    if (grp == 1) {
-        _quality = val; DzEngine_SetQuality(_engine, val);
-        _glkView.drawableMultisample = (val >= 1) ? GLKViewDrawableMultisample4X : GLKViewDrawableMultisampleNone;
-        [self openSettings];
-    } else if (grp == 2) { _timePreset = val; DzEngine_SetTimeOfDay(_engine, val); [self openSettings]; }
+    if (grp == 2) { _timePreset = val; DzEngine_SetTimeOfDay(_engine, val); [self openSettings]; }
     else if (grp == 3)   { _weatherMode = val; DzEngine_SetGraphicsSetting(_engine, 8, (float)val); [self openSettings]; }
     else if (grp == 4)   { _lacostePreset = val; DzEngine_SetGraphicsSetting(_engine, 12, (float)val); [self openSettings]; }
     else if (grp == 5)   { _heroStyle = val; DzEngine_SetGraphicsSetting(_engine, 17, (float)val); [self openSettings]; }
     else if (grp == 9)   {
-        static const float kSh[5] = {0, 512, 1024, 1536, 2048};
-        DzEngine_SetGraphicsSetting(_engine, 2, kSh[val % 5]);
+        static const float kSh[3] = {2048, 3072, 4096};
+        DzEngine_SetGraphicsSetting(_engine, 2, kSh[val % 3]);
         [self closeModal];
     } else if (grp == 6) {
         if (val == 0) DzEngine_SetGraphicsSetting(_engine, 39, 1.0f);

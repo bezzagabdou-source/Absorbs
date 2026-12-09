@@ -8,7 +8,7 @@ namespace ElBahdja::Android::GfxConfig
 
 // ============================================================================
 // Centralized Graphics Configuration — ALGER HOMTI v11.0.0 (Phase 0 + Phase 1)
-// Single source of truth for quality tiers, CSM shadows, IBL cubemap baking,
+// Single source of truth for FATAKA quality (one mode), CSM shadows, IBL cubemap baking,
 // Dzair-style warm North African time-of-day lighting palettes, and ACES grade.
 // ============================================================================
 
@@ -30,56 +30,28 @@ struct QualityProfile
     bool  enableFilmPolish;        // Subtle optical vignette + anti-banding micro film grain
 };
 
-// Index: 0 = Low, 1 = Medium, 2 = High, 3 = Ultra4K
-// v16.0.0 TITAN ENGINE: Always-crisp 2048 HD Fast-Z hardware shadows (8 MB DEPTH16 single-cascade on 4GB,
-//                       16 MB dual-cascade 4096x2048 on 6GB/8GB+) with staggered far refresh & tight cull!
-inline constexpr QualityProfile kQualityProfiles[4] = {
-    // 0: Low — battery / 2-3GB phones (crisp 1024 Fast-Z shadow, 2x Aniso, clean anti-shimmer view)
-    {
-        "Low",
-        155.0f,
-        1024, 1, 1,
-        38.0f, 0.0f,
-        50.0f, 0.0f,
-        true, 2.0f, 384,
-        false, false
-    },
-    // 1: Medium — v18.0.0 APEX REALISM 60FPS preset! Trilinear mipmaps + 4x Aniso eliminate ALL ground/wall shimmering!
-    {
-        "Medium",
-        225.0f,
-        1024, 1, 1,
-        44.0f, 0.0f,
-        58.0f, 0.0f,
-        true, 4.0f, 512,
-        true, true
-    },
-    // 2: High — 6GB phones: TRUE 2048x2048 Fast-Z HD shadow + trilinear mipmaps + 8x Aniso, 275m crisp skyline!
-    {
-        "High",
-        275.0f,
-        2048, 1, 1,
-        52.0f, 0.0f,
-        68.0f, 0.0f,
-        true, 8.0f, 640,
-        true, true
-    },
-    // 3: Ultra4K — 8GB+ flagship phones: 2048x2048 x 2 Fast-Z CSM, 8x Aniso, trilinear mipmaps, 360m skyline!
-    {
-        "Ultra4K",
-        360.0f,
-        2048, 2, 3,
-        34.0f, 152.0f,
-        50.0f, 174.0f,
-        true, 8.0f, 1024,
-        true, true
-    }
+// v20.0.0 FATAKA-OVERHAUL: ONE quality profile. All lower tiers deleted permanently.
+// iOS/Android ship the full Ultra4K path (True 2048 Fast-Z CSM 2-cascade, 8x aniso, 360m skyline).
+// Older devices are handled by the engine's runtime FPS guard (draw-distance breathing only) —
+// never by degrading materials, shadows, MSAA, textures, or draw calls.
+inline constexpr QualityProfile kFatakaProfile = {
+    "FATAKA",
+    360.0f,
+    2048, 2, 3,
+    34.0f, 152.0f,
+    50.0f, 174.0f,
+    true, 8.0f, 1024,
+    true, true
 };
 
-inline constexpr const QualityProfile& GetQualityProfile(int level)
+inline constexpr const QualityProfile& GetQualityProfile(int /*level (ignored: single mode)*/)
 {
-    const int idx = (level < 0) ? 0 : (level > 3 ? 3 : level);
-    return kQualityProfiles[idx];
+    return kFatakaProfile;
+}
+
+inline constexpr const QualityProfile& GetQualityProfile()
+{
+    return kFatakaProfile;
 }
 
 // Procedural HDR-encoded Sky Reflection Cubemap (RGBA8 scaled by 1/kEnvHdrScale for ES 3.0 universal filtering)

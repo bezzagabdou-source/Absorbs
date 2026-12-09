@@ -26,7 +26,6 @@ public final class AlgiersHudOverlay extends View {
         void onOpenMemeDrawer();
         void onQuickMeme();
         void onToggleMute();
-        void onCycleQuality(int nextQuality);
         void onOpenSettings();
         void onTogglePhoneCall();
         void onOpenHanoutOmar();
@@ -89,7 +88,7 @@ public final class AlgiersHudOverlay extends View {
     };
 
     private static final String[] TIME_LABELS = {"☀️ ظهر", "🌅 غروب", "🌙 ليل", "🌄 فجر"};
-    private static final String[] QUAL_LABELS = {"منخفض", "متوسط", "عالي", "4K فائق"};
+    private static final String FATAKA_LABEL = "فاتاكا"; // v20.0.0: single quality mode (all lower tiers deleted)
     private static final String[] CAM_LABELS  = {"📷 متابعة", "📷 قريبة", "📷 مقصورة", "📷 سينما"};
 
     private static final class TouchBtn {
@@ -220,7 +219,6 @@ public final class AlgiersHudOverlay extends View {
         float topY = 12f * dp;
         float pillH = 34f * dp;
         float gap = 5.5f * dp;
-        int curQ = Math.max(0, Math.min(3, Math.round(tel.length > 125 ? tel[125] : tel[22])));
 
         // Top-right quick utility glass bar (strictly adapted to current context!)
         float rx = w - pad;
@@ -231,7 +229,6 @@ public final class AlgiersHudOverlay extends View {
             addPill("meme", "😂 ميم", "", rx - 56f * dp, topY, 56f * dp, pillH, 0xBB8A4F00, 0xFFF5BE16, false); rx -= 56f * dp + gap;
         }
         addPill("time",   TIME_LABELS[Math.max(0, Math.round(tel[21])) % 4], "", rx - 58f * dp, topY, 58f * dp, pillH, 0x990A1D33, 0xCC58B8FF, false); rx -= 58f * dp + gap;
-        addPill("qual",   QUAL_LABELS[curQ], "", rx - 58f * dp, topY, 58f * dp, pillH, 0x990A1D33, 0xCC58E89A, false); rx -= 58f * dp + gap;
         addPill("dist",   "📍 حي", "", rx - 50f * dp, topY, 50f * dp, pillH, 0x990A2E24, 0xCC3AE892, false); rx -= 50f * dp + gap;
         if (ctxKey == 0 || ctxKey == 10 || ctxKey == 20) {
             addPill("swapv", "🚘 سيارات", "", rx - 62f * dp, topY, 62f * dp, pillH, 0xCC0D3256, 0xFF3CE0FF, false); rx -= 62f * dp + gap;
@@ -490,12 +487,6 @@ public final class AlgiersHudOverlay extends View {
             case "lights":  NativeBridge.nativeSetSetting(NativeBridge.SET_HEADLIGHTS, -1f); break;
             case "siren":   NativeBridge.nativeSetSetting(NativeBridge.SET_POLICE_SIREN, -1f); break;
             case "cam":     NativeBridge.nativeSetSetting(NativeBridge.SET_CAM_VIEW_MODE, -1f); break;
-            case "qual": {
-                int curQ = Math.max(0, Math.min(3, Math.round(tel.length > 125 ? tel[125] : tel[22])));
-                int nextQ = (curQ + 1) % 4;
-                if (hudListener != null) hudListener.onCycleQuality(nextQ);
-                break;
-            }
             case "settings":
                 if (hudListener != null) hudListener.onOpenSettings();
                 break;
@@ -826,12 +817,11 @@ public final class AlgiersHudOverlay extends View {
         }
 
         // Compact FPS & synced Quality pill + DZAIR-SHIELD v14.0 live integrity badge!
-        int qIdx = Math.max(0, Math.min(3, Math.round(tel.length > 125 ? tel[125] : tel[22])));
         int sLvl = (tel.length > 202) ? Math.max(0, Math.min(3, Math.round(tel[202]))) : 0;
         String shieldTag = (sLvl == 0) ? " · 🛡️" : (sLvl == 1 ? " · 🛡️!" : (sLvl == 2 ? " · ⚠️حجر" : " · 🔒قفل"));
         pSub.setColor(sLvl == 0 ? 0xEE8BEFB8 : (sLvl == 1 ? 0xFFFACA16 : (sLvl == 2 ? 0xFFFF9840 : 0xFFFF5252)));
         pSub.setTextSize(8.8f * dp);
-        c.drawText(Math.round(tel[26]) + " FPS · " + QUAL_LABELS[qIdx] + shieldTag, x, y + 50f * dp, pSub);
+        c.drawText(Math.round(tel[26]) + " FPS · " + FATAKA_LABEL + shieldTag, x, y + 50f * dp, pSub);
 
         // Dinar balance (dark-gold Dzair styling!) + Wanted stars
         if (tel.length > 105) {
@@ -992,8 +982,7 @@ public final class AlgiersHudOverlay extends View {
         float lx = bx + 7f * dp;
         float fps = tel[26];
         pSub.setColor(fps >= 29f ? 0xFF7CF8B8 : (fps >= 22f ? 0xFFFFDA66 : 0xFFFF7A7A));
-        int qIdx = Math.max(0, Math.min(3, Math.round(tel.length > 125 ? tel[125] : tel[22])));
-        c.drawText(String.format(Locale.US, "PROFILER v11.0 · %.1f FPS (%.1f ms) · %s", fps, tel[141], QUAL_LABELS[qIdx]), lx, by + 13f * dp, pSub);
+        c.drawText(String.format(Locale.US, "PROFILER v11.0 · %.1f FPS (%.1f ms) · %s", fps, tel[141], FATAKA_LABEL), lx, by + 13f * dp, pSub);
 
         pSub.setColor(0xFFBCEAD5);
         if (tel.length > 199) {
@@ -1094,7 +1083,6 @@ public final class AlgiersHudOverlay extends View {
 
     private void drawButtons(Canvas c, int mode, int weapon) {
         int timeIdx = Math.max(0, Math.round(tel[21])) % 4;
-        int qualIdx = Math.max(0, Math.min(3, Math.round(tel.length > 125 ? tel[125] : tel[22])));
         int camIdx  = Math.max(0, Math.min(3, Math.round(tel.length > 109 ? tel[109] : 0)));
         boolean hlOn = (tel.length > 107 && tel[107] > 0.5f);
         boolean srOn = (tel.length > 108 && tel[108] > 0.5f);
@@ -1159,7 +1147,6 @@ public final class AlgiersHudOverlay extends View {
 
             String lbl = b.label;
             if (b.id.equals("time")) lbl = TIME_LABELS[timeIdx];
-            else if (b.id.equals("qual")) lbl = QUAL_LABELS[qualIdx];
             else if (b.id.equals("cam")) lbl = CAM_LABELS[camIdx];
             else if (b.id.equals("mute")) lbl = audioMuted ? "🔇" : "🔊";
 

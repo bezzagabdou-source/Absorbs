@@ -56,11 +56,8 @@ public final class GlbStreamLoader {
 
     public GlbStreamLoader(Context ctx, int qualityLevel) {
         this.assets = ctx.getApplicationContext().getAssets();
-        // VRAM-safe texture decode ceiling: 72 GLBs fit comfortably on every Android phone!
-        if (qualityLevel <= 0)      this.maxTexDim = 256;
-        else if (qualityLevel == 1) this.maxTexDim = 384;
-        else if (qualityLevel == 2) this.maxTexDim = 512;
-        else                        this.maxTexDim = 768; // Ultra 4K sharp decoding safely sized for 96 GLBs without mobile GPU OOM!
+        // v20.0.0 FATAKA: single quality mode — sharp 768px GLB texture ceiling always.
+        this.maxTexDim = 768;
     }
 
     public void start() {

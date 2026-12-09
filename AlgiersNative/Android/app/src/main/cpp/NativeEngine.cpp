@@ -3864,18 +3864,15 @@ void NativeEngine::Resize(int width, int height)
     viewH_ = std::max(height, 1);
 }
 
-void NativeEngine::SetQuality(int qualityLevel)
+void NativeEngine::SetQuality(int /*qualityLevel (ignored: single FATAKA mode)*/)
 {
-    const int ql = Clamp(qualityLevel, 0, 3);
-    quality_ = static_cast<GraphicsQuality>(ql);
-    const auto& prof = GfxConfig::GetQualityProfile(ql);
+    // v20.0.0 FATAKA-OVERHAUL: lower tiers deleted permanently — every device gets the full path.
+    quality_ = GraphicsQuality::Ultra4K;
+    const auto& prof = GfxConfig::kFatakaProfile;
     drawDistanceM_ = prof.drawDistanceM;
     activeAniso_ = std::min(maxAniso_, prof.anisoCap);
-    // v16.0.0 TITAN ENGINE: Scale GPU-skinned NPC & AI traffic density cleanly with RAM/GPU tier!
-    static constexpr int kNpcCap[4]     = {10, 16, 24, 34};
-    static constexpr int kTrafficCap[4] = {10, 14, 18, 24};
-    maxNpcDraw_ = kNpcCap[ql];
-    maxTrafficDraw_ = kTrafficCap[ql];
+    maxNpcDraw_ = 34;      // Full GPU-skinned crowd — never decimated by device tier
+    maxTrafficDraw_ = 24;  // Full Algiers traffic density
     if (glReady_)
     {
         if (prof.shadowCascadeSize != shadowSize_ || prof.cascadeCount != shadowCascades_)
@@ -3925,7 +3922,7 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
             {
                 // v16.0.0: Always allow crisp 2048 HD (and 3072/4096 UHD on capable GPUs, clamped to GL_MAX_TEXTURE_SIZE!)
                 const int clamped = (sz < 1280) ? 1024 : (sz < 2560) ? 2048 : (sz < 3584) ? 3072 : 4096;
-                const int casc = (clamped >= 3072 || quality_ <= GraphicsQuality::Medium) ? 1 : 2;
+                const int casc = (clamped >= 3072) ? 1 : 2; // Single FATAKA mode: 4096 MAX still drops cascade-1
                 if (clamped != shadowSize_ || casc != shadowCascades_) BuildShadowFBO(clamped, casc);
             }
             break;
@@ -5983,14 +5980,20 @@ void NativeEngine::StepSimulation(float dt)
     lastFrameMs_ = 1000.0f / std::max(smoothedFps_, 1.0f);
     if (autoFpsGuard_)
     {
-        if (smoothedFps_ < 25.0f && quality_ != GraphicsQuality::Low)
+        // v20.0.0 FATAKA-OVERHAUL: SINGLE quality mode — the guard may only breathe draw-distance
+        // (restorative when FPS recovers), it may NEVER drop shadows, MSAA, textures, or density.
+        if (smoothedFps_ < 25.0f)
         {
             autoFpsLowTimer_ += dt;
             if (autoFpsLowTimer_ > 4.5f)
             {
                 autoFpsLowTimer_ = 0.0f;
-                SetQuality(static_cast<int>(quality_) - 1);
+                drawDistanceM_ = std::max(210.0f, drawDistanceM_ - 40.0f); // Breathe in, never below HLM tier
             }
+        }
+        else if (smoothedFps_ > 46.0f && drawDistanceM_ < 360.0f)
+        {
+            drawDistanceM_ = std::min(360.0f, drawDistanceM_ + 60.0f * dt); // Ease back out to full skyline
         }
         else
         {

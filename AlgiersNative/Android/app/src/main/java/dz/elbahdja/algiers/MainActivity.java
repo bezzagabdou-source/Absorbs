@@ -202,12 +202,6 @@ public final class MainActivity extends Activity {
             @Override public void onToggleMute() {
                 if (audio != null) audio.toggleMute();
             }
-            @Override public void onCycleQuality(int nextQuality) {
-                glView.applyQuality(nextQuality);
-                String[] qAr = {"منخفض", "متوسط", "عالي HD", "4K فائق"};
-                int qi = Math.max(0, Math.min(3, nextQuality));
-                hudView.showSubtitle("🎨 جودة الرسوم: " + qAr[qi], "Graphics preset: " + qAr[qi], false, 2000L);
-            }
             @Override public void onOpenSettings() {
                 openSettingsPanel(0);
             }
@@ -238,9 +232,6 @@ public final class MainActivity extends Activity {
         settingsOverlay = new AlgiersSettingsOverlay(this, new AlgiersSettingsOverlay.Callback() {
             @Override public void onSettingChanged(int key, float value) {
                 glView.applySetting(key, value);
-            }
-            @Override public void onQualityPresetChanged(int qualityLevel) {
-                glView.applyQuality(qualityLevel);
             }
             @Override public void onCloseSettings() {
                 settingsOverlay.setVisibility(View.GONE);
