@@ -239,16 +239,21 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
                                 slot == 24 || slot == 35 || slot == 49 || slot == 50 || slot == 51 ||
                                 slot == 54 || slot == 55 || slot == 56);
             if (heroSlot) return cachedMaxWorldTexDim;
-            return Math.min(cachedMaxWorldTexDim, 1024); // v20.0.0: single FATAKA cap (1024px GLB tex)
+            return Math.min(cachedMaxWorldTexDim, 1536); // v20.0.0 FATAKA: 1536px facade sharpness (2x v19)
         }
 
         private void uploadSingleTextureSlot(int slot) {
             if (texDone == null || slot < 0 || slot >= TEX_BASES.length || texDone[slot]) return;
-            texDone[slot] = true;
             int cap = computeSlotTexCap(slot);
             Bitmap bmp = decodeAssetBitmap(TEX_BASES[slot] + ".png", cap);
             if (bmp == null) bmp = decodeAssetBitmap(TEX_BASES[slot] + ".jpg", cap);
-            if (bmp == null) return;
+            if (bmp == null) {
+                // Give up after this frame's retry budget but NEVER wedge the stream behind a missing file
+                texDone[slot] = true;
+                Log.w(TAG, "world texture slot " + slot + " missing — placeholder kept");
+                return;
+            }
+            texDone[slot] = true;
             int w = bmp.getWidth();
             int h = bmp.getHeight();
             int need = w * h * 4;

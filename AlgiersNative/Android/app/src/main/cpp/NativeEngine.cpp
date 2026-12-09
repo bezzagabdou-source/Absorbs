@@ -836,10 +836,9 @@ void NativeEngine::MetalParticlesDraw(const Vec3& camRight, const Vec3& camUp)
             MetalParticleEmit(camRight, camUp, Vec3{l.pos.x, l.pos.y + 6.4f, l.pos.z}, 2.3f, 0.0f,
                               Vec3{1.0f, 0.78f, 0.36f}, 0.34f * nightFactor_, 2.4f, true);
         }
-        // Emerald/gold monument night floodlight aura on Maqam Echahid
-        const float my = world_.SampleTerrainHeight(0, 0);
-        MetalParticleEmit(camRight, camUp, Vec3{0.0f, my + 48.0f, 0.0f}, 24.0f, 0.0f,
-                          Vec3{0.25f, 0.95f, 0.58f}, 0.18f * nightFactor_, 2.6f, true);
+        // v20 fix: REMOVED the 24m "monument floodlight aura" quad that floated 48m above Maqam
+        // Echahid — a giant soft square hanging in the sky (user-reported artifact). The real
+        // emerald Maqam floodlights remain via the night point lights + decal lighting.
     }
 
     // Flashing Blue/Red Police Barrage DGSN rooftop beacon halos
@@ -2157,22 +2156,41 @@ void NativeEngine::RenderExternalGlb(int slot, const Mat4& worldModel, float ext
 {
     if (slot < 0 || slot >= EXT_GLB_COUNT) return;
     const auto& es = extGlbs_[slot];
-    if (!es.ready || !es.vao || es.indexCount <= 0) return;
+    if (!es.ready || es.indexCount <= 0) return;
+#if defined(ELBAHDJA_METAL)
+    // v20 fix: Metal path draws from metalExtMesh_ and NEVER needs a GL VAO — on iOS glReady_
+    // is false, so requiring es.vao here made every external GLB (humans, cars, ships, buildings)
+    // silently invisible on Metal builds. Require either a Metal mesh or a GL VAO instead.
+    const bool metalMeshOk = metalEnabled_ && metalDevice_ != nullptr && metalExtMesh_[slot] != 0;
+    if (!metalMeshOk && !es.vao) return;
+#else
+    if (!es.vao) return;
+#endif
 
     const float sc = es.uniformScale * extraScale;
     const Mat4 localNorm = Mat4::RotateY(es.yawFixRad)
                          * Mat4::Scale({sc, sc, sc})
                          * Mat4::Translate({-es.centerX, -es.minY, -es.centerZ});
-    const bool useLbs = (es.hasLbsSkin && lbsPose != nullptr);
+    // v20: solve the 14-bone LBS pose, then AUDIT every float — one NaN/Inf bone would make the
+    // whole skinned draw collapse to zero area (the "invisible characters" class of bug). On any
+    // non-finite value we fall back to rigid bind-pose drawing instead of silently vanishing.
+    const bool wantLbs = (es.hasLbsSkin && lbsPose != nullptr);
+    std::array<Core::LbsMat4, Core::kLbsBoneCount> boneMats{};
+    bool lbsFinite = wantLbs;
+    if (wantLbs)
+    {
+        boneMats = Core::SolveHumanBoneMatrices(es.skeleton, *lbsPose);
+        for (const auto& bm : boneMats)
+            for (int k = 0; k < 16; ++k)
+                if (!std::isfinite(bm.m[k])) { lbsFinite = false; break; }
+        if (lbsPose && (!std::isfinite(lbsPose->gaitPhase) || !std::isfinite(lbsPose->actionPhase)
+                        || !std::isfinite(lbsPose->heightM)))
+            lbsFinite = false;
+    }
+    const bool useLbs = wantLbs && lbsFinite;
     const bool useWind = (!useLbs && es.isFoliage && windPhase > -500.0f);
     const Mat4 model = useLbs ? worldModel : (worldModel * localNorm);
     (void)humanRig;
-
-    std::array<Core::LbsMat4, Core::kLbsBoneCount> boneMats{};
-    if (useLbs)
-    {
-        boneMats = Core::SolveHumanBoneMatrices(es.skeleton, *lbsPose);
-    }
 
     if (shadowOnly && lightVP)
     {
@@ -9293,7 +9311,42 @@ void NativeEngine::RenderArticulatedHero(bool seatedOnTmax, const Mat4& seatTran
         chosenSlot = -1;
         for (int fs : kNeutralHumans) { if (extGlbs_[fs].ready) { chosenSlot = fs; break; } }
     }
-    if (chosenSlot < 0) return; // Wait briefly for GLB stream instead of EVER flashing a robot!
+    if (chosenSlot < 0) // v20: never go invisible while the human GLB stream finishes/fails — draw procedural LAMA
+    {
+        HumanPalette pal{};
+        pal.primary   = SrgbColorToLin(ColorRGBA::FromSRGB8(16, 46, 26));   // Lacoste deep green piqué
+        pal.secondary = SrgbColorToLin(ColorRGBA::FromSRGB8(232, 236, 240));// fresh white
+        pal.accent    = SrgbColorToLin(ColorRGBA::FromSRGB8(10, 18, 48));   // croc navy accent
+        pal.pants     = SrgbColorToLin(ColorRGBA::FromSRGB8(10, 16, 28));   // black track bottoms
+        pal.skin      = SrgbColorToLin(ColorRGBA::FromSRGB8(148, 96, 64));  // LAMA signature tan skin
+        pal.headGear  = 0;
+        pal.showLacosteBadge = true;
+        HumanPose fb{};
+        const auto& cur = heroBlender_.current;
+        const float mv = Clamp(cur.move01, 0.0f, 1.0f);
+        const float sp = Clamp(cur.sprint01, 0.0f, 1.0f);
+        const float phw = cur.gaitPhase;
+        const float kPi = Core::kPi;
+        fb.torsoLeanX = 0.10f * mv + 0.24f * sp;
+        fb.breathScale = 1.0f + 0.035f * std::sin(worldTimeS_ * 2.1f);
+        fb.headYaw = std::sin(worldTimeS_ * 0.62f) * 0.15f;
+        const float sw = 0.80f + 0.42f * sp;
+        fb.hipLPitch = std::sin(phw) * sw * mv;
+        fb.hipRPitch = std::sin(phw + kPi) * sw * mv;
+        fb.kneeLPitch = 0.07f + std::max(0.0f, -std::sin(phw - 0.7f)) * (1.20f + 0.55f * sp) * mv;
+        fb.kneeRPitch = 0.07f + std::max(0.0f,  std::sin(phw + 0.7f)) * (1.20f + 0.55f * sp) * mv;
+        fb.ankleLPitch = -fb.hipLPitch * 0.55f;
+        fb.ankleRPitch = -fb.hipRPitch * 0.55f;
+        const float armSw = (0.60f + 0.38f * sp) * mv;
+        fb.shLPitch = std::sin(phw + kPi) * armSw;
+        fb.shRPitch = std::sin(phw) * armSw;
+        fb.shLRoll = 0.16f; fb.shRRoll = -0.16f;
+        fb.elbLPitch = 0.42f + mv * 0.30f;
+        fb.elbRPitch = 0.42f + mv * 0.30f;
+        const Mat4 hfm = Mat4::TransformWorld(hs.position, hs.yawRad, 0.0f, 0.0f, {1.02f, 1.02f, 1.02f});
+        RenderAnatomicalHuman(hfm, pal, fb, shadowOnly, lightVP);
+        return;
+    }
 
     // v10.0.0: Upgraded Lacoste tracksuit shader (matKind = 11.00 .. 11.40) on 14-bone skeletal hero LAMA!
     // Preset 0 = iconic royal cobalt/white/black + green croc matching lobby & story intro film; 1..5 switch live!
@@ -10555,11 +10608,19 @@ void NativeEngine::RenderAlgerianNpcs(bool shadowOnly, const Mat4* lightVP)
         npcVisCache_.resize(drawLim);
     }
 
-    // Find ANY ready neutral upright CC0 human GLB (strictly ZERO robot fallback anywhere!)
+    // Find ANY ready neutral upright CC0 human GLB. v20: if NONE is ready (asset pipeline failed /
+    // mid-stream), NEVER go silent — fall back to the procedural smooth-shaded anatomical humans with
+    // the full 6-tone realistic skin palette baked into each NPC (سود / بيض / سمر).
     int anyHumanGlb = -1;
     static constexpr int kNeutralHumanPool[12] = {60, 61, 62, 63, 71, 65, 90, 92, 66, 67, 93, 64};
     for (int hs : kNeutralHumanPool) { if (extGlbs_[hs].ready) { anyHumanGlb = hs; break; } }
-    if (anyHumanGlb < 0) return;
+    const bool useProceduralHumans = (anyHumanGlb < 0);
+    if (useProceduralHumans)
+    {
+        static int s_loggedNoGlbHumans = 0;
+        if (s_loggedNoGlbHumans++ == 0)
+            LOGI("RenderAlgerianNpcs: no external human GLB ready — drawing procedural anatomical fallback humans (visible, skinned palette).");
+    }
 
     int anyPoliceGlb = -1;
     static constexpr int kPolPool[3] = {66, 67, 93};
@@ -10568,6 +10629,94 @@ void NativeEngine::RenderAlgerianNpcs(bool shadowOnly, const Mat4* lightVP)
     for (const auto& c : npcVisCache_)
     {
         const auto& n = npcs_[c.idx];
+        if (useProceduralHumans)
+        {
+            // Guaranteed-visible varied-skin fallback (6 realistic Algerian skin tones + full outfit palette)
+            HumanPalette pal{};
+            pal.primary = n.colPrimary; pal.secondary = n.colSecondary; pal.accent = n.colAccent;
+            pal.pants = n.colPants; pal.skin = n.colSkin;
+            pal.headGear = n.headGear; pal.showLacosteBadge = n.wearLacoste;
+            HumanPose fb{};
+            if (n.combatState == AlgerianNpc::CombatState::Dying ||
+                n.combatState == AlgerianNpc::CombatState::Dead)
+            {
+                fb.pelvisY = 0.90f - Clamp(n.fall01, 0.0f, 1.0f) * 0.68f;
+                fb.torsoLeanX = Clamp(n.fall01, 0.0f, 1.0f) * 1.42f * ((n.fallDirSign >= 0.0f) ? 1.0f : -0.40f);
+                fb.hipLPitch = n.fall01 * 0.85f; fb.hipRPitch = n.fall01 * 0.70f;
+                fb.kneeLPitch = n.fall01 * 0.90f; fb.kneeRPitch = n.fall01 * 0.75f;
+                fb.shLPitch = -n.fall01 * 1.05f; fb.shRPitch = -n.fall01 * 0.95f;
+                fb.elbLPitch = 0.50f; fb.elbRPitch = 0.48f;
+                if (!shadowOnly && n.bloodPool01 > 0.05f && c.d2 < 46.0f * 46.0f)
+                {
+                    const float pr = 0.22f + 0.56f * n.bloodPool01;
+                    const Vec3 poolC{0.20f, 0.014f, 0.014f};
+                    const Vec3 poolP = n.pos + Vec3{std::sin(n.yawRad) * (-0.30f * n.fallDirSign), 0.022f,
+                                                    std::cos(n.yawRad) * ( 0.30f * n.fallDirSign)};
+                    RenderBatch(batchUnitBox_, Mat4::TransformWorld(poolP, n.yawRad, 0, 0, {pr, 0.008f, pr * 1.18f}), &poolC);
+                }
+            }
+            else if (n.isSeated || n.seatedExact)
+            {
+                fb.pelvisY = 0.55f;
+                fb.hipLPitch = -1.45f; fb.hipRPitch = -1.45f;
+                fb.kneeLPitch =  1.55f; fb.kneeRPitch =  1.55f;
+                fb.shLPitch = 0.30f; fb.shRPitch = 0.55f; fb.elbRPitch = 1.05f;
+                fb.breathScale = 1.0f + 0.04f * std::sin(n.actionPhase * 2.0f);
+            }
+            else if (n.isPraying)
+            {
+                const float rakah = std::sin(n.actionPhase * 1.35f);
+                const float bow = Clamp(0.5f + rakah * 0.5f, 0.0f, 1.0f);
+                fb.pelvisY = 0.78f - bow * 0.30f;
+                fb.torsoLeanX = 0.45f + bow * 0.72f;
+                fb.hipLPitch = 0.35f + bow * 0.55f; fb.hipRPitch = fb.hipLPitch;
+                fb.kneeLPitch = 0.30f + bow * 0.50f; fb.kneeRPitch = fb.kneeLPitch;
+                fb.shLPitch = -0.25f; fb.shRPitch = -0.25f;
+                fb.elbLPitch = 0.25f; fb.elbRPitch = 0.25f;
+            }
+            else if (n.combatState == AlgerianNpc::CombatState::ProneDuck)
+            {
+                fb.pelvisY = 0.34f; fb.torsoLeanX = 0.92f;
+                fb.hipLPitch = 1.05f; fb.hipRPitch = 1.05f;
+                fb.kneeLPitch = 1.22f; fb.kneeRPitch = 1.22f;
+                fb.shLPitch = -1.65f; fb.shRPitch = -1.65f;
+                fb.elbLPitch = 1.85f; fb.elbRPitch = 1.85f;
+            }
+            else
+            {
+                const float mv = Clamp(n.moveBlend01, 0.0f, 1.0f);
+                const float sp = (n.behavior == NpcBehavior::ReactiveDodge || n.isCriminal ||
+                                  (n.isArmedPolice && (wantedStars_ > 0 || n.chaseTargetNpc >= 0))) ? 0.90f : 0.0f;
+                const float sw = 0.80f + 0.40f * sp;
+                const float phw = n.gaitPhase;
+                const float kPi = Core::kPi;
+                fb.torsoLeanX = 0.10f * mv + 0.24f * sp;
+                fb.breathScale = 1.0f + 0.035f * std::sin(n.actionPhase * 2.25f);
+                fb.headYaw = std::sin(n.actionPhase * 0.72f + static_cast<float>(c.idx) * 1.1f) * 0.18f;
+                fb.hipLPitch = std::sin(phw) * sw * mv;
+                fb.hipRPitch = std::sin(phw + kPi) * sw * mv;
+                fb.kneeLPitch = 0.07f + std::max(0.0f, -std::sin(phw - 0.7f)) * (1.18f + 0.55f * sp) * mv;
+                fb.kneeRPitch = 0.07f + std::max(0.0f,  std::sin(phw + 0.7f)) * (1.18f + 0.55f * sp) * mv;
+                fb.ankleLPitch = -fb.hipLPitch * 0.55f;
+                fb.ankleRPitch = -fb.hipRPitch * 0.55f;
+                const float armSw = (0.58f + 0.36f * sp) * mv;
+                fb.shLPitch = std::sin(phw + kPi) * armSw;
+                fb.shRPitch = std::sin(phw) * armSw;
+                fb.shLRoll = 0.16f; fb.shRRoll = -0.16f;
+                fb.elbLPitch = 0.40f + mv * 0.30f;
+                fb.elbRPitch = 0.40f + mv * 0.30f;
+                if (n.waveTimer > 0.0f || n.holdPhoneEar)
+                {
+                    fb.shRPitch = -2.15f; // hand up (wave greet / phone to ear)
+                    fb.elbRPitch = 1.85f;
+                }
+            }
+            const Mat4 prHm = Mat4::TransformWorld(
+                n.pos, n.yawRad, 0.0f, 0.0f,
+                {n.heightScale * n.bodyScaleXZ, n.heightScale, n.heightScale * n.bodyScaleXZ});
+            RenderAnatomicalHuman(prHm, pal, fb, shadowOnly, lightVP);
+            continue;
+        }
         int useSlot = (n.extGlbSlot >= 60 && n.extGlbSlot < EXT_GLB_COUNT && extGlbs_[n.extGlbSlot].ready)
                     ? n.extGlbSlot
                     : anyHumanGlb;
@@ -10762,13 +10911,7 @@ void NativeEngine::RenderParticles(const Mat4& viewProj, const Vec3& camRight, c
             glUniform1f(lSoft, 2.4f);
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         }
-        // Subtle emerald/gold monument night floodlight aura on Maqam Echahid!
-        const float my = world_.SampleTerrainHeight(0, 0);
-        glUniform3f(lPos, 0.0f, my + 48.0f, 0.0f);
-        glUniform1f(lSz, 24.0f);
-        glUniform4f(lCol, 0.25f, 0.95f, 0.58f, 0.18f * nightFactor_);
-        glUniform1f(lSoft, 2.6f);
-        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        // v20 fix: REMOVED the 24m floating "Maqam floodlight aura" quad (the giant square in the sky).
     }
 
     // Flashing Blue/Red Police Barrage DGSN rooftop beacon halos (visible day & vivid at night!)

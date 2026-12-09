@@ -390,7 +390,7 @@ void GlbLoaderIOS::Start(const std::string& assetsRoot, int qualityLevel)
     cancelled_.store(false);
     uploadedCount_.store(0);
     // Exact mirror of GlbStreamLoader.java texture caps per quality tier
-    const int maxTexDim = (qualityLevel <= 0) ? 256 : (qualityLevel == 1 ? 384 : (qualityLevel == 2 ? 512 : 768));
+    const int maxTexDim = (qualityLevel <= 0) ? 256 : (qualityLevel == 1 ? 384 : (qualityLevel == 2 ? 512 : 1536)); // v20: 2x building facade sharpness
     worker_ = std::thread(&GlbLoaderIOS::WorkerLoop, this, assetsRoot, maxTexDim);
 }
 

@@ -56,8 +56,8 @@ public final class GlbStreamLoader {
 
     public GlbStreamLoader(Context ctx, int qualityLevel) {
         this.assets = ctx.getApplicationContext().getAssets();
-        // v20.0.0 FATAKA: single quality mode — sharp 768px GLB texture ceiling always.
-        this.maxTexDim = 768;
+        // v20.0.0 FATAKA: single quality mode — 1536px GLB texture ceiling (2x v19) — razor-sharp building facades.
+        this.maxTexDim = 1536;
     }
 
     public void start() {

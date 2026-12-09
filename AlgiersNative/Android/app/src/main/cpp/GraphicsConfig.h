@@ -40,7 +40,7 @@ inline constexpr QualityProfile kFatakaProfile = {
     2048, 2, 3,
     34.0f, 152.0f,
     50.0f, 174.0f,
-    true, 8.0f, 1024,
+    true, 16.0f, 1024,
     true, true
 };
 
@@ -55,8 +55,8 @@ inline constexpr const QualityProfile& GetQualityProfile()
 }
 
 // Procedural HDR-encoded Sky Reflection Cubemap (RGBA8 scaled by 1/kEnvHdrScale for ES 3.0 universal filtering)
-inline constexpr int   kEnvCubeBaseSize = 32;
-inline constexpr int   kEnvCubeMipCount = 5;    // 32 -> 16 -> 8 -> 4 -> 2 (roughness pre-convolution)
+inline constexpr int   kEnvCubeBaseSize = 64;   // v20: 2x IBL reflection resolution
+inline constexpr int   kEnvCubeMipCount = 6;    // 64 -> 32 -> 16 -> 8 -> 4 -> 2 (roughness pre-convolution)
 inline constexpr float kEnvHdrScale     = 3.0f; // Must match `uEnvMap` decode multiplier in ShadersGLES.h!
 
 // Shadow depth polygon offset (prevents acne on thin facades & curved car roofs while keeping tight contact)
@@ -96,7 +96,7 @@ inline constexpr TimeOfDayPalette kTimeOfDayPalettes[4] = {
         {0.68f, 0.82f, 0.94f},
         {1.00f, 0.96f, 0.86f},
         165.0f, 920.0f,
-        0.96f, 1.04f, 0.0f
+        0.96f, 1.20f, 0.0f
     },
     // 1: GoldenSunset (Warm Mediterranean late-afternoon Algiers sunset — rich golden sun + crisp blue-slate shade, zero muddy wash!)
     {
@@ -109,7 +109,7 @@ inline constexpr TimeOfDayPalette kTimeOfDayPalettes[4] = {
         {0.92f, 0.72f, 0.50f},
         {1.00f, 0.86f, 0.58f},
         142.0f, 840.0f,
-        0.98f, 1.02f, 0.08f
+        0.98f, 1.18f, 0.08f
     },
     // 2: AlgiersNight (Crisp blue-silver Mediterranean moonlight + rich warm streetlamp/window contrast!)
     {
@@ -122,7 +122,7 @@ inline constexpr TimeOfDayPalette kTimeOfDayPalettes[4] = {
         {0.040f, 0.072f, 0.155f},
         {0.80f, 0.88f, 1.00f},
         165.0f, 940.0f,
-        1.14f, 0.96f, 1.0f
+        1.14f, 1.12f, 1.0f
     },
     // 3: FajrDawn (Serene misty-gold Mediterranean sunrise over Bay of Algiers!)
     {
@@ -135,7 +135,7 @@ inline constexpr TimeOfDayPalette kTimeOfDayPalettes[4] = {
         {0.90f, 0.72f, 0.51f},
         {1.00f, 0.85f, 0.59f},
         110.0f, 610.0f,
-        0.99f, 0.87f, 0.18f
+        0.99f, 1.04f, 0.18f
     }
 };
 

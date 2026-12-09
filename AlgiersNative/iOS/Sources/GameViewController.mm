@@ -582,6 +582,7 @@ static const char* ThumbForUltra(int uid) {
     BOOL _inGame;
     BOOL _pausedFlag;
     BOOL _texUploaded[57];
+    int _texFail[57] = {};
     int _nextTexSlot;
     int _maxWorldTexDim;
     int _lastW;
@@ -908,17 +909,28 @@ static const char* ThumbForUltra(int uid) {
 
 - (void)uploadTextureSlot:(int)slot {
     if (slot < 0 || slot >= 57 || _texUploaded[slot] || !_engine) return;
-    _texUploaded[slot] = YES;
+    // v20: only mark a slot uploaded on SUCCESS — a missing/corrupt texture used to be marked
+    // uploaded forever, leaving a permanent 1x1 dark placeholder (big dark square in the sky: flag!).
+    // Retry a few frames, then give up permanently to avoid per-frame decode churn.
+    if (_texUploaded[slot]) return;
     const int cap = IsHeroTexSlot(slot)
         ? _maxWorldTexDim
-        : std::min(_maxWorldTexDim, 1024); // FATAKA single mode
+        : std::min(_maxWorldTexDim, 1536); // FATAKA single mode (2x non-hero sharpness)
     const std::string base = _assetsRoot + "/" + kTexBases[slot];
     std::vector<uint8_t> rgba;
     int w = 0, h = 0;
-    if (!ElBahdja::iOS::DecodeImageFileRGBA(base + ".png", cap, rgba, w, h)) {
-        if (!ElBahdja::iOS::DecodeImageFileRGBA(base + ".jpg", cap, rgba, w, h)) return;
+    bool decoded = ElBahdja::iOS::DecodeImageFileRGBA(base + ".png", cap, rgba, w, h)
+                || ElBahdja::iOS::DecodeImageFileRGBA(base + ".jpg", cap, rgba, w, h);
+    if (!decoded) {
+        // Give the file a few frames to appear (streaming/cache miss), then accept the placeholder
+        // so the rest of the texture stream is NEVER starved behind one bad file.
+        if (++_texFail[slot] < 12) return;
+        _texUploaded[slot] = YES;
+        NSLog(@"[AlgerHomti][tex] slot %d missing — keeping 1x1 placeholder", slot);
+        return;
     }
     DzEngine_UploadTextureRGBA(_engine, slot, w, h, rgba.data());
+    _texUploaded[slot] = YES;
 }
 
 #pragma mark - 60 FPS Render Loop
