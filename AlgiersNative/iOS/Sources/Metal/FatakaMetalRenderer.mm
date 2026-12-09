@@ -586,7 +586,7 @@ TextureHandle MetalRenderer::CreateTexture(const TextureDesc &desc,
     }
   }
 
-  TextureRecord rec;
+  Impl::TextureRecord rec;
   rec.tex = tex;
   rec.desc = desc;
   TextureHandle handle = impl_->nextTexture++;
