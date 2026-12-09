@@ -34,7 +34,10 @@ jobs:
 
           # Verify target tag exists (fetch latest release tags published by APK workflow)
           git fetch --tags --force
-          git rev-parse --verify "refs/tags/${TARGET_TAG}"
+          if ! git rev-parse --verify "refs/tags/${TARGET_TAG}" > /dev/null; then
+            echo "::error::Tag ${TARGET_TAG} not found — run the APK release workflow first (or pass --tag)."
+            exit 1
+          fi
 
           VER="${TARGET_TAG#elbahdja-}"
           FULL_ZIP="$OUT_DIR/Alger-Homti-${VER}-ULTRA-FullSource.zip"
@@ -46,7 +49,8 @@ jobs:
             -o "$FULL_ZIP" "$TARGET_TAG" \
             AlgiersNative \
             .github/workflows/elbahdja-native-ci.yml \
-            .github/workflows/elbahdja-android-apk.yml
+            .github/workflows/elbahdja-android-apk.yml \
+            .github/workflows/build-ipa.yml
 
           # 2. Lightweight Code-Only ZIP + single comprehensive ALL-CODE.txt
           WORK_EXTRACT="$RUNNER_TEMP/extracted"
@@ -54,7 +58,8 @@ jobs:
           git archive --format=tar "$TARGET_TAG" \
             AlgiersNative \
             .github/workflows/elbahdja-native-ci.yml \
-            .github/workflows/elbahdja-android-apk.yml | tar -x -C "$WORK_EXTRACT"
+            .github/workflows/elbahdja-android-apk.yml \
+            .github/workflows/build-ipa.yml | tar -x -C "$WORK_EXTRACT"
 
           python3 - "$WORK_EXTRACT" "$CODE_ZIP" "$CODE_TXT" "$TARGET_TAG" << 'PY'
           import os, sys, zipfile
