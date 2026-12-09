@@ -447,13 +447,14 @@ def synthesize_formant_bark(text: str, voice_key: str, out_path: Path) -> bool:
         print(f"  [WARN] formant fallback failed ({voice_key}): {e}", flush=True)
         return False
 
-def synthesize_voice_barks(human_dir: Path, tmp_path: Path) -> List[dict]:
+def synthesize_voice_barks(human_dir: Path, tmp_path: Path, bark_ext: str = ".ogg") -> List[dict]:
+    """Synthesize barks. ``bark_ext`` selects the output container for iOS (.m4a, AAC) vs Android (.ogg, Vorbis)."""
     import asyncio
     async def run_all():
         results: List[dict] = []
         for fname, voice_key, text, label in VOICE_BARK_SPECS:
             ok, raw, engine = await _synth_bark(text, voice_key, fname, tmp_path)
-            out_name = (fname[:-4] + ".m4a") if fname.lower().endswith(".ogg") else fname
+            out_name = (fname[:-4] + bark_ext) if fname.lower().endswith(".ogg") else fname
             if not ok:
                 results.append((out_name, None))
                 continue
@@ -595,7 +596,7 @@ def main() -> int:
             (sfx_dir / legacy_name).unlink(missing_ok=True)
         with tempfile.TemporaryDirectory(prefix="elbahdja_synth_") as tmp:
             tmp_path = Path(tmp)
-            voices = synthesize_voice_barks(human_dir, tmp_path)
+            voices = synthesize_voice_barks(human_dir, tmp_path, bark_ext=".m4a")
             sfx = synthesize_sfx_bank(sfx_dir)
         # barks are emitted directly as AAC .m4a (iOS inventory scan ignores .ogg)
         voices = [v for v in voices if (human_dir / v["file"]).exists()]
@@ -620,7 +621,7 @@ def main() -> int:
 
         # 1. Synthesize the 21 Darija/French voice barks with Azure Neural voices (edge-tts)
         print(f"==> Synthesizing {len(VOICE_BARK_SPECS)} Darija/French voice barks via Azure Neural TTS...", flush=True)
-        voices_ok: List[dict] = synthesize_voice_barks(human_dir, tmp_path)
+        voices_ok: List[dict] = synthesize_voice_barks(human_dir, tmp_path, bark_ext=".ogg")
 
         manifest["voices"] = sorted(voices_ok, key=lambda x: x["file"])
 
