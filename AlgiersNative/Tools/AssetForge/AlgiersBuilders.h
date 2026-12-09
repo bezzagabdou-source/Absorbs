@@ -2817,6 +2817,116 @@ inline SceneModel BuildAlgerianCar(const Core::CarSpec& spec)
         b.AddBox(matTail, {s * W * 0.35f, beltY - 0.10f,  L * 0.478f}, {0.38f, 0.16f, 0.09f});
     }
 
+    // ==========================================================================
+    // v21.0.0 FORZA-GRADE DETAIL LAYER — the fine factory-line furniture:
+    // DRL blades, grille slats, fog bezels, splitter, shut lines, chrome window
+    // surround, B-pillar blackout, shark-fin antenna, high-mount stop lamp,
+    // wiper blades, exhaust bore, bumper corner indicators, GTI/Stepway aerokit.
+    // (All real geometry, zero decals — reads cleanly at 4x MSAA full native res.)
+    // ==========================================================================
+    const int matAmber = m.AddMaterial({spec.id + "_Indicator", ColorRGBA::FromSRGB8(255, 168, 24), 0.15f, 0.30f, {0.85f, 0.45f, 0.04f}});
+    const int matFogBz = m.AddMaterial({spec.id + "_FogBezel",  ColorRGBA::FromSRGB8(148, 156, 164), 0.85f, 0.26f});
+
+    // Headlight inner DRL blade + LED brow (vivid at dusk, invisible emissive by day)
+    for (int s = -1; s <= 1; s += 2)
+    {
+        b.AddBox(matHead, {s * W * 0.34f, beltY - 0.115f, -L * 0.533f}, {0.30f, 0.032f, 0.012f});
+        b.AddBox(matAmber, {s * W * 0.415f, beltY - 0.27f, -L * 0.496f}, {0.055f, 0.055f, 0.030f}); // bumper-corner indicator
+        // Fog lamp bezel + inner lamp body (low bumper corners)
+        b.AddBox(matFogBz, {s * W * 0.30f, groundCl + 0.155f, -L * 0.491f}, {0.155f, 0.085f, 0.045f});
+        b.AddBox(matHead,  {s * W * 0.30f, groundCl + 0.155f, -L * 0.516f}, {0.105f, 0.052f, 0.012f});
+    }
+
+    // Front splitter lip (Stepway/GTI get a gloss-black blade; sedans a subtle chin)
+    b.AddBox(matTrim, {0, groundCl + 0.015f, -L * 0.476f}, {W * (isStepway || isGTI ? 1.03f : 0.99f), 0.055f, 0.105f});
+    // Grille slats (bright brightwork on sedans, piano-black honeycomb on GTI)
+    for (int gi = 0; gi < 3; ++gi)
+    {
+        b.AddBox(isGTI ? matTrim : matChrome, {0, beltY - 0.315f + gi * 0.062f, -L * 0.531f}, {W * 0.50f, 0.016f, 0.012f});
+    }
+    if (isGTI)
+    {
+        // GTI honeycomb mesh hint: 5 vertical divider teeth across the grille
+        for (int ti = -2; ti <= 2; ++ti)
+        {
+            b.AddBox(matTrim, {static_cast<float>(ti) * W * 0.098f, beltY - 0.24f, -L * 0.530f}, {0.030f, 0.175f, 0.014f});
+        }
+        // GTI hood power bulge + rear roof spoiler already exists; add rear diffuser + fins
+        b.AddFrustumBox(matTrim, {0, groundCl - 0.01f, L * 0.475f}, W * 0.64f, 0.10f, {0, groundCl + 0.15f, L * 0.442f}, W * 0.57f, 0.06f);
+        for (int fi = -2; fi <= 2; ++fi)
+        {
+            b.AddBox(matTrim, {static_cast<float>(fi) * W * 0.115f, groundCl + 0.035f, L * 0.470f}, {0.022f, 0.075f, 0.065f});
+        }
+    }
+
+    // Door shut lines — recessed vertical gaps (front door trailing edge + rear door trailing edge, both sides)
+    for (int s = -1; s <= 1; s += 2)
+    {
+        b.AddBox(matTrim, {s * W * 0.486f, (archTopY + beltY) * 0.5f + 0.02f, -0.46f}, {0.014f, beltY - archTopY + 0.06f, 0.022f});
+        b.AddBox(matTrim, {s * W * 0.486f, (archTopY + beltY) * 0.5f + 0.02f,  0.74f}, {0.014f, beltY - archTopY + 0.06f, 0.022f});
+    }
+
+    // Chrome window surround (sedans) / black surround (hatch) along the glasshouse base
+    for (int s = -1; s <= 1; s += 2)
+    {
+        b.AddBox(isSedan ? matChrome : matTrim, {s * W * 0.425f, beltY + 0.004f, cabBotZ}, {0.022f, 0.028f, cabBotL * 0.90f});
+        // B-pillar gloss blackout
+        b.AddBox(matTrim, {s * W * 0.360f, (beltY + H) * 0.5f - 0.02f, cabTopZ + cabTopL * 0.06f}, {0.042f, H - beltY - 0.10f, 0.055f});
+        // Side turn repeater on the front fender (amber LED)
+        b.AddBox(matAmber, {s * W * 0.4875f, beltY - 0.045f, -L * 0.265f}, {0.012f, 0.028f, 0.085f});
+        // Door handles — knurled signature caps
+        b.AddBox(matChrome, {s * W * 0.488f, beltY - 0.075f, -0.045f}, {0.018f, 0.042f, 0.145f});
+        b.AddBox(matChrome, {s * W * 0.488f, beltY - 0.075f,  0.765f}, {0.018f, 0.042f, 0.145f});
+    }
+
+    // Shark-fin roof antenna (GPS/GSM housing) at the rear third of the roof
+    b.AddFrustumBox(spec.isTaxi ? matTaxi : matPaint, {0, H - 0.028f, cabTopZ + cabTopL * 0.26f},
+                                                    0.060f, 0.150f,
+                                                    {0, H + 0.068f, cabTopZ + cabTopL * 0.30f},
+                                                    0.034f, 0.095f);
+
+    // High-mount LED stop lamp strip (under the roof edge / GTI spoiler base)
+    b.AddBox(matTail, {0, H - 0.045f, cabTopZ + cabTopL * 0.505f}, {W * 0.32f, 0.026f, 0.018f});
+
+    // Wiper blades parked at the windshield base (both sides, slight sweep angle)
+    for (int s = -1; s <= 1; s += 2)
+    {
+        b.AddBox(matTrim, {s * W * 0.175f, beltY + 0.075f, cabBotZ - cabBotL * 0.5f + 0.035f},
+                          {0.30f, 0.012f, 0.028f}, Core::DegToRad(s * 16.0f), Core::DegToRad(-54.0f), 0.0f);
+    }
+
+    // Exhaust bore: dark inner + bright outer lip (right side on sedans & Stepway, dual on GTI)
+    {
+        const float tipY = groundCl + 0.075f;
+        const auto emitTip = [&](float x)
+        {
+            b.AddCylinderBetween(matTrim,   {x, tipY, L * 0.470f}, {x, tipY, L * 0.512f}, 0.034f, 0.037f, 12);
+            b.AddCylinderBetween(matChrome, {x, tipY, L * 0.470f}, {x, tipY, L * 0.508f}, 0.048f, 0.052f, 12);
+        };
+        if (isGTI) { emitTip(-0.52f); emitTip(0.52f); }
+        else       { emitTip(0.52f); }
+    }
+
+    // Stepway: black rear roof spoiler lip + matte black mirror caps (rally homage)
+    if (isStepway)
+    {
+        b.AddBox(matTrim, {0, H - 0.030f, cabTopZ + cabTopL * 0.55f}, {W * 0.70f, 0.040f, 0.17f}, 0.0f, Core::DegToRad(-11.0f));
+    }
+
+    // Taxi: black-and-yellow checker waist band (Algiers Symbol Taxi livery, original geometry stripes)
+    if (spec.isTaxi)
+    {
+        for (int s = -1; s <= 1; s += 2)
+        {
+            for (int ti = 0; ti < 6; ++ti)
+            {
+                b.AddBox((ti % 2 == 0) ? matTrim : matTaxi,
+                         {s * W * 0.50f + s * 0.004f, beltY - 0.135f, -1.15f + static_cast<float>(ti) * 0.46f},
+                         {0.012f, 0.045f, 0.42f});
+            }
+        }
+    }
+
     // Official Algerian 520 x 110 mm License Plates: WHITE front, YELLOW rear!
     b.AddBox(matPlateF, {0, groundCl + 0.24f, -L * 0.494f}, {0.52f, 0.11f, 0.02f});
     b.AddBox(matPlateR, {0, groundCl + 0.34f,  L * 0.494f}, {0.52f, 0.11f, 0.02f});
