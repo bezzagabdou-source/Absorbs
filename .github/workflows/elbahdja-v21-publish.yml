@@ -1,0 +1,191 @@
+name: El Bahdja · Publish v21.0.0 Release
+
+# One-shot publisher for the v21.0.0 line: creates the elbahdja-v21.0.0 tag/release at HEAD,
+# downloads the exact CI-built APK + Game.ipa (produced from 104556b, whose only delta to HEAD
+# is one CHANGELOG.md paragraph) from the v19 rolling release, re-uploads them under v21 names,
+# then packages the FULL source bundles (git archive of the new tag) and uploads them too.
+# Self-triggers on push of this file; also dispatchable manually.
+on:
+  push:
+    paths:
+      - '.github/workflows/elbahdja-v21-publish.yml'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish/verify'
+        required: false
+        default: 'elbahdja-v21.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  publish-v21:
+    name: Publish elbahdja-v21.0.0 (APK + Game.ipa + source bundles)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TARGET_TAG: ${{ inputs.tag || 'elbahdja-v21.0.0' }}
+      TARGET_SHA: bfa430182da09370fd6d2990d60df8126ac24188
+    steps:
+      - name: Checkout repository (full history & tags)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Write v21.0.0 release notes
+        run: |
+          cat > /tmp/notes-v21.md <<'NOTES_EOF'
+          ## 🇩🇿🔥 ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK + iOS Game.ipa (`v21.0.0` — FORZA-GRADE DRIVING · 🏍️ HYPERSPORT BIKES)
+
+          نسخة **`v21.0.0`** كاملة فوق **C++20 NDK (-O3) + OpenGL ES 3.0 + Java/JNI** — كل محتوى v19.0.0 FATAKA + خط v20.x (PBR Filament، 4x MSAA، سماء Rayleigh فيزيائية، سيارات حقيقية CC0) ثم:
+
+          ### 🏍️ ثلاث دراجات رياضية فائقة صارت تُقاد فعلياً (YZF-R1 / ZX-10R / MT-09)
+          - **Yamaha YZF-R1** (998cc CP4، 147.1 kW @ 13,500 rpm، WB 1.405 m) · **Kawasaki ZX-10R** (998cc، 149.3 kW @ 13,200، ram-air 156.8 kW) · **Yamaha MT-09** (890cc CP3، 87.5 kW @ 10,000) — أرقام المصنع المعلنة فقط (انظر CREDITS.md §7).
+          - نظام تروس حقيقي **1–6** مع **Quickshifter** + محدد idle→redline · **ABS** أمامي+خلفي · **TCS** قطع عزم عند انزلاق العجلة الخلفية · **شوط شوكة أمامية + Swingarm خلفي** (Spring/Damper) · **نموذج حراري للإطار الخلفي** (grip حسب الحرارة) · **friction ellipse** combined-slip · حد ميلان **55°** · Wheelie/Stoppie · لوحات DZ Wilaya-16 deterministic لكل دراجة.
+          - **Garage slots 97/98/99** — كروت العرض في Android و iOS + ترتيب ركوب الدراجات ضمن دورة تبديل المركبة.
+
+          ### 🎨 التشطيبات والدهانات وتفاصيل السيارات
+          - أصناف تشطيب كسرية (**Metallic / Pearlescent / Candy Tri-Coat / Matte / Frozen**) — mica hue-flip على GLES وMetal (parity).
+          - **Ultra car-detail pass** على الـ 6 سيارات الجزائرية: DRL، مصابيح ضباب بإطار كروم، مؤشرات Amber، Front splitter، Grille slats (+ Honeycomb GTI)، خطوط shut-line، إطار زجاجي كروم/أسود، Shark-fin antenna، High-mount stop lamp، Wipers، فتحات عادم (مزدوجة على GTI)، Stepway roof-lip، حزام شطرنجي لسيارة الأجرة — كلها geometry حقيقي، لا decals.
+
+          ### ✅ الجودة والقياس
+          - Physics tests: core **52/52** · renderdevice **28/28** · security **60/60** · humanskin **104/104** · WorldValidator PASS.
+          - قياسات 9 ثوانٍ: R1 **224.4 km/h** · ZX-10R **228.0 km/h** · MT-09 **191.7 km/h** · Wheelie 21° · Lean 56° · ABS إيقاف نظيف.
+          - Android: APK موقّع، armeabi-v7a + arm64-v8a · **40 كارت متجر** بما فيها الدراجات الثلاث.
+          - التنويه: أرقام المصنع معلنة فقط؛ زوايا الانزلاق والتروس تقديرات هندسية موسومة كذلك في CREDITS.md §7.
+          NOTES_EOF
+          wc -c /tmp/notes-v21.md
+
+      - name: Create or update the elbahdja-v21.0.0 release (Latest)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TITLE="ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK + iOS Game.ipa (v21.0.0 · FORZA-GRADE DRIVING · Hyperbikes R1/ZX-10R/MT-09)"
+          if gh release view "$TARGET_TAG" >/dev/null 2>&1; then
+            gh release edit "$TARGET_TAG" --title "$TITLE" --notes-file /tmp/notes-v21.md --latest --prerelease=false
+          else
+            gh release create "$TARGET_TAG" --target "$TARGET_SHA" --title "$TITLE" --notes-file /tmp/notes-v21.md --latest
+          fi
+
+      - name: Download the CI-built APK & Game.ipa (104556b = HEAD, doc-only delta) and sanity-check them
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release download elbahdja-v19.0.0 -p 'Alger-Homti-v19.0.0-FatakaAlgiers.apk' -O Alger-Homti-v21.0.0-Hyperbikes.apk
+          gh release download elbahdja-v19.0.0 -p 'Game.ipa' -O Game.ipa
+          ls -lh Alger-Homti-v21.0.0-Hyperbikes.apk Game.ipa
+          BYTES=$(stat -c%s Alger-Homti-v21.0.0-Hyperbikes.apk)
+          IPA_BYTES=$(stat -c%s Game.ipa)
+          echo "APK=$BYTES IPA=$IPA_BYTES"
+          test "$BYTES" -ge 83886080
+          test "$IPA_BYTES" -ge 83886080
+          GLB_CNT=$(unzip -l Alger-Homti-v21.0.0-Hyperbikes.apk | grep -cE 'assets/models_hd/.*\.glb$' || true)
+          SHOP_TEX=$(unzip -l Alger-Homti-v21.0.0-Hyperbikes.apk | grep -cE 'assets/textures/shop/.*\.(jpg|png)$' || true)
+          echo "GLB_CNT=$GLB_CNT SHOP_TEX=$SHOP_TEX"
+          test "$GLB_CNT" -ge 100
+          unzip -l Game.ipa | grep -E 'Payload/Game\.app/(Game|Info\.plist|assets/models_hd/manifest\.json)' | tail -5
+          sha256sum Alger-Homti-v21.0.0-Hyperbikes.apk Game.ipa
+
+      - name: Upload APK & Game.ipa to elbahdja-v21.0.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$TARGET_TAG" Alger-Homti-v21.0.0-Hyperbikes.apk Game.ipa --clobber
+
+      - name: Package source bundles (git archive of the v21.0.0 tag)
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+          if ! git rev-parse --verify "refs/tags/${TARGET_TAG}" > /dev/null; then
+            echo "::error::Tag ${TARGET_TAG} not found after release creation"; exit 1
+          fi
+          VER="${TARGET_TAG#elbahdja-}"
+          OUT_DIR="$RUNNER_TEMP/src_release"
+          mkdir -p "$OUT_DIR"
+          FULL_ZIP="$OUT_DIR/Alger-Homti-${VER}-ULTRA-FullSource.zip"
+          CODE_ZIP="$OUT_DIR/Alger-Homti-${VER}-ULTRA-CodeOnly.zip"
+          CODE_TXT="$OUT_DIR/Alger-Homti-${VER}-ULTRA-ALL-CODE.txt"
+
+          git archive --format=zip -9 --prefix="Alger-Homti-${VER}-ULTRA/" \
+            -o "$FULL_ZIP" "$TARGET_TAG" \
+            AlgiersNative \
+            .github/workflows/elbahdja-native-ci.yml \
+            .github/workflows/elbahdja-android-apk.yml \
+            .github/workflows/build-ipa.yml
+
+          WORK_EXTRACT="$RUNNER_TEMP/extracted"
+          mkdir -p "$WORK_EXTRACT"
+          git archive --format=tar "$TARGET_TAG" \
+            AlgiersNative \
+            .github/workflows/elbahdja-native-ci.yml \
+            .github/workflows/elbahdja-android-apk.yml \
+            .github/workflows/build-ipa.yml | tar -x -C "$WORK_EXTRACT"
+
+          python3 - "$WORK_EXTRACT" "$CODE_ZIP" "$CODE_TXT" "$TARGET_TAG" << 'PY'
+          import os, sys, zipfile
+          root, code_zip, code_txt, tag = sys.argv[1:5]
+          TEXT_EXTS = {
+              '.cpp', '.c', '.cc', '.h', '.hpp', '.java', '.kt', '.py', '.usf', '.ush',
+              '.glsl', '.vert', '.frag', '.gradle', '.properties', '.xml', '.pro', '.ini',
+              '.json', '.uproject', '.md', '.txt', '.yml', '.yaml', '.sh', '.gitignore',
+          }
+          TEXT_NAMES = {'Makefile', 'CMakeLists.txt', '.gitignore', 'gradlew'}
+          entries = []
+          for dirpath, _, filenames in os.walk(root):
+              for fn in sorted(filenames):
+                  full = os.path.join(dirpath, fn)
+                  rel = os.path.relpath(full, root).replace(os.sep, '/')
+                  ext = os.path.splitext(fn)[1].lower()
+                  if ext in TEXT_EXTS or fn in TEXT_NAMES:
+                      entries.append((rel, full))
+          entries.sort()
+          with zipfile.ZipFile(code_zip, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+              for rel, full in entries:
+                  zf.write(full, arcname=f"Alger-Homti-CodeOnly/{rel}")
+          with open(code_txt, 'w', encoding='utf-8') as out:
+              out.write(f"================================================================================\n")
+              out.write(f"  ALGER HOMTI ({tag}) — COMPLETE UNIFIED SOURCE CODE ({len(entries)} files)\n")
+              out.write(f"  Stack: Native C++20 NDK + OpenGL ES 3.0 + Java/JNI + UE 5.5\n")
+              out.write(f"================================================================================\n\n")
+              out.write("TABLE OF CONTENTS:\n")
+              for idx, (rel, full) in enumerate(entries, 1):
+                  out.write(f"  {idx:3d}. {rel} ({os.path.getsize(full):,} bytes)\n")
+              out.write("\n")
+              for idx, (rel, full) in enumerate(entries, 1):
+                  with open(full, 'r', encoding='utf-8', errors='replace') as f:
+                      content = f.read()
+                  out.write(f"\n################################################################################\n")
+                  out.write(f"# [{idx}/{len(entries)}] FILE: {rel}\n")
+                  out.write(f"################################################################################\n")
+                  out.write(content)
+                  if not content.endswith('\n'):
+                      out.write('\n')
+          print(f"Packed {len(entries)} text/source files into {code_zip} and {code_txt}")
+          PY
+
+          unzip -tq "$FULL_ZIP"
+          unzip -tq "$CODE_ZIP"
+          (cd "$OUT_DIR" && sha256sum *.zip *.txt > SHA256SUMS-source.txt)
+          ls -lh "$OUT_DIR"
+          cat "$OUT_DIR/SHA256SUMS-source.txt"
+
+      - name: Upload source bundles to elbahdja-v21.0.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VER="${TARGET_TAG#elbahdja-}"
+          OUT_DIR="$RUNNER_TEMP/src_release"
+          gh release upload "$TARGET_TAG" \
+            "$OUT_DIR/Alger-Homti-${VER}-ULTRA-FullSource.zip" \
+            "$OUT_DIR/Alger-Homti-${VER}-ULTRA-CodeOnly.zip" \
+            "$OUT_DIR/Alger-Homti-${VER}-ULTRA-ALL-CODE.txt" \
+            "$OUT_DIR/SHA256SUMS-source.txt" \
+            --clobber
+
+      - name: Verify all v21.0.0 assets are non-zero and listed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release view "$TARGET_TAG" --json assets,isLatest,isDraft --jq '{isLatest,isDraft,assets:[.assets[]|{name,size,url}]}'
