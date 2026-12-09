@@ -83,6 +83,80 @@ private:
     TMAXState state_;
 };
 
+// ============================================================================
+// v21.0.0 FORZA-GRADE: Geared sport & hyper motorcycles (R1 / ZX-10R / MT-09)
+// Chain-driven 6-speed gearbox (vs the TMAX's CVT), high-lean Pacejka geometry,
+// winglet downforce, tire thermal & wear model, 120 Hz substepping.
+// ============================================================================
+struct SportBikeState
+{
+    Vec3  position{0.0f, 0.0f, 0.0f};
+    Vec3  velocity{0.0f, 0.0f, 0.0f};
+    float yawRad             = 0.0f;
+    float yawRate            = 0.0f;
+    float leanRad            = 0.0f;  // Positive = lean right
+    float leanRate           = 0.0f;
+    float pitchRad           = 0.0f;  // Positive = nose up
+    float pitchRate          = 0.0f;
+    float wheelieAngleRad    = 0.0f;
+    float steerVisualRad     = 0.0f;
+    float counterSteerOffset = 0.0f;
+
+    float frontWheelSpinRad  = 0.0f;
+    float rearWheelSpinRad   = 0.0f;
+    float frontForkCompM     = 0.030f;
+    float rearShockCompM     = 0.034f;
+
+    int   gear               = 1;      // 1..6
+    float shiftCooldownS     = 0.0f;
+    float engineRPM          = 1250.0f;
+    float speedMs            = 0.0f;
+    float speedKmh           = 0.0f;
+    float slipRatio          = 0.0f;
+    float throttlePosition01 = 0.0f;   // smoothed throttle for exhaust synth
+    float exhaustHeat01      = 0.1f;
+
+    bool  grounded           = true;
+    bool  absActive          = false;
+    bool  drifting           = false;
+    bool  brakeLightOn       = false;
+    bool  headlightsOn       = true;
+    bool  collidedThisStep   = false;
+    float impactSpeedMs      = 0.0f;
+    float tireSqueal01       = 0.0f;
+
+    // v21.0.0: hypersport tire thermal model + wheelspin/lockup telemetry
+    float frontTireTempC     = 25.0f;
+    float rearTireTempC      = 25.0f;
+    float tireWear01         = 0.0f;
+    float wheelspin01        = 0.0f;
+    float brakeLockup01      = 0.0f;
+    float downforceN         = 0.0f;   // winglet/aero downforce (N), ~v^2
+
+    AlgerianLicensePlate plate;
+};
+
+class ELBAHDJA_API SportBikeSimulator
+{
+public:
+    explicit SportBikeSimulator(const SportBikeSpec& spec);
+
+    void Reset(const Vec3& pos, float yawRad, const AlgiersWorldData& world);
+    void Step(const VehicleControlInput& input, const AlgiersWorldData& world, float dt);
+
+    float EvaluateEngineTorqueNm(float rpm) const noexcept;
+    float GetGearRatio(int gear) const noexcept;
+
+    const SportBikeSpec& GetSpec() const noexcept { return spec_; }
+    const SportBikeState& GetState() const noexcept { return state_; }
+    SportBikeState& MutableState() noexcept { return state_; }
+
+private:
+    void Substep(const VehicleControlInput& input, const AlgiersWorldData& world, float h);
+    SportBikeSpec spec_;
+    SportBikeState state_;
+};
+
 struct CarWheelState
 {
     Vec3  localAnchor;

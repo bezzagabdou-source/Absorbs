@@ -257,4 +257,185 @@ inline std::vector<CarSpec> GetAlgerianCarCatalog()
     return list;
 }
 
+// ============================================================================
+// v21.0.0 FORZA-GRADE: Geared sport & hyper motorcycles (R1 / ZX-10R / MT-09)
+// Public, verifiable manufacturer-published figures only:
+//   YZF-R1 (2020+, EU): 998cc crossplane CP4, 147.1 kW (200 PS) @ 13500 rpm,
+//     112.4 Nm @ 11500 rpm, WB 1405 mm, wet ~201 kg, rake 24deg, trail 102 mm.
+//     (Yamaha; bikesales.com.au / bikez.com / Bennetts 2020 launch coverage)
+//   Ninja ZX-10R (2021+): 998cc inline-4, 149.3 kW (203 PS) @ 13200 rpm,
+//     114.9 Nm @ 11400 rpm, WB 1450 mm, wet 207 kg, rake 25deg, trail 104 mm,
+//     ram-air 156.8 kW. (Kawasaki US; bikez.com; moto-data.net)
+//   MT-09 (2021+): 890cc CP3 crossplane triple, 87.5 kW (119 PS) @ 10000 rpm,
+//     93.0 Nm @ 7000 rpm, WB 1430 mm, wet 189 kg, USD 41mm fork,
+//     120/70ZR17 front, 180/55ZR17 rear. (Yamaha; totalmotorcycle.com; moto-data.net)
+// Gear ratios / primary & final drives are APPROXIMATIONS tuned for the
+// simulation (exact ratios vary by model year & market); the topSpeedKmh
+// limiter is authoritative for the rev-limited top end.
+// Drag area CdA & downforce CdA are engineering estimates, not published figures.
+// ============================================================================
+enum class SportBikeModel : uint8_t
+{
+    YamahaYZFR1 = 0,
+    KawasakiZX10R,
+    YamahaMT09
+};
+
+struct SportBikeSpec
+{
+    SportBikeModel model;
+    std::string id;
+    std::string displayName;
+    std::string displayNameAr;
+    bool isNaked = false;
+
+    // Engine (manufacturer-published figures)
+    float displacementCC   = 998.0f;
+    float maxPowerKW       = 147.1f;
+    float maxPowerRPM      = 13500.0f;
+    float maxTorqueNm      = 112.4f;
+    float maxTorqueRPM     = 11500.0f;
+    float idleRPM          = 1100.0f;
+    float redlineRPM       = 14500.0f;   // rev-cut region (market dependent)
+    float peakTorqueRadius = 0.0f;
+
+    // Chassis (manufacturer-published figures)
+    float wheelbaseM       = 1.405f;
+    float lengthM          = 2.055f;
+    float widthM           = 0.691f;
+    float seatHeightM      = 0.855f;
+    float cgHeightM        = 0.52f;
+    float wetMassKg        = 201.0f;
+    float riderMassKg      = 78.0f;
+
+    // Tires (manufacturer-fitted sizes converted to rolling radius, approximate)
+    float frontTireRadiusM = 0.300f;     // 120/70ZR17
+    float rearTireRadiusM  = 0.320f;     // 190/55ZR17
+
+    // Suspension (manufacturer-published travel)
+    float frontForkTravelM    = 0.120f;  // 43mm KYB USD
+    float rearSwingarmTravelM = 0.120f;  // KYB monoshock
+    float frontSpringK        = 22000.0f;
+    float rearSpringK         = 29000.0f;
+    float frontDamperC        = 1750.0f;
+    float rearDamperC         = 2150.0f;
+
+    // Brakes (manufacturer-published disc sizes, front+rear combined force approximation)
+    float maxFrontBrakeTorqueNm = 950.0f;   // Dual 320mm radial 4-pot
+    float maxRearBrakeTorqueNm  = 420.0f;   // 220mm twin-pot / ZX-10R 220mm
+
+    float maxLeanAngleDeg    = 55.0f;    // modern hypersport lean capability
+    float maxSteerAngleDeg   = 33.0f;
+    float dragAreaCdA        = 0.28f;    // ENGINEERING ESTIMATE (full fairing, tucked)
+    float downforceCdA       = 0.055f;   // ENGINEERING ESTIMATE (R1 winglets, ZX-10R devices)
+    float aeroBalanceFront01 = 0.46f;    // winglet share of aero load on front
+    float rollingResistance  = 0.0135f;  // hypersport radial rubber
+    float topSpeedKmh        = 299.0f;   // electronically limited
+
+    // Gearbox (APPROXIMATE — varies by year/market; see header comment)
+    std::array<float, 6> gearRatios{2.545f, 2.125f, 1.875f, 1.700f, 1.545f, 1.412f};
+    float primaryRatio     = 1.652f;
+    float finalRatio       = 2.50f;      // 40/16T approx
+    float chainEfficiency  = 0.965f;     // O-ring chain drive efficiency
+
+    // Paint & aero
+    ColorRGBA paintColor;
+    ColorRGBA accentColor = ColorRGBA::FromSRGB8(215, 220, 226);
+    PaintFinish paintFinish = PaintFinish::Metallic;
+};
+
+inline std::vector<SportBikeSpec> GetSportBikeCatalog()
+{
+    std::vector<SportBikeSpec> list;
+    list.reserve(3);
+
+    // 1. Yamaha YZF-R1 (2020+, EU spec) — Tech Black / Icon Blue livery, crossplane CP4 sings!
+    {
+        SportBikeSpec s;
+        s.model = SportBikeModel::YamahaYZFR1;
+        s.id = "Bike_YamahaR1";
+        s.displayName = "Yamaha YZF-R1 2020";
+        s.displayNameAr = "ياماها واي زد اف آر 1";
+        s.displacementCC = 998.0f;
+        s.maxPowerKW = 147.1f; s.maxPowerRPM = 13500.0f;
+        s.maxTorqueNm = 112.4f; s.maxTorqueRPM = 11500.0f;
+        s.idleRPM = 1100.0f; s.redlineRPM = 14500.0f;
+        s.wheelbaseM = 1.405f; s.lengthM = 2.055f; s.widthM = 0.691f;
+        s.seatHeightM = 0.855f; s.cgHeightM = 0.520f; s.wetMassKg = 201.0f;
+        s.frontTireRadiusM = 0.300f; s.rearTireRadiusM = 0.320f;
+        s.frontForkTravelM = 0.120f; s.rearSwingarmTravelM = 0.120f;
+        s.maxFrontBrakeTorqueNm = 955.0f;  // Dual 320mm radial monobloc
+        s.maxRearBrakeTorqueNm  = 400.0f;  // 220mm
+        s.maxLeanAngleDeg = 56.0f;
+        s.dragAreaCdA = 0.270f; s.downforceCdA = 0.058f; // winglets (estimate)
+        s.topSpeedKmh = 299.0f;
+        s.gearRatios = {2.545f, 2.125f, 1.875f, 1.700f, 1.545f, 1.412f}; // APPROXIMATE
+        s.primaryRatio = 1.652f; s.finalRatio = 2.500f;                   // APPROXIMATE (40/16T)
+        s.paintColor = ColorRGBA::FromSRGB8(18, 96, 196);  // Icon Blue metallic
+        s.accentColor = ColorRGBA::FromSRGB8(20, 22, 26);
+        s.paintFinish = PaintFinish::Metallic;
+        list.push_back(s);
+    }
+
+    // 2. Kawasaki Ninja ZX-10R (2021+) — KRT lime green / black, Brembo monobloc
+    {
+        SportBikeSpec s;
+        s.model = SportBikeModel::KawasakiZX10R;
+        s.id = "Bike_KawasakiZX10R";
+        s.displayName = "Kawasaki Ninja ZX-10R 2021";
+        s.displayNameAr = "كاواساكي نينجا زد إكس 10 آر";
+        s.displacementCC = 998.0f;
+        s.maxPowerKW = 149.3f; s.maxPowerRPM = 13200.0f;
+        s.maxTorqueNm = 114.9f; s.maxTorqueRPM = 11400.0f;
+        s.idleRPM = 1100.0f; s.redlineRPM = 14300.0f;
+        s.wheelbaseM = 1.450f; s.lengthM = 2.085f; s.widthM = 0.750f;
+        s.seatHeightM = 0.835f; s.cgHeightM = 0.515f; s.wetMassKg = 207.0f;
+        s.frontTireRadiusM = 0.300f; s.rearTireRadiusM = 0.320f;
+        s.frontForkTravelM = 0.120f; s.rearSwingarmTravelM = 0.115f;  // Balance Free fork
+        s.maxFrontBrakeTorqueNm = 990.0f;  // Dual 330mm Brembo M50-ish monobloc (est. force)
+        s.maxRearBrakeTorqueNm  = 410.0f;  // 220mm
+        s.maxLeanAngleDeg = 55.0f;
+        s.dragAreaCdA = 0.285f; s.downforceCdA = 0.066f; // aero downforce devices (estimate)
+        s.aeroBalanceFront01 = 0.47f;
+        s.topSpeedKmh = 299.0f;
+        s.gearRatios = {2.750f, 2.125f, 1.787f, 1.500f, 1.300f, 1.131f}; // APPROXIMATE close-ratio superbike spread
+        s.primaryRatio = 1.681f; s.finalRatio = 2.563f;                  // Kawasaki primary 79/47 published; final APPROXIMATE (41/16T)
+        s.paintColor = ColorRGBA::FromSRGB8(84, 224, 44);  // Kawasaki Racing Team lime green metallic
+        s.accentColor = ColorRGBA::FromSRGB8(16, 18, 22);
+        s.paintFinish = PaintFinish::Metallic;
+        list.push_back(s);
+    }
+
+    // 3. Yamaha MT-09 (2021+) — Storm Fluo / Cyan Storm, muscular CP3 naked
+    {
+        SportBikeSpec s;
+        s.model = SportBikeModel::YamahaMT09;
+        s.id = "Bike_YamahaMT09";
+        s.displayName = "Yamaha MT-09 2021";
+        s.displayNameAr = "ياماها إم تي 09";
+        s.isNaked = true;
+        s.displacementCC = 890.0f;
+        s.maxPowerKW = 87.5f; s.maxPowerRPM = 10000.0f;
+        s.maxTorqueNm = 93.0f; s.maxTorqueRPM = 7000.0f;
+        s.idleRPM = 1200.0f; s.redlineRPM = 11500.0f;
+        s.wheelbaseM = 1.430f; s.lengthM = 2.090f; s.widthM = 0.795f;
+        s.seatHeightM = 0.825f; s.cgHeightM = 0.530f; s.wetMassKg = 189.0f;
+        s.frontTireRadiusM = 0.300f; s.rearTireRadiusM = 0.315f;      // 180/55ZR17
+        s.frontForkTravelM = 0.130f; s.rearSwingarmTravelM = 0.122f;
+        s.maxFrontBrakeTorqueNm = 830.0f;  // Dual 298mm 4-pot radial
+        s.maxRearBrakeTorqueNm  = 380.0f;  // 245mm
+        s.maxLeanAngleDeg = 50.0f;
+        s.dragAreaCdA = 0.335f; s.downforceCdA = 0.0f;  // upright naked — no aero devices
+        s.topSpeedKmh = 235.0f;
+        s.gearRatios = {2.571f, 1.833f, 1.400f, 1.167f, 1.037f, 0.944f}; // published-class figures, close approximation
+        s.primaryRatio = 1.619f; s.finalRatio = 2.875f;                  // APPROXIMATE (46/16T)
+        s.paintColor = ColorRGBA::FromSRGB8(28, 132, 178);   // Cyan Storm metallic matte-ish
+        s.accentColor = ColorRGBA::FromSRGB8(32, 34, 38);
+        s.paintFinish = PaintFinish::Pearlescent;
+        list.push_back(s);
+    }
+
+    return list;
+}
+
 } // namespace ElBahdja::Core

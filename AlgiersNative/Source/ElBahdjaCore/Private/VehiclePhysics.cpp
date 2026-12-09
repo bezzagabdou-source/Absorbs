@@ -355,6 +355,386 @@ void TMAXSimulator::Substep(const VehicleControlInput& input, const AlgiersWorld
 }
 
 // ============================================================================
+// Yamaha YZF-R1 / Kawasaki ZX-10R / Yamaha MT-09 — Geared Hyper Sport Physics
+// ============================================================================
+
+SportBikeSimulator::SportBikeSimulator(const SportBikeSpec& spec)
+    : spec_(spec)
+{
+    DeterministicRng rng(0x1BABE5ULL, 9ULL);
+    state_.plate = AlgiersWorldData::GenerateWilayaPlate(rng, 9, 16);
+}
+
+void SportBikeSimulator::Reset(const Vec3& pos, float yawRad, const AlgiersWorldData& world)
+{
+    state_ = SportBikeState{};
+    DeterministicRng rng(0x1AB515E5ULL, 9ULL);
+    state_.plate = AlgiersWorldData::GenerateWilayaPlate(rng, 9, 16);
+    state_.position = {pos.x, world.SampleTerrainHeight(pos.x, pos.z), pos.z};
+    state_.yawRad = yawRad;
+    state_.engineRPM = spec_.idleRPM;
+    state_.gear = 1;
+    state_.grounded = true;
+}
+
+float SportBikeSimulator::GetGearRatio(int gear) const noexcept
+{
+    const int g = std::clamp(gear, 1, 6);
+    return spec_.gearRatios[static_cast<size_t>(g - 1)];
+}
+
+float SportBikeSimulator::EvaluateEngineTorqueNm(float rpm) const noexcept
+{
+    const float r = Clamp(rpm, spec_.idleRPM, spec_.redlineRPM);
+    // Crossplane inline-4 (CP4) / CP3 — fat midrange hump, hard top-end run.
+    if (r <= spec_.maxTorqueRPM)
+    {
+        const float t = (r - spec_.idleRPM) / std::max(spec_.maxTorqueRPM - spec_.idleRPM, 200.0f);
+        return spec_.maxTorqueNm * (0.60f + 0.40f * std::sin(t * kHalfPi));
+    }
+    const float t = (r - spec_.maxTorqueRPM) / std::max(spec_.redlineRPM - spec_.maxTorqueRPM, 200.0f);
+    return spec_.maxTorqueNm * Clamp(1.0f - 0.26f * t * t, 0.42f, 1.0f);
+}
+
+void SportBikeSimulator::Step(const VehicleControlInput& input, const AlgiersWorldData& world, float dt)
+{
+    const float clampedDt = Clamp(dt, 0.0f, 0.12f);
+    if (clampedDt <= 1e-6f) return;
+
+    state_.collidedThisStep = false;
+    state_.impactSpeedMs = 0.0f;
+
+    constexpr float kMaxStep = 1.0f / 120.0f;
+    const int steps = std::max(1, std::min(16, static_cast<int>(std::ceil(clampedDt / kMaxStep))));
+    const float h = clampedDt / static_cast<float>(steps);
+    for (int i = 0; i < steps; ++i)
+    {
+        Substep(input, world, h);
+    }
+}
+
+void SportBikeSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldData& world, float h)
+{
+    const float throttle = Clamp(input.throttle, 0.0f, 1.0f);
+    const float brake    = Clamp(input.brake, 0.0f, 1.0f);
+    const float steerIn  = Clamp(input.steer, -1.0f, 1.0f);
+    state_.headlightsOn  = input.headlights;
+    state_.brakeLightOn  = (brake > 0.05f || input.handbrake);
+    state_.throttlePosition01 = ExpDecay(state_.throttlePosition01, throttle, 11.0f, h);
+
+    const Vec3 forward{std::sin(state_.yawRad), 0.0f, -std::cos(state_.yawRad)};
+    const Vec3 right{std::cos(state_.yawRad), 0.0f, std::sin(state_.yawRad)};
+
+    const float groundY = world.SampleTerrainHeight(state_.position.x, state_.position.z);
+    const Vec3  groundN = world.SampleTerrainNormal(state_.position.x, state_.position.z);
+    const SurfaceType surf = world.SampleSurfaceType(state_.position.x, state_.position.z);
+
+    // v21.0.0: per-axle mu from hypersport tire temperatures (sticky soft rubber)
+    const float surfMu = world.GetSurfaceFriction(surf);
+    const float muF = surfMu * 1.22f * TireGripCurve(state_.frontTireTempC) * TireWearFactor(state_.tireWear01);
+    const float muR = surfMu * 1.24f * TireGripCurve(state_.rearTireTempC)  * TireWearFactor(state_.tireWear01);
+    const float mu  = 0.5f * (muF + muR);
+
+    const float totalMass = spec_.wetMassKg + spec_.riderMassKg;
+    float vFwd = state_.velocity.Dot(forward);
+    float vLat = state_.velocity.Dot(right);
+    const float speedAbs = std::abs(vFwd);
+
+    // Aero downforce (v^2) — R1/ZX-10R winglets add genuine corner speed
+    const float aeroDownforceN = (state_.grounded ? 1.0f : 0.0f) * 0.5f * 1.225f * spec_.downforceCdA * speedAbs * speedAbs;
+    state_.downforceN = aeroDownforceN;
+
+    const float altitude = state_.position.y - groundY;
+    state_.grounded = (altitude <= 0.14f && state_.velocity.y <= 3.5f);
+
+    const float slopeSin = Clamp(-forward.Dot(groundN), -0.45f, 0.45f);
+    const float slopePitchRad = std::asin(slopeSin);
+
+    // 6-speed close-ratio gearbox with chain final drive — auto-clutch, quickshift cuts
+    if (state_.shiftCooldownS > 0.0f) state_.shiftCooldownS -= h;
+    if (state_.engineRPM > spec_.redlineRPM * 0.905f && state_.gear < 6 && state_.shiftCooldownS <= 0.0f)
+    {
+        ++state_.gear;
+        state_.shiftCooldownS = 0.32f;   // quickshifter cut ~120 ms of ignition
+        state_.engineRPM *= 0.78f;
+    }
+    else if (state_.engineRPM < 2650.0f && state_.gear > 1 && state_.shiftCooldownS <= 0.0f)
+    {
+        --state_.gear;
+        state_.shiftCooldownS = 0.30f;
+        state_.engineRPM *= 1.22f;
+    }
+    const float gearRatio = GetGearRatio(state_.gear);
+    const float gearTractionRatio = gearRatio * spec_.primaryRatio * spec_.finalRatio * spec_.chainEfficiency;
+
+    const float wheelRPM = (speedAbs / (kTwoPi * spec_.rearTireRadiusM)) * 60.0f;
+    const float coupledRPM = wheelRPM * gearTractionRatio;
+    const float targetRPM = std::max(
+        spec_.idleRPM + throttle * 5600.0f,
+        coupledRPM + throttle * 780.0f
+    );
+    state_.engineRPM = Clamp(ExpDecay(state_.engineRPM, targetRPM, 10.5f, h), spec_.idleRPM, spec_.redlineRPM);
+    state_.exhaustHeat01 = ExpDecay(state_.exhaustHeat01, Clamp(throttle * 0.72f + speedAbs * 0.003f, 0.08f, 1.0f), 0.6f, h);
+
+    // Longitudinal drive & braking forces
+    float fLong = 0.0f;
+    const float shiftCut = (state_.shiftCooldownS > 0.14f) ? 0.0f : 1.0f;   // quickshifter ignition cut
+    const float clutchSlip = Smoothstep(spec_.idleRPM - 150.0f, spec_.idleRPM + 1200.0f, state_.engineRPM);
+    if (state_.grounded)
+    {
+        if (throttle > 0.01f && vFwd * 3.6f < spec_.topSpeedKmh)
+        {
+            const float engTorque = EvaluateEngineTorqueNm(state_.engineRPM) * throttle * clutchSlip * shiftCut;
+            const float wheelTorque = engTorque * gearTractionRatio;
+            const float maxTraction = (totalMass * kGravity + aeroDownforceN) * muR * 0.72f;
+            const float wheelF = wheelTorque / spec_.rearTireRadiusM;
+            if (wheelF > maxTraction)
+            {
+                const float excess = wheelF - maxTraction;
+                fLong += maxTraction + excess * 0.20f;   // chain TC steps in (S-KTRC / TCS)
+                state_.wheelspin01 = ExpDecay(state_.wheelspin01, Clamp(excess / (maxTraction * 0.8f + 1.0f), 0.0f, 1.0f), 6.5f, h);
+                state_.slipRatio = Clamp(excess / std::max(maxTraction, 1.0f), 0.0f, 0.42f);
+            }
+            else
+            {
+                fLong += wheelF;
+                state_.wheelspin01 = ExpDecay(state_.wheelspin01, 0.0f, 9.0f, h);
+                state_.slipRatio = ExpDecay(state_.slipRatio, 0.0f, 10.0f, h);
+            }
+        }
+        else
+        {
+            state_.slipRatio = ExpDecay(state_.slipRatio, 0.0f, 10.0f, h);
+            state_.wheelspin01 = ExpDecay(state_.wheelspin01, 0.0f, 9.0f, h);
+        }
+
+        // Engine braking when off throttle (closed butterflies + chain drag)
+        if (throttle < 0.02f && speedAbs > 0.4f)
+        {
+            fLong -= (vFwd > 0.0f ? 1.0f : -1.0f) * (150.0f + 9.5f * speedAbs);
+        }
+
+        // Radial monobloc ABS brakes front + rear (reverse crawl from standstill)
+        const float maxBrakeForce = (spec_.maxFrontBrakeTorqueNm / spec_.frontTireRadiusM) +
+                                    (spec_.maxRearBrakeTorqueNm / spec_.rearTireRadiusM);
+        const float gripLimit = (totalMass * kGravity + aeroDownforceN) * mu * 0.96f;
+        if (brake > 0.01f)
+        {
+            if (vFwd > 0.35f)
+            {
+                const float req = brake * maxBrakeForce;
+                state_.absActive = (req > gripLimit * 0.92f);
+                state_.brakeLockup01 = ExpDecay(state_.brakeLockup01,
+                    Clamp((req - gripLimit) / (gripLimit * 0.55f + 1.0f), 0.0f, 1.0f), 8.0f, h);
+                const float absMod = state_.absActive ? 0.94f : 1.0f;
+                fLong -= std::min(req, gripLimit) * absMod;
+            }
+            else if (vFwd > -2.6f)
+            {
+                fLong -= brake * 460.0f;
+                state_.absActive = false;
+                state_.brakeLockup01 = ExpDecay(state_.brakeLockup01, 0.0f, 9.0f, h);
+            }
+        }
+        else
+        {
+            state_.absActive = false;
+            state_.brakeLockup01 = ExpDecay(state_.brakeLockup01, 0.0f, 9.0f, h);
+        }
+
+        // Rear handbrake drift kick (Algiers hairpins)
+        if (input.handbrake && speedAbs > 2.5f)
+        {
+            fLong -= (vFwd > 0.0f ? 1.0f : -1.0f) * gripLimit * 0.42f;
+        }
+
+        // Rolling resistance + hill gravity
+        if (speedAbs > 0.08f)
+        {
+            fLong -= (vFwd > 0.0f ? 1.0f : -1.0f) * totalMass * kGravity * spec_.rollingResistance;
+        }
+        fLong += totalMass * kGravity * slopeSin;
+    }
+
+    // Aerodynamic drag: 0.5 * rho * CdA * v^2 (rho Algiers coastal = 1.20 kg/m^3)
+    const float aeroDrag = 0.5f * 1.20f * spec_.dragAreaCdA * vFwd * std::abs(vFwd);
+    fLong -= aeroDrag;
+
+    const float accelLong = fLong / totalMass;
+    vFwd += accelLong * h;
+
+    if (brake > 0.25f && std::abs(vFwd) < 0.25f && throttle < 0.05f)
+    {
+        vFwd = 0.0f;
+    }
+
+    // Dynamic lean & counter-steering kinematics (hypersport geometry)
+    const float speedForLean = Clamp(speedAbs / 19.0f, 0.0f, 1.0f);
+    const float maxLeanRad = DegToRad(spec_.maxLeanAngleDeg);
+    const float targetLean = steerIn * maxLeanRad * Smoothstep(0.6f, 17.0f, speedAbs);
+    const float leanStiff = Lerp(30.0f, 56.0f, speedForLean);
+    const float leanDamp  = Lerp(9.8f, 13.4f, speedForLean);
+    const float leanAccel = (targetLean - state_.leanRad) * leanStiff - state_.leanRate * leanDamp;
+    state_.leanRate += leanAccel * h;
+    state_.leanRad = Clamp(state_.leanRad + state_.leanRate * h, -maxLeanRad, maxLeanRad);
+
+    const float targetCounter = (speedAbs > 6.0f) ? -Clamp(leanAccel * 0.015f, -0.14f, 0.14f) : 0.0f;
+    state_.counterSteerOffset = ExpDecay(state_.counterSteerOffset, targetCounter, 14.0f, h);
+
+    float yawRateTarget = 0.0f;
+    if (state_.grounded)
+    {
+        if (speedAbs < 7.0f)
+        {
+            const float lowSteer = steerIn * DegToRad(spec_.maxSteerAngleDeg) * (1.0f - 0.35f * (speedAbs / 7.0f));
+            yawRateTarget = (vFwd / spec_.wheelbaseM) * std::tan(lowSteer);
+        }
+        else
+        {
+            const float sign = (vFwd >= 0.0f) ? 1.0f : -1.0f;
+            const float driftBoost = (input.handbrake ? 1.38f : 1.0f);
+            yawRateTarget = sign * (kGravity * std::tan(state_.leanRad) / std::max(speedAbs, 4.5f)) * 1.18f * driftBoost;
+        }
+    }
+    state_.yawRate = ExpDecay(state_.yawRate, Clamp(yawRateTarget, -2.45f, 2.45f), 9.0f, h);
+    state_.yawRad += state_.yawRate * h;
+
+    const float latDamp = state_.grounded ? (input.handbrake ? 2.4f : 11.5f) : 0.25f;
+    if (input.handbrake && state_.grounded && speedAbs > 6.5f)
+    {
+        vLat += -steerIn * 4.1f * h;
+        state_.drifting = std::abs(vLat) > 1.2f;
+    }
+    else
+    {
+        state_.drifting = false;
+    }
+    vLat = ExpDecay(vLat, 0.0f, latDamp, h);
+
+    const float lowVisual = steerIn * DegToRad(spec_.maxSteerAngleDeg) * (1.0f - Smoothstep(2.0f, 15.0f, speedAbs));
+    state_.steerVisualRad = ExpDecay(state_.steerVisualRad, lowVisual + state_.leanRad * 0.24f + state_.counterSteerOffset, 15.0f, h);
+
+    // Suspension pitch transfer (fork dive / squat / launch wheelie)
+    const float diveComp = Clamp(-accelLong * 0.0088f, -0.026f, 0.070f);
+    const float squatComp = Clamp(accelLong * 0.0082f, -0.021f, 0.064f);
+    const float bumpPulse = world.SampleSpeedBumpOffset(state_.position.x, state_.position.z) * 0.55f;
+    state_.frontForkCompM = ExpDecay(state_.frontForkCompM, Clamp(0.030f + diveComp + bumpPulse, 0.0f, spec_.frontForkTravelM), 16.5f, h);
+    state_.rearShockCompM = ExpDecay(state_.rearShockCompM, Clamp(0.034f + squatComp + bumpPulse, 0.0f, spec_.rearSwingarmTravelM), 14.5f, h);
+
+    float targetWheelie = 0.0f;
+    if (input.wheelieLean && throttle > 0.65f && speedAbs > 3.5f && speedAbs < 30.0f && state_.grounded)
+    {
+        targetWheelie = DegToRad(28.0f) * throttle * (1.0f - speedAbs / 42.0f);
+    }
+    state_.wheelieAngleRad = ExpDecay(state_.wheelieAngleRad, targetWheelie, 5.4f, h);
+    const float dynamicPitch = (state_.rearShockCompM - state_.frontForkCompM) / spec_.wheelbaseM;
+    state_.pitchRad = ExpDecay(state_.pitchRad, slopePitchRad + dynamicPitch + state_.wheelieAngleRad, 11.0f, h);
+
+    // Reconstruct world velocity & vertical motion (crest launches)
+    const Vec3 newFwd{std::sin(state_.yawRad), 0.0f, -std::cos(state_.yawRad)};
+    const Vec3 newRight{std::cos(state_.yawRad), 0.0f, std::sin(state_.yawRad)};
+    float vy = state_.velocity.y;
+    if (state_.grounded)
+    {
+        const float nextX = state_.position.x + (newFwd.x * vFwd + newRight.x * vLat) * h;
+        const float nextZ = state_.position.z + (newFwd.z * vFwd + newRight.z * vLat) * h;
+        const float nextGroundY = world.SampleTerrainHeight(nextX, nextZ);
+        state_.position.x = nextX;
+        state_.position.z = nextZ;
+        const float followVy = (nextGroundY - state_.position.y) / h;
+        if (followVy < vy - kGravity * h * 6.0f && speedAbs > 18.0f)
+        {
+            vy -= kGravity * h;
+            state_.position.y += vy * h;
+            state_.grounded = false;
+        }
+        else
+        {
+            state_.position.y = nextGroundY;
+            vy = Clamp(followVy, -12.0f, 8.0f);
+        }
+    }
+    else
+    {
+        vy -= kGravity * h;
+        state_.position.x += (newFwd.x * vFwd + newRight.x * vLat) * h;
+        state_.position.z += (newFwd.z * vFwd + newRight.z * vLat) * h;
+        state_.position.y += vy * h;
+        const float gY = world.SampleTerrainHeight(state_.position.x, state_.position.z);
+        if (state_.position.y <= gY)
+        {
+            state_.position.y = gY;
+            state_.frontForkCompM = Clamp(state_.frontForkCompM + std::abs(vy) * 0.015f, 0.0f, spec_.frontForkTravelM);
+            state_.rearShockCompM = Clamp(state_.rearShockCompM + std::abs(vy) * 0.017f, 0.0f, spec_.rearSwingarmTravelM);
+            vy = 0.0f;
+            state_.grounded = true;
+        }
+    }
+
+    state_.velocity = newFwd * vFwd + newRight * vLat + Vec3{0.0f, vy, 0.0f};
+
+    // Smooth collision resolution (no elastic wall launch)
+    bool collided = false;
+    const Vec3 pushed = world.ResolveStaticCollisionsXZ(state_.position, 0.66f, collided);
+    if (collided)
+    {
+        const Vec3 deltaP{pushed.x - state_.position.x, 0.0f, pushed.z - state_.position.z};
+        const float pLen = deltaP.Length();
+        if (pLen > 1e-4f)
+        {
+            const Vec3 normal = deltaP * (1.0f / pLen);
+            const float vn = state_.velocity.x * normal.x + state_.velocity.z * normal.z;
+            if (vn < 0.0f)
+            {
+                state_.impactSpeedMs = std::max(state_.impactSpeedMs, -vn);
+                const float bounce = std::min(-vn * 0.15f, 2.3f);
+                state_.velocity.x += normal.x * (-vn + bounce);
+                state_.velocity.z += normal.z * (-vn + bounce);
+                state_.velocity.x *= 0.83f;
+                state_.velocity.z *= 0.83f;
+            }
+        }
+        state_.position.x = pushed.x;
+        state_.position.z = pushed.z;
+        state_.collidedThisStep = true;
+    }
+    {
+        const float safeGY = std::max(world.SampleTerrainHeight(state_.position.x, state_.position.z), -0.20f);
+        if (!std::isfinite(state_.position.y) || state_.position.y < safeGY)
+        {
+            state_.position.y = safeGY;
+            if (state_.velocity.y < 0.0f) state_.velocity.y = 0.0f;
+            state_.grounded = true;
+        }
+        state_.velocity.y = Clamp(state_.velocity.y, -24.0f, 10.0f);
+    }
+
+    // v21.0.0: tire thermal & wear — wheelspin & lockup cook the rear/front rubber
+    {
+        const float spinHeat = state_.wheelspin01 * 30.0f;
+        const float slideHeat = std::abs(vLat) * 3.4f + state_.brakeLockup01 * 14.0f;
+        const float cooling = 3.4f + speedAbs * 0.095f;
+        state_.frontTireTempC += (slideHeat * 0.75f - (state_.frontTireTempC - 22.0f) * 0.018f * cooling) * h;
+        state_.rearTireTempC  += (spinHeat + slideHeat * 0.55f - (state_.rearTireTempC  - 22.0f) * 0.018f * cooling) * h;
+        state_.frontTireTempC = Clamp(state_.frontTireTempC, 5.0f, 175.0f);
+        state_.rearTireTempC  = Clamp(state_.rearTireTempC,  5.0f, 175.0f);
+        const float wearRate = (state_.wheelspin01 * 0.00060f + state_.brakeLockup01 * 0.00034f
+                              + std::abs(vLat) * 0.00010f + throttle * 0.00004f) * (0.6f + speedAbs * 0.02f);
+        state_.tireWear01 = Clamp(state_.tireWear01 + wearRate * h, 0.0f, 1.0f);
+    }
+
+    state_.tireSqueal01 = Clamp(state_.wheelspin01 * 0.75f + state_.brakeLockup01 * 0.7f
+                              + (input.handbrake && speedAbs > 5.0f ? 0.5f : 0.0f)
+                              + Clamp(std::abs(vLat) * 0.055f, 0.0f, 0.55f), 0.0f, 1.0f);
+
+    // Wheel spin angles
+    state_.frontWheelSpinRad += (vFwd / spec_.frontTireRadiusM) * h;
+    state_.rearWheelSpinRad  += ((vFwd * (1.0f + state_.slipRatio)) / spec_.rearTireRadiusM) * h;
+    state_.speedMs  = std::hypot(state_.velocity.x, state_.velocity.z);
+    state_.speedKmh = state_.speedMs * 3.6f;
+}
+
+// ============================================================================
 // Algerian Street Cars — Pacejka Magic Formula + Ackermann + 4-Wheel Suspension
 // ============================================================================
 

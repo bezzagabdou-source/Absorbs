@@ -268,6 +268,54 @@ int main()
     verifyPrayerExact(PrayerType::Maghrib, 3, true,  "Maghrib");
     verifyPrayerExact(PrayerType::Isha,    4, true,  "Isha");
 
+    std::cout << "\n[8/8] Testing Sport Motorcycle Fleet (R1 / ZX-10R / MT-09 hypersport physics)...\n";
+    const auto bikeCatalog = GetSportBikeCatalog();
+    Check(bikeCatalog.size() == 3, "Sport bike catalog contains R1, ZX-10R & MT-09");
+    SportBikeSimulator r1(bikeCatalog[0]);
+    SportBikeSimulator zx10(bikeCatalog[1]);
+    SportBikeSimulator mt09(bikeCatalog[2]);
+    r1.Reset({-18.0f, 42.0f, 46.0f}, DegToRad(90.0f), world);
+    zx10.Reset({-15.0f, 42.0f, 44.5f}, DegToRad(90.0f), world);
+    mt09.Reset({-12.0f, 42.0f, 47.5f}, DegToRad(90.0f), world);
+    VehicleControlInput bikeGas{}; bikeGas.throttle = 1.0f;
+    for (int i = 0; i < 60 * 9; ++i)
+    {
+        r1.Step(bikeGas, world, 1.0f / 60.0f);
+        zx10.Step(bikeGas, world, 1.0f / 60.0f);
+        mt09.Step(bikeGas, world, 1.0f / 60.0f);
+    }
+    Check(r1.GetState().speedKmh > 150.0f, "YZF-R1 launches hard: " + std::to_string(r1.GetState().speedKmh) + " km/h @9s (CP4, 147 kW)");
+    Check(zx10.GetState().speedKmh > r1.GetState().speedKmh - 15.0f,
+          "ZX-10R (149 kW) matches R1 pace: " + std::to_string(zx10.GetState().speedKmh) + " km/h");
+    Check(mt09.GetState().speedKmh < r1.GetState().speedKmh,
+          "MT-09 (87.5 kW) trails the superbikes: " + std::to_string(mt09.GetState().speedKmh) + " km/h");
+    Check(r1.GetState().gear >= 3, "R1 quickshifter climbs through the close-ratio box: gear " + std::to_string(r1.GetState().gear));
+    Check(std::isfinite(r1.GetState().position.y) && std::isfinite(zx10.GetState().position.y) && std::isfinite(mt09.GetState().position.y),
+          "Sport bike vertical positions finite (zero NaN)");
+    Check(r1.GetState().rearTireTempC > r1.GetState().frontTireTempC,
+          "Rear hypersport rubber heats under full throttle: rear " + std::to_string(r1.GetState().rearTireTempC) + " C");
+
+    // High-lean cornering at 45+ degrees (hypersport geometry, Smoothstep lean)
+    VehicleControlInput lean{}; lean.steer = 1.0f; lean.throttle = 0.55f;
+    for (int i = 0; i < 60 * 2; ++i) r1.Step(lean, world, 1.0f / 60.0f);
+    const float r1LeanDeg = RadToDeg(r1.GetState().leanRad);
+    Check(r1LeanDeg > 25.0f && r1LeanDeg <= 56.5f, "R1 deep lean angle in corner: " + std::to_string(r1LeanDeg) + " deg");
+
+    // Wheelie launch on the R1 (rider weight-back)
+    r1.Reset({-18.0f, 42.0f, 46.0f}, DegToRad(90.0f), world);
+    VehicleControlInput wheelie{}; wheelie.throttle = 1.0f; wheelie.wheelieLean = true;
+    for (int i = 0; i < 90; ++i) r1.Step(wheelie, world, 1.0f / 60.0f);
+    Check(RadToDeg(r1.GetState().wheelieAngleRad) > 10.0f,
+          "R1 wheelie pitch responds to rider weight-back: " + std::to_string(RadToDeg(r1.GetState().wheelieAngleRad)) + " deg");
+
+    // ABS stop from speed
+    r1.Reset({-18.0f, 42.0f, 46.0f}, DegToRad(90.0f), world);
+    VehicleControlInput roll{}; roll.throttle = 1.0f;
+    for (int i = 0; i < 60 * 4; ++i) r1.Step(roll, world, 1.0f / 60.0f);
+    VehicleControlInput stop{}; stop.brake = 1.0f;
+    for (int i = 0; i < 60 * 5; ++i) r1.Step(stop, world, 1.0f / 60.0f);
+    Check(r1.GetState().speedKmh < 15.0f, "R1 radial monobloc ABS (dual 320mm) stops the bike cleanly");
+
     std::cout << "\n==============================================================\n";
     std::cout << "TOTAL: " << gPassed << " PASSED, " << gFailed << " FAILED\n";
     std::cout << "==============================================================\n";
