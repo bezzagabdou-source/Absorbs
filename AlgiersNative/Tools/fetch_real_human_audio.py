@@ -244,7 +244,19 @@ def probe_duration(path: Path) -> float:
         ).decode().strip()
         return float(out)
     except Exception:
-        return 0.0
+        pass
+    # Fallback: parse "Duration: HH:MM:SS.xx" from ffmpeg stderr (ffprobe missing/broken)
+    try:
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(path)],
+                           capture_output=True, timeout=20)
+        err = (r.stderr or b"").decode("utf-8", errors="ignore")
+        m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", err)
+        if m:
+            h, mn, sec = int(m.group(1)), int(m.group(2)), float(m.group(3))
+            return h * 3600.0 + mn * 60.0 + sec
+    except Exception:
+        pass
+    return 0.0
 
 
 def transcode_audio(
@@ -351,22 +363,82 @@ def with_wiki_meta(info: dict, wiki_title: str) -> dict:
 # ---------------------------------------------------------------------------
 # v20.0.0: spoken Darija/French barks via Azure Neural voices (edge-tts)
 # ---------------------------------------------------------------------------
-async def _synth_bark(text: str, voice_key: str, raw_mp3: Path) -> bool:
+async def _synth_bark(text: str, voice_key: str, fname: str, tmp_path: Path) -> Tuple[bool, Path, str]:
+    """Try neural TTS first, then deterministic in-repo formant placeholder.
+    Returns (ok, raw_audio_path, engine_tag)."""
+    raw_mp3 = tmp_path / f"bark_{fname}.mp3"
     try:
         import edge_tts
         voice_name, rate, pitch = BARK_TTS_VOICES[voice_key]
         comm = edge_tts.Communicate(text=" ".join(text.split()), voice=voice_name, rate=rate, pitch=pitch)
         await comm.save(str(raw_mp3))
-        return raw_mp3.exists() and raw_mp3.stat().st_size > 1500
+        if raw_mp3.exists() and raw_mp3.stat().st_size > 1500:
+            return True, raw_mp3, "edge-tts"
     except Exception as e:
         print(f"  [WARN] edge-tts bark failed ({voice_key}): {e}", flush=True)
     try:
         from gtts import gTTS
         lang = "fr" if voice_key == "denise" else "ar"
         gTTS(text=" ".join(text.split()), lang=lang, slow=False).save(str(raw_mp3))
-        return raw_mp3.exists() and raw_mp3.stat().st_size > 1200
+        if raw_mp3.exists() and raw_mp3.stat().st_size > 1200:
+            return True, raw_mp3, "gtts"
     except Exception as e:
         print(f"  [WARN] gTTS bark fallback failed ({voice_key}): {e}", flush=True)
+    raw_wav = tmp_path / f"bark_{fname}.wav"
+    if synthesize_formant_bark(text, voice_key, raw_wav):
+        return True, raw_wav, "formant-fallback"
+    return False, raw_mp3, "none"
+
+def synthesize_formant_bark(text: str, voice_key: str, out_path: Path) -> bool:
+    """Deterministic in-repo formant murmur for a bark utterance.
+    NOT intelligible speech — an honest, license-free placeholder used only when both
+    neural engines (edge-tts / gTTS) are unavailable. Seeded by (voice_key + text) so
+    builds stay reproducible. Written as 24 kHz mono WAV (ffmpeg transcodes to .ogg)."""
+    import hashlib
+    import math
+    import random
+    seed = int(hashlib.sha256((voice_key + '|' + text).encode('utf-8')).hexdigest(), 16)
+    rng = random.Random(seed)
+    sr = 24000
+    f0_base = {"ismael": 126.0, "amina": 208.0, "denise": 172.0}.get(voice_key, 140.0)
+    glyphs = [c for c in text if c.strip()]
+    chunks = max(3, min(16, len(glyphs) // 2))
+    samples: List[float] = []
+    arabic_front = set("يىةہئ")
+    arabic_back = set("اآوؤ")
+    for i in range(chunks):
+        chunk = glyphs[(i * max(1, len(glyphs) // chunks)) % max(1, len(glyphs))]
+        if chunk in arabic_front:
+            f1, f2 = 520.0, 2100.0      # front vowel-ish
+        elif chunk in arabic_back:
+            f1, f2 = 720.0, 1150.0      # back vowel-ish
+        else:
+            f1, f2 = 640.0, 1550.0      # mid vowel-ish
+        f1 *= 1.0 + rng.uniform(-0.08, 0.08)
+        f2 *= 1.0 + rng.uniform(-0.10, 0.10)
+        f0 = f0_base * (1.0 + 0.09 * math.sin(i * 1.7) + rng.uniform(-0.05, 0.05))
+        dur = rng.uniform(0.070, 0.155)
+        vib_rate, vib_depth = 5.2 + rng.random() * 1.6, 0.011 + rng.random() * 0.012
+        n = int(dur * sr)
+        for j in range(n):
+            tt = j / sr
+            vib = 1.0 + vib_depth * math.sin(2 * math.pi * vib_rate * tt)
+            attack = min(1.0, tt / 0.014)
+            release = min(1.0, max(0.0, (dur - tt) / 0.032))
+            env = attack * release * (0.82 + 0.18 * math.sin(2 * math.pi * rng.uniform(2.0, 3.4) * tt))
+            src = 0.0
+            for h in range(1, 10):
+                f = f0 * vib * h
+                amp = (1.0 / h) ** 0.9
+                amp *= 1.0 + 2.6 * math.exp(-((f - f1) / 165.0) ** 2) + 1.7 * math.exp(-((f - f2) / 265.0) ** 2)
+                src += amp * math.sin(2 * math.pi * f * tt)
+            samples.append(0.30 * src * env)
+        samples.extend([0.0] * int(0.014 * sr))
+    try:
+        _write_wav_mono(out_path, samples, sr)
+        return out_path.exists() and out_path.stat().st_size > 800
+    except Exception as e:
+        print(f"  [WARN] formant fallback failed ({voice_key}): {e}", flush=True)
         return False
 
 def synthesize_voice_barks(human_dir: Path, tmp_path: Path) -> List[dict]:
@@ -374,8 +446,7 @@ def synthesize_voice_barks(human_dir: Path, tmp_path: Path) -> List[dict]:
     async def run_all():
         results: List[dict] = []
         for fname, voice_key, text, label in VOICE_BARK_SPECS:
-            raw = tmp_path / f"bark_{fname}.mp3"
-            ok = await _synth_bark(text, voice_key, raw)
+            ok, raw, engine = await _synth_bark(text, voice_key, fname, tmp_path)
             if not ok:
                 results.append((fname, None))
                 continue
@@ -384,11 +455,18 @@ def synthesize_voice_barks(human_dir: Path, tmp_path: Path) -> List[dict]:
                                        fade_in_sec=0.02, fade_out_sec=0.06,
                                        sample_rate=24000, vorbis_q="3", loudnorm=True)
             if ok2:
+                src = ("Deterministic in-repo formant placeholder (edge-tts/gTTS unavailable at build time)" if engine == "formant-fallback"
+                       else "Azure Neural TTS via edge-tts (app-bundled use); see LICENSES.md" if engine == "edge-tts"
+                       else "Google Translate TTS via gTTS (app-bundled use); see LICENSES.md")
+                lic = ("Public domain (generated in-repo)" if engine == "formant-fallback"
+                       else "see LICENSES.md (edge-tts/Azure ToS — verify before store submission)" if engine == "edge-tts"
+                       else "see LICENSES.md (gTTS / Google ToS — verify before store submission)")
                 results.append((fname, {
                     "file": fname, "label": label, "text": text,
-                    "voice": BARK_TTS_VOICES[voice_key][0],
-                    "source": "Azure Neural TTS via edge-tts (app-bundled use); see LICENSES.md",
-                    "license": "edge-tts (Microsoft Azure Neural Speech, app-bundled) — verify ToS before store submission",
+                    "voice": BARK_TTS_VOICES[voice_key][0] if engine != "formant-fallback" else "in-repo formant synth",
+                    "engine": engine,
+                    "source": src,
+                    "license": lic,
                     "duration_s": round(dur, 2), "bytes": out_file.stat().st_size,
                 }))
             else:
