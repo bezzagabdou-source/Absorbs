@@ -51,6 +51,13 @@ const std::string& MetalRendererLastError(const MetalRenderer& renderer);
 
 class MetalRenderer final : public IRenderDevice
 {
+    friend bool MetalRendererAttachLayer(MetalRenderer&, void*);
+    friend void MetalRendererSetDrawableSize(MetalRenderer&, std::uint32_t, std::uint32_t);
+    friend void MetalRendererSetFrameUniforms(MetalRenderer&, const Metal::FatakaFrameUniforms&);
+    friend void MetalRendererSetDrawUniforms(MetalRenderer&, const Metal::FatakaDrawUniforms&);
+    friend bool MetalRendererSetLBSWeights(MetalRenderer&, MeshHandle, const void*, std::size_t);
+    friend const std::string& MetalRendererLastError(const MetalRenderer&);
+
 public:
     MetalRenderer();
     ~MetalRenderer() override;

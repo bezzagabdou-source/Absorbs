@@ -31,7 +31,9 @@ static MTLPixelFormat ToMtlFormat(PixelFormat f) {
   case PixelFormat::Depth32Float:
     return MTLPixelFormatDepth32Float;
   case PixelFormat::Depth24Unorm_Stencil8:
-    return MTLPixelFormatDepth24Unorm_Stencil8;
+    // iOS has no 24-bit depth+stencil format — 32F_Stencil8 is the iOS
+    // counterpart.
+    return MTLPixelFormatDepth32Float_Stencil8;
   case PixelFormat::ASTC_4x4_Unorm:
     return MTLPixelFormatASTC_4x4_LDR;
   case PixelFormat::ASTC_4x4_sRGB:
