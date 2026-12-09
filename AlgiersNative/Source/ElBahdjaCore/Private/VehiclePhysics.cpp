@@ -346,6 +346,8 @@ void TMAXSimulator::Substep(const VehicleControlInput& input, const AlgiersWorld
         }
         state_.velocity.y = Clamp(state_.velocity.y, -24.0f, 10.0f);
     }
+    state_.tireSqueal01 = Clamp(state_.wheelspin01 * 0.7f + (input.handbrake && speedAbs > 5.0f ? 0.5f : 0.0f) + Clamp(std::abs(vLat) * 0.05f, 0.0f, 0.5f), 0.0f, 1.0f);
+
 
     // Wheel spin angles
     state_.frontWheelSpinRad += (vFwd / spec_.frontTireRadiusM) * h;

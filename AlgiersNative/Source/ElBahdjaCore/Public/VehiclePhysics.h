@@ -4,6 +4,7 @@
 #include "CoreMath.h"
 #include "VehicleSpecs.h"
 #include <array>
+#include <cmath>
 
 namespace ElBahdja::Core
 {
@@ -19,6 +20,48 @@ struct VehicleControlInput
     bool  windscreenDown = false;
     bool  horn           = false;
     bool  headlights     = true;
+};
+
+// v21.0.0 FORZA-GRADE: common read/write interface for all two-wheelers so the
+// native engine can drive camera, HUD, collisions, audio & rendering generically.
+class ELBAHDJA_API TwoWheelerSim
+{
+public:
+    virtual ~TwoWheelerSim() = default;
+    virtual void Reset(const Vec3& pos, float yawRad, const AlgiersWorldData& world) = 0;
+    virtual void Step(const VehicleControlInput& input, const AlgiersWorldData& world, float dt) = 0;
+
+    virtual const Vec3& GetPosition() const noexcept = 0;
+    virtual const Vec3& GetVelocity() const noexcept = 0;
+    virtual Vec3& GetPosition() noexcept = 0;
+    virtual Vec3& GetVelocity() noexcept = 0;
+
+    virtual float GetYaw() const noexcept = 0;
+    virtual float GetSpeedMs() const noexcept = 0;
+    virtual float GetSpeedKmh() const noexcept = 0;
+    virtual float GetEngineRPM() const noexcept = 0;
+    virtual float GetLeanRad() const noexcept = 0;
+    virtual float GetPitchRad() const noexcept = 0;
+    virtual float GetWheelieAngleRad() const noexcept = 0;
+    virtual float GetFrontWheelSpinRad() const noexcept = 0;
+    virtual float GetRearWheelSpinRad() const noexcept = 0;
+    virtual float GetFrontForkCompM() const noexcept = 0;
+    virtual float GetRearShockCompM() const noexcept = 0;
+    virtual float GetSteerVisualRad() const noexcept = 0;
+    virtual float GetSlipRatio() const noexcept = 0;
+    virtual float GetTireSqueal01() const noexcept = 0;
+    virtual float GetWindscreenLift01() const noexcept = 0;
+    virtual bool GetGrounded() const noexcept = 0;
+    virtual bool GetAbsActive() const noexcept = 0;
+    virtual bool GetBrakeLightOn() const noexcept = 0;
+    virtual bool GetHeadlightsOn() const noexcept = 0;
+    virtual bool GetCollidedThisStep() const noexcept = 0;
+    virtual float GetImpactSpeedMs() const noexcept = 0;
+    virtual int GetGear() const noexcept = 0;   // sport bikes: 1..6; TMAX (CVT): 1
+    virtual const AlgerianLicensePlate& GetPlate() const noexcept = 0;
+
+    virtual void SetGrounded(bool grounded) noexcept = 0;
+    virtual void RecomputeSpeed() noexcept = 0; // speedMs/Kmh from velocity (nitro etc.)
 };
 
 struct TMAXState
@@ -45,6 +88,7 @@ struct TMAXState
     float rearTireTempC      = 25.0f;
     float tireWear01         = 0.0f;
     float wheelspin01        = 0.0f;
+    float tireSqueal01       = 0.0f;
 
     float engineRPM          = 1250.0f;
     float cvtRatio           = 2.42f;
@@ -62,7 +106,7 @@ struct TMAXState
     AlgerianLicensePlate plate;
 };
 
-class ELBAHDJA_API TMAXSimulator
+class ELBAHDJA_API TMAXSimulator : public TwoWheelerSim
 {
 public:
     explicit TMAXSimulator(const TMAXSpec& spec = TMAXSpec{});
@@ -76,6 +120,37 @@ public:
     const TMAXSpec& GetSpec() const noexcept { return spec_; }
     const TMAXState& GetState() const noexcept { return state_; }
     TMAXState& MutableState() noexcept { return state_; }
+
+    // TwoWheelerSim interface (forwards straight into state_)
+    const Vec3& GetPosition() const noexcept override { return state_.position; }
+    const Vec3& GetVelocity() const noexcept override { return state_.velocity; }
+    Vec3& GetPosition() noexcept override { return state_.position; }
+    Vec3& GetVelocity() noexcept override { return state_.velocity; }
+    float GetYaw() const noexcept override { return state_.yawRad; }
+    float GetSpeedMs() const noexcept override { return state_.speedMs; }
+    float GetSpeedKmh() const noexcept override { return state_.speedKmh; }
+    float GetEngineRPM() const noexcept override { return state_.engineRPM; }
+    float GetLeanRad() const noexcept override { return state_.leanRad; }
+    float GetPitchRad() const noexcept override { return state_.pitchRad; }
+    float GetWheelieAngleRad() const noexcept override { return state_.wheelieAngleRad; }
+    float GetFrontWheelSpinRad() const noexcept override { return state_.frontWheelSpinRad; }
+    float GetRearWheelSpinRad() const noexcept override { return state_.rearWheelSpinRad; }
+    float GetFrontForkCompM() const noexcept override { return state_.frontForkCompM; }
+    float GetRearShockCompM() const noexcept override { return state_.rearShockCompM; }
+    float GetSteerVisualRad() const noexcept override { return state_.steerVisualRad; }
+    float GetSlipRatio() const noexcept override { return state_.slipRatio; }
+    float GetTireSqueal01() const noexcept override { return state_.tireSqueal01; }
+    float GetWindscreenLift01() const noexcept override { return state_.windscreenLift01; }
+    bool GetGrounded() const noexcept override { return state_.grounded; }
+    bool GetAbsActive() const noexcept override { return state_.absActive; }
+    bool GetBrakeLightOn() const noexcept override { return state_.brakeLightOn; }
+    bool GetHeadlightsOn() const noexcept override { return state_.headlightsOn; }
+    bool GetCollidedThisStep() const noexcept override { return state_.collidedThisStep; }
+    float GetImpactSpeedMs() const noexcept override { return state_.impactSpeedMs; }
+    int GetGear() const noexcept override { return 1; }
+    const AlgerianLicensePlate& GetPlate() const noexcept override { return state_.plate; }
+    void SetGrounded(bool grounded) noexcept override { state_.grounded = grounded; }
+    void RecomputeSpeed() noexcept override { state_.speedMs = std::hypot(state_.velocity.x, state_.velocity.z); state_.speedKmh = state_.speedMs * 3.6f; }
 
 private:
     void Substep(const VehicleControlInput& input, const AlgiersWorldData& world, float h);
@@ -136,7 +211,7 @@ struct SportBikeState
     AlgerianLicensePlate plate;
 };
 
-class ELBAHDJA_API SportBikeSimulator
+class ELBAHDJA_API SportBikeSimulator : public TwoWheelerSim
 {
 public:
     explicit SportBikeSimulator(const SportBikeSpec& spec);
@@ -150,6 +225,37 @@ public:
     const SportBikeSpec& GetSpec() const noexcept { return spec_; }
     const SportBikeState& GetState() const noexcept { return state_; }
     SportBikeState& MutableState() noexcept { return state_; }
+
+    // TwoWheelerSim interface (forwards straight into state_)
+    const Vec3& GetPosition() const noexcept override { return state_.position; }
+    const Vec3& GetVelocity() const noexcept override { return state_.velocity; }
+    Vec3& GetPosition() noexcept override { return state_.position; }
+    Vec3& GetVelocity() noexcept override { return state_.velocity; }
+    float GetYaw() const noexcept override { return state_.yawRad; }
+    float GetSpeedMs() const noexcept override { return state_.speedMs; }
+    float GetSpeedKmh() const noexcept override { return state_.speedKmh; }
+    float GetEngineRPM() const noexcept override { return state_.engineRPM; }
+    float GetLeanRad() const noexcept override { return state_.leanRad; }
+    float GetPitchRad() const noexcept override { return state_.pitchRad; }
+    float GetWheelieAngleRad() const noexcept override { return state_.wheelieAngleRad; }
+    float GetFrontWheelSpinRad() const noexcept override { return state_.frontWheelSpinRad; }
+    float GetRearWheelSpinRad() const noexcept override { return state_.rearWheelSpinRad; }
+    float GetFrontForkCompM() const noexcept override { return state_.frontForkCompM; }
+    float GetRearShockCompM() const noexcept override { return state_.rearShockCompM; }
+    float GetSteerVisualRad() const noexcept override { return state_.steerVisualRad; }
+    float GetSlipRatio() const noexcept override { return state_.slipRatio; }
+    float GetTireSqueal01() const noexcept override { return state_.tireSqueal01; }
+    float GetWindscreenLift01() const noexcept override { return 0.0f; } // aero screen is fixed
+    bool GetGrounded() const noexcept override { return state_.grounded; }
+    bool GetAbsActive() const noexcept override { return state_.absActive; }
+    bool GetBrakeLightOn() const noexcept override { return state_.brakeLightOn; }
+    bool GetHeadlightsOn() const noexcept override { return state_.headlightsOn; }
+    bool GetCollidedThisStep() const noexcept override { return state_.collidedThisStep; }
+    float GetImpactSpeedMs() const noexcept override { return state_.impactSpeedMs; }
+    int GetGear() const noexcept override { return state_.gear; }
+    const AlgerianLicensePlate& GetPlate() const noexcept override { return state_.plate; }
+    void SetGrounded(bool grounded) noexcept override { state_.grounded = grounded; }
+    void RecomputeSpeed() noexcept override { state_.speedMs = std::hypot(state_.velocity.x, state_.velocity.z); state_.speedKmh = state_.speedMs * 3.6f; }
 
 private:
     void Substep(const VehicleControlInput& input, const AlgiersWorldData& world, float h);
