@@ -1,0 +1,163 @@
+# OVERHAUL AUDIT & ARCHITECTURE PLAN — v20.0.0 «FATAKA»
+**Date:** 2026-12-05 · **Branch:** `arena/c7db1089-absorbs` · **Scope:** Total ground-up overhaul of the ALGER HOMTI / El Bahdja iOS app (Android GLES path retained as legacy reference).
+**Status legend:** ✅ verified this audit · ⚠️ suspected/needs runtime profiling · 🔬 cannot verify in this sandbox (no GPU / no Xcode / no network to asset CDNs)
+
+---
+
+## 1. Repository & build topology
+
+| Layer | Path | LOC | Notes |
+|---|---|---|---|
+| Engine monolith | `AlgiersNative/Android/app/src/main/cpp/NativeEngine.cpp` | 11,720 | One class, every system interlocked; GLES3 draw calls inline |
+| Engine header | `…/cpp/NativeEngine.h` | 1,205 | `GraphicsQuality` now FATAKA-only |
+| Shaders (inline GLSL ES 3.0) | `…/cpp/ShadersGLES.h` | 1,588 | 12 shader pairs (shadow, PBR, terrain, sky, water, particle) |
+| Graphics config | `…/cpp/GraphicsConfig.h` | ~90 | ✅ Collapsed to single `kFatakaProfile` (2048 CSM ×2, 360 m, 8× aniso) |
+| Anti-cheat | `NativeShield.cpp`, `Source/ElBahdjaCore/Public/DzairShield.h` | 508 + 1,473 | Signed telemetry + RAM-integrity; wired into hot paths |
+| Portable core | `Source/ElBahdjaCore` (HumanSkin 1,523 · DzairShield · SalatSystem · MissionSystem · PedestrianAI · …) | ~9,600 | ✅ 42/42 + 104/104 + 60/60 unit tests, Werror-clean |
+| AssetForge (procedural GLB writer) | `Tools/AssetForge` | ~7,300 | All meshes generated from ~818 primitive calls |
+| Android shell | `AlgiersNative/Android/…/java` | ~9,000 | HUD/settings/audio/showroom; GlbStreamLoader worker thread |
+| iOS shell | `AlgiersNative/iOS/Sources` | ~3,600 | GLKit (GLES3) + `EngineBridgeIOS.cpp` |
+| Build/CI | `.github/workflows/build-ipa.yml` (unsigned IPA, macos runner, XcodeGen) · `elbahdja-android-apk.yml` | — | Assets pulled from prior APK at CI time (outside repo) |
+
+**Headline:** the app is a *single-thread immediate-mode GLES3 engine* written as one 11,720-line class, rendering **procedurally-generated primitives**, with **no GPU-driven rendering, no IBL/GTAO/TAA-class post pipeline, no occlusion, no HLOD**, and a **RAM-tiered quality ladder that never reached photorealism** — now collapsed to one FATAKA mode (done, commit `2a7ece6`).
+
+## 2. Architecture map (as-built)
+
+```
+Touch/Gamepad → Java/ObjC shell (HUD, settings, audio) → JNI / C bridge
+      ↓
+NativeEngine (god-object)
+  ├─ Render: GLES3 immediate mode, 1 program per stage, CPU culling by distance caps
+  │    (34 NPC / 24 traffic / 360 m), CSM 2048×2, IBL-ish cubemap (partial), no MSAA resolve path beyond GLKView 4X
+  ├─ World: static Algiers layout baked in AlgiersWorldData.cpp (142 buildings / 12 roads / 24 districts)
+  ├─ Assets: 96 GLBs (CC0-claimed) streamed by GlbStreamLoader (768px tex) + 57 GLOBAL texture slots (2K)
+  ├─ Vehicles: custom VehiclePhysics (suspension/steering) + UltraCarFleet procedural bodies
+  ├─ Characters: HumanSkin.h (stride sync, clamped ±15 cm slope foot lift — NOT two-bone IK), GPU skinning in PBR shader
+  ├─ AI: PedestrianAI (A*), TrafficSimulation, MissionSystem, SalatSystem (Islamic prayer state machine)
+  ├─ Audio: AlgerianAudioBank + procedural WAVs + scraped MP3s (see LICENSES.md §2.4) + GameAudioIOS (positional hooks)
+  ├─ Save: HMAC-signed blobs (AntiCheatCrypto) keyed to device
+  └─ Anti-cheat: per-frame DzairShield integrity checks on input/telemetry
+```
+
+**Networking:** none (offline). **Save:** signed local blob only; no cloud. **Telemetry:** none off-device.
+
+## 3. Findings — defects, risks, bottlenecks
+
+### 3.1 Renderer (fatal for the realism mandate)
+1. ⚠️→✅ **Quality tiers everywhere** — *fixed in `2a7ece6`* (4→1 mode; auto-FPS guard now breathes draw distance only).
+2. **GLES3 / GLKit on iOS is a dead end** — GLKit deprecated iOS 12+; no bindless, no indirect draws, no compute, no TBDR-friendly tiler patterns. ❌ Cannot hit "Metal-class" quality on Apple silicon.
+3. **No post stack**: ✅ verified absent — SSAO/GTAO, SSR, TAA, motion blur, DOF, bloom (selective/ HDR), filmic tonemap (ACES), color grading. Only a 2-tap "volumetric" cloud march in the sky shader and particle billboards exist.
+4. **No occlusion culling / HLOD / instancing / indirect draw** — CPU-side per-mesh draw with distance caps; pop-in guaranteed on foliage, traffic, crowds.
+5. **57-slot global texture atlas** — the entire world (facades, terrain, signage, interiors) must fit 57 texture slots; forces atlasing compromise, kills unique per-material normal/roughness/AO maps; 2K × 57 × RGBA8 ≈ **912 MB** worst-case GPU residency.
+6. **GLB materials are flat** — AssetForge `PbrMaterial` = baseColor/metallic/roughness/emissive only; **no ORM/normal/AO maps embedded**; GLB texture realism entirely depends on external slots.
+7. **CSM 2048/2 cascades** — OK but no PCSS/contact hardening; cascade boundary shimmering likely (🔬 visual check pending).
+8. **No TAA ⇒ specular shimmer** on balcony wrought-iron/glass at distance; no FSR/DLSS-class upscaling path (irrelevant pre-Metal).
+9. **IBL "approx"** — cubemap baked from 3 env shots; not GGX-split-sum with proper mip prefiltering verified in code; 🔬 validate.
+
+### 3.2 Assets (the single largest gap vs. "real photographed Algiers")
+10. **100% procedural primitives** — Maqam Echahid, Ketchaoua/Djamaa El Djazair mosques, Haussmann blocks, Casbah houses, police station, café, cars, humans: ALL built from boxes/cylinders/cones/spheres (818 `Add*` calls). No mesh has a scanned normal-mapped surface. **This cannot produce photographic realism, period.**
+11. **Corrective comments admit it** — e.g. NativeEngine.cpp:7020 "…instead of swapping in low-poly cartoon GLB toy buildings" — the team already knew; the *pipeline* never got real assets.
+12. **Fetch pipeline points at live CDNs at build time** — `fetch_ultra_assets.py` pulls from `cdn.mint.gg` + `api.polyhaven.com` (✅ current models CC0-claimed; ❌ no sha256 pinning, no OFL/CC-BY attribution table emitted).
+13. **myinstants.com scraped MP3s in audio pipeline** — ❌ license-unclear, must not ship (see LICENSES.md §2.4). 24+ filename refs identified.
+14. **No LODs anywhere** — every GLB renders at authored ~19–37 k tri; 96 models ≈ 2–3 M tri scene with no fallback ladder; mobile GPU will drown.
+
+### 3.3 Characters / animation
+15. **"Slope Foot IK" is not IK** — `HumanSkin.h` applies a clamped Y-lift to the whole foot (`±0.14–0.16 m`), not two-bone solve; feet will float/penetrate on stairs & rubble (Casbah alleys!).
+16. **No head look-at solving** (a "look-at" weight exists, but no constraint solver against gaze targets).
+17. **No motion matching / mocap clips** — locomotion = parametric stride sync (phase accumulator) + procedural arm swing; no captured gait library, no jebba/hijab cloth sim, no hit-reaction/ragdoll for combat victims (🔬 combat ragdoll presence: none found in ElBahdjaCore).
+18. **Crowd AI = A* + radii steering** — no daily routines, no conversation staging, no reaction events beyond salat/coffee props; "believable reactions" not evidenced in code.
+
+### 3.4 Vehicles
+19. Custom suspension is simplified (spring/damper per wheel, class-limited accel) — not a tire-friction/grip model; no damage model persists visual deformation; lights/indicator emissives exist but **no working brake light / turn-signal logic verified** 🔬.
+20. Cars common in Algeria are present by catalog (Symbol, Logan, Golf, Accent, i10, 207, Hilux, TMAX) ✅ — but bodies are procedural; glass/paint PBR response unverified under real IBL.
+
+### 3.5 Performance / threading
+21. **Zero SIMD/NEON** in engine hot paths — skinning/culling/math are scalar.
+22. **Draw budget**: 34 NPC + 24 traffic + 57 texture slots; physics stepped on render thread; `StepSimulation` runs synchronously — frame spikes from mission/A* bursts are plausible ⚠️.
+23. **Allocation discipline unknown** — grep shows no raw `new/delete` in NativeEngine.cpp (good); STL vectors reallocate in per-frame paths ⚠️ (needs `perf trace` — 🔬).
+24. **GlbStreamLoader** — worker thread + 2-deep ready queue, time-budgeted uploads ✅ solid; but decodes RGBA8 → no ASTC/basis; memory peak ≈ full 2048² RGBA per slot before downscale.
+25. **Anti-cheat on the hot path** — DzairShield per-frame integrity hashes; cost ⚠️ 🔬 (profile before keeping at 60 FPS).
+
+### 3.6 UI / controls / platform
+26. **GLKit deprecated** (iOS 12+); iOS deployment target 15 ✓ but GLES APIs are frozen — zero future driver fixes.
+27. **Arabic-first HUD exists** (RTL strings, Arabic labels) ✅ but layout is manual canvas coordinates — no RTL-aware layout system; mirroring bugs likely on iPad (🔬).
+28. **Touch controls** — virtual stick + buttons; camera collision handling exists? (`_btnCam`/auto-cam) ⚠️ 🔬.
+
+### 3.7 Build / release / repo hygiene
+29. **Assets are NOT in the repo** (≤500 MB app budget enforced at CI by APK re-extraction) — reproducibility depends on release artifacts; no content-addressable asset cache; ❌ unacceptable for a "production-grade" pipeline.
+30. **No `LICENSES.md`** — created this audit (`LICENSES.md`).
+31. **22 MB `Holoul-motion.tar.xz`** — unrelated Remotion video toolkit in repo root; flagged to owner for removal (not deleted — owner decision).
+32. **No crash SDK / symbolication** — "zero glitches" mandate requires crash telemetry (MetricKit at minimum — no network egress required).
+33. **CI never runs the game** — only unit tests + WorldValidator (CPU); no on-device GPU smoke test, no screenshot regression, no NaN/assert scan at runtime.
+
+### 3.8 World content
+34. **Static baked city** — no streaming/chunking/occlusion/HLOD; draw distance 360 m with hard caps → visible pop, no HLOD ring beyond.
+35. **Authentic markers exist** (Maqam, casbah stairs, Bab El Oued, Kheda/ Djamaa, hanout signage, club murals, flags, zellige textures) but all are *procedural approximations* — the mandate "must look like a real photographed Algerian city" is unmet by construction.
+
+## 4. What CANNOT be fixed by patching → replace/rewrite list
+- Renderer → **replace with Metal (MSL) backend** behind a `RenderDevice` abstraction; keep GLES3 as Android-legacy fallback implementing the same interface.
+- Asset pipeline → **replace procedural shipping assets with licensed scanned/photogrammetry assets** (Poly Haven/ambientCG/Sketchfab XC0…-license-verified), cooked at build time into **ASTC** with **LODs + HLOD**, recorded in LICENSES.md.
+- Locomotion → **replace stride-phase sync with blend tree + two-bone foot IK + head look-at**; add **motion matching** only if perf permits (fallback: inertialization).
+- Post pipeline → **write Metal post stack**: ACES filmic, TAA, GTAO, bloom, DOF (bokeh), motion blur, Mediterranean grade LUT.
+- World → **chunked streaming + HLOD + HZB occlusion** (GPU-driven indirect).
+- Anti-cheat → keep, but move off the frame hot path (job system) and gate by license-safe scope.
+
+## 5. Target architecture (v20)
+
+```
+┌──────────────────────── iOS app (Swift-free, ObjC++ glue) ─────────────────────────┐
+│  GameViewController (touch/HUD/RTL)  ⇄  Engine                                     │
+│  ┌──────────────────────────────────────────────────────────────────────────────┐  │
+│  │  Engine (C++20)                                                              │  │
+│  │   ├─ Platform: iOS15+ (UIKit/CADisplayLink) · Android (GLES3 legacy)          │  │
+│  │   ├─ Jobs: fiber-lite job system (render, streaming, audio, physics LODs)     │  │
+│  │   ├─ ECS-lite: sparse-set entities for props/crowd/vehicles (archetype-free)  │  │
+│  │   ├─ World: chunked cells (64×64 m) + HLOD ring + HZB occlusion + instancing  │  │
+│  │   ├─ Render: IRenderDevice                                                    │  │
+│  │   │    ├─ MetalRenderer (MSL): PBR GGX IBL · CSM 2048–4096 · GTAO · TAA ·     │  │
+│  │   │    │   bloom · DOF · motion blur · volumetric fog · ACES + DZ LUT         │  │
+│  │   │    │   ASTC texture arrays · argument buffers · indirect draw ·           │  │
+│  │   │    │   tile-memoryless targets (TBDR!) · GPU culling                      │  │
+│  │   │    └─ Gles3Renderer (Android legacy, frozen feature set)                  │  │
+│  │   ├─ Physics: keep custom VehiclePhysics (validated) + character capsule;     │  │
+│  │   │   add tire grip curve & persistent damage states                          │  │
+│  │   ├─ Characters: skinned mesh + 2-bone IK + blend tree + head look-at +       │  │
+│  │   │   cloth pins (jebba/hijab) via compute (Metal) / skinning in vertex       │  │
+│  │   ├─ Audio: AVAudioEngine 3D positional + OCW (one-shot-voice) mixer;         │  │
+│  │   │   CC0/PD library only (see LICENSES.md)                                   │  │
+│  │   └─ Save: keep HMAC-signed blob; version-bump schema; migrate old saves      │  │
+│  └──────────────────────────────────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────────────────────────────┘
+```
+**Why Metal:** (a) only first-class API for Apple GPUs (TBDR) — tile memory, explicit barriers-free render passes; (b) required for indirect/argument-buffer GPU-driven rendering; (c) removes 12 years of GLES driver debt; (d) the task's 60 FPS mandate on modern iPhones is only honestly achievable here. **Why keep C++ core:** 9,600 tested LOC (world/traffic/missions/salat/anticheat) are portable and passing — rewriting them adds risk, not quality. **Why not Unity/Unreal:** license/size/engine-mandate (custom Metal allowed and preferred here; also keeps ≤500 MB budget sane — Unreal templates alone exceed it).
+
+## 6. Phased implementation plan (commit per system, CI green at each step)
+
+| # | System | Deliverable | Exit gate |
+|---|---|---|---|
+| S1 | `RenderDevice` abstraction + GLES3 backend wraps existing engine | Zero behavior change; Werror tests green | 42/104/60 pass |
+| S2 | **Metal backend** — device/swapchain/PSO/ASTC textures/mesh+IBO; port the 12 shaders to MSL | IPA builds on macOS CI; renders Maqam scene | `build-ipa.yml` green |
+| S3 | Post stack in MSL: ACES + Mediterranean LUT, TAA, bloom, GTAO, DOF, motion blur, volumetric fog | 60 FPS @ 1290×2796 (iPhone 15) 🔬 on-device | GPU frame ≤ 16.6 ms |
+| S4 | World streaming: 64 m chunks, HLOD, HZB occlusion, instanced props (palms, lampposts, HLM dishes, laundry) | No pop-in ≥ 60 m; ≥ 1500 draw calls → < 150 | Metal frame capture |
+| S5 | Assets: replace procedural ships/vehicles/landmarks with licensed scanned PBR GLBs (ASTC, LOD0–LOD3) | LICENSES.md complete; visual audit pass | Asset manifest + CI license check |
+| S6 | Characters: real skinned meshes + blend tree + foot IK + head look-at + jebba/hijab cloth | 104/104 humanskin green + new mocap-gait tests | WorldValidator ≥ baseline |
+| S7 | Vehicles: keep catalog, rebase on real GLBs; tire grip curve; brake lights; damage meshes (dent states) | Traffic AI unchanged; 60 FPS with 24 cars | VehiclePhysics tests green |
+| S8 | Audio: purge myinstants; CC0/PD chaabi/adhan/ambience; AVAudioEngine positional | License gate green | Splice reviewed |
+| S9 | UI/HUD: RTL layout system (constraint-based), haptics, camera collision polish | iPad + iPhone layouts pass | Screenshot diff |
+| S10 | QA: runtime NaN/clipping/frame-drop detector baked into DEBUG builds; MetricKit crash hook; CI asset/license gate | Zero critical glitches across 3 playthroughs | Release checklist |
+
+**Sandbox reality (must be explicit):** this environment has no GPU and no Xcode; Metal compiles/runs only via `build-ipa.yml` (macOS runner). Network egress is limited to GitHub/npm/PyPI hosts — **polyhaven.com & cdn.mint.gg are unreachable here**, so S5/S8 asset pulls must run in CI or with user-supplied archives; every external fetch gets sha256 + LICENSES.md row before merge. All CPU-verifiable work (core tests, WorldValidator, license gate, NANs in sim) is verified locally per commit.
+
+## 7. Test & quality gates (kept green at every commit)
+- `make CXXFLAGS="-std=c++20 -O2 -Wall -Wextra -Wpedantic -Werror -ISource/ElBahdjaCore/Public" all` → **42/42 · 104/104 · 60/60 · WorldValidator PASS** (current baseline ✅).
+- New: Metal compile gate in `build-ipa.yml` (fail on any MSL error), asset-manifest license gate, and (S10) headless sim-NaN soak (3600 ticks → 36,000).
+
+## 8. Commits in this overhaul so far
+- `2a7ece6` — **FATAKA single quality mode** (deletes 4-tier ladder, quality UI, RAM-tier decode paths). Tests green.
+
+## 9. Open risks & owner decisions needed
+1. **Mint.gg CC0 re-verification** (LICENSES.md §2.1) — if unverified, swap 96 GLBs (CI job, not this sandbox).
+2. **Removing `Holoul-motion.tar.xz`** from repo root (22 MB, unrelated Remotion toolkit) — owner approval required.
+3. **Asset CDN reachability** — asset fetching must happen in CI or from user-provided offline packs.
+4. **App size ≤ 500 MB** — ASTC 6×6/4×4 + selective 4K on hero assets only (Maqam, monuments, hero car interiors).
+5. **Crash telemetry budget** — MetricKit (on-device, no network) recommended; adding a network crash SDK changes privacy posture → owner decision.
