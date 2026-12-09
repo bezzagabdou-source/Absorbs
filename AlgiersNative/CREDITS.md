@@ -108,8 +108,10 @@ baseColor atlas → JPEG 4096², UV cell remap; the engine's streaming loaders d
 - **`GH_Innerscene_CharcoalSUV.glb` (Slot 102 · 133,178 tris):** Innerscene 3D Parts Library — *Charcoal five-door crossover SUV*. Same source repository (`public/models/suv.glb`).
 - **`GH_Innerscene_CrewPickup.glb` (Slot 103 · 145,816 tris):** Innerscene 3D Parts Library — *Crew-cab pickup with open bed*. Same source repository (`public/models/pickup.glb`).
 - **`GH_SpectralGTRS.glb` (Slot 104 · 151,722 tris):** *Spectral GT-RS* original game-ready sports car — GitHub Source: `https://github.com/JaronKBragg7337/spectral-gt-rs` (repo `LICENSE`: CC0 1.0 Universal).
+- **`GH_KhronosCarConcept.glb` (Slot 105 · 213,347 tris · Showroom halo car · *Added in v20.1.0*):** *Car Concept* by **Unity Fan** — Sketchfab "Free Concept Car 004 (Public Domain CC0)" (`https://sketchfab.com/3d-models/free-concept-car-004-public-domain-cc0-4cba124633eb494eadc3bb0c4660ad7e`), re-hosted as an official Khronos glTF 2.0 sample asset: `https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept` (CC0 1.0; optimized by Khronos with materials fixed to glTF — see asset README).
 
 CC0 licenses: `https://creativecommons.org/publicdomain/zero/1.0/`. No attribution required (credited anyway as a courtesy).
+**Engine decode caps (v20.1.0):** 192,000 vertices / 704,000 indices — required by the Khronos CarConcept bake (162,766 verts / 640,041 indices).
 
 > **v20.0.0 rendering change:** the procedural "UltraCarFleet" lofted stylized cars
 > (`Tools/AssetForge/UltraCarFleet.h`, BMW M4 et al.) were **retired from all game draw paths**

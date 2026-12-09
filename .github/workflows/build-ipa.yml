@@ -112,8 +112,9 @@ jobs:
             /tmp/ios_venv/bin/python AlgiersNative/Tools/generate_intro_music.py "$ASSETS/audio/intro_theme.ogg"
           fi
 
-          # v20.0.0: Stage 9 GitHub CC0 realistic cars (slots 96..104) — the frozen v18.0.0 APK does not
-          # contain the 5 new ones (100..104); the CDN manifest does not contain ANY of the GH_ cars.
+          # v20.0.0+v20.1.0: Stage ALL GitHub CC0 realistic cars (slots 96..105) —
+          # the frozen v18.0.0 APK does not contain the 5 new ones (100..104) nor CarConcept (105);
+          # the CDN manifest does not contain ANY of the GH_ cars.
           # Idempotent on BOTH paths: drop any pre-existing slot >= 96 entries, then re-add from the repo.
           python3 - << 'PYV'
           import json, os, shutil
@@ -132,6 +133,7 @@ jobs:
               (102, "GH_Innerscene_CharcoalSUV.glb", 4.79, 133178, "SUV فحمية واقعية (CC0)",    "Innerscene Real SUV (GitHub CC0)"),
               (103, "GH_Innerscene_CrewPickup.glb", 5.73, 145816, "بيك أب مكشوف (CC0)",         "Innerscene Crew Pickup (GitHub CC0)"),
               (104, "GH_SpectralGTRS.glb",          4.70, 151722, "سبكترال GT RS (CC0)",        "Spectral GT-RS (GitHub CC0)"),
+              (105, "GH_KhronosCarConcept.glb",     4.55, 213347, "سيارة خورنوس الكونسبت (CC0)", "Khronos Car Concept (GitHub CC0)"),
           ]
           for slot, fname, tm, tris, lar, len_ in extras:
               src = os.path.join("AlgiersNative/Content/Models", fname)
@@ -160,7 +162,7 @@ jobs:
           print(f"::notice::Staged {len(models)} total GLBs (incl. 5 v20 GitHub CC0 realistic cars)")
           PYV
 
-          # Ensure 105/105 GLBs are valid glTF 2.0 binaries
+          # Ensure 106/106 GLBs are valid glTF 2.0 binaries
           python3 - << 'PY'
           import json, os, struct
           assets = "AlgiersNative/iOS/assets"
@@ -180,10 +182,10 @@ jobs:
                   hdr = gf.read(8)
               if len(hdr) < 8 or hdr[:4] != b"glTF" or struct.unpack_from("<I", hdr, 4)[0] != 2:
                   missing.append((m.get("slot"), f"BAD_GLTF:{fp}"))
-          if missing or len(models) != 105:
+          if missing or len(models) != 106:
               print(f"::error::GLB check failed: count={len(models)} missing={missing[:8]}")
               raise SystemExit(1)
-          print(f"Verified 105/105 GLBs ({man.get('totalTriangles', 0):,} triangles)")
+          print(f"Verified 106/106 GLBs ({man.get('totalTriangles', 0):,} triangles)")
           PY
 
           # Verify full human Algerian Adhan BEFORE transcoding
@@ -216,7 +218,7 @@ jobs:
           S_CNT=$(ls -1 "$ASSETS/textures/shop"/*.jpg 2>/dev/null | wc -l | tr -d ' ')
           G_CNT=$(ls -1 "$ASSETS/models_hd"/*.glb 2>/dev/null | wc -l | tr -d ' ')
           echo "::notice::1:1 EXACT ANDROID INVENTORY — GLBs=$G_CNT | Tex=$T_CNT | Shop=$S_CNT | WAV=$W_CNT | RealSFX=$R_SFX | Intro=YES | Amb=YES | Adhan=${ADHAN_DUR}s | Chaabi=$C_M4A | Memes/Voices=$V_M4A | Missions=$M_M4A | Hanout=$H_M4A"
-          test "$G_CNT" -eq 105 || { echo "::error::Expected 105 GLBs, got $G_CNT"; exit 1; }
+          test "$G_CNT" -eq 106 || { echo "::error::Expected 106 GLBs, got $G_CNT"; exit 1; }
           test "$V_M4A" -ge 12  || { echo "::error::Expected >=12 real Algerian voice/meme clips, got $V_M4A"; exit 1; }
           test "$M_M4A" -ge 48  || { echo "::error::Expected >=48 Lama mission voices, got $M_M4A"; exit 1; }
           test "$H_M4A" -ge 12  || { echo "::error::Expected >=12 Hanout Darija voices, got $H_M4A"; exit 1; }
@@ -340,14 +342,14 @@ jobs:
               rel = fn if fn.startswith("models_hd/") else f"models_hd/{fn}"
               p = os.path.join(root, rel)
               assert os.path.isfile(p), f"MISSING inside Game.app: {p}"
-          assert len(models) == 105, f"Expected 105 GLBs, got {len(models)}"
+          assert len(models) == 106, f"Expected 106 GLBs, got {len(models)}"
           m4a_m = len([f for f in os.listdir(os.path.join(root, "audio/missions")) if f.endswith(".m4a")])
           m4a_h = len([f for f in os.listdir(os.path.join(root, "audio/hanout")) if f.endswith(".m4a")])
           m4a_v = len([f for f in os.listdir(os.path.join(root, "audio/human")) if f.startswith("voice_") and f.endswith(".m4a")])
           assert m4a_m >= 48, f"Expected >=48 mission m4a, got {m4a_m}"
           assert m4a_h >= 12, f"Expected >=12 hanout m4a, got {m4a_h}"
           assert m4a_v >= 12, f"Expected >=12 voice/meme m4a, got {m4a_v}"
-          print(f"BUNDLE 100% VERIFIED: 105/105 GLBs, {m4a_v} voices/memes, {m4a_m} mission voices, {m4a_h} Hanout voices, full Adhan & intro theme!")
+          print(f"BUNDLE 100% VERIFIED: 106/106 GLBs, {m4a_v} voices/memes, {m4a_m} mission voices, {m4a_h} Hanout voices, full Adhan & intro theme!")
           PY
 
           rm -rf Payload Game.ipa

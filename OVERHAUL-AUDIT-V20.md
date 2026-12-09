@@ -205,3 +205,13 @@ NativeEngine (god-object)
 - Driving-physics repos (Pacejka/tire-friction-circle from open-source physics repos) NOT yet integrated — roadmap: stage 1 current fix review, stage 2 Guo/`Car Physics for Games`-class tire model port, stage 3 suspension/damage. **Requires user review of which repo to adopt (license).**
 - Buildings: GLB albedo cap 1536 (2×) done; geometry-level multi-fold detail = S5 asset phase (scanned PBR GLBs), not reachable in this sandbox (network-limited).
 - On-device validation of this whole batch is outstanding (no GPU in sandbox); gate = 3 CI lanes + S2 device test.
+
+---
+
+## 11. Addendum — v20.1.0 batch (CarConcept halo, friction-ellipse physics, building detail ×1.8)
+
+- `GH_KhronosCarConcept.glb` slot 105: Khronos glTF-Sample-Assets "Car Concept" (Unity Fan, Sketchfab CC0). Merged 162,766 verts / 213,347 tris / 640,041 idx → single prim, 7.9 MB baked atlas. Decode caps now **192,000 / 704,000** (Java + iOS + `DzairShield.h` + merge tool). Showroom halo; NOT in AI traffic rotation (frame budget). `EXT_GLB_COUNT` = 106.
+- Physics: longitudinal weight transfer + combined-slip friction ellipse (`CarSimulator::Substep`); ESP intact; 42/42 core tests green; WorldValidator unaffected (traffic sim does not use `CarSimulator`).
+- Buildings (live `AlgiersBuilders.h` + re-baked `AlgiersHaussmannBuilding/CafeElBahdja/CasbahHouse/DistrictChunk.glb`): vivid shutter cycle (cobalt/teal/green/ochre), bougainvillea (facade flower boxes + balcony cascades + Casbah doorway), geranium boxes, 2 laundry lines with vivid cloth per facade, coral+gold signage band, plaster cracks, TV yagi antennas (rook), rooftop bougainvillea urn, terracotta re-saturated. Regenerated GLBs committed.
+- iOS/Android workflows stage slots 96..105 idempotently; both lanes assert **106/106**; native-ci asserts **40 GLBs**; integrity manifest hashes `GH_KhronosCarConcept.glb`; CREDITS §5.1 + CHANGELOG v20.1.0.
+- STILL OPEN: on-device gate (S2); building geometry *scan-level* detail = S5 (network/CI-fetch); GLB-human skin-tone tint; mint.gg CDN re-verification; building saturation is material-level (vibrance) + baked palette — no PBR texture work this batch.

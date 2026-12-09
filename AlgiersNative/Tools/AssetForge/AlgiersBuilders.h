@@ -1133,11 +1133,24 @@ inline SceneModel BuildAlgiersHaussmannBuilding(bool withCafeGround = false)
     const int matGlass    = m.AddMaterial({"Algiers_WindowGlass",   ColorRGBA::FromSRGB8(24, 52, 82),    0.28f, 0.10f});
     const int matACBody   = m.AddMaterial({"AC_UnitWhite",          ColorRGBA::FromSRGB8(188, 192, 196), 0.28f, 0.44f});
     const int matACFan    = m.AddMaterial({"AC_FanGrille",          ColorRGBA::FromSRGB8(28, 32, 38),    0.48f, 0.62f});
-    const int matTerra    = m.AddMaterial({"Roof_Terracotta",       ColorRGBA::FromSRGB8(178, 72, 34),   0.0f, 0.72f});
+    const int matTerra    = m.AddMaterial({"Roof_Terracotta",       ColorRGBA::FromSRGB8(198, 84, 30),   0.0f, 0.70f});
     const int matAwningG  = m.AddMaterial({"Cafe_AwningEmerald",    ColorRGBA::FromSRGB8(0, 128, 64),    0.0f, 0.68f});
     const int matAwningW  = m.AddMaterial({"Cafe_AwningWhite",      ColorRGBA::FromSRGB8(224, 214, 194), 0.0f, 0.70f});
     const int matZellige  = m.AddMaterial({"Cafe_ZelligeBase",      ColorRGBA::FromSRGB8(12, 134, 140),  0.12f, 0.24f});
     const int matWoodDoor = m.AddMaterial({"Algiers_CedarDoor",     ColorRGBA::FromSRGB8(96, 54, 28),    0.05f, 0.60f});
+    // v20.0.0: VIVID SATURATED palette — bougainvillea magenta, vivid teal/green/ochre painted shutters, coral wash
+    const int matBougain = m.AddMaterial({"Algiers_Bougainvillea", ColorRGBA::FromSRGB8(206, 44, 122),  0.0f, 0.66f});
+    const int matTealShut= m.AddMaterial({"Algiers_TealShutter",   ColorRGBA::FromSRGB8(18, 148, 152),  0.06f, 0.46f});
+    const int matGreenShut=m.AddMaterial({"Algiers_GreenShutter",  ColorRGBA::FromSRGB8(22, 158, 78),   0.06f, 0.46f});
+    const int matOchreShut=m.AddMaterial({"Algiers_OchreShutter",  ColorRGBA::FromSRGB8(216, 152, 28),  0.05f, 0.48f});
+    const int matCoralBand=m.AddMaterial({"Algiers_CoralBand",     ColorRGBA::FromSRGB8(214, 96, 66),   0.0f, 0.70f});
+    const int matGoldTrim = m.AddMaterial({"Algiers_GoldSign",     ColorRGBA::FromSRGB8(240, 186, 44),  0.18f, 0.32f});
+    const int matCrack    = m.AddMaterial({"Algiers_WallCrack",    ColorRGBA::FromSRGB8(66, 58, 48),    0.0f, 0.94f});
+    const int matClothR   = m.AddMaterial({"Laundry_Red",          ColorRGBA::FromSRGB8(212, 46, 40),   0.0f, 0.72f});
+    const int matClothW   = m.AddMaterial({"Laundry_White",        ColorRGBA::FromSRGB8(238, 234, 226), 0.0f, 0.74f});
+    const int matClothB   = m.AddMaterial({"Laundry_Blue",         ColorRGBA::FromSRGB8(36, 110, 214),  0.0f, 0.72f});
+    const int matClothG   = m.AddMaterial({"Laundry_Green",        ColorRGBA::FromSRGB8(36, 160, 88),   0.0f, 0.72f});
+    const int matClothY   = m.AddMaterial({"Laundry_Yellow",       ColorRGBA::FromSRGB8(236, 204, 62),  0.0f, 0.72f});
 
     const float W = 15.0f, D = 12.0f;
     const int floors = 4;
@@ -1150,6 +1163,9 @@ inline SceneModel BuildAlgiersHaussmannBuilding(bool withCafeGround = false)
     b.AddBox(matPlinth, {0, -1.60f, 0}, {W + 0.32f, 3.20f, D + 0.32f});
     b.AddBox(matPlaster, {0, totalH * 0.5f, 0}, {W, totalH, D});
     b.AddBox(withCafeGround ? matZellige : matPlinth, {0, 0.90f, 0}, {W + 0.22f, 1.80f, D + 0.22f});
+    // v20.0.0: vivid coral storefront sign band with gold trim — instant saturation pop on the street
+    b.AddBox(matCoralBand, {0, 3.62f, 0}, {W + 0.34f, 0.30f, D + 0.34f});
+    b.AddBox(matGoldTrim,  {0, 3.80f, 0}, {W + 0.30f, 0.06f, D + 0.30f});
     b.AddBox(matCream, {0, groundH, 0}, {W + 0.44f, 0.36f, D + 0.44f});
     for (int f = 1; f < floors; ++f)
     {
@@ -1168,6 +1184,11 @@ inline SceneModel BuildAlgiersHaussmannBuilding(bool withCafeGround = false)
                            0.07f, 0.07f, totalH, 6);
         }
     }
+    // v20.0.0: hairline plaster cracks (diagonal thin boxes) — agedAlgiers wall storytelling
+    b.AddBox(matCrack, {-5.6f, 8.2f,  D * 0.5f + 0.07f}, {0.10f, 2.6f, 0.06f}, 0.0f, 0.0f, Core::DegToRad(28.0f));
+    b.AddBox(matCrack, { 5.1f, 11.0f, D * 0.5f + 0.07f}, {0.08f, 1.8f, 0.06f}, 0.0f, 0.0f, Core::DegToRad(-34.0f));
+    b.AddBox(matCrack, { W * 0.5f + 0.07f, 6.4f, -3.2f},  {0.06f, 3.1f, 0.10f}, 0.0f, 0.0f, Core::DegToRad(22.0f));
+
     // Terracotta cornice & stepped roof parapet + flat dark roof slab (no bright white roof!)
     b.AddBox(matTerra,   {0, totalH + 0.24f, 0}, {W + 0.78f, 0.48f, D + 0.78f});
     b.AddBox(matCream,   {0, totalH + 0.88f, 0}, {W + 0.18f, 0.86f, D + 0.18f});
@@ -1199,10 +1220,23 @@ inline SceneModel BuildAlgiersHaussmannBuilding(bool withCafeGround = false)
             for (int col = -2; col <= 2; ++col)
             {
                 const float cx = col * 2.82f;
+                // v20.0.0: vivid shutter colour cycle — cobalt / teal / green / ochre
+                const int shutMat = ((col + f * 2 + (zSign > 0 ? 0 : 1)) & 3) == 0 ? matBlueShut
+                                  : ((col + f * 2 + (zSign > 0 ? 0 : 1)) & 3) == 1 ? matTealShut
+                                  : ((col + f * 2 + (zSign > 0 ? 0 : 1)) & 3) == 2 ? matGreenShut
+                                                                               : matOchreShut;
                 b.AddBox(matGlass,    {cx, fy + 1.68f, fz + out * 0.05f}, {1.28f, 2.15f, 0.14f});
                 b.AddBox(matCream,    {cx, fy + 2.88f, fz + out * 0.15f}, {2.12f, 0.22f, 0.22f}); // Window pediment lintel
-                b.AddBox(matBlueShut, {cx - 0.88f, fy + 1.68f, fz + out * 0.12f}, {0.46f, 2.15f, 0.10f});
-                b.AddBox(matBlueShut, {cx + 0.88f, fy + 1.68f, fz + out * 0.12f}, {0.46f, 2.15f, 0.10f});
+                b.AddBox(shutMat,     {cx - 0.88f, fy + 1.68f, fz + out * 0.12f}, {0.46f, 2.15f, 0.10f});
+                b.AddBox(shutMat,     {cx + 0.88f, fy + 1.68f, fz + out * 0.12f}, {0.46f, 2.15f, 0.10f});
+                // v20.0.0: flower box with bougainvillea blossoms on every other balcony window (street-level delight!)
+                if ((col + f) % 3 == 0)
+                {
+                    b.AddBox(matWoodDoor, {cx, fy + 0.62f, fz + out * 0.24f}, {1.34f, 0.24f, 0.30f});
+                    b.AddSphere(matBougain, {cx - 0.44f, fy + 0.80f, fz + out * 0.28f}, 0.15f, 0.13f, 0.12f, 6, 8);
+                    b.AddSphere(matGoldTrim,{cx,         fy + 0.82f, fz + out * 0.28f}, 0.13f, 0.12f, 0.11f, 6, 8);
+                    b.AddSphere(matBougain, {cx + 0.44f, fy + 0.80f, fz + out * 0.28f}, 0.15f, 0.13f, 0.12f, 6, 8);
+                }
 
                 if ((col + f + (zSign > 0 ? 0 : 1)) % 2 == 0 || std::abs(col) == 2)
                 {
@@ -1265,7 +1299,29 @@ inline SceneModel BuildAlgiersHaussmannBuilding(bool withCafeGround = false)
                     {
                         b.AddBox(matIron, {sx + out * 1.06f, fy + 0.86f, cz + r * 0.34f}, {0.045f, 0.84f, 0.045f});
                     }
+                    // v20.0.0: bougainvillea cascade spilling from the balcony rail
+                    b.AddSphere(matBougain, {sx + out * 0.72f, fy + 0.46f, cz - 0.75f}, 0.17f, 0.20f, 0.17f, 6, 8);
+                    b.AddSphere(matBougain, {sx + out * 0.74f, fy + 0.30f, cz + 0.25f}, 0.15f, 0.26f, 0.15f, 6, 8);
+                    b.AddSphere(matGoldTrim,{sx + out * 0.72f, fy + 0.44f, cz + 0.85f}, 0.14f, 0.16f, 0.14f, 6, 8);
                 }
+            }
+        }
+    }
+
+    // v20.0.0: Algerian street-life — two laundry lines with vivid hanging cloth (white 804, blue džallaba, red, green, yellow)
+    {
+        const float ly1 = groundH + 0.55f, ly2 = groundH + floorH + 0.55f;
+        const int clothMats[5] = {matClothW, matClothB, matClothR, matClothG, matClothY};
+        for (int line = 0; line < 2; ++line)
+        {
+            const float ly = (line == 0) ? ly1 : ly2;
+            const float zOff = D * 0.5f + 0.46f + line * 0.14f;
+            b.AddCylinderBetween(matIron, {-6.9f, ly, zOff}, {6.9f, ly, zOff}, 0.016f, 0.016f, 6);
+            for (int c = 0; c < 6; ++c)
+            {
+                const float cx = -5.9f + c * 2.15f + line * 0.8f;
+                const float drop = 0.55f + 0.22f * ((c * 7 + line * 3) % 4);
+                b.AddBox(clothMats[(c + line * 2) % 5], {cx, ly - drop * 0.5f, zOff + 0.02f}, {1.15f, drop, 0.045f});
             }
         }
     }
@@ -1310,6 +1366,19 @@ inline SceneModel BuildAlgiersHaussmannBuilding(bool withCafeGround = false)
         b.AddSphere(matACBody, dp + Vec3{0.0f, 1.25f, 0.18f}, 0.62f, 0.56f, 0.16f, 6, 12);
     }
     b.AddCylinderY(matBlueShut, {4.6f, totalH + 2.15f, -3.4f}, 1.05f, 1.05f, 1.75f, 12);
+    // v20.0.0: twin rooftop TV yagi antennas (classic Algiers rooflines!)
+    for (int a = 0; a < 2; ++a)
+    {
+        const float ax = -5.6f + a * 9.4f, az = -3.6f + a * 1.4f;
+        b.AddCylinderY(matIron, {ax, totalH + 2.6f, az}, 0.055f, 0.045f, 3.1f, 6);
+        for (int bar = 0; bar < 4; ++bar)
+        {
+            b.AddBox(matIron, {ax, totalH + 2.0f + bar * 0.62f, az}, {1.35f - bar * 0.28f, 0.045f, 0.045f});
+        }
+    }
+    // v20.0.0: rooftop bougainvillea terrace urn — magenta crown visible from the street
+    b.AddCylinderY(matTerra, {0.8f, totalH + 2.35f, 3.6f}, 0.42f, 0.30f, 0.72f, 8);
+    b.AddSphere(matBougain, {0.8f, totalH + 3.05f, 3.6f}, 0.72f, 0.58f, 0.72f, 8, 10);
 
     return m;
 }
@@ -1354,10 +1423,25 @@ inline SceneModel BuildAlgiersCasbahHouse()
     const int matDish   = m.AddMaterial({"Casbah_SatDish",    ColorRGBA::FromSRGB8(212, 216, 222), 0.35f, 0.42f});
     const int matLamp   = m.AddMaterial({"Casbah_WarmLamp",   ColorRGBA::FromSRGB8(255, 222, 148), 0.0f, 0.14f, {1.05f, 0.78f, 0.34f}});
     const int matAC     = m.AddMaterial({"Casbah_ACUnit",     ColorRGBA::FromSRGB8(204, 206, 204), 0.25f, 0.56f});
+    // v20.0.0: vivid Casbah extras — bougainvillea magenta, gold ochre trim, cracked lime
+    const int matBougainC = m.AddMaterial({"Casbah_Bougainvillea", ColorRGBA::FromSRGB8(210, 50, 128), 0.0f, 0.66f});
+    const int matGoldC    = m.AddMaterial({"Casbah_GoldTrim",      ColorRGBA::FromSRGB8(238, 190, 58),  0.14f, 0.34f});
+    const int matCrackC   = m.AddMaterial({"Casbah_WallCrack",     ColorRGBA::FromSRGB8(70, 64, 52),    0.0f, 0.94f});
+    const int matClothRC  = m.AddMaterial({"Laundry_Red",          ColorRGBA::FromSRGB8(212, 46, 40),   0.0f, 0.72f});
+    const int matClothWC  = m.AddMaterial({"Laundry_White",        ColorRGBA::FromSRGB8(238, 234, 226), 0.0f, 0.74f});
+    const int matClothBC  = m.AddMaterial({"Laundry_Blue",         ColorRGBA::FromSRGB8(36, 110, 214),  0.0f, 0.72f});
+    const int matClothGC  = m.AddMaterial({"Laundry_Green",        ColorRGBA::FromSRGB8(36, 160, 88),   0.0f, 0.72f});
+    const int matClothYC  = m.AddMaterial({"Laundry_Yellow",       ColorRGBA::FromSRGB8(236, 204, 62),  0.0f, 0.72f});
 
     b.AddBox(matTrim, {-1.6f, 1.55f, 4.82f}, {2.25f, 2.95f, 0.24f}); // Carved limestone portal
     b.AddBox(matDoor, {-1.6f, 1.45f, 4.92f}, {1.65f, 2.55f, 0.18f});
     b.AddBox(matTerra,{-1.6f, 3.12f, 5.26f}, {2.45f, 0.16f, 0.85f}, 0, Core::DegToRad(22.0f)); // Glazed green/terra door awning
+    // v20.0.0: vivid bougainvillea spilling over the door arch + gold-painted portal studs
+    b.AddSphere(matBougainC, {-2.75f, 2.95f, 5.05f}, 0.42f, 0.34f, 0.26f, 6, 8);
+    b.AddSphere(matBougainC, {-0.45f, 2.88f, 5.02f}, 0.34f, 0.30f, 0.24f, 6, 8);
+    b.AddSphere(matBougainC, {-1.62f, 3.42f, 5.02f}, 0.30f, 0.22f, 0.22f, 6, 8);
+    b.AddSphere(matGoldC,    {-2.52f, 1.62f, 5.05f}, 0.09f, 0.09f, 0.06f, 6, 8);
+    b.AddSphere(matGoldC,    {-0.68f, 1.62f, 5.05f}, 0.09f, 0.09f, 0.06f, 6, 8);
     b.AddBox(matIron, {-0.38f,2.65f, 5.05f}, {0.16f, 0.08f, 0.38f});
     b.AddSphere(matLamp,{-0.38f, 2.48f, 5.24f}, 0.13f, 0.18f, 0.13f, 6, 8); // Traditional Casbah street lamp
     b.AddBox(matDark, { 2.0f, 1.85f, 4.85f}, {0.95f, 1.15f, 0.14f});
@@ -1373,6 +1457,11 @@ inline SceneModel BuildAlgiersCasbahHouse()
         b.AddBox(matDoor, {wx + 0.68f, 5.6f, 6.26f}, {0.42f, 1.38f, 0.08f});
         b.AddBox(matTrim, {wx, 4.86f, 6.38f}, {1.65f, 0.14f, 0.48f});
         b.AddBox(matIron, {wx, 5.18f, 6.60f}, {1.62f, 0.05f, 0.05f});
+        // v20.0.0: geranium window box — vivid geranium red + magenta spill
+        b.AddBox(matTerra, {wx, 4.68f, 6.44f}, {1.45f, 0.16f, 0.22f});
+        b.AddSphere(matClothRC, {wx - 0.42f, 4.80f, 6.47f}, 0.13f, 0.11f, 0.10f, 6, 8);
+        b.AddSphere(matBougainC,{wx + 0.05f, 4.82f, 6.47f}, 0.14f, 0.12f, 0.10f, 6, 8);
+        b.AddSphere(matClothRC, {wx + 0.48f, 4.80f, 6.47f}, 0.12f, 0.10f, 0.09f, 6, 8);
     }
     b.AddBox(matDark, {0.0f, 8.7f, 6.78f}, {1.28f, 1.44f, 0.14f});
     b.AddBox(matDoor, {-0.84f, 8.7f, 6.86f}, {0.46f, 1.44f, 0.08f});
@@ -1382,6 +1471,10 @@ inline SceneModel BuildAlgiersCasbahHouse()
     b.AddBox(matDark, {3.28f,5.15f, 6.46f}, {0.38f, 0.38f, 0.04f});
     b.AddBox(matTerra,{0.0f, 11.12f, 6.82f},{9.90f, 0.22f, 0.44f});
     b.AddCylinderY(matIron, {-2.6f, 10.9f, 2.2f}, 0.05f, 0.04f, 1.45f, 6);
+    // v20.0.0: rooftop TV yagi antenna
+    b.AddCylinderY(matIron, {3.6f, 11.4f, -3.4f}, 0.05f, 0.04f, 2.6f, 6);
+    for (int bar = 0; bar < 4; ++bar)
+        b.AddBox(matIron, {3.6f, 10.9f + bar * 0.55f, -3.4f}, {1.15f - bar * 0.24f, 0.04f, 0.04f});
     b.AddSphere(matDish,    {-2.6f, 12.15f, 2.0f}, 0.68f, 0.68f, 0.18f, 8, 12);
     b.AddCylinderY(matIron, { 2.8f, 10.9f, -1.6f}, 0.05f, 0.04f, 1.25f, 6);
     b.AddSphere(matDish,    { 2.8f, 11.95f, -1.8f}, 0.56f, 0.56f, 0.15f, 8, 12);
@@ -1396,6 +1489,19 @@ inline SceneModel BuildAlgiersCasbahHouse()
         b.AddBox(matDoor, {w * 4.84f, 8.7f, -1.6f}, {0.14f, 1.35f, 1.05f});
     }
     b.AddBox(matCedar, {0.0f, 1.55f, -4.86f}, {1.45f, 2.45f, 0.16f});
+    // v20.0.0: hairline cracks on Casbah lime-washed walls + vivid laundry line high on the facade
+    b.AddBox(matCrackC, {-3.6f, 7.6f, 6.83f}, {0.09f, 2.4f, 0.05f}, 0.0f, 0.0f, Core::DegToRad(24.0f));
+    b.AddBox(matCrackC, { 4.1f, 4.2f, 6.83f}, {0.07f, 1.7f, 0.05f}, 0.0f, 0.0f, Core::DegToRad(-30.0f));
+    {
+        const int clothMatsC[5] = {matClothWC, matClothBC, matClothRC, matClothGC, matClothYC};
+        b.AddCylinderBetween(matIron, {-4.6f, 7.35f, 7.02f}, {4.6f, 7.35f, 7.02f}, 0.014f, 0.014f, 6);
+        for (int c = 0; c < 5; ++c)
+        {
+            const float cx = -3.6f + c * 1.85f;
+            const float drop = 0.45f + 0.2f * ((c * 5) % 3);
+            b.AddBox(clothMatsC[c % 5], {cx, 7.35f - drop * 0.5f, 7.03f}, {1.02f, drop, 0.04f});
+        }
+    }
 
     // Authentic Algerian red clay brick (ياجور) lower wall & rooftop pitched terracotta tiles (قرمود)!
     const int matYajourC  = m.AddMaterial({"Algiers_BrickYajour", ColorRGBA::FromSRGB8(255, 255, 255), 0.0f, 0.86f});

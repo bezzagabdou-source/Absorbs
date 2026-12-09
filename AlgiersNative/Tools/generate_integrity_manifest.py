@@ -60,6 +60,8 @@ def should_include_full_hash(rel: str) -> bool:
         return True
     if rel == "models_hd/GH_SpectralGTRS.glb":
         return True
+    if rel == "models_hd/GH_KhronosCarConcept.glb":
+        return True
     # Key gameplay textures (kept crisp so on-device async verify completes in <120 ms!)
     key_tex = {
         "textures/T_Lama_Lacoste_Back.jpg",

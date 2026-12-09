@@ -18,7 +18,7 @@ Notes:
   inverse-transpose. UVs are remapped into their source image's atlas cell (or a solid
   color cell when the source material has a plain baseColorFactor).
 - The albedo atlas is written as a JPEG (sRGB, 4096x4096 default, quality 90).
-- Output honours the engine decode caps: 160,000 vertices / 520,000 indices
+- Output honours the engine decode caps: 192,000 vertices / 704,000 indices
   (checked, aborts otherwise).
 - Source assets merged this way so far are all CC0 1.0 (public domain):
     Innerscene 3D Parts Library cars (via Wenhuaren5/car-dna public/models) and
@@ -180,8 +180,8 @@ def main(src, dst, atlas_size=4096, jpeg_quality=90):
             voff += pos.shape[0]
     P = np.concatenate(P); N = np.concatenate(N); UV = np.concatenate(UV); IDX = np.concatenate(IDX)
     print(f'merged: verts={P.shape[0]} tris={len(IDX) // 3} indices={len(IDX)}')
-    if P.shape[0] > 160000 or len(IDX) > 520000:
-        sys.exit('merged mesh exceeds engine decode caps (160k verts / 520k indices)')
+    if P.shape[0] > 192000 or len(IDX) > 704000:
+        sys.exit('merged mesh exceeds engine decode caps (192k verts / 704k indices)')
 
     pos_b = P.tobytes(); nrm_b = N.tobytes(); uv_b = UV.tobytes(); idx_b = IDX.astype('<u4').tobytes()
     bio = io.BytesIO()

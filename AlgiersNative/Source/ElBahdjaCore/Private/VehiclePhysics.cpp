@@ -612,11 +612,19 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
         const float alphaR = std::atan2(vLat - lr * state_.yawRate, std::abs(vxSafe));
 
         const float rearGripScale = input.handbrake ? 0.34f : 1.0f;
-        const float fzF = staticNormal * (lr / spec_.wheelbaseM);
-        const float fzR = staticNormal * (lf / spec_.wheelbaseM);
+        // v20.0.0: longitudinal weight transfer (brake dive / throttle squat) — axle grip shifts with real cg height
+        const float longAccelEst = fLong / spec_.massKg;
+        const float axleTransfer = (spec_.massKg * longAccelEst * spec_.cgHeightM) / spec_.wheelbaseM;
+        const float fzF = Clamp(staticNormal * (lr / spec_.wheelbaseM) - axleTransfer, 0.08f * staticNormal, 1.6f * staticNormal);
+        const float fzR = Clamp(staticNormal * (lf / spec_.wheelbaseM) + axleTransfer, 0.08f * staticNormal, 1.6f * staticNormal);
 
-        const float fyF = -fzF * surfaceMu * PacejkaMagicFormula(alphaF, spec_.pacejkaB, spec_.pacejkaC, spec_.pacejkaD, spec_.pacejkaE);
-        const float fyR = -fzR * surfaceMu * rearGripScale * PacejkaMagicFormula(alphaR, spec_.pacejkaB * 1.05f, spec_.pacejkaC, spec_.pacejkaD, spec_.pacejkaE);
+        // v20.0.0: combined-slip friction ellipse — hard braking/throttle consumes lateral grip
+        // (progressive, stable understeer instead of the old "infinite corner grip at full brake")
+        const float longSaturation = Clamp(std::abs(fLong) / std::max(staticNormal * surfaceMu * spec_.pacejkaD, 1.0f), 0.0f, 1.0f);
+        const float combinedGripScale = 0.35f + 0.65f * std::sqrt(std::max(0.0f, 1.0f - longSaturation * longSaturation));
+
+        const float fyF = -fzF * surfaceMu * combinedGripScale * PacejkaMagicFormula(alphaF, spec_.pacejkaB, spec_.pacejkaC, spec_.pacejkaD, spec_.pacejkaE);
+        const float fyR = -fzR * surfaceMu * rearGripScale * combinedGripScale * PacejkaMagicFormula(alphaR, spec_.pacejkaB * 1.05f, spec_.pacejkaC, spec_.pacejkaD, spec_.pacejkaE);
 
         fLat = fyF * std::cos(centerSteer) + fyR;
         yawTorque = lf * fyF * std::cos(centerSteer) - lr * fyR;

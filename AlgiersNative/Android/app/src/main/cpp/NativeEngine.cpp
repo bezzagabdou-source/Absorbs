@@ -7209,7 +7209,7 @@ void NativeEngine::StepSimulation(float dt)
             activePlateStr_ = cs.plate.formatted;
             const int uId = carUltraId_[activeVehicleIdx_ - 1];
             activeVehNameAr_ = (uId >= 0 && uId < ULTRA_CAR_COUNT)
-                ? std::string(kShowcaseGlbNamesAr[uId % 37])
+                ? std::string(kShowcaseGlbNamesAr[uId % 38])
                 : std::string(sp.displayNameAr);
         }
         else
@@ -7219,7 +7219,7 @@ void NativeEngine::StepSimulation(float dt)
                 ? "TMAX 560 قريب"
                 : (nearVehicleIdx_ >= 1 && nearVehicleDist_ < 6.5f)
                     ? ((nearU >= 0 && nearU < ULTRA_CAR_COUNT)
-                        ? std::string(kShowcaseGlbNamesAr[nearU % 37])
+                        ? std::string(kShowcaseGlbNamesAr[nearU % 38])
                         : std::string(carCatalog_[static_cast<size_t>(nearVehicleIdx_ - 1)].displayNameAr))
                     : "على الأقدام · Lacoste";
             activePlateStr_ = "الجزائر 16";
@@ -8754,7 +8754,7 @@ void NativeEngine::RenderUltraCar(int ultraId, const Mat4& worldModel, float spi
 {
     (void)brakeLights; (void)headlightsOn;
     if (ultraId < 0 || ultraId >= ULTRA_CAR_COUNT) return;
-    int slot = kShowcaseGlbSlots[ultraId % 37];
+    int slot = kShowcaseGlbSlots[ultraId % 38];
     if (!extGlbs_[slot].ready) // stream still in flight — fall back to the guaranteed staples before drawing nothing
         slot = extGlbs_[0].ready ? 0 : (extGlbs_[1].ready ? 1 : (extGlbs_[96].ready ? 96 : slot));
     RenderExternalGlbVehicle(slot, worldModel, spinRad, steerRad, shadowOnly, lightVP);

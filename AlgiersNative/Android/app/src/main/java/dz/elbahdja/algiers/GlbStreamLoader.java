@@ -122,7 +122,7 @@ public final class GlbStreamLoader {
                         slot == 66 || slot == 67 || slot == 6  || slot == 7  || slot == 99) {
                         prio = 0; // LAMA neutral human hero + DGSN police + patrol cruisers (incl. v13 Police SUV!) FIRST!
                     } else if ((slot <= 8) || (slot >= 34 && slot <= 43) ||
-                               (slot >= 63 && slot <= 72) || (slot >= 84 && slot <= 104)) {
+                               (slot >= 63 && slot <= 72) || (slot >= 84 && slot <= 105)) {
                         prio = 1;
                     }
                     if (pass != prio) continue;
@@ -217,7 +217,7 @@ public final class GlbStreamLoader {
 
             JSONObject posAcc = accessors.getJSONObject(posAccIdx);
             int vCount = posAcc.getInt("count");
-            if (vCount <= 0 || vCount > 160000) return null; // v20: high-detail CC0 Innerscene cars
+            if (vCount <= 0 || vCount > 192000) return null; // v20: high-detail CC0 cars incl. Khronos CarConcept (163k verts)
 
             float[] pnu = new float[vCount * 8];
             readVecFloat(bb, binOff, binLen, posAcc, views, pnu, 0, 3);
@@ -234,7 +234,7 @@ public final class GlbStreamLoader {
             if (idxAccIdx >= 0) {
                 JSONObject iAcc = accessors.getJSONObject(idxAccIdx);
                 int iCount = iAcc.getInt("count");
-                if (iCount <= 0 || iCount > 520000) return null; // v20: high-detail CC0 Innerscene cars
+                if (iCount <= 0 || iCount > 704000) return null; // v20: high-detail CC0 cars incl. Khronos CarConcept (640k indices)
                 indices = new int[iCount];
                 int compType = iAcc.getInt("componentType");
                 JSONObject iv = views.getJSONObject(iAcc.getInt("bufferView"));

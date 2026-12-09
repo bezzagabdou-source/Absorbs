@@ -193,7 +193,7 @@ static bool ParseSingleGlb(NSString *filePath, int maxTexDim, DecodedGlbIOS& out
 
         NSDictionary *posAcc = accessors[posAccIdx];
         const uint32_t vCount = [posAcc[@"count"] unsignedIntValue];
-        if (vCount == 0 || vCount > 160000u) return false; // v20: high-detail CC0 Innerscene cars
+        if (vCount == 0 || vCount > 192000u) return false; // v20: high-detail CC0 cars incl. Khronos CarConcept
 
         out.pnuVerts.assign(static_cast<size_t>(vCount) * 8u, 0.0f);
 
@@ -298,7 +298,7 @@ static bool ParseSingleGlb(NSString *filePath, int maxTexDim, DecodedGlbIOS& out
             if (ii < 0 || static_cast<NSUInteger>(ii) >= accessors.count) return false;
             NSDictionary *iAcc = accessors[ii];
             const uint32_t iCount = [iAcc[@"count"] unsignedIntValue];
-            if (iCount == 0u || iCount > 520000u) return false; // v20: high-detail CC0 Innerscene cars
+            if (iCount == 0u || iCount > 704000u) return false; // v20: high-detail CC0 cars incl. Khronos CarConcept
             NSNumber *bvNum = iAcc[@"bufferView"];
             if (!bvNum) return false;
             const NSInteger bvi = bvNum.integerValue;
@@ -448,7 +448,7 @@ void GlbLoaderIOS::WorkerLoop(std::string assetsRoot, int maxTexDim)
 
         // Exact 3-tier priority order matching GlbStreamLoader.java:
         //  Pass 0: LAMA Hero humans (60, 61, 62, 71) + DGSN police officers & cruisers (66, 67, 6, 7, 99) FIRST!
-        //  Pass 1: Player/street cars (0..8), buildings/palms (34..43), NPCs (63..72, 88..95), plants (84..87), Innerscene (96..99) + v20 realistic cars (100..104)
+        //  Pass 1: Player/street cars (0..8), buildings/palms (34..43), NPCs (63..72, 88..95), plants (84..87), Innerscene (96..99) + v20 realistic cars (100..104) + Khronos CarConcept (105)
         //  Pass 2: All remaining 105 CC0 city vehicles, buildings, ships & props
         NSMutableArray<NSDictionary *> *p0 = [NSMutableArray array];
         NSMutableArray<NSDictionary *> *p1 = [NSMutableArray array];
@@ -461,7 +461,7 @@ void GlbLoaderIOS::WorkerLoop(std::string assetsRoot, int maxTexDim)
             if (slot == 60 || slot == 61 || slot == 62 || slot == 71 ||
                 slot == 66 || slot == 67 || slot == 6  || slot == 7  || slot == 99)
                 [p0 addObject:e];
-            else if (slot <= 8 || (slot >= 34 && slot <= 43) || (slot >= 63 && slot <= 72) || (slot >= 84 && slot <= 104))
+            else if (slot <= 8 || (slot >= 34 && slot <= 43) || (slot >= 63 && slot <= 72) || (slot >= 84 && slot <= 105))
                 [p1 addObject:e];
             else
                 [p2 addObject:e];
