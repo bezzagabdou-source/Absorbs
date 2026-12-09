@@ -521,21 +521,39 @@ TextureHandle MetalRenderer::CreateTexture(const TextureDesc &desc,
     AstcBlock(desc.format, bw, bh);
 
   // Bytes for the top mip; mips must be provided by the caller for ASTC (cannot
-  // blit).
+  // blit). generateMips callers hand us ONLY the base level (glGenerateMipmap
+  // parity) — the blit encoder rebuilds the chain from level 0 afterwards.
+  const bool genMips = desc.generateMips && !isAstc;
   const std::uint32_t topRowBytes =
       isAstc ? ((desc.width + bw - 1) / bw) * blockBytes
              : desc.width * blockBytes;
+  const std::uint64_t sliceCount0 =
+      (desc.kind == TextureKind::TexCube) ? 6 : desc.depth;
   if (pixels && pixelBytes > 0 && topRowBytes > 0) {
-    const std::uint64_t full =
-        static_cast<std::uint64_t>(topRowBytes) *
-        ((desc.height + bh - 1) / bh) *
-        static_cast<std::uint64_t>(
-            desc.kind == TextureKind::TexCube ? 6 : desc.depth);
-    if (pixelBytes < full && desc.mipLevels == 1) {
-      // Allow contiguous multi-mip payloads ≥ top mip size.
-      impl_->setError(
-          "CreateTexture: pixelBytes smaller than required for declared shape");
-      return kInvalidTexture;
+    if (genMips) {
+      const std::uint64_t baseBytes = static_cast<std::uint64_t>(topRowBytes) *
+                                      ((desc.height + bh - 1) / bh) *
+                                      sliceCount0;
+      if (pixelBytes < baseBytes) {
+        impl_->setError(
+            "CreateTexture: pixelBytes smaller than base mip level");
+        return kInvalidTexture;
+      }
+    } else {
+      // Full contiguous chain check (top mip first, level by level).
+      std::uint64_t need = 0, wCur = desc.width, hCur = desc.height;
+      for (std::uint32_t level = 0; level < desc.mipLevels; ++level) {
+        const std::uint64_t rw = ((wCur + bw - 1) / bw) * blockBytes;
+        const std::uint64_t rh = (hCur + bh - 1) / bh;
+        need += rw * rh * sliceCount0;
+        wCur = std::max(1u, wCur / 2);
+        hCur = std::max(1u, hCur / 2);
+      }
+      if (pixelBytes < need) {
+        impl_->setError(
+            "CreateTexture: pixelBytes smaller than required for declared mip chain");
+        return kInvalidTexture;
+      }
     }
   }
 
@@ -583,12 +601,14 @@ TextureHandle MetalRenderer::CreateTexture(const TextureDesc &desc,
   }
 
   if (pixels && !isDepth) {
-    // Walk mips; caller provides contiguous mip data (top first).
+    // Walk mips; caller provides contiguous mip data (top first) — or just the
+    // base level when generateMips is set (blit pass rebuilds levels 1..N).
     const std::uint8_t *src = static_cast<const std::uint8_t *>(pixels);
     std::uint32_t w = desc.width, h = desc.height,
                   sliceCount =
                       (desc.kind == TextureKind::TexCube) ? 6 : desc.depth;
-    for (std::uint32_t level = 0; level < desc.mipLevels; ++level) {
+    const std::uint32_t uploadLevels = genMips ? 1u : desc.mipLevels;
+    for (std::uint32_t level = 0; level < uploadLevels; ++level) {
       const std::uint32_t bwCur = isAstc ? bw : 1;
       const std::uint32_t bhCur = isAstc ? bh : 1;
       const std::uint32_t rowBytes = ((w + bwCur - 1) / bwCur) * blockBytes;
@@ -614,9 +634,10 @@ TextureHandle MetalRenderer::CreateTexture(const TextureDesc &desc,
     }
   }
 
-  if (desc.generateMips && !isAstc) {
+  if (genMips) {
     // Blit-generate mips for non-ASTC formats only (ASTC mips must be
-    // authored).
+    // authored). Requires usage ShaderRead|RenderTarget + mipmapLevelCount >= 2
+    // (both guaranteed here: callers set generateMips with full mipLevels).
     id<MTLCommandBuffer> blit = [impl_->queue commandBuffer];
     id<MTLBlitCommandEncoder> enc = [blit blitCommandEncoder];
     if (enc) {
