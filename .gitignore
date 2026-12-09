@@ -35,3 +35,5 @@ Payload/
 Game.ipa
 PayloadLite/
 Game-Lite.ipa
+__pycache__/
+*.pyc
