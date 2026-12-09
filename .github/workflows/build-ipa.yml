@@ -6,6 +6,7 @@ on:
       - 'AlgiersNative/iOS/**'
       - 'AlgiersNative/Source/**'
       - 'AlgiersNative/Tools/AssetForge/**'
+      - 'AlgiersNative/Tools/fetch_real_human_audio.py'
       - 'AlgiersNative/Android/app/src/main/cpp/**'
       - '.github/workflows/build-ipa.yml'
   workflow_dispatch:
