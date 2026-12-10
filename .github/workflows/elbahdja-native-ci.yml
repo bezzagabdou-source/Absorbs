@@ -80,16 +80,38 @@ jobs:
 
       - name: Publish as a non-latest prerelease with a direct IPA asset
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          test -s /tmp/ios-release/Game.ipa
+          IPA=/tmp/ios-release/Game.ipa
           TAG="elbahdja-v24.1.0-preview.1"
-          TITLE="ALGER HOMTI v24.1.0 Preview 1 — Unsigned iOS IPA"
-          NOTES="Built and verified as arm64 on iOS 16+ in GitHub Actions run 48651240294. Includes the swept vehicle collision update and Android child-NPC removal. This prerelease is not the official latest release. The IPA is unsigned and requires signing before normal iPhone installation."
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" /tmp/ios-release/Game.ipa --clobber
-          else
-            gh release create "$TAG" /tmp/ios-release/Game.ipa --target "$GITHUB_SHA" \
-              --title "$TITLE" --notes "$NOTES" --prerelease
+          test -s "$IPA"
+          printf '%s\n' \
+            'Built as arm64 for iOS 16+ by GitHub Actions run 48651240294.' \
+            'Includes the swept vehicle collision update and Android child-NPC removal.' \
+            'This is a non-latest preview release, not the official latest release.' \
+            'The IPA is unsigned and requires signing before normal iPhone installation.' > /tmp/ios-preview-notes.md
+
+          published=0
+          for attempt in 1 2 3 4; do
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              if gh release upload "$TAG" "$IPA" --clobber; then
+                published=1
+                break
+              fi
+            else
+              if gh release create "$TAG" "$IPA" --target "$GITHUB_SHA" \
+                   --title "ALGER HOMTI v24.1.0 Preview 1 — Unsigned iOS IPA" \
+                   --notes-file /tmp/ios-preview-notes.md --prerelease; then
+                published=1
+                break
+              fi
+            fi
+            echo "::warning::Direct IPA release publish attempt ${attempt} failed; retrying in 20s."
+            sleep 20
+          done
+          if [ "$published" != "1" ]; then
+            echo "::error::Failed to publish the direct IPA asset after 4 attempts."
+            exit 1
           fi
+          gh release view "$TAG" --json assets --jq '.assets[] | "RELEASE ASSET: \(.name) \(.size) bytes \(.url)"'
