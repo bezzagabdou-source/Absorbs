@@ -81,6 +81,7 @@ jobs:
       - name: Publish as a non-latest prerelease with a direct IPA asset
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           IPA=/tmp/ios-release/Game.ipa
