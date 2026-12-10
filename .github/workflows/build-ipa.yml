@@ -14,7 +14,7 @@ on:
       runner:
         description: "GitHub macOS runner image (all produce native iOS arm64 Game.ipa)"
         required: false
-        default: "macos-15-intel"
+        default: "macos-latest"
         type: choice
         options:
           - macos-26-intel
@@ -32,7 +32,9 @@ concurrency:
 jobs:
   build-unsigned-ipa:
     name: Build Unsigned iOS arm64 Game.ipa (v24.1.0)
-    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    # macos-latest provides current Apple Silicon runners with supported Homebrew bottles;
+    # Intel macOS runners no longer receive supported Homebrew binaries for ffmpeg deps.
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 45
 
     steps:
