@@ -423,9 +423,26 @@ jobs:
           retention-days: 30
           compression-level: 0
 
-      # Push builds on feature branches are CI/artifact-only. Publishing a release is
-      # opt-in from main so experimental v24 work cannot overwrite the older v19 release.
-      - name: 9. Publish v24.1.0 iOS release (manual dispatch from main only)
+      # A single explicitly marked commit may publish a public prerelease from the active
+      # Arena branch so the owner can download this unsigned build without the Actions API.
+      # This is separate from the official main-only release below and never moves the latest tag.
+      - name: 9. Publish one-time v24.1.0 Arena preview (prerelease only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/arena/c7db1089-absorbs' && contains(github.event.head_commit.message, '[publish-ios-preview]')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="elbahdja-v24.1.0-preview.1"
+          TITLE="ALGER HOMTI v24.1.0 Preview 1 — Unsigned iOS IPA"
+          NOTES="Preview build from arena/c7db1089-absorbs at ${GITHUB_SHA}. Includes the swept vehicle collision update and Android child-NPC removal; Android package settings are unchanged. This is a prerelease, not the official latest release. Unsigned arm64 IPA; signing is required before normal iPhone installation. Minimum iOS 16.0."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" Game.ipa --clobber
+          else
+            gh release create "$TAG" Game.ipa --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES" --prerelease
+          fi
+
+      # Official publishing remains opt-in from main so experimental builds cannot overwrite v19.
+      - name: 10. Publish v24.1.0 iOS release (manual dispatch from main only)
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
