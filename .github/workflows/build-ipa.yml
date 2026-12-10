@@ -348,14 +348,21 @@ jobs:
           test -d "$APP_PATH"
           test -f "$APP_PATH/Game"
           test -f "$APP_PATH/Info.plist"
+          # XcodeGen's generated Info.plist may retain its default 1.0/1 values even
+          # when MARKETING_VERSION/CURRENT_PROJECT_VERSION are set. Stamp the release
+          # identity explicitly into the unsigned app bundle before validating/packaging.
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 22.0.0' "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 25' "$APP_PATH/Info.plist"
           python3 - "$APP_PATH/Info.plist" <<'PY'
           import plistlib, sys
           with open(sys.argv[1], 'rb') as f:
               p = plistlib.load(f)
           expected = {'CFBundleShortVersionString': '22.0.0', 'CFBundleVersion': '25', 'MinimumOSVersion': '16.0'}
-          actual = {key: p.get(key) for key in expected}
-          print(f"Built app identity: {actual}")
-          assert actual == expected, f"Built Info.plist identity mismatch: expected {expected}, got {actual}"
+          actual = {key: str(p.get(key)) if p.get(key) is not None else None for key in expected}
+          print(f"::notice title=Built IPA identity::{actual}")
+          if actual != expected:
+              print(f"::error title=Built IPA identity mismatch::Expected {expected}; got {actual}")
+              raise SystemExit(1)
           PY
           test -f "$APP_PATH/assets/models_hd/manifest.json"
           test -s "$APP_PATH/assets/audio/human/adhan_algiers.m4a"

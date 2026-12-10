@@ -49,9 +49,9 @@ jobs:
                   raise SystemExit(1)
               plist_path = plist_paths[0]
               info = plistlib.loads(ipa.read(plist_path))
-              version = info.get('CFBundleShortVersionString')
-              build = info.get('CFBundleVersion')
-              minimum = info.get('MinimumOSVersion')
+              version = str(info.get('CFBundleShortVersionString')) if info.get('CFBundleShortVersionString') is not None else None
+              build = str(info.get('CFBundleVersion')) if info.get('CFBundleVersion') is not None else None
+              minimum = str(info.get('MinimumOSVersion')) if info.get('MinimumOSVersion') is not None else None
               identity = f'version={version!r}, build={build!r}, minimum iOS={minimum!r}'
               print(f'::notice title=IPA identity::{identity}')
               expected = {'CFBundleShortVersionString': '22.0.0', 'CFBundleVersion': '25', 'MinimumOSVersion': '16.0'}
