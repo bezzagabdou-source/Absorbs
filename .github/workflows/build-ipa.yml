@@ -139,6 +139,17 @@ jobs:
             fi
           done
 
+          # v24 iOS texture refresh: use the reviewed AmbientCG CC0-1.0 2K diffuse maps
+          # for key Algiers surfaces. Keep this iOS-only; Android's packaged assets are untouched.
+          for f in T_Algiers_LimestonePlaster_D.jpg T_Algiers_PlazaGranite_D.jpg \
+                   T_Algerian_Roof_Qarmoud_D.jpg; do
+            src="AlgiersNative/iOS/Overrides/Textures/$f"
+            test -s "$src" || { echo "::error::missing reviewed v24 iOS texture override $src"; exit 1; }
+            cp -f "$src" "$ASSETS/textures/$f"
+            rm -f "$ASSETS/textures/${f%.jpg}.png"
+            echo "::notice::v24 iOS CC0 material override staged: $f"
+          done
+
           # v20.0.0+v20.1.0: Stage ALL GitHub CC0 realistic cars (slots 96..105) —
           # the frozen v18.0.0 APK does not contain the 5 new ones (100..104) nor CarConcept (105);
           # the CDN manifest does not contain ANY of the GH_ cars.
