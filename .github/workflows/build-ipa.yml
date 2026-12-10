@@ -46,8 +46,22 @@ jobs:
           xcrun --sdk iphoneos --show-sdk-version
           # Xcode 16+ ships the Metal compiler as an on-demand component; without it,
           # compiling .metal files fails with "cannot execute tool 'metal'".
-          xcodebuild -downloadComponent MetalToolchain || echo "::warning::MetalToolchain component download failed; relying on default toolchain"
-          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen ffmpeg
+          # BUT the component download is 2–4 GB from Apple CDN and stalls indefinitely on
+          # slow links — cap it at 180 s; if it doesn't finish, the compile step will fail
+          # LOUDLY if the toolchain is genuinely required (better than an eternal hang).
+          (xcodebuild -downloadComponent MetalToolchain > /tmp/mtc.log 2>&1 || echo "::warning::MetalToolchain component download failed; proceeding") &
+          MT_PID=$!
+          for _ in $(seq 1 90); do
+            if ! kill -0 "$MT_PID" 2>/dev/null; then break; fi
+            sleep 2
+          done
+          if kill -0 "$MT_PID" 2>/dev/null; then
+            echo "::warning::MetalToolchain download exceeded 180s — killing and proceeding (compile step will verify)"
+            kill "$MT_PID" 2>/dev/null || true
+            wait "$MT_PID" 2>/dev/null || true
+          fi
+          echo "--- MetalToolchain log ---"; cat /tmp/mtc.log || true
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 brew install xcodegen ffmpeg
           which ffmpeg ffprobe
           python3 -m venv /tmp/ios_venv
           /tmp/ios_venv/bin/pip install --quiet --upgrade certifi pillow
