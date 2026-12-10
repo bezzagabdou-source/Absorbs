@@ -8,7 +8,7 @@
 - Added regressions for thin-wall impacts, rounded corners, a building traversal, and a high-speed car collision.
 - Removed child-NPC/football-pitch spawn, render, and ball-resource lifecycle from Android only. The child scene remains in the shared iOS path; shared model assets and Android app version settings are retained.
 - iOS bundle version/build: `24.1.0` / `28`; minimum iOS remains `16.0`.
-- Verification: strict-warning C++20 build (`-Werror`) and tests pass: core 58/58, HumanSkin 104/104, Security 60/60, RenderDevice 28/28; WorldValidator reports 0 violations. Both iOS-shared and Android-preprocessed `NativeEngine.cpp` host syntax checks pass (two existing unused-parameter warnings). The IPA build is being run by the branch CI after this source update.
+- Verification: strict-warning C++20 build (`-Werror`) and tests pass: core 58/58, HumanSkin 104/104, Security 60/60, RenderDevice 28/28; WorldValidator reports 0 violations. Both iOS-shared and Android-preprocessed `NativeEngine.cpp` host syntax checks pass (two existing unused-parameter warnings). iOS arm64 IPA CI succeeded on run `48651240294`; a public preview release is being attached for direct download without the Actions API.
 - Limitations: this is a focused stability/update slice, not the full multi-city/shops/swimming/art expansion; no real A13 device performance test is claimed.
 
 All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** project inside `AlgiersNative/`.
