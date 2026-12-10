@@ -47,7 +47,7 @@ static const NSTimeInterval kRemindCooldown  = 4.0 * 60.0 * 60.0; // re-nag at m
     [req setValue:@"application/vnd.github+json" forHTTPHeaderField:@"Accept"];
     [req setValue:@"AlgerHomti-iOS/22.0.0" forHTTPHeaderField:@"User-Agent"];
 
-    [[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *resp, NSError *error) {
+    NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *resp, NSError *error) {
         if (error || !data) return; // offline → silent, zero risk to game boot
         NSHTTPURLResponse *http = (NSHTTPURLResponse *)resp;
         if (http.statusCode != 200) return;
@@ -87,7 +87,8 @@ static const NSTimeInterval kRemindCooldown  = 4.0 * 60.0 * 60.0; // re-nag at m
             [alert addAction:[UIAlertAction actionWithTitle:@"لاحقاً" style:UIAlertActionStyleCancel handler:nil]];
             [host presentViewController:alert animated:YES completion:nil];
         });
-    }].resume();
+    }];
+    [task resume];
 }
 
 @end
