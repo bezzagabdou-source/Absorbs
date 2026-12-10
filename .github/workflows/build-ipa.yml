@@ -348,6 +348,15 @@ jobs:
           test -d "$APP_PATH"
           test -f "$APP_PATH/Game"
           test -f "$APP_PATH/Info.plist"
+          python3 - "$APP_PATH/Info.plist" <<'PY'
+          import plistlib, sys
+          with open(sys.argv[1], 'rb') as f:
+              p = plistlib.load(f)
+          expected = {'CFBundleShortVersionString': '22.0.0', 'CFBundleVersion': '25', 'MinimumOSVersion': '16.0'}
+          actual = {key: p.get(key) for key in expected}
+          print(f"Built app identity: {actual}")
+          assert actual == expected, f"Built Info.plist identity mismatch: expected {expected}, got {actual}"
+          PY
           test -f "$APP_PATH/assets/models_hd/manifest.json"
           test -s "$APP_PATH/assets/audio/human/adhan_algiers.m4a"
           test -s "$APP_PATH/assets/audio/human/amb_city_real.m4a"
