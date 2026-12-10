@@ -286,6 +286,61 @@ std::string AlgiersWorldData::GetDistrictNameEn(AlgiersDistrict d) const
     return "ALGIERS · DZ16";
 }
 
+Vec3 AlgiersWorldData::SweepAndSlideStaticCollisionsXZ(const Vec3& start, const Vec3& displacement,
+                                                               float radius, Vec3& outContactNormal,
+                                                               bool& outCollided) const noexcept
+{
+    Vec3 position = start;
+    Vec3 remaining{displacement.x, 0.0f, displacement.z};
+    outContactNormal = {};
+    outCollided = false;
+    if (!std::isfinite(start.x) || !std::isfinite(start.y) || !std::isfinite(start.z) ||
+        !std::isfinite(remaining.x) || !std::isfinite(remaining.z) ||
+        !std::isfinite(radius) || radius <= 0.0f)
+        return position;
+
+    constexpr int kMaxSlideContacts = 3;
+    constexpr float kSkinM = 0.0015f;
+    for (int iteration = 0; iteration < kMaxSlideContacts; ++iteration)
+    {
+        const float remainingLength = std::hypot(remaining.x, remaining.z);
+        if (remainingLength <= 1.0e-5f) break;
+
+        float earliest = 2.0f;
+        Vec3 hitNormal{};
+        for (const auto& box : staticColliders_)
+        {
+            if (position.y > box.max.y + 0.5f || position.y + 1.95f < box.min.y) continue;
+            const SweepHitXZ hit = SweepCircleAabbXZ(position, remaining, radius, box);
+            if (hit.hit && hit.fraction < earliest)
+            {
+                earliest = hit.fraction;
+                hitNormal = hit.normal;
+            }
+        }
+        if (earliest > 1.0f)
+        {
+            position += remaining;
+            remaining = {};
+            break;
+        }
+
+        outCollided = true;
+        if (outContactNormal.LengthSq() <= 1.0e-10f) outContactNormal = hitNormal;
+        const float backoff = std::min(earliest, kSkinM / remainingLength);
+        const float safeFraction = std::max(0.0f, earliest - backoff);
+        position += remaining * safeFraction;
+        position.x += hitNormal.x * kSkinM;
+        position.z += hitNormal.z * kSkinM;
+
+        remaining *= (1.0f - earliest);
+        const float intoWall = remaining.Dot(hitNormal);
+        if (intoWall < 0.0f) remaining -= hitNormal * intoWall;
+    }
+    // Exhausting the contact budget stops at the last safe position, never tunneling onward.
+    return position;
+}
+
 Vec3 AlgiersWorldData::ResolveStaticCollisionsXZ(const Vec3& pos, float radius, bool& outCollided) const noexcept
 {
     Vec3 resolved = pos;

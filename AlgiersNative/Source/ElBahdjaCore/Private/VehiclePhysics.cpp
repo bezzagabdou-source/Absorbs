@@ -75,6 +75,7 @@ void TMAXSimulator::Step(const VehicleControlInput& input, const AlgiersWorldDat
 
 void TMAXSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldData& world, float h)
 {
+    const Vec3 collisionStart = state_.position;
     const float throttle = Clamp(input.throttle, 0.0f, 1.0f);
     const float brake    = Clamp(input.brake, 0.0f, 1.0f);
     const float steerIn  = Clamp(input.steer, -1.0f, 1.0f);
@@ -309,27 +310,38 @@ void TMAXSimulator::Substep(const VehicleControlInput& input, const AlgiersWorld
 
     state_.velocity = newFwd * vFwd + newRight * vLat + Vec3{0.0f, vy, 0.0f};
 
-    // Smooth non-jitter building/monument collision resolution (v15.0.0: zero elastic launch or sinking!)
-    bool collided = false;
-    const Vec3 pushed = world.ResolveStaticCollisionsXZ(state_.position, 0.68f, collided);
+    // Continuous wall sweep catches thin building edges between fixed physics substeps.
+    const Vec3 requestedDelta{state_.position.x - collisionStart.x, 0.0f,
+                              state_.position.z - collisionStart.z};
+    Vec3 sweepNormal{};
+    bool sweptCollision = false;
+    const Vec3 sweepStart{collisionStart.x, state_.position.y, collisionStart.z};
+    const Vec3 swept = world.SweepAndSlideStaticCollisionsXZ(sweepStart, requestedDelta, 0.68f,
+                                                              sweepNormal, sweptCollision);
+    state_.position.x = swept.x;
+    state_.position.z = swept.z;
+
+    bool depenetrated = false;
+    const Vec3 pushed = world.ResolveStaticCollisionsXZ(state_.position, 0.68f, depenetrated);
+    const bool collided = sweptCollision || depenetrated;
     if (collided)
     {
-        const Vec3 deltaP{pushed.x - state_.position.x, 0.0f, pushed.z - state_.position.z};
-        const float pLen = deltaP.Length();
-        if (pLen > 1e-4f)
+        Vec3 normal = sweepNormal;
+        if (!sweptCollision)
         {
-            const Vec3 normal = deltaP * (1.0f / pLen);
-            const float vn = state_.velocity.x * normal.x + state_.velocity.z * normal.z;
-            if (vn < 0.0f)
-            {
-                state_.impactSpeedMs = std::max(state_.impactSpeedMs, -vn);
-                // Realistic wall-slide deflection (no weird high-speed bounce/launch impulses!)
-                const float bounce = std::min(-vn * 0.14f, 2.2f);
-                state_.velocity.x += normal.x * (-vn + bounce);
-                state_.velocity.z += normal.z * (-vn + bounce);
-                state_.velocity.x *= 0.84f;
-                state_.velocity.z *= 0.84f;
-            }
+            const Vec3 deltaP{pushed.x - state_.position.x, 0.0f, pushed.z - state_.position.z};
+            const float pLen = deltaP.Length();
+            if (pLen > 1e-4f) normal = deltaP * (1.0f / pLen);
+        }
+        const float vn = state_.velocity.x * normal.x + state_.velocity.z * normal.z;
+        if (vn < 0.0f)
+        {
+            state_.impactSpeedMs = std::max(state_.impactSpeedMs, -vn);
+            const float bounce = std::min(-vn * 0.14f, 2.2f);
+            state_.velocity.x += normal.x * (-vn + bounce);
+            state_.velocity.z += normal.z * (-vn + bounce);
+            state_.velocity.x *= 0.84f;
+            state_.velocity.z *= 0.84f;
         }
         state_.position.x = pushed.x;
         state_.position.z = pushed.z;
@@ -422,6 +434,7 @@ void SportBikeSimulator::Step(const VehicleControlInput& input, const AlgiersWor
 
 void SportBikeSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldData& world, float h)
 {
+    const Vec3 collisionStart = state_.position;
     const float throttle = Clamp(input.throttle, 0.0f, 1.0f);
     const float brake    = Clamp(input.brake, 0.0f, 1.0f);
     const float steerIn  = Clamp(input.steer, -1.0f, 1.0f);
@@ -680,26 +693,38 @@ void SportBikeSimulator::Substep(const VehicleControlInput& input, const Algiers
 
     state_.velocity = newFwd * vFwd + newRight * vLat + Vec3{0.0f, vy, 0.0f};
 
-    // Smooth collision resolution (no elastic wall launch)
-    bool collided = false;
-    const Vec3 pushed = world.ResolveStaticCollisionsXZ(state_.position, 0.66f, collided);
+    // Continuous wall sweep catches thin building edges between fixed physics substeps.
+    const Vec3 requestedDelta{state_.position.x - collisionStart.x, 0.0f,
+                              state_.position.z - collisionStart.z};
+    Vec3 sweepNormal{};
+    bool sweptCollision = false;
+    const Vec3 sweepStart{collisionStart.x, state_.position.y, collisionStart.z};
+    const Vec3 swept = world.SweepAndSlideStaticCollisionsXZ(sweepStart, requestedDelta, 0.66f,
+                                                              sweepNormal, sweptCollision);
+    state_.position.x = swept.x;
+    state_.position.z = swept.z;
+
+    bool depenetrated = false;
+    const Vec3 pushed = world.ResolveStaticCollisionsXZ(state_.position, 0.66f, depenetrated);
+    const bool collided = sweptCollision || depenetrated;
     if (collided)
     {
-        const Vec3 deltaP{pushed.x - state_.position.x, 0.0f, pushed.z - state_.position.z};
-        const float pLen = deltaP.Length();
-        if (pLen > 1e-4f)
+        Vec3 normal = sweepNormal;
+        if (!sweptCollision)
         {
-            const Vec3 normal = deltaP * (1.0f / pLen);
-            const float vn = state_.velocity.x * normal.x + state_.velocity.z * normal.z;
-            if (vn < 0.0f)
-            {
-                state_.impactSpeedMs = std::max(state_.impactSpeedMs, -vn);
-                const float bounce = std::min(-vn * 0.15f, 2.3f);
-                state_.velocity.x += normal.x * (-vn + bounce);
-                state_.velocity.z += normal.z * (-vn + bounce);
-                state_.velocity.x *= 0.83f;
-                state_.velocity.z *= 0.83f;
-            }
+            const Vec3 deltaP{pushed.x - state_.position.x, 0.0f, pushed.z - state_.position.z};
+            const float pLen = deltaP.Length();
+            if (pLen > 1e-4f) normal = deltaP * (1.0f / pLen);
+        }
+        const float vn = state_.velocity.x * normal.x + state_.velocity.z * normal.z;
+        if (vn < 0.0f)
+        {
+            state_.impactSpeedMs = std::max(state_.impactSpeedMs, -vn);
+            const float bounce = std::min(-vn * 0.15f, 2.3f);
+            state_.velocity.x += normal.x * (-vn + bounce);
+            state_.velocity.z += normal.z * (-vn + bounce);
+            state_.velocity.x *= 0.83f;
+            state_.velocity.z *= 0.83f;
         }
         state_.position.x = pushed.x;
         state_.position.z = pushed.z;
@@ -816,6 +841,7 @@ void CarSimulator::Step(const VehicleControlInput& input, const AlgiersWorldData
 
 void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldData& world, float h)
 {
+    const Vec3 collisionStart = state_.position;
     const float throttle = Clamp(input.throttle, 0.0f, 1.0f);
     const float brake    = Clamp(input.brake, 0.0f, 1.0f);
     const float rawSteer = Clamp(input.steer, -1.0f, 1.0f);
@@ -1188,28 +1214,40 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
 
     state_.velocity = nFwd * vFwd + nRight * vLat + Vec3{0.0f, vy, 0.0f};
 
-    // Static building/monument smooth tangent collision sliding (zero unrealistic bounce launch!)
-    bool collided = false;
+    // Continuous wall sweep catches thin building edges between fixed physics substeps.
     const float colRadius = spec_.widthM * 0.56f;
-    const Vec3 pushed = world.ResolveStaticCollisionsXZ(state_.position, colRadius, collided);
+    const Vec3 requestedDelta{state_.position.x - collisionStart.x, 0.0f,
+                              state_.position.z - collisionStart.z};
+    Vec3 sweepNormal{};
+    bool sweptCollision = false;
+    const Vec3 sweepStart{collisionStart.x, state_.position.y, collisionStart.z};
+    const Vec3 swept = world.SweepAndSlideStaticCollisionsXZ(sweepStart, requestedDelta, colRadius,
+                                                              sweepNormal, sweptCollision);
+    state_.position.x = swept.x;
+    state_.position.z = swept.z;
+
+    bool depenetrated = false;
+    const Vec3 pushed = world.ResolveStaticCollisionsXZ(state_.position, colRadius, depenetrated);
+    const bool collided = sweptCollision || depenetrated;
     if (collided)
     {
-        const Vec3 deltaP{pushed.x - state_.position.x, 0.0f, pushed.z - state_.position.z};
-        const float pLen = deltaP.Length();
-        if (pLen > 1e-4f)
+        Vec3 normal = sweepNormal;
+        if (!sweptCollision)
         {
-            const Vec3 normal = deltaP * (1.0f / pLen);
-            const float vn = state_.velocity.x * normal.x + state_.velocity.z * normal.z;
-            if (vn < 0.0f)
-            {
-                state_.impactSpeedMs = std::max(state_.impactSpeedMs, -vn);
-                const float bounce = std::min(-vn * 0.10f, 1.8f);
-                state_.velocity.x += normal.x * (-vn + bounce);
-                state_.velocity.z += normal.z * (-vn + bounce);
-                state_.velocity.x *= 0.80f;
-                state_.velocity.z *= 0.80f;
-                state_.yawRate *= 0.55f;
-            }
+            const Vec3 deltaP{pushed.x - state_.position.x, 0.0f, pushed.z - state_.position.z};
+            const float pLen = deltaP.Length();
+            if (pLen > 1e-4f) normal = deltaP * (1.0f / pLen);
+        }
+        const float vn = state_.velocity.x * normal.x + state_.velocity.z * normal.z;
+        if (vn < 0.0f)
+        {
+            state_.impactSpeedMs = std::max(state_.impactSpeedMs, -vn);
+            const float bounce = std::min(-vn * 0.10f, 1.8f);
+            state_.velocity.x += normal.x * (-vn + bounce);
+            state_.velocity.z += normal.z * (-vn + bounce);
+            state_.velocity.x *= 0.80f;
+            state_.velocity.z *= 0.80f;
+            state_.yawRate *= 0.55f;
         }
         state_.position.x = pushed.x;
         state_.position.z = pushed.z;

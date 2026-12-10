@@ -1,6 +1,6 @@
 #import <UIKit/UIKit.h>
 
-// In-app "update available" checker — ALGER HOMTI v24.0.0.
+// In-app "update available" checker — ALGER HOMTI v24.1.0.
 // On every launch (1.2 s after the splash), queries the latest GitHub release
 // for bezzagabdou-source/Absorbs and compares it against CFBundleShortVersionString.
 // If a newer release exists, an Arabic alert appears immediately with a

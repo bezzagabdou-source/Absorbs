@@ -514,6 +514,7 @@ bool NativeEngine::InitGL()
         batchShadowEllipse_ = UploadRawBatch(sv, si);
         batchShadowEllipse_.doubleSided = true;
     }
+#if !defined(__ANDROID__)
     {
         // v13.0.0: Classic round black-and-white neighborhood street football ('بالون الحومة')!
         AssetForge::SceneModel ballM;
@@ -527,6 +528,7 @@ bool NativeEngine::InitGL()
             bb.AddSphere(matB, d * 0.095f, 0.044f, 0.044f, 0.044f, 4, 6);
         meshSoccerBall_ = UploadSceneModel(ballM);
     }
+#endif // !__ANDROID__
 
     BuildStaticWorldMeshes();
     BuildCharacterAndVehicleMeshes();
@@ -1268,7 +1270,9 @@ void NativeEngine::ShutdownGL()
     delBatch(batchTexQuad_);
     delBatch(batchAlgeriaFlag_);
     delBatch(batchShadowEllipse_);
+#if !defined(__ANDROID__)
     meshSoccerBall_.Destroy();
+#endif
     delBatch(batchHanoutFacade_);
 
     if (fsQuadVbo_) glDeleteBuffers(1, &fsQuadVbo_);
@@ -11995,8 +11999,10 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
     // Static batched geometry buckets (minimal draw calls, silky-smooth 60 FPS on Android!)
     std::vector<GpuVertex> vBrick, vWall, vClay, vConcrete, vMetal, vTrashDark, vTrashCol, vCurbRed, vCurbWht, vBlueTank;
     std::vector<uint32_t>  iBrick, iWall, iClay, iConcrete, iMetal, iTrashDark, iTrashCol, iCurbRed, iCurbWht, iBlueTank;
+#if !defined(__ANDROID__)
     playingKids_.clear();
     kidPitches_.clear();
+#endif
 
     const Vec3 cWhite{0.84f, 0.82f, 0.78f};
     const Vec3 cConc {0.42f, 0.41f, 0.39f};
@@ -12585,6 +12591,7 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
     pushBatch(vBlueTank,  iBlueTank,  -1,               0.0f,  0.0f,  0.74f, 0.0f, 2.0f);
     pushBatch(vWinGlass,  iWinGlass,  TEX_WIN_HAUSSMANN,0.0f,  0.08f, 0.10f, 0.24f, 4.0f);
 
+#if !defined(__ANDROID__)
     // 7. v13.0.0: 12 Small Algerian Neighborhood Children playing safely off-road ('أطفال صغار يلعبون في الأحياء')!
     //    3 safe neighborhood mini street-football courtyards (3 kids each + live bouncing soccer ball!) + 1 tag circle (3 kids!)
     const struct { float x, z, rad; bool isFootball; } kidSpots[4] = {
@@ -12627,6 +12634,10 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
 
     LOGI("v13.0.0 El Houma Realism built: %zu Hanouts, %zu waving DZ flags (0 red-dot!), %d varied Algerian houses, %d clay/plaster walls, %zu shop/club murals, %d trash clusters, %d curbs, %zu playing kids!",
          hanoutShops_.size(), algeriaFlags_.size(), yajourBuilt, wallBuilt, houmaSigns_.size(), trashClusters, curbRuns, playingKids_.size());
+#else
+    LOGI("El Houma built: %zu Hanouts, %zu waving DZ flags, %d varied houses, %d clay/plaster walls, %zu murals, %d trash clusters, %d curbs (child NPCs disabled)",
+         hanoutShops_.size(), algeriaFlags_.size(), yajourBuilt, wallBuilt, houmaSigns_.size(), trashClusters, curbRuns);
+#endif
 }
 
 void NativeEngine::RenderAlgiersStreetRealismV9(bool shadowOnly, const Mat4* lightVP)
@@ -12638,6 +12649,7 @@ void NativeEngine::RenderAlgiersStreetRealismV9(bool shadowOnly, const Mat4* lig
     // 1. Static batched El Houma architecture, brick/clay/stucco houses, walls, dumpsters, trash, curbs & manholes
     RenderPbrMesh(meshStreetRealismV9_, Mat4::Identity(), nullptr, shadowOnly, lightVP);
 
+#if !defined(__ANDROID__)
     // 1A. v13.0.0: 12 Small Algerian Children playing smoothly off-road (street football + bouncing ball + tag circle!)
     const float kidMaxD = shadowOnly ? 65.0f : std::min(drawDistanceM_ * 0.72f, 115.0f);
     for (const auto& pk : playingKids_)
@@ -12732,6 +12744,8 @@ void NativeEngine::RenderAlgiersStreetRealismV9(bool shadowOnly, const Mat4* lig
             RenderPbrMesh(meshSoccerBall_, bm);
         }
     }
+
+#endif // !__ANDROID__
 
     // 1B. v17.0.0: Authentic Algerian ground-floor shopfronts + HUGE crisp MCA 1921 skyline building murals!
     if (!shadowOnly && !houmaSigns_.empty())

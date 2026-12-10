@@ -1,5 +1,16 @@
 # CHANGELOG — ALGER HOMTI · الجزائر حومتي 16
 
+---
+
+## `v24.1.0` (2026-12-10) — *Continuous Vehicle Collision + Android Child-NPC Removal*
+
+- Added rounded swept-circle/AABB time-of-impact queries and up to three wall-slide contacts against static world colliders. Cars, TMAX, and sport bikes now sweep each physics substep before the existing penetration recovery.
+- Added regressions for thin-wall impacts, rounded corners, a building traversal, and a high-speed car collision.
+- Removed child-NPC/football-pitch spawn, render, and ball-resource lifecycle from Android only. The child scene remains in the shared iOS path; shared model assets and Android app version settings are retained.
+- iOS bundle version/build: `24.1.0` / `28`; minimum iOS remains `16.0`.
+- Verification: strict-warning C++20 build (`-Werror`) and tests pass: core 58/58, HumanSkin 104/104, Security 60/60, RenderDevice 28/28; WorldValidator reports 0 violations. Both iOS-shared and Android-preprocessed `NativeEngine.cpp` host syntax checks pass (two existing unused-parameter warnings). The IPA build is being run by the branch CI after this source update.
+- Limitations: this is a focused stability/update slice, not the full multi-city/shops/swimming/art expansion; no real A13 device performance test is claimed.
+
 All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** project inside `AlgiersNative/`.
 
 ---

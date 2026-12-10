@@ -31,7 +31,7 @@ concurrency:
 
 jobs:
   build-unsigned-ipa:
-    name: Build Unsigned iOS arm64 Game.ipa (v24.0.0)
+    name: Build Unsigned iOS arm64 Game.ipa (v24.1.0)
     runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 45
 
@@ -362,13 +362,13 @@ jobs:
           # XcodeGen's generated Info.plist may retain its default 1.0/1 values even
           # when MARKETING_VERSION/CURRENT_PROJECT_VERSION are set. Stamp the release
           # identity explicitly into the unsigned app bundle before validating/packaging.
-          /usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 24.0.0' "$APP_PATH/Info.plist"
-          /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 27' "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 24.1.0' "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 28' "$APP_PATH/Info.plist"
           python3 - "$APP_PATH/Info.plist" <<'PY'
           import plistlib, sys
           with open(sys.argv[1], 'rb') as f:
               p = plistlib.load(f)
-          expected = {'CFBundleShortVersionString': '24.0.0', 'CFBundleVersion': '27', 'MinimumOSVersion': '16.0'}
+          expected = {'CFBundleShortVersionString': '24.1.0', 'CFBundleVersion': '28', 'MinimumOSVersion': '16.0'}
           actual = {key: str(p.get(key)) if p.get(key) is not None else None for key in expected}
           print(f"::notice title=Built IPA identity::{actual}")
           if actual != expected:
@@ -416,24 +416,24 @@ jobs:
       - name: 8. Upload Full Unsigned Game.ipa to GitHub Actions Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Game-ipa-iOS-arm64-v24.0.0-Unsigned
+          name: Game-ipa-iOS-arm64-v24.1.0-Unsigned
           path: Game.ipa
           retention-days: 30
           compression-level: 0
 
       # Push builds on feature branches are CI/artifact-only. Publishing a release is
       # opt-in from main so experimental v24 work cannot overwrite the older v19 release.
-      - name: 9. Publish v24.0.0 iOS release (manual dispatch from main only)
+      - name: 9. Publish v24.1.0 iOS release (manual dispatch from main only)
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if gh release view elbahdja-v24.0.0 >/dev/null 2>&1; then
-            gh release upload elbahdja-v24.0.0 Game.ipa --clobber
+          if gh release view elbahdja-v24.1.0 >/dev/null 2>&1; then
+            gh release upload elbahdja-v24.1.0 Game.ipa --clobber
           else
-            gh release create elbahdja-v24.0.0 Game.ipa \
-              --title "ALGER HOMTI · الجزائر حومتي 16 — Native iOS Game.ipa (v24.0.0)" \
-              --notes "v24.0.0 iOS restoration build: canonical 32-district HUD, safe district telemetry, and CC0-licensed surface material refresh. iOS 16.0 minimum; unsigned arm64 IPA. See the repository changelog for scope and verification status." \
+            gh release create elbahdja-v24.1.0 Game.ipa \
+              --title "ALGER HOMTI · الجزائر حومتي 16 — Native iOS Game.ipa (v24.1.0)" \
+              --notes "v24.1.0 iOS restoration build: canonical 32-district HUD, safe district telemetry, and CC0-licensed surface material refresh. iOS 16.0 minimum; unsigned arm64 IPA. See the repository changelog for scope and verification status." \
               --latest
           fi

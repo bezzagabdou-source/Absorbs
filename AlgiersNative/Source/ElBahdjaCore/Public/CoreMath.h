@@ -180,6 +180,110 @@ struct AABB
     }
 };
 
+// Time of impact for a moving circle against an XZ-plane AABB.
+struct SweepHitXZ
+{
+    float fraction = 1.0f;
+    Vec3 normal{};
+    bool hit = false;
+};
+
+inline SweepHitXZ SweepCircleAabbXZ(const Vec3& start, const Vec3& displacement,
+                                    float radius, const AABB& box) noexcept
+{
+    SweepHitXZ result{};
+    if (!std::isfinite(start.x) || !std::isfinite(start.z) ||
+        !std::isfinite(displacement.x) || !std::isfinite(displacement.z) ||
+        !std::isfinite(radius) || radius <= 0.0f ||
+        box.min.x > box.max.x || box.min.z > box.max.z)
+        return result;
+
+    const float dx = displacement.x;
+    const float dz = displacement.z;
+    const float moveSq = dx * dx + dz * dz;
+    if (moveSq <= 1.0e-12f) return result;
+
+    bool overlapsAtStart = false;
+    const Vec3 push = box.ResolveCircleXZ(start, radius, overlapsAtStart);
+    if (overlapsAtStart)
+    {
+        const float pushSq = push.x * push.x + push.z * push.z;
+        if (pushSq > 1.0e-12f)
+        {
+            const Vec3 normal{push.x / std::sqrt(pushSq), 0.0f, push.z / std::sqrt(pushSq)};
+            if (dx * normal.x + dz * normal.z < -1.0e-6f)
+                return {0.0f, normal, true};
+        }
+    }
+
+    float best = 2.0f;
+    Vec3 bestNormal{};
+    auto consider = [&](float t, float nx, float nz) noexcept
+    {
+        if (t < 0.0f || t > 1.0f || t >= best) return;
+        if (dx * nx + dz * nz >= -1.0e-6f) return;
+        best = t;
+        bestNormal = {nx, 0.0f, nz};
+    };
+
+    // Face contacts of the rounded rectangle.
+    if (dx > 1.0e-8f)
+    {
+        const float t = (box.min.x - radius - start.x) / dx;
+        const float z = start.z + dz * t;
+        if (z >= box.min.z && z <= box.max.z) consider(t, -1.0f, 0.0f);
+    }
+    if (dx < -1.0e-8f)
+    {
+        const float t = (box.max.x + radius - start.x) / dx;
+        const float z = start.z + dz * t;
+        if (z >= box.min.z && z <= box.max.z) consider(t, 1.0f, 0.0f);
+    }
+    if (dz > 1.0e-8f)
+    {
+        const float t = (box.min.z - radius - start.z) / dz;
+        const float x = start.x + dx * t;
+        if (x >= box.min.x && x <= box.max.x) consider(t, 0.0f, -1.0f);
+    }
+    if (dz < -1.0e-8f)
+    {
+        const float t = (box.max.z + radius - start.z) / dz;
+        const float x = start.x + dx * t;
+        if (x >= box.min.x && x <= box.max.x) consider(t, 0.0f, 1.0f);
+    }
+
+    // Rounded corners: solve the ray/circle quadratic and keep only the correct quadrant.
+    for (int sx = -1; sx <= 1; sx += 2)
+    {
+        const float cx = sx < 0 ? box.min.x : box.max.x;
+        for (int sz = -1; sz <= 1; sz += 2)
+        {
+            const float cz = sz < 0 ? box.min.z : box.max.z;
+            const float mx = start.x - cx;
+            const float mz = start.z - cz;
+            const float b = 2.0f * (mx * dx + mz * dz);
+            const float c = mx * mx + mz * mz - radius * radius;
+            const float disc = b * b - 4.0f * moveSq * c;
+            if (disc < 0.0f) continue;
+            const float t = (-b - std::sqrt(disc)) / (2.0f * moveSq);
+            if (t < 0.0f || t > 1.0f || t >= best) continue;
+            const float hx = start.x + dx * t;
+            const float hz = start.z + dz * t;
+            if ((sx < 0 && hx > box.min.x + 1.0e-5f) || (sx > 0 && hx < box.max.x - 1.0e-5f) ||
+                (sz < 0 && hz > box.min.z + 1.0e-5f) || (sz > 0 && hz < box.max.z - 1.0e-5f))
+                continue;
+            const float nx = hx - cx;
+            const float nz = hz - cz;
+            const float nLen = std::hypot(nx, nz);
+            if (nLen > 1.0e-6f) consider(t, nx / nLen, nz / nLen);
+        }
+    }
+
+    if (best <= 1.0f)
+        return {best, bestNormal, true};
+    return result;
+}
+
 // Deterministic PCG32 PRNG for reproducible procedural city layout & particles
 class DeterministicRng
 {

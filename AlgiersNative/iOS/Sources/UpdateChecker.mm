@@ -45,7 +45,7 @@ static const NSTimeInterval kRemindCooldown  = 4.0 * 60.0 * 60.0; // re-nag at m
     req.timeoutInterval = 4.0;
     req.cachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
     [req setValue:@"application/vnd.github+json" forHTTPHeaderField:@"Accept"];
-    [req setValue:@"AlgerHomti-iOS/24.0.0" forHTTPHeaderField:@"User-Agent"];
+    [req setValue:@"AlgerHomti-iOS/24.1.0" forHTTPHeaderField:@"User-Agent"];
 
     NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *resp, NSError *error) {
         if (error || !data) return; // offline → silent, zero risk to game boot
@@ -53,7 +53,7 @@ static const NSTimeInterval kRemindCooldown  = 4.0 * 60.0 * 60.0; // re-nag at m
         if (http.statusCode != 200) return;
         NSDictionary *json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
         if (![json isKindOfClass:[NSDictionary class]]) return;
-        NSString *tag = json[@"tag_name"];                    // e.g. "elbahdja-v24.0.0"
+        NSString *tag = json[@"tag_name"];                    // e.g. "elbahdja-v24.1.0"
         NSString *remoteVer = [[tag stringByReplacingOccurrencesOfString:@"elbahdja-" withString:@""]
             stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
         if (remoteVer.length == 0) return;

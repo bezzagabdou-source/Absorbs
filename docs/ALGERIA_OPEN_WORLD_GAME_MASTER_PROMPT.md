@@ -1,14 +1,20 @@
 # Algeria Open-World Driving Game — Master Build Prompt & Repository Audit
 
-> **Purpose:** turn the requested vision into a technically grounded prompt, then use it to guide incremental changes rather than claim a fictional all-at-once AAA rebuild.
+> **Purpose:** record the game source baseline and guide incremental, verified upgrades. The current update is a focused collision/Android scene slice, not a claim that every requested AAA-scale system has been delivered.
 
-## Workspace audit — current baseline
+## Workspace audit — current implementation state
 
-This branch began at `3d5cd6c` with the Nexus AI Next.js application and no native game tree. The native **Alger Homti v22.0.0** source was then restored on the same branch by fast-forwarding to its published source commit `69525fd` (`elbahdja-v22.0.0`), so `AlgiersNative/`, iOS/Metal code, assets, C++ core tests, and `.github/workflows/build-ipa.yml` are now present. This restoration is a baseline, not a claim that v24 is implemented.
+The branch `arena/c7db1089-absorbs` was fast-forwarded from `3d5cd6c` to the native **Alger Homti v24.0.0** source commit `fe28c9e`. The working tree now contains `AlgiersNative/`, its iOS/Metal renderer, Android scene code, assets, C++20 tests, and IPA workflow. The current v24.1.0 changes add swept vehicle collision and remove child NPCs from Android only. This remains a focused update, not completion of the entire requested world expansion.
 
-The baseline native C++ tests were run from `AlgiersNative/` with `make -j2 test`: core **52/52**, human skin **104/104**, security **60/60**, render-device **28/28**, and `WorldValidator` passed. The iOS IPA and Unreal Engine project have not been rebuilt in this environment during this iteration.
+The desired target remains **iOS 16+ and A13 Bionic**. Keep scope iOS-only except for the explicitly requested Android-only child-NPC removal; do not alter Android version/configuration or claim device verification without a real device run.
 
-The earlier conversation established a desired target of **iOS 16+ and A13 Bionic**, with an iOS-only scope. Preserve that unless the user explicitly changes it: do not alter Android version/configuration, and do not claim A13 device verification without a real device run.
+## v24.1.0 implementation and verification
+
+- The shared C++ core now performs rounded swept-circle/AABB collision queries in XZ and resolves up to three slide contacts per vehicle substep. Cars, TMAX, and sport motorcycles use this sweep before the existing discrete penetration-recovery path. Regression cases cover thin-face time of impact, rounded corners, building traversal, and a high-speed car impact.
+- Child NPC, football-pitch, and dedicated ball scene work is disabled by `__ANDROID__` guards only. The shared iOS renderer keeps its existing scene; shared GLB model slots and Android version/configuration are unchanged.
+- iOS identity is `24.1.0` / build `28`, minimum iOS `16.0`. CI is expected to build the unsigned arm64 IPA on push. No physical A13 or iPhone performance test has been performed.
+- Local verification: strict `-Werror` C++20 build and tests pass (core 58, HumanSkin 104, Security 60, RenderDevice 28); `WorldValidator` reports 0 violations. Host syntax checks pass for both the shared/iOS and Android-preprocessed native renderer, with two pre-existing unused-parameter warnings.
+- Scope honesty: this does not deliver every requested feature in one pass. Multi-region streaming, new shop interiors/economy, swimming, expanded transit, full art pack, audio production, and real-device performance work remain separate production slices; a single unreviewed all-at-once merge would be risky and cannot be represented as completed here.
 
 ## GitHub research snapshot
 
@@ -106,8 +112,6 @@ Begin now with P0. If the current workspace does not contain the game project, d
 4. Add one asset pack at a time with a provenance manifest; first 10–15 modular pieces, not a 50-model bulk import.
 5. Expand the road/city world only after streaming and collision gates pass. Ship each region behind a repeatable smoke route.
 
-## Current implementation status
+## Current blocker / requested input
 
-The native v22 source has been restored. The first v24 slice now makes the iOS district HUD use the canonical core labels for all 32 district IDs, safely handles non-finite/out-of-range telemetry, adds regression assertions, and sets iOS identity to 24.0.0/build 27 while leaving Android unchanged. Portable C++ verification passes: core 54/54, humanskin 104/104, security 60/60, renderdevice 28/28, WorldValidator PASS. The iOS IPA workflow/device run is still required.
-
-The prompt's larger milestones—new regions outside Algiers, east–west routes, swimming, repair/shop/gym interiors, expanded asset kits, and deeper NPC systems—are **not implemented by this first slice** and require separate code/content increments with rendering, performance, licensing, and device gates. Do not send signing keys or certificates in chat. Preserve iOS-only/A13 scope and report any device-only verification as pending until actually tested.
+This checkout is the Nexus AI web application, not the native game source. To continue beyond the prompt/spec, provide the correct game repository or attach its source archive (including iOS project, code, asset manifests, and build instructions). Do not send signing keys or certificates in chat. Once the source is available, start at P0 and preserve the user's iOS-only/A13 requirements.

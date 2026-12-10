@@ -1,5 +1,10 @@
 # البهجة · ALGER HOMTI v6.0.0 ULTRA — Algiers Native 3D Open-World Game
 
+### iOS/Physics update — v24.1.0 (2026-12-10)
+- Continuous XZ swept-circle collision is enabled for cars, TMAX and sport bikes; the existing penetration resolver remains as a fallback.
+- Child NPCs and their football pitch/ball scene are compiled out on Android only. The shared iOS renderer retains the existing scene. Android version/configuration and shared GLB assets were not changed.
+- Portable tests and IPA build status are listed in `CHANGELOG.md`; this focused stability slice does not represent the full requested game-world expansion or an A13 device performance certification.
+
 ![El Bahdja Splash](Content/Splash/ElBahdja_Splash.png)
 
 > **لعبة عالم مفتوح ثلاثية الأبعاد أصلية بالكامل (`C++20 NDK + OpenGL ES 3.0 + Java/JNI` + `UE 5.5` Core — صفر WebView، صفر JS، صفر Google speech synthesis، صفر مفاتيح API مدمجة، تعمل 100% بدون إنترنت)** في قلب **الجزائر العاصمة (ولاية 16)** — **12 حيًا، 6 محاور طرقية، 74 مبنى، 96 مجسم CC0 واقعي، 46 خريطة PBR**.

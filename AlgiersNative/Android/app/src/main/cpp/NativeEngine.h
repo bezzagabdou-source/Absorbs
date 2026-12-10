@@ -1195,11 +1195,14 @@ private:
     std::vector<HoumaSignQuad> houmaSigns_;
     // v13.0.0: Soft feathered radial ellipse AO shadow quad (replaces hard unit box under vehicles!)
     GpuDrawBatch batchShadowEllipse_{};
-    // v13.0.0: Real round 3D soccer ball for neighborhood kids playing street football!
+    // Child-scene assets remain in the shared iOS renderer, but are not part of Android.
+#if !defined(__ANDROID__)
     GpuMesh meshSoccerBall_;
+#endif
     // v13.0.0: Extra authentic Algerian DGSN 1548 district police stations (Bab El Oued, Didouche Mourad)
     struct ExtraDgsnStation { Core::Vec3 pos; float yaw = 0.0f; };
     std::vector<ExtraDgsnStation> extraDgsnStations_;
+#if !defined(__ANDROID__)
     // v13.0.0: Small Algerian neighborhood children safely playing street football & tag off-road!
     struct PlayingKid
     {
@@ -1217,6 +1220,7 @@ private:
     std::vector<PlayingKid> playingKids_;
     struct FootballPitch { Core::Vec3 center{}; float radius = 4.2f; float phase = 0.0f; };
     std::vector<FootballPitch> kidPitches_;
+#endif // !__ANDROID__
     float heroHealth_ = 100.0f;
     float bustedBannerT_ = 0.0f;
     float escapedBannerT_ = 0.0f;

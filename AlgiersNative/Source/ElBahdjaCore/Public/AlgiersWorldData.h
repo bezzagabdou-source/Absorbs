@@ -199,7 +199,10 @@ public:
     // Check if inside a Casbah/Ketchaoua staircase and output exact height + pitch angle
     bool SampleStaircase(float x, float z, float& outHeight, float& outPitchRad) const noexcept;
 
-    // Resolve horizontal collision against all building AABBs & monument plinths
+    // Continuous horizontal sweep/slide against building AABBs & monument plinths.
+    Vec3 SweepAndSlideStaticCollisionsXZ(const Vec3& start, const Vec3& displacement, float radius,
+                                         Vec3& outContactNormal, bool& outCollided) const noexcept;
+    // Discrete recovery for spawn overlaps and other penetration edge cases.
     Vec3 ResolveStaticCollisionsXZ(const Vec3& pos, float radius, bool& outCollided) const noexcept;
 
     const std::vector<LandmarkDef>& GetLandmarks() const noexcept { return landmarks_; }

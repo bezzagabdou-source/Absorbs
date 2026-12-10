@@ -46,6 +46,46 @@ int main()
     Check(world.GetBuildings().size() >= 25, "Populated dense Algiers neighborhood buildings, mosques & cafes");
     Check(world.SampleSpeedBumpOffset(0.0f, -86.0f) > 0.06f, "Speedbump ('dodane') height profile detected on boulevard");
 
+    // Continuous collision regressions: thin walls must not tunnel between physics ticks.
+    const AABB thinWall{{10.0f, 0.0f, -2.0f}, {10.12f, 4.0f, 2.0f}};
+    const SweepHitXZ wallHit = SweepCircleAabbXZ({0.0f, 1.0f, 0.0f}, {25.0f, 0.0f, 0.0f}, 0.5f, thinWall);
+    Check(wallHit.hit && std::abs(wallHit.fraction - 0.38f) < 1.0e-4f && wallHit.normal.x < -0.99f,
+          "Swept circle reports precise time-of-impact and outward normal on a thin wall");
+    const AABB cornerWall{{10.0f, 0.0f, 10.0f}, {11.0f, 4.0f, 11.0f}};
+    const SweepHitXZ cornerHit = SweepCircleAabbXZ({0.0f, 1.0f, 0.0f}, {20.0f, 0.0f, 20.0f}, 0.5f, cornerWall);
+    Check(cornerHit.hit && cornerHit.normal.x < -0.6f && cornerHit.normal.z < -0.6f &&
+          std::abs(cornerHit.normal.x - cornerHit.normal.z) < 1.0e-3f,
+          "Swept circle uses a rounded-corner normal instead of a square-expanded AABB");
+
+    bool exercisedWorldSweep = false;
+    for (const auto& box : world.GetStaticColliders())
+    {
+        constexpr float testRadius = 0.72f;
+        const float x = 0.5f * (box.min.x + box.max.x);
+        const float y = box.min.y;
+        const float z0 = box.min.z - testRadius - 3.0f;
+        const float z1 = box.max.z + testRadius + 3.0f;
+        if (x < -700.0f || x > 756.0f || z0 < -342.0f || z1 > 628.0f || z1 <= z0) continue;
+        const Vec3 start{x, y, z0};
+        const Vec3 displacement{0.0f, 0.0f, z1 - z0};
+        bool startOverlap = false, endOverlap = false;
+        (void)world.ResolveStaticCollisionsXZ(start, testRadius, startOverlap);
+        (void)world.ResolveStaticCollisionsXZ(start + displacement, testRadius, endOverlap);
+        if (startOverlap || endOverlap) continue;
+        Vec3 normal{};
+        bool collided = false;
+        const Vec3 stopped = world.SweepAndSlideStaticCollisionsXZ(start, displacement, testRadius, normal, collided);
+        bool finalOverlap = false;
+        (void)world.ResolveStaticCollisionsXZ(stopped, testRadius, finalOverlap);
+        if (collided && normal.z < -0.5f && stopped.z < z1 - 1.0f && !finalOverlap)
+        {
+            exercisedWorldSweep = true;
+            break;
+        }
+    }
+    Check(exercisedWorldSweep,
+          "World sweep blocks a high-speed traversal through a building collider and leaves no penetration");
+
     float stairH = 0.0f, stairPitch = 0.0f;
     Check(world.SampleStaircase(-165.0f, -216.0f, stairH, stairPitch) && stairPitch > 0.35f,
           "Ketchaoua 23-step monumental staircase height & IK pitch verified");
@@ -92,6 +132,41 @@ int main()
     std::cout << "\n[3/6] Testing Algerian Car Fleet (7 Models) & Pacejka Physics...\n";
     const auto catalog = GetAlgerianCarCatalog();
     Check(catalog.size() == 7, "Catalog contains 7 authentic Algerian cars");
+
+    bool carImpactRegression = false;
+    for (const auto& box : world.GetStaticColliders())
+    {
+        const float radius = catalog[0].widthM * 0.56f;
+        const float x0 = box.min.x - radius - 2.0f;
+        const float z = 0.5f * (box.min.z + box.max.z);
+        const float y = world.SampleTerrainHeight(x0, z);
+        if (x0 < -700.0f || box.min.x + radius > 756.0f || z < -342.0f || z > 628.0f ||
+            y > box.max.y + 0.5f || y + 1.95f < box.min.y)
+            continue;
+        bool startOverlap = false;
+        (void)world.ResolveStaticCollisionsXZ({x0, y, z}, radius, startOverlap);
+        if (startOverlap) continue;
+
+        CarSimulator wallCar(catalog[0]);
+        CarState& wallState = wallCar.MutableState();
+        wallState.position = {x0, y, z};
+        wallState.yawRad = kHalfPi;
+        wallState.velocity = {95.0f, 0.0f, 0.0f};
+        wallState.speedMs = 95.0f;
+        wallState.speedKmh = 342.0f;
+        wallState.grounded = true;
+        wallCar.Step({}, world, 0.12f);
+        bool finalOverlap = false;
+        (void)world.ResolveStaticCollisionsXZ(wallCar.GetState().position, radius, finalOverlap);
+        if (wallCar.GetState().collidedThisStep && wallCar.GetState().impactSpeedMs > 5.0f && !finalOverlap)
+        {
+            carImpactRegression = true;
+            break;
+        }
+    }
+    Check(carImpactRegression,
+          "A car at high speed records a wall impact and is left outside the building collider");
+
     CarSimulator symbolTaxi(catalog[0]);
     CarSimulator golfGTI(catalog[2]);
     symbolTaxi.Reset({-15.0f, 42.0f, 46.0f}, DegToRad(90.0f), world);
