@@ -154,3 +154,13 @@ Gear ratios, CdA/downforce coefficients and lean limits are **engineering estima
 **GitHub usage policy for v21.0.0:** open-source repositories (e.g. game physics engines, glTF tooling) were consulted for *techniques only* (reference-open-source discipline); no source code was copied. Specifically no GPL/AGPL code entered the tree (GPL is incompatible with this project's distribution model).
 
 **Showroom card photos (AI-generated, disclosed):** `Content/Textures/shop/moto_r1.jpg`, `moto_zx10r.jpg`, `moto_mt09.jpg` are AI-generated studio-style illustrations produced locally by the project's image toolchain for the garage UI (no external photographer, no scraped stock imagery, no real rider likeness). All other `shop/` card textures remain project-original or CC0 as documented above.
+
+---
+
+## 8. v22.0.0 iOS Strong-Phones Update — GitHub CC0 Textures Adopted
+
+The following texture was adopted for the v22.0.0 release:
+
+- **`T_Algiers_AsphaltReal_D.jpg`** — AmbientCG **Asphalt002**, 2K-JPG, **CC0 1.0** (AmbientCG product page: `https://ambientcg.com/a/Asphalt002`). Fetched 2026-12-10 from the CC0 GitHub mirror `zuujis-cc0/ambientcg-materials-asphalt` (mirror MANIFEST.tsv records the source URL + SHA-256 of the upstream `Asphalt002_2K-JPG.zip`).
+- CC0 1.0 license (`https://creativecommons.org/publicdomain/zero/1.0/`) permits free commercial use, modification and redistribution with no attribution required; attribution is included here voluntarily for provenance hygiene.
+- No other third-party assets were adopted in v22.0.0; the Maqam plaza, wall, sidewalk, brick and ground textures already in the tree remain project-original or as documented in §1–§7 above.

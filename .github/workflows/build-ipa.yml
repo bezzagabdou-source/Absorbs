@@ -112,6 +112,19 @@ jobs:
             /tmp/ios_venv/bin/python AlgiersNative/Tools/generate_intro_music.py "$ASSETS/audio/intro_theme.ogg"
           fi
 
+          # v22.0.0 GRAPHICS REFRESH: overwrite the textures upgraded on this branch
+          # onto the byte-for-byte v18 base — everything else stays untouched.
+          # (T_Algiers_AsphaltReal_D: real AmbientCG Asphalt002 2K CC0, replaces the upscaled 1024.)
+          for f in T_Algiers_AsphaltReal_D.jpg; do
+            if [ -f "AlgiersNative/Content/Textures/$f" ]; then
+              cp -f "AlgiersNative/Content/Textures/$f" "$ASSETS/textures/$f"
+              rm -f "$ASSETS/textures/${f%.jpg}.png"
+              echo "::notice::v22 graphics refresh staged $f"
+            else
+              echo "::warning::expected refreshed texture $f missing from repo"
+            fi
+          done
+
           # v20.0.0+v20.1.0: Stage ALL GitHub CC0 realistic cars (slots 96..105) —
           # the frozen v18.0.0 APK does not contain the 5 new ones (100..104) nor CarConcept (105);
           # the CDN manifest does not contain ANY of the GH_ cars.

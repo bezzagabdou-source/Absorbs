@@ -248,7 +248,7 @@ def process_and_generate_2k_textures(out_tex_dir: Path):
 
     # 1. Clean 2K packing of our existing seamless & architectural textures
     full_bleed = [
-        ("T_Algiers_AsphaltReal_D.png",     "T_Algiers_AsphaltReal_D.jpg",     2048),
+        ("T_Algiers_AsphaltReal_D.jpg",    "T_Algiers_AsphaltReal_D.jpg",     2048),
         ("T_Algiers_GraffitiMural_D.png",   "T_Algiers_GraffitiMural_D.jpg",   2048),
         ("T_Algiers_GraffitiStreet2_D.png", "T_Algiers_GraffitiStreet2_D.jpg", 2048),
         ("T_Maghrebi_Zellige_Mosque_D.png", "T_Maghrebi_Zellige_Mosque_D.jpg", 2048),

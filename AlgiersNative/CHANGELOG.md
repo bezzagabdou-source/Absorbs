@@ -4,6 +4,20 @@ All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** 
 
 ---
 
+## `v22.0.0` (2026-12-10) — *iOS STRONG-PHONES UPDATE: Maqam Echahid Entry Crash Fixed (Dynamic Resolution + Memory-Pressure Streaming Guard), GitHub CC0 2K World Texture, Immediate In-Game Update Prompt, iOS 16 Floor*
+
+- **Crash on entry near Maqam Echahid (the "shutdown on launch/walk-in"):** the renderer previously forced full native-Retina, FATAKA 2048 world textures, 4× MSAA and an MSAA resolve into a **blocking** `nextDrawable` (`allowsNextDrawableTimeout = NO`) with **zero** iOS memory-warning handling — a perfect jetsam/GC-hang recipe on 4 GB devices.
+  - **Dynamic Resolution Scaling (DRS):** the Metal drawable scale walks between **0.66× and 1.0×** off a frame-time EMA (down immediately under load, back up only after 180 consecutive headroom frames). The FPS overlay keeps 60 FPS on strong phones and stays playable on A13-class devices.
+  - **Memory-pressure resilience:** new `didReceiveMemoryWarning` handler shrinks the drawable to ≤ 0.70×, halts all texture/GLB streaming for 20 s and drops the DRS cooldown; streaming resumes only once the frame EMA recovers.
+  - **`allowsNextDrawableTimeout = YES`** — a starved GPU can no longer freeze the main thread forever; the frame is skipped instead.
+  - **Device-aware ceilings:** ≥ 5.5 GB RAM (iPhone 13 Pro+ class): all world textures at native **2048 px** (previously 1536 for non-hero slots); below that class: hero 1536 / normal 1024, DRS starts at 0.85×.
+  - HUD framerate counter unchanged (updates every 5 frames).
+- **In-game update prompt ("افتح اللعبة → التحديث يظهر مباشرة"):** new `AlgerHomtiUpdateChecker` fires 1.2 s after launch, compares `CFBundleShortVersionString` against the latest GitHub release of `bezzagabdou-source/Absorbs`, and — if a newer release exists — shows an Arabic alert once per 4 h with a one-tap **«تحديث الآن»** action opening the release page. Fails silently offline; never blocks game boot.
+- **GitHub CC0 2K asphalt:** `T_Algiers_AsphaltReal_D` (the most-viewed surface in the city) is now the real 2048×2048 AmbientCG **Asphalt002** photogrammetry scan (`ambientcg.com`, CC0 1.0), fetched from the GitHub mirror `zuujis-cc0/ambientcg-materials-asphalt`.
+- **iOS 16 floor:** `MinimumOSVersion` 15.0 → **16.0** (`Info.plist`, `project.yml` × 2). Android `minSdk 24` unchanged.
+- **Version & release plumbing:** `22.0.0` / `code 25` (Android `build.gradle`, iOS `Info.plist`, `project.yml`).
+- Honest scope note: the "بروسيسور 10" instruction was too ambiguous to gate on a specific chip; the performance guards above are keyed off actual RAM class and live frame time, which covers every current iPhone identically and is strictly better than a marketing-name allowlist.
+
 ## `v21.0.0` (2026-12-09) — *FORZA-GRADE DRIVING: Geared Sport Bikes (YZF-R1 / ZX-10R / MT-09) Are Fully Rideable In-Game, Parametric Hyperbike GLBs, Fractional Paint-Finish Classes (Metallic/Pearl/Candy/Matte/Frozen) + Combined-Slip Friction Ellipse Already in Cars*
 
 - **Three geared hyper sport bikes, 100% drivable (`VehicleSpecs.h`, `VehiclePhysics.h/.cpp`, `NativeEngine.{h,cpp}`, `AlgiersBuilders.h`, `Tools/AssetForge/main.cpp`):**

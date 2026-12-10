@@ -3,6 +3,7 @@
 // (GUARANTEES 100% full-screen landscape — ZERO black bars, ZERO portrait cropping on iPhone SE/7/8/X/11..16 & iPad!)
 #import "GameViewController.h"
 #import "GameAudioIOS.h"
+#import "UpdateChecker.h"
 #import <GLKit/GLKit.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/QuartzCore.h>
@@ -575,6 +576,17 @@ static const char* ThumbForUltra(int uid) {
     CADisplayLink *_displayLink;
     CFTimeInterval _lastFrameTs;
 
+    // v22.0.0 PERFORMANCE GUARD: dynamic resolution + memory-pressure resilience.
+    // The game is FATAKA-only on strong devices, but the drawable scale adapts at
+    // runtime so the Maqam Echahid open plaza (max draw distance + monument + crowd)
+    // never outruns iPhone 11-class GPUs and never tips into jetsam on entry.
+    float _renderScale;        // 0.66 .. 1.0 — multiplied onto UIScreen scale for drawableSize
+    float _frameEmaMs;         // exponential moving average of frame time (ms)
+    int _drsCooldown;          // frames since last DRS change (rate limiter)
+    int _drsGoodFrames;        // consecutive good frames (for stepping back up)
+    BOOL _memoryPressure;      // YES when iOS issued a memory warning
+    NSTimeInterval _streamHaltUntil; // texture/GLB uploads paused during pressure spikes
+
     DzEngineHandle *_engine;
     std::unique_ptr<ElBahdja::iOS::GlbLoaderIOS> _glbLoader;
     GameAudioIOS *_audio;
@@ -731,8 +743,18 @@ static const char* ThumbForUltra(int uid) {
     _lastDialogKey = -1;
     _lastSaveCnt = -1;
 
-    // v20.0.0 FATAKA-OVERHAUL: SINGLE quality mode — no RAM tiers, no lower paths.
-    _maxWorldTexDim = 2048;  // full-res world textures on every supported device
+    // v22.0.0: FATAKA single mode is kept for strong phones — but the memory
+    // ceiling, drawable scale and texture budget adapt to the device instead of
+    // forcing full native-Retina 2048 everything on every iPhone and then jetsam-ing.
+    const uint64_t ramClassMB = [NSProcessInfo processInfo].physicalMemory / (1024ULL * 1024ULL);
+    const BOOL strongRam = ramClassMB >= 5500;   // iPhone 13 Pro+ class
+    _maxWorldTexDim = strongRam ? 2048 : 1536;   // was: 2048 always
+    _renderScale = strongRam ? 1.0f : 0.85f;     // A13-class: start under native, DRS will adapt
+    _frameEmaMs = 16.7f;
+    _drsCooldown = 0;
+    _drsGoodFrames = 0;
+    _memoryPressure = NO;
+    _streamHaltUntil = 0;
 
     _assetsRootNS = [[[NSBundle mainBundle] resourcePath] stringByAppendingPathComponent:@"assets"];
     _assetsRoot = _assetsRootNS.UTF8String;
@@ -751,8 +773,12 @@ static const char* ThumbForUltra(int uid) {
     _metalLayer.pixelFormat = MTLPixelFormatBGRA8Unorm;
     _metalLayer.framebufferOnly = YES;
     _metalLayer.maximumDrawableCount = 3;
-    _metalLayer.allowsNextDrawableTimeout = NO;
-    _metalLayer.drawableSize = CGSizeMake(self.view.bounds.size.width * sc, self.view.bounds.size.height * sc);
+    // v22.0.0 PERFORMANCE GUARD: never block forever on a drawable (Maqam plaza at
+    // peak GPU load starved the queue and the app appeared to "crash" — a soft GC
+    // hang). Ask Metal for one within ~1 s; if none, we simply skip the frame.
+    _metalLayer.allowsNextDrawableTimeout = YES;
+    _metalLayer.drawableSize = CGSizeMake(self.view.bounds.size.width * sc * (CGFloat)_renderScale,
+                                          self.view.bounds.size.height * sc * (CGFloat)_renderScale);
     [self.view addSubview:_metalView];
     [NSLayoutConstraint activateConstraints:@[
         [_metalView.topAnchor constraintEqualToAnchor:self.view.topAnchor],
@@ -807,9 +833,15 @@ static const char* ThumbForUltra(int uid) {
     [self buildIntroUI];
     [_audio startIntroTheme];
 
+    // v22.0.0: immediate in-game update prompt — if a newer release exists on
+    // GitHub, the player sees the alert 1.2 s after the splash, one tap to update.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [AlgerHomtiUpdateChecker checkAndPromptIfNeededWithViewController:self];
+    });
+
     // Rock-solid 60 FPS CADisplayLink
     _displayLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(onDisplayLink:)];
-    if (@available(iOS 15.0, *)) {
+    if (@available(iOS 16.0, *)) {
         _displayLink.preferredFrameRateRange = CAFrameRateRangeMake(30, 60, 60);
     } else {
         _displayLink.preferredFramesPerSecond = 60;
@@ -920,7 +952,7 @@ static const char* ThumbForUltra(int uid) {
     if (_texUploaded[slot]) return;
     const int cap = IsHeroTexSlot(slot)
         ? _maxWorldTexDim
-        : std::min(_maxWorldTexDim, 1536); // FATAKA single mode (2x non-hero sharpness)
+        : std::min(_maxWorldTexDim, (_maxWorldTexDim >= 2048) ? 2048 : 1024); // strong RAM: ALL 2K
     const std::string base = _assetsRoot + "/" + kTexBases[slot];
     std::vector<uint8_t> rgba;
     int w = 0, h = 0;
@@ -948,12 +980,24 @@ static const char* ThumbForUltra(int uid) {
 
 - (void)renderFrameOnMetalLayer {
     if (!_metalView || !_metalLayer) return;
-    // Keep the swapchain sized to physical pixels (handles rotation / drawable recreation).
-    const CGFloat sc = [UIScreen mainScreen].scale;
+    // Keep the swapchain sized to physical pixels × adaptive render scale (DRS).
+    const CGFloat sc = [UIScreen mainScreen].scale * (CGFloat)_renderScale;
     const CGSize lb = self.view.bounds.size;
-    const CGSize want = CGSizeMake(MAX(1.0, lb.width * sc), MAX(1.0, lb.height * sc));
+    const CGSize want = CGSizeMake(MAX(1.0, floor(lb.width * sc)), MAX(1.0, floor(lb.height * sc)));
     if (!CGSizeEqualToSize(_metalLayer.drawableSize, want)) _metalLayer.drawableSize = want;
     [self renderFrame];
+}
+
+- (void)didReceiveMemoryWarning {
+    [super didReceiveMemoryWarning];
+    // iOS jetsam fires THIS right before killing the app — drop load instantly:
+    // shrink the drawable, halt new texture/GLB uploads, let DRS climb back later.
+    _memoryPressure = YES;
+    _renderScale = fminf(fmaxf(_renderScale, 0.66f), 0.70f);
+    _streamHaltUntil = CACurrentMediaTime() + 20.0;
+    _frameEmaMs = 33.0f;
+    _drsCooldown = 240;
+    NSLog(@"[AlgerHomti][mem] iOS memory warning — render scale %.2f, texture/GLB streaming halted 20s", _renderScale);
 }
 
 - (void)renderFrame {
@@ -970,13 +1014,16 @@ static const char* ThumbForUltra(int uid) {
     }
 
     // Fast pre-warm during Lobby/Intro so Lama, Bots & Cars are 100% READY before entering street!
-    const int texBudget = _inGame ? 1 : 3;
+    // During an iOS memory-pressure window, halt ALL new texture/GLB uploads (prevents jetsam).
+    const NSTimeInterval haltNow = CACurrentMediaTime();
+    const BOOL streamHalted = haltNow < _streamHaltUntil;
+    const int texBudget = streamHalted ? 0 : (_inGame ? 1 : 3);
     for (int t = 0; t < texBudget; ++t) {
         while (_nextTexSlot < 57 && _texUploaded[_nextTexSlot]) ++_nextTexSlot;
         if (_nextTexSlot < 57) [self uploadTextureSlot:_nextTexSlot++];
     }
     ++_frameCounter;
-    if (_glbLoader) {
+    if (_glbLoader && !streamHalted) {
         if (!_inGame) _glbLoader->UploadPendingOnGLThread(_engine, 3);
         else if ((_frameCounter & 1) == 0) _glbLoader->UploadPendingOnGLThread(_engine, 1);
     }
@@ -992,6 +1039,28 @@ static const char* ThumbForUltra(int uid) {
     if (dt <= 0.0005f || dt > 0.06f) dt = 1.0f / 60.0f;
 
     DzEngine_RenderFrame(_engine, dt);
+
+    // v22.0.0 Dynamic Resolution Scaling: track frame-time EMA and walk the render
+    // scale down under load / back up when there's headroom (60 FPS target).
+    _frameEmaMs = _frameEmaMs * 0.95f + (float)(dt * 1000.0f) * 0.05f;
+    if (_drsCooldown > 0) {
+        --_drsCooldown;
+    } else if (_frameEmaMs > 19.5f && _renderScale > 0.67f) {
+        _renderScale = fmaxf(0.66f, _renderScale * 0.90f);
+        _drsCooldown = 90;
+        _drsGoodFrames = 0;
+        NSLog(@"[AlgerHomti][drs] frame %.1fms — render scale down to %.2f", _frameEmaMs, _renderScale);
+    } else if (_frameEmaMs < 12.5f && _renderScale < 1.0f) {
+        if (++_drsGoodFrames >= 180) {
+            _renderScale = fminf(1.0f, _renderScale * 1.08f);
+            _drsGoodFrames = 0;
+            _drsCooldown = 120;
+            if (_memoryPressure) { _memoryPressure = NO; _streamHaltUntil = 0; }
+            NSLog(@"[AlgerHomti][drs] headroom — render scale up to %.2f", _renderScale);
+        }
+    } else {
+        _drsGoodFrames = 0;
+    }
 
     int evBuf[32];
     const int evN = DzEngine_DrainAudioEvents(_engine, evBuf, 32);
