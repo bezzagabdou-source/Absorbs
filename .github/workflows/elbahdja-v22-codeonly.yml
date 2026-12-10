@@ -1,0 +1,81 @@
+name: El Bahdja · Attach fast v22 iOS source bundle
+
+on:
+  push:
+    paths:
+      - '.github/workflows/elbahdja-v22-codeonly.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  attach-code-only:
+    name: Package and attach lightweight game source
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RELEASE_TAG: elbahdja-v22.0.0
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout release source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Package code and text sources (without large media assets)
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+          git rev-parse --verify "refs/tags/${RELEASE_TAG}" >/dev/null
+          mkdir -p "$RUNNER_TEMP/v22-src"
+          git archive --format=tar "$RELEASE_TAG" | tar -x -C "$RUNNER_TEMP/v22-src"
+          python3 - "$RUNNER_TEMP/v22-src" "$RUNNER_TEMP" <<'PY'
+          import pathlib, sys, zipfile
+          root = pathlib.Path(sys.argv[1])
+          out_dir = pathlib.Path(sys.argv[2])
+          out = out_dir / 'Alger-Homti-v22.0.0-iOS-CodeOnly.zip'
+          roots = [
+              'AlgiersNative/iOS/Sources', 'AlgiersNative/Source',
+              'AlgiersNative/Android/app/src/main/cpp',
+              'AlgiersNative/Android/app/src/main/java',
+              'AlgiersNative/Tools', 'AlgiersNative/Data',
+          ]
+          standalone = {
+              'AlgiersNative/iOS/Info.plist', 'AlgiersNative/iOS/project.yml',
+              'AlgiersNative/README.md', 'AlgiersNative/CHANGELOG.md', 'AlgiersNative/CREDITS.md',
+              'AlgiersNative/Android/app/build.gradle', 'AlgiersNative/Android/build.gradle',
+              'AlgiersNative/Android/settings.gradle', 'AlgiersNative/Android/gradle.properties',
+              '.github/workflows/build-ipa.yml', '.github/workflows/elbahdja-native-ci.yml',
+              '.github/workflows/elbahdja-v22-publish.yml',
+          }
+          text_exts = {
+              '.h','.hh','.hpp','.hxx','.c','.cc','.cpp','.cxx','.m','.mm','.metal',
+              '.glsl','.vert','.frag','.java','.kt','.py','.json','.yml','.yaml','.xml',
+              '.gradle','.properties','.plist','.md','.sh','.txt','.usf','.ush','.ini','.cmake',
+          }
+          files = []
+          for path in root.rglob('*'):
+              if not path.is_file():
+                  continue
+              rel = path.relative_to(root).as_posix()
+              in_root = any(rel.startswith(item + '/') for item in roots)
+              if (in_root and (path.suffix.lower() in text_exts or path.name in {'CMakeLists.txt','Makefile'})) or rel in standalone:
+                  files.append((rel, path))
+          files.sort()
+          with zipfile.ZipFile(out, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+              for rel, path in files:
+                  archive.write(path, 'Alger-Homti-v22.0.0-CodeOnly/' + rel)
+          print(f'Packed {len(files)} code/text files into {out} ({out.stat().st_size} bytes)')
+          assert out.stat().st_size > 1000, 'Code-only archive unexpectedly empty'
+          PY
+          (cd "$RUNNER_TEMP" && sha256sum Alger-Homti-v22.0.0-iOS-CodeOnly.zip > SHA256-CodeOnly.txt)
+
+      - name: Attach fast source bundle to the existing v22 release
+        run: |
+          set -euo pipefail
+          gh release upload "$RELEASE_TAG" \
+            "$RUNNER_TEMP/Alger-Homti-v22.0.0-iOS-CodeOnly.zip" \
+            "$RUNNER_TEMP/SHA256-CodeOnly.txt" \
+            --repo "$GITHUB_REPOSITORY" --clobber
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json assets --jq '.assets[] | select(.name | contains("CodeOnly")) | {name,size}'
