@@ -42,17 +42,29 @@ jobs:
           python3 - <<'PY'
           import plistlib, zipfile
           with zipfile.ZipFile('Game.ipa') as ipa:
-              plist_path = 'Payload/Game.app/Info.plist'
+              names = ipa.namelist()
+              plist_paths = [n for n in names if n.endswith('.app/Info.plist') and n.startswith('Payload/')]
+              if len(plist_paths) != 1:
+                  print(f'::error title=IPA structure::Expected one app Info.plist, found {plist_paths!r}')
+                  raise SystemExit(1)
+              plist_path = plist_paths[0]
               info = plistlib.loads(ipa.read(plist_path))
               version = info.get('CFBundleShortVersionString')
               build = info.get('CFBundleVersion')
               minimum = info.get('MinimumOSVersion')
-              print(f'IPA identity: version={version}, build={build}, minimum iOS={minimum}')
-              assert version == '22.0.0', f'Expected 22.0.0, got {version!r}'
-              assert build == '25', f'Expected build 25, got {build!r}'
-              assert minimum == '16.0', f'Expected iOS 16.0 floor, got {minimum!r}'
-              assert 'Payload/Game.app/Game' in ipa.namelist(), 'Missing app executable'
-              assert 'Payload/Game.app/assets/models_hd/manifest.json' in ipa.namelist(), 'Missing game assets'
+              identity = f'version={version!r}, build={build!r}, minimum iOS={minimum!r}'
+              print(f'::notice title=IPA identity::{identity}')
+              expected = {'CFBundleShortVersionString': '22.0.0', 'CFBundleVersion': '25', 'MinimumOSVersion': '16.0'}
+              actual = {'CFBundleShortVersionString': version, 'CFBundleVersion': build, 'MinimumOSVersion': minimum}
+              if actual != expected:
+                  print(f'::error title=IPA identity mismatch::Expected {expected!r}; got {actual!r}')
+                  raise SystemExit(1)
+              app_prefix = plist_path[:-len('Info.plist')]
+              required = [app_prefix + 'Game', app_prefix + 'assets/models_hd/manifest.json']
+              missing = [path for path in required if path not in names]
+              if missing:
+                  print(f'::error title=IPA incomplete::{identity}; missing {missing!r}')
+                  raise SystemExit(1)
           PY
           sha256sum Game.ipa
 
