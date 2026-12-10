@@ -14,7 +14,7 @@ on:
       runner:
         description: "GitHub macOS runner image (all produce native iOS arm64 Game.ipa)"
         required: false
-        default: "macos-26-intel"
+        default: "macos-15-intel"
         type: choice
         options:
           - macos-26-intel
@@ -32,7 +32,7 @@ concurrency:
 jobs:
   build-unsigned-ipa:
     name: Build Full 1:1 Unsigned iOS arm64 Game.ipa (v19.0.0 FATAKA)
-    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 45
 
     steps:
