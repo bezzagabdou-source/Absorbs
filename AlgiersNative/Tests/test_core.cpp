@@ -215,6 +215,22 @@ int main()
           world.QueryDistrict(295.0f, -255.0f) == AlgiersDistrict::PortSablettes,
           "Bab El Oued, Didouche Mourad, Hydra & Sablettes districts routed cleanly");
 
+    bool allDistrictNamesPresent = true;
+    for (int i = 0; i < AlgiersWorldData::kDistrictCount; ++i)
+    {
+        const auto name = world.GetDistrictNameAr(static_cast<AlgiersDistrict>(i));
+        if (name.empty() || name == "الجزائر العاصمة — ولاية 16")
+        {
+            allDistrictNamesPresent = false;
+            break;
+        }
+    }
+    Check(allDistrictNamesPresent,
+          "All 32 core district IDs have Arabic names (iOS HUD reads this source of truth)");
+    Check(world.GetDistrictNameAr(AlgiersDistrict::BordjElKiffan).find("برج الكيفان") != std::string::npos &&
+          world.GetDistrictNameAr(AlgiersDistrict::OuedSmar).find("وادي السمار") != std::string::npos,
+          "Greater Algiers IDs 24–31 retain their correct Arabic HUD labels");
+
     SalatController salat;
     Check(!salat.StartPrayer(PrayerType::Fajr, false, {0, 0, 0}, 0.0f),
           "Salat strictly forbidden outside mosque");

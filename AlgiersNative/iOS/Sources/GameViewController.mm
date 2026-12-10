@@ -85,17 +85,6 @@ static bool IsHeroTexSlot(int s) {
            s == 35 || s == 49 || s == 50 || s == 51 || s == 54 || s == 55 || s == 56;
 }
 
-static const char* kDistrictNamesAr[24] = {
-    "رياض الفتح · مقام الشهيد", "أعالي المدنية", "غابة الأقواس",
-    "بلوزداد · بلكور", "حديقة التجارب · الحامة", "القصبة السفلى والأزقة",
-    "ميناء وخليج الجزائر", "باب الوادي · ساحة الكتاني", "ديدوش مراد · البريد المركزي",
-    "حيدرة · الأبيار", "بن عكنون · الطريق السريع", "الصابلات · كورنيش العاصمة",
-    "زنقة أولاد جون موفي", "كليما دو فرانس (200 عمود)", "القصبة العليا الضيقة",
-    "الحراش · السوق الكبير", "حسين داي · الشارع الرئيسي", "رويسو · العناصر",
-    "شارع تيليملي البانورامي", "بئر مراد رايس · المحول", "بئر خادم الجنوبي",
-    "بوزريعة · مرتفعات المرصد", "الشراقة · الحي التجاري", "أولاد فايت"
-};
-
 static const char* kTimeLabels[4] = { "☀️ ظهر", "🌅 غروب", "🌙 ليل", "🌄 فجر" };
 static const char* kCamLabels[4]  = { "📷 متابعة", "📷 قريبة", "📷 مقصورة", "📷 سينما" };
 
@@ -1120,9 +1109,16 @@ static const char* ThumbForUltra(int uid) {
     // Radar minimap
     [_radar updateTelemetry:_tel];
 
-    // Proper UTF-8 Arabic District name (NO %s bug!)
-    int dIdx = std::max(0, std::min(23, (int)roundf(_tel[18])));
-    _distPill.text = [NSString stringWithFormat:@"📍 %@", StrUTF8(kDistrictNamesAr[dIdx])];
+    // v24: fetch the current district name from the same core enum used by the
+    // simulation (32 entries). The previous iOS-only 24-item list truncated the
+    // Greater Algiers districts and had Bab El Oued/Didouche out of enum order.
+    const float districtTelemetry = std::isfinite(_tel[18]) ? _tel[18] : 0.0f;
+    const int dIdx = (int)std::clamp(roundf(districtTelemetry), 0.0f, 255.0f);
+    char districtName[128] = {};
+    DzDistrict_GetNameAr(dIdx, districtName, (int)sizeof(districtName));
+    NSString *districtLabel = StrUTF8(districtName);
+    if (districtLabel.length == 0) districtLabel = @"الجزائر العاصمة — ولاية 16";
+    _distPill.text = [NSString stringWithFormat:@"📍 %@", districtLabel];
     _fpsPill.text  = [NSString stringWithFormat:@"%.0f FPS · 3D %d/100 · 👥 %d", _tel[26], glbLoaded, (int)_tel[142]];
 
     // Stats card

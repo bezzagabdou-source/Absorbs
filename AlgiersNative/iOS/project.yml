@@ -64,10 +64,10 @@ targets:
         PRODUCT_NAME: Game
         EXECUTABLE_NAME: Game
         PRODUCT_BUNDLE_IDENTIFIER: dz.elbahdja.algiers
-        MARKETING_VERSION: "22.0.0"
-        CURRENT_PROJECT_VERSION: "25"
-        INFOPLIST_KEY_CFBundleShortVersionString: "22.0.0"
-        INFOPLIST_KEY_CFBundleVersion: "25"
+        MARKETING_VERSION: "24.0.0"
+        CURRENT_PROJECT_VERSION: "27"
+        INFOPLIST_KEY_CFBundleShortVersionString: "24.0.0"
+        INFOPLIST_KEY_CFBundleVersion: "27"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_FILE: Info.plist
         HEADER_SEARCH_PATHS:

@@ -4,6 +4,14 @@ All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** 
 
 ---
 
+## `v24.0.0` (2026-12-05) — *iOS RESTORATION SLICE: Canonical 32-District HUD, Safe District Telemetry, v24 Build Identity*
+
+- **iOS district HUD now uses the core world data as its single source of truth.** Removed the stale 24-entry Objective-C++ label table and its hard-coded 0–23 clamp; the HUD asks the existing native district-name bridge for the label, covering all 32 Greater Algiers districts. This also fixes the old index 7/8 mismatch (Didouche Mourad and Bab El Oued displayed in the wrong order).
+- **Safer telemetry conversion:** non-finite district telemetry falls back to district 0 and the value is range-clamped before crossing the C bridge; invalid IDs receive the bridge's safe Algiers fallback rather than indexing a local array.
+- **Regression coverage:** the portable C++ suite now asserts every core district ID has an Arabic label and explicitly checks Bordj El Kiffan and Oued Smar at the expanded end of the enum.
+- **iOS release identity:** `CFBundleShortVersionString=24.0.0`, build `27`, deployment floor remains iOS 16.0. Android stays unchanged at v21.0.0 / versionCode 24.
+- **Scope honesty:** this is a stability/UI restoration slice on top of the v22 baseline, not yet the requested multi-city world expansion, swimming, repair/shop/gym interiors, or 50-new-model pack. Those require separate rendering/content work and real-device gates; no A13 performance claim is made here.
+
 ## `v22.0.0` (2026-12-10) — *iOS STRONG-PHONES UPDATE: Maqam Echahid Entry Crash Fixed (Dynamic Resolution + Memory-Pressure Streaming Guard), GitHub CC0 2K World Texture, Immediate In-Game Update Prompt, iOS 16 Floor*
 
 - **Crash on entry near Maqam Echahid (the "shutdown on launch/walk-in"):** the renderer previously forced full native-Retina, FATAKA 2048 world textures, 4× MSAA and an MSAA resolve into a **blocking** `nextDrawable` (`allowsNextDrawableTimeout = NO`) with **zero** iOS memory-warning handling — a perfect jetsam/GC-hang recipe on 4 GB devices.
