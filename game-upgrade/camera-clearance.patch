@@ -1,0 +1,68 @@
+--- a/AlgiersNative/Android/app/src/main/cpp/NativeEngine.cpp
++++ b/AlgiersNative/Android/app/src/main/cpp/NativeEngine.cpp
+@@ -7755,26 +7755,27 @@
+     const Vec3 back{-std::sin(camYawRad_) * cp, sp, std::cos(camYawRad_) * cp};
+     Vec3 wantPos = focus + back * dist;
+ 
+-    // v8.0.0: 5-step camera spring-arm raymarch from hero focus -> wantPos (NEVER clips through walls!)
+-    {
+-        const Vec3 zeroV{0, 0, 0};
+-        float dummyImp = 0.0f;
+-        const Vec3 camRay = wantPos - focus;
+-        const float camLen = camRay.Length();
+-        if (camLen > 0.4f)
+-        {
+-            const Vec3 cDir = camRay * (1.0f / camLen);
+-            float hitT = camLen;
+-            Vec3 hp{}, hn{};
+-            if (RaycastBarriers(focus, cDir, camLen, hitT, hp, hn))
+-            {
+-                const float pullD = std::max(1.15f, hitT - 0.52f);
+-                wantPos = focus + cDir * pullD;
+-            }
+-        }
++    // Resolve the spring arm without extending it past a nearby wall.
++    auto clipArm = [&](const Vec3& end, Vec3& safe) {
++        const Vec3 ray = end - focus;
++        const float len = ray.Length();
++        if (len <= 0.12f) return false;
++        const Vec3 dir = ray * (1.0f / len);
++        float hit = len;
++        Vec3 point{}, normal{};
++        if (!RaycastBarriers(focus, dir, len, hit, point, normal)) return false;
++        safe = focus + dir * Clamp(hit - 0.52f, 0.12f, len);
++        return true;
++    };
++    Vec3 clipped{};
++    const bool armObstructed = clipArm(wantPos, clipped);
++    if (armObstructed) wantPos = clipped;
++    else
++    {
+         Vec3 probe = wantPos;
+-        Vec3 zv = zeroV;
+-        if (ResolveCircleBarriers(probe, zv, 0.58f, dummyImp))
++        Vec3 velocity{0, 0, 0};
++        float impact = 0.0f;
++        if (ResolveCircleBarriers(probe, velocity, 0.58f, impact))
+         {
+             wantPos.x = probe.x;
+             wantPos.z = probe.z;
+@@ -7783,7 +7784,7 @@
+     const float gH = world_.SampleTerrainHeight(wantPos.x, wantPos.z);
+     if (wantPos.y < gH + 0.95f) wantPos.y = gH + 0.95f;
+ 
+-    if (camShake_ > 0.002f)
++    if (!armObstructed && camShake_ > 0.002f)
+     {
+         wantPos.x += std::sin(worldTimeS_ * 67.0f) * camShake_;
+         wantPos.y += std::cos(worldTimeS_ * 83.0f) * camShake_ * 0.7f;
+@@ -7807,6 +7808,9 @@
+         const float camFloorY = world_.SampleTerrainHeight(camPos_.x, camPos_.z) + 0.78f;
+         if (!std::isfinite(camPos_.y) || camPos_.y < camFloorY) camPos_.y = camFloorY;
+     }
++    // Contract immediately while the smoothed position is occluded; normal
++    // smoothing still controls the outward recovery once the view opens.
++    if (clipArm(camPos_, clipped)) camPos_ = clipped;
+     // Clamp camera height strictly ABOVE terrain AFTER ExpDecay too (ZERO blue void under Maqam!)
+     const float postGh = world_.SampleTerrainHeight(camPos_.x, camPos_.z);
+     if (camPos_.y < postGh + 0.95f) camPos_.y = postGh + 0.95f;
