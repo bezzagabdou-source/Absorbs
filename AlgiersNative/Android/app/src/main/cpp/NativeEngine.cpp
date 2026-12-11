@@ -537,6 +537,7 @@ bool NativeEngine::InitGL()
     BuildCafeTerraceAndHarbor();
     BuildDzairStreetDetails();
     BuildAlgiersStreetRealismV9();
+    BuildSummerPromenadeV22();
     InitAlgerianNpcs();
 
     glReady_ = true;
@@ -1176,6 +1177,7 @@ bool NativeEngine::InitMetal()
     BuildCafeTerraceAndHarbor();
     BuildDzairStreetDetails();
     BuildAlgiersStreetRealismV9();
+    BuildSummerPromenadeV22();
     InitAlgerianNpcs();
 
     metalReady_ = true;
@@ -1246,6 +1248,7 @@ void NativeEngine::ShutdownGL()
     meshMotoCoxi_.Destroy();
     meshMotoJockey_.Destroy();
     meshStreetRealismV9_.Destroy();
+    meshSummerPromenadeV22_.Destroy();
     for (auto& cm : meshCars_) cm.Destroy();
     meshCars_.clear();
     meshKrondari_.Destroy();
@@ -12654,6 +12657,59 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
 #endif
 }
 
+void NativeEngine::BuildSummerPromenadeV22()
+{
+    // Lightweight, hand-built shade pavilions and seating for the new Sablettes spur.
+    // Kept in three compact batches to limit the added detail to three draws.
+    std::vector<GpuVertex> shadeV, seatV, railV;
+    std::vector<uint32_t> shadeI, seatI, railI;
+    const Vec3 cream{0.93f, 0.87f, 0.69f};
+    const Vec3 red{0.72f, 0.10f, 0.12f};
+    const Vec3 timber{0.31f, 0.19f, 0.10f};
+    const Vec3 stone{0.55f, 0.54f, 0.49f};
+    const float xs[] = {242.0f, 302.0f, 362.0f, 414.0f};
+    for (int i = 0; i < 4; ++i)
+    {
+        const float x = xs[i];
+        const float z = -365.5f + (i > 2 ? 2.0f : 0.0f);
+        const float y = world_.SampleTerrainHeight(x, z);
+        const float yaw = -0.08f;
+        // Paved square and two-tone summer canopy, with four sturdy posts.
+        AppendBoxRaw(seatV, seatI, {x, y + 0.08f, z}, {8.6f, 0.16f, 5.3f}, yaw, stone);
+        for (int sx : {-1, 1}) for (int sz : {-1, 1})
+            AppendBoxRaw(shadeV, shadeI, {x + sx * 3.05f, y + 1.72f, z + sz * 1.72f},
+                         {0.18f, 3.25f, 0.18f}, yaw, timber);
+        AppendBoxRaw(shadeV, shadeI, {x, y + 3.36f, z}, {6.5f, 0.20f, 3.9f}, yaw, cream);
+        // A red canvas band gives the structures a recognizable Mediterranean summer palette.
+        AppendBoxRaw(shadeV, shadeI, {x, y + 3.22f, z + 1.42f}, {6.5f, 0.16f, 0.82f}, yaw, red);
+        // Timber backless bench on the inland edge of each shelter.
+        AppendBoxRaw(seatV, seatI, {x, y + 0.72f, z + 2.25f}, {3.4f, 0.18f, 0.60f}, yaw, timber);
+        AppendBoxRaw(seatV, seatI, {x - 1.35f, y + 0.38f, z + 2.25f}, {0.16f, 0.62f, 0.16f}, yaw, timber);
+        AppendBoxRaw(seatV, seatI, {x + 1.35f, y + 0.38f, z + 2.25f}, {0.16f, 0.62f, 0.16f}, yaw, timber);
+        // Low promenade guardrail segments between shelters, open toward the sea.
+        if (i < 3)
+        {
+            const float mx = x + 30.0f;
+            const float my = world_.SampleTerrainHeight(mx, z - 0.7f);
+            AppendBoxRaw(railV, railI, {mx, my + 0.58f, z - 0.7f}, {18.0f, 0.12f, 0.12f}, yaw, cream);
+            for (int post = -1; post <= 1; ++post)
+                AppendBoxRaw(railV, railI, {mx + post * 7.0f, my + 0.32f, z - 0.7f},
+                             {0.12f, 0.66f, 0.12f}, yaw, timber);
+        }
+    }
+    auto upload = [](const std::vector<GpuVertex>& v, const std::vector<uint32_t>& i,
+                    float roughness, float metallic) {
+        GpuDrawBatch b = UploadRawBatch(v, i);
+        b.roughness = roughness;
+        b.metallic = metallic;
+        return b;
+    };
+    meshSummerPromenadeV22_.batches.clear();
+    if (!shadeI.empty()) meshSummerPromenadeV22_.batches.push_back(upload(shadeV, shadeI, 0.78f, 0.0f));
+    if (!seatI.empty()) meshSummerPromenadeV22_.batches.push_back(upload(seatV, seatI, 0.84f, 0.0f));
+    if (!railI.empty()) meshSummerPromenadeV22_.batches.push_back(upload(railV, railI, 0.72f, 0.08f));
+}
+
 void NativeEngine::RenderAlgiersStreetRealismV9(bool shadowOnly, const Mat4* lightVP)
 {
     const Vec3 pPos = IsTwoWheelerIndex(activeVehicleIdx_) ? ActiveTwoWheeler()->GetPosition()
@@ -12662,6 +12718,7 @@ void NativeEngine::RenderAlgiersStreetRealismV9(bool shadowOnly, const Mat4* lig
 
     // 1. Static batched El Houma architecture, brick/clay/stucco houses, walls, dumpsters, trash, curbs & manholes
     RenderPbrMesh(meshStreetRealismV9_, Mat4::Identity(), nullptr, shadowOnly, lightVP);
+    RenderPbrMesh(meshSummerPromenadeV22_, Mat4::Identity(), nullptr, shadowOnly, lightVP);
 
 #if !defined(__ANDROID__)
     // 1A. v13.0.0: 12 Small Algerian Children playing smoothly off-road (street football + bouncing ball + tag circle!)

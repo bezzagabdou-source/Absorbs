@@ -1301,12 +1301,14 @@ static const HanoutItem kHanoutItems[14] = {
     _lobbyBg.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _lobbyBg.contentMode = UIViewContentModeScaleAspectFill;
     _lobbyBg.clipsToBounds = YES;
-    _lobbyBg.image = [self assetImg:@"textures/lobby_hero_bg.jpg"] ?: [self assetImg:@"splash/ElBahdja_Splash.jpg"];
+    _lobbyBg.image = [UIImage imageNamed:@"AlgerHomtiV22Hero"]
+        ?: [self assetImg:@"textures/lobby_hero_bg.jpg"]
+        ?: [self assetImg:@"splash/ElBahdja_Splash.jpg"];
     [_lobbyView addSubview:_lobbyBg];
 
     UIView *scrim = [[UIView alloc] initWithFrame:_lobbyView.bounds];
     scrim.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    scrim.backgroundColor = ColHex(0x88040A14);
+    scrim.backgroundColor = ColHex(0x55040A14);
     [_lobbyView addSubview:scrim];
 
     // Top badges matching MainActivity.java!
@@ -1324,7 +1326,7 @@ static const HanoutItem kHanoutItems[14] = {
         StyleBox(l, bg, bd, 1.0, 11);
         [topPills addArrangedSubview:l];
     };
-    addBadge(@"🇩🇿 DZ · 16  |  v19.0 FATAKA", 0xCC061C2E, 0xFFFACA16, 0xFFFACA16);
+    addBadge(@"🇩🇿 DZ · 16  |  v22.0 SUMMER EDITION", 0xCC061C2E, 0xFFFACA16, 0xFFFACA16);
     addBadge(@"🛡️ DZAIR-SHIELD", 0xCC06281C, 0xFF3AE892, 0xFF42F59B);
     addBadge([NSString stringWithFormat:@"⚡ %.1f GB RAM", ramMB / 1024.0], 0xAA0C1E30, 0xAA6AC6FF, 0xFFFFFFFF);
 
@@ -1345,7 +1347,7 @@ static const HanoutItem kHanoutItems[14] = {
     [_lobbyView addSubview:st];
 
     UILabel *kick = [[UILabel alloc] init];
-    kick.text = @"OPEN WORLD · ALGIERS · C++20 NATIVE";
+    kick.text = @"SUMMER UPDATE 22  ·  ALGIERS BAY  ·  OPEN WORLD";
     kick.font = [UIFont systemFontOfSize:11 weight:UIFontWeightHeavy];
     kick.textColor = ColHex(0xFF42E8A4);
     [st addArrangedSubview:kick];
@@ -1365,7 +1367,7 @@ static const HanoutItem kHanoutItems[14] = {
     [st addArrangedSubview:tAr];
 
     UILabel *sub = [[UILabel alloc] init];
-    sub.text = @"24 حيًا · 97 مركبة · 100 مجسم 3D · لاما والبوتات · الأذان والميمز · حانوت عمي عمر";
+    sub.text = @"صيف العاصمة · طريق ساحلي جديد · أحياء ومجسمات 3D · لاما والحومة";
     sub.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightSemibold];
     sub.textColor = ColHex(0xE8EAF4FF);
     sub.adjustsFontSizeToFitWidth = YES;

@@ -752,6 +752,22 @@ void AlgiersWorldData::BuildRoadNetwork()
         wp(-556.0f,  384.0f, 7.0f, 90.0f, false),
     };
     roads_.push_back(std::move(drariaLink));
+
+    // v22.0.0 — Sunny Sablettes seafront spur: a short new coastal access road,
+    // branching east from RN11 toward the open waterfront promenade.
+    RoadSpline sablettesSpur;
+    sablettesSpur.id = "sablettes_summer_coast_spur";
+    sablettesSpur.nameAr = "طريق الصابلات الصيفي إلى الواجهة البحرية";
+    sablettesSpur.nameFr = "Accès estival à la promenade des Sablettes";
+    sablettesSpur.closedLoop = false;
+    sablettesSpur.waypoints = {
+        wp( 198.0f, -305.0f, 6.2f, 60.0f, false),
+        wp( 244.0f, -325.0f, 6.2f, 55.0f, false),
+        wp( 296.0f, -339.0f, 6.0f, 50.0f, true),
+        wp( 350.0f, -347.0f, 5.8f, 45.0f, false),
+        wp( 404.0f, -351.0f, 5.6f, 40.0f, false),
+    };
+    roads_.push_back(std::move(sablettesSpur));
 }
 
 void AlgiersWorldData::BuildSpeedBumpsAndStairs()

@@ -968,6 +968,7 @@ private:
     std::vector<GpuMesh> meshBikes_;
     // v9.0.0: El Houma Realism static batches (yajour brick houses, peeling walls, trash/dumpsters, curbs, manholes)
     GpuMesh meshStreetRealismV9_;
+    GpuMesh meshSummerPromenadeV22_;
     GpuDrawBatch batchAlgeriaFlag_;   // 16x10 subdivided double-sided GPU-waving cloth mesh!
     GpuDrawBatch batchHanoutFacade_;  // Crisp front-facing Hanout Ammi Omar UV quad!
     std::vector<GpuMesh> meshCars_; // 7 Algerian cars!
@@ -1065,6 +1066,7 @@ private:
     void SpawnMissionRivals(int count, float targetX, float targetZ);
     void RenderGangMissionWorld(bool shadowOnly, const Mat4* lightVP);
     void BuildAlgiersStreetRealismV9();
+    void BuildSummerPromenadeV22();
     void RenderAlgiersStreetRealismV9(bool shadowOnly, const Mat4* lightVP);
     void StepRealismAudioAndHanout(float dt);
     void HandleHanoutPurchase(int itemIdx);
