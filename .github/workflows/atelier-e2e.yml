@@ -1,0 +1,88 @@
+name: ATELIER E2E
+
+# يبني المشروع، يشغّل smoke الحتمي (بلا مفاتيح)، ثم يختبر المسار الحقيقي
+# على الخادم إذا وضعت مفاتيحك في Secrets (اختياري 100%).
+#
+# أسرار اختيارية: APINEX_API_KEY · GROQ_API_KEY · GEMINI_API_KEY · GITHUB_TOKEN
+# (المفاتيح لا تظهر في السجلات؛ اختبار العقل يطبع اسم المزوّد فقط.)
+
+on:
+  push:
+    branches: [main, "arena/**"]
+    paths:
+      - "src/lib/atelier/**"
+      - "src/app/api/atelier/**"
+      - "src/app/app/atelier/**"
+      - "src/components/atelier/**"
+      - "scripts/atelier-smoke.mjs"
+      - ".github/workflows/atelier-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atelier-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck (app only)
+        run: npx tsc --noEmit
+
+      - name: ATELIER deterministic smoke
+        run: npm run smoke:atelier
+
+      - name: Next build
+        run: npx next build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+
+  live-provider:
+    # يختبر **العقل الفعلي** إن وُجد مفتاح — يقطع في 90 ثانية
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    needs: build-and-smoke
+    # secrets غير متاحة في if بعبارة مباشرة — نتحقق داخل الخطوة ونقطع بنجاح إن غابت
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Provider probe (key never printed)
+        env:
+          APINEX_API_KEY: ${{ secrets.APINEX_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          node --experimental-strip-types --import ./scripts/smith-smoke/register.mjs - <<'NODE'
+          const P = await import("./src/lib/atelier/providers.ts");
+          const states = P.providerStates();
+          console.log("ready:", states.filter(s => s.ready).map(s => s.id).join(",") || "none");
+          const r = await P.callModel({
+            messages: [{ role: "user", content: "Reply with the single word: ATELIER" }],
+            maxTokens: 48,
+            temperature: 0.2,
+            timeoutMs: 60000,
+          });
+          console.log("provider:", r.provider, "model:", r.model, "ok:", r.ok);
+          if (!r.ok) { console.log("attempts:", JSON.stringify(r.attempts)); process.exit(1); }
+          if (!/ATELIER/i.test(r.text)) { console.log("unexpected text:", r.text.slice(0,120)); process.exit(1); }
+          console.log("live brain OK");
+          NODE

@@ -16,18 +16,25 @@
     "test:design": "node scripts/v19-design-test.mjs",
     "smoke:apex": "node --experimental-strip-types --import ./scripts/apex-smoke/register.mjs scripts/v18-apex-selftest.mjs",
     "build:apex": "node scripts/build-apex-runtime.mjs",
-    "smoke:code": "node --experimental-strip-types --import ./scripts/apex-smoke/register.mjs scripts/v18-nexus-code-test.mjs"
+    "smoke:code": "node --experimental-strip-types --import ./scripts/apex-smoke/register.mjs scripts/v18-nexus-code-test.mjs",
+    "smoke:atelier": "node --experimental-strip-types --import ./scripts/smith-smoke/register.mjs ./scripts/atelier-smoke.mjs",
+    "typecheck:app": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-arabic": "^5.3.0",
+    "7z-wasm": "1.2.0",
     "clsx": "^2.1.1",
     "dotenv": "17.3.1",
     "drizzle-orm": "0.45.2",
+    "fflate": "0.8.4",
     "firebase": "^13.0.0",
     "framer-motion": "^14.0.0",
+    "fzstd": "0.1.1",
     "katex": "^0.19.0",
     "lucide-react": "^1.54.0",
+    "lzma-purejs": "0.9.3",
     "next": "16.2.6",
+    "node-unrar-js": "2.0.2",
     "pg": "8.20.0",
     "react": "19.2.6",
     "react-dom": "19.2.6",
@@ -36,6 +43,7 @@
     "rehype-katex": "^7.0.1",
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
+    "seek-bzip": "2.0.0",
     "sharp": "^0.35.5"
   },
   "devDependencies": {
@@ -49,6 +57,7 @@
     "eslint-config-next": "16.2.6",
     "postcss": "8.5.8",
     "tailwindcss": "4.1.17",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "yaml": "2.5.1"
   }
 }

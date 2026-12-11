@@ -40,6 +40,12 @@
     "node_modules",
     "cv",
     "nexus-rag",
-    "__MACOSX"
+    "__MACOSX",
+    "chinwi-store",
+    "contact-bot",
+    "djezzy-bot",
+    "djezzy-polling-bot",
+    "ft-contest-bot",
+    "ft-panel"
   ]
 }

@@ -6,7 +6,16 @@ const nextConfig: NextConfig = {
   // keep these server-only packages out of the webpack bundle:
   // `pg` ships native bindings, `sharp` is a native image binary —
   // bundling either one is the #1 cause of broken Vercel builds.
-  serverExternalPackages: ["pg", "sharp"],
+  serverExternalPackages: [
+    "pg",
+    "sharp",
+    // v20 ATELIER: wasm-backed archive engines must resolve from node_modules
+    // at runtime (their .wasm is traced, not bundled by Turbopack/webpack).
+    "7z-wasm",
+    "node-unrar-js",
+    "seek-bzip",
+    "lzma-purejs",
+  ],
   experimental: {
     // smaller bundles = faster first load
     optimizePackageImports: ["lucide-react", "framer-motion"],

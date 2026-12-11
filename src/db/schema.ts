@@ -517,3 +517,66 @@ export const apexProjects = barq.table(
 
 export type AtlasSite = typeof atlasSites.$inferSelect;
 export type SecurityState = typeof securityState.$inferSelect;
+
+/* ═══════════════════════════════════════════════════════════════════════
+ * v20 · NEXUS ATELIER — run history · skill preferences · source documents
+ * (keep in sync with src/db/ensure-schema.ts)
+ * ═══════════════════════════════════════════════════════════════════════ */
+
+export const atelierRuns = barq.table(
+  "atelier_runs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    goal: text("goal").notNull(),
+    mode: text("mode").notNull().default("auto"),
+    ok: boolean("ok").notNull().default(false),
+    degraded: boolean("degraded").notNull().default(false),
+    steps: integer("steps").notNull().default(0),
+    model: text("model").notNull().default(""),
+    ms: integer("ms").notNull().default(0),
+    artifacts: integer("artifacts").notNull().default(0),
+    skills: integer("skills").notNull().default(0),
+    answer: text("answer").notNull().default(""),
+    /** [{n, tool, ok, summary, ms}] */
+    trace: jsonb("trace").notNull().default([]),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("atelier_runs_user_idx").on(t.userId, t.createdAt),
+    index("atelier_runs_ok_idx").on(t.ok, t.createdAt),
+  ]
+);
+
+export const atelierSkills = barq.table("atelier_skills", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  enabled: jsonb("enabled").notNull().default([]),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const atelierDocs = barq.table(
+  "atelier_docs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    format: text("format").notNull().default("txt"),
+    bytes: bigint("bytes", { mode: "number" }).notNull().default(0),
+    entries: integer("entries").notNull().default(0),
+    summary: text("summary").notNull().default(""),
+    tree: text("tree").notNull().default(""),
+    corpus: text("corpus").notNull().default(""),
+    report: jsonb("report").notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("atelier_docs_user_idx").on(t.userId, t.createdAt)]
+);
+
+export type AtelierRun = typeof atelierRuns.$inferSelect;
+export type AtelierDoc = typeof atelierDocs.$inferSelect;

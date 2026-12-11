@@ -315,6 +315,51 @@ create table if not exists barq.apex_projects (
 create unique index if not exists apex_projects_slug_uq on barq.apex_projects (slug);
 create index if not exists apex_projects_user_idx on barq.apex_projects (user_id, updated_at);
 create index if not exists apex_projects_public_idx on barq.apex_projects (visibility, views);
+
+/* ═══════════════════════════════════════════════════════════════════════
+ * v20 · NEXUS ATELIER — runs + skills preferences + source documents
+ * (keep in sync with src/db/schema.ts)
+ * ═══════════════════════════════════════════════════════════════════════ */
+
+create table if not exists barq.atelier_runs (
+  id uuid primary key default gen_random_uuid(),
+  user_id text not null references barq.users(id) on delete cascade,
+  goal text not null,
+  mode text not null default 'auto',
+  ok boolean not null default false,
+  degraded boolean not null default false,
+  steps integer not null default 0,
+  model text not null default '',
+  ms integer not null default 0,
+  artifacts integer not null default 0,
+  skills integer not null default 0,
+  answer text not null default '',
+  trace jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists atelier_runs_user_idx on barq.atelier_runs (user_id, created_at);
+create index if not exists atelier_runs_ok_idx on barq.atelier_runs (ok, created_at);
+
+create table if not exists barq.atelier_skills (
+  user_id text primary key references barq.users(id) on delete cascade,
+  enabled jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists barq.atelier_docs (
+  id uuid primary key default gen_random_uuid(),
+  user_id text not null references barq.users(id) on delete cascade,
+  name text not null,
+  format text not null default 'txt',
+  bytes bigint not null default 0,
+  entries integer not null default 0,
+  summary text not null default '',
+  tree text not null default '',
+  corpus text not null default '',
+  report jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists atelier_docs_user_idx on barq.atelier_docs (user_id, created_at);
 `;
 
 const g = globalThis as typeof globalThis & {

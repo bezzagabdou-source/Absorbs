@@ -17,5 +17,12 @@ export async function resolve(specifier, context, next) {
       if (existsSync(cand)) return next(cand, context);
     }
   }
+  // v20 — نسبي بلا امتداد داخل src/ أو nexus-rag/ (مثل ./types → ./types.ts)
+  if (specifier.startsWith(".") && context.parentURL && (context.parentURL.includes("/src/") || context.parentURL.includes("/nexus-rag/"))) {
+    const base = new URL(specifier, context.parentURL);
+    for (const cand of [base.href, base.href + ".ts", base.href + ".tsx", base.href + "/index.ts"]) {
+      if (existsSync(fileURLToPath(cand))) return next(cand, context);
+    }
+  }
   return next(specifier, context);
 }
