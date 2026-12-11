@@ -1,0 +1,53 @@
+--- a/AlgiersNative/Android/app/src/main/cpp/NativeEngine.cpp
++++ b/AlgiersNative/Android/app/src/main/cpp/NativeEngine.cpp
+@@ -3512,7 +3512,9 @@
+     for (const auto& road : world_.GetRoads())
+     {
+         const size_t n = road.waypoints.size();
+-        for (size_t i = 0; i < n; ++i)
++        if (n < 2) continue;
++        const size_t segments = road.closedLoop ? n : n - 1;
++        for (size_t i = 0; i < segments; ++i)
+         {
+             const auto& wa = road.waypoints[i];
+             const auto& wb = road.waypoints[(i + 1) % n];
+@@ -3528,11 +3530,38 @@
+                 const float dz = wa.pos.z - r.y * (wa.halfWidthM + 1.35f);
+                 dumpsters_.push_back({{dx, world_.SampleTerrainHeight(dx, dz), dz}, yaw, 1.0f});
+             }
++            const bool corniche = road.id == "rn11_sablettes_kouba" ||
++                                  road.id == "rn24_bordj_el_kiffan_corniche";
++            if (corniche)
++            {
++                // Sample set-back planting pockets, never the carriageway or water.
++                for (const float t : {0.30f, 0.70f})
++                {
++                    const float setback = Lerp(wa.halfWidthM, wb.halfWidthM, t) + 4.5f;
++                    const float x = Lerp(wa.pos.x, wb.pos.x, t) + r.x * setback;
++                    const float z = Lerp(wa.pos.z, wb.pos.z, t) + r.y * setback;
++                    if (world_.SampleSurfaceType(x, z) != Core::SurfaceType::GardenSoil) continue;
++                    const float y = world_.SampleTerrainHeight(x, z);
++                    if (y < 1.2f || world_.SampleTerrainNormal(x, z).y < 0.88f) continue;
++                    bool blocked = false;
++                    (void)world_.ResolveStaticCollisionsXZ({x, y, z}, 2.0f, blocked);
++                    for (const auto& palm : palms_)
++                        if (LengthXZ(palm.pos - Vec3{x, y, z}) < 7.0f) { blocked = true; break; }
++                    if (!blocked) palms_.push_back({{x, y, z}, yaw + t, 0.88f + t * 0.27f});
++                }
++            }
+             if (i % 4 == 1)
+             {
+                 const float sx = wa.pos.x - r.x * (wa.halfWidthM + 1.15f);
+                 const float sz = wa.pos.z - r.y * (wa.halfWidthM + 1.15f);
+-                signs_.push_back({{sx, world_.SampleTerrainHeight(sx, sz), sz}, yaw, 1.0f});
++                const Vec3 pos{sx, world_.SampleTerrainHeight(sx, sz), sz};
++                signs_.push_back({pos, yaw, 1.0f});
++                const Mat4 sign = Mat4::TransformModel(pos, yaw);
++                // Texture both faces separately so Arabic and French remain legible.
++                decals_.push_back({sign * Mat4::Translate({0, 3.15f, 0.045f}) * Mat4::Scale({1.60f, 0.68f, 1.0f}),
++                                   TEX_SIGN_ROAD, 0.38f, 0.04f, {0.04f, 0.04f, 0.04f}, true});
++                decals_.push_back({sign * Mat4::Translate({0, 3.15f, -0.045f}) * Mat4::RotateY(Core::kPi) * Mat4::Scale({1.60f, 0.68f, 1.0f}),
++                                   TEX_SIGN_ROAD, 0.38f, 0.04f, {0.04f, 0.04f, 0.04f}, true});
+             }
+         }
+     }
