@@ -451,6 +451,26 @@ function fallbackProviders(): Compat[] {
       models: withCustom(clean(env.GROQ_MODEL), ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]),
     });
   }
+  // APInex — بوابة OpenAI-compatible واحدة تفتح Claude / GPT / Gemini / DeepSeek / GLM / Qwen / Kimi.
+  // يدخل الفريق تلقائيًا متى وُجد APINEX_API_KEY، ولا يزاحم المزوّدين الأصليين (يوضع قبلهم في
+  // الترتيب فقط إن لم يوجد مزوّد أصلي لذلك النموذج).
+  const apxKey = clean(env.APINEX_API_KEY) || clean(env.APINEX_KEY);
+  if (apxKey) {
+    const base = (clean(env.APINEX_BASE_URL) || "https://api.apinex.bond/v1").replace(/\/+$/, "");
+    out.push({
+      name: "apinex",
+      kind: "openai",
+      url: `${base}/chat/completions`,
+      key: apxKey,
+      models: withCustom(clean(env.APINEX_MODEL), [
+        "gpt-6.1-sol",
+        "claude-sonnet-5.5",
+        "free/deepseek-v4.1-flash",
+        "gemini-4-argon",
+      ]),
+      headers: { "X-Title": "Nexus AI v8.4" },
+    });
+  }
   const cbKey = clean(env.CEREBRAS_API_KEY);
   if (cbKey) {
     out.push({

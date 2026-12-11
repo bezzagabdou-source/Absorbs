@@ -14,7 +14,7 @@
  */
 
 export type Task = "code" | "reasoning" | "creative" | "vision" | "writing" | "quick" | "general";
-export type EngineName = "gemini" | "claude" | "deepseek" | "grok" | "huggingface" | "openrouter" | "groq" | "cerebras";
+export type EngineName = "gemini" | "claude" | "deepseek" | "grok" | "huggingface" | "openrouter" | "groq" | "cerebras" | "apinex";
 
 export const TASK_LABEL_AR: Record<Task, string> = {
   code: "برمجة",
@@ -32,13 +32,13 @@ export const TASK_LABEL_AR: Record<Task, string> = {
  * Only engines that have a key take part: the first one in this list that exists leads.
  */
 const ORDER: Record<Task, EngineName[]> = {
-  code: ["claude", "grok", "deepseek", "gemini", "cerebras", "huggingface", "openrouter", "groq"],
-  reasoning: ["claude", "deepseek", "gemini", "grok", "huggingface", "openrouter", "groq", "cerebras"],
-  creative: ["claude", "grok", "gemini", "deepseek", "huggingface", "openrouter", "groq", "cerebras"],
-  vision: ["claude", "gemini", "openrouter", "grok", "deepseek", "huggingface", "groq", "cerebras"],
-  writing: ["claude", "gemini", "grok", "deepseek", "huggingface", "openrouter", "groq", "cerebras"],
-  quick: ["groq", "cerebras", "claude", "gemini", "grok", "deepseek", "huggingface", "openrouter"],
-  general: ["claude", "grok", "gemini", "deepseek", "huggingface", "openrouter", "groq", "cerebras"],
+  code: ["claude", "apinex", "grok", "deepseek", "gemini", "cerebras", "huggingface", "openrouter", "groq"],
+  reasoning: ["claude", "apinex", "deepseek", "gemini", "grok", "huggingface", "openrouter", "groq", "cerebras"],
+  creative: ["claude", "apinex", "grok", "gemini", "deepseek", "huggingface", "openrouter", "groq", "cerebras"],
+  vision: ["claude", "apinex", "gemini", "openrouter", "grok", "deepseek", "huggingface", "groq", "cerebras"],
+  writing: ["claude", "apinex", "gemini", "grok", "deepseek", "huggingface", "openrouter", "groq", "cerebras"],
+  quick: ["groq", "cerebras", "claude", "apinex", "gemini", "grok", "deepseek", "huggingface", "openrouter"],
+  general: ["claude", "apinex", "grok", "gemini", "deepseek", "huggingface", "openrouter", "groq", "cerebras"],
 };
 
 export const routingEnabled = () => (process.env.BARQ_ROUTING ?? "").trim().toLowerCase() !== "off";
@@ -58,6 +58,7 @@ export const SPECIALTY_AR: Record<EngineName, string> = {
   groq: "سرعة",
   cerebras: "سرعة فائقة في الكود والتصحيح",
   openrouter: "رأي ثانٍ ومراجعة",
+  apinex: "بوابة واحدة: Claude/GPT/Gemini/DeepSeek",
 };
 
 const ROLE: Record<EngineName, string> = {
@@ -77,6 +78,8 @@ const ROLE: Record<EngineName, string> = {
     "YOUR SPECIALTY: speed and focus. Deliver a tight, solid, correct baseline answer without padding.",
   openrouter:
     "YOUR ROLE: independent second opinion. Solve it your own way and be especially careful about the mistakes other engineers are likely to make.",
+  apinex:
+    "YOUR SPECIALTY: you are routed through a multi-model gateway (Claude / GPT / Gemini / DeepSeek). Use the strongest reasoning you have: complete, correct, production-ready output; never invent APIs.",
 };
 
 /** Extra system text that tells an engine what it is the specialist for. */

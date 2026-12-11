@@ -232,6 +232,31 @@ try {
   bad("المختبر العام", e.message);
 }
 
+/* ─────────── 11 · APInex داخل عقل المحادثة (لا الستوديو فقط) ─────────── */
+try {
+  const fs3 = await import("node:fs/promises");
+  const gem = await fs3.readFile("src/lib/gemini.ts", "utf8");
+  expect(
+    /const apxKey = clean\(env\.APINEX_API_KEY\)/.test(gem) && /name: "apinex"/.test(gem),
+    "APInex ينضم لفريق المحادثة تلقائيًا",
+  );
+  expect(
+    /function fallbackProviders|\(\): Compat\[\]/.test(fs3 ? gem : "") && gem.indexOf('name: "apinex"') > gem.indexOf("function fallbackProviders"),
+    "APInex داخل fallbackProviders (المستخدم في streamGemini)",
+  );
+
+  const tr = await fs3.readFile("src/lib/task-router.ts", "utf8");
+  expect(/\| "apinex"/.test(tr), "EngineName يشمل apinex");
+  expect(/apinex: "بوابة واحدة/.test(tr) && /apinex:\n/.test(tr), "apinex له تخصص ودور");
+  const orders = [...tr.matchAll(/^\s+(code|reasoning|creative|vision|writing|quick|general): \[([^\]]+)\]/gm)];
+  expect(orders.length === 7 && orders.every((m) => m[2].includes('"apinex"')), "apinex في كل مسارات المهام السبعة", `${orders.length}/7`);
+
+  const hlt = await fs3.readFile("src/app/api/health/route.ts", "utf8");
+  expect(/apinex: has\("APINEX_API_KEY"/.test(hlt), "الصحة تُبلّغ عن APInex");
+} catch (e) {
+  bad("APInex في العقل", e.message);
+}
+
 /* ─────────── النتائج ─────────── */
 const pass = results.filter((r) => r.ok).length;
 const fail = results.length - pass;

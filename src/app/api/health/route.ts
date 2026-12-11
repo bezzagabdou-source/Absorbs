@@ -34,6 +34,9 @@ export async function GET() {
     openai: has("OPENAI_API_KEY"),
     deepseek: has("DEEPSEEK_API_KEY"),
     groq: has("GROQ_API_KEY"),
+    apinex: has("APINEX_API_KEY", "APINEX_KEY"),
+    cerebras: has("CEREBRAS_API_KEY"),
+    xai: has("XAI_API_KEY"),
   };
   // v19: vector memory / RAG backend diagnostics (names only, never secrets)
   const memory = {
