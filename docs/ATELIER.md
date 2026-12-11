@@ -187,3 +187,24 @@ src/app/api/atelier/{run,upload,tools,ecosystem,blueprint}/route.ts
 src/db (جداول barq.atelier_runs / atelier_docs / atelier_skills)
 scripts/atelier-smoke.mjs + .github/workflows/atelier-e2e.yml + docs/ATELIER.md
 ```
+
+## 12 · المختبر العام `/atelier` (بلا حساب)
+
+الصفحة الرسمية المحمية هي `/app/atelier` (تحتاج تسجيل دخول). ولهذا أضفنا مسارًا عموميًا
+يُظهر القدرة الحقيقية لأي زائر:
+
+| | |
+|---|---|
+| الصفحة | `/atelier` — واجهة تفاعلية: اختيار أداة → وسائط → نتيجة Markdown + ملفات قابلة للتنزيل |
+| الـ API | `GET /api/atelier/public` (بطاقة القدرات) · `POST` (تشغيل أداة) |
+| الأدوات المتاحة | 16 أداة **آمنة فقط**: blueprint, plan_todo, kb_search, architecture, forge, game_forge, doc_build, android_env, desktop_env, code_analyze, code_check, data_tools, chart_build, ecosystem_scout, read_page, web_search |
+| الممنوع صراحةً | `run_code` · `shell` · `github_push` · `deploy_bundle` ⇒ رد `403 LOGIN_REQUIRED` |
+| الحدود | 12 عملية / 10 دقائق لكل IP · مخرجات ≤ 12,000 حرف · 4 ملفات كحد أقصى |
+| الأسرار | لا تُعاد أبدًا — فقط `{ id, ready }` لكل مزوّد |
+
+**لماذا مهم:** كان المشروع كله خلف تسجيل الدخول، فكان من المستحيل إثبات أي قدرة لزائر جديد.
+هذه الصفحة هي "الديمو" وواجهة الإثبات، ومربوطة من navbar الصفحة الرئيسية بزر **«جرّب الوكيل»**.
+
+**الاختبار (داخل `npm run smoke:atelier`، القسم 10):** وجود الصفحة، اتصالها بالـ API،
+وجود قائمة `PUBLIC_TOOLS` و`rateLimit`، **أن كل أداة معلنة موجودة فعلًا في السجل**،
+**وألا تكون أي أداة تنفيذ مكشوفة** — 6 فحوصات + فحص العدد = 7.
