@@ -89,51 +89,25 @@ static const char* kTimeLabels[4] = { "☀️ ظهر", "🌅 غروب", "🌙 ل
 static const char* kCamLabels[4]  = { "📷 متابعة", "📷 قريبة", "📷 مقصورة", "📷 سينما" };
 
 struct ClassicVehEntry { int slot; int cat; const char* titleAr; const char* thumb; };
-static const ClassicVehEntry kClassicVehicles[44] = {
-    {0,  1, "ياماها TMAX 560 Tech MAX",    "moto_tmax.jpg"},
-    {34, 1, "سكوتر VMS Driver 150",        "moto_driver.jpg"},
-    {35, 1, "سكوتر VMS Coxi 115",          "moto_coxi.jpg"},
-    {36, 1, "سكوتر VMS Jockey 125",        "moto_jockey.jpg"},
-    {31, 1, "دراجة رياضية زرقاء",          "moto_jockey.jpg"},
-    {32, 1, "دراجة الأمن الوطني DGSN",     "moto_police.jpg"},
-    {33, 1, "سكوتر مديني أسود",            "moto_coxi.jpg"},
-    {97, 1, "ياماها R1 آيكون بلو",         "moto_r1.jpg"},
-    {98, 1, "كاواساكي ZX-10R KRT",         "moto_zx10r.jpg"},
-    {99, 1, "ياماها MT-09 سايان",          "moto_mt09.jpg"},
-    {1,  4, "طاكسي العاصمة صفراء 16",      "car_taxi.jpg"},
-    {3,  4, "فولكسفاغن غولف 7 GTI",        "car_golf7.jpg"},
-    {4,  4, "رونو كليو 4 GT Line",         "car_clio4.jpg"},
-    {5,  4, "بيجو 208 الحديثة",            "car_peugeot208.jpg"},
-    {6,  4, "داسيا سانديرو ستيبواي",       "car_sandero.jpg"},
-    {2,  4, "رونو سيمبول رمادية",          "car_symbol.jpg"},
-    {40, 4, "رباعية الأمن الوطني 1548",    "car_bri_suv.jpg"},
-    {7,  4, "سيارة الأمن الوطني DGSN",     "car_police_dz.jpg"},
-    {8,  4, "رباعية BRI للشرطة",           "car_bri_suv.jpg"},
-    {9,  4, "مرسيدس فاخرة C-Class",        "car_symbol.jpg"},
-    {10, 4, "بي إم دبليو 3-Series",        "car_sedan_blue.jpg"},
-    {11, 4, "أودي سيدان A4",               "car_peugeot208.jpg"},
-    {12, 4, "داسيا داستر 4x4",             "car_sandero.jpg"},
-    {13, 4, "تويوتا هايلكس",               "car_sandero.jpg"},
-    {14, 4, "رونو كانغو 16",               "car_peugeot208.jpg"},
-    {15, 4, "فورغون توصيل أبيض",           "car_golf7.jpg"},
-    {16, 4, "كوبيه رياضية البهجة",         "car_clio4.jpg"},
-    {17, 4, "هوندا سيفيك رياضية",          "car_clio4.jpg"},
-    {18, 4, "تويوتا كورولا كلاسيك",        "car_symbol.jpg"},
-    {19, 4, "رباعية سوداء VIP",            "car_vip_black.jpg"},
-    {20, 4, "حافلة إيتوزا ETUSA",          "car_sedan_blue.jpg"},
-    {21, 4, "إسعاف الحماية المدنية",       "car_golf7.jpg"},
-    {22, 4, "فاست باك فاخرة CLA",          "car_peugeot208.jpg"},
-    {23, 4, "كوبيه حمراء فاخرة",           "car_clio4.jpg"},
-    {24, 4, "هايبركار البهجة زرقاء",       "car_hyper_blue.jpg"},
-    {25, 4, "هاتشباك تيربو سوداء",         "car_turbo_black.jpg"},
-    {26, 4, "سيارة فارهة فضية GT",         "car_peugeot208.jpg"},
-    {27, 4, "رباعية رياضية بيضاء",         "car_golf7.jpg"},
-    {28, 4, "كلاسيكية جزائرية عتيقة",      "car_symbol.jpg"},
-    {29, 4, "مدرعة BRI رباعية",            "car_bri_suv.jpg"},
-    {30, 4, "طاكسي كلاسيكية قديمة",        "car_taxi.jpg"},
-    {37, 4, "سيدان زرقاء أصلية (CC0)",     "car_sedan_blue.jpg"},
-    {38, 4, "هاتشباك فضية 5 أبواب",        "car_peugeot208.jpg"},
-    {39, 4, "فورغون العاصمة أبيض",         "car_sandero.jpg"},
+static const ClassicVehEntry kClassicVehicles[18] = {
+    {0,  1, "ياماها TMAX 560 Tech MAX",      "moto_tmax.jpg"},
+    {34, 1, "سكوتر VMS Driver 150",          "moto_driver.jpg"},
+    {35, 1, "سكوتر VMS Coxi 115",            "moto_coxi.jpg"},
+    {36, 1, "سكوتر VMS Jockey 125",          "moto_jockey.jpg"},
+    {97, 1, "ياماها R1 آيكون بلو",           "moto_r1.jpg"},
+    {98, 1, "كاواساكي ZX-10R KRT",           "moto_zx10r.jpg"},
+    {99, 1, "ياماها MT-09 سايان",            "moto_mt09.jpg"},
+    {1,  4, "طاكسي العاصمة صفراء 16",        "car_taxi.jpg"},
+    {3,  4, "فولكسفاغن غولف 7 GTI",          "car_golf7.jpg"},
+    {4,  4, "رونو كليو 4 GT Line",           "car_clio4.jpg"},
+    {5,  4, "بيجو 208 الحديثة",              "car_peugeot208.jpg"},
+    {6,  4, "داسيا سانديرو ستيبواي",         "car_sandero.jpg"},
+    {2,  4, "رونو سيمبول رمادية",            "car_symbol.jpg"},
+    {7,  4, "سيارة الأمن الوطني DGSN",       "car_police_dz.jpg"},
+    {8,  4, "رباعية BRI للشرطة",             "car_bri_suv.jpg"},
+    {24, 4, "سيارة رياضية زرقاء",            "car_hyper_blue.jpg"},
+    {25, 4, "هاتشباك رياضية كلاسيكية",        "car_turbo_black.jpg"},
+    {37, 4, "سيدان زرقاء أصلية (CC0)",       "car_sedan_blue.jpg"},
 };
 
 struct HanoutItem { int idx; int price; const char* emoji; const char* nameAr; const char* effectAr; const char* thumb; };
@@ -154,18 +128,6 @@ static const HanoutItem kHanoutItems[14] = {
     {13, 320, "🚬", "باكي ريم 16 (+5 سجائر)", "+5 سجائر · +15 طاقة", "hanout_rym.jpg"},
 };
 
-static const char* ThumbForUltra(int uid) {
-    if (uid <= 8 || uid == 11 || uid == 12 || uid == 39) return "car_bmw_m4_g82.jpg";
-    if (uid == 9 || uid == 10 || uid == 22 || uid == 29 || uid == 32 || uid == 53 || uid == 54) return "car_amg_g63.jpg";
-    if ((uid >= 30 && uid <= 38) || uid == 16 || uid == 43) return "car_supercar_lambo.jpg";
-    if ((uid >= 45 && uid <= 50) || uid == 40 || uid == 42) return "car_jdm_gtr.jpg";
-    if (uid == 21 || uid == 44) return "car_hyper_blue.jpg";
-    if (uid == 13 || uid == 19 || uid == 24 || uid == 25) return "car_golf7.jpg";
-    if (uid == 18 || uid == 26 || uid == 27) return "car_turbo_black.jpg";
-    if (uid == 51) return "car_peugeot208.jpg";
-    if (uid == 23 || uid == 41 || uid == 52 || uid == 55) return "car_clio4.jpg";
-    return "car_bmw_m4_g82.jpg";
-}
 
 } // namespace
 
@@ -416,7 +378,7 @@ static const char* ThumbForUltra(int uid) {
 
 // Exact AlgiersHudOverlay.java circular radar minimap (incl. Algiers Bay water line z < -375!)
 @interface DzRadarView : UIView {
-    float _tel[212];
+    float _tel[213];
     BOOL _ready;
     int _tick;
 }
@@ -617,8 +579,11 @@ static const char* ThumbForUltra(int uid) {
     int _heroStyle;
     int _showroomCat;
 
-    float _tel[212];
+    float _tel[213];
     NSArray<NSDictionary *> *_missionData;
+    uint32_t _seenAchievementMask;
+    uint32_t _pendingAchievementMask;
+    BOOL _achievementMaskInitialized;
 
     // Voice / Meme subtitle banner timer
     NSString *_voiceSubAr;
@@ -1065,7 +1030,15 @@ static const char* ThumbForUltra(int uid) {
 
 - (void)refreshHud {
     if (!_engine) return;
-    DzEngine_CopyHudTelemetry(_engine, _tel, 212);
+    DzEngine_CopyHudTelemetry(_engine, _tel, 213);
+    const uint32_t currentAchievementMask = static_cast<uint32_t>(std::max(0, (int)roundf(_tel[212])));
+    if (!_inGame || !_achievementMaskInitialized) {
+        _seenAchievementMask = currentAchievementMask;
+        _achievementMaskInitialized = YES;
+    } else {
+        _pendingAchievementMask |= currentAchievementMask & ~_seenAchievementMask;
+        _seenAchievementMask = currentAchievementMask;
+    }
 
     const int glbLoaded = (int)_tel[97];
     const int glbTotal  = _glbLoader ? std::max(100, _glbLoader->GetTotalCount()) : 100;
@@ -1234,6 +1207,24 @@ static const char* ThumbForUltra(int uid) {
         _subBox.hidden = NO;
     } else {
         _lastDialogKey = -1;
+        if (_pendingAchievementMask != 0u && now >= _voiceSubUntil) {
+            static NSString *const achievementTitlesAr[] = {
+                @"أول دينار", @"بداية الحومة", @"وجه معروف", @"حملة كاملة", @"لمّام الدنانير", @"مستكشف القصبة",
+                @"مول الملايين", @"الهيبة", @"أول تعديل", @"معدّل للآخر", @"ستايل البهجة", @"أسطورة العاصمة"
+            };
+            static NSString *const achievementTitlesEn[] = {
+                @"First Dinar", @"Getting Started", @"Known Face", @"Full Campaign", @"Street Collector", @"Casbah Explorer",
+                @"High Roller", @"Street Respect", @"First Upgrade", @"Fully Tuned", @"Fresh Fit", @"Capital Legend"
+            };
+            const unsigned bit = (unsigned)__builtin_ctz(_pendingAchievementMask);
+            _pendingAchievementMask &= ~(1u << bit);
+            if (bit < sizeof(achievementTitlesAr) / sizeof(achievementTitlesAr[0])) {
+                _voiceSubAr = [@"🏆 إنجاز جديد: " stringByAppendingString:achievementTitlesAr[bit]];
+                _voiceSubLat = [@"Achievement unlocked: " stringByAppendingString:achievementTitlesEn[bit]];
+                _voiceSubIsMeme = NO;
+                _voiceSubUntil = now + 4.2;
+            }
+        }
         if (_voiceSubAr.length > 0 && now < _voiceSubUntil) {
             _subArLbl.text = _voiceSubAr;
             _subLatLbl.text = _voiceSubLat ?: @"";
@@ -1597,7 +1588,7 @@ static const char* ThumbForUltra(int uid) {
     _btnMeme     = [self mkTap:@"😂 ميم" sub:nil fill:0xBB8A4F00 stroke:0xFFF5BE16 round:NO blk:^{ [ws openVoicesAndMemes]; }];
     _btnTime     = [self mkTap:@"☀️ ظهر" sub:nil fill:0x990A1D33 stroke:0xCC58B8FF round:NO blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 10, 0); }];
     _btnDist     = [self mkTap:@"📍 حي" sub:nil fill:0x990A2E24 stroke:0xCC3AE892 round:NO blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 11, 0); }];
-    _btnCars     = [self mkTap:@"🚘 97" sub:nil fill:0xCC0D3256 stroke:0xFF3CE0FF round:NO blk:^{ [ws openShowroom]; }];
+    _btnCars     = [self mkTap:@"🚘 مركبات" sub:nil fill:0xCC0D3256 stroke:0xFF3CE0FF round:NO blk:^{ [ws openShowroom]; }];
     _btnArmory   = [self mkTap:@"🔫 أسلحة" sub:nil fill:0xCC4A141C stroke:0xFFFF7B7B round:NO blk:^{ [ws openArmory]; }];
     _btnLacoste  = [self mkTap:@"🐊 بدلة" sub:nil fill:0x99004A28 stroke:0xCC18DC72 round:NO blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 9, 0); }];
     _btnCam      = [self mkTap:@"📷 متابعة" sub:nil fill:0x99102A42 stroke:0xCC74D4FF round:NO blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_SetGraphicsSetting(s->_engine, 21, -1.0f); }];
@@ -2078,12 +2069,12 @@ static const char* ThumbForUltra(int uid) {
     return sv;
 }
 
-#pragma mark - 1. Full 97-Vehicle Showroom
+#pragma mark - 1. Curated 18-Vehicle Showroom
 
 - (void)openShowroom {
     UIScrollView *tabs = [[UIScrollView alloc] init];
     tabs.showsHorizontalScrollIndicator = NO;
-    NSArray<NSString *> *tl = @[@"الكل (100)", @"🔥 BMW M4 & v18 (56)", @"🏍️ دراجات (10)", @"🇩🇿 CC0 / DZ (34)"];
+    NSArray<NSString *> *tl = @[@"🌟 الكل (18)", @"🚗 السيارات (11)", @"🏍️ الدراجات (7)"];
     CGFloat tx = 0;
     for (int i = 0; i < (int)tl.count; ++i) {
         UIButton *tb = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -2099,12 +2090,12 @@ static const char* ThumbForUltra(int uid) {
     }
     tabs.contentSize = CGSizeMake(tx, 26);
 
-    UIScrollView *sv = [self presentModal:@"🚘 معرض الجزائر حومتي — 97 مركبة كاملة" tag:5501 extra:tabs extraH:26];
+    UIScrollView *sv = [self presentModal:@"🚘 معرض المركبات الفعلية — 18 مركبة" tag:5501 extra:tabs extraH:26];
     const CGFloat cw = sv.bounds.size.width;
     const int cols = (cw > 520) ? 4 : 3;
     const CGFloat gap = 7, cardW = (cw - gap * (cols + 1)) / cols, cardH = 110;
     int idx = 0;
-    auto addCard = [&](NSString *name, NSString *meta, NSString *thumb, UIColor *swatch, int slot) {
+    auto addCard = [&](NSString *name, NSString *meta, NSString *thumb, int slot) {
         int r = idx / cols, c = idx % cols; ++idx;
         UIButton *card = [[UIButton alloc] initWithFrame:CGRectMake(gap + c * (cardW + gap), gap + r * (cardH + gap), cardW, cardH)];
         card.tag = slot;
@@ -2117,13 +2108,6 @@ static const char* ThumbForUltra(int uid) {
         iv.image = [self assetImg:[@"textures/shop/" stringByAppendingString:thumb]];
         [card addSubview:iv];
 
-        if (swatch) {
-            UIView *dot = [[UIView alloc] initWithFrame:CGRectMake(cardW - 19, 8, 11, 11)];
-            dot.backgroundColor = swatch; dot.layer.cornerRadius = 5.5;
-            dot.layer.borderColor = [UIColor whiteColor].CGColor; dot.layer.borderWidth = 0.9;
-            dot.userInteractionEnabled = NO;
-            [card addSubview:dot];
-        }
         UILabel *nl = [[UILabel alloc] initWithFrame:CGRectMake(4, 65, cardW - 8, 20)];
         nl.text = name; nl.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightBlack];
         nl.textColor = [UIColor whiteColor]; nl.textAlignment = NSTextAlignmentCenter;
@@ -2138,26 +2122,12 @@ static const char* ThumbForUltra(int uid) {
         [sv addSubview:card];
     };
 
-    if (_showroomCat == 0 || _showroomCat == 1) {
-        const int uCnt = DzUltraCar_GetCount();
-        for (int i = 0; i < uCnt; ++i) {
-            DzUltraCarInfo info{};
-            if (!DzUltraCar_GetInfo(i, &info)) continue;
-            int ch = (int)roundf(info.powerKw * 1.35962f);
-            UIColor *sw = [UIColor colorWithRed:info.paintR/255.0 green:info.paintG/255.0 blue:info.paintB/255.0 alpha:1.0];
-            addCard(StrUTF8(info.nameEn),
-                    [NSString stringWithFormat:@"%d ch · %.0f km/h · %@", ch, info.topSpeedKmh, info.awd ? @"AWD" : @"RWD"],
-                    StrUTF8(ThumbForUltra(i)), sw, 41 + i);
-        }
-    }
-    if (_showroomCat == 0 || _showroomCat == 2 || _showroomCat == 3) {
-        for (int i = 0; i < 44; ++i) {
-            const auto& e = kClassicVehicles[i];
-            if (_showroomCat == 2 && e.cat != 1) continue;
-            if (_showroomCat == 3 && e.cat != 4) continue;
-            addCard(StrUTF8(e.titleAr), e.cat == 1 ? @"🏍️ دراجة · 3D CC0" : @"🇩🇿 سيارة 3D واقعية",
-                    StrUTF8(e.thumb), nil, e.slot);
-        }
+    for (int i = 0; i < 18; ++i) {
+        const auto& e = kClassicVehicles[i];
+        if (_showroomCat == 1 && e.cat != 4) continue;
+        if (_showroomCat == 2 && e.cat != 1) continue;
+        addCard(StrUTF8(e.titleAr), e.cat == 1 ? @"🏍️ دراجة · 3D CC0" : @"🇩🇿 سيارة 3D واقعية",
+                StrUTF8(e.thumb), e.slot);
     }
     sv.contentSize = CGSizeMake(cw, gap + ((idx + cols - 1) / cols) * (cardH + gap));
 }

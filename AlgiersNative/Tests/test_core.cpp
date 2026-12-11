@@ -1,3 +1,4 @@
+#include "AchievementSystem.h"
 #include "AlgiersWorldData.h"
 #include "AlgerianAudioBank.h"
 #include "CharacterMechanics.h"
@@ -406,6 +407,37 @@ int main()
     VehicleControlInput stop{}; stop.brake = 1.0f;
     for (int i = 0; i < 60 * 5; ++i) r1.Step(stop, world, 1.0f / 60.0f);
     Check(r1.GetState().speedKmh < 15.0f, "R1 radial monobloc ABS (dual 320mm) stops the bike cleanly");
+
+    std::cout << "\n[9/9] Testing bilingual campaign achievements...\n";
+    EconomySaveData achievementSave{};
+    uint32_t unlocked = AchievementSystem::Evaluate(achievementSave);
+    Check(kAchievementCount == 12 && unlocked == 0u,
+          "12 achievement rules start locked for a fresh save");
+    achievementSave.collectedPickupsMask = (1u << 0u) | (1u << 2u) | (1u << 4u) | (1u << 6u) |
+                                           (1u << 8u) | (1u << 10u) | (1u << 12u) | (1u << 14u);
+    unlocked = AchievementSystem::Evaluate(achievementSave);
+    Check(AchievementSystem::IsUnlocked(unlocked, AchievementId::FirstDinar) &&
+          AchievementSystem::IsUnlocked(unlocked, AchievementId::StreetCollector) &&
+          AchievementSystem::IsUnlocked(unlocked, AchievementId::CasbahExplorer),
+          "Eight pickups and the Upper Casbah cache unlock their milestones");
+    Check(AchievementSystem::NewlyUnlocked(unlocked, achievementSave) == 0u,
+          "Earned achievements do not reappear as new");
+    achievementSave.completedMissions = 5;
+    achievementSave.dinar = 20000;
+    achievementSave.respectXp = 1000;
+    unlocked = AchievementSystem::Evaluate(achievementSave);
+    Check(AchievementSystem::IsUnlocked(unlocked, AchievementId::FiveMissions) &&
+          AchievementSystem::IsUnlocked(unlocked, AchievementId::HighRoller) &&
+          AchievementSystem::IsUnlocked(unlocked, AchievementId::RespectEarned),
+          "Mission, dinar and respect thresholds unlock at target values");
+    achievementSave.completedMissions = kLamaMissionCount;
+    achievementSave.dinar = 50000;
+    achievementSave.turboLevel = 3;
+    achievementSave.tmaxTuneLevel = 3;
+    achievementSave.unlockedOutfitsMask = 0xFF;
+    unlocked = AchievementSystem::Evaluate(achievementSave);
+    Check(unlocked == kAllAchievementBits,
+          "Campaign completion, max tuning and wardrobe unlock the full achievement set");
 
     std::cout << "\n==============================================================\n";
     std::cout << "TOTAL: " << gPassed << " PASSED, " << gFailed << " FAILED\n";

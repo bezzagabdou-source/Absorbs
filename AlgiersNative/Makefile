@@ -52,7 +52,7 @@ $(AUDIO_SYNTH): Tools/AudioSynth/main.cpp $(CORE_LIB)
 $(PREVIEW_RENDERER): Tools/PreviewRenderer/main.cpp Tools/AssetForge/MeshBuilder.h Tools/AssetForge/AlgiersBuilders.h $(CORE_LIB)
 	$(CXX) $(CXXFLAGS) -ITools/AssetForge Tools/PreviewRenderer/main.cpp $(CORE_LIB) -o $@ $(LDFLAGS)
 
-$(TEST_CORE): Tests/test_core.cpp $(CORE_LIB)
+$(TEST_CORE): Tests/test_core.cpp Source/ElBahdjaCore/Public/AchievementSystem.h $(CORE_LIB)
 	$(CXX) $(CXXFLAGS) Tests/test_core.cpp $(CORE_LIB) -o $@ $(LDFLAGS)
 
 $(TEST_HUMANSKIN): Tests/test_humanskin.cpp Source/ElBahdjaCore/Public/HumanSkin.h Source/ElBahdjaCore/Public/PedestrianAI.h Source/ElBahdjaCore/Public/MissionSystem.h $(CORE_LIB)

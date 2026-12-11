@@ -28,8 +28,10 @@ import android.widget.Toast;
 
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * v9.0.0 "EL HOUMA REALISM" — Ultra-polished Native Android Glassmorphic Modals:
@@ -506,12 +508,12 @@ public final class AlgiersShowroomDialogs {
     }
 
     // =========================================================================
-    // 2) معرض المركبات — VISUAL VEHICLE & MOTORCYCLE SHOWROOM (v18.0.0: 97 Vehicles!)
+    // 2) معرض المركبات — curated asset-backed vehicles with unique previews.
     // =========================================================================
     private static final class VehCard {
         final int slot;
         final boolean isMoto;
-        final int cat; // 1=Moto, 2=German (BMW/AMG/Audi/VW), 3=Supercar/Muscle/JDM, 4=DZ Street/Classic
+        final int cat; // legacy category; display filtering uses class and unique preview asset.
         final int paintArgb; // 0 = no swatch (CC0/classic), non-zero = exact 3D metallic paint swatch!
         final String nameAr, nameEn, tag, asset, specLine;
         final int spd, acc, hnd;
@@ -532,124 +534,30 @@ public final class AlgiersShowroomDialogs {
     }
 
     private static final VehCard[] VEHICLES = {
-        // ==== v18.0.0 HERO & LEGENDARY FLEET (56 ULTRA-DETAILED 100% OPAQUE CARS · slots 41..96!) ====
-        // --- BMW & M Division (10) ---
-        new VehCard(41, 2, 0xFF0A6C48, "BMW M4 Competition G82 (@m4abod)", "BMW M4 G82 Isle of Man Green", "👑 نجمة v18 · 🟡 CSL", "textures/shop/car_bmw_m4_g82.jpg", "530 ch · 302 km/h · طروفيزور M", 97, 96, 97),
-        new VehCard(42, 2, 0xFF8E969E, "بي إم دبليو M4 CSL رمادي مطفي", "BMW M4 CSL Frozen Brooklyn Grey", "🟡 CSL Laser", "textures/shop/car_bmw_m4_g82.jpg", "551 ch · 307 km/h · كاربون", 98, 97, 98),
-        new VehCard(43, 2, 0xFF1248B2, "بي إم دبليو M3 G80 أزرق بورتيماو", "BMW M3 Competition G80 Portimao", "🟡 CSL DRL", "textures/shop/car_bmw_m4_g82.jpg", "510 ch · 290 km/h · xDrive", 95, 95, 96),
-        new VehCard(44, 2, 0xFFD0D62A, "بي إم دبليو M3 CS Touring أصفر", "BMW M3 CS Touring Sao Paulo", "🟡 CSL DRL", "textures/shop/car_bmw_m4_g82.jpg", "551 ch · 300 km/h · AWD", 96, 96, 95),
-        new VehCard(45, 2, 0xFF1C3E2E, "بي إم دبليو M5 CS F90 أخضر داكن", "BMW M5 CS F90 Frozen Green", "🔥 635 ch · 🟡 CSL", "textures/shop/car_bmw_m4_g82.jpg", "635 ch · 305 km/h · V8 AWD", 98, 98, 94),
-        new VehCard(46, 2, 0xFF121418, "بي إم دبليو M8 Competition أسود", "BMW M8 Competition Coupe Black", "🖤 V8 كوبيه", "textures/shop/car_bmw_m4_g82.jpg", "625 ch · 305 km/h · AWD", 98, 97, 93),
-        new VehCard(47, 2, 0xFF6EB2DE, "بي إم دبليو M2 G87 أزرق زاندفورت", "BMW M2 G87 Zandvoort Blue", "🏁 دريفت RWD", "textures/shop/car_bmw_m4_g82.jpg", "480 ch · 285 km/h · RWD", 93, 92, 96),
-        new VehCard(48, 2, 0xFFCCD2DA, "بي إم دبليو M3 E46 GTR الأسطورة", "BMW M3 E46 GTR Legend", "🏆 أسطورة NFS", "textures/shop/car_bmw_m4_g82.jpg", "450 ch · 295 km/h · V8", 94, 92, 97),
-        new VehCard(49, 2, 0xFFBC141C, "بي إم دبليو M3 E92 V8 أحمر", "BMW M3 E92 V8 Melbourne Red", "🔴 V8 صوت نقي", "textures/shop/car_bmw_m4_g82.jpg", "420 ch · 280 km/h · RWD", 92, 90, 95),
-        new VehCard(50, 2, 0xFF181C22, "بي إم دبليو X6 M Mansory", "BMW X6 M Competition Mansory", "💎 SUV مانسوري", "textures/shop/car_amg_g63.jpg", "625 ch · 290 km/h · AWD", 93, 92, 86),
-        // --- Mercedes-AMG & Maybach (8) ---
-        new VehCard(51, 2, 0xFF14161A, "مرسيدس G63 Brabus 800 أسود", "Mercedes-AMG G63 Brabus 800", "👑 برابوس 800", "textures/shop/car_amg_g63.jpg", "799 ch · 240 km/h · V8 4x4", 90, 94, 83),
-        new VehCard(52, 2, 0xFFC4CAD2, "مرسيدس AMG C63 S كوبيه فضي", "Mercedes-AMG C63 S Coupe", "⚡ V8 BiTurbo", "textures/shop/car_bmw_m4_g82.jpg", "510 ch · 290 km/h · RWD", 95, 93, 92),
-        new VehCard(53, 2, 0xFF146072, "مرسيدس AMG GT 63 S E-Perf", "Mercedes-AMG GT 63 S E-Perf", "🔥 843 ch", "textures/shop/car_bmw_m4_g82.jpg", "843 ch · 316 km/h · AWD", 99, 99, 93),
-        new VehCard(54, 2, 0xFFE4BA1C, "مرسيدس AMG A45 S أصفر", "Mercedes-AMG A45 S 4MATIC+", "⚡ هاتشباك نار", "textures/shop/car_golf7.jpg", "421 ch · 270 km/h · 4MATIC", 92, 94, 95),
-        new VehCard(55, 2, 0xFFE6E8EA, "مرسيدس AMG CLS 63 S أبيض لؤلؤي", "Mercedes-AMG CLS 63 S Pearl", "✨ VIP الجزائر", "textures/shop/car_symbol.jpg", "585 ch · 300 km/h · V8", 96, 94, 90),
-        new VehCard(56, 2, 0xFF3E444C, "مرسيدس AMG E63 S Final Ed.", "Mercedes-AMG E63 S Final Ed.", "🖤 إصدار أخير", "textures/shop/car_vip_black.jpg", "612 ch · 300 km/h · AWD", 96, 96, 91),
-        new VehCard(57, 2, 0xFFE05C12, "مرسيدس AMG GT Black Series", "Mercedes-AMG GT Black Series", "🏁 حلبات · 🟡 DRL", "textures/shop/car_supercar_lambo.jpg", "730 ch · 325 km/h · جناح GT", 99, 98, 97),
-        new VehCard(58, 2, 0xFF621422, "مرسيدس مايباخ S680 V12", "Mercedes-Maybach S680 V12", "👑 فخامة ملكية", "textures/shop/car_vip_black.jpg", "612 ch · 250 km/h · V12", 91, 90, 86),
-        // --- Audi RS (6) ---
-        new VehCard(59, 2, 0xFF767C82, "أودي RS6 Avant C8 رمادي ناردو", "Audi RS6 Avant Performance C8", "🔥 عائلية صاروخ", "textures/shop/car_turbo_black.jpg", "630 ch · 305 km/h · Quattro", 97, 96, 93),
-        new VehCard(60, 2, 0xFF3EBA34, "أودي RS3 8Y أخضر كيالامي", "Audi RS3 Sportback Kyalami Green", "🟢 5 سيلندر", "textures/shop/car_golf7.jpg", "400 ch · 290 km/h · Quattro", 94, 95, 95),
-        new VehCard(61, 2, 0xFF521A76, "أودي RS7 C8 بنفسجي ميرلين", "Audi RS7 Sportback Merlin Purple", "💜 كوبيه 4 أبواب", "textures/shop/car_sedan_blue.jpg", "630 ch · 305 km/h · Quattro", 97, 96, 93),
-        new VehCard(62, 2, 0xFF1A6CD4, "أودي R8 V10 Performance", "Audi R8 V10 Performance", "🏎️ V10 أزرق", "textures/shop/car_hyper_blue.jpg", "620 ch · 331 km/h · Quattro", 99, 97, 97),
-        new VehCard(63, 2, 0xFF181A1E, "أودي RS Q8 Mansory أسود", "Audi RS Q8 Mansory Satin Black", "🖤 SUV وحش", "textures/shop/car_amg_g63.jpg", "640 ch · 305 km/h · Quattro", 95, 94, 88),
-        new VehCard(64, 2, 0xFFC61820, "أودي S3 سيدان أحمر تانغو", "Audi S3 Sedan Tango Red", "🔴 سبور 16", "textures/shop/car_clio4.jpg", "333 ch · 250 km/h · Quattro", 89, 90, 93),
-        // --- VW & Cupra / SEAT (6) ---
-        new VehCard(65, 2, 0xFF1252C6, "غولف 8 R أزرق لابيز 4MOTION", "VW Golf 8 R Lapiz Blue 4MOTION", "💙 ملكة الحومة", "textures/shop/car_golf7.jpg", "333 ch · 270 km/h · 💠 LED", 91, 92, 95),
-        new VehCard(66, 2, 0xFFE8EAEC, "غولف 8 GTI كلوب سبورت أبيض", "VW Golf 8 GTI Clubsport White", "⚪ GTI 2025", "textures/shop/car_golf7.jpg", "300 ch · 267 km/h · تيربو", 90, 89, 94),
-        new VehCard(67, 2, 0xFF16181C, "غولف 7.5 R أكرابوفيتش أسود", "VW Golf 7.5 R Akrapovic Black", "🖤 أكرابوفيتش", "textures/shop/car_turbo_black.jpg", "310 ch · 268 km/h · 4MOTION", 90, 91, 95),
-        new VehCard(68, 2, 0xFF2C3A48, "كوبرا / سيات ليون VZ300 DZ", "SEAT / Cupra Leon VZ300 DZ", "🔥 محبوبة دزاير", "textures/shop/car_turbo_black.jpg", "300 ch · 250 km/h · نحاسي", 89, 89, 93),
-        new VehCard(69, 2, 0xFF1A3E54, "كوبرا فورمينتور VZ5 أزرق بترولي", "Cupra Formentor VZ5 Petrol Blue", "⚡ 5 سيلندر", "textures/shop/car_sedan_blue.jpg", "390 ch · 250 km/h · AWD", 92, 93, 91),
-        new VehCard(70, 2, 0xFF687078, "فولكسفاغن تيغوان R-Line 2025", "VW Tiguan R-Line 2025 Dolphin", "🚙 2025 DZ", "textures/shop/car_amg_g63.jpg", "320 ch · 250 km/h · 4MOTION", 88, 87, 88),
-        // --- Supercars, Hypercars & Porsche (10) ---
-        new VehCard(71, 3, 0xFFEA6010, "لامبورغيني هوراكان STO برتقالي", "Lamborghini Huracan STO", "🧡 V10 سوبركار", "textures/shop/car_supercar_lambo.jpg", "639 ch · 310 km/h · جناح GT", 98, 98, 99),
-        new VehCard(72, 3, 0xFF3EC42E, "لامبورغيني أفينتادور SVJ أخضر", "Lamborghini Aventador SVJ", "💚 V12 صاروخ", "textures/shop/car_supercar_lambo.jpg", "770 ch · 352 km/h · AWD", 100, 99, 97),
-        new VehCard(73, 3, 0xFFEEBC12, "لامبورغيني أوروس Performante", "Lamborghini Urus Performante", "💛 Super SUV", "textures/shop/car_amg_g63.jpg", "666 ch · 306 km/h · V8 AWD", 96, 95, 90),
-        new VehCard(74, 3, 0xFFD41218, "فيراري 488 Pista أحمر روسو", "Ferrari 488 Pista Rosso Corsa", "❤️ إيطالية V8", "textures/shop/car_supercar_lambo.jpg", "721 ch · 340 km/h · خط أبيض", 99, 99, 98),
-        new VehCard(75, 3, 0xFFEEC416, "فيراري SF90 Stradale أصفر", "Ferrari SF90 Stradale Giallo", "⚡ 999 ch هايبرد", "textures/shop/car_supercar_lambo.jpg", "999 ch · 340 km/h · 💠 LED", 100, 100, 98),
-        new VehCard(76, 3, 0xFFEC7218, "ماكلارين 720S بابايا برتقالي", "McLaren 720S Papaya Spark", "🧡 أيروديناميك", "textures/shop/car_supercar_lambo.jpg", "721 ch · 341 km/h · RWD", 99, 99, 98),
-        new VehCard(77, 3, 0xFF125CDA, "بوغاتي شيرون Pur Sport أزرق", "Bugatti Chiron Pur Sport", "👑 W16 · 1500 ch", "textures/shop/car_hyper_blue.jpg", "1500 ch · 350 km/h · 💠 LED", 100, 100, 96),
-        new VehCard(78, 3, 0xFFE8ECF0, "كوينيجسيج جيسكو Absolut أبيض", "Koenigsegg Jesko Absolut", "🚀 1625 ch أسرع!", "textures/shop/car_hyper_blue.jpg", "1625 ch · 360 km/h · هايبر", 100, 100, 97),
-        new VehCard(79, 3, 0xFFE4E6E8, "بورش 911 GT3 RS (992)", "Porsche 911 GT3 RS (992)", "🏁 ملكة الحلبات", "textures/shop/car_supercar_lambo.jpg", "525 ch · 296 km/h · 4-Dot LED", 97, 96, 100),
-        new VehCard(80, 3, 0xFF1A8656, "بورش 911 Turbo S أخضر بايثون", "Porsche 911 Turbo S Python", "💚 0-100 في 2.6ث", "textures/shop/car_bmw_m4_g82.jpg", "650 ch · 330 km/h · AWD", 99, 100, 98),
-        // --- American Muscle (5) ---
-        new VehCard(81, 3, 0xFF70128A, "دودج تشالنجر SRT Hellcat", "Dodge Challenger SRT Hellcat", "😈 هيلكات 808 ch", "textures/shop/car_jdm_gtr.jpg", "808 ch · 326 km/h · سوبرتشارج", 98, 97, 86),
-        new VehCard(82, 3, 0xFFBC161C, "دودج تشارجر SRT Redeye أحمر", "Dodge Charger SRT Redeye", "🔥 V8 أمريكي", "textures/shop/car_clio4.jpg", "808 ch · 327 km/h · 4 أبواب", 98, 97, 87),
-        new VehCard(83, 3, 0xFF1472D0, "فورد موستانج شيلبي GT500", "Ford Mustang Shelby GT500", "🐍 شيلبي V8", "textures/shop/car_jdm_gtr.jpg", "771 ch · 290 km/h · خط أبيض", 96, 97, 90),
-        new VehCard(84, 3, 0xFFEABA14, "شيفروليه كامارو ZL1 1LE أصفر", "Chevrolet Camaro ZL1 1LE", "💛 بامبلبي GT", "textures/shop/car_supercar_lambo.jpg", "659 ch · 306 km/h · جناح GT", 96, 95, 93),
-        new VehCard(85, 3, 0xFF16A8D4, "شيفروليه كورفيت C8 Z06 سماوي", "Chevrolet Corvette C8 Z06", "💎 محرك وسطي", "textures/shop/car_hyper_blue.jpg", "680 ch · 314 km/h · V8", 98, 98, 96),
-        // --- JDM Legends (6) ---
-        new VehCard(86, 3, 0xFF124CC0, "نيسان GT-R R35 Nismo أزرق", "Nissan GT-R R35 Nismo", "🐉 غودزيلا JDM", "textures/shop/car_jdm_gtr.jpg", "600 ch · 315 km/h · AWD", 98, 99, 96),
-        new VehCard(87, 3, 0xFF105CD8, "نيسان سكايلاين R34 V-Spec", "Nissan Skyline GT-R R34 V-Spec", "💙 أسطورة بول", "textures/shop/car_jdm_gtr.jpg", "489 ch · 290 km/h · RB26", 95, 94, 96),
-        new VehCard(88, 3, 0xFFE85C12, "تويوتا سوبرا MK4 2JZ برتقالي", "Toyota Supra MK4 Turbo 2JZ", "🧡 2JZ تيربو!", "textures/shop/car_jdm_gtr.jpg", "557 ch · 305 km/h · RWD", 97, 95, 93),
-        new VehCard(89, 3, 0xFFE0E2E4, "تويوتا GR سوبرا A90 أبيض مطفي", "Toyota GR Supra A90 Matte", "🤍 🟡 DRL", "textures/shop/car_jdm_gtr.jpg", "387 ch · 275 km/h · RWD", 92, 92, 94),
-        new VehCard(90, 3, 0xFFCC181E, "مازدا RX-7 FD3S Spirit R أحمر", "Mazda RX-7 FD3S Spirit R", "❤️ دريفت ياباني", "textures/shop/car_jdm_gtr.jpg", "360 ch · 278 km/h · روتاري", 92, 91, 97),
-        new VehCard(91, 3, 0xFF1044BA, "سوبارو إمبريزا WRX STI رالي", "Subaru Impreza WRX STI Rally", "🏁 جنوط ذهبية", "textures/shop/car_jdm_gtr.jpg", "340 ch · 265 km/h · AWD", 90, 91, 95),
-        // --- Modern Algerian Street & Luxury 4x4 (5) ---
-        new VehCard(92, 4, 0xFFE4B616, "بيجو 208 GT 2025 (DZ)", "Peugeot 208 GT 2025 (DZ)", "🦁 أنياب LED", "textures/shop/car_peugeot208.jpg", "156 ch · 215 km/h · 16 DZ", 83, 82, 92),
-        new VehCard(93, 4, 0xFFEC7C12, "رونو ميغان 4 RS Trophy برتقالي", "Renault Megane 4 RS Trophy", "🧡 🟡 DRL سبور", "textures/shop/car_clio4.jpg", "300 ch · 260 km/h · Trophy", 90, 89, 95),
-        new VehCard(94, 4, 0xFF184838, "رانج روفر SV أخضر ملكي", "Range Rover SV Autobiography", "👑 VIP 4x4", "textures/shop/car_amg_g63.jpg", "615 ch · 261 km/h · AWD", 91, 90, 86),
-        new VehCard(95, 4, 0xFFC2A87E, "فورد F-150 رابتور R الصحراء", "Ford F-150 Raptor R Sahara", "🏜️ بيك أب 710 ch", "textures/shop/car_amg_g63.jpg", "710 ch · 210 km/h · 4x4", 88, 92, 82),
-        new VehCard(96, 4, 0xFF9A101E, "ألفا روميو جوليا كوادريفوليو", "Alfa Romeo Giulia Quadrifoglio", "🍀 V6 إيطالي", "textures/shop/car_clio4.jpg", "519 ch · 307 km/h · RWD", 96, 95, 96),
+        // Curated native-engine slots with dedicated previews; legacy aliases are excluded.
+        new VehCard(0,  true, "ياماها TMAX 560 Tech MAX", "Yamaha TMAX 560 Tech MAX", "⭐ ملك العاصمة", "textures/shop/moto_tmax.jpg", 96, 94, 92),
+        new VehCard(34, true, "سكوتر درايفر 150", "VMS Driver 150 GT", "🛵 أصلي 16", "textures/shop/moto_driver.jpg", 74, 78, 95),
+        new VehCard(35, true, "سكوتر كوكسي 115", "VMS Coxi / Cuxi 115", "🛵 حومة 16", "textures/shop/moto_coxi.jpg", 68, 74, 98),
+        new VehCard(36, true, "سكوتر جوكي 125", "VMS Jockey / JOC-i 125", "🛵 شبابية", "textures/shop/moto_jockey.jpg", 72, 80, 96),
+        new VehCard(97, true, "ياماها R1 آيكون بلو 2021", "Yamaha YZF-R1 Icon Blue", "👑 فورزا هايبر · ٢٠٠ حصان", "textures/shop/moto_r1.jpg", 100, 99, 82),
+        new VehCard(98, true, "كاواساكي ZX-10R KRT 2021", "Kawasaki Ninja ZX-10R", "🟢 ٢٠٣ حصان · رام آير", "textures/shop/moto_zx10r.jpg", 100, 99, 84),
+        new VehCard(99, true, "ياماها MT-09 سايان ستورم", "Yamaha MT-09 Cyan Storm", "⚡ CP3 تيربل · ١١٩ حصان", "textures/shop/moto_mt09.jpg", 94, 93, 97),
 
-        // ---- MOTORCYCLES (7) — Real photorealistic studio vehicle photographs ----
-        new VehCard(0,  true, "ياماها TMAX 560 Tech MAX", "Yamaha TMAX 560 Tech MAX",      "⭐ ملك العاصمة",  "textures/shop/moto_tmax.jpg",      96, 94, 92),
-        new VehCard(34, true, "سكوتر درايفر 150",         "VMS Driver 150 GT",             "🛵 أصلي 16",     "textures/shop/moto_driver.jpg",    74, 78, 95),
-        new VehCard(35, true, "سكوتر كوكسي 115",          "VMS Coxi / Cuxi 115",           "🛵 حومة 16",     "textures/shop/moto_coxi.jpg",      68, 74, 98),
-        new VehCard(36, true, "سكوتر جوكي 125",           "VMS Jockey / JOC-i 125",        "🛵 شبابية",      "textures/shop/moto_jockey.jpg",    72, 80, 96),
-        new VehCard(31, true, "دراجة رياضية زرقاء",       "Algiers Blue Sportbike",        "🏍️ رياضية",      "textures/shop/moto_jockey.jpg",    94, 92, 86),
-        new VehCard(32, true, "دراجة الأمن الوطني DGSN",  "DGSN Police Motorcycle",        "🚓 أمن 1548",    "textures/shop/moto_police.jpg",    88, 86, 89),
-        new VehCard(33, true, "سكوتر مديني أسود",         "Urban Matte Black Scooter",     "🛵 حومة",        "textures/shop/moto_coxi.jpg",      66, 72, 95),
-        new VehCard(97, true, "ياماها R1 آيكون بلو 2021",  "Yamaha YZF-R1 Icon Blue",       "👑 فورزا هايبر · ٢٠٠ حصان", "textures/shop/moto_r1.jpg",    100, 99, 82),
-        new VehCard(98, true, "كاواساكي ZX-10R KRT 2021", "Kawasaki Ninja ZX-10R",         "🟢 ٢٠٣ حصان · رام آير",     "textures/shop/moto_zx10r.jpg", 100, 99, 84),
-        new VehCard(99, true, "ياماها MT-09 سايان ستورم",  "Yamaha MT-09 Cyan Storm",       "⚡ CP3 تيربل · ١١٩ حصان",   "textures/shop/moto_mt09.jpg",   94, 93, 97),
-
-        // ---- ICONIC ALGERIAN CARS (34 real photographic preview cards — zero blocky model renders!) ----
-        new VehCard(1,  false, "طاكسي العاصمة صفراء 16",  "Renault Symbol Taxi DZ",        "🚕 أصيلة 16",    "textures/shop/car_taxi.jpg",        76, 72, 84),
-        new VehCard(3,  false, "فولكسفاغن غولف 7 GTI",    "VW Golf 7 GTI Sport",           "🔥 محبوبة الشباب","textures/shop/car_golf7.jpg",       92, 90, 90),
-        new VehCard(4,  false, "رونو كليو 4 GT Line",     "Renault Clio 4 GT Line",        "⚡ مدينة وسرعة", "textures/shop/car_clio4.jpg",       82, 80, 88),
-        new VehCard(5,  false, "بيجو 208 الحديثة",        "Peugeot 208 Allure",            "✨ أنيقة",       "textures/shop/car_peugeot208.jpg",  80, 78, 88),
-        new VehCard(6,  false, "داسيا سانديرو ستيبواي",   "Dacia Sandero Stepway",         "🚙 عملية",       "textures/shop/car_sandero.jpg",     75, 72, 82),
-        new VehCard(2,  false, "رونو سيمبول رمادية",      "Renault Symbol Sedan DZ",       "🚗 كلاسيكية",    "textures/shop/car_symbol.jpg",      76, 72, 84),
-        new VehCard(40, false, "رباعية الأمن الوطني 1548","DGSN Innerscene Police SUV CC0","🆕 شرطة v13",    "textures/shop/car_bri_suv.jpg",     90, 88, 86),
-        new VehCard(7,  false, "سيارة الأمن الوطني DGSN", "DGSN Police Sedan 1548",        "🚨 شرطة 1548",   "textures/shop/car_police_dz.jpg",   88, 86, 85),
-        new VehCard(8,  false, "رباعية BRI للشرطة",       "BRI Police Tactical SUV",       "🚨 BRI",         "textures/shop/car_bri_suv.jpg",     86, 82, 80),
-        new VehCard(9,  false, "مرسيدس فاخرة C-Class",    "Mercedes Executive Sedan",      "💎 VIP",         "textures/shop/car_symbol.jpg",      94, 90, 88),
-        new VehCard(10, false, "بي إم دبليو 3-Series",    "BMW Sport 3-Series",            "🏁 دريفت",       "textures/shop/car_sedan_blue.jpg",  95, 92, 91),
-        new VehCard(11, false, "أودي سيدان A4",           "Audi A4 Premium",               "💎 فاخرة",       "textures/shop/car_peugeot208.jpg",  93, 89, 89),
-        new VehCard(12, false, "داسيا داستر 4x4",         "Dacia Duster SUV",              "🏔️ 4x4",         "textures/shop/car_sandero.jpg",     78, 74, 82),
-        new VehCard(13, false, "تويوتا هايلكس",           "Toyota Hilux Pickup",           "🛻 قوية",        "textures/shop/car_sandero.jpg",     77, 73, 76),
-        new VehCard(14, false, "رونو كانغو 16",           "Renault Kangoo Utility",        "🚐 حانوت",       "textures/shop/car_peugeot208.jpg",  70, 66, 80),
-        new VehCard(15, false, "فورغون توصيل أبيض",       "White Delivery Van",            "🚐 توصيل",       "textures/shop/car_golf7.jpg",       68, 62, 72),
-        new VehCard(16, false, "كوبيه رياضية البهجة",     "Algiers GT Coupe",              "🏎️ GT",          "textures/shop/car_clio4.jpg",       96, 94, 90),
-        new VehCard(17, false, "هوندا سيفيك رياضية",      "Honda Civic Sport",             "⚡ يابانية",     "textures/shop/car_clio4.jpg",       86, 84, 88),
-        new VehCard(18, false, "تويوتا كورولا كلاسيك",    "Toyota Corolla DZ",             "🚗 متينة",       "textures/shop/car_symbol.jpg",      80, 76, 85),
-        new VehCard(19, false, "رباعية سوداء VIP",        "Black Executive SUV",           "🖤 VIP",         "textures/shop/car_vip_black.jpg",   86, 82, 80),
-        new VehCard(20, false, "حافلة إيتوزا ETUSA",      "ETUSA Algiers City Bus",        "🚌 العاصمة",     "textures/shop/car_sedan_blue.jpg",  62, 52, 62),
-        new VehCard(21, false, "إسعاف الحماية المدنية",   "Protection Civile Ambulance",   "🚑 طوارئ",       "textures/shop/car_golf7.jpg",       82, 78, 76),
-        new VehCard(22, false, "فاست باك فاخرة CLA",      "Luxury CLA Fastback",           "🏎️ سريعة",       "textures/shop/car_peugeot208.jpg",  94, 91, 89),
-        new VehCard(23, false, "كوبيه حمراء فاخرة",       "GT Red Supercar Coupe",         "🔴 سوبركار",     "textures/shop/car_clio4.jpg",       97, 96, 91),
-        new VehCard(24, false, "هايبركار البهجة زرقاء",   "El Bahdja Blue Hypercar",       "💎 300+ KM/H",   "textures/shop/car_hyper_blue.jpg", 100, 99, 94),
-        new VehCard(25, false, "هاتشباك تيربو سوداء",     "Hot Hatch Turbo Black",         "🔥 تيربو",       "textures/shop/car_turbo_black.jpg", 91, 90, 92),
-        new VehCard(26, false, "سيارة فارهة فضية GT",     "Silver Grand Tourer",           "✨ فارهة",       "textures/shop/car_peugeot208.jpg",  95, 92, 90),
-        new VehCard(27, false, "رباعية رياضية بيضاء",     "White Sport SUV",               "🚙 سبور",        "textures/shop/car_golf7.jpg",       88, 85, 83),
-        new VehCard(28, false, "كلاسيكية جزائرية عتيقة",  "Algiers Vintage Classic",       "🏛️ تراث",        "textures/shop/car_symbol.jpg",      78, 72, 80),
-        new VehCard(29, false, "مدرعة BRI رباعية",        "BRI Armored 4x4",               "🛡️ مدرعة",       "textures/shop/car_bri_suv.jpg",     80, 74, 72),
-        new VehCard(30, false, "طاكسي كلاسيكية قديمة",    "Vintage Algiers Taxi",          "🚕 زمن جميل",    "textures/shop/car_taxi.jpg",        75, 70, 81),
-        // ---- VERIFIED GITHUB CC0 1.0 REALISTIC 3D CARS (Innerscene 3D Library!) ----
-        new VehCard(37, false, "سيدان زرقاء أصلية (CC0)",  "Innerscene Sedan 16.3K",        "🌐 GitHub CC0",  "textures/shop/car_sedan_blue.jpg",  86, 84, 90),
-        new VehCard(38, false, "هاتشباك فضية 5 أبواب",     "Innerscene Compact Hatch 19.8K","🌐 GitHub CC0",  "textures/shop/car_peugeot208.jpg",  84, 83, 93),
-        new VehCard(39, false, "فورغون العاصمة أبيض",      "Innerscene Fourgon Van 19.9K",  "🌐 GitHub CC0",  "textures/shop/car_sandero.jpg",     72, 66, 76),
+        new VehCard(1, false, "طاكسي العاصمة صفراء 16", "Renault Symbol Taxi DZ", "🚕 أصيلة 16", "textures/shop/car_taxi.jpg", 76, 72, 84),
+        new VehCard(3, false, "فولكسفاغن غولف 7 GTI", "VW Golf 7 GTI Sport", "🔥 محبوبة الشباب", "textures/shop/car_golf7.jpg", 92, 90, 90),
+        new VehCard(4, false, "رونو كليو 4 GT Line", "Renault Clio 4 GT Line", "⚡ مدينة وسرعة", "textures/shop/car_clio4.jpg", 82, 80, 88),
+        new VehCard(5, false, "بيجو 208 الحديثة", "Peugeot 208 Allure", "✨ أنيقة", "textures/shop/car_peugeot208.jpg", 80, 78, 88),
+        new VehCard(6, false, "داسيا سانديرو ستيبواي", "Dacia Sandero Stepway", "🚙 عملية", "textures/shop/car_sandero.jpg", 75, 72, 82),
+        new VehCard(2, false, "رونو سيمبول رمادية", "Renault Symbol Sedan DZ", "🚗 كلاسيكية", "textures/shop/car_symbol.jpg", 76, 72, 84),
+        new VehCard(7, false, "سيارة الأمن الوطني DGSN", "DGSN Police Sedan 1548", "🚨 شرطة 1548", "textures/shop/car_police_dz.jpg", 88, 86, 85),
+        new VehCard(8, false, "رباعية BRI للشرطة", "BRI Police Tactical SUV", "🚨 BRI", "textures/shop/car_bri_suv.jpg", 86, 82, 80),
+        new VehCard(24, false, "سيارة رياضية زرقاء", "Blue Sports Car", "🌐 نموذج CC0", "textures/shop/car_hyper_blue.jpg", 100, 99, 94),
+        new VehCard(25, false, "هاتشباك رياضية كلاسيكية", "Classic Hot Hatch", "🌐 نموذج CC0", "textures/shop/car_turbo_black.jpg", 91, 90, 92),
+        new VehCard(37, false, "سيدان زرقاء أصلية (CC0)", "Innerscene Sedan 16.3K", "🌐 GitHub CC0", "textures/shop/car_sedan_blue.jpg", 86, 84, 90),
     };
 
     public static void openVehicleShowroom(Context ctx, Host host) {
-        final int[] tab = {0}; // 0 = All, 1 = Motorcycles, 2 = Cars
+        final int[] tab = {0}; // 0 = All, 1 = Cars, 2 = Motorcycles
 
         LinearLayout root = new LinearLayout(ctx);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -666,12 +574,12 @@ public final class AlgiersShowroomDialogs {
         LinearLayout tCol = new LinearLayout(ctx);
         tCol.setOrientation(LinearLayout.VERTICAL);
         TextView tvTitle = new TextView(ctx);
-        tvTitle.setText("🚘  معرض المركبات والأساطير  ·  ALGIERS GARAGE (" + VEHICLES.length + ")");
+        tvTitle.setText("🚘  معرض المركبات الفعلية  ·  ALGIERS GARAGE (" + buildShowroomList(0).size() + ")");
         tvTitle.setTextColor(Color.WHITE);
         tvTitle.setTextSize(15.5f);
         tvTitle.setTypeface(null, Typeface.BOLD);
         TextView tvSub = new TextView(ctx);
-        tvSub.setText("BMW M4 G82 (@m4abod) + 55 سيارة جديدة فائقة التفاصيل (100% صلبة ومعتمة) + 41 مركبة جزائرية!");
+        tvSub.setText("اختيارات مرتبطة بموديلات موجودة · لا أسماء وهمية ولا صور مكررة");
         tvSub.setTextColor(0xFF9AD8FF);
         tvSub.setTextSize(10f);
         tCol.addView(tvTitle);
@@ -709,14 +617,7 @@ public final class AlgiersShowroomDialogs {
         final Dialog dlg = createImmersiveDialog(ctx, root, 94, 92);
         btnClose.setOnClickListener(v -> dlg.dismiss());
 
-        final String[] tNames = {
-            "🌟 الكل (" + VEHICLES.length + ")",
-            "👑 جديد v18 (56)",
-            "🇩🇪 BMW/AMG/Audi (30)",
-            "🏎️ سوبركار و JDM (21)",
-            "🚗 الجزائرية (39)",
-            "🏍️ الدراجات (10)"
-        };
+        final String[] tNames = {"🌟 الكل", "🚗 السيارات", "🏍️ الدراجات"};
         final Runnable[] rebuild = new Runnable[1];
         rebuild[0] = () -> {
             tabsRow.removeAllViews();
@@ -724,7 +625,7 @@ public final class AlgiersShowroomDialogs {
                 final int fi = i;
                 boolean sel = (tab[0] == i);
                 TextView pill = new TextView(ctx);
-                pill.setText(tNames[i]);
+                pill.setText(tNames[i] + " (" + buildShowroomList(i).size() + ")");
                 pill.setGravity(Gravity.CENTER);
                 pill.setTextColor(sel ? 0xFF061220 : Color.WHITE);
                 pill.setTextSize(10.6f);
@@ -737,16 +638,7 @@ public final class AlgiersShowroomDialogs {
             }
 
             grid.removeAllViews();
-            List<VehCard> list = new ArrayList<>();
-            for (VehCard vc : VEHICLES) {
-                boolean keep = (tab[0] == 0)
-                        || (tab[0] == 1 && vc.slot >= 41 && vc.slot <= 96)
-                        || (tab[0] == 2 && vc.cat == 2)
-                        || (tab[0] == 3 && vc.cat == 3)
-                        || (tab[0] == 4 && vc.cat == 4)
-                        || (tab[0] == 5 && vc.isMoto);
-                if (keep) list.add(vc);
-            }
+            List<VehCard> list = buildShowroomList(tab[0]);
             int cols = ctx.getResources().getDisplayMetrics().widthPixels > dp(ctx, 760) ? 3 : 2;
             for (int i = 0; i < list.size(); i += cols) {
                 LinearLayout row = new LinearLayout(ctx);
@@ -769,8 +661,21 @@ public final class AlgiersShowroomDialogs {
         dlg.show();
     }
 
+    private static List<VehCard> buildShowroomList(int tab) {
+        List<VehCard> result = new ArrayList<>();
+        Set<String> seenCars = new HashSet<>();
+        Set<String> seenBikes = new HashSet<>();
+        for (VehCard card : VEHICLES) {
+            if (tab == 1 && card.isMoto) continue;
+            if (tab == 2 && !card.isMoto) continue;
+            Set<String> seen = card.isMoto ? seenBikes : seenCars;
+            if (card.asset != null && seen.add(card.asset)) result.add(card);
+        }
+        return result;
+    }
+
     private static View buildVehCard(Context ctx, Host host, Dialog dlg, VehCard vc) {
-        boolean heroBike = (vc.slot == 0 || vc.slot >= 34 || vc.slot >= 97);
+        boolean heroBike = vc.isMoto;
         LinearLayout card = new LinearLayout(ctx);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(makeGradBg(
@@ -842,9 +747,6 @@ public final class AlgiersShowroomDialogs {
         tvEn.setPadding(dp(ctx, 2), 0, dp(ctx, 2), dp(ctx, 4));
         card.addView(tvEn);
 
-        card.addView(makeMiniStatBar(ctx, "سرعة", vc.spd, 0xFF3CE0FF));
-        card.addView(makeMiniStatBar(ctx, "تسارع", vc.acc, 0xFFFACA16));
-        card.addView(makeMiniStatBar(ctx, "تحكم", vc.hnd, 0xFF42F09B));
 
         TextView btnSpawn = new TextView(ctx);
         btnSpawn.setText(vc.isMoto ? "🏍️  إستدعاء وركوب" : "🚗  إستدعاء السيارة");

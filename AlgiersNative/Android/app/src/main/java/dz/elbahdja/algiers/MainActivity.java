@@ -69,6 +69,17 @@ public final class MainActivity extends Activity {
     private boolean saveRestored = false;
     private int lastSavedDirtyCounter = -1;
     private boolean phoneCallActive = false;
+    private int seenAchievementMask = -1;
+    private long nextAchievementToastAtMs = 0L;
+
+    private static final String[] ACHIEVEMENT_TITLES_AR = {
+            "أول دينار", "بداية الحومة", "وجه معروف", "حملة كاملة", "لمّام الدنانير", "مستكشف القصبة",
+            "مول الملايين", "الهيبة", "أول تعديل", "معدّل للآخر", "ستايل البهجة", "أسطورة العاصمة"
+    };
+    private static final String[] ACHIEVEMENT_TITLES_EN = {
+            "First Dinar", "Getting Started", "Known Face", "Full Campaign", "Street Collector", "Casbah Explorer",
+            "High Roller", "Street Respect", "First Upgrade", "Fully Tuned", "Fresh Fit", "Capital Legend"
+    };
 
     private float keyFwd, keyBack, keyLeft, keyRight;
     private boolean keySprint;
@@ -83,6 +94,7 @@ public final class MainActivity extends Activity {
                     String vehName = NativeBridge.nativeGetActiveVehicleNameAr();
                     boolean mutedNow = (audio != null && audio.isMuted());
                     hudView.updateTelemetry(hudTelemetry, plate, vehName, mutedNow);
+                    notifyNewAchievement();
                     if (contextPanels != null) {
                         contextPanels.updateState(hudTelemetry, audio);
                     }
@@ -139,6 +151,23 @@ public final class MainActivity extends Activity {
             uiHandler.postDelayed(this, started ? 25L : 180L);
         }
     };
+
+    private void notifyNewAchievement() {
+        if (hudTelemetry.length <= NativeBridge.HUD_ACHIEVEMENT_MASK_INDEX || hudView == null) return;
+        SharedPreferences prefs = getSharedPreferences(SAVE_PREFS, Context.MODE_PRIVATE);
+        if (seenAchievementMask < 0) seenAchievementMask = prefs.getInt("achievements_unlocked_v1", 0);
+        final int earned = Math.round(hudTelemetry[NativeBridge.HUD_ACHIEVEMENT_MASK_INDEX]);
+        final int fresh = earned & ~seenAchievementMask;
+        final long now = System.currentTimeMillis();
+        if (fresh == 0 || now < nextAchievementToastAtMs) return;
+        final int bit = Integer.numberOfTrailingZeros(fresh);
+        if (bit >= ACHIEVEMENT_TITLES_AR.length) return;
+        seenAchievementMask |= 1 << bit;
+        prefs.edit().putInt("achievements_unlocked_v1", seenAchievementMask).apply();
+        nextAchievementToastAtMs = now + 4200L;
+        hudView.showSubtitle("🏆 إنجاز جديد: " + ACHIEVEMENT_TITLES_AR[bit],
+                "Achievement unlocked: " + ACHIEVEMENT_TITLES_EN[bit], true, 4000L);
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {

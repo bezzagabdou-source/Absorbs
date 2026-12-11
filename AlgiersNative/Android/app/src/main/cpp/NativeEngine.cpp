@@ -1,4 +1,5 @@
 #include "NativeEngine.h"
+#include "AchievementSystem.h"
 #include "AlgiersBuilders.h"
 #include "GraphicsConfig.h"
 #include "ShadersGLES.h"
@@ -329,8 +330,8 @@ NativeEngine::NativeEngine()
     }
 
     // Pre-size HUD telemetry buffer (160 floats: 0..127 v5 compatible + 128..159 v6 missions/debug!)
-    // v20.2.0: 212 floats — 208 legacy + s[208..211] Bordj El Kiffan interior/SETRAM proximity telemetry
-    hudSnapshot_.assign(212, 0.0f);
+    // 213-float HUD ABI: existing telemetry plus [212] deterministic campaign-achievement mask.
+    hudSnapshot_.assign(213, 0.0f);
     npcVisCache_.reserve(256);
     useExtHumans_ = true;
     heroGlbStyle_ = 0; // Slot 60: neutral upright realistic young man ("Lama")!
@@ -4982,8 +4983,13 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
         }
         case SET_GARAGE_VEHICLE:
         {
+            // Explicit garage IDs only: legacy 41..96 aliases pointed at unrelated GLBs.
+            if (!std::isfinite(value)) break;
+            const float rounded = std::round(value);
+            if (rounded < 0.0f || rounded > 99.0f || std::abs(value - rounded) > 1.0e-3f) break;
+            const int v = static_cast<int>(rounded);
+            if (!(v == 0 || (v >= 1 && v <= 40) || (v >= 97 && v <= 99))) break;
             { std::lock_guard<std::mutex> slk(shieldMtx_); shield_.GrantTeleportToken(18); }
-            const int v = static_cast<int>(std::round(value));
             const int prevIdx = activeVehicleIdx_;
             const Vec3 rawBase = IsTwoWheelerIndex(prevIdx) ? ActiveTwoWheeler()->GetPosition()
                                : (IsCarIndex(prevIdx)) ? cars_[static_cast<size_t>(prevIdx - 1)].GetState().position
@@ -5025,24 +5031,6 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
                 // v12.0.0: Persist exact GLB model & color PER CAR (never reverts or morphs when exiting!)
                 carGlbSlot_[physIdx] = chosenGlb;
                 carUltraId_[physIdx] = -1;
-                carWheelSpin_[physIdx] = 0.0f;
-                carSteerRad_[physIdx] = 0.0f;
-                customCarGlbOverride_ = -1;
-                carHidden_[physIdx] = false;
-                cars_[static_cast<size_t>(physIdx)].Reset(basePos, yaw, world_);
-                activeVehicleIdx_ = 1 + physIdx;
-                wheelSpinRad_ = 0.0f;
-                steerSmoothRad_ = 0.0f;
-                hero_.BeginMountVehicle(activeVehicleIdx_, false);
-                PushAudio(AE_CAR_DOOR_SLAM);
-                PushAudio(AE_HORN_DZ);
-            }
-            else if (v >= 41 && v < 41 + ULTRA_CAR_COUNT)
-            {
-                // v18.0.0: 56 Ultra-Detailed Opaque Legendary Cars (slot 41 = #0 BMW M4 Competition G82 @m4abod .. slot 96 = #55!)
-                const int ultraId = v - 41;
-                const int physIdx = (ultraId == 0) ? 0 : (1 + ((ultraId - 1) % std::max(1, static_cast<int>(cars_.size()) - 1)));
-                carUltraId_[physIdx] = ultraId;
                 carWheelSpin_[physIdx] = 0.0f;
                 carSteerRad_[physIdx] = 0.0f;
                 customCarGlbOverride_ = -1;
@@ -7616,10 +7604,11 @@ void NativeEngine::StepSimulation(float dt)
                 s[211] = (dTram <= 13.0f) ? 1.0f : 0.0f;                                          // SETRAM Citadis 402 station nearby
             }
         }
+        if (s.size() > 212)
+            s[212] = static_cast<float>(Core::AchievementSystem::Evaluate(missions_.GetSave()));
 
         // Pack 8 radar-anchored player vehicles (x, z) at indices [32..47]: TMAX + 7 Algerian cars.
-        // (v21.0.0: the 3 hyperbikes are surfaced via s[9] activeVehicleIdx_ == 8..10 + activeVehNameAr_ / s[4] speed —
-        //  the 212-float HUD ABI is full, so no new minimap pairs are added.)
+        // Hyperbikes remain reported through the active vehicle index/name telemetry.
         s[32] = tmax_.GetState().position.x;
         s[33] = tmax_.GetState().position.z;
         for (size_t i = 0; i < 7 && i < cars_.size(); ++i)
