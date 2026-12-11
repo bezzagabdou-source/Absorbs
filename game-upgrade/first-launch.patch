@@ -1,0 +1,30 @@
+--- a/AlgiersNative/Android/app/src/main/java/dz/elbahdja/algiers/AlgiersGtaIntroView.java
++++ b/AlgiersNative/Android/app/src/main/java/dz/elbahdja/algiers/AlgiersGtaIntroView.java
+@@ -64,10 +64,10 @@
+ 
+     private static final SlideSpec[] SLIDES = new SlideSpec[] {
+         new SlideSpec(
+-            "textures/intro_01_casbah.jpg",
++            "textures/algiers-golden-bay.jpg",
+             "WILAYA 16  ·  ALGIERS  ·  EL BAHJA",
+-            "القصبة العتيقة",
+-            "ALGER LA BLANCHE",
++            "خليج الجزائر الذهبي",
++            "THE GOLDEN BAY",
+             "مقام الشهيد  ·  البحر الأبيض المتوسط  ·  ظلال 2048 HD",
+             -0.014f, 0.014f, 0xFFE8C268
+         ),
+--- a/AlgiersNative/iOS/Sources/GameViewController.mm
++++ b/AlgiersNative/iOS/Sources/GameViewController.mm
+@@ -1461,9 +1461,9 @@
+ }
+ 
+ - (void)showIntroSlide:(int)idx {
+-    static const char* kImgs[4] = { "textures/intro_01_casbah.jpg", "textures/intro_02_hero.jpg",
++    static const char* kImgs[4] = { "textures/algiers-golden-bay.jpg", "textures/intro_02_hero.jpg",
+                                     "textures/intro_03_chase.jpg",  "textures/intro_04_djamaa.jpg" };
+-    static const char* kT[4] = { "القصبة والجزائر البهجة 16 🇩🇿", "لاما · بطل الحومة ببدلة لاكوست 🐊",
++    static const char* kT[4] = { "خليج الجزائر الذهبي 🇩🇿", "لاما · بطل الحومة ببدلة لاكوست 🐊",
+                                  "مطاردات الأمن الوطني DGSN 1548 🚔", "جامع الجزائر ومقام الشهيد 🕌" };
+     static const char* kS[4] = {
+         "استكشف 24 حيًا عاصميًا حقيقيًا من باب الوادي إلى حيدرة والصابلات وحانوت عمي عمر.",
