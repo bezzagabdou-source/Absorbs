@@ -7,7 +7,7 @@
 - Added 12 deterministic bilingual campaign achievements based on existing save fields: mission completion, cash pickups/Casbah cache, balance, respect, vehicle upgrades, and outfits. Android and iOS HUDs announce new achievements; the native engine exports an unlock mask at telemetry index 212 (213-float ABI).
 - Curated both vehicle showrooms to 18 asset-backed entries (11 cars, 7 motorcycles) with unique preview images. Garage selection rejects retired 41–96 aliases that could spawn unrelated GLBs; display names were refreshed to match the catalog.
 - iOS preview identity: `24.2.0` / build `29`, minimum iOS `16.0`; unsigned arm64 IPA requires signing before installation.
-- Verification: Core 63/63, HumanSkin 104/104, Security 60/60, RenderDevice 28/28; WorldValidator reports 0 violations. iOS arm64 IPA CI is triggered by the release commit; no physical iPhone/A13 test is claimed.
+- Verification: Core 63/63, HumanSkin 104/104, Security 60/60, RenderDevice 28/28; WorldValidator reports 0 violations. iOS arm64 IPA compile, package, and bundle checks passed in GitHub Actions run `48805138566`; no physical iPhone/A13 test or Android APK build is claimed.
 
 ## `v24.1.0` (2026-12-10) — *Continuous Vehicle Collision + Android Child-NPC Removal*
 
