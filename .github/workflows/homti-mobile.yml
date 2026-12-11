@@ -1,0 +1,780 @@
+name: ALGER HOMTI mobile preview
+
+on:
+  push:
+    branches: [arena/ac0ab953-absorbs]
+    paths: ['game-upgrade/**', '.github/workflows/homti-mobile.yml']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Create a downloadable GitHub prerelease after both builds pass
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Materialize pinned game source and apply the upgrade
+        run: bash game-upgrade/prepare-source.sh
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install ffmpeg, glslang-tools, Pillow, NumPy, edge-tts & gTTS for 2K PBR, shader checks & fluent AI Arabic voices
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg glslang-tools python3-pil python3-numpy python3-pip fonts-dejavu-core
+          python3 -m pip install --break-system-packages -q edge-tts gTTS || python3 -m pip install -q edge-tts gTTS || true
+
+      - name: Validate ALL 12 OpenGL ES 3.00 shaders with Khronos glslangValidator (compile + link gate)
+        run: |
+          python3 AlgiersNative/Tools/validate_shaders.py
+
+      - name: Audit zero Google TTS, zero hardcoded API keys & zero WebView/JS inside AlgiersNative
+        run: |
+          if grep -rnE "TextToSpeech|TTS_SERVICE" AlgiersNative/Android/app/src/main/; then
+            echo "[FAIL] Forbidden Google TextToSpeech reference found!"
+            exit 1
+          fi
+          if grep -rnE "gsk_[A-Za-z0-9]{20,}" AlgiersNative/; then
+            echo "[FAIL] Hardcoded Groq API key detected inside AlgiersNative!"
+            exit 1
+          fi
+          if find AlgiersNative -type f \( -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.html' \) | grep -q .; then
+            echo "[FAIL] Unexpected web file inside AlgiersNative!"
+            exit 1
+          fi
+          echo "[PASS] Zero Google TTS, zero hardcoded API keys, and zero web files confirmed."
+
+      - name: Verify C++20 Core, 83 Unit Tests & WorldValidator (0 Violations Gate)
+        working-directory: AlgiersNative
+        run: |
+          make clean
+          make -j2 test
+          make clean
+
+      - name: Stage 52 2K HD Textures, 40 Shop/Showroom Cards (incl. v21 hyperbikes), Maqam Splash, Poly Haven PBR & 106 Realistic CC0 GLB Models
+        run: |
+          ASSETS="AlgiersNative/Android/app/src/main/assets"
+          rm -rf "$ASSETS"
+          mkdir -p "$ASSETS/audio" "$ASSETS/textures" "$ASSETS/textures/shop" "$ASSETS/models_hd" "$ASSETS/splash" "$ASSETS/data"
+
+          # Native C++ AudioSynth engine & mechanical foley + v9.0.0 physical street/Hanout SFX (29 WAVs)
+          cp AlgiersNative/Content/Audio/*.wav "$ASSETS/audio/"
+
+          # Stage core 2K HD textures + Maqam splash drawable + logo + launcher icons + 106 CC0 GLBs (96 catalog + 10 GitHub CC0 realistic cars)
+          python3 AlgiersNative/Tools/fetch_ultra_assets.py "$ASSETS"
+
+          # v9.0.0..v15.0.0: Photoreal Algerian world textures + GTA Intro slides + AAA Lobby backdrop
+          for f in T_Algeria_Flag_Cloth_D.jpg T_Hanout_AmmiOmar_D.jpg T_DGSN_Police_Sign_D.jpg \
+                   T_Algiers_Ground_Real_D.jpg T_Algiers_Asphalt_Cracked_D.jpg T_Algiers_Wall_Street_D.jpg \
+                   T_Algerian_Brick_Yajour_D.jpg T_Algiers_Facade_Rich_D.jpg T_Dz_SidewalkTile.jpg \
+                   T_Dz_Houma_Signs_D.jpg T_Dz_Houma_Signs2_D.jpg \
+                   T_Dz_Clay_Plaster_D.jpg T_Dz_Club_Mural_1.jpg T_Dz_Club_Mural_2.jpg \
+                   intro_01_casbah.jpg intro_02_hero.jpg intro_03_chase.jpg intro_04_djamaa.jpg \
+                   lobby_hero_bg.jpg; do
+            cp -f "AlgiersNative/Content/Textures/$f" "$ASSETS/textures/$f"
+            rm -f "$ASSETS/textures/${f%.jpg}.png"
+          done
+          # Stage upgraded Algiers weathered concrete plaza slab texture as crisp JPEG (1024x1024, replaces old patio grid!)
+          ffmpeg -y -v error -i AlgiersNative/Content/Textures/T_Algiers_PlazaGranite_D.png -q:v 2 "$ASSETS/textures/T_Algiers_PlazaGranite_D.jpg"
+          rm -f "$ASSETS/textures/T_Algiers_PlazaGranite_D.png"
+          cp -f AlgiersNative/Content/Textures/shop/*.jpg "$ASSETS/textures/shop/"
+
+          # v13.0.0+v20.0.0+v20.1.0: Stage 10 verified GitHub CC0 realistic 3D cars (slots 96..105 -> 106 total GLBs!)
+          python3 - << 'PY'
+          import json, os, shutil
+          assets = "AlgiersNative/Android/app/src/main/assets"
+          man_path = os.path.join(assets, "models_hd", "manifest.json")
+          with open(man_path, "r", encoding="utf-8") as f:
+              man = json.load(f)
+          models = [m for m in man.get("models", []) if m.get("slot", -1) < 96]
+          extras = [
+              (96, "GH_Innerscene_Sedan.glb",     4.55, 16300, "سيدان زرقاء أصلية (CC0)",    "Innerscene Sedan (GitHub CC0)"),
+              (97, "GH_Innerscene_Hatch.glb",     4.18, 19770, "هاتشباك فضية 5 أبواب",       "Innerscene Compact Hatch (GitHub CC0)"),
+              (98, "GH_Innerscene_Fourgon.glb",   5.20, 19937, "فورغون العاصمة أبيض",        "Innerscene Fourgon Van (GitHub CC0)"),
+              (99, "GH_Innerscene_PoliceSUV.glb", 4.78, 20334, "رباعية الأمن الوطني 1548",   "Innerscene DGSN Police SUV (GitHub CC0)"),
+              (100, "GH_Innerscene_RedSedan.glb",   4.84, 132082, "سيدان حمراء واقعية (CC0)",   "Innerscene Real Sedan (GitHub CC0)"),
+              (101, "GH_Innerscene_BlueHatch.glb",  4.29, 130902, "هاتشباك زرقاء واقعية (CC0)", "Innerscene Real Hatch (GitHub CC0)"),
+              (102, "GH_Innerscene_CharcoalSUV.glb", 4.79, 133178, "SUV فحمية واقعية (CC0)",    "Innerscene Real SUV (GitHub CC0)"),
+              (103, "GH_Innerscene_CrewPickup.glb", 5.73, 145816, "بيك أب مكشوف (CC0)",         "Innerscene Crew Pickup (GitHub CC0)"),
+              (104, "GH_SpectralGTRS.glb",          4.70, 151722, "سبكترال GT RS (CC0)",        "Spectral GT-RS (GitHub CC0)"),
+              (105, "GH_KhronosCarConcept.glb",     4.55, 213347, "سيارة خورنوس الكونسبت (CC0)", "Khronos Car Concept (GitHub CC0)"),
+          ]
+          for slot, fname, tm, tris, lar, len_ in extras:
+              src = os.path.join("AlgiersNative/Content/Models", fname)
+              dst = os.path.join(assets, "models_hd", fname)
+              shutil.copy2(src, dst)
+              models.append({
+                  "slot": slot,
+                  "file": fname,
+                  "bytes": os.path.getsize(dst),
+                  "triangles": tris,
+                  "targetMeters": tm,
+                  "fitAxis": "max",
+                  "kind": "car",
+                  "yawFixRad": 3.1416,
+                  "labelAr": lar,
+                  "labelEn": len_,
+                  "license": "CC0-1.0 (Innerscene 3D Library via GitHub)",
+              })
+          man["models"] = models
+          man["count"] = len(models)
+          man["totalTriangles"] = sum(int(m.get("triangles", 0)) for m in models)
+          with open(man_path, "w", encoding="utf-8") as f:
+              json.dump(man, f, ensure_ascii=False, indent=2)
+          print(f"Staged {len(models)} total CC0 GLBs (incl. 10 GitHub CC0 realistic cars!)")
+          PY
+
+          # Authentic golden-hour Maqam Echahid HD splash art
+          if [ -f AlgiersNative/Content/Textures/T_Maqam_Splash_HD.jpg ]; then
+            ffmpeg -y -v error -i AlgiersNative/Content/Textures/T_Maqam_Splash_HD.jpg \
+              -vf "scale='min(1920,iw)':-2:flags=lanczos" -q:v 2 "$ASSETS/splash/ElBahdja_Splash.jpg"
+          else
+            ffmpeg -y -v error -i AlgiersNative/Content/Splash/ElBahdja_Splash.png \
+              -vf "scale='min(1920,iw)':-2:flags=lanczos" -q:v 2 "$ASSETS/splash/ElBahdja_Splash.jpg"
+          fi
+
+          cp AlgiersNative/Data/*.json "$ASSETS/data/"
+          du -sh "$ASSETS" "$ASSETS/textures" "$ASSETS/models_hd"
+          ls -lh "$ASSETS/textures/" | head -n 55
+
+      - name: Fetch, validate & normalize COMPLETE real human Algerian Adhan, Chaabi cafe singing, voices, memes & SFX
+        run: |
+          ASSETS="AlgiersNative/Android/app/src/main/assets"
+          python3 AlgiersNative/Tools/fetch_real_human_audio.py "$ASSETS/audio"
+          ADHAN_FILE="$ASSETS/audio/human/adhan_algiers.ogg"
+          ADHAN_DUR=$(ffprobe -v error -select_streams a:0 -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$ADHAN_FILE")
+          echo "[ADHAN CHECK] Full duration = ${ADHAN_DUR}s"
+          python3 -c "d=float('${ADHAN_DUR}'); assert 95.0 <= d <= 340.0, f'Truncated/invalid Adhan duration: {d}s'"
+          CHAABI_CNT=$(ls -1 "$ASSETS/audio/human"/chaabi_*.ogg 2>/dev/null | wc -l || true)
+          if [ "$CHAABI_CNT" -lt 1 ]; then
+            echo "[CHAABI RETRY] Transient audio fetch miss — retrying once after 5s..."
+            sleep 5
+            python3 AlgiersNative/Tools/fetch_real_human_audio.py "$ASSETS/audio"
+            CHAABI_CNT=$(ls -1 "$ASSETS/audio/human"/chaabi_*.ogg 2>/dev/null | wc -l || true)
+          fi
+          echo "[CHAABI CHECK] Real CC0/PD Chaabi tracks bundled = ${CHAABI_CNT}"
+          du -sh "$ASSETS" "$ASSETS"/* "$ASSETS/audio/human" "$ASSETS/audio/sfx_real"
+          cat "$ASSETS/audio/human/audio_manifest.json"
+          test -f "$ASSETS/audio/human/chaabi_playlist.json" && cat "$ASSETS/audio/human/chaabi_playlist.json" || true
+
+      - name: Generate 48 Fluent Neural AI Arabic/Algerian Mission Voice Clips (LAMA 24-Mission Campaign)
+        run: |
+          ASSETS="AlgiersNative/Android/app/src/main/assets"
+          mkdir -p "$ASSETS/audio/missions"
+          python3 AlgiersNative/Tools/generate_lama_mission_voices.py \
+            "$ASSETS/audio/missions" \
+            "$ASSETS/data/lama_missions_manifest.json"
+          MCNT=$(ls -1 "$ASSETS/audio/missions"/m*.ogg 2>/dev/null | wc -l || true)
+          echo "[LAMA VOICES CHECK] Generated ${MCNT} offline OGG mission voice clips"
+          test "$MCNT" -ge 48
+          du -sh "$ASSETS/audio/missions"
+
+      - name: Generate 12 Offline Neural Arabic/Darija Voices for حانوت عمي عمر (Hanout Ammi Omar)
+        run: |
+          ASSETS="AlgiersNative/Android/app/src/main/assets"
+          mkdir -p "$ASSETS/audio/hanout"
+          python3 AlgiersNative/Tools/generate_hanout_voices.py \
+            "$ASSETS/audio/hanout" \
+            "$ASSETS/data/hanout_voices.json"
+          HCNT=$(ls -1 "$ASSETS/audio/hanout"/*.ogg 2>/dev/null | wc -l || true)
+          echo "[HANOUT AMMI OMAR VOICES] Generated ${HCNT} offline OGG dialogue clips"
+          test "$HCNT" -ge 12
+          du -sh "$ASSETS/audio/hanout"
+
+      - name: Install Android NDK 26 & CMake 3.22.1
+        run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "ndk;26.3.11579264" \
+            "cmake;3.22.1"
+
+      - name: Generate Release Signing Keystore & Pin Certificate SHA-256 (persistent via secret when configured)
+        env:
+          ELBAHDJA_KEYSTORE_B64: ${{ secrets.ELBAHDJA_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ELBAHDJA_KS_PASS }}
+          KEY_PASS: ${{ secrets.ELBAHDJA_KEY_PASS }}
+          KEY_ALIAS: ${{ vars.ELBAHDJA_KEY_ALIAS }}
+        run: |
+          if [ -n "$ELBAHDJA_KEYSTORE_B64" ]; then
+            : "${KS_PASS:?Set ELBAHDJA_KS_PASS}" "${KEY_PASS:?Set ELBAHDJA_KEY_PASS}" "${KEY_ALIAS:?Set ELBAHDJA_KEY_ALIAS}"
+            printf '%s' "$ELBAHDJA_KEYSTORE_B64" | base64 -d > /tmp/elbahdja-release.jks
+            echo "[SIGN] Using persistent repository release keystore!"
+          else
+            KS_PASS=$(openssl rand -hex 24)
+            KEY_PASS=$KS_PASS
+            KEY_ALIAS=elbahdja-preview
+            echo "::add-mask::$KS_PASS"
+            keytool -genkeypair -v \
+              -keystore /tmp/elbahdja-release.jks \
+              -storepass "$KS_PASS" \
+              -keypass "$KEY_PASS" \
+              -alias "$KEY_ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=ALGER HOMTI 16, OU=AlgiersNative, O=ElBahdja, L=Algiers, C=DZ"
+            echo "[SIGN] Generated fresh RSA-2048 release keystore (set ELBAHDJA_KEYSTORE_B64 secret for in-place updates)."
+          fi
+          printf 'ELBAHDJA_KS_PASS=%s\nELBAHDJA_KEY_PASS=%s\nELBAHDJA_KEY_ALIAS=%s\n' "$KS_PASS" "$KEY_PASS" "$KEY_ALIAS" >> "$GITHUB_ENV"
+          CERT_SHA=$(LC_ALL=C keytool -list -v -keystore /tmp/elbahdja-release.jks -storepass "$KS_PASS" -alias "$KEY_ALIAS" \
+            | awk '/SHA256:/{print $2; exit}' | tr -d ':' | tr 'A-F' 'a-f')
+          [[ "$CERT_SHA" =~ ^[0-9a-f]{64}$ ]]
+          echo "ELBAHDJA_CERT_SHA256=${CERT_SHA}" >> "$GITHUB_ENV"
+          echo "[DZAIR-SHIELD] Pinned release certificate SHA-256 = ${CERT_SHA:0:16}..."
+
+      - name: Synthesize Original Cinematic Andalusi-Orchestral Intro & Lobby Theme (intro_theme.ogg)
+        run: |
+          python3 AlgiersNative/Tools/generate_intro_music.py \
+            AlgiersNative/Android/app/src/main/assets/audio/intro_theme.ogg
+          ls -lh AlgiersNative/Android/app/src/main/assets/audio/intro_theme.ogg
+
+      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v19.0.0)
+        run: |
+          python3 AlgiersNative/Tools/generate_integrity_manifest.py \
+            AlgiersNative/Android/app/src/main/assets 19.0.0
+          python3 AlgiersNative/Tools/generate_integrity_manifest.py \
+            AlgiersNative/Android/app/src/main/assets --verify
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Compile Hardened Native C++20 NDK (.so) & Package V1+V2+V3 Signed Release APK
+        working-directory: AlgiersNative/Android
+        env:
+          ELBAHDJA_KEYSTORE: /tmp/elbahdja-release.jks
+        run: |
+          set -o pipefail
+          if ! gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/gradle.log; then
+            python3 - << 'PY'
+          import re
+          txt = open('/tmp/gradle.log', errors='replace').read().splitlines()
+          hits = [l.strip() for l in txt if re.search(r'(FAILURE:|What went wrong:|^\* |> Task .* FAILED|error:|ERROR:|Exception:|OutOfMemory|cannot find symbol|Caused by:|ld\.lld:|undefined symbol)', l)]
+          for chunk in [hits[i:i+5] for i in range(0, min(len(hits), 40), 5)]:
+              msg = " | ".join(chunk).replace('%', '%25').replace('\r', '').replace('\n', ' ')
+              print(f"::error::{msg[:900]}")
+          PY
+            exit 1
+          fi
+
+      - name: Verify APK signature (V1+V2+V3, minSdk 24), zipalign, binary hardening (RELRO/NX/strip), ZERO plaintext sigs & full assets
+        run: |
+          trap 'rc=$?; echo "::error::Step18 verify failed (rc=$rc) line=$LINENO cmd=$BASH_COMMAND | BYTES=${BYTES:-?} CORE=${CORE_TEX:-?} SHOP=${SHOP_TEX:-?} WAV=${WAV_CNT:-?} GLB=${GLB_CNT:-?} HUM=${HUM_CNT:-?} MISS=${MISS_OGG:-?} HAN=${HANOUT_OGG:-?} CHAABI=${CHAABI_CNT:-?}"; exit $rc' ERR
+          SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
+          OUT_APK="Alger-Homti.apk"
+          cp "$SRC_APK" "$OUT_APK"
+          ls -lh "$OUT_APK"
+          BYTES=$(stat -c%s "$OUT_APK")
+          echo "[SIZE] ${OUT_APK} = ${BYTES} bytes ($((BYTES / 1048576)) MB)"
+          test "$BYTES" -ge 83886080
+
+          "${ANDROID_HOME}/build-tools/34.0.0/zipalign" -c -v 4 "$OUT_APK" | tail -n 5
+          "${ANDROID_HOME}/build-tools/34.0.0/apksigner" verify --min-sdk-version 24 --verbose --print-certs "$OUT_APK"
+
+          # Verify ELF security hardening & zero plaintext anti-cheat signatures in libelbahdja_native.so
+          mkdir -p /tmp/apk_audit
+          unzip -o -q "$OUT_APK" "lib/arm64-v8a/libelbahdja_native.so" "classes*.dex" -d /tmp/apk_audit
+          readelf -lW /tmp/apk_audit/lib/arm64-v8a/libelbahdja_native.so | grep -q "GNU_RELRO"
+          readelf -dW /tmp/apk_audit/lib/arm64-v8a/libelbahdja_native.so | grep -q "BIND_NOW"
+          ! readelf -lW /tmp/apk_audit/lib/arm64-v8a/libelbahdja_native.so | grep "GNU_STACK" | grep -q "RWE"
+          ! strings /tmp/apk_audit/lib/arm64-v8a/libelbahdja_native.so | grep -qiE "frida|gameguardian|xposed|lsposed|luckypatcher|cheatengine"
+          echo "[HARDENING OK] Full RELRO + BIND_NOW + NX stack + stripped + zero plaintext cheat strings!"
+
+          unzip -l "$OUT_APK" | grep -q "lib/arm64-v8a/libelbahdja_native.so"
+          unzip -l "$OUT_APK" | grep -q "lib/armeabi-v7a/libelbahdja_native.so"
+          unzip -l "$OUT_APK" | grep -q "assets/data/shield_integrity.json"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/intro_01_casbah.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/intro_02_hero.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/intro_03_chase.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/intro_04_djamaa.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/lobby_hero_bg.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/models_hd/manifest.json"
+          unzip -l "$OUT_APK" | grep -q "assets/audio/intro_theme.ogg"
+          unzip -l "$OUT_APK" | grep -q "assets/audio/human/adhan_algiers.ogg"
+          unzip -l "$OUT_APK" | grep -q "assets/audio/human/chaabi_playlist.json"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Lama_Lacoste_Back.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Algiers_PlazaGranite_D.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Algeria_Flag_Cloth_D.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Hanout_AmmiOmar_D.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Algiers_Ground_Real_D.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Algiers_Asphalt_Cracked_D.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Algiers_Wall_Street_D.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Dz_Houma_Signs_D.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Dz_Houma_Signs2_D.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Dz_Clay_Plaster_D.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Dz_Club_Mural_1.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Dz_Club_Mural_2.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/shop/car_police_dz.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/shop/car_bri_suv.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/models_hd/GH_Innerscene_Sedan.glb"
+          unzip -l "$OUT_APK" | grep -q "assets/models_hd/GH_Innerscene_Hatch.glb"
+          unzip -l "$OUT_APK" | grep -q "assets/models_hd/GH_Innerscene_Fourgon.glb"
+          unzip -l "$OUT_APK" | grep -q "assets/models_hd/GH_Innerscene_PoliceSUV.glb"
+          unzip -l "$OUT_APK" | grep -q "assets/models_hd/GH_Innerscene_RedSedan.glb"
+          unzip -l "$OUT_APK" | grep -q "assets/models_hd/GH_Innerscene_BlueHatch.glb"
+          unzip -l "$OUT_APK" | grep -q "assets/models_hd/GH_Innerscene_CharcoalSUV.glb"
+          unzip -l "$OUT_APK" | grep -q "assets/models_hd/GH_Innerscene_CrewPickup.glb"
+          unzip -l "$OUT_APK" | grep -q "assets/models_hd/GH_SpectralGTRS.glb"
+          unzip -l "$OUT_APK" | grep -q "assets/models_hd/GH_KhronosCarConcept.glb"
+          unzip -l "$OUT_APK" | grep -q "assets/data/lama_missions_manifest.json"
+          unzip -l "$OUT_APK" | grep -q "assets/data/hanout_voices.json"
+
+          MP4_CNT=$(unzip -l "$OUT_APK" | grep -cE "\.mp4$" || true)
+          test "$MP4_CNT" -eq 0
+
+          CORE_TEX=$(unzip -l "$OUT_APK" | grep -cE "assets/textures/[^/]+\.(jpg|png)$" || true)
+          SHOP_TEX=$(unzip -l "$OUT_APK" | grep -cE "assets/textures/shop/.*\.jpg$" || true)
+          WAV_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/[^/]+\.wav$" || true)
+          GLB_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/models_hd/.*\.glb$" || true)
+          HUM_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/human/voice_.*\.ogg$" || true)
+          MISS_OGG=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/missions/m[0-9]{2}_(meet|done)\.ogg$" || true)
+          HANOUT_OGG=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/hanout/.*\.ogg$" || true)
+          CHAABI_CNT=$(unzip -l "$OUT_APK" | grep -cE "assets/audio/human/chaabi_.*\.ogg$" || true)
+          echo "[VERIFY] CoreTextures=$CORE_TEX | ShopCards=$SHOP_TEX | Wavs=$WAV_CNT | RealGLBs=$GLB_CNT | HumanVoices=$HUM_CNT | MissionVoices=$MISS_OGG | HanoutVoices=$HANOUT_OGG | ChaabiTracks=$CHAABI_CNT | MP4Videos=$MP4_CNT"
+          test "$CORE_TEX" -ge 55
+          test "$SHOP_TEX" -ge 33
+          test "$WAV_CNT" -ge 29
+          test "$GLB_CNT" -ge 70
+          test "$HUM_CNT" -ge 12
+          test "$MISS_OGG" -ge 48
+          test "$HANOUT_OGG" -ge 12
+          test "$CHAABI_CNT" -ge 1
+
+      - name: Upload APK as GitHub Actions Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Alger-Homti-Android-APK
+          path: Alger-Homti.apk
+          retention-days: 30
+
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Materialize pinned game source and apply the upgrade
+        run: bash game-upgrade/prepare-source.sh
+
+      - name: 2. Check Xcode & install XcodeGen, ffmpeg & Python Pillow
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          # Xcode 16+ ships the Metal compiler as an on-demand component; without it,
+          # compiling .metal files fails with "cannot execute tool 'metal'".
+          # BUT the component download is 2–4 GB from Apple CDN and stalls indefinitely on
+          # slow links — cap it at 180 s; if it doesn't finish, the compile step will fail
+          # LOUDLY if the toolchain is genuinely required (better than an eternal hang).
+          (xcodebuild -downloadComponent MetalToolchain > /tmp/mtc.log 2>&1 || echo "::warning::MetalToolchain component download failed; proceeding") &
+          MT_PID=$!
+          for _ in $(seq 1 90); do
+            if ! kill -0 "$MT_PID" 2>/dev/null; then break; fi
+            sleep 2
+          done
+          if kill -0 "$MT_PID" 2>/dev/null; then
+            echo "::warning::MetalToolchain download exceeded 180s — killing and proceeding (compile step will verify)"
+            kill "$MT_PID" 2>/dev/null || true
+            wait "$MT_PID" 2>/dev/null || true
+          fi
+          echo "--- MetalToolchain log ---"; cat /tmp/mtc.log || true
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 brew install xcodegen ffmpeg
+          which ffmpeg ffprobe
+          python3 -m venv /tmp/ios_venv
+          /tmp/ios_venv/bin/pip install --quiet --upgrade certifi pillow
+
+      - name: 3. Stage 100% EXACT 1:1 Android APK assets (byte-for-byte from v18.0.0 APK + OGG->M4A AAC transcode)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ASSETS="AlgiersNative/iOS/assets"
+          rm -rf "$ASSETS" /tmp/android_apk_extract /tmp/android_v18.apk
+          mkdir -p "$ASSETS"
+
+          # Fast, 100% byte-for-byte 1:1 path: assets are byte-identical between v18.0.0 and v19.0.0 FATAKA (code-only release),
+          # so the official v18.0.0 Android APK remains the canonical asset source here!
+          if gh release download elbahdja-v18.0.0 -p "Alger-Homti-v18.0.0-ApexM4Algiers.apk" -O /tmp/android_v18.apk 2>/tmp/dl_err.log; then
+            ls -lh /tmp/android_v18.apk
+            mkdir -p /tmp/android_apk_extract
+            unzip -q /tmp/android_v18.apk 'assets/*' -d /tmp/android_apk_extract
+            rm -rf "$ASSETS"
+            mv /tmp/android_apk_extract/assets "$ASSETS"
+            rm -rf /tmp/android_apk_extract /tmp/android_v18.apk
+            # Refresh repo Data/*.json in case any JSON changed on this branch
+            mkdir -p "$ASSETS/data"
+            cp -f AlgiersNative/Data/*.json "$ASSETS/data/"
+            echo "::notice::Extracted 100% exact assets/ tree directly from official Alger-Homti-v18.0.0-ApexM4Algiers.apk!"
+          else
+            echo "::warning::Release APK unavailable — falling back to full Python asset/audio generators"
+            cat /tmp/dl_err.log || true
+            /tmp/ios_venv/bin/pip install --quiet numpy edge-tts gTTS
+            export SSL_CERT_FILE="$(/tmp/ios_venv/bin/python -m certifi)"
+            export REQUESTS_CA_BUNDLE="$SSL_CERT_FILE"
+            mkdir -p "$ASSETS/audio" "$ASSETS/audio/human" "$ASSETS/audio/sfx_real" \
+                     "$ASSETS/audio/missions" "$ASSETS/audio/hanout" \
+                     "$ASSETS/textures" "$ASSETS/textures/shop" \
+                     "$ASSETS/models_hd" "$ASSETS/splash" "$ASSETS/data"
+            cp -f AlgiersNative/Content/Audio/*.wav "$ASSETS/audio/"
+            cp -f AlgiersNative/Data/*.json "$ASSETS/data/"
+            /tmp/ios_venv/bin/python AlgiersNative/Tools/fetch_ultra_assets.py "$ASSETS"
+            rm -rf AlgiersNative/iOS/res AlgiersNative/res
+            for f in T_Algeria_Flag_Cloth_D.jpg T_Hanout_AmmiOmar_D.jpg T_DGSN_Police_Sign_D.jpg \
+                     T_Algiers_Ground_Real_D.jpg T_Algiers_Asphalt_Cracked_D.jpg T_Algiers_Wall_Street_D.jpg \
+                     T_Algerian_Brick_Yajour_D.jpg T_Algiers_Facade_Rich_D.jpg T_Dz_SidewalkTile.jpg \
+                     T_Dz_Houma_Signs_D.jpg T_Dz_Houma_Signs2_D.jpg \
+                     T_Dz_Clay_Plaster_D.jpg T_Dz_Club_Mural_1.jpg T_Dz_Club_Mural_2.jpg \
+                     T_Lama_Lacoste_Back.jpg \
+                     intro_01_casbah.jpg intro_02_hero.jpg intro_03_chase.jpg intro_04_djamaa.jpg \
+                     lobby_hero_bg.jpg; do
+              cp -f "AlgiersNative/Content/Textures/$f" "$ASSETS/textures/$f"
+              rm -f "$ASSETS/textures/${f%.jpg}.png"
+            done
+            ffmpeg -y -v error -i AlgiersNative/Content/Textures/T_Algiers_PlazaGranite_D.png -q:v 2 "$ASSETS/textures/T_Algiers_PlazaGranite_D.jpg"
+            rm -f "$ASSETS/textures/T_Algiers_PlazaGranite_D.png"
+            cp -f AlgiersNative/Content/Textures/shop/*.jpg "$ASSETS/textures/shop/"
+            ffmpeg -y -v error -i AlgiersNative/Content/Textures/T_Maqam_Splash_HD.jpg \
+              -vf "scale='min(1920,iw)':-2:flags=lanczos" -q:v 2 "$ASSETS/splash/ElBahdja_Splash.jpg"
+            /tmp/ios_venv/bin/python AlgiersNative/Tools/fetch_real_human_audio.py "$ASSETS/audio"
+            /tmp/ios_venv/bin/python AlgiersNative/Tools/generate_lama_mission_voices.py \
+              "$ASSETS/audio/missions" "$ASSETS/data/lama_missions_manifest.json"
+            /tmp/ios_venv/bin/python AlgiersNative/Tools/generate_hanout_voices.py \
+              "$ASSETS/audio/hanout" "$ASSETS/data/hanout_voices.json"
+            /tmp/ios_venv/bin/python AlgiersNative/Tools/generate_intro_music.py "$ASSETS/audio/intro_theme.ogg"
+          fi
+
+          # v22.0.0 GRAPHICS REFRESH: overwrite the textures upgraded on this branch
+          # onto the byte-for-byte v18 base — everything else stays untouched.
+          # (T_Algiers_AsphaltReal_D: real AmbientCG Asphalt002 2K CC0, replaces the upscaled 1024.)
+          for f in T_Algiers_AsphaltReal_D.jpg; do
+            if [ -f "AlgiersNative/Content/Textures/$f" ]; then
+              cp -f "AlgiersNative/Content/Textures/$f" "$ASSETS/textures/$f"
+              rm -f "$ASSETS/textures/${f%.jpg}.png"
+              echo "::notice::v22 graphics refresh staged $f"
+            else
+              echo "::warning::expected refreshed texture $f missing from repo"
+            fi
+          done
+
+          # v24 iOS texture refresh: use the reviewed AmbientCG CC0-1.0 2K diffuse maps
+          # for key Algiers surfaces. Keep this iOS-only; Android's packaged assets are untouched.
+          for f in T_Algiers_LimestonePlaster_D.jpg T_Algiers_PlazaGranite_D.jpg \
+                   T_Algerian_Roof_Qarmoud_D.jpg; do
+            src="AlgiersNative/iOS/Overrides/Textures/$f"
+            test -s "$src" || { echo "::error::missing reviewed v24 iOS texture override $src"; exit 1; }
+            cp -f "$src" "$ASSETS/textures/$f"
+            rm -f "$ASSETS/textures/${f%.jpg}.png"
+            echo "::notice::v24 iOS CC0 material override staged: $f"
+          done
+
+          # v20.0.0+v20.1.0: Stage ALL GitHub CC0 realistic cars (slots 96..105) —
+          # the frozen v18.0.0 APK does not contain the 5 new ones (100..104) nor CarConcept (105);
+          # the CDN manifest does not contain ANY of the GH_ cars.
+          # Idempotent on BOTH paths: drop any pre-existing slot >= 96 entries, then re-add from the repo.
+          python3 - << 'PYV'
+          import json, os, shutil
+          assets = "AlgiersNative/iOS/assets"
+          man_path = os.path.join(assets, "models_hd", "manifest.json")
+          with open(man_path, "r", encoding="utf-8") as f:
+              man = json.load(f)
+          models = [m for m in man.get("models", []) if m.get("slot", -1) < 96]
+          extras = [
+              (96,  "GH_Innerscene_Sedan.glb",     4.55, 16300,  "سيدان زرقاء أصلية (CC0)",    "Innerscene Sedan (GitHub CC0)"),
+              (97,  "GH_Innerscene_Hatch.glb",     4.18, 19770,  "هاتشباك فضية 5 أبواب",       "Innerscene Compact Hatch (GitHub CC0)"),
+              (98,  "GH_Innerscene_Fourgon.glb",   5.20, 19937,  "فورغون العاصمة أبيض",        "Innerscene Fourgon Van (GitHub CC0)"),
+              (99,  "GH_Innerscene_PoliceSUV.glb", 4.78, 20334,  "رباعية الأمن الوطني 1548",   "Innerscene DGSN Police SUV (GitHub CC0)"),
+              (100, "GH_Innerscene_RedSedan.glb",   4.84, 132082, "سيدان حمراء واقعية (CC0)",   "Innerscene Real Sedan (GitHub CC0)"),
+              (101, "GH_Innerscene_BlueHatch.glb",  4.29, 130902, "هاتشباك زرقاء واقعية (CC0)", "Innerscene Real Hatch (GitHub CC0)"),
+              (102, "GH_Innerscene_CharcoalSUV.glb", 4.79, 133178, "SUV فحمية واقعية (CC0)",    "Innerscene Real SUV (GitHub CC0)"),
+              (103, "GH_Innerscene_CrewPickup.glb", 5.73, 145816, "بيك أب مكشوف (CC0)",         "Innerscene Crew Pickup (GitHub CC0)"),
+              (104, "GH_SpectralGTRS.glb",          4.70, 151722, "سبكترال GT RS (CC0)",        "Spectral GT-RS (GitHub CC0)"),
+              (105, "GH_KhronosCarConcept.glb",     4.55, 213347, "سيارة خورنوس الكونسبت (CC0)", "Khronos Car Concept (GitHub CC0)"),
+          ]
+          for slot, fname, tm, tris, lar, len_ in extras:
+              src = os.path.join("AlgiersNative/Content/Models", fname)
+              dst = os.path.join(assets, "models_hd", fname)
+              if not os.path.isfile(src):
+                  raise SystemExit(f"::error::missing repo GLB {src}")
+              shutil.copy2(src, dst)
+              models.append({
+                  "slot": slot,
+                  "file": fname,
+                  "bytes": os.path.getsize(dst),
+                  "triangles": tris,
+                  "targetMeters": tm,
+                  "fitAxis": "max",
+                  "kind": "car",
+                  "yawFixRad": 3.1416,
+                  "labelAr": lar,
+                  "labelEn": len_,
+                  "license": "CC0-1.0 (GitHub Open Source)",
+              })
+          man["models"] = models
+          man["count"] = len(models)
+          man["totalTriangles"] = sum(int(m.get("triangles", 0)) for m in models)
+          with open(man_path, "w", encoding="utf-8") as f:
+              json.dump(man, f, ensure_ascii=False, indent=2)
+          print(f"::notice::Staged {len(models)} total GLBs (incl. 5 v20 GitHub CC0 realistic cars)")
+          PYV
+
+          # Ensure 106/106 GLBs are valid glTF 2.0 binaries
+          python3 - << 'PY'
+          import json, os, struct
+          assets = "AlgiersNative/iOS/assets"
+          man_path = os.path.join(assets, "models_hd", "manifest.json")
+          with open(man_path, "r", encoding="utf-8") as f:
+              man = json.load(f)
+          models = man.get("models", [])
+          missing = []
+          for m in models:
+              fn = m.get("file", "")
+              rel = fn if fn.startswith("models_hd/") else f"models_hd/{fn}"
+              fp = os.path.join(assets, rel)
+              if not os.path.isfile(fp):
+                  missing.append((m.get("slot"), fp))
+                  continue
+              with open(fp, "rb") as gf:
+                  hdr = gf.read(8)
+              if len(hdr) < 8 or hdr[:4] != b"glTF" or struct.unpack_from("<I", hdr, 4)[0] != 2:
+                  missing.append((m.get("slot"), f"BAD_GLTF:{fp}"))
+          if missing or len(models) != 106:
+              print(f"::error::GLB check failed: count={len(models)} missing={missing[:8]}")
+              raise SystemExit(1)
+          print(f"Verified 106/106 GLBs ({man.get('totalTriangles', 0):,} triangles)")
+          PY
+
+          # Verify full human Algerian Adhan BEFORE transcoding
+          ADHAN_OGG="$ASSETS/audio/human/adhan_algiers.ogg"
+          test -s "$ADHAN_OGG" || { echo "::error::Missing adhan_algiers.ogg!"; exit 1; }
+          ADHAN_DUR=$(ffprobe -v error -select_streams a:0 -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$ADHAN_OGG")
+          python3 -c "d=float('${ADHAN_DUR}'); assert 95.0 <= d <= 340.0, f'Invalid Adhan duration {d}s'"
+
+          # Transcode ALL .ogg -> hardware-accelerated native iOS .m4a (AAC 96k, +faststart) in parallel!
+          find "$ASSETS/audio" -type f -name '*.ogg' -print0 | xargs -0 -P 4 -I {} bash -c '
+            src="$1"
+            dst="${src%.ogg}.m4a"
+            ffmpeg -y -v error -i "$src" -c:a aac -b:a 96k -movflags +faststart "$dst"
+            test -s "$dst"
+            rm -f "$src"
+          ' _ {}
+
+          # STRICT 1:1 Android asset & audio assertions!
+          test -s "$ASSETS/audio/human/adhan_algiers.m4a"  || { echo "::error::adhan_algiers.m4a missing!"; exit 1; }
+          test -s "$ASSETS/audio/human/amb_city_real.m4a"  || { echo "::error::amb_city_real.m4a missing!"; exit 1; }
+          test -s "$ASSETS/audio/intro_theme.m4a"          || { echo "::error::intro_theme.m4a missing!"; exit 1; }
+          test -s "$ASSETS/textures/T_Lama_Lacoste_Back.jpg" || { echo "::error::T_Lama_Lacoste_Back.jpg missing!"; exit 1; }
+          V_M4A=$(ls -1 "$ASSETS/audio/human"/voice_*.m4a 2>/dev/null | wc -l | tr -d ' ')
+          C_M4A=$(ls -1 "$ASSETS/audio/human"/chaabi_*.m4a 2>/dev/null | wc -l | tr -d ' ')
+          M_M4A=$(ls -1 "$ASSETS/audio/missions"/m*.m4a 2>/dev/null | wc -l | tr -d ' ')
+          H_M4A=$(ls -1 "$ASSETS/audio/hanout"/*.m4a 2>/dev/null | wc -l | tr -d ' ')
+          R_SFX=$(ls -1 "$ASSETS/audio/sfx_real"/* 2>/dev/null | wc -l | tr -d ' ')
+          W_CNT=$(ls -1 "$ASSETS/audio"/*.wav 2>/dev/null | wc -l | tr -d ' ')
+          T_CNT=$(ls -1 "$ASSETS/textures" | grep -cE '\.(jpg|png)$' || true)
+          S_CNT=$(ls -1 "$ASSETS/textures/shop"/*.jpg 2>/dev/null | wc -l | tr -d ' ')
+          G_CNT=$(ls -1 "$ASSETS/models_hd"/*.glb 2>/dev/null | wc -l | tr -d ' ')
+          echo "::notice::1:1 EXACT ANDROID INVENTORY — GLBs=$G_CNT | Tex=$T_CNT | Shop=$S_CNT | WAV=$W_CNT | RealSFX=$R_SFX | Intro=YES | Amb=YES | Adhan=${ADHAN_DUR}s | Chaabi=$C_M4A | Memes/Voices=$V_M4A | Missions=$M_M4A | Hanout=$H_M4A"
+          test "$G_CNT" -eq 106 || { echo "::error::Expected 106 GLBs, got $G_CNT"; exit 1; }
+          test "$V_M4A" -ge 12  || { echo "::error::Expected >=12 real Algerian voice/meme clips, got $V_M4A"; exit 1; }
+          test "$M_M4A" -ge 48  || { echo "::error::Expected >=48 Lama mission voices, got $M_M4A"; exit 1; }
+          test "$H_M4A" -ge 12  || { echo "::error::Expected >=12 Hanout Darija voices, got $H_M4A"; exit 1; }
+          test "$W_CNT" -ge 29  || { echo "::error::Expected >=29 WAV clips, got $W_CNT"; exit 1; }
+
+      - name: 3b. Purge legacy myinstants-sourced barks/SFX; synthesize license-clean bank (v20 FATAKA)
+        run: |
+          set -uo pipefail
+          # Neural TTS is BEST-EFFORT: the in-repo deterministic formant synth needs no
+          # network, so a failed pip install must not break the build.
+          if ! /tmp/ios_venv/bin/pip install --quiet --upgrade edge-tts gTTS; then
+            echo "::warning::edge-tts/gTTS pip install failed — using in-repo formant synth (license-clean placeholder)"
+          fi
+          set -e
+          # Deletes legacy voice_*.{ogg,m4a,mp3} and sfx_real/{pistol,tire,horn}_* and
+          # regenerates 21 Darija/French barks + 3 in-repo DSP SFX.
+          LOG=/tmp/synth_3b.log
+          if ! /tmp/ios_venv/bin/python AlgiersNative/Tools/fetch_real_human_audio.py "AlgiersNative/iOS/assets/audio" --synth-only > "$LOG" 2>&1; then
+            tail -n 80 "$LOG"
+            # Surface the failure as annotations (log download may be unavailable)
+            grep -iE "error|fail|traceback|missing|exception" "$LOG" | tail -n 15 | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
+          cat "$LOG"
+          # synth-only emits .m4a (iOS inventory scan ignores .ogg); verify what it made
+          M4A_COUNT=$(ls -1 "AlgiersNative/iOS/assets/audio/human"/voice_*.m4a 2>/dev/null | wc -l | tr -d ' ')
+          echo "::notice::3b produced ${M4A_COUNT} .m4a barks"
+          test "$M4A_COUNT" -ge 12 || { echo "::error::only ${M4A_COUNT} .m4a barks (<12)"; exit 1; }
+          test -s "AlgiersNative/iOS/assets/audio/sfx_real/pistol_shot_real.wav" || { echo "::error::missing pistol_shot_real.wav"; exit 1; }
+          test -s "AlgiersNative/iOS/assets/audio/sfx_real/tire_drift_real.wav" || { echo "::error::missing tire_drift_real.wav"; exit 1; }
+          test -s "AlgiersNative/iOS/assets/audio/sfx_real/horn_dz_real.wav" || { echo "::error::missing horn_dz_real.wav"; exit 1; }
+
+      - name: 4. Generate iOS AppIcon asset catalog (Assets.xcassets)
+        run: |
+          set -euo pipefail
+          /tmp/ios_venv/bin/python - << 'PY'
+          import json, os
+          from PIL import Image
+          src = "AlgiersNative/Content/Textures/Icon_Apex_1024.png"
+          out_dir = "AlgiersNative/iOS/Assets.xcassets/AppIcon.appiconset"
+          os.makedirs(out_dir, exist_ok=True)
+          with open("AlgiersNative/iOS/Assets.xcassets/Contents.json", "w") as f:
+              json.dump({"info": {"author": "xcode", "version": 1}}, f, indent=2)
+          im = Image.open(src).convert("RGB")
+          for fname, px in [
+              ("icon-60@2x.png", 120), ("icon-60@3x.png", 180),
+              ("icon-76@2x.png", 152), ("icon-83.5@2x.png", 167), ("icon-1024.png", 1024),
+          ]:
+              im.resize((px, px), Image.Resampling.LANCZOS).save(os.path.join(out_dir, fname), "PNG")
+          contents = {
+              "images": [
+                  {"filename": "icon-60@2x.png",   "idiom": "iphone",        "scale": "2x", "size": "60x60"},
+                  {"filename": "icon-60@3x.png",   "idiom": "iphone",        "scale": "3x", "size": "60x60"},
+                  {"filename": "icon-76@2x.png",   "idiom": "ipad",          "scale": "2x", "size": "76x76"},
+                  {"filename": "icon-83.5@2x.png", "idiom": "ipad",          "scale": "2x", "size": "83.5x83.5"},
+                  {"filename": "icon-1024.png",    "idiom": "ios-marketing", "scale": "1x", "size": "1024x1024"},
+              ],
+              "info": {"author": "xcode", "version": 1},
+          }
+          with open(os.path.join(out_dir, "Contents.json"), "w") as f:
+              json.dump(contents, f, indent=2)
+          PY
+
+      - name: 5. Generate Xcode project via XcodeGen
+        working-directory: AlgiersNative/iOS
+        run: |
+          set -euo pipefail
+          xcodegen generate --spec project.yml
+
+      - name: 6. Compile Game.app for iOS arm64 (Unsigned)
+        working-directory: AlgiersNative/iOS
+        run: |
+          set -o pipefail
+          if ! xcodebuild \
+            -project AlgerHomti.xcodeproj \
+            -scheme Game \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            ARCHS=arm64 \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
+            ONLY_ACTIVE_ARCH=NO \
+            build > /tmp/xcodebuild.log 2>&1; then
+            tail -n 120 /tmp/xcodebuild.log
+            grep -E '(error:|fatal error:|Undefined symbols|\bld:|FAILED)' /tmp/xcodebuild.log | head -n 15 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 65
+          fi
+          tail -n 10 /tmp/xcodebuild.log
+
+      - name: 7. Package FULL 1:1 Payload/Game.app -> Alger-Homti-unsigned.ipa & verify bundle completeness
+        run: |
+          set -euo pipefail
+          APP_PATH="AlgiersNative/iOS/build/Build/Products/Release-iphoneos/Game.app"
+          test -d "$APP_PATH"
+          test -f "$APP_PATH/Game"
+          test -f "$APP_PATH/Info.plist"
+          # XcodeGen's generated Info.plist may retain its default 1.0/1 values even
+          # when MARKETING_VERSION/CURRENT_PROJECT_VERSION are set. Stamp the release
+          # identity explicitly into the unsigned app bundle before validating/packaging.
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 24.2.0' "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 29' "$APP_PATH/Info.plist"
+          python3 - "$APP_PATH/Info.plist" <<'PY'
+          import plistlib, sys
+          with open(sys.argv[1], 'rb') as f:
+              p = plistlib.load(f)
+          expected = {'CFBundleShortVersionString': '24.2.0', 'CFBundleVersion': '29', 'MinimumOSVersion': '16.0'}
+          actual = {key: str(p.get(key)) if p.get(key) is not None else None for key in expected}
+          print(f"::notice title=Built IPA identity::{actual}")
+          if actual != expected:
+              print(f"::error title=Built IPA identity mismatch::Expected {expected}; got {actual}")
+              raise SystemExit(1)
+          PY
+          test -f "$APP_PATH/assets/models_hd/manifest.json"
+          test -s "$APP_PATH/assets/audio/human/adhan_algiers.m4a"
+          test -s "$APP_PATH/assets/audio/human/amb_city_real.m4a"
+          test -s "$APP_PATH/assets/audio/intro_theme.m4a"
+          test -s "$APP_PATH/assets/data/lama_missions_manifest.json"
+          test -s "$APP_PATH/assets/data/hanout_voices.json"
+
+          file "$APP_PATH/Game"
+          lipo -info "$APP_PATH/Game"
+          rm -rf "$APP_PATH/_CodeSignature"
+
+          python3 - << 'PY'
+          import json, os
+          root = "AlgiersNative/iOS/build/Build/Products/Release-iphoneos/Game.app/assets"
+          man = json.load(open(os.path.join(root, "models_hd", "manifest.json"), encoding="utf-8"))
+          models = man["models"]
+          for m in models:
+              fn = m["file"]
+              rel = fn if fn.startswith("models_hd/") else f"models_hd/{fn}"
+              p = os.path.join(root, rel)
+              assert os.path.isfile(p), f"MISSING inside Game.app: {p}"
+          assert len(models) == 106, f"Expected 106 GLBs, got {len(models)}"
+          m4a_m = len([f for f in os.listdir(os.path.join(root, "audio/missions")) if f.endswith(".m4a")])
+          m4a_h = len([f for f in os.listdir(os.path.join(root, "audio/hanout")) if f.endswith(".m4a")])
+          m4a_v = len([f for f in os.listdir(os.path.join(root, "audio/human")) if f.startswith("voice_") and f.endswith(".m4a")])
+          assert m4a_m >= 48, f"Expected >=48 mission m4a, got {m4a_m}"
+          assert m4a_h >= 12, f"Expected >=12 hanout m4a, got {m4a_h}"
+          assert m4a_v >= 12, f"Expected >=12 voice/meme m4a, got {m4a_v}"
+          print(f"BUNDLE 100% VERIFIED: 106/106 GLBs, {m4a_v} voices/memes, {m4a_m} mission voices, {m4a_h} Hanout voices, full Adhan & intro theme!")
+          PY
+
+          rm -rf Payload Alger-Homti-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/Game.app
+          zip -r -y -6 -q Alger-Homti-unsigned.ipa Payload
+          ls -lh Alger-Homti-unsigned.ipa
+          shasum -a 256 Alger-Homti-unsigned.ipa
+
+      - name: 8. Upload Full Unsigned Alger-Homti-unsigned.ipa to GitHub Actions Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Alger-Homti-iOS-Unsigned-IPA
+          path: Alger-Homti-unsigned.ipa
+          retention-days: 30
+          compression-level: 0
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Alger-Homti-Android-APK
+      - uses: actions/download-artifact@v4
+        with:
+          name: Alger-Homti-iOS-Unsigned-IPA
+      - name: Publish preview and print direct links
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="homti-mobile-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          sha256sum Alger-Homti.apk Alger-Homti-unsigned.ipa > SHA256SUMS.txt
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "ALGER HOMTI mobile preview $GITHUB_RUN_ID" \
+            --notes 'Android preview APK and unsigned iOS IPA. The IPA does not install on an iPhone without Apple provisioning and signing.' \
+            Alger-Homti.apk Alger-Homti-unsigned.ipa SHA256SUMS.txt
+          gh release view "$tag" --json assets --jq '.assets[].url' >> "$GITHUB_STEP_SUMMARY"

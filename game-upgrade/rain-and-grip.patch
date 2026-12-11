@@ -1,0 +1,240 @@
+--- a/AlgiersNative/Source/ElBahdjaCore/Public/VehiclePhysics.h
++++ b/AlgiersNative/Source/ElBahdjaCore/Public/VehiclePhysics.h
+@@ -20,6 +20,7 @@
+     bool  windscreenDown = false;
+     bool  horn           = false;
+     bool  headlights     = true;
++    float roadWetness    = 0.0f; // [0..1], shared with road materials
+ };
+ 
+ // v21.0.0 FORZA-GRADE: common read/write interface for all two-wheelers so the
+--- a/AlgiersNative/Source/ElBahdjaCore/Private/VehiclePhysics.cpp
++++ b/AlgiersNative/Source/ElBahdjaCore/Private/VehiclePhysics.cpp
+@@ -4,6 +4,13 @@
+ {
+ 
+ // v21.0.0 FORZA-GRADE: tire grip multiplier from carcass temperature (parabolic window peaking ~70-85 C)
++inline float WetGrip(SurfaceType surface, float wetness) noexcept
++{
++    if (!std::isfinite(wetness)) return 1.0f;
++    const float loss = surface == SurfaceType::Asphalt ? 0.26f : 0.15f;
++    return 1.0f - loss * Clamp(wetness, 0.0f, 1.0f);
++}
++
+ inline float TireGripCurve(float tempC) noexcept
+ {
+     if (tempC < 55.0f) return Lerp(0.84f, 1.02f, Clamp((tempC - 5.0f) / 50.0f, 0.0f, 1.0f));
+@@ -57,6 +64,7 @@
+ 
+ void TMAXSimulator::Step(const VehicleControlInput& input, const AlgiersWorldData& world, float dt)
+ {
++    if (!std::isfinite(dt)) return;
+     const float clampedDt = Clamp(dt, 0.0f, 0.12f);
+     if (clampedDt <= 1e-6f) return;
+ 
+@@ -92,7 +100,7 @@
+     const float groundY = world.SampleTerrainHeight(state_.position.x, state_.position.z);
+     const Vec3  groundN = world.SampleTerrainNormal(state_.position.x, state_.position.z);
+     const SurfaceType surf = world.SampleSurfaceType(state_.position.x, state_.position.z);
+-    const float mu = world.GetSurfaceFriction(surf) * 1.18f; // Sticky sport-scooter radial tires
++    const float mu = world.GetSurfaceFriction(surf) * WetGrip(surf, input.roadWetness) * 1.18f; // Sticky sport-scooter radial tires
+ 
+     const float totalMass = spec_.wetMassKg + spec_.riderMassKg;
+     float vFwd = state_.velocity.Dot(forward);
+@@ -417,6 +425,7 @@
+ 
+ void SportBikeSimulator::Step(const VehicleControlInput& input, const AlgiersWorldData& world, float dt)
+ {
++    if (!std::isfinite(dt)) return;
+     const float clampedDt = Clamp(dt, 0.0f, 0.12f);
+     if (clampedDt <= 1e-6f) return;
+ 
+@@ -450,7 +459,7 @@
+     const SurfaceType surf = world.SampleSurfaceType(state_.position.x, state_.position.z);
+ 
+     // v21.0.0: per-axle mu from hypersport tire temperatures (sticky soft rubber)
+-    const float surfMu = world.GetSurfaceFriction(surf);
++    const float surfMu = world.GetSurfaceFriction(surf) * WetGrip(surf, input.roadWetness);
+     const float muF = surfMu * 1.22f * TireGripCurve(state_.frontTireTempC) * TireWearFactor(state_.tireWear01);
+     const float muR = surfMu * 1.24f * TireGripCurve(state_.rearTireTempC)  * TireWearFactor(state_.tireWear01);
+     const float mu  = 0.5f * (muF + muR);
+@@ -824,6 +833,7 @@
+ 
+ void CarSimulator::Step(const VehicleControlInput& input, const AlgiersWorldData& world, float dt)
+ {
++    if (!std::isfinite(dt)) return;
+     const float clampedDt = Clamp(dt, 0.0f, 0.12f);
+     if (clampedDt <= 1e-6f) return;
+ 
+@@ -964,7 +974,7 @@
+     state_.terrainRollRad  = ExpDecay(state_.terrainRollRad,  rawTRoll,  12.5f, h);
+ 
+     const SurfaceType surf = world.SampleSurfaceType(state_.position.x, state_.position.z);
+-    const float surfaceMuBase  = world.GetSurfaceFriction(surf);
++    const float surfaceMuBase  = world.GetSurfaceFriction(surf) * WetGrip(surf, input.roadWetness);
+ 
+     // v21.0.0 FORZA-GRADE: aerodynamic downforce (v^2, ClA per spec, zero in the air)
+     const float speedSq = vFwd * vFwd + vLat * vLat;
+--- a/AlgiersNative/Android/app/src/main/cpp/NativeEngine.h
++++ b/AlgiersNative/Android/app/src/main/cpp/NativeEngine.h
+@@ -1099,6 +1099,8 @@
+     float userExposureMul_ = 0.96f;
+     float userVibranceMul_ = 0.96f;
+     float userFovDeg_ = 56.0f;
++    float rainBlend_ = 0.0f;
++    float roadWetness_ = 0.0f;
+     int weatherMode_ = 0;       // 0=Clear, 1=Mist, 2=Overcast, 3=Rain
+     int maxTrafficDraw_ = 36;   // v20.0.0: full Algiers traffic (36 live cars, matches spawn)
+     int maxNpcDraw_ = 16;       // v16.0.0: Scaled cleanly by SetQuality() (10/16/24/34) — 3.5x faster GPU skinning!
+--- a/AlgiersNative/Android/app/src/main/cpp/NativeEngine.cpp
++++ b/AlgiersNative/Android/app/src/main/cpp/NativeEngine.cpp
+@@ -5985,6 +5985,8 @@
+     }
+ 
+     worldTimeS_ += dt;
++    rainBlend_ = ExpDecay(rainBlend_, weatherMode_ == 3 ? 1.0f : 0.0f, 0.65f, dt);
++    roadWetness_ = ExpDecay(roadWetness_, rainBlend_, weatherMode_ == 3 ? 0.35f : 0.08f, dt);
+     // v20.2.0: SETRAM Citadis 402 service — smooth cruise + dwell at both Cité Clair Matin & Dergana termini (~14 min round trip)
+     {
+         constexpr float kServicePeriodS = 28.0f;   // accelerated game-time round trip so the tram is usually visible
+@@ -6507,6 +6509,7 @@
+     const float combBrake = Clamp(std::max(in.brake, std::max(0.0f, -in.moveY)), 0.0f, 1.0f);
+ 
+     Core::VehicleControlInput vIn{};
++    vIn.roadWetness = roadWetness_;
+     vIn.throttle = combThrot;
+     vIn.brake = combBrake;
+     vIn.steer = combSteer;
+@@ -6516,7 +6519,8 @@
+     vIn.headlights = (timePreset_ != TimeOfDayPreset::Midday) ? true : true;
+ 
+     // v17.0.0 CRITICAL FIX: brake MUST be 0.0f for parked vehicles! (brake=0.85f triggered automatic reverse gear on ALL 7 parked cars!)
+-    const Core::VehicleControlInput parkedIn{0.0f, 0.0f, 0.0f, true, false, false, false, false, false};
++    Core::VehicleControlInput parkedIn{0.0f, 0.0f, 0.0f, true, false, false, false, false, false};
++    parkedIn.roadWetness = roadWetness_;
+ 
+     // Step Yamaha TMAX 560 + 3 hyperbikes (player-driven gets vIn, parked get neutral) + substepped anti-tunneling solid barrier collision!
+     const Vec3 prevTmax = tmax_.GetState().position;
+@@ -7216,16 +7220,16 @@
+             if (fxParticles_.size() < 260) fxParticles_.push_back(sp);
+         }
+         // Optional gentle Mediterranean raindrop streaks when weatherMode_ == 3
+-        if (weatherMode_ == 3 && !insideMosque_)
++        if (rainBlend_ > 0.05f && !insideMosque_)
+         {
+             auto rngR = [this](float a, float b) { return Lerp(a, b, fxRng_.NextFloat01()); };
+             for (int r = 0; r < 6 && fxParticles_.size() < 280; ++r)
+             {
+                 FxParticle rp{};
+                 rp.pos = hp + Vec3{rngR(-18.0f, 18.0f), rngR(9.0f, 16.0f), rngR(-18.0f, 18.0f)};
+-                rp.vel = {0.8f, -15.5f, 0.4f};
++                rp.vel = {2.2f + 0.9f * std::sin(worldTimeS_ * 0.7f), -15.5f, 0.8f};
+                 rp.color = {0.72f, 0.82f, 0.94f};
+-                rp.alpha = 0.28f;
++                rp.alpha = 0.28f * rainBlend_;
+                 rp.size = 0.08f;
+                 rp.grow = 0.0f;
+                 rp.life = 0.78f;
+@@ -7874,14 +7878,15 @@
+         skyHorizon_ = skyHorizon_ * 0.65f + Vec3{0.18f, 0.20f, 0.23f};
+         fogStart_ *= 0.68f; fogEnd_ *= 0.72f;
+     }
+-    else if (weatherMode_ == 3) // Mediterranean Rain
+-    {
+-        sunColor_ = sunColor_ * 0.42f;
+-        skyColor_ = skyColor_ * 0.70f + Vec3{0.08f, 0.11f, 0.15f};
+-        skyZenith_ = Vec3{0.06f, 0.09f, 0.14f};
+-        skyHorizon_ = Vec3{0.16f, 0.21f, 0.27f};
+-        fogColor_ = Vec3{0.15f, 0.20f, 0.26f};
+-        fogStart_ = 110.0f; fogEnd_ = 620.0f;
++    if (rainBlend_ > 0.0f) // Mediterranean Rain
++    {
++        sunColor_ = sunColor_ * Lerp(1.0f, 0.42f, rainBlend_);
++        skyColor_ = skyColor_ * Lerp(1.0f, 0.70f, rainBlend_) + Vec3{0.08f, 0.11f, 0.15f} * rainBlend_;
++        skyZenith_ = skyZenith_ * (1.0f - rainBlend_) + Vec3{0.06f, 0.09f, 0.14f} * rainBlend_;
++        skyHorizon_ = skyHorizon_ * (1.0f - rainBlend_) + Vec3{0.16f, 0.21f, 0.27f} * rainBlend_;
++        fogColor_ = fogColor_ * (1.0f - rainBlend_) + Vec3{0.15f, 0.20f, 0.26f} * rainBlend_;
++        fogStart_ = Lerp(fogStart_, 110.0f, rainBlend_);
++        fogEnd_ = Lerp(fogEnd_, 620.0f, rainBlend_);
+     }
+     exposure_ *= userExposureMul_;
+     vibrance_ *= userVibranceMul_;
+@@ -9206,6 +9211,10 @@
+ void NativeEngine::RenderBatch(const GpuDrawBatch& b, const Mat4& model, const Vec3* colorTint, float emissiveBoost,
+                                const float (*rigA)[4], const float (*rigB)[4])
+ {
++    const bool road = b.texSlot == TEX_ASPHALT || b.texSlot == TEX_ASPHALT_CRACKED;
++    const float wet = road ? roadWetness_ : 0.0f;
++    const float roughness = Lerp(b.roughness, 0.24f, wet);
++    const Vec3 col = (colorTint ? *colorTint : b.baseLinear) * Lerp(1.0f, 0.67f, wet);
+ #if defined(ELBAHDJA_METAL)
+     if (metalEnabled_ && metalDevice_ != nullptr && b.metalMesh != 0 && b.indexCount > 0)
+     {
+@@ -9213,8 +9222,7 @@
+         if (effSlot == TEX_ASPHALT && texUploaded_[TEX_ASPHALT_CRACKED]) effSlot = TEX_ASPHALT_CRACKED;
+         else if (effSlot == TEX_MED_GRASS && texUploaded_[TEX_GROUND_REAL]) effSlot = TEX_GROUND_REAL;
+         const bool hasTex = (effSlot >= 0 && effSlot < TEX_COUNT && texUploaded_[effSlot] && metalTex_[effSlot] != 0);
+-        const Vec3 col = colorTint ? *colorTint : b.baseLinear;
+-        MetalDrawParams p{};
++            MetalDrawParams p{};
+         p.mesh = b.metalMesh;
+         p.indexCount = static_cast<std::uint32_t>(b.indexCount);
+         p.model = model;
+@@ -9223,7 +9231,7 @@
+         p.emissive = b.emissive;
+         p.emissiveBoost = emissiveBoost;
+         p.uvScaleX = b.uvScaleX; p.uvScaleY = b.uvScaleY;
+-        p.metallic = b.metallic; p.roughness = b.roughness; p.clearcoat = b.clearcoat;
++        p.metallic = b.metallic; p.roughness = roughness; p.clearcoat = b.clearcoat;
+         p.triplanar = hasTex ? b.triplanarFreq : 0.0f;
+         p.matKind = b.matKind;
+         p.bumpStrength = b.bumpStrength;
+@@ -9240,11 +9248,10 @@
+     if (!b.vao || b.indexCount <= 0) return;
+     glUniformMatrix4fv(pbrLoc_.uModel, 1, GL_FALSE, model.m);
+     glUniform2f(pbrLoc_.uUVScale, b.uvScaleX, b.uvScaleY);
+-    const Vec3 col = colorTint ? *colorTint : b.baseLinear;
+     glUniform4f(pbrLoc_.uBaseColor, col.x, col.y, col.z, b.alpha);
+     glUniform3f(pbrLoc_.uEmissive, b.emissive.x * emissiveBoost, b.emissive.y * emissiveBoost, b.emissive.z * emissiveBoost);
+     glUniform1f(pbrLoc_.uMetallic, b.metallic);
+-    glUniform1f(pbrLoc_.uRoughness, b.roughness);
++    glUniform1f(pbrLoc_.uRoughness, roughness);
+     glUniform1f(pbrLoc_.uClearcoat, b.clearcoat);
+ 
+     // v9.0.0: Automatically substitute photorealistic cracked Algiers tarmac on road asphalt batches!
+--- a/AlgiersNative/Tests/test_core.cpp
++++ b/AlgiersNative/Tests/test_core.cpp
+@@ -7,6 +7,7 @@
+ #include "VehiclePhysics.h"
+ #include <cmath>
+ #include <iostream>
++#include <limits>
+ #include <string>
+ 
+ using namespace ElBahdja::Core;
+@@ -167,6 +168,25 @@
+     }
+     Check(carImpactRegression,
+           "A car at high speed records a wall impact and is left outside the building collider");
++
++    {
++        CarSimulator dry(catalog[0]);
++        CarSimulator wet(catalog[0]);
++        dry.Reset({-15.0f, 42.0f, 46.0f}, kHalfPi, world);
++        dry.MutableState().velocity = {25.0f, 0.0f, 0.0f};
++        wet.MutableState() = dry.GetState();
++        const auto before = dry.GetState().position;
++        dry.Step({}, world, std::numeric_limits<float>::quiet_NaN());
++        Check((dry.GetState().position - before).Length() == 0.0f,
++              "Non-finite vehicle timestep leaves position unchanged");
++        VehicleControlInput braking{};
++        braking.brake = 1.0f;
++        dry.Step(braking, world, 0.05f);
++        braking.roadWetness = 1.0f;
++        wet.Step(braking, world, 0.05f);
++        Check(wet.GetState().speedMs > dry.GetState().speedMs,
++              "Wet road reduces available braking grip at equal brake input");
++    }
+ 
+     CarSimulator symbolTaxi(catalog[0]);
+     CarSimulator golfGTI(catalog[2]);
