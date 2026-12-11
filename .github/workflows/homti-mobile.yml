@@ -754,7 +754,7 @@ jobs:
           compression-level: 0
 
   publish:
-    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    if: github.event_name == 'push' || inputs.publish
     needs: [android, ios]
     runs-on: ubuntu-latest
     permissions:

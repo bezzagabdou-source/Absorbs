@@ -238,3 +238,27 @@
  
      CarSimulator symbolTaxi(catalog[0]);
      CarSimulator golfGTI(catalog[2]);
+--- a/AlgiersNative/Android/app/src/main/cpp/GraphicsConfig.h
++++ b/AlgiersNative/Android/app/src/main/cpp/GraphicsConfig.h
+@@ -126,16 +126,16 @@
+     },
+     // 3: FajrDawn (Serene misty-gold Mediterranean sunrise over Bay of Algiers!)
+     {
+-        {0.83f, 0.19f, -0.52f},
+-        {2.46f, 1.76f, 1.16f},
++        {0.83f, 0.24f, -0.52f},
++        {2.64f, 1.96f, 1.38f},
+         {0.29f, 0.34f, 0.50f},
+         {0.29f, 0.23f, 0.18f},
+-        {0.73f, 0.62f, 0.49f},
++        {0.75f, 0.67f, 0.57f},
+         {0.11f, 0.18f, 0.37f},
+         {0.90f, 0.72f, 0.51f},
+         {1.00f, 0.85f, 0.59f},
+-        110.0f, 610.0f,
+-        0.99f, 1.04f, 0.18f
++        125.0f, 690.0f,
++        1.00f, 1.11f, 0.13f
+     }
+ };
+ 

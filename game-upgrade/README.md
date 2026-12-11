@@ -7,7 +7,7 @@ The active repository branch stores a reviewable C++ patch rather than another c
 - Shared C++20 world, vehicle, pedestrian and character simulation: `AlgiersNative/Source/ElBahdjaCore`.
 - Android JNI/GLES, menus and HUD: `AlgiersNative/Android/app/src/main`. iOS bridge and Metal shaders: `AlgiersNative/iOS/Sources`. Unreal shader files under `Shaders/` are not the mobile shader path.
 - District and mission data: `Data/`; procedural city, road meshes, weather particles, harbor craft and articulated people are also defined in the shared `NativeEngine.cpp`. Assets and attribution are in `Content/` and `CREDITS.md`.
-- The patch adds blended rain, delayed drying, wind variation, shared asphalt darkening and roughness changes on both render backends, matched wet grip for cars/scooters/bikes, and rejects non-finite vehicle time steps. There is no additional reflection pass. Existing morning palettes, shoreline, ships, districts and articulated characters are baseline features, not new content. No new districts, swimming, authored facial assets, puddle/splash simulation, or skeletal redesign are claimed.
+- The patch retunes the shared Fajr dawn palette for warmer light, gentler haze and richer color, adds blended rain, delayed drying, wind variation, shared asphalt darkening and roughness changes on both render backends, matched wet grip for cars/scooters/bikes, and rejects non-finite vehicle time steps. There is no additional reflection pass. Existing morning palettes, shoreline, ships, districts and articulated characters are baseline features, not new content. No new districts, swimming, authored facial assets, puddle/splash simulation, or skeletal redesign are claimed.
 
 ## Build and verify
 
@@ -21,7 +21,7 @@ g++ -std=c++20 -fsyntax-only -DELBAHDJA_HOST_SYNTAX_CHECK \
 
 ## Actions, release downloads and signing
 
-[Workflow runs](https://github.com/bezzagabdou-source/Absorbs/actions/workflows/homti-mobile.yml). Pushes on the Arena branch build artifacts with 30-day retention. Open the individual successful run and download `Alger-Homti-Android-APK` or `Alger-Homti-iOS-Unsigned-IPA` from **Artifacts** (GitHub login required). For a release, use **Run workflow** on `arena/ac0ab953-absorbs` and enable `publish`; GitHub requires the workflow file on the default branch before it exposes manual dispatch. No branch merge is performed by this setup. Published URLs are printed in the run summary:
+[Workflow runs](https://github.com/bezzagabdou-source/Absorbs/actions/workflows/homti-mobile.yml). Pushes on the Arena branch build artifacts with 30-day retention and automatically publish a prerelease if both builds succeed. Open the individual successful run and download `Alger-Homti-Android-APK` or `Alger-Homti-iOS-Unsigned-IPA` from **Artifacts** (GitHub login required). For a release, use **Run workflow** on `arena/ac0ab953-absorbs` and enable `publish`; GitHub requires the workflow file on the default branch before it exposes manual dispatch. No branch merge is performed by this setup. Published URLs are printed in the run summary:
 
 - `https://github.com/bezzagabdou-source/Absorbs/releases/download/homti-mobile-<RUN_ID>-<ATTEMPT>/Alger-Homti.apk`
 - `https://github.com/bezzagabdou-source/Absorbs/releases/download/homti-mobile-<RUN_ID>-<ATTEMPT>/Alger-Homti-unsigned.ipa`
