@@ -259,7 +259,19 @@ jobs:
           ELBAHDJA_KEYSTORE: /tmp/elbahdja-release.jks
         run: |
           set -o pipefail
-          if ! gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/gradle.log; then
+          built=false
+          for delay in 30 90 0; do
+            if gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/gradle.log; then
+              built=true
+              break
+            fi
+            if [[ "$delay" == 0 ]] || ! grep -qiE 'status code 429|Too Many Requests' /tmp/gradle.log; then
+              break
+            fi
+            echo "::warning::Dependency server rate limited Gradle; retrying in ${delay}s"
+            sleep "$delay"
+          done
+          if [[ "$built" != true ]]; then
             python3 - << 'PY'
           import re
           txt = open('/tmp/gradle.log', errors='replace').read().splitlines()
