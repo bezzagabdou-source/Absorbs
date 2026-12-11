@@ -10,5 +10,6 @@ if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
   git fetch --no-tags --depth=1 origin "$base"
 fi
 git archive "$base" AlgiersNative | tar -xf -
-git apply --check game-upgrade/rain-and-grip.patch
-git apply game-upgrade/rain-and-grip.patch
+patches=(game-upgrade/rain-and-grip.patch game-upgrade/golden-bay.patch)
+git apply --check "${patches[@]}"
+git apply "${patches[@]}"

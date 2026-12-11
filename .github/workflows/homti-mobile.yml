@@ -241,6 +241,9 @@ jobs:
             AlgiersNative/Android/app/src/main/assets/audio/intro_theme.ogg
           ls -lh AlgiersNative/Android/app/src/main/assets/audio/intro_theme.ogg
 
+      - name: Stage original Golden Bay lobby artwork
+        run: install -m 0644 game-upgrade/art/algiers-golden-bay.jpg AlgiersNative/Android/app/src/main/assets/textures/algiers-golden-bay.jpg
+
       - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v19.0.0)
         run: |
           python3 AlgiersNative/Tools/generate_integrity_manifest.py \
@@ -632,6 +635,9 @@ jobs:
           test -s "AlgiersNative/iOS/assets/audio/sfx_real/pistol_shot_real.wav" || { echo "::error::missing pistol_shot_real.wav"; exit 1; }
           test -s "AlgiersNative/iOS/assets/audio/sfx_real/tire_drift_real.wav" || { echo "::error::missing tire_drift_real.wav"; exit 1; }
           test -s "AlgiersNative/iOS/assets/audio/sfx_real/horn_dz_real.wav" || { echo "::error::missing horn_dz_real.wav"; exit 1; }
+
+      - name: Stage original Golden Bay lobby artwork
+        run: install -m 0644 game-upgrade/art/algiers-golden-bay.jpg AlgiersNative/iOS/assets/textures/algiers-golden-bay.jpg
 
       - name: 4. Generate iOS AppIcon asset catalog (Assets.xcassets)
         run: |
