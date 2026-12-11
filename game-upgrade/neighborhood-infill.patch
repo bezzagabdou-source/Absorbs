@@ -1,0 +1,69 @@
+--- a/AlgiersNative/Source/ElBahdjaCore/Private/AlgiersWorldData.cpp
++++ b/AlgiersNative/Source/ElBahdjaCore/Private/AlgiersWorldData.cpp
+@@ -1238,6 +1238,36 @@
+                  -462.0f, 352.0f, DegToRad(35.0f), {12.0f, 3 * 3.3f + 1.3f, 10.5f}, 3, true, true);
+     pushBuilding("achour_market_01", BuildingArchetype::CafeElBahdjaCorner,
+                  118.0f, 430.0f, DegToRad(-8.0f), {13.5f, 4 * 3.5f + 1.6f, 11.5f}, 4, true, true);
++
++    // Compact playable blocks in five established Algiers districts. Reject an
++    // unsafe parcel rather than relocating it into a different neighborhood.
++    struct Quarter { const char* id; float x, z; float yaw; int floors; AlgiersDistrict district; BuildingArchetype housing; };
++    const Quarter quarters[] = {
++        {"dergana_courts", 635.0f, 22.0f, 0.0f, 2, AlgiersDistrict::BordjElKiffan, BuildingArchetype::CasbahTerracedHouse},
++        {"sidimhamed_passages", -52.0f, -117.0f, 0.0f, 4, AlgiersDistrict::SidiMhamed, BuildingArchetype::HaussmannApartment},
++        {"mouradia_terraces", 86.0f, 239.0f, 0.0f, 3, AlgiersDistrict::ElMouradia, BuildingArchetype::HaussmannApartment},
++        {"draria_hillside_courts", -502.0f, 320.0f, 0.0f, 2, AlgiersDistrict::Draria, BuildingArchetype::CasbahTerracedHouse},
++        {"achour_market_lanes", 146.0f, 462.0f, 0.0f, 3, AlgiersDistrict::ElAchour, BuildingArchetype::HanoutGroceryBlock},
++    };
++    for (const auto& q : quarters)
++    {
++        int placed = 0;
++        for (int row = -2; row <= 2 && placed < 6; ++row)
++        for (int col = -2; col <= 2 && placed < 6; ++col)
++        {
++            const float x = q.x + col * 19.0f;
++            const float z = q.z + row * 18.0f;
++            if (QueryDistrict(x, z) != q.district || SampleTerrainNormal(x, z).y < 0.90f ||
++                !isSiteClear(x, z, 5.4f, false)) continue;
++            const auto kind = placed == 0 ? BuildingArchetype::CafeElBahdjaCorner
++                            : placed == 1 ? BuildingArchetype::HanoutGroceryBlock : q.housing;
++            const int floors = placed < 2 ? 2 : q.floors;
++            pushBuilding(std::string(q.id) + "_" + std::to_string(placed), kind, x, z, q.yaw,
++                         {10.8f, floors * 3.3f + 0.9f, 9.6f}, floors, placed == 0, placed == 1);
++            ++placed;
++        }
++    }
++
+ }
+ 
+ } // namespace ElBahdja::Core
+--- a/AlgiersNative/Android/app/src/main/cpp/NativeEngine.cpp
++++ b/AlgiersNative/Android/app/src/main/cpp/NativeEngine.cpp
+@@ -3540,7 +3540,9 @@
+                     const float setback = Lerp(wa.halfWidthM, wb.halfWidthM, t) + 4.5f;
+                     const float x = Lerp(wa.pos.x, wb.pos.x, t) + r.x * setback;
+                     const float z = Lerp(wa.pos.z, wb.pos.z, t) + r.y * setback;
+-                    if (world_.SampleSurfaceType(x, z) != Core::SurfaceType::GardenSoil) continue;
++                    const auto surface = world_.SampleSurfaceType(x, z);
++                    if (surface != Core::SurfaceType::GardenSoil &&
++                        surface != Core::SurfaceType::ConcreteSidewalk) continue;
+                     const float y = world_.SampleTerrainHeight(x, z);
+                     if (y < 1.2f || world_.SampleTerrainNormal(x, z).y < 0.88f) continue;
+                     bool blocked = false;
+--- a/AlgiersNative/Tests/test_core.cpp
++++ b/AlgiersNative/Tests/test_core.cpp
+@@ -39,6 +39,14 @@
+     // 1. World Geography, Maqam Echahid Elevation & Wilaya 16 License Plates
+     std::cout << "[1/6] Testing AlgiersWorldData & Geodesy...\n";
+     AlgiersWorldData world;
++    for (const std::string prefix : {"dergana_courts_", "sidimhamed_passages_", "mouradia_terraces_",
++                                     "draria_hillside_courts_", "achour_market_lanes_"})
++    {
++        int count = 0;
++        for (const auto& b : world.GetBuildings())
++            if (b.id.starts_with(prefix)) ++count;
++        Check(count == 6, "Six parcels generated for " + prefix);
++    }
+     const float hMaqam = world.SampleTerrainHeight(0.0f, 0.0f);
+     const float hBay   = world.SampleTerrainHeight(0.0f, -420.0f);
+     Check(std::abs(hMaqam - 42.0f) < 0.25f, "Maqam Echahid plateau sits cleanly at ~42.0m local elevation");
