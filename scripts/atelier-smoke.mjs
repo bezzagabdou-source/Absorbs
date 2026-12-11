@@ -28,6 +28,7 @@ const T = await import("../src/lib/atelier/tools.ts");
 const E = await import("../src/lib/atelier/ecosystem.ts");
 const G = await import("../src/lib/atelier/agent.ts");
 const GF = await import("../src/lib/atelier/templates/games.ts");
+const TOOLS = await import("../src/lib/atelier/tools.ts");
 const SF = await import("../src/lib/atelier/templates/sites.ts");
 
 /* ─────────── 1 · المهارات ─────────── */
@@ -204,6 +205,31 @@ try {
   expect(files.length === 2 && files[0].path === "generated/index.html" && files[1].kind === "txt", "استخراج ملفات من النموذج", files.map((f) => f.path).join(","));
 } catch (e) {
   bad("استخراج الملفات", e.message);
+}
+
+/* ─────────── 10 · المختبر العام (صفحة + API آمن) ─────────── */
+try {
+  const fs2 = await import("node:fs/promises");
+  const page = await fs2.readFile("src/app/atelier/page.tsx", "utf8").catch(() => "");
+  expect(page.length > 3000, "صفحة /atelier العامة موجودة", `${Math.round(page.length / 1024)}KB`);
+  expect(/CURATED/.test(page) && /api\/atelier\/public/.test(page), "الصفحة تتصل بالمختبر العام");
+
+  const route = await fs2.readFile("src/app/api/atelier/public/route.ts", "utf8").catch(() => "");
+  expect(route.length > 1000, "مسار /api/atelier/public موجود");
+  expect(/PUBLIC_TOOLS/.test(route) && /rateLimit\(/.test(route), "قائمة أدوات آمنة + حد معدّل");
+  expect(/LOGIN_REQUIRED/.test(route), "منع الأدوات الخطرة في الوضع العام");
+
+  // كل أداة معلنة للعامة يجب أن تكون موجودة فعلًا في السجل
+  const ids = [...route.matchAll(/^\s{2}"([a-z_]+)",$/gm)].map((m) => m[1]);
+  const missing = ids.filter((id) => !TOOLS.ATELIER_TOOLS.some((t) => t.id === id));
+  expect(ids.length >= 12 && missing.length === 0, "أدوات المختبر العام كلها حقيقية", `${ids.length} أداة${missing.length ? ` · مفقود: ${missing.join(",")}` : ""}`);
+
+  // الأدوات الخطرة يجب ألا تكون مكشوفة
+  const dangerous = ["run_code", "shell", "github_push", "deploy_bundle"];
+  const leaked = dangerous.filter((d) => ids.includes(d));
+  expect(leaked.length === 0, "لا تسريب لأدوات التنفيذ للعامة", leaked.join(",") || "لا شيء");
+} catch (e) {
+  bad("المختبر العام", e.message);
 }
 
 /* ─────────── النتائج ─────────── */
