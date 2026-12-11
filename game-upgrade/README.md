@@ -33,3 +33,7 @@ The IPA is a build artifact, not installable as generated. To produce a signed i
 ## Golden Bay update
 
 Both native lobby screens load the original AI-generated `art/algiers-golden-bay.jpg` (with the previous image as a fallback), use the same Golden Bay tagline, and retain the existing Play and intro actions. The mobile jobs stage the art before bundling; the Android integrity manifest covers it. The Android GLES and iOS Metal water shaders now use derivatives of the existing five waves, distance-faded wind ripples, and two moving foam bands on the existing coastline. This adds no water render pass or textures to the 3D scene. [Three.js Water](https://github.com/mrdoob/three.js/blob/dev/examples/jsm/objects/Water.js) was consulted as a visual technique reference; no Three.js code or external assets are bundled. This is a rendering update, not an expansion of the map or swimming physics.
+
+## Coastal driving pass
+
+Selected RN11 coastal sections and the Bordj El Kiffan corniche are 1.6 meters wider in total. The shared road spline drives both rendering and world queries; the road network count is unchanged. Car drive force no longer exceeds the traction limit when wheels spin, and aerodynamic downforce is assigned once per axle rather than counted twice in lateral loads. Both water shaders use a darker offshore blue, warmer turquoise near the coast, and retain surface ripples slightly farther into the distance. The Linux core and world-validation tests passed; this is not a device performance or exhaustive collision certification.
