@@ -56,7 +56,7 @@ struct FatakaFrame
     float    shadowTexel;      // 1.0 / cascadeShadowSize
     float    hasCascade1;      // 0 = single cascade, 1 = 2-cascade horizontal atlas
     float    useShadow;        // 0 or 1
-    float    pad0;
+    float    pad0;           // rainAmount (0..1)
     float    pad1;
 };
 
@@ -1345,6 +1345,12 @@ fragment float4 fataka_terrain_fragment(
     float3 dNdy = dfdy(N);
     float tRoughVar = min(0.45 * (dot(dNdx, dNdx) + dot(dNdy, dNdy)), 0.35);
     float damp = smoothstep(0.78, 0.95, sin(wp.x * 0.09 + cos(wp.y * 0.08) * 1.6) * cos(wp.y * 0.07 - sin(wp.x * 0.06))) * (w.a * 0.55 + w.r * 0.14);
+    // Rain settles into broken asphalt and shallow depressions; keep the effect road-local.
+    float rainPuddle = smoothstep(0.48, 0.82, sin(wp.x * 0.11 + sin(wp.y * 0.07) * 1.4)
+                                               * cos(wp.y * 0.095 - sin(wp.x * 0.06) * 1.2));
+    float rainWet = clamp(frame.pad0, 0.0, 1.0) * rainPuddle * clamp(w.a * 1.35, 0.0, 1.0);
+    damp = max(damp, rainWet * 0.92);
+    albedo *= mix(1.0, 0.70, rainWet * 0.62);
     albedo *= mix(1.0, 0.84, damp * 0.45);
     N = normalize(mix(N, geomN, damp * 0.78));
     float specExp = mix(18.0, 46.0, damp) / (1.0 + tRoughVar * 8.0);
@@ -1450,9 +1456,11 @@ vertex WaterVertexOut fataka_water_vertex(
     return out;
 }
 
-static float waveHeight(float2 p, float t)
+static float waveHeight(float2 p, float t, float rain)
 {
     float h = 0.0;
+    // Fine, rain-driven ripple field rides over the broad Mediterranean swells.
+    h += sin(p.x * 1.75 + p.y * 1.31 - t * 5.4) * 0.018 * clamp(rain, 0.0, 1.0);
     h += sin(p.x * 0.16 + p.y * 0.12 - t * 1.75) * 0.34;
     h += cos(p.y * 0.24 - p.x * 0.18 - t * 1.42) * 0.26;
     h += sin((p.x + p.y * 1.25) * 0.48 + t * 2.45) * 0.14;
@@ -1473,9 +1481,10 @@ fragment float4 fataka_water_fragment(
     float dist = length(camPos - in.worldPos);
     // Analytic multi-octave normal attenuated gracefully with distance
     float eps = 0.35;
-    float hC = waveHeight(p, t);
-    float hX = waveHeight(p + float2(eps, 0.0), t);
-    float hZ = waveHeight(p + float2(0.0, eps), t);
+    float rain = clamp(frame.pad0, 0.0, 1.0);
+    float hC = waveHeight(p, t, rain);
+    float hX = waveHeight(p + float2(eps, 0.0), t, rain);
+    float hZ = waveHeight(p + float2(0.0, eps), t, rain);
     float normFade = mix(0.24, 0.06, clamp((dist - 120.0) / 700.0, 0.0, 1.0));
     float3 N = normalize(float3((hC - hX) / eps * normFade, 1.0, (hC - hZ) / eps * normFade));
     float3 V = normalize(camPos - in.worldPos);

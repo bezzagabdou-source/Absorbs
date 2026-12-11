@@ -846,7 +846,7 @@ private:
         GLint uTexPlaza = -1, uTexGrass = -1, uTexRock = -1, uTexAsphalt = -1, uShadowMap = -1, uEnvMap = -1;
         GLint uUseShadow = -1, uShadowTexel = -1, uHasCascade1 = -1, uScreenParams = -1;
         GLint uCamPos = -1, uSunDir = -1, uSunColor = -1, uSkyColor = -1, uBounceColor = -1;
-        GLint uFogColor = -1, uFogStart = -1, uFogEnd = -1, uExposure = -1, uVibrance = -1;
+        GLint uFogColor = -1, uFogStart = -1, uFogEnd = -1, uExposure = -1, uVibrance = -1, uRain = -1;
         GLint uPt0PosR = -1, uPt0Col = -1, uPt1PosR = -1, uPt1Col = -1, uPt2PosR = -1, uPt2Col = -1;
     } terrLoc_{};
 
@@ -861,7 +861,7 @@ private:
     struct WaterLocs
     {
         GLint uViewProj = -1, uCamPos = -1, uSunDir = -1, uSunColor = -1;
-        GLint uSkyColor = -1, uFogColor = -1, uTime = -1, uEnvMap = -1;
+        GLint uSkyColor = -1, uFogColor = -1, uTime = -1, uRain = -1, uEnvMap = -1;
     } waterLoc_{};
 
     // v12.0.0: Cached progParticle_ uniform locations (eliminates per-frame glGetUniformLocation!)
@@ -1112,6 +1112,8 @@ private:
     struct FlagInst { Core::Vec3 basePos; float poleH = 12.0f; float widthM = 3.9f; float heightM = 2.6f; float yawRad = 0.0f; float phase = 0.0f; };
     struct HanoutShopInst { Core::Vec3 pos; float yawRad = 0.0f; float widthM = 7.4f; float depthM = 5.4f; float heightM = 4.2f; int districtTag = 0; };
     struct ParkedMotoShowcase { Core::Vec3 pos; float yawRad = 0.0f; int motoKind = 1; }; // 1=Driver, 2=Coxi, 3=Jockey
+    struct FootprintInst { Core::Vec3 pos; float yawRad = 0.0f; float ageS = 0.0f; };
+    std::vector<FootprintInst> rainFootprints_;
     std::vector<FlagInst> algeriaFlags_;
     std::vector<HanoutShopInst> hanoutShops_;
     std::vector<ParkedMotoShowcase> showcaseMotos_;

@@ -1003,6 +1003,7 @@ uniform float uFogStart;
 uniform float uFogEnd;
 uniform float uExposure;
 uniform float uVibrance;
+uniform float uRain;
 
 uniform vec4 uPointLight0PosR;
 uniform vec3 uPointLight0Col;
@@ -1178,6 +1179,12 @@ void main() {
     vec3 dNdy = dFdy(N);
     float tRoughVar = min(0.45 * (dot(dNdx, dNdx) + dot(dNdy, dNdy)), 0.35);
     float damp = smoothstep(0.78, 0.95, sin(wp.x * 0.09 + cos(wp.y * 0.08) * 1.6) * cos(wp.y * 0.07 - sin(wp.x * 0.06))) * (w.a * 0.55 + w.r * 0.14);
+    // Rain settles into broken asphalt and shallow depressions; keep the effect road-local.
+    float rainPuddle = smoothstep(0.48, 0.82, sin(wp.x * 0.11 + sin(wp.y * 0.07) * 1.4)
+                                               * cos(wp.y * 0.095 - sin(wp.x * 0.06) * 1.2));
+    float rainWet = clamp(uRain, 0.0, 1.0) * rainPuddle * clamp(w.a * 1.35, 0.0, 1.0);
+    damp = max(damp, rainWet * 0.92);
+    albedo *= mix(1.0, 0.70, rainWet * 0.62);
     albedo *= mix(1.0, 0.84, damp * 0.45);
     N = normalize(mix(N, geomN, damp * 0.78));
     float specExp = mix(18.0, 46.0, damp) / (1.0 + tRoughVar * 8.0);
@@ -1516,11 +1523,14 @@ uniform vec3 uSunColor;
 uniform vec3 uSkyColor;
 uniform vec3 uFogColor;
 uniform float uTime;
+uniform float uRain;
 uniform mediump samplerCube uEnvMap;
 out vec4 fragColor;
 
 float waveHeight(vec2 p, float t) {
     float h = 0.0;
+    // Fine, rain-driven ripple field rides over the broad Mediterranean swells.
+    h += sin(p.x * 1.75 + p.y * 1.31 - t * 5.4) * 0.018 * clamp(uRain, 0.0, 1.0);
     h += sin(p.x * 0.16 + p.y * 0.12 - t * 1.75) * 0.34;
     h += cos(p.y * 0.24 - p.x * 0.18 - t * 1.42) * 0.26;
     h += sin((p.x + p.y * 1.25) * 0.48 + t * 2.45) * 0.14;

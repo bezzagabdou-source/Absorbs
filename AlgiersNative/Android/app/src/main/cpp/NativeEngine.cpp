@@ -927,6 +927,7 @@ void NativeEngine::MetalPushFrameUniforms(const Mat4& viewProj, const Mat4& ligh
     fu.shadowTexel = 1.0f / static_cast<float>(std::max(shadowSize_, 1));
     fu.hasCascade1 = 0.0f; // single cascade (Metal path, v20 alpha)
     fu.useShadow = (metalShadowTex_ != 0) ? 1.0f : 0.0f;
+    fu.pad0 = (weatherMode_ == 3) ? 1.0f : 0.0f;
     ElBahdja::Render::MetalRendererSetFrameUniforms(*renderer, fu);
 }
 
@@ -1401,6 +1402,7 @@ bool NativeEngine::CompileAllShaders()
     terrLoc_.uFogEnd       = tloc("uFogEnd");
     terrLoc_.uExposure     = tloc("uExposure");
     terrLoc_.uVibrance     = tloc("uVibrance");
+    terrLoc_.uRain         = tloc("uRain");
     terrLoc_.uPt0PosR     = tloc("uPointLight0PosR");
     terrLoc_.uPt0Col      = tloc("uPointLight0Col");
     terrLoc_.uPt1PosR     = tloc("uPointLight1PosR");
@@ -1430,6 +1432,7 @@ bool NativeEngine::CompileAllShaders()
     waterLoc_.uSkyColor   = wloc("uSkyColor");
     waterLoc_.uFogColor   = wloc("uFogColor");
     waterLoc_.uTime       = wloc("uTime");
+    waterLoc_.uRain       = wloc("uRain");
     waterLoc_.uEnvMap     = wloc("uEnvMap");
 
     // v12.0.0: Cache all 8 progParticle_ uniform locations once at shader link time (ZERO per-frame queries!)
@@ -8112,6 +8115,26 @@ void NativeEngine::RenderFrame(float dtSec)
     pbrRigDirty_ = true;
     ResetGpuRigUniforms(false);
 
+    // Short-lived dark shoe impressions on rain-darkened ground (bounded, camera-culled, and fading).
+    if (weatherMode_ == 3 && !rainFootprints_.empty())
+    {
+        batchUnitBox_.alphaBlend = true;
+        batchUnitBox_.roughness = 0.94f;
+        const Vec3 wetPrintTint{0.12f, 0.15f, 0.19f};
+        const Vec3 heroPos = hero_.GetState().position;
+        for (const auto& mark : rainFootprints_)
+        {
+            if (LengthXZ(mark.pos - heroPos) > 52.0f) continue;
+            batchUnitBox_.alpha = 0.24f * (1.0f - mark.ageS / 9.0f);
+            const Mat4 printModel = Mat4::TransformWorld(mark.pos, mark.yawRad, 0.0f, 0.0f,
+                                                          {0.15f, 0.008f, 0.31f});
+            RenderBatch(batchUnitBox_, printModel, &wetPrintTint);
+        }
+        batchUnitBox_.alpha = 1.0f;
+        batchUnitBox_.alphaBlend = false;
+        batchUnitBox_.roughness = 0.7f;
+    }
+
     const float maxDrawDist = std::max(drawDistanceM_ * 1.95f, 260.0f);
     const float extLodDist  = drawDistanceM_;
     const float nightEmissive = 1.0f + nightFactor_ * 2.4f;
@@ -8759,8 +8782,8 @@ void NativeEngine::RenderFrame(float dtSec)
         const auto& sh = harborShips_[si];
         if (!extGlbs_[sh.slot].ready) continue;
         const float bobY  = std::sin(worldTimeS_ * 1.1f + static_cast<float>(si) * 1.7f) * 0.28f;
-        const float pitch = std::sin(worldTimeS_ * 0.9f + static_cast<float>(si)) * 0.025f;
-        const float roll  = std::cos(worldTimeS_ * 1.2f + static_cast<float>(si) * 2.1f) * 0.035f;
+        const float pitch = std::sin(worldTimeS_ * 0.9f + static_cast<float>(si)) * 0.042f;
+        const float roll  = std::cos(worldTimeS_ * 1.2f + static_cast<float>(si) * 2.1f) * 0.060f;
         const Mat4 sm = Mat4::TransformWorld({sh.pos.x, sh.pos.y + bobY, sh.pos.z}, sh.yaw, pitch, roll);
         RenderExternalGlb(sh.slot, sm, sh.scale, nullptr, 0.0f, false, nullptr);
     }
@@ -9134,6 +9157,7 @@ void NativeEngine::RenderTerrain(const Mat4& viewProj, const Mat4& lightVP, cons
     glUniform1f(terrLoc_.uFogEnd, fogEnd_);
     glUniform1f(terrLoc_.uExposure, exposure_);
     glUniform1f(terrLoc_.uVibrance, vibrance_);
+    if (terrLoc_.uRain >= 0) glUniform1f(terrLoc_.uRain, (weatherMode_ == 3) ? 1.0f : 0.0f);
     glUniform4f(terrLoc_.uPt0PosR, pt0Pos_.x, pt0Pos_.y, pt0Pos_.z, pt0Rad_);
     glUniform3f(terrLoc_.uPt0Col, pt0Col_.x, pt0Col_.y, pt0Col_.z);
     glUniform4f(terrLoc_.uPt1PosR, pt1Pos_.x, pt1Pos_.y, pt1Pos_.z, pt1Rad_);
@@ -9188,6 +9212,7 @@ void NativeEngine::RenderWater(const Mat4& viewProj)
     glUniform3f(waterLoc_.uSkyColor, skyColor_.x, skyColor_.y, skyColor_.z);
     glUniform3f(waterLoc_.uFogColor, fogColor_.x, fogColor_.y, fogColor_.z);
     glUniform1f(waterLoc_.uTime, worldTimeS_);
+    if (waterLoc_.uRain >= 0) glUniform1f(waterLoc_.uRain, (weatherMode_ == 3) ? 1.0f : 0.0f);
     if (waterLoc_.uEnvMap >= 0 && envCubeTex_)
     {
         glActiveTexture(GL_TEXTURE0);
@@ -12901,6 +12926,11 @@ void NativeEngine::StepRealismAudioAndHanout(float dt)
                     : IsCarIndex(activeVehicleIdx_) ? cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().position
                     : hs.position;
 
+    // Rain footprints fade naturally, leaving a short-lived trail behind the player.
+    for (auto& mark : rainFootprints_) mark.ageS += dt;
+    rainFootprints_.erase(std::remove_if(rainFootprints_.begin(), rainFootprints_.end(),
+        [](const FootprintInst& mark) { return mark.ageS >= 9.0f; }), rainFootprints_.end());
+
     // 1. Live proximity check to all 5 'حانوت عمي عمر' corner grocery shops (8.2 m doorway radius!)
     nearHanoutOmar_ = false;
     nearHanoutDistM_ = 999.0f;
@@ -12947,6 +12977,18 @@ void NativeEngine::StepRealismAudioAndHanout(float dt)
         {
             lastFootstepHalf_ = halfStep;
             PushAudio(AE_FOOTSTEP_CONCRETE);
+            if (weatherMode_ == 3)
+            {
+                const float yaw = hs.yawRad;
+                const Vec3 fwd{std::sin(yaw), 0.0f, -std::cos(yaw)};
+                const Vec3 right{std::cos(yaw), 0.0f, std::sin(yaw)};
+                const float side = (halfStep & 1) ? 0.13f : -0.13f;
+                const Vec3 markPos = hs.position - fwd * 0.28f + right * side;
+                rainFootprints_.push_back({{markPos.x,
+                    world_.SampleTerrainHeight(markPos.x, markPos.z) + SampleSurfaceLift(markPos.x, markPos.z) + 0.018f,
+                    markPos.z}, yaw, 0.0f});
+                if (rainFootprints_.size() > 64) rainFootprints_.erase(rainFootprints_.begin());
+            }
         }
     }
     else

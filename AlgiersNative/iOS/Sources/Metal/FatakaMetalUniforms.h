@@ -39,7 +39,7 @@ struct alignas(16) FatakaFrameUniforms
     float shadowTexel = 0.0f;   // 1.0 / cascadeShadowSize
     float hasCascade1 = 0.0f;   // 0 = single cascade, 1 = 2-cascade horizontal atlas
     float useShadow   = 1.0f;   // 0 or 1
-    float pad0 = 0.0f;
+    float pad0 = 0.0f;    // rainAmount (0..1), used for wet asphalt and rain-kissed water
     float pad1 = 0.0f;
 };
 static_assert(sizeof(FatakaFrameUniforms) == 432, "FatakaFrameUniforms must match MSL FatakaFrame (432 bytes)");
