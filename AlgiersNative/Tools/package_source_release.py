@@ -51,6 +51,21 @@ ASSET_DIRS = ["Content/Textures", "Content/Models", "Content/ModelsLite",
               "iOS/Overrides"]
 
 
+def build_time() -> datetime:
+    """Reproducible build stamp: honour SOURCE_DATE_EPOCH, else the git commit.
+
+    Without this a rebuilt archive would get a new checksum every run, which
+    makes the published sha256 unverifiable by the buyer.
+    """
+    epoch = os.environ.get("SOURCE_DATE_EPOCH")
+    if epoch and epoch.isdigit():
+        return datetime.fromtimestamp(int(epoch), timezone.utc)
+    ct = git("log", "-1", "--pretty=%ct")
+    if ct.isdigit():
+        return datetime.fromtimestamp(int(ct), timezone.utc)
+    return datetime.now(timezone.utc)
+
+
 def sha256(path: Path, buf=1 << 20) -> str:
     h = hashlib.sha256()
     with path.open("rb") as f:
@@ -116,8 +131,10 @@ def collect(src: Path, patterns) -> list[Path]:
 
 
 class Pack:
-    def __init__(self, zf: zipfile.ZipFile, base: str, store_ext: set[str]):
+    def __init__(self, zf: zipfile.ZipFile, base: str, store_ext: set[str],
+                 stamp: datetime | None = None):
         self.zf, self.base, self.store_ext = zf, base, store_ext
+        self.stamp = (stamp or datetime.now(timezone.utc)).timetuple()[:6]
         self.entries = []
 
     def add(self, src: Path, arcname: str):
@@ -132,8 +149,7 @@ class Pack:
         self.entries.append((full, src.stat().st_size))
 
     def add_text(self, arcname: str, text: str):
-        info = zipfile.ZipInfo(f"{self.base}/{arcname}".lstrip("./"),
-                               datetime.now().timetuple()[:6])
+        info = zipfile.ZipInfo(f"{self.base}/{arcname}".lstrip("./"), self.stamp)
         info.compress_type = zipfile.ZIP_DEFLATED
         info.external_attr = (0o644 & 0xFFFF) << 16
         self.zf.writestr(info, text.encode())
@@ -165,7 +181,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(ROOT / "dist"))
     ap.add_argument("--version", default=VERSION)
-    ap.add_argument("--date", default=BUILD)
+    ap.add_argument("--date", default=BUILD, help="label only; archive stamps "
+                    "always use SOURCE_DATE_EPOCH or the git commit date")
     ap.add_argument("--apk", default=str(ROOT / f"build/Alger-Homti-v{VERSION}.apk"))
     ap.add_argument("--product-version", default=None,
                     help="label shown to the buyer (defaults to --version)")
@@ -178,6 +195,7 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     label = args.product_version or args.version
     base = "."  # archive root == the product tree (no extra nesting)
+    stamp = build_time()
     name = f"ALGER-HOMTI-{label}-COMPLETE-{args.date}"
     dest = out / f"{name}.zip"
 
@@ -195,8 +213,8 @@ def main() -> int:
         apk = alt if alt.exists() else None
 
     with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
-        p_code = Pack(zf, base, set())
-        p_media = Pack(zf, base, store_ext)
+        p_code = Pack(zf, base, set(), stamp)
+        p_media = Pack(zf, base, store_ext, stamp)
 
         # ---- 1. one buildable tree: code + Content/ together --------------
         code_files = collect(ROOT, CODE_WANTED)
@@ -233,7 +251,7 @@ def main() -> int:
 
         # ---- 4. documentation ---------------------------------------------
         docs = {
-            "DOCS/HANDOVER.md": handover_text(label, args.version, args.date, apk, ipa_name),
+            "DOCS/HANDOVER.md": handover_text(label, args.version, stamp.strftime("%Y-%m-%d"), apk, ipa_name),
             "DOCS/BUILD.md": build_text(),
             "DOCS/TECHNICAL-OVERVIEW.md": tech_text(),
             "DOCS/SALE-READINESS.md": sale_text(),
@@ -248,7 +266,7 @@ def main() -> int:
             "product": "ALGER HOMTI — الجزائر حومتي",
             "version": args.version,
             "product_line": label,
-            "packaged": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "packaged": stamp.isoformat(timespec="seconds"),
             "apk": apk.name if apk else None,
             "apk_sha256": sha256(apk) if apk else None,
             "ipa": ipa_name,
@@ -268,7 +286,7 @@ def main() -> int:
         }
         p_media.add_text("MANIFEST.json", json.dumps(manifest, indent=2, ensure_ascii=False))
         p_media.add_text("LICENSES/README.md", license_md())
-        p_media.add_text("START-HERE.txt", start_here_text(label, args.version, args.date, apk, ipa_name))
+        p_media.add_text("START-HERE.txt", start_here_text(label, args.version, stamp.strftime("%Y-%m-%d"), apk, ipa_name))
 
     digest = sha256(dest)
     (out / f"{name}.zip.sha256").write_text(f"{digest}  {dest.name}\n")
