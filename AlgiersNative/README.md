@@ -213,3 +213,22 @@ make pipeline
 - ✅ توليد وفحص جميع الـ **20 نموذج `.glb`** و الـ **19 ملف `.wav`** و الـ **10 خامات `.png`** و الـ **4 لقطات PBR** بصرياً.
 - ⏳ يحتاج تجميع وحدة محرك UE5 (`Source/ElBahdja/`) وفتح المشهد بـ Lumen/Nanite إلى جهاز مزوّد بـ **Unreal Engine 5.5+**.
 - ⏳ تحميل ملفات MP3 من Myinstants وخامات Poly Haven 4K يتم على جهازك المتصل بالإنترنت عبر `Tools/fetch_algerian_media.py` (مراعاةً للتراخيص وحقوق الاستخدام قبل أي نشر تجاري).
+
+---
+
+## بناء APK بدون Gradle (Offline APK build)
+
+```bash
+cd AlgiersNative
+./Tools/build_apk.sh            # 7 مراحل: أصول -> clang -> dex -> aapt2 -> zip -> توقيع -> تحقق
+python3 Tools/verify_apk.py     # 22 فحصاً: ELF، TEXTREL، التبعيات، dex، التوقيع، المحاذاة
+```
+
+| الأداة | الوظيفة |
+| --- | --- |
+| `Tools/stage_android_assets.py` | يجهّز `assets/models_hd, textures, audio, data` بالضبط كما يقرأها الكود |
+| `Tools/build_ambience.py` | يحوّل مقطوعات DSP القصيرة إلى أسِرّة محيطية سلسة 60 ثانية |
+| `Tools/verify_apk.py` | يتأكد أن الملف قابل للتثبيت فعلاً قبل التسليم |
+| `Tools/toolchain_setup.md` | طريقة تركيب clang+NDK+SDK بدون apt |
+
+الناتج: `build/Alger-Homti-v1.0.1.apk` (arm64-v8a + armeabi-v7a، موقّع v1+v2+v3).
