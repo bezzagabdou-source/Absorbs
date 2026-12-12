@@ -3,7 +3,7 @@ ALGER HOMTI — ALGER-HOMTI-24.3.0-COMPLETE-20261212.zip
 ملف واحد كامل (لا أجزاء). نزّله ثم فكّ الضغط بـ 7-Zip / WinRAR / unzip.
 
 sha256:
-29aa079e55ceee15882e7379cc1d79cf4e5923529d4b4c39ae60c1617c2b5c11  ALGER-HOMTI-24.3.0-COMPLETE-20261212.zip
+5c4ee82a4eab818f9c5c0b8bf93c1e32492c72fa605a6df4f79f6ab8ea0202e7  ALGER-HOMTI-24.3.0-COMPLETE-20261212.zip
 
 تحقّق (Linux/macOS):  sha256sum ALGER-HOMTI-24.3.0-COMPLETE-20261212.zip
 تحقّق (Windows):      certutil -hashfile ALGER-HOMTI-24.3.0-COMPLETE-20261212.zip SHA256
