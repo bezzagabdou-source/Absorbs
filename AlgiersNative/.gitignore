@@ -37,3 +37,6 @@ Android/local.properties
 
 # Host simulator Python toolchain
 .venv/
+
+# Prebuilt APK artifacts (built by Tools/build_apk.sh; keep out of git, attach to releases)
+build/*.apk
