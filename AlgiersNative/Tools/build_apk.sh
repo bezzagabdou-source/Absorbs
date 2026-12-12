@@ -20,7 +20,15 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"   # AlgiersNative/
 cd "$HERE"
 
-TOOLCHAIN="${TOOLCHAIN:-/home/user/Absorbs/build/host-toolchain}"
+# Portable discovery: $TOOLCHAIN override, then a toolchain checked out beside
+# the project, then the repo-level build cache used during authoring.
+if [[ -z "${TOOLCHAIN:-}" ]]; then
+  for cand in "$HERE/../build/host-toolchain" "$HERE/build/host-toolchain" \
+              /home/user/Absorbs/build/host-toolchain; do
+    [[ -d "$cand" ]] && { TOOLCHAIN="$cand"; break; }
+  done
+fi
+TOOLCHAIN="${TOOLCHAIN:-$HERE/../build/host-toolchain}"
 OUT="${OUT:-build/apk}"
 KS_PASS="${KS_PASS:-elbahdja16dz}"
 KS_ALIAS="elbahdja16"
@@ -50,10 +58,19 @@ for f in "$CXX" "$ANDROID_JAR" "$D8_JAR" "$APKSIGNER_JAR" "$ZIPALIGN" "$AAPT2" \
   [[ -e "$f" ]] || { echo "MISSING TOOL: $f" >&2; exit 1; }
 done
 [[ -d "$SYSROOT/usr/include/c++/v1" ]] || { echo "MISSING NDK sysroot C++ headers" >&2; exit 1; }
-[[ -e "$COMPAT/numbers" ]] || { echo "MISSING <numbers> shim: $COMPAT/numbers" >&2; exit 1; }
+if [[ ! -e "$COMPAT/numbers" ]]; then
+  mkdir -p "$COMPAT"
+  # libc++ in this NDK ships <numbers> only for C++20+; a one-line shim keeps the
+  # r23 headers usable from the r522817 clang driver.
+  printf '#pragma once\n#include <limits>\n' > "$COMPAT/numbers"
+fi
 
-PY="${PY:-/home/user/Absorbs/.venv/bin/python}"
-[[ -x "$PY" ]] || PY="$(command -v python3)"
+if [[ -z "${PY:-}" ]]; then
+  for cand in "$HERE/../.venv/bin/python" "$HERE/.venv/bin/python" \
+              "$(command -v python3)"; do
+    [[ -n "$cand" && -x "$cand" ]] && { PY="$cand"; break; }
+  done
+fi
 [[ -n "$PY" ]] || { echo "no python3 available (needed for asset staging)" >&2; exit 1; }
 
 step() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
