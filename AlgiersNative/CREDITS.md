@@ -196,3 +196,25 @@ back to its own procedural mesh exactly as it does when a download fails.
 License note: `mohsalvi/adhan-audio` publishes no explicit licence file. The
 recordings are used here as devotional adhan content for a personal build and
 are **flagged for licence verification before any public distribution**.
+
+---
+
+## 2b. How to obtain the built APK
+
+This build environment cannot upload release binaries (`uploads.github.com` is
+unreachable, and workflow dispatch is denied for the sandbox token), so the
+signed APK is delivered as a **workspace file**:
+
+```
+/home/user/Absorbs/Alger-Homti-v1.0.1.apk          (copy, 49 MB)
+/home/user/Absorbs/AlgiersNative/build/Alger-Homti-v1.0.1.apk
+sha256 15c9b03569625adb36cbe791077f27717538da714660f49f436a5ba2b876f818
+```
+
+Install with `adb install -r Alger-Homti-v1.0.1.apk`, or copy it to the phone
+and allow "install from unknown sources".
+
+To publish it yourself, either upload that file to a GitHub Release from a
+machine with normal network access, or run the manual workflow
+`AlgiersNative/.github/workflows/build-apk-offline.yml` and let the runner do
+the upload (it publishes a prerelease at the end).
