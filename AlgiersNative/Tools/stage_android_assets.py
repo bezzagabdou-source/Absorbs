@@ -33,6 +33,7 @@ MODEL HONESTY NOTE
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import struct
 import subprocess
@@ -341,6 +342,56 @@ def stage_models(dst: Path) -> dict:
     return manifest
 
 
+def _pip_install(pkg: str) -> bool:
+    """Best-effort, isolated dependency install so a fresh checkout still builds
+    the lite APK. `--target tools-deps/` avoids PEP-668 / virtualenv problems and
+    never touches the system interpreter."""
+    if os.environ.get("NO_PIP") == "1":
+        return False
+    deps = ROOT / "tools-deps"
+    deps.mkdir(exist_ok=True)
+    try:
+        r = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet",
+                            "--disable-pip-version-check", "--target", str(deps),
+                            pkg], capture_output=True, timeout=300)
+        if r.returncode == 0:
+            if str(deps) not in sys.path:
+                sys.path.insert(0, str(deps))
+            print(f"    (installed {pkg} -> tools-deps/ for this build)")
+            return True
+        print(f"    (could not install {pkg}: pip rc={r.returncode})")
+        return False
+    except Exception:
+        return False
+
+
+def ensure_ffmpeg() -> bool:
+    """Put an ffmpeg on PATH (imageio-ffmpeg's portable build when needed)."""
+    if shutil.which("ffmpeg"):
+        return True
+    try:
+        import imageio_ffmpeg  # type: ignore
+    except ImportError:
+        if not _pip_install("imageio-ffmpeg"):
+            return False
+        try:
+            import imageio_ffmpeg  # type: ignore
+        except ImportError:
+            return False
+    try:
+        exe = imageio_ffmpeg.get_ffmpeg_exe()
+        bindir = Path("/tmp/elbahdja-ffbin")
+        bindir.mkdir(exist_ok=True)
+        link = bindir / "ffmpeg"
+        if link.exists() or link.is_symlink():
+            link.unlink()
+        link.symlink_to(exe)
+        os.environ["PATH"] = f"{bindir}:{os.environ.get('PATH', '')}"
+        return True
+    except Exception:
+        return False
+
+
 def stage_textures(dst: Path) -> int:
     """Re-encode every world texture to WebP for the APK.
 
@@ -363,16 +414,20 @@ def stage_textures(dst: Path) -> int:
     try:
         from PIL import Image
     except ImportError:
-        # No Pillow: ship the originals rather than nothing…
-        print("    !! Pillow missing — textures are staged as-is "
-              "(`pip install pillow` restores WebP: 62 MB -> 7 MB)")
-        for f in sorted(sdir.rglob("*")):
-            if f.is_file():
-                out = ddir / f.relative_to(sdir)
-                out.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(f, out)
-                n += 1
-        return n
+        # try to self-heal before falling back to raw copies
+        if _pip_install("pillow"):
+            from PIL import Image  # type: ignore
+        else:
+            # No Pillow and no network: ship the originals rather than nothing
+            print("    !! Pillow missing — textures are staged as-is "
+                  "(`pip install pillow` restores WebP: 62 MB -> 7 MB)")
+            for f in sorted(sdir.rglob("*")):
+                if f.is_file():
+                    out = ddir / f.relative_to(sdir)
+                    out.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(f, out)
+                    n += 1
+            return n
 
     for f in sorted(sdir.rglob("*")):
         if not f.is_file():
@@ -475,23 +530,11 @@ def synth_missing_audio(dst: Path) -> dict:
     import os
     import subprocess
     env = dict(os.environ)
-    try:
-        if not shutil.which("ffmpeg"):
-            import imageio_ffmpeg  # type: ignore
-            exe = imageio_ffmpeg.get_ffmpeg_exe()
-            bindir = Path("/tmp/elbahdja-ffbin")
-            bindir.mkdir(exist_ok=True)
-            link = bindir / "ffmpeg"
-            if link.exists() or link.is_symlink():
-                link.unlink()
-            link.symlink_to(exe)
-            # ffprobe is NOT faked: the generator falls back to parsing ffmpeg's
-            # own stderr when the real ffprobe binary is absent.
-            env["PATH"] = f"{bindir}:{env.get('PATH', '')}"
-    except Exception:
+    if not ensure_ffmpeg():
         print("    !! no ffmpeg found — skipping real voice/SFX generation "
               "(`pip install imageio-ffmpeg` restores it)")
         return out
+    env["PATH"] = os.environ.get("PATH", env.get("PATH", ""))
 
     script = ROOT / "Tools" / "fetch_real_human_audio.py"
     if not script.exists():
@@ -524,6 +567,7 @@ def synth_missing_audio(dst: Path) -> dict:
 
 
 def compress_audio(dst: Path) -> int:
+    ensure_ffmpeg()
     """Re-encode the synthesized WAV bank to OGG Vorbis.
 
     The 29 SFX WAVs are 44.1 kHz 16-bit mono — fine on a workstation, wasteful
@@ -556,6 +600,7 @@ def compress_audio(dst: Path) -> int:
 
 
 def build_intro_theme(dst: Path) -> int:
+    ensure_ffmpeg()
     """Synthesize audio/intro_theme.ogg — the Andalousi-orchestral lobby theme.
 
     It is procedurally generated (Tools/generate_intro_music.py, zero samples),
@@ -613,6 +658,7 @@ def write_chaabi_playlist(dst: Path) -> int:
 
 
 def compress_music(dst: Path) -> int:
+    ensure_ffmpeg()
     """Re-encode the long real recordings down to speech/music-appropriate mono.
 
     The chaabi track ships at 155 kbps stereo, 3.8 MB, for a cafe radio that

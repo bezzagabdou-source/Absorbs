@@ -50,3 +50,6 @@ __pycache__/
 # Handover package: the archive is under GitHub's 100 MB limit and is committed
 # as one file; only the local encode cache stays out of git.
 dist/.cache/
+
+# Auto-installed build dependencies (Tools/*.py pip --target fallback)
+tools-deps/
