@@ -47,8 +47,9 @@ CODE_WANTED = ["Android", "Source", "Tests", "Tools", "Data", "Shaders", "Config
                "ElBahdja.uproject"]
 
 ASSET_DIRS = ["Content/Textures", "Content/Models", "Content/ModelsLite",
-              "Content/Audio", "Content/Splash", "Content/Renders",
-              "iOS/Overrides"]
+              "Content/Audio", "Content/Splash", "Content/Renders"]
+# NB: iOS/Overrides/Textures is already part of the code tree — listing it here
+# would duplicate 12.9 MB of 2K maps inside the archive.
 
 
 def build_time() -> datetime:
@@ -136,11 +137,15 @@ class Pack:
         self.zf, self.base, self.store_ext = zf, base, store_ext
         self.stamp = (stamp or datetime.now(timezone.utc)).timetuple()[:6]
         self.entries = []
+        self.seen: set[str] = set()
 
     def add(self, src: Path, arcname: str):
         comp = (zipfile.ZIP_STORED if src.suffix.lower() in self.store_ext
                 else zipfile.ZIP_DEFLATED)
         full = f"{self.base}/{arcname}".lstrip("./")
+        if full in self.seen:            # duplicate path would waste bytes
+            return
+        self.seen.add(full)
         info = zipfile.ZipInfo.from_file(src, full)
         info.compress_type = comp
         info.external_attr = (0o644 & 0xFFFF) << 16
@@ -149,7 +154,11 @@ class Pack:
         self.entries.append((full, src.stat().st_size))
 
     def add_text(self, arcname: str, text: str):
-        info = zipfile.ZipInfo(f"{self.base}/{arcname}".lstrip("./"), self.stamp)
+        full = f"{self.base}/{arcname}".lstrip("./")
+        if full in self.seen:
+            return
+        self.seen.add(full)
+        info = zipfile.ZipInfo(full, self.stamp)
         info.compress_type = zipfile.ZIP_DEFLATED
         info.external_attr = (0o644 & 0xFFFF) << 16
         self.zf.writestr(info, text.encode())
