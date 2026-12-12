@@ -47,7 +47,8 @@ def slot_names() -> list[str]:
 
 def resolve(name: str, staged: Path) -> Path | None:
     for folder in (staged, GAME / "Content" / "Textures"):
-        for ext in (".jpg", ".png"):
+        # .webp is what the handover archive ships (LOSSLESS, identical pixels)
+        for ext in (".jpg", ".png", ".webp"):
             candidate = folder / (name + ext)
             if candidate.is_file():
                 return candidate

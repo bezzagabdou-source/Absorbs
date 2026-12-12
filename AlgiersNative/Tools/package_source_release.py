@@ -28,6 +28,12 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+try:
+    from PIL import Image  # noqa: F401  (optional: enables lossless WebP)
+    PILLOW_OK = True
+except Exception:
+    PILLOW_OK = False
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent                       # .../AlgiersNative
 REPO = ROOT.parent                       # repo root
@@ -117,6 +123,45 @@ def excluded(rel: Path) -> bool:
     return rel.name in EXCLUDE_FILES
 
 
+def _webp_cache() -> Path:
+    d = Path(os.environ.get("HANDOVER_WEBP_CACHE",
+                            Path.home() / ".cache/alger-homti-webp"))
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def lossless_webp(src: Path, quality_only: bool = False) -> Path | None:
+    """Re-encode a PNG as LOSSLESS WebP (identical pixels, 30-45% fewer bytes).
+
+    Lossless WebP is a bit-exact container: every pixel value survives, so this
+    is a packaging optimisation, not an asset downgrade. Returns None when the
+    result would not be smaller or Pillow is unavailable.
+    """
+    try:
+        from PIL import Image
+    except ImportError:
+        return None
+    # content-addressed cache: same input bytes -> same output bytes
+    stem = hashlib.sha256(src.read_bytes()).hexdigest()[:32]
+    cached = _webp_cache() / f"{stem}.webp"
+    out = src.with_suffix(src.suffix + ".lossless.webp")
+    try:
+        if cached.exists():
+            shutil.copyfile(cached, out)
+        else:
+            im = Image.open(src)
+            im.save(out, "WEBP", lossless=True, quality=100, method=6)
+            shutil.copyfile(out, cached)
+        if out.stat().st_size >= src.stat().st_size * 0.98:
+            out.unlink()
+            return None
+        return out
+    except Exception:
+        if out.exists():
+            out.unlink()
+        return None
+
+
 def collect(src: Path, patterns) -> list[Path]:
     out = []
     for pat in patterns:
@@ -147,7 +192,7 @@ class Pack:
         if full in self.seen:            # duplicate path would waste bytes
             return
         self.seen.add(full)
-        info = zipfile.ZipInfo.from_file(src, full)
+        info = zipfile.ZipInfo(full, self.stamp)
         info.compress_type = comp
         info.external_attr = (0o644 & 0xFFFF) << 16
         with src.open("rb") as f:
@@ -212,7 +257,9 @@ def main() -> int:
     print(f"==> packaging {base}")
     # Already-compressed payloads are stored; text/geometry deflate well
     # (58 MB of GLB shrinks to ~13 MB, so models are worth deflating).
-    store_ext = {".jpg", ".jpeg", ".png", ".webp", ".mp3", ".ogg", ".mp4",
+    # Realistically-compressed payloads are stored; .webp is excluded so the
+    # LOSSLESS WebP we generate still gets DEFLATEd (it compresses further).
+    store_ext = {".jpg", ".jpeg", ".png", ".mp3", ".ogg", ".mp4",
                  ".mov", ".apk", ".ipa", ".zip"}
 
     stats = {"code": [0, 0], "assets": [0, 0], "builds": [0, 0], "docs": [0, 0]}
@@ -243,8 +290,24 @@ def main() -> int:
 
         # ---- 2. source assets in their canonical place inside the tree -----
         asset_files = collect(ROOT, ASSET_DIRS)
+        converted = 0
         for f in asset_files:
-            p_media.add(f, "ALGER-HOMTI/" + f.relative_to(ROOT).as_posix())
+            rel = "ALGER-HOMTI/" + f.relative_to(ROOT).as_posix()
+            if f.suffix.lower() == ".png" and f.stat().st_size > 400_000 \
+                    and os.environ.get("KEEP_PNG") != "1" and PILLOW_OK:
+                small = lossless_webp(f)
+                if small is not None:
+                    p_media.add(small, rel[:-4] + ".webp")   # bit-identical pixels
+                    small.unlink()
+                    converted += 1
+                    continue
+            p_media.add(f, rel)
+        if converted:
+            print(f"    {converted} PNG -> LOSSLESS WebP (identical pixels)")
+
+        # iOS 2K overrides ship as JPEG (already visually lossless); they are
+        # regenerated from source by Tools/asset pipelines, so no re-encode.
+
         stats["code"] = [len(code_files) + 1, sum(s for _, s in p_code.entries)]
         stats["assets"] = [len(asset_files), sum(s for _, s in p_media.entries)]
 

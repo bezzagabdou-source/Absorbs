@@ -62,6 +62,7 @@ def main() -> None:
     total = 0
     total += import_batch(content_dir / "Models", "*.glb", "/Game/Models")
     total += import_batch(content_dir / "Textures", "*.png", "/Game/Textures")
+    total += import_batch(content_dir / "Textures", "*.webp", "/Game/Textures")
     total += import_batch(content_dir / "Audio", "*.wav", "/Game/Audio")
     total += import_batch(content_dir / "External" / "Textures", "*.*", "/Game/External/Textures")
     total += import_batch(content_dir / "External" / "Memes", "*.wav", "/Game/External/Memes")

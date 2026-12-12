@@ -87,29 +87,28 @@ def main() -> int:
     src = zips[0] if not args.name else dist / args.name
 
     print(f"==> shipping {src.name}  ({src.stat().st_size/1048576:.1f} MB)")
-    parts = split(src, dist)
-    print(f"    split into {len(parts)} parts "
-          f"({parts[0].stat().st_size/1048576:.0f} MB each)")
-    if not verify_rejoin(src, parts):
-        print("!! rejoin checksum mismatch — refusing to publish")
+    if src.stat().st_size >= 100 * 1024 * 1024:
+        print("!! archive is over GitHub's 100 MB per-file limit; parts required")
         return 1
-    print("    rejoin verified (sha256 identical)")
+    parts = []                      # single file: GitHub accepts it as-is
+    if parts:
+        print(f"    split into {len(parts)} parts")
+        if not verify_rejoin(src, parts):
+            print("!! rejoin checksum mismatch — refusing to publish")
+            return 1
+        print("    rejoin verified (sha256 identical)")
 
     readme = dist / "HOW-TO-DOWNLOAD.txt"
     readme.write_text(
-        f"""ALGER HOMTI {src.name}
+        f"""ALGER HOMTI — {src.name}
 
-المجموع {len(parts)} أجزاء، كل جزء < {PART//1048576} ميغا.
-نزّل كل الملفات في مجلد واحد ثم:
+ملف واحد كامل (لا أجزاء). نزّله ثم فكّ الضغط بـ 7-Zip / WinRAR / unzip.
 
-  Linux/macOS :  cat {src.name}.part* > {src.name}
-  Windows CMD :  copy /b {src.name}.part000+{src.name}.part001+... {src.name}.zip
-  ثم فك الضغط العادي بـ 7-Zip / WinRAR / unzip.
-
-sha256 للأرشيف الكامل:
+sha256:
 {sha256(src)}  {src.name}
 
-تحقّق: sha256sum {src.name}
+تحقّق (Linux/macOS):  sha256sum {src.name}
+تحقّق (Windows):      certutil -hashfile {src.name} SHA256
 """, encoding="utf-8")
 
     # ---- commit + push (git is the only working upload path) ---------------
@@ -119,7 +118,10 @@ sha256 للأرشيف الكامل:
     total = src.stat().st_size
     run(["git", "add", "-f", str(dist / "HOW-TO-DOWNLOAD.txt"),
          str(dist / (src.name + ".sha256"))])
-    run(["git", "add", "-f"] + [str(p) for p in parts])
+    if parts:
+        run(["git", "add", "-f"] + [str(p) for p in parts])
+    else:
+        run(["git", "add", "-f", str(src)])            # single self-contained zip
     diff = subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=REPO,
                           capture_output=True, text=True).stdout.strip()
     if diff:
