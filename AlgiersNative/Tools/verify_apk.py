@@ -250,5 +250,5 @@ def verify(apk: Path) -> bool:
 
 
 if __name__ == "__main__":
-    target = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "build/Alger-Homti-v1.0.2-lite.apk"
+    target = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "build/Alger-Homti-v24.3.0-lite.apk"
     sys.exit(0 if verify(target) else 1)

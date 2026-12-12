@@ -30,7 +30,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent                       # .../AlgiersNative
 REPO = ROOT.parent                       # repo root
-VERSION = "1.0.2-lite"
+VERSION = "24.3.0-lite"
 BUILD = datetime.now(timezone.utc).strftime("%Y%m%d")
 
 # Directories under AlgiersNative that must never reach the buyer.

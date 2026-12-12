@@ -26,7 +26,7 @@ KS_PASS="${KS_PASS:-elbahdja16dz}"
 KS_ALIAS="elbahdja16"
 PKG="dz.elbahdja.algiers"
 VERSION_CODE=28
-VERSION_NAME="1.0.2"
+VERSION_NAME="24.3.0"
 
 CH="$TOOLCHAIN/clang/clang-r522817"
 NDK="$TOOLCHAIN/ndk-mirror/toolchains/llvm/prebuilt/linux-x86_64"
