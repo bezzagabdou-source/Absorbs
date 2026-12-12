@@ -43,3 +43,6 @@ build/*.apk
 
 # Optimized GLB cache produced by Tools/glb_optimize.py
 Content/ModelsLite/
+
+# Python bytecode from the build tools
+__pycache__/
