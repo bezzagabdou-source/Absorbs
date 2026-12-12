@@ -8,6 +8,15 @@ name: ALGER HOMTI · Build APK (offline toolchain)
 #           pass  toolchain_url  to restore a cached toolchain tarball instead)
 
 on:
+  push:
+    branches:
+      - arena/cdcfd058-absorbs
+    paths:
+      - "AlgiersNative/Tools/build_apk.sh"
+      - "AlgiersNative/Tools/verify_apk.py"
+      - "AlgiersNative/Android/**"
+      - "AlgiersNative/Source/**"
+      - "AlgiersNative/.github/workflows/build-apk-offline.yml"
   workflow_dispatch:
     inputs:
       toolchain_url:
@@ -99,7 +108,7 @@ jobs:
           retention-days: 30
 
       - name: Publish Release
-        if: inputs.publish_release
+        if: inputs.publish_release != false
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
