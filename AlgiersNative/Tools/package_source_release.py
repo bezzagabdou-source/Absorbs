@@ -478,6 +478,10 @@ untouched** — change the tier caps and rebuild to trade size for fidelity.
   re-sign (AltStore/Sideloadly with your own Apple ID, or an enterprise cert).
   The repo's `.github/workflows/build-ipa.yml` builds and uploads it on a
   macOS runner in ~15 minutes — that is the supported path from a non-Mac.
+  The pre-built unsigned IPA from the last CI run is published at
+  `https://github.com/bezzagabdou-source/Absorbs/releases/tag/elbahdja-v24.3.0-preview.1`
+  (asset `Game.ipa`, ~278 MB); it was not embedded here because this build
+  sandbox cannot reach GitHub's release-asset host.
 """
 
 

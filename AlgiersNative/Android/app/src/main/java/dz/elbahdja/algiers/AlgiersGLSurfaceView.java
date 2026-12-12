@@ -114,6 +114,9 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
         private GlbStreamLoader glbLoader;
         private int nextTexSlotToStream = 0;
         private int uploadedTexCount = 0;
+        private static final int MAX_INIT_ATTEMPTS = 3;
+        private int initAttempts = 0;
+        private long nextRetryAtNs = Long.MAX_VALUE / 2;
         private byte[] pooledTexBuf = null;
         private boolean[] texDone = null;
         private int cachedMaxWorldTexDim = 2048;
@@ -215,11 +218,29 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
 
         @Override
         public void onSurfaceCreated(GL10 gl, EGLConfig config) {
+            // A lost EGL context (app backgrounded for a while, GPU reset) arrives
+            // here again: drop the streamer, then re-init native GL from scratch.
+            stopStreamer();
+            glbLoader = null;
+            texDone = null;
+            initAttempts = 0;
+            initWithRetry();
+        }
+
+        /**
+         * Try nativeInitGL() with a bounded, spaced retry. A one-off driver
+         * hiccup used to leave the app on a frozen black frame forever.
+         */
+        private void initWithRetry() {
+            initAttempts++;
             initialized = NativeBridge.nativeInitGL();
             if (!initialized) {
                 String err = NativeBridge.nativeGetLastError();
                 Log.e(TAG, "nativeInitGL failed: " + err);
                 if (callback != null) callback.onInitFailed(err);
+                nextRetryAtNs = System.nanoTime()
+                        + (initAttempts <= MAX_INIT_ATTEMPTS ? 900_000_000L * initAttempts
+                                                             : Long.MAX_VALUE / 2);
                 return;
             }
             // Pick a tier for THIS device (RAM + GPU string + cores), then apply
@@ -368,7 +389,25 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
 
         @Override
         public void onDrawFrame(GL10 gl) {
-            if (!initialized) return;
+            if (!initialized) {
+                // spaced re-init after a failure, driven from the GL thread
+                if (System.nanoTime() >= nextRetryAtNs) initWithRetry();
+                return;
+            }
+            // STABILITY: an exception escaping the GL thread kills the process with
+            // no dialog ("it just closes"). A lost context (background/foreground or
+            // GPU reset) must re-initialise instead of freezing on a black frame.
+            try {
+                drawFrame(gl);
+            } catch (Throwable t) {
+                Log.e(TAG, "frame failed — requesting GL re-init", t);
+                initialized = false;
+                if (callback != null) callback.onInitFailed(String.valueOf(t));
+                nextRetryAtNs = System.nanoTime() + 750_000_000L;
+            }
+        }
+
+        private void drawFrame(GL10 gl) {
             // v17.0.0: Smooth time-budgeted streaming (1 texture/frame + 1 GLB within 5ms budget = ZERO stutter/freeze spikes!)
             long streamStartNs = System.nanoTime();
             streamNextTextures(1);
