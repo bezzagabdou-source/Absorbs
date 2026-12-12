@@ -31,7 +31,7 @@ VERSION_NAME="1.0.1"
 CH="$TOOLCHAIN/clang/clang-r522817"
 NDK="$TOOLCHAIN/ndk-mirror/toolchains/llvm/prebuilt/linux-x86_64"
 SYSROOT="$NDK/sysroot"
-JDK="$TOOLCHAIN/jdk17/linux-x86"
+JDK="${JDK:-$TOOLCHAIN/jdk17/linux-x86}"
 SDK="$TOOLCHAIN/sdk"
 AAPT2="$SDK/tools/linux/bin/aapt2"
 ZIPALIGN="$SDK/tools/linux/bin/zipalign"
@@ -63,7 +63,8 @@ mkdir -p "$OUT"/{assets,classes,dex,lib/arm64-v8a,lib/armeabi-v7a,res,keystore,m
 # ─────────────────────────────────────────────────────────────────────────────
 step "1/7  Stage runtime assets (models_hd / textures / audio / data)"
 PY="${PY:-/home/user/Absorbs/.venv/bin/python}"
-[[ -x "$PY" ]] || PY=python3
+[[ -x "$PY" ]] || PY="$(command -v python3)"
+[[ -n "$PY" ]] || { echo "no python3 available (needed for asset staging)" >&2; exit 1; }
 "$PY" Tools/stage_android_assets.py "$OUT/assets" || {
   echo "    (asset staging failed — building without assets)" >&2
 }
@@ -182,7 +183,9 @@ ok "aligned"
 
 # ─────────────────────────────────────────────────────────────────────────────
 step "6/7  Sign"
-KS="$OUT/keystore/elbahdja.jks"
+# A pre-made keystore can be supplied (CI: decode a repository secret).
+KS="${KS:-$OUT/keystore/elbahdja.jks}"
+mkdir -p "$(dirname "$KS")"
 if [[ ! -f "$KS" ]]; then
   "$JDK/bin/keytool" -genkeypair -keystore "$KS" -storepass "$KS_PASS" -keypass "$KS_PASS" \
       -alias "$KS_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
