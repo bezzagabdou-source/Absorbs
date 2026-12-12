@@ -1,0 +1,45 @@
+// El Bahdja — Custom 4K HLSL Shader: Lacoste Cotton Petit-Pique Tracksuit Fabric PBR
+// Adds authentic micro-diamond knit normal perturbation, grazing sheen fuzz & vivid dye response
+
+#pragma once
+
+struct FLacosteFabricOut
+{
+    float3 BaseColor;
+    float3 TangentNormal;
+    float  Roughness;
+    float  SheenMask;
+};
+
+FLacosteFabricOut EvaluateLacostePiqueFabric(
+    float2 UV,
+    float3 DyeColor,
+    float3 ViewDirTS,
+    float  KnitTiling,
+    float  WrinkleAO)
+{
+    FLacosteFabricOut Out;
+
+    // Classic waffle/diamond petit-pique micro-weave pattern
+    float2 g = UV * KnitTiling;
+    float diamondA = sin((g.x + g.y) * 6.2831853);
+    float diamondB = sin((g.x - g.y) * 6.2831853);
+    float weaveH   = 0.5 + 0.25 * (diamondA * diamondB + 0.5 * diamondA);
+
+    float dHdx = cos((g.x + g.y) * 6.2831853) * diamondB + diamondA * cos((g.x - g.y) * 6.2831853);
+    float dHdy = cos((g.x + g.y) * 6.2831853) * diamondB - diamondA * cos((g.x - g.y) * 6.2831853);
+
+    Out.TangentNormal = normalize(float3(-dHdx * 0.14, -dHdy * 0.14, 1.0));
+
+    // Charlie-style velvet/cotton grazing-angle sheen
+    float NdotV = saturate(dot(Out.TangentNormal, normalize(ViewDirTS)));
+    float fuzz = pow(1.0 - NdotV, 3.2);
+
+    float microCavity = lerp(0.88, 1.06, weaveH) * lerp(0.75, 1.0, WrinkleAO);
+    float3 sheenTint = lerp(DyeColor * 1.35 + 0.08, float3(0.98, 0.99, 1.0), 0.35);
+
+    Out.BaseColor = saturate(DyeColor * microCavity + sheenTint * fuzz * 0.24);
+    Out.Roughness = lerp(0.84, 0.62, weaveH * 0.5 + fuzz * 0.3);
+    Out.SheenMask = saturate(fuzz * 0.85);
+    return Out;
+}

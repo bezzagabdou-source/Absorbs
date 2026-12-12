@@ -1,0 +1,49 @@
+// El Bahdja — Custom 4K HLSL Shader: Vivid Saturated Mediterranean Atmosphere (Algiers Bay)
+// Mapped at /Project/ElBahdja/AlgiersAtmosphere.usf via ElBahdjaModule.cpp
+
+#pragma once
+
+float3 EvaluateAlgiersMediterraneanSky(
+    float3 ViewDir,
+    float3 SunDir,
+    float SunElevation01,
+    float CoastalHumidity)
+{
+    float3 V = normalize(ViewDir);
+    float3 L = normalize(SunDir);
+    float up = saturate(V.z); // UE5 Z-up convention
+    float sunCos = dot(V, L);
+
+    // Rich saturated azure Mediterranean zenith transitioning to sunlit coastal turquoise-cyan horizon
+    float3 zenithDay    = float3(0.032, 0.235, 0.780);
+    float3 horizonDay   = float3(0.320, 0.720, 0.960);
+    float3 zenithGold   = float3(0.065, 0.145, 0.440);
+    float3 horizonGold  = float3(0.980, 0.490, 0.140);
+    float3 zenithNight  = float3(0.008, 0.018, 0.055);
+    float3 horizonNight = float3(0.024, 0.048, 0.110);
+
+    float dayWeight  = smoothstep(0.18, 0.62, SunElevation01);
+    float goldWeight = smoothstep(0.0, 0.22, SunElevation01) * (1.0 - smoothstep(0.28, 0.65, SunElevation01));
+
+    float3 zenith  = lerp(lerp(zenithNight, zenithGold, goldWeight), zenithDay, dayWeight);
+    float3 horizon = lerp(lerp(horizonNight, horizonGold, goldWeight), horizonDay, dayWeight);
+
+    float rayleighCurve = pow(1.0 - up, lerp(2.2, 3.6, 1.0 - CoastalHumidity));
+    float3 sky = lerp(zenith, horizon, rayleighCurve);
+
+    // Henyey-Greenstein Mie forward scattering for crisp Algerian coastal sun halo
+    float g = 0.78;
+    float g2 = g * g;
+    float miePhase = (1.0 - g2) / (4.0 * 3.14159265 * pow(max(1.0 + g2 - 2.0 * g * sunCos, 0.001), 1.5));
+    float3 sunTint = lerp(float3(1.0, 0.52, 0.18), float3(1.0, 0.96, 0.88), dayWeight);
+    sky += sunTint * miePhase * (0.045 + 0.055 * CoastalHumidity) * smoothstep(-0.05, 0.15, SunElevation01);
+
+    // Crisp sun disk
+    float sunDisk = smoothstep(0.99935, 0.99985, sunCos);
+    sky += sunTint * sunDisk * 18.0 * smoothstep(-0.02, 0.1, SunElevation01);
+
+    // Slight vibrance boost preserving highlights for ACES Filmic 4K output
+    float luma = dot(sky, float3(0.2126, 0.7152, 0.0722));
+    sky = lerp(luma.xxx, sky, 1.18);
+    return max(sky, 0.0);
+}

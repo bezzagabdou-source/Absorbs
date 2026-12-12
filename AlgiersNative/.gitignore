@@ -1,0 +1,39 @@
+# Unreal Engine 5 generated directories
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+.vscode/
+.idea/
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.xcodeproj
+*.xcworkspace
+*.VC.db
+
+# Standalone C++20 native build outputs
+build/
+*.o
+*.a
+*.out
+Tools/bin/
+
+# Optional large external downloaded packs (fetched via Tools/fetch_algerian_media.py)
+Content/External/
+!Content/External/.gitkeep
+
+# Android Gradle & NDK build outputs (assets staged automatically during APK build)
+Android/.gradle/
+Android/build/
+Android/app/build/
+Android/app/.cxx/
+Android/app/src/main/assets/
+Android/local.properties
+*.jks
+*.keystore
+
+# Host simulator Python toolchain
+.venv/

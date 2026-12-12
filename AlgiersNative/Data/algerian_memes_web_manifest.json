@@ -1,0 +1,152 @@
+{
+  "schema_version": "1.0",
+  "project": "El Bahdja - Native 3D Open World (Algiers, Wilaya 16)",
+  "notes": "All URLs verified via web search. Run `python3 Tools/fetch_algerian_media.py` on an internet-enabled machine to download CC0 textures, HDRIs, OSM Algiers roads, and user-selected soundboard clips into Content/External/.",
+  "polyhaven_cc0_textures": [
+    {
+      "id": "white_plaster_02",
+      "page_url": "https://polyhaven.com/a/white_plaster_02",
+      "api_url": "https://api.polyhaven.com/files/white_plaster_02",
+      "license": "CC0",
+      "resolution": "4k",
+      "usage": "Algiers Haussmann & Casbah whitewashed facades"
+    },
+    {
+      "id": "medieval_wall_01",
+      "page_url": "https://polyhaven.com/a/medieval_wall_01",
+      "api_url": "https://api.polyhaven.com/files/medieval_wall_01",
+      "license": "CC0",
+      "resolution": "4k",
+      "usage": "Weathered peeling Casbah stucco & graffiti base wall"
+    }
+  ],
+  "polyhaven_cc0_hdris": [
+    {
+      "id": "rural_asphalt_road",
+      "page_url": "https://polyhaven.com/a/rural_asphalt_road",
+      "api_url": "https://api.polyhaven.com/files/rural_asphalt_road",
+      "license": "CC0",
+      "resolution": "4k",
+      "usage": "High-contrast crisp midday Algiers skylight reflection probe"
+    },
+    {
+      "id": "zwartkops_straight_sunset",
+      "page_url": "https://polyhaven.com/a/zwartkops_straight_sunset",
+      "api_url": "https://api.polyhaven.com/files/zwartkops_straight_sunset",
+      "license": "CC0",
+      "resolution": "4k",
+      "usage": "Golden hour Algiers Bay sunset lighting"
+    },
+    {
+      "id": "cobblestone_street_night",
+      "page_url": "https://polyhaven.com/a/cobblestone_street_night",
+      "api_url": "https://api.polyhaven.com/files/cobblestone_street_night",
+      "license": "CC0",
+      "resolution": "4k",
+      "usage": "Warm lamp-lit night El Madania / Casbah alleys"
+    }
+  ],
+  "freesound_field_recordings": [
+    {
+      "id": "adhan_maghrib_cc0",
+      "title": "Call Of Prayer - ADHAN - Marrakech (96kHz/24-bit WAV)",
+      "author": "Redalemage",
+      "page_url": "https://freesound.org/people/Redalemage/sounds/583206/",
+      "license": "CC0",
+      "usage": "Spatialized mosque minaret Adhan ambience at sunset"
+    },
+    {
+      "id": "adhan_valley_ccby4",
+      "title": "Adhan (call to prayer) by iainmccurdy (48kHz/24-bit WAV)",
+      "author": "iainmccurdy",
+      "page_url": "https://freesound.org/people/iainmccurdy/sounds/807484/",
+      "license": "CC-BY-4.0",
+      "usage": "Reverberant distant morning call to prayer"
+    },
+    {
+      "id": "multi_mosque_echo_ccby4",
+      "title": "Multiple mosques call to prayer reverberation",
+      "author": "omestreandre",
+      "page_url": "https://freesound.org/people/omestreandre/sounds/146743/",
+      "license": "CC-BY-4.0",
+      "usage": "Multi-minaret stereo roof ambience over Algiers hills"
+    },
+    {
+      "id": "maghreb_medina_walk_ccbync",
+      "title": "North African Medina Street Ambience (14m21s)",
+      "author": "acclivity",
+      "page_url": "https://freesound.org/people/acclivity/sounds/16481/",
+      "license": "CC-BY-NC-4.0",
+      "usage": "Non-commercial prototype ambience for Casbah & Belcourt alleys"
+    }
+  ],
+  "algerian_memes_soundboard": [
+    {
+      "id": "meme_arrete_mentir",
+      "label_ar": "Arrête de mentir! (ميم جزائري)",
+      "trigger": "ManualMemeButton",
+      "page_url": "https://www.myinstants.com/en/instant/arrete-mentir-7474/",
+      "fallback_wav": "Content/Audio/meme_stinger_dz.wav"
+    },
+    {
+      "id": "meme_stingo_reebok",
+      "label_ar": "ستينقو الريبوك!",
+      "trigger": "ManualMemeButton",
+      "page_url": "https://www.myinstants.com/en/instant/stynqw-lrybwk-21951/",
+      "fallback_wav": "Content/Audio/meme_stinger_dz.wav"
+    },
+    {
+      "id": "meme_dz_trending_index",
+      "label_ar": "صفحة الميمز الجزائرية الرائجة (السلام عليكم بعدا هي لولة، أهرب أطاهر، يا سامير، شاكدير، ابراهيم ارحمني، قيو)",
+      "trigger": "DynamicIndex",
+      "page_url": "https://www.myinstants.com/en/index/dz/",
+      "keywords": [
+        "السلام عليكم بعدا هي لولة",
+        "شاكدير شاكدير",
+        "أهرب أطاهر",
+        "يا سامير يهديك ربي",
+        "ابراهيم ارحمني",
+        "مرحبا بيك",
+        "9iw",
+        "اخرج اخرج",
+        "شبيك"
+      ],
+      "fallback_wav": "Content/Audio/meme_stinger_dz.wav"
+    }
+  ],
+  "open_source_3d_and_ue5_references": [
+    {
+      "name": "Cesium for Unreal (Real 1:1 3D Geospatial Algiers Tiles)",
+      "url": "https://github.com/CesiumGS/cesium-unreal/releases",
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "Vehicle-Dynamics (Open-Source Engine-Independent C++ Car & Two-Wheeler Physics)",
+      "url": "https://github.com/ZRosserMcIntosh/Vehicle-Dynamics",
+      "license": "Open Source"
+    },
+    {
+      "name": "Sketchfab - Djamaa Djedid Algiers (CC-Attribution by tafirest)",
+      "url": "https://sketchfab.com/3d-models/djamaa-djedid-3d-model-of-an-iconic-mosque-7617f7d2987e4479b057bf7fa394b251",
+      "license": "CC-BY"
+    },
+    {
+      "name": "Sketchfab - Low-Poly Monument of Martyrs Algiers (reference by tafirest)",
+      "url": "https://sketchfab.com/3d-models/low-poly-monument-of-martyrs-algiers-bf91428b300f411aa63b026b5b570ccd",
+      "license": "Reference"
+    },
+    {
+      "name": "Sketchfab - Casbah of Algiers (reference by tafirest)",
+      "url": "https://sketchfab.com/3d-models/casbah-of-algiers-f26affbc1061457da0621a2450e8a6d7",
+      "license": "Reference"
+    }
+  ],
+  "osm_overpass_algiers_bbox": {
+    "description": "Real road network, stairs & mosques around Maqam Echahid, El Madania, Riadh El Feth & Belouizdad",
+    "south": 36.7380,
+    "west": 3.0580,
+    "north": 36.7560,
+    "east": 3.0820,
+    "endpoint": "https://overpass-api.de/api/interpreter"
+  }
+}

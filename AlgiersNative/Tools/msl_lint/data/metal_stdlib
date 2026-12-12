@@ -1,0 +1,218 @@
+inline float _MFT_min(float a, float b) { return a < b ? a : b; }
+inline float _MFT_max(float a, float b) { return a > b ? a : b; }
+inline int _MFT_mini(int a, int b) { return a < b ? a : b; }
+// Minimal metal_stdlib shim: lets clang++ -fsyntax-only parse FatakaShaders.metal.
+// Swizzle members use dedicated Sw* storage (never executed; syntax check only).
+#pragma once
+
+namespace metal {
+
+using uint = unsigned int;
+
+struct float2; struct float3; struct float4;
+struct Sw2; struct Sw3; struct Sw4;
+
+struct Sw2 { float a = 0, b = 0; };
+struct Sw3 { float a = 0, b = 0, c = 0; };
+struct Sw4 { float a = 0, b = 0, c = 0, d = 0; };
+
+struct float2 {
+    float x = 0, y = 0, r = 0, g = 0;
+    Sw2 xy{}, yx{}, rg{}, gr{};
+    Sw3 xyx{};
+    float2() = default;
+    constexpr float2(float s) : x(s), y(s) {}
+    constexpr float2(float a, float b) : x(a), y(b) {}
+    float2(const Sw2& s) : x(s.a), y(s.b) {}
+    float2 operator+(const float2& o) const { return {x+o.x, y+o.y}; }
+    float2 operator-(const float2& o) const { return {x-o.x, y-o.y}; }
+    float2 operator*(const float2& o) const { return {x*o.x, y*o.y}; }
+    float2 operator/(const float2& o) const { return {x/o.x, y/o.y}; }
+    float2 operator+(float s) const { return {x+s, y+s}; }
+    float2 operator*(float s) const { return {x*s, y*s}; }
+    float2 operator/(float s) const { return {x/s, y/s}; }
+    float2 operator-() const { return {-x, -y}; }
+    float2& operator+=(const float2& o) { x+=o.x; y+=o.y; return *this; }
+    float2& operator-=(const float2& o) { x-=o.x; y-=o.y; return *this; }
+    float2& operator*=(float s) { x*=s; y*=s; return *this; }
+    float2& operator/=(float s) { x/=s; y/=s; return *this; }
+};
+
+struct float3 {
+    float x = 0, y = 0, z = 0, r = 0, g = 0, b = 0;
+    Sw2 xy{}, xz{}, yz{}, zy{}, yx{}, zx{};
+    Sw3 yzx{}, zyx{}, rgb{}, xyz{};
+    float3() = default;
+    constexpr float3(float s) : x(s), y(s), z(s) {}
+    constexpr float3(float a, float b, float c) : x(a), y(b), z(c) {}
+    float3(const Sw3& s) : x(s.a), y(s.b), z(s.c) {}
+    float3 operator+(const float3& o) const { return {x+o.x, y+o.y, z+o.z}; }
+    float3 operator-(const float3& o) const { return {x-o.x, y-o.y, z-o.z}; }
+    float3 operator*(const float3& o) const { return {x*o.x, y*o.y, z*o.z}; }
+    float3 operator/(const float3& o) const { return {x/o.x, y/o.y, z/o.z}; }
+    float3 operator+(float s) const { return {x+s, y+s, z+s}; }
+    float3 operator*(float s) const { return {x*s, y*s, z*s}; }
+    float3 operator/(float s) const { return {x/s, y/s, z/s}; }
+    float3 operator-() const { return {-x, -y, -z}; }
+    float3& operator+=(const float3& o) { x+=o.x; y+=o.y; z+=o.z; return *this; }
+    float3& operator-=(const float3& o) { x-=o.x; y-=o.y; z-=o.z; return *this; }
+    float3& operator*=(float s) { x*=s; y*=s; z*=s; return *this; }
+    float3& operator/=(float s) { x/=s; y/=s; z/=s; return *this; }
+    float3& operator*=(const float3& o) { x*=o.x; y*=o.y; z*=o.z; return *this; }
+    float3& operator*=(const Sw3& o) { x*=o.a; y*=o.b; z*=o.c; return *this; }
+};
+
+struct float4 {
+    float x = 0, y = 0, z = 0, w = 0, r = 0, g = 0, b = 0, a = 0;
+    Sw2 xy{}, xz{}, zw{}, zy{}, yx{};
+    Sw3 xyz{}, rgb{}, xyw{}, yzw{};
+    float4() = default;
+    constexpr float4(float s) : x(s), y(s), z(s), w(s) {}
+    constexpr float4(float a_, float b_, float c_, float d_) : x(a_), y(b_), z(c_), w(d_) {}
+    float4(const float3& v, float s) : x(v.x), y(v.y), z(v.z), w(s) {}
+    float4(const Sw4& s) : x(s.a), y(s.b), z(s.c), w(s.d) {}
+    float4(const Sw3& s, float w_) : x(s.a), y(s.b), z(s.c), w(w_) {}
+    float4 operator+(const float4& o) const { return {x+o.x, y+o.y, z+o.z, w+o.w}; }
+    float4 operator-(const float4& o) const { return {x-o.x, y-o.y, z-o.z, w-o.w}; }
+    float4 operator*(const float4& o) const { return {x*o.x, y*o.y, z*o.z, w*o.w}; }
+    float4 operator/(const float4& o) const { return {x/o.x, y/o.y, z/o.z, w/o.w}; }
+    float4 operator*(float s) const { return {x*s, y*s, z*s, w*s}; }
+    float4 operator/(float s) const { return {x/s, y/s, z/s, w/s}; }
+    float4& operator+=(const float4& o) { x+=o.x; y+=o.y; z+=o.z; w+=o.w; return *this; }
+};
+
+
+inline float3 operator-(const Sw3& s, const float3& v) { return float3{s.a - v.x, s.b - v.y, s.c - v.z}; }
+inline float3 operator-(const float3& v, const Sw3& s) { return float3{v.x - s.a, v.y - s.b, v.z - s.c}; }
+inline float3 operator-(const Sw3& s, float t) { return float3{s.a - t, s.b - t, s.c - t}; }
+inline float3 operator*(const Sw3& s, double t) { return float3{(float)(s.a * t), (float)(s.b * t), (float)(s.c * t)}; }
+inline float3 operator*(const Sw3& s, const Sw3& o) { return float3{s.a * o.a, s.b * o.b, s.c * o.c}; }
+inline float3 operator+(const Sw3& s, const Sw3& o) { return float3{s.a + o.a, s.b + o.b, s.c + o.c}; }
+inline float3 operator-(const Sw3& s, const Sw3& o) { return float3{s.a - o.a, s.b - o.b, s.c - o.c}; }
+inline float3 operator/(const Sw3& s, float t) { return float3{s.a / t, s.b / t, s.c / t}; }
+inline float2 operator*(const Sw2& s, double t) { return float2{(float)(s.a * t), (float)(s.b * t)}; }
+inline float2 operator+(const Sw2& s, const Sw2& o) { return float2{s.a + o.a, s.b + o.b}; }
+inline float3 operator*(double t, const float3& v) { return v * (float)t; }
+inline float3 operator-(double t, const float3& v) { return float3{(float)(t - v.x), (float)(t - v.y), (float)(t - v.z)}; }
+inline float3 operator-(float t, const float3& v) { return float3{t - v.x, t - v.y, t - v.z}; }
+inline float3 operator+(double t, const float3& v) { return float3{(float)t + v.x, (float)t + v.y, (float)t + v.z}; }
+inline float3 operator+(float t, const float3& v) { return float3{t + v.x, t + v.y, t + v.z}; }
+inline float2 operator-(const float2& v, float s) { return {v.x - s, v.y - s}; }
+inline float2 operator*(const Sw2& s, const Sw2& o) { return float2{s.a * o.a, s.b * o.b}; }
+inline float2 operator-(const Sw2& s, const float2& v) { return float2{s.a - v.x, s.b - v.y}; }
+inline float2 operator+(const float2& v, const Sw2& s) { return float2{v.x + s.a, v.y + s.b}; }
+inline float3 operator-(const float3& v, float s) { return {v.x - s, v.y - s, v.z - s}; }
+inline float2 operator*(double t, const float2& v) { return v * (float)t; }
+inline float exp(float v) { return __builtin_expf(v); }
+inline float3 operator+(const Sw3& s, float t) { return float3{s.a + t, s.b + t, s.c + t}; }
+inline float3 operator*(const Sw3& s, float t) { return float3{s.a * t, s.b * t, s.c * t}; }
+inline float3 operator*(const Sw3& s, const float3& v) { return float3{s.a * v.x, s.b * v.y, s.c * v.z}; }
+inline float3 operator*(const float3& v, const Sw3& s) { return float3{v.x * s.a, v.y * s.b, v.z * s.c}; }
+inline float3 operator+(const Sw3& s, const float3& v) { return float3{s.a + v.x, s.b + v.y, s.c + v.z}; }
+inline float3 operator+(const float3& v, const Sw3& s) { return float3{v.x + s.a, v.y + s.b, v.z + s.c}; }
+inline float2 operator*(const Sw2& s, float t) { return float2{s.a * t, s.b * t}; }
+inline float2 operator*(float t, const Sw2& s) { return float2{s.a * t, s.b * t}; }
+inline float2 operator+(const Sw2& s, const float2& v) { return float2{s.a + v.x, s.b + v.y}; }
+inline float2 operator/(const Sw2& s, float t) { return float2{s.a / t, s.b / t}; }
+using packed_float2 = float2;
+using packed_float3 = float3;
+using packed_float4 = float4;
+
+struct float2x2 {
+    float2 columns[2];
+    float2x2() = default;
+    float2x2(float2 c0, float2 c1) { columns[0] = c0; columns[1] = c1; }
+    float2 operator*(const float2& v) const { return columns[0]*v.x + columns[1]*v.y; }
+};
+struct float3x3 {
+    float3 columns[3];
+    float3x3() = default;
+    float3x3(float3 c0, float3 c1, float3 c2) { columns[0]=c0; columns[1]=c1; columns[2]=c2; }
+    float3 operator*(const float3& v) const { return columns[0]*v.x + columns[1]*v.y + columns[2]*v.z; }
+};
+struct float4x4 {
+    float4 columns[4];
+    float4x4() = default;
+    float4x4(float4 c0, float4 c1, float4 c2, float4 c3) { columns[0]=c0; columns[1]=c1; columns[2]=c2; columns[3]=c3; }
+    float4x4 operator+(const float4x4& o) const { return float4x4(columns[0]+o.columns[0], columns[1]+o.columns[1], columns[2]+o.columns[2], columns[3]+o.columns[3]); }
+    float4x4 operator*(float s) const { return float4x4(columns[0]*s, columns[1]*s, columns[2]*s, columns[3]*s); }
+    float4 operator*(const float4& v) const { return columns[0]*v.x + columns[1]*v.y + columns[2]*v.z + columns[3]*v.w; }
+};
+
+inline float fract(float v) { return __builtin_fmodf(v, 1.0f); }
+inline float3 fract(const float3& v) { return {fract(v.x), fract(v.y), fract(v.z)}; }
+inline float2 fract(const float2& v) { return {fract(v.x), fract(v.y)}; }
+inline float floor(float v) { return __builtin_floorf(v); }
+inline float3 floor(const float3& v) { return {__builtin_floorf(v.x), __builtin_floorf(v.y), __builtin_floorf(v.z)}; }
+inline float2 floor(const float2& v) { return {__builtin_floorf(v.x), __builtin_floorf(v.y)}; }
+inline float sqrt(float v) { return __builtin_sqrtf(v); }
+inline float3 sqrt(const float3& v) { return {__builtin_sqrtf(v.x), __builtin_sqrtf(v.y), __builtin_sqrtf(v.z)}; }
+inline float sin(float v) { return __builtin_sinf(v); }
+inline float3 sin(const float3& v) { return {__builtin_sinf(v.x), __builtin_sinf(v.y), __builtin_sinf(v.z)}; }
+inline float cos(float v) { return __builtin_cosf(v); }
+inline float3 cos(const float3& v) { return {__builtin_cosf(v.x), __builtin_cosf(v.y), __builtin_cosf(v.z)}; }
+inline float exp2(float v) { return __builtin_exp2f(v); }
+inline float abs(float v) { return __builtin_fabsf(v); }
+inline float3 abs(const float3& v) { return {__builtin_fabsf(v.x), __builtin_fabsf(v.y), __builtin_fabsf(v.z)}; }
+inline float2 abs(const float2& v) { return {__builtin_fabsf(v.x), __builtin_fabsf(v.y)}; }
+inline float pow(float a, float b) { return __builtin_powf(a, b); }
+inline float3 pow(const float3& a, const float3& b) { return {__builtin_powf(a.x,b.x), __builtin_powf(a.y,b.y), __builtin_powf(a.z,b.z)}; }
+inline float3 pow(const float3& a, float b) { return {__builtin_powf(a.x,b), __builtin_powf(a.y,b), __builtin_powf(a.z,b)}; }
+inline float3 operator*(float s, const float3& v) { return v * s; }
+inline float2 operator*(float s, const float2& v) { return v * s; }
+inline float length(const float2& v) { return __builtin_hypotf(v.x, v.y); }
+inline float length(const float3& v) { return __builtin_sqrtf(v.x*v.x + v.y*v.y + v.z*v.z); }
+inline float dot(const float2& a, const float2& b) { return a.x*b.x + a.y*b.y; }
+inline float dot(const float3& a, const float3& b) { return a.x*b.x + a.y*b.y + a.z*b.z; }
+inline float3 cross(const float3& a, const float3& b) { return {a.y*b.z - a.z*b.y, a.z*b.x - a.x*b.z, a.x*b.y - a.y*b.x}; }
+inline float3 normalize(const float3& v) { float l = length(v); return l > 0.0f ? v/l : float3(0.0f); }
+inline float3 reflect(const float3& i, const float3& n) { return i - n*(2.0f*dot(i, n)); }
+inline float min(float a, float b) { return _MFT_min(a, b); }
+inline float max(float a, float b) { return _MFT_max(a, b); }
+inline float3 min(const float3& a, const float3& b) { return {_MFT_min(a.x,b.x), _MFT_min(a.y,b.y), _MFT_min(a.z,b.z)}; }
+inline float3 max(const float3& a, const float3& b) { return {_MFT_max(a.x,b.x), _MFT_max(a.y,b.y), _MFT_max(a.z,b.z)}; }
+inline float clamp(float v, float lo, float hi) { return _MFT_min(_MFT_max(v, lo), hi); }
+inline float3 clamp(const float3& v, float lo, float hi) { return {clamp(v.x,lo,hi), clamp(v.y,lo,hi), clamp(v.z,lo,hi)}; }
+inline float3 clamp(const float3& v, const float3& lo, const float3& hi) { return {clamp(v.x,lo.x,hi.x), clamp(v.y,lo.y,hi.y), clamp(v.z,lo.z,hi.z)}; }
+inline float2 clamp(const float2& v, const float2& lo, const float2& hi) { return {clamp(v.x,lo.x,hi.x), clamp(v.y,lo.y,hi.y)}; }
+inline float mix(float a, float b, float t) { return a + (b-a)*t; }
+inline float3 mix(const float3& a, const float3& b, float t) { return a + (b-a)*t; }
+inline float3 mix(const float3& a, const float3& b, const float3& t) { return {a.x+(b.x-a.x)*t.x, a.y+(b.y-a.y)*t.y, a.z+(b.z-a.z)*t.z}; }
+inline float2 mix(const float2& a, const float2& b, float t) { return {a.x+(b.x-a.x)*t, a.y+(b.y-a.y)*t}; }
+inline float smoothstep(float e0, float e1, float x) { float t = clamp((x-e0)/(e1-e0), 0.0f, 1.0f); return t*t*(3.0f-2.0f*t); }
+inline float step(float edge, float x) { return x < edge ? 0.0f : 1.0f; }
+inline float3 step(float edge, const float3& x) { return {step(edge,x.x), step(edge,x.y), step(edge,x.z)}; }
+inline float sign(float v) { return (v > 0.0f) ? 1.0f : ((v < 0.0f) ? -1.0f : 0.0f); }
+inline float dfdx(float v) { return v; }
+inline float dfdy(float v) { return v; }
+inline float3 dfdx(const float3& v) { return v; }
+inline float3 dfdy(const float3& v) { return v; }
+inline float2 dfdx(const float2& v) { return v; }
+inline float2 dfdy(const float2& v) { return v; }
+inline void discard_fragment() {}
+
+struct sampler {};
+struct lod_tag { float v; };
+inline lod_tag level(float v) { return {v}; }
+
+template <typename T> struct texture2d {
+    float4 sample(const sampler&, float2) const { return float4{}; }
+    float4 sample(const sampler&, float2, lod_tag) const { return float4{}; }
+};
+template <typename T> struct texturecube {
+    float4 sample(const sampler&, float3) const { return float4{}; }
+    float4 sample(const sampler&, float3, lod_tag) const { return float4{}; }
+};
+template <typename T> struct depth2d {
+    float sample_compare(const sampler&, float2, float) const { return 0.0f; }
+};
+
+} // namespace metal
+
+#define vertex
+#define fragment
+#define kernel
+#define device
+#define constant
+#define thread
+#define threadgroup
