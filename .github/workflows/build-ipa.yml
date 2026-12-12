@@ -31,7 +31,7 @@ concurrency:
 
 jobs:
   build-unsigned-ipa:
-    name: Build Unsigned iOS arm64 Game.ipa (v1.0.0)
+    name: Build Unsigned iOS arm64 Game.ipa (v1.0.1)
     # macos-latest provides current Apple Silicon runners with supported Homebrew bottles;
     # Intel macOS runners no longer receive supported Homebrew binaries for ffmpeg deps.
     runs-on: ${{ inputs.runner || 'macos-latest' }}
@@ -364,13 +364,13 @@ jobs:
           # XcodeGen's generated Info.plist may retain its default 1.0/1 values even
           # when MARKETING_VERSION/CURRENT_PROJECT_VERSION are set. Stamp the release
           # identity explicitly into the unsigned app bundle before validating/packaging.
-          /usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 1.0.0' "$APP_PATH/Info.plist"
-          /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 32' "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString 1.0.1' "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 33' "$APP_PATH/Info.plist"
           python3 - "$APP_PATH/Info.plist" <<'PY'
           import plistlib, sys
           with open(sys.argv[1], 'rb') as f:
               p = plistlib.load(f)
-          expected = {'CFBundleShortVersionString': '1.0.0', 'CFBundleVersion': '32', 'MinimumOSVersion': '16.0'}
+          expected = {'CFBundleShortVersionString': '1.0.1', 'CFBundleVersion': '33', 'MinimumOSVersion': '16.0'}
           actual = {key: str(p.get(key)) if p.get(key) is not None else None for key in expected}
           print(f"::notice title=Built IPA identity::{actual}")
           if actual != expected:
@@ -447,10 +447,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if gh release view alger-homti-v1.0.0-ios >/dev/null 2>&1; then
-            gh release upload alger-homti-v1.0.0-ios Game.ipa --clobber
+          if gh release view alger-homti-v1.0.1-ios >/dev/null 2>&1; then
+            gh release upload alger-homti-v1.0.1-ios Game.ipa --clobber
           else
-            gh release create alger-homti-v1.0.0-ios Game.ipa \
+            gh release create alger-homti-v1.0.1-ios Game.ipa \
               --title "ALGER HOMTI · الجزائر حومتي 16 — Native iOS Game.ipa (V1, unsigned)" \
               --notes "Native ALGER HOMTI V1 iOS arm64 IPA. Unsigned: Apple signing is required for normal device installation. iOS 16.0 minimum. Verify the source commit and workflow result before distribution." \
               --prerelease

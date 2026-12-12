@@ -2,9 +2,9 @@
 
 ## V1 source update (Android + iOS)
 
-The V1 source line uses the existing native C++20 game engine and app shells; it is not a web app. Android is version `1.0.0` / versionCode `26`; iOS is `1.0.0` / build `32` (minimum iOS 16). Developer credit: **abdelrezak bezzag**.
+The V1 source line uses the existing native C++20 game engine and app shells; it is not a web app. Current gameplay build: Android `1.0.1` / versionCode `27`; iOS `1.0.1` / build `33` (minimum iOS 16). Developer credit: **abdelrezak bezzag**.
 
-This update adds/enforces a clear sunny daytime and dry-weather presentation in the shared native engine, an interactive district map that sets a custom world waypoint from the HUD radar, and a native in-game phone with contacts, message threads, and call history on both platforms. The iOS radar marker and Android minimap reflect the user waypoint. Settings and launch screens show the requested developer credit. Existing city content, vehicles, missions, combat, and NPC systems are preserved; this source update does not claim that every requested world/animation expansion is newly implemented.
+This update adds/enforces a clear sunny daytime and dry-weather presentation in the shared native engine, an interactive district map that sets a custom world waypoint from the HUD radar, and a native in-game phone with contacts, message threads, and call history on both platforms. On iOS, tapping the radar opens a full map overlay with five district labels, roads, current position, waypoint selection, and clear-waypoint action; the Android radar opens the corresponding native map. Both HUD minimaps show the user waypoint. Settings and launch screens show the requested developer credit. Existing city content, vehicles, missions, combat, and NPC systems are preserved; this source update does not claim that every requested world/animation expansion is newly implemented.
 
 ### Local validation and build
 

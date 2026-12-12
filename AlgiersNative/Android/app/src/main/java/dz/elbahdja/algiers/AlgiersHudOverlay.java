@@ -777,6 +777,8 @@ public final class AlgiersHudOverlay extends View {
                 ux = cx + (ux - cx) * (rad - 7f * dp) / ud;
                 uz = cy + (uz - cy) * (rad - 7f * dp) / ud;
             }
+            pStroke.setColor(0xAA20D9FF); pStroke.setStrokeWidth(1.8f * dp);
+            c.drawLine(cx, cy, ux, uz, pStroke);
             drawRadarDot(c, ux, uz, 5.0f * dp, 0xFF20D9FF);
             pStroke.setColor(Color.WHITE); pStroke.setStrokeWidth(1.3f * dp);
             c.drawCircle(ux, uz, 7.2f * dp, pStroke);
@@ -796,6 +798,11 @@ public final class AlgiersHudOverlay extends View {
         c.drawPath(tmpPath, pFill);
         c.restore();
 
+        pText.setColor(0xFFF2FFF8);
+        pText.setTextSize(7.5f * dp);
+        pText.setTypeface(Typeface.DEFAULT_BOLD);
+        pText.setTextAlign(Paint.Align.CENTER);
+        c.drawText("🗺 MAP", cx, cy + rad - 5.0f * dp, pText);
         c.restore();
 
         // v7.0.0 AAA Golden-Brass Dzair Radar Bezel Ring (matches IMG_2728-2730!)

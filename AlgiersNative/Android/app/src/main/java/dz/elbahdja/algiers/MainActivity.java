@@ -553,7 +553,7 @@ public final class MainActivity extends Activity {
         col.addView(rule, new LinearLayout.LayoutParams((int)(180 * dp), (int)(2.5f * dp)));
 
         TextView sub = new TextView(this);
-        sub.setText("العاصمة الجزائرية · عالم مفتوح · بناء V1.0.0");
+        sub.setText("العاصمة الجزائرية · عالم مفتوح · بناء V1.0.1");
         sub.setTextColor(0xFFDCEBF5);
         sub.setTextSize(10.3f);
         sub.setTypeface(Typeface.DEFAULT_BOLD);

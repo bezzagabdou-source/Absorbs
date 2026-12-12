@@ -232,10 +232,10 @@ jobs:
             AlgiersNative/Android/app/src/main/assets/audio/intro_theme.ogg
           ls -lh AlgiersNative/Android/app/src/main/assets/audio/intro_theme.ogg
 
-      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v1.0.0)
+      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v1.0.1)
         run: |
           python3 AlgiersNative/Tools/generate_integrity_manifest.py \
-            AlgiersNative/Android/app/src/main/assets 1.0.0
+            AlgiersNative/Android/app/src/main/assets 1.0.1
           python3 AlgiersNative/Tools/generate_integrity_manifest.py \
             AlgiersNative/Android/app/src/main/assets --verify
 
@@ -269,7 +269,7 @@ jobs:
         run: |
           trap 'rc=$?; echo "::error::Step18 verify failed (rc=$rc) line=$LINENO cmd=$BASH_COMMAND | BYTES=${BYTES:-?} CORE=${CORE_TEX:-?} SHOP=${SHOP_TEX:-?} WAV=${WAV_CNT:-?} GLB=${GLB_CNT:-?} HUM=${HUM_CNT:-?} MISS=${MISS_OGG:-?} HAN=${HANOUT_OGG:-?} CHAABI=${CHAABI_CNT:-?}"; exit $rc' ERR
           SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
-          OUT_APK="Alger-Homti-v1.0.0-FatakaAlgiers.apk"
+          OUT_APK="Alger-Homti-v1.0.1-FatakaAlgiers.apk"
           cp "$SRC_APK" "$OUT_APK"
           ls -lh "$OUT_APK"
           BYTES=$(stat -c%s "$OUT_APK")
@@ -351,8 +351,8 @@ jobs:
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Alger-Homti-v1.0.0-FatakaAlgiers-APK
-          path: Alger-Homti-v1.0.0-FatakaAlgiers.apk
+          name: Alger-Homti-v1.0.1-FatakaAlgiers-APK
+          path: Alger-Homti-v1.0.1-FatakaAlgiers.apk
           retention-days: 30
 
       - name: Publish commit-specific V1 Android prerelease
@@ -360,7 +360,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="alger-homti-v1-${GITHUB_SHA:0:12}"
-          APK="Alger-Homti-v1.0.0-FatakaAlgiers.apk"
+          APK="Alger-Homti-v1.0.1-FatakaAlgiers.apk"
           SIZE=$(ls -lh "$APK" | awk '{print $5}')
           BYTES=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | awk '{print $1}')

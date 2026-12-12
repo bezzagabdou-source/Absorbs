@@ -546,6 +546,94 @@ static const HanoutItem kHanoutItems[14] = {
 }
 @end
 
+@interface DzWorldMapView : UIView
+@property(nonatomic) float playerX;
+@property(nonatomic) float playerZ;
+@property(nonatomic) float waypointX;
+@property(nonatomic) float waypointZ;
+@property(nonatomic) BOOL hasWaypoint;
+@property(nonatomic, copy) void (^onDestination)(float x, float z);
+@end
+
+@implementation DzWorldMapView
+- (instancetype)initWithFrame:(CGRect)frame {
+    self = [super initWithFrame:frame];
+    if (self) {
+        self.backgroundColor = ColHex(0xFF12688A);
+        self.layer.cornerRadius = 12;
+        self.layer.masksToBounds = YES;
+        self.userInteractionEnabled = YES;
+        [self addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(onMapTap:)]];
+    }
+    return self;
+}
+- (CGPoint)pointForX:(float)x z:(float)z {
+    const CGFloat nx = (x + 520.0f) / 1200.0f;
+    const CGFloat nz = (z + 430.0f) / 950.0f;
+    return CGPointMake(nx * self.bounds.size.width, nz * self.bounds.size.height);
+}
+- (void)onMapTap:(UITapGestureRecognizer *)tap {
+    if (tap.state != UIGestureRecognizerStateEnded) return;
+    CGPoint p = [tap locationInView:self];
+    const float x = -520.0f + (float)(p.x / fmax(self.bounds.size.width, 1.0)) * 1200.0f;
+    const float z = -430.0f + (float)(p.y / fmax(self.bounds.size.height, 1.0)) * 950.0f;
+    self.waypointX = x; self.waypointZ = z; self.hasWaypoint = YES;
+    [self setNeedsDisplay];
+    if (self.onDestination) self.onDestination(x, z);
+}
+- (void)drawRect:(CGRect)rect {
+    CGContextRef ctx = UIGraphicsGetCurrentContext();
+    if (!ctx) return;
+    const CGFloat w = rect.size.width, h = rect.size.height;
+    CGContextSetFillColorWithColor(ctx, ColHex(0xFF12688A).CGColor); CGContextFillRect(ctx, rect);
+    UIBezierPath *land = [UIBezierPath bezierPath];
+    [land moveToPoint:CGPointMake(0, h * 0.29)];
+    [land addCurveToPoint:CGPointMake(w, h * 0.27) controlPoint1:CGPointMake(w * 0.24, h * 0.17) controlPoint2:CGPointMake(w * 0.68, h * 0.39)];
+    [land addLineToPoint:CGPointMake(w, h)]; [land addLineToPoint:CGPointMake(0, h)]; [land closePath];
+    [ColHex(0xFF9DBD91) setFill]; [land fill];
+    [[UIColor colorWithRed:0.94 green:0.83 blue:0.54 alpha:1] setStroke];
+    UIBezierPath *coast = [UIBezierPath bezierPath]; coast.lineWidth = 2.0;
+    [coast moveToPoint:CGPointMake(0, h * 0.29)];
+    [coast addCurveToPoint:CGPointMake(w, h * 0.27) controlPoint1:CGPointMake(w * 0.24, h * 0.17) controlPoint2:CGPointMake(w * 0.68, h * 0.39)]; [coast stroke];
+    [[UIColor colorWithRed:1 green:0.91 blue:0.64 alpha:0.85] setStroke];
+    for (int i = 0; i < 5; ++i) {
+        UIBezierPath *road = [UIBezierPath bezierPath]; road.lineWidth = 2.4;
+        CGFloat y = h * (0.40 + i * 0.115); [road moveToPoint:CGPointMake(w * 0.035, y)];
+        [road addLineToPoint:CGPointMake(w * 0.97, y - h * 0.035)]; [road stroke];
+    }
+    [[UIColor colorWithWhite:1 alpha:0.48] setStroke];
+    for (int i = 0; i < 7; ++i) {
+        UIBezierPath *street = [UIBezierPath bezierPath]; street.lineWidth = 1.0;
+        CGFloat x = w * (0.08 + i * 0.14); [street moveToPoint:CGPointMake(x, h * 0.32)];
+        [street addLineToPoint:CGPointMake(x + w * 0.025, h * 0.97)]; [street stroke];
+    }
+    NSDictionary *sea = @{NSFontAttributeName:[UIFont systemFontOfSize:MAX(10.0, w * 0.028) weight:UIFontWeightBold], NSForegroundColorAttributeName:ColHex(0xFFE9F8FF)};
+    [@"البحر الأبيض المتوسط" drawAtPoint:CGPointMake(w * 0.5 - 60, h * 0.09) withAttributes:sea];
+    NSArray<NSDictionary *> *districts = @[
+        @{@"t":@"باب الوادي", @"x":@0.16, @"y":@0.42}, @{@"t":@"القصبة", @"x":@0.36, @"y":@0.49},
+        @{@"t":@"الجزائر الوسطى", @"x":@0.58, @"y":@0.50}, @{@"t":@"الحراش", @"x":@0.82, @"y":@0.59},
+        @{@"t":@"بولوغين", @"x":@0.19, @"y":@0.64}
+    ];
+    NSDictionary *districtStyle = @{NSFontAttributeName:[UIFont systemFontOfSize:MAX(9.0, w * 0.022) weight:UIFontWeightBold], NSForegroundColorAttributeName:ColHex(0xFF203928)};
+    for (NSDictionary *d in districts) {
+        NSString *name = d[@"t"];
+        CGSize size = [name sizeWithAttributes:districtStyle];
+        CGFloat x = [d[@"x"] doubleValue] * w, y = [d[@"y"] doubleValue] * h;
+        [name drawAtPoint:CGPointMake(x - size.width * 0.5, y) withAttributes:districtStyle];
+    }
+    CGPoint player = [self pointForX:self.playerX z:self.playerZ];
+    CGContextSetFillColorWithColor(ctx, ColHex(0xFFFFFFFF).CGColor); CGContextFillEllipseInRect(ctx, CGRectMake(player.x - 4, player.y - 4, 8, 8));
+    if (self.hasWaypoint) {
+        CGPoint target = [self pointForX:self.waypointX z:self.waypointZ];
+        CGContextSetStrokeColorWithColor(ctx, ColHex(0xFF20D9FF).CGColor); CGContextSetLineWidth(ctx, 3.0);
+        CGContextStrokeEllipseInRect(ctx, CGRectMake(target.x - 8, target.y - 8, 16, 16));
+        CGContextSetFillColorWithColor(ctx, ColHex(0xFF20D9FF).CGColor); CGContextFillEllipseInRect(ctx, CGRectMake(target.x - 3, target.y - 3, 6, 6));
+    }
+    NSDictionary *hint = @{NSFontAttributeName:[UIFont systemFontOfSize:MAX(9.0, w * 0.020) weight:UIFontWeightHeavy], NSForegroundColorAttributeName:ColHex(0xFF153621)};
+    [@"اضغط لتحديد وجهتك" drawAtPoint:CGPointMake(w * 0.5 - 55, h * 0.94) withAttributes:hint];
+}
+@end
+
 // v20.0.0 FATAKA: Metal swapchain view — CAMetalLayer-backed UIView (replaces GLKView).
 @interface FatakaMetalView : UIView
 @end
@@ -709,6 +797,9 @@ static const HanoutItem kHanoutItems[14] = {
     NSInteger _phoneTab;
     NSString *_phoneContact;
     BOOL _phoneSent;
+    BOOL _userWaypointEnabled;
+    float _userWaypointX;
+    float _userWaypointZ;
 }
 
 #pragma mark - Full-Screen Orientation & Hidden Status Bar
@@ -1579,11 +1670,9 @@ static const HanoutItem kHanoutItems[14] = {
     // Top-left Radar + District + Stats beside it (exact Android layout -> huge open center screen!)
     _radar = [[DzRadarView alloc] init];
     _radar.onMapTap = ^(float x, float z) {
+        (void)x; (void)z;
         GameViewController *s = ws;
-        if (s && s->_engine) {
-            DzEngine_SetCustomWaypoint(s->_engine, x, z, 1);
-            [s->_radar setCustomWaypointX:x z:z enabled:YES];
-        }
+        if (s) [s openWorldMap];
     };
     [_hudView addSubview:_radar];
 
@@ -2069,6 +2158,43 @@ static const HanoutItem kHanoutItems[14] = {
 - (void)onCafePlay   { [_audio toggleChaabiPlayPause]; }
 - (void)onCafeNext   { [_audio nextChaabiTrack]; }
 - (void)onCafeSit    { if (_engine) DzEngine_SetGraphicsSetting(_engine, 25, -1.0f); }
+
+#pragma mark - Interactive Native Algiers Map
+
+- (void)openWorldMap {
+    if (!_engine) return;
+    UIScrollView *sv = [self presentModal:@"🗺️ خريطة الجزائر · اضغط لاختيار وجهتك" tag:5507 extra:nil extraH:0];
+    const CGFloat cw = sv.bounds.size.width;
+    DzWorldMapView *map = [[DzWorldMapView alloc] initWithFrame:CGRectMake(5, 4, cw - 10, 214)];
+    map.playerX = _tel[0]; map.playerZ = _tel[2];
+    map.hasWaypoint = _userWaypointEnabled;
+    map.waypointX = _userWaypointX; map.waypointZ = _userWaypointZ;
+    __weak GameViewController *weakSelf = self;
+    map.onDestination = ^(float x, float z) {
+        GameViewController *s = weakSelf;
+        if (!s || !s->_engine) return;
+        s->_userWaypointEnabled = YES; s->_userWaypointX = x; s->_userWaypointZ = z;
+        DzEngine_SetCustomWaypoint(s->_engine, x, z, 1);
+        [s->_radar setCustomWaypointX:x z:z enabled:YES];
+    };
+    [sv addSubview:map];
+    UIButton *clear = [UIButton buttonWithType:UIButtonTypeSystem];
+    clear.frame = CGRectMake(5, 224, cw - 10, 30);
+    [clear setTitle:@"إلغاء علامة الوجهة" forState:UIControlStateNormal];
+    clear.titleLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBold];
+    [clear setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    StyleBox(clear, 0xCC8A1C24, 0xAAFF9A9E, 1, 8);
+    [clear addTarget:self action:@selector(onClearWorldWaypoint) forControlEvents:UIControlEventTouchUpInside];
+    [sv addSubview:clear];
+    sv.contentSize = CGSizeMake(cw, 260);
+}
+
+- (void)onClearWorldWaypoint {
+    _userWaypointEnabled = NO;
+    if (_engine) DzEngine_SetCustomWaypoint(_engine, 0.0f, 0.0f, 0);
+    [_radar setCustomWaypointX:0.0f z:0.0f enabled:NO];
+    [self openWorldMap];
+}
 
 #pragma mark - Native In-Game Phone
 
