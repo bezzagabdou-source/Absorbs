@@ -1,0 +1,87 @@
+// El Bahdja — Custom 4K HLSL Shader: 3D Volumetric Cigarette Smoke with Beer-Lambert Scattering
+// Intended for Niagara Sprite / Ribbon / Heterogeneous Volume material custom node
+
+#pragma once
+
+float Hash31Smoke(float3 p)
+{
+    p = frac(p * 0.1031);
+    p += dot(p, p.yzx + 33.33);
+    return frac((p.x + p.y) * p.z);
+}
+
+float Noise3DSmoke(float3 p)
+{
+    float3 i = floor(p);
+    float3 f = frac(p);
+    f = f * f * (3.0 - 2.0 * f);
+
+    float n000 = Hash31Smoke(i + float3(0, 0, 0));
+    float n100 = Hash31Smoke(i + float3(1, 0, 0));
+    float n010 = Hash31Smoke(i + float3(0, 1, 0));
+    float n110 = Hash31Smoke(i + float3(1, 1, 0));
+    float n001 = Hash31Smoke(i + float3(0, 0, 1));
+    float n101 = Hash31Smoke(i + float3(1, 0, 1));
+    float n011 = Hash31Smoke(i + float3(0, 1, 1));
+    float n111 = Hash31Smoke(i + float3(1, 1, 1));
+
+    return lerp(
+        lerp(lerp(n000, n100, f.x), lerp(n010, n110, f.x), f.y),
+        lerp(lerp(n001, n101, f.x), lerp(n011, n111, f.x), f.y),
+        f.z);
+}
+
+float FbmSmoke3D(float3 p)
+{
+    float sum = 0.0;
+    float amp = 0.52;
+    [unroll]
+    for (int i = 0; i < 4; ++i)
+    {
+        sum += Noise3DSmoke(p) * amp;
+        p = p * 2.08 + float3(13.7, -7.2, 9.1);
+        amp *= 0.48;
+    }
+    return sum;
+}
+
+// Returns RGBA: RGB = backlit bluish-silver smoke radiance, A = wispy volumetric opacity
+float4 EvaluateCigaretteSmokeWisp(
+    float2 UV,
+    float3 WorldPos,
+    float3 ViewDir,
+    float3 SunDir,
+    float3 SunColor,
+    float3 SkyAmbient,
+    float Time,
+    float Age01,
+    float DensityScale)
+{
+    float2 centered = UV * 2.0 - 1.0;
+    float radial = length(centered);
+    float softMask = saturate(1.0 - smoothstep(0.18, 1.0, radial));
+
+    // Advect 3D wispy noise upward with Algiers coastal breeze
+    float3 sampleP = WorldPos * 0.045 + float3(-Time * 0.22, Time * 0.14, -Time * 0.58);
+    float fbm = FbmSmoke3D(sampleP);
+    float curlWarp = FbmSmoke3D(sampleP * 1.7 + float3(fbm * 1.4, -fbm, fbm * 0.8));
+
+    float wisp = smoothstep(lerp(0.24, 0.56, Age01), 0.84, softMask * (0.45 + 0.95 * curlWarp));
+    float lifeFade = smoothstep(0.0, 0.10, Age01) * (1.0 - smoothstep(0.35, 1.0, Age01));
+    float opticalDepth = wisp * lifeFade * DensityScale * 1.65;
+
+    // Beer-Lambert transmittance + dual-lobe forward/backward Rayleigh smoke tint
+    float transmittance = exp(-opticalDepth);
+    float alpha = saturate(1.0 - transmittance);
+
+    float cosTheta = dot(normalize(ViewDir), normalize(SunDir));
+    float forwardScatter = pow(saturate(cosTheta * 0.5 + 0.5), 4.0) * 1.35 + 0.35;
+
+    // Fresh tip smoke scatters cool pale-blue light; thicker aged mouth exhale turns warm ivory
+    float3 coolTipTint   = float3(0.76, 0.84, 0.94);
+    float3 warmCloudTint = float3(0.95, 0.94, 0.91);
+    float3 albedo = lerp(coolTipTint, warmCloudTint, saturate(DensityScale * 0.65 + Age01 * 0.35));
+
+    float3 lighting = SkyAmbient * 0.72 + SunColor * forwardScatter * (0.55 + 0.45 * (1.0 - softMask));
+    return float4(albedo * lighting, alpha);
+}

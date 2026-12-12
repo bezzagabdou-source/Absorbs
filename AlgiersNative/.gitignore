@@ -1,0 +1,53 @@
+# Unreal Engine 5 generated directories
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+.vscode/
+.idea/
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.xcodeproj
+*.xcworkspace
+*.VC.db
+
+# Standalone C++20 native build outputs
+build/
+*.o
+*.a
+*.out
+Tools/bin/
+
+# Optional large external downloaded packs (fetched via Tools/fetch_algerian_media.py)
+Content/External/
+!Content/External/.gitkeep
+
+# Android Gradle & NDK build outputs (assets staged automatically during APK build)
+Android/.gradle/
+Android/build/
+Android/app/build/
+Android/app/.cxx/
+Android/app/src/main/assets/
+Android/local.properties
+*.jks
+*.keystore
+
+# Host simulator Python toolchain
+.venv/
+
+# Prebuilt APK artifacts (built by Tools/build_apk.sh; keep out of git, attach to releases)
+build/*.apk
+
+# Optimized GLB cache produced by Tools/glb_optimize.py
+Content/ModelsLite/
+
+# Python bytecode from the build tools
+__pycache__/
+
+# Handover package: the >100 MB archive itself is split into parts for git,
+# the whole .zip stays local (GitHub rejects files over 100 MB).
+dist/*.zip
+dist/.cache/

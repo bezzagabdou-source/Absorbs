@@ -1,0 +1,120 @@
+name: ALGER HOMTI · Build APK (offline toolchain)
+
+# يعيد بناء APK من المصدر بدون Gradle وبدون Android Studio، ثم ينشره كـ Release.
+# الهدف: أي شخص (أو أي CI) يستطيع إعادة إنتاج نفس الملف.
+#
+# Manual:  Actions -> "ALGER HOMTI · Build APK (offline toolchain)" -> Run workflow
+#          (leave toolchain_url empty to build with the runner's own SDK:
+#           pass  toolchain_url  to restore a cached toolchain tarball instead)
+
+on:
+  push:
+    branches:
+      - arena/cdcfd058-absorbs
+    paths:
+      - "AlgiersNative/Tools/build_apk.sh"
+      - "AlgiersNative/Tools/verify_apk.py"
+      - "AlgiersNative/Android/**"
+      - "AlgiersNative/Source/**"
+      - "AlgiersNative/.github/workflows/build-apk-offline.yml"
+  workflow_dispatch:
+    inputs:
+      toolchain_url:
+        description: "Optional: URL of a toolchain tarball (clang/ndk/jdk17/sdk). Empty = use runner Android SDK"
+        required: false
+        default: ""
+      publish_release:
+        description: "Publish a GitHub Release with the APK"
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: alger-homti-offline-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build + verify + publish APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Python + build deps
+        run: |
+          python3 -m pip install --quiet pillow numpy imageio-ffmpeg
+          python3 -c "import PIL, numpy, imageio_ffmpeg; print('deps ok')"
+          ff=$(python3 -c "import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())")
+          mkdir -p /tmp/ffbin && ln -sf "$ff" /tmp/ffbin/ffmpeg && ln -sf "$ff" /tmp/ffbin/ffprobe
+          echo "/tmp/ffbin" >> $GITHUB_PATH
+
+      - name: Restore toolchain (only when a tarball URL is supplied)
+        if: inputs.toolchain_url != ''
+        run: |
+          curl -sSL "${{ inputs.toolchain_url }}" -o /tmp/tc.tar.zst
+          mkdir -p "$GITHUB_WORKSPACE/build/host-toolchain"
+          tar --zstd -xf /tmp/tc.tar.zst -C "$GITHUB_WORKSPACE/build/host-toolchain"
+          du -sh "$GITHUB_WORKSPACE/build/host-toolchain"
+
+      - name: Fall back to the runner Android SDK / NDK
+        run: |
+          TC="$GITHUB_WORKSPACE/build/host-toolchain"
+          if [ ! -d "$TC/sdk" ]; then
+            echo "::group::building a slim toolchain from android-sdk"
+            mkdir -p "$TC"/{sdk/tools/linux,ndk-mirror/clang,sdk/34/public}
+            SDKROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+            echo "sdk root: $SDKROOT ($(ls "$SDKROOT" | tr '\n' ' '))"
+            BT=$(ls -d "$SDKROOT"/build-tools/* 2>/dev/null | sort -V | tail -1)
+            PLAT=$(ls -d "$SDKROOT"/platforms/android-* 2>/dev/null | sort -V | tail -1)
+            echo "build-tools: $BT"; echo "platform: $PLAT"
+            cp -r "$BT" "$TC/sdk/tools/linux-tools"
+            ln -sfn "$TC/sdk/tools/linux-tools" "$TC/sdk/tools/linux/bin-x"
+            cp "$PLAT/android.jar" "$TC/sdk/34/public/android.jar"
+            # NDK
+            NDKSRC=$(ls -d "$SDKROOT"/ndk/* 2>/dev/null | sort -V | tail -1)
+            echo "ndk: $NDKSRC"
+            [ -n "$NDKSRC" ] && ln -sfn "$NDKSRC" "$TC/ndk-mirror/toolchains/llvm/prebuilt/linux-x86_64"
+            echo "::endgroup::"
+          fi
+
+      - name: Build APK (offline pipeline)
+        run: |
+          cd AlgiersNative
+          chmod +x Tools/build_apk.sh
+          ./Tools/build_apk.sh 2>&1 | tee /tmp/build.log
+
+      - name: Verify APK (22 installability checks)
+        run: |
+          cd AlgiersNative
+          python3 Tools/verify_apk.py build/Alger-Homti-v1.0.1.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Alger-Homti-v1.0.1-APK
+          path: AlgiersNative/build/Alger-Homti-v1.0.1.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish Release
+        if: inputs.publish_release != false
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd AlgiersNative
+          TAG="alger-homti-offline-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" build/Alger-Homti-v1.0.1.apk \
+            --title "ALGER HOMTI · V1 (1.0.1) · offline build ${GITHUB_RUN_NUMBER}" \
+            --notes "بناء آلي من \`${GITHUB_SHA:0:12}\` · 22/22 فحص ناجح · موقّع v1+v2+v3" \
+            --prerelease

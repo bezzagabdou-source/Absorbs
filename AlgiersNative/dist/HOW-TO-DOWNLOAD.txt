@@ -1,0 +1,13 @@
+ALGER HOMTI ALGER-HOMTI-24.3.0-COMPLETE-20261212.zip
+
+المجموع 4 أجزاء، كل جزء < 40 ميغا.
+نزّل كل الملفات في مجلد واحد ثم:
+
+  Linux/macOS :  cat ALGER-HOMTI-24.3.0-COMPLETE-20261212.zip.part* > ALGER-HOMTI-24.3.0-COMPLETE-20261212.zip
+  Windows CMD :  copy /b ALGER-HOMTI-24.3.0-COMPLETE-20261212.zip.part000+ALGER-HOMTI-24.3.0-COMPLETE-20261212.zip.part001+... ALGER-HOMTI-24.3.0-COMPLETE-20261212.zip.zip
+  ثم فك الضغط العادي بـ 7-Zip / WinRAR / unzip.
+
+sha256 للأرشيف الكامل:
+d45db82192b8b632bddb38c9ad6c7d7ef64cf748a4433e876f1722a94fc66330  ALGER-HOMTI-24.3.0-COMPLETE-20261212.zip
+
+تحقّق: sha256sum ALGER-HOMTI-24.3.0-COMPLETE-20261212.zip
