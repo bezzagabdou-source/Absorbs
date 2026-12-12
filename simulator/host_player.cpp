@@ -141,8 +141,8 @@ void HandleRequest(int fd, const std::string& rawTarget) {
         SendStr(fd, "HTTP/1.1 200 OK\r\nContent-Type: multipart/x-mixed-replace; boundary=frame\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n");
         uint64_t sent = 0;
         while (gRunning) {
-            std::vector<uint8_t> png; uint64_t serial;
-            { std::lock_guard<std::mutex> lk(gFrameMtx); if (gFrameSerial == sent) png.clear(); else { png = gLatestPng; serial = gFrameSerial; } }
+            std::vector<uint8_t> png;
+            { std::lock_guard<std::mutex> lk(gFrameMtx); if (gFrameSerial == sent) png.clear(); else { png = gLatestPng; } }
             if (png.empty()) { usleep(120 * 1000); continue; }
             std::string hdr = "\r\n--frame\r\nContent-Type: " + std::string(gFrameJpeg ? "image/jpeg" : "image/png") + "\r\nContent-Length: " + std::to_string(png.size()) + "\r\n\r\n";
             if (send(fd, hdr.data(), hdr.size(), MSG_NOSIGNAL) <= 0) return;
