@@ -710,8 +710,8 @@ public final class MainActivity extends Activity {
             openSettingsPanel(initialTab);
         } else {
             hudView.showSubtitle(
-                    "🇩🇿 مرحباً بك في الجزائر حومتي 16 (v19.0 FATAKA) · مشي طبيعي + سرقة سيارات + الدرك · 🛡️ DZAIR-SHIELD!",
-                    "Welcome to ALGER HOMTI 16 v19.0 FATAKA · Grounded Walk · GTA Carjacking · Cinematic DGSN Arrest · 97 Vehicles",
+                    "🇩🇿 مرحباً بك في الجزائر حومتي (v" + NativeBridge.VERSION_NAME + ") · مشي طبيعي + سرقة سيارات + الدرك · 🛡️ DZAIR-SHIELD!",
+                    "Welcome to ALGER HOMTI v" + NativeBridge.VERSION_NAME + " · Grounded Walk · GTA Carjacking · Cinematic DGSN Arrest · 97 Vehicles",
                     false, 4800L);
         }
     }

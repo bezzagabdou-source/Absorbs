@@ -5,6 +5,10 @@ package dz.elbahdja.algiers;
  * Zero WebView, zero JavaScript — ALGER HOMTI v4.0.0 ULTRA.
  */
 public final class NativeBridge {
+    /** Real build identity, mirrored from the generated BuildConfig. */
+    public static final String VERSION_NAME = BuildConfig.VERSION_NAME;
+    public static final int VERSION_CODE = BuildConfig.VERSION_CODE;
+
 
     static {
         System.loadLibrary("elbahdja_native");
