@@ -208,6 +208,9 @@ struct HeroState
     float stamina           = 100.0f;
     float stairPitchRad     = 0.0f;
     float walkCyclePhase    = 0.0f;
+    float jumpBufferTimerS  = 0.0f;
+    float coyoteTimerS      = 0.0f;
+    float landingImpactMs   = 0.0f; // One-frame touchdown impulse for the animation rig
     float mountBlend01      = 0.0f;
     bool  grounded          = true;
     bool  onStairs          = false;
@@ -248,6 +251,7 @@ private:
     void UpdateShellCasings(const AlgiersWorldData& world, float dt, CombatEvents& ev);
 
     HeroState state_;
+    bool jumpButtonWasDown_ = false;
     DeterministicRng rng_{0x16D2A14ULL, 7ULL};
     Vec3 ambientWind_{0.42f, 0.0f, -0.25f}; // Gentle warm Mediterranean breeze
     float passiveSmokeAccum_ = 0.0f;

@@ -192,6 +192,40 @@ int main()
     std::cout << "\n[4/6] Testing Lacoste Hero Smoking & 3D Smoke Particles...\n";
     HeroControllerCore hero;
     hero.Reset({0.0f, 42.0f, 36.0f}, 0.0f, world);
+
+    // A held jump input is one intentional jump, never an automatic bunny-hop loop.
+    HeroControllerCore jumpTapTest;
+    jumpTapTest.Reset({0.0f, 42.0f, 46.0f}, 0.0f, world);
+    HeroInput jumpHold{};
+    jumpHold.jumpPressed = true;
+    SmokingEvents jumpSmoke{}; CombatEvents jumpCombat{};
+    jumpTapTest.Step(jumpHold, world, 1.0f / 60.0f, jumpSmoke, jumpCombat);
+    const bool tookOff = !jumpTapTest.GetState().grounded && jumpTapTest.GetState().velocity.y > 3.5f;
+    for (int i = 0; i < 90; ++i)
+        jumpTapTest.Step(jumpHold, world, 1.0f / 60.0f, jumpSmoke, jumpCombat);
+    const float jumpFloor = world.SampleTerrainHeight(jumpTapTest.GetState().position.x,
+                                                       jumpTapTest.GetState().position.z);
+    Check(tookOff, "A jump tap produces a controlled upward impulse");
+    Check(jumpTapTest.GetState().grounded &&
+          std::abs(jumpTapTest.GetState().position.y - jumpFloor) < 0.04f,
+          "Holding jump through touchdown does not trigger an unintended second jump");
+
+    // Brief late presses are buffered, but still require the character to actually land.
+    HeroControllerCore bufferedJumpTest;
+    bufferedJumpTest.Reset({0.0f, 42.0f, 46.0f}, 0.0f, world);
+    auto& fallingState = bufferedJumpTest.MutableState();
+    fallingState.position.y += 0.025f;
+    fallingState.velocity.y = -0.80f;
+    fallingState.grounded = false;
+    fallingState.coyoteTimerS = 0.0f;
+    HeroInput bufferedPress{}; bufferedPress.jumpPressed = true;
+    bufferedJumpTest.Step(bufferedPress, world, 1.0f / 60.0f, jumpSmoke, jumpCombat);
+    bufferedPress.jumpPressed = false;
+    for (int i = 0; i < 5; ++i)
+        bufferedJumpTest.Step(bufferedPress, world, 1.0f / 60.0f, jumpSmoke, jumpCombat);
+    Check(!bufferedJumpTest.GetState().grounded && bufferedJumpTest.GetState().velocity.y > 3.0f,
+          "A short jump buffer catches a late landing press without air-jumping");
+
     SmokingEvents smEv{}; CombatEvents cbEv{};
     HeroInput hIn{};
     hIn.toggleSmoke = true;

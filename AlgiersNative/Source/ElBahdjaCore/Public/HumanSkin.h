@@ -157,7 +157,9 @@ struct HumanAnimBlender
               RightArmAction targetArm,
               float headLookYawRad,
               float worldTimeS,
-              float heightM = 1.78f) noexcept
+              float heightM = 1.78f,
+              float verticalSpeedMs = 0.0f,
+              float landingImpactMs = 0.0f) noexcept
     {
         const float h = Clamp(dt, 0.0f, 0.08f);
         current.heightM = Clamp(heightM, 1.45f, 2.08f);
@@ -185,17 +187,22 @@ struct HumanAnimBlender
             current.move01 = ExpDecay(current.move01, targetMove, (targetMove > current.move01) ? 11.0f : 8.5f, h);
             current.sprint01 = ExpDecay(current.sprint01, targetSprint, 8.0f, h);
 
-            // Detect touchdown impulse for soft knee-compression landing
+            // Use actual touchdown velocity for a weighty, variable soft-knee landing.
+            const float impactPulse = Clamp(landingImpactMs / 6.5f, 0.0f, 1.0f) * 0.56f;
             if (wasAirborne && grounded)
-            {
-                landingPulse = 0.42f;
-            }
+                landingPulse = std::max(landingPulse, std::max(0.28f, impactPulse));
+            else if (grounded && landingImpactMs > 0.25f)
+                landingPulse = std::max(landingPulse, impactPulse);
             wasAirborne = !grounded;
-            landingPulse = ExpDecay(landingPulse, 0.0f, 11.0f, h);
+            landingPulse = ExpDecay(landingPulse, 0.0f, 10.5f, h);
 
             const float targetCrouch = Clamp((crouching ? 0.85f : 0.0f) + landingPulse, 0.0f, 1.0f);
             current.crouch01 = ExpDecay(current.crouch01, targetCrouch, 10.0f, h);
-            current.jumpTuck01 = ExpDecay(current.jumpTuck01, grounded ? 0.0f : 1.0f, 10.0f, h);
+            // Compact on take-off and near apex; extend the legs again during descent for landing prep.
+            const float airTuck = (verticalSpeedMs > 1.2f) ? 0.48f
+                                : (verticalSpeedMs < -1.2f) ? 0.24f : 0.62f;
+            current.jumpTuck01 = ExpDecay(current.jumpTuck01, grounded ? 0.0f : airTuck,
+                                          grounded ? 14.0f : 9.5f, h);
             current.turnBankRad = ExpDecay(current.turnBankRad, Clamp(yawRateRadS * 0.09f, -0.22f, 0.22f), 9.0f, h);
 
             // Synchronize stride phase directly to actual horizontal distance traveled!

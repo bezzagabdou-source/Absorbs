@@ -161,6 +161,35 @@ float WrapAngleDiff(float target, float current) noexcept
     return d;
 }
 
+// Drive every pedestrian's gait from actual displacement, not a fixed animation clock.
+// This keeps shoe contacts synchronized while accelerating, braking, or being blocked by a wall.
+void AdvanceNpcGait(AlgerianNpc& npc, float travelledM, float dt) noexcept
+{
+    const float safeDt = std::max(dt, 1.0e-3f);
+    const float speed = std::max(0.0f, travelledM) / safeDt;
+    const float moveTarget = Clamp(speed / std::max(0.75f, npc.walkSpeed * 1.04f), 0.0f, 1.0f);
+    const float sprintStart = std::max(2.25f, npc.walkSpeed * 1.45f);
+    const float sprintTarget = Smoothstep(sprintStart, 4.35f, speed);
+    npc.moveBlend01 = ExpDecay(npc.moveBlend01, moveTarget,
+                               moveTarget > npc.moveBlend01 ? 9.0f : 7.0f, safeDt);
+    npc.sprintBlend01 = ExpDecay(npc.sprintBlend01, sprintTarget,
+                                 sprintTarget > npc.sprintBlend01 ? 8.5f : 6.5f, safeDt);
+
+    if (travelledM > 1.0e-4f)
+    {
+        const float heightM = Clamp(1.76f * npc.heightScale, 1.45f, 2.08f);
+        const float strideM = Lerp(0.84f, 1.24f, npc.sprintBlend01) * heightM;
+        npc.gaitPhase = std::fmod(npc.gaitPhase +
+                                  (travelledM / std::max(0.50f, strideM)) * Core::kTwoPi,
+                                  Core::kTwoPi * 16.0f);
+    }
+    else if (npc.moveBlend01 < 0.06f)
+    {
+        const float plantedPhase = std::round(npc.gaitPhase / Core::kPi) * Core::kPi;
+        npc.gaitPhase = ExpDecay(npc.gaitPhase, plantedPhase, 5.8f, safeDt);
+    }
+}
+
 GpuDrawBatch UploadRawBatch(const std::vector<GpuVertex>& verts, const std::vector<uint32_t>& indices)
 {
     GpuDrawBatch b;
@@ -1370,6 +1399,7 @@ bool NativeEngine::CompileAllShaders()
     pbrLoc_.uFogEnd       = loc("uFogEnd");
     pbrLoc_.uExposure     = loc("uExposure");
     pbrLoc_.uVibrance     = loc("uVibrance");
+    pbrLoc_.uRain         = loc("uRain");
     pbrLoc_.uPt0PosR      = loc("uPointLight0PosR");
     pbrLoc_.uPt0Col       = loc("uPointLight0Col");
     pbrLoc_.uPt1PosR      = loc("uPointLight1PosR");
@@ -6929,9 +6959,11 @@ void NativeEngine::StepSimulation(float dt)
         }
 
         const float lookYaw = Clamp(WrapAngleDiff(camYawRad_, hsNow.yawRad) * 0.45f, -0.58f, 0.58f);
-        heroBlender_.Step(dt, heroSpeedSmooth_, 2.4f, 6.2f, hsNow.grounded,
+        // Feed the animator the live post-collision ground velocity; smoothing it here would
+        // make the foot phase lag the character during starts/stops and visibly slide the soles.
+        heroBlender_.Step(dt, LengthXZ(hms.velocity), 2.4f, 6.2f, hsNow.grounded,
                           heroCrouchToggle_ || hsNow.mode == Core::LocomotionMode::Crouching, sittingInCafe_, yawRate, slopeRad,
-                          armAct, lookYaw, worldTimeS_, 1.80f);
+                          armAct, lookYaw, worldTimeS_, 1.80f, hsNow.velocity.y, hsNow.landingImpactMs);
         // Smooth continuous crouch / peek-fire blend (drops cleanly behind cover, lifts slightly to peek-fire!)
         if (heroCrouch01_ > 0.005f)
             heroBlender_.current.crouch01 = std::max(heroBlender_.current.crouch01 * 0.25f, heroCrouch01_);
@@ -8085,6 +8117,7 @@ void NativeEngine::RenderFrame(float dtSec)
     glUniform1f(pbrLoc_.uFogEnd, fogEnd_);
     glUniform1f(pbrLoc_.uExposure, exposure_);
     glUniform1f(pbrLoc_.uVibrance, vibrance_);
+    if (pbrLoc_.uRain >= 0) glUniform1f(pbrLoc_.uRain, (weatherMode_ == 3) ? 1.0f : 0.0f);
     glUniform1f(pbrLoc_.uUseShadow, shadowFbo_ ? 1.0f : 0.0f);
     glUniform1f(pbrLoc_.uShadowTexel, 1.0f / std::max(shadowSize_, 1));
     if (pbrLoc_.uHasCascade1 >= 0) glUniform1f(pbrLoc_.uHasCascade1, (useFarCascade && farCascadeValid_) ? 1.0f : 0.0f);
@@ -10459,6 +10492,7 @@ void NativeEngine::StepAlgerianNpcs(float dt)
             n.vel.z = ExpDecay(n.vel.z, prefVel.y, 7.5f, dt);
             n.targetYawRad = std::atan2(n.vel.x, -n.vel.z);
             n.yawRad += WrapAngleDiff(n.targetYawRad, n.yawRad) * std::min(1.0f, dt * 10.0f);
+            const float fleeStartX = n.pos.x, fleeStartZ = n.pos.z;
             n.pos.x += n.vel.x * dt;
             n.pos.z += n.vel.z * dt;
             float wImp = 0.0f;
@@ -10472,8 +10506,7 @@ void NativeEngine::StepAlgerianNpcs(float dt)
                 n.threatZ = n.pos.z - tz;
             }
             n.pos.y = world_.SampleTerrainHeight(n.pos.x, n.pos.z);
-            n.moveBlend01 = ExpDecay(n.moveBlend01, 1.0f, 9.0f, dt);
-            n.gaitPhase = std::fmod(n.gaitPhase + dt * 10.8f, Core::kTwoPi * 16.0f);
+            AdvanceNpcGait(n, std::hypot(n.pos.x - fleeStartX, n.pos.z - fleeStartZ), dt);
             ++movingCount;
             if (n.panicTimerS <= 0.0f && dHero > 34.0f)
             {
@@ -10823,21 +10856,25 @@ void NativeEngine::StepAlgerianNpcs(float dt)
         const float spdNow = stepMoved / std::max(dt, 0.004f);
         const bool isMoving = (spdNow > 0.14f);
         if (isMoving) ++movingCount;
-        const float targetMove = Clamp(spdNow / 1.38f, 0.0f, 1.0f);
-        n.moveBlend01 = ExpDecay(n.moveBlend01, targetMove, 7.2f, dt);
+        AdvanceNpcGait(n, stepMoved, dt);
+
+        // Responsive face/eye direction: nearby pedestrians glance toward the player, then return to
+        // an independent idle scan. The exponential spring prevents abrupt head snaps at 60 FPS.
+        const Vec3 toHero = heroPos - n.pos;
+        const float lookDist = LengthXZ(toHero);
+        const float attention = 1.0f - Smoothstep(3.0f, 18.0f, lookDist);
+        const float heroYaw = std::atan2(toHero.x, -toHero.z);
+        const float idleLook = std::sin(n.actionPhase * 0.57f + static_cast<float>(i) * 1.13f) * 0.10f;
+        const float targetHeadYaw = Clamp(WrapAngleDiff(heroYaw, n.yawRad), -0.68f, 0.68f) * attention
+                                 + idleLook * (1.0f - attention);
+        const float targetHeadPitch = Clamp(std::atan2(heroPos.y + 1.42f - (n.pos.y + n.heightScale * 1.54f),
+                                                       std::max(1.0f, lookDist)), -0.20f, 0.20f) * attention;
+        n.headLookYawRad = ExpDecay(n.headLookYawRad, targetHeadYaw, 4.8f, dt);
+        n.headLookPitchRad = ExpDecay(n.headLookPitchRad, targetHeadPitch, 4.2f, dt);
+
         const bool hasArmAct = (n.waveTimer > 0.0f) || n.holdPhoneEar || n.holdPhoneLow || n.holdPhoneCam ||
                                isPolice || (n.behavior == NpcBehavior::SmokingCasual);
         n.armBlend01 = ExpDecay(n.armBlend01, hasArmAct ? 1.0f : 0.0f, 7.5f, dt);
-        if (n.moveBlend01 > 0.04f && spdNow > 0.06f)
-        {
-            const float strideM = 0.84f * (1.76f * n.heightScale);
-            n.gaitPhase = std::fmod(n.gaitPhase + (stepMoved / std::max(0.55f, strideM)) * Core::kTwoPi, Core::kTwoPi * 16.0f);
-        }
-        else
-        {
-            const float nearest = std::round(n.gaitPhase / Core::kPi) * Core::kPi;
-            n.gaitPhase = ExpDecay(n.gaitPhase, nearest, 5.5f, dt);
-        }
     }
     activeMovingBots_ = movingCount;
 }
@@ -10948,14 +10985,14 @@ void NativeEngine::RenderAlgerianNpcs(bool shadowOnly, const Mat4* lightVP)
             else
             {
                 const float mv = Clamp(n.moveBlend01, 0.0f, 1.0f);
-                const float sp = (n.behavior == NpcBehavior::ReactiveDodge || n.isCriminal ||
-                                  (n.isArmedPolice && (wantedStars_ > 0 || n.chaseTargetNpc >= 0))) ? 0.90f : 0.0f;
+                const float sp = Clamp(n.sprintBlend01, 0.0f, 1.0f);
                 const float sw = 0.80f + 0.40f * sp;
                 const float phw = n.gaitPhase;
                 const float kPi = Core::kPi;
                 fb.torsoLeanX = 0.10f * mv + 0.24f * sp;
                 fb.breathScale = 1.0f + 0.035f * std::sin(n.actionPhase * 2.25f);
-                fb.headYaw = std::sin(n.actionPhase * 0.72f + static_cast<float>(c.idx) * 1.1f) * 0.18f;
+                fb.headYaw = n.headLookYawRad;
+                fb.headPitch = n.headLookPitchRad;
                 fb.hipLPitch = std::sin(phw) * sw * mv;
                 fb.hipRPitch = std::sin(phw + kPi) * sw * mv;
                 fb.kneeLPitch = 0.07f + std::max(0.0f, -std::sin(phw - 0.7f)) * (1.18f + 0.55f * sp) * mv;
@@ -11003,10 +11040,11 @@ void NativeEngine::RenderAlgerianNpcs(bool shadowOnly, const Mat4* lightVP)
             hp.bodyScaleXZ = n.bodyScaleXZ;
             hp.gaitPhase = n.gaitPhase;
             hp.move01 = n.moveBlend01;
-            hp.sprint01 = (n.behavior == NpcBehavior::ReactiveDodge || n.isCriminal || (n.isArmedPolice && (wantedStars_ > 0 || n.chaseTargetNpc >= 0))) ? 0.90f : 0.0f;
+            hp.sprint01 = n.sprintBlend01;
             hp.actionPhase = n.actionPhase;
             hp.armActionBlend = n.armBlend01;
-            hp.headYawRad = std::sin(n.actionPhase * 0.72f + static_cast<float>(c.idx) * 1.1f) * 0.18f;
+            hp.headYawRad = n.headLookYawRad;
+            hp.headPitchRad = n.headLookPitchRad;
 
             if (n.combatState == AlgerianNpc::CombatState::Dying ||
                 n.combatState == AlgerianNpc::CombatState::Dead)
@@ -11040,7 +11078,7 @@ void NativeEngine::RenderAlgerianNpcs(bool shadowOnly, const Mat4* lightVP)
             else if (n.combatState == AlgerianNpc::CombatState::Fleeing)
             {
                 hp.mode = Core::HumanAnimMode::PanicFlee;
-                hp.sprint01 = 1.0f;
+                hp.sprint01 = n.sprintBlend01;
                 hp.armActionBlend = 0.0f;
             }
             else if (n.isSeated || n.seatedExact)
@@ -11447,6 +11485,7 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
                 if (dist > (wantedStars_ >= 2 ? 12.0f : 2.8f))
                 {
                     const float step = std::min(dist, 4.35f * dt);
+                    const float chaseStartX = n.pos.x, chaseStartZ = n.pos.z;
                     Vec3 pVel{(toP.x / dist) * 4.35f, 0.0f, (toP.z / dist) * 4.35f};
                     n.pos.x += (toP.x / dist) * step;
                     n.pos.z += (toP.z / dist) * step;
@@ -11454,8 +11493,7 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
                     ResolveCircleBarriers(n.pos, pVel, 0.56f, wImp);
                     n.pos.x = Clamp(n.pos.x, -700.0f, 756.0f); n.pos.z = Clamp(n.pos.z, -342.0f, 628.0f);
                     n.pos.y = world_.SampleTerrainHeight(n.pos.x, n.pos.z);
-                    n.moveBlend01 = ExpDecay(n.moveBlend01, 1.0f, 8.0f, dt);
-                    n.gaitPhase = std::fmod(n.gaitPhase + dt * 9.5f, Core::kTwoPi * 16.0f);
+                    AdvanceNpcGait(n, std::hypot(n.pos.x - chaseStartX, n.pos.z - chaseStartZ), dt);
                 }
                 // Arrest player on foot if 1* officer catches close and player stops
                 if (!inVeh && dist < 2.2f && std::abs(vehSpd) < 1.2f && bustedBannerT_ <= 0.0f)
@@ -11528,6 +11566,8 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
                     const Vec3 toC = cr.pos - n.pos;
                     const float dist = std::max(0.01f, LengthXZ(toC));
                     n.yawRad = std::atan2(toC.x, -toC.z);
+                    const float policeStartX = n.pos.x, policeStartZ = n.pos.z;
+                    const float criminalStartX = cr.pos.x, criminalStartZ = cr.pos.z;
                     Vec3 nVel{(toC.x / dist) * 3.85f, 0.0f, (toC.z / dist) * 3.85f};
                     n.pos.x += nVel.x * dt;
                     n.pos.z += nVel.z * dt;
@@ -11535,8 +11575,7 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
                     ResolveCircleBarriers(n.pos, nVel, 0.56f, wImp);
                     n.pos.x = Clamp(n.pos.x, -700.0f, 756.0f); n.pos.z = Clamp(n.pos.z, -342.0f, 628.0f);
                     n.pos.y = world_.SampleTerrainHeight(n.pos.x, n.pos.z);
-                    n.moveBlend01 = 1.0f;
-                    n.gaitPhase = std::fmod(n.gaitPhase + dt * 8.8f, Core::kTwoPi * 16.0f);
+                    AdvanceNpcGait(n, std::hypot(n.pos.x - policeStartX, n.pos.z - policeStartZ), dt);
                     // Troublemaker flees ahead along safe world bounds (zero wall phasing!)
                     cr.yawRad = n.yawRad;
                     Vec3 cVel{(toC.x / dist) * 3.45f, 0.0f, (toC.z / dist) * 3.45f};
@@ -11545,8 +11584,7 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
                     ResolveCircleBarriers(cr.pos, cVel, 0.56f, wImp);
                     cr.pos.x = Clamp(cr.pos.x, -700.0f, 756.0f); cr.pos.z = Clamp(cr.pos.z, -342.0f, 628.0f);
                     cr.pos.y = world_.SampleTerrainHeight(cr.pos.x, cr.pos.z);
-                    cr.moveBlend01 = 1.0f;
-                    cr.gaitPhase = std::fmod(cr.gaitPhase + dt * 8.2f, Core::kTwoPi * 16.0f);
+                    AdvanceNpcGait(cr, std::hypot(cr.pos.x - criminalStartX, cr.pos.z - criminalStartZ), dt);
                     if (dist < 1.85f)
                     {
                         cr.downedTimerS = 14.0f;
@@ -11661,6 +11699,7 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
         }
         if (dist > 9.0f && dist < 58.0f)
         {
+            const float rivalStartX = rv.pos.x, rivalStartZ = rv.pos.z;
             const float step = 2.6f * dt;
             Vec3 rVel{(toP.x / dist) * 2.6f, 0.0f, (toP.z / dist) * 2.6f};
             rv.pos.x += (toP.x / dist) * step;
@@ -11669,12 +11708,23 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
             ResolveCircleBarriers(rv.pos, rVel, 0.56f, wImp);
             rv.pos.x = Clamp(rv.pos.x, -700.0f, 756.0f); rv.pos.z = Clamp(rv.pos.z, -342.0f, 628.0f);
             rv.pos.y = world_.SampleTerrainHeight(rv.pos.x, rv.pos.z);
-            rv.move01 = 0.85f;
-            rv.gaitPhase = std::fmod(rv.gaitPhase + dt * 7.2f, Core::kTwoPi * 16.0f);
+            const float travelled = std::hypot(rv.pos.x - rivalStartX, rv.pos.z - rivalStartZ);
+            const float rivalSpeed = travelled / std::max(dt, 1.0e-3f);
+            rv.move01 = ExpDecay(rv.move01, Clamp(rivalSpeed / 2.4f, 0.0f, 1.0f), 8.5f, dt);
+            rv.sprint01 = ExpDecay(rv.sprint01, Smoothstep(2.0f, 3.6f, rivalSpeed), 8.0f, dt);
+            const float strideM = Lerp(0.84f, 1.24f, rv.sprint01) * 1.76f;
+            rv.gaitPhase = std::fmod(rv.gaitPhase + travelled / std::max(0.5f, strideM) * Core::kTwoPi,
+                                     Core::kTwoPi * 16.0f);
         }
         else
         {
             rv.move01 = ExpDecay(rv.move01, 0.0f, 6.0f, dt);
+            rv.sprint01 = ExpDecay(rv.sprint01, 0.0f, 6.0f, dt);
+            if (rv.move01 < 0.06f)
+            {
+                const float planted = std::round(rv.gaitPhase / Core::kPi) * Core::kPi;
+                rv.gaitPhase = ExpDecay(rv.gaitPhase, planted, 5.8f, dt);
+            }
         }
         if (dist < 36.0f)
         {
@@ -11809,6 +11859,7 @@ void NativeEngine::RenderGangMissionWorld(bool shadowOnly, const Mat4* lightVP)
         Core::HumanPoseParams rp{};
         rp.heightM = extGlbs_[rs].skeleton.heightM;
         rp.move01 = rv.move01;
+        rp.sprint01 = rv.sprint01;
         rp.gaitPhase = rv.gaitPhase;
         rp.actionPhase = rv.actionPhase;
         if (rv.isDead)
@@ -12015,7 +12066,9 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
 
     // Static batched geometry buckets (minimal draw calls, silky-smooth 60 FPS on Android!)
     std::vector<GpuVertex> vBrick, vWall, vClay, vConcrete, vMetal, vTrashDark, vTrashCol, vCurbRed, vCurbWht, vBlueTank;
+    std::vector<GpuVertex> vShopAwning;
     std::vector<uint32_t>  iBrick, iWall, iClay, iConcrete, iMetal, iTrashDark, iTrashCol, iCurbRed, iCurbWht, iBlueTank;
+    std::vector<uint32_t>  iShopAwning;
 #if !defined(__ANDROID__)
     playingKids_.clear();
     kidPitches_.clear();
@@ -12096,8 +12149,27 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
             if (ci % 2 == 0) AppendBoxRaw(vCurbRed, iCurbRed, xf(cx, 0.11f, d * 0.5f + 2.72f), {1.08f, 0.20f, 0.24f}, yaw, cRed);
             else             AppendBoxRaw(vCurbWht, iCurbWht, xf(cx, 0.11f, d * 0.5f + 2.72f), {1.08f, 0.20f, 0.24f}, yaw, cWhtP);
         }
-        // Green corrugated awning hood above storefront + glowing sign frame rail
-        AppendBoxRaw(vMetal, iMetal, xf(0, 3.08f, d * 0.5f + 0.55f), {w * 0.68f, 0.10f, 1.15f}, yaw, cShut);
+        // Layered 3D shop canopy: individual sun-faded panels, striped valance, fascia trim and metal brackets.
+        // The textured sign stays on the wall; this separate mesh gives each hanout real depth and shadow-catching edges.
+        const float canopyW = w * 0.68f;
+        const float panelW = canopyW / 6.0f;
+        const Vec3 shadeCream = SrgbColorToLin(ColorRGBA::FromSRGB8(224, 208, 174));
+        const Vec3 shadeGreen = SrgbColorToLin(ColorRGBA::FromSRGB8(18, 106, 63));
+        const Vec3 shadeRed = SrgbColorToLin(ColorRGBA::FromSRGB8(166, 42, 35));
+        const Vec3 shadeAccent = ((si % 2) == 0) ? shadeGreen : shadeRed;
+        for (int panel = 0; panel < 6; ++panel)
+        {
+            const float panelX = -canopyW * 0.5f + (panel + 0.5f) * panelW;
+            const Vec3 cloth = ((panel + si) % 2 == 0) ? shadeCream : shadeAccent;
+            AppendBoxRaw(vShopAwning, iShopAwning, xf(panelX, 3.03f, d * 0.5f + 0.84f),
+                         {panelW * 0.98f, 0.052f, 0.82f}, yaw, cloth);
+            AppendBoxRaw(vShopAwning, iShopAwning, xf(panelX, 2.82f, d * 0.5f + 1.245f),
+                         {panelW * 0.98f, 0.30f, 0.085f}, yaw, cloth * 0.96f);
+        }
+        AppendBoxRaw(vShopAwning, iShopAwning, xf(0, 3.17f, d * 0.5f + 0.82f),
+                     {canopyW + 0.10f, 0.075f, 0.10f}, yaw, SrgbColorToLin(ColorRGBA::FromSRGB8(42, 48, 43)));
+        AppendBoxRaw(vMetal, iMetal, xf(-canopyW * 0.48f, 2.89f, d * 0.5f + 0.70f), {0.065f, 0.38f, 0.78f}, yaw, cIron);
+        AppendBoxRaw(vMetal, iMetal, xf( canopyW * 0.48f, 2.89f, d * 0.5f + 0.70f), {0.065f, 0.38f, 0.78f}, yaw, cIron);
         // 3D Physical HAMOUD (yellow) & IFRI (blue) outdoor glass fridges beside the door!
         AppendBoxRaw(vTrashCol, iTrashCol, xf(-2.55f, 0.96f, d * 0.5f + 0.36f), {0.68f, 1.86f, 0.58f}, yaw, cYel);
         AppendBoxRaw(vBlueTank, iBlueTank, xf(-1.82f, 0.96f, d * 0.5f + 0.36f), {0.68f, 1.86f, 0.58f}, yaw, cBotB);
@@ -12601,6 +12673,7 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
     pushBatch(vClay,      iClay,      TEX_CLAY_PLASTER, 0.32f, 0.86f, 0.91f, 0.0f, 2.0f);
     pushBatch(vConcrete,  iConcrete,  TEX_PLAZA_GRANITE,0.36f, 0.56f, 0.86f, 0.0f, 1.0f);
     pushBatch(vMetal,     iMetal,     -1,               0.0f,  0.0f,  0.34f, 0.82f, 0.0f);
+    pushBatch(vShopAwning,iShopAwning,-1,               0.0f,  0.0f,  0.68f, 0.0f, 0.0f);
     pushBatch(vTrashDark, iTrashDark, -1,               0.0f,  0.0f,  0.54f, 0.14f, 0.0f);
     pushBatch(vTrashCol,  iTrashCol,  -1,               0.0f,  0.0f,  0.46f, 0.12f, 0.0f);
     pushBatch(vCurbRed,   iCurbRed,   TEX_PLAZA_GRANITE,0.45f, 0.36f, 0.78f, 0.0f, 1.0f);

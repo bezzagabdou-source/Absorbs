@@ -401,6 +401,8 @@ struct AlgerianNpc
     float targetYawRad = 0.0f;
     float walkSpeed = 1.45f;
     float gaitPhase = 0.0f;
+    float headLookYawRad = 0.0f;
+    float headLookPitchRad = 0.0f;
     float stateTimer = 0.0f;
     float actionPhase = 0.0f;
     float waveTimer = 0.0f;
@@ -426,6 +428,7 @@ struct AlgerianNpc
     // v6.0.0 Autonomous AI & GPU Bone Skinning fields
     float bodyScaleXZ = 1.0f;
     float moveBlend01 = 0.0f;
+    float sprintBlend01 = 0.0f;
     float armBlend01 = 0.0f;
     float goalX = 0.0f;
     float goalZ = 0.0f;
@@ -829,7 +832,7 @@ private:
         GLint uUseShadow = -1, uShadowTexel = -1, uHasCascade1 = -1, uNightFactor = -1, uTime = -1;
         GLint uScreenParams = -1;
         GLint uCamPos = -1, uSunDir = -1, uSunColor = -1, uSkyColor = -1, uBounceColor = -1;
-        GLint uFogColor = -1, uFogStart = -1, uFogEnd = -1, uExposure = -1, uVibrance = -1;
+        GLint uFogColor = -1, uFogStart = -1, uFogEnd = -1, uExposure = -1, uVibrance = -1, uRain = -1;
         GLint uPt0PosR = -1, uPt0Col = -1, uPt1PosR = -1, uPt1Col = -1, uPt2PosR = -1, uPt2Col = -1;
         GLint uAlbedoTex = -1, uShadowMap = -1, uLacosteTex = -1, uEnvMap = -1;
     } pbrLoc_{};
@@ -1258,6 +1261,7 @@ private:
         float hp = 75.0f;
         float gaitPhase = 0.0f;
         float move01 = 0.0f;
+        float sprint01 = 0.0f;
         float fireCdS = 1.2f;
         float actionPhase = 0.0f;
         // v8.0.0: Realistic lethal ragdoll death persistence on pavement!

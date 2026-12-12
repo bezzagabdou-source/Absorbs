@@ -131,7 +131,33 @@ int main()
         Expect(gpu.rigA[3] == 1.0f && gpu.rigB[1] == 1.0f, "GPU rig packer outputs valid mode & action");
     }
 
-    // 8. CPU batch vertex skinning parity & finite normal unit length
+    // 8. Jump arc phases: compact takeoff, leg extension on descent, and velocity-weighted landing.
+    {
+        HumanAnimBlender bl;
+        for (int i = 0; i < 15; ++i)
+            bl.Step(1.0f / 60.0f, 0.0f, 2.4f, 6.2f, false, false, false, 0.0f, 0.0f,
+                    RightArmAction::NaturalSwing, 0.0f, i / 60.0f, 1.80f, 4.0f, 0.0f);
+        const float takeoffTuck = bl.current.jumpTuck01;
+        for (int i = 0; i < 15; ++i)
+            bl.Step(1.0f / 60.0f, 0.0f, 2.4f, 6.2f, false, false, false, 0.0f, 0.0f,
+                    RightArmAction::NaturalSwing, 0.0f, (i + 15) / 60.0f, 1.80f, -3.0f, 0.0f);
+        const float descentTuck = bl.current.jumpTuck01;
+        bl.Step(1.0f / 60.0f, 0.0f, 2.4f, 6.2f, true, false, false, 0.0f, 0.0f,
+                RightArmAction::NaturalSwing, 0.0f, 0.283f, 1.80f, 0.0f, 5.0f);
+        Expect(takeoffTuck > 0.05f && descentTuck < takeoffTuck,
+               "Jump pose transitions from takeoff tuck to an extended descent");
+        Expect(bl.current.crouch01 > 0.04f,
+               "Touchdown velocity is absorbed through a visible knee-compression landing");
+
+        HumanAnimBlender runner;
+        for (int i = 0; i < 60; ++i)
+            runner.Step(1.0f / 60.0f, 6.2f, 2.4f, 6.2f, true, false, false, 0.0f, 0.0f,
+                        RightArmAction::NaturalSwing, 0.0f, i / 60.0f, 1.80f);
+        Expect(runner.current.sprint01 > 0.90f,
+               "Pedestrian/hero gait blender reaches a smooth sprint phase at running speed");
+    }
+
+    // 9. CPU batch vertex skinning parity & finite normal unit length
     {
         std::vector<Vec3> srcP = {{-0.15f, 0.2f, 0}, {0.15f, 0.9f, -0.08f}, {0.35f, 1.15f, 0}, {0, 1.68f, -0.05f}};
         std::vector<Vec3> srcN = {{0, 0, -1}, {0, 0, -1}, {1, 0, 0}, {0, 1, 0}};

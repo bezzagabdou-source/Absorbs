@@ -15,6 +15,10 @@ void HeroControllerCore::Reset(const Vec3& pos, float yawRad, const AlgiersWorld
     state_.position = {pos.x, world.SampleTerrainHeight(pos.x, pos.z), pos.z};
     state_.yawRad = yawRad;
     state_.grounded = true;
+    state_.jumpBufferTimerS = 0.0f;
+    state_.coyoteTimerS = 0.10f;
+    state_.landingImpactMs = 0.0f;
+    jumpButtonWasDown_ = false;
     smokeParticles_.clear();
     shellCasings_.clear();
     passiveSmokeAccum_ = 0.0f;
@@ -58,6 +62,9 @@ void HeroControllerCore::Step(const HeroInput& input, const AlgiersWorldData& wo
     // v15.0.0: allow up to 0.12s real dt, substepped <= 0.016s (60+ Hz swept collision -> ZERO wall/ground tunneling!)
     const float totalDt = Clamp(dt, 0.0f, 0.12f);
     if (totalDt <= 1e-6f) return;
+    const bool jumpEdge = input.jumpPressed && !jumpButtonWasDown_;
+    jumpButtonWasDown_ = input.jumpPressed;
+    state_.landingImpactMs = 0.0f;
     const int substeps = std::max(1, std::min(8, static_cast<int>(std::ceil(totalDt / 0.0167f))));
     const float h = totalDt / static_cast<float>(substeps);
 
@@ -65,7 +72,7 @@ void HeroControllerCore::Step(const HeroInput& input, const AlgiersWorldData& wo
     {
         simTimeS_ += h;
         HeroInput stepIn = input;
-        if (s > 0) stepIn.jumpPressed = false;
+        stepIn.jumpPressed = (s == 0) && jumpEdge;
 
         if (state_.mode == LocomotionMode::RidingTMAX || state_.mode == LocomotionMode::DrivingCar)
         {
@@ -112,9 +119,10 @@ void HeroControllerCore::UpdateLocomotion(const HeroInput& input, const AlgiersW
     }
 
     const Vec3 targetVelXZ = wishDir * (maxSpeed * wishMag);
-    // v18.0.0: Weighted start/pivot momentum + crisp deceleration (eliminates robotic micro-snap!)
+    // v22.1: Keep airborne momentum; steering remains possible but cannot instantly redirect a jump.
+    // Grounded starts/pivots still use a responsive acceleration curve without robotic snapping.
     const float curSpdXZ = std::hypot(state_.velocity.x, state_.velocity.z);
-    float accelRate = 4.8f;
+    float accelRate = state_.grounded ? 4.8f : 1.65f;
     if (state_.grounded)
     {
         if (wishMag > 0.08f)
@@ -152,11 +160,21 @@ void HeroControllerCore::UpdateLocomotion(const HeroInput& input, const AlgiersW
         state_.yawRad += diff * kRot;
     }
 
-    // Crisp jump impulse
-    if (input.jumpPressed && state_.grounded && !input.crouch)
+    // Small input buffer + coyote window make a deliberate tap reliable without sticky auto-hop.
+    // The press is edge-triggered in Step(), so holding the button through landing cannot chain jumps.
+    state_.coyoteTimerS = state_.grounded
+        ? 0.105f
+        : std::max(0.0f, state_.coyoteTimerS - dt);
+    state_.jumpBufferTimerS = input.jumpPressed
+        ? 0.12f
+        : std::max(0.0f, state_.jumpBufferTimerS - dt);
+    if (state_.jumpBufferTimerS > 0.0f && state_.coyoteTimerS > 0.0f && !input.crouch)
     {
-        state_.velocity.y = 5.65f;
+        // 4.65 m/s with the gravity below gives a controlled ~0.75 m hop and a soft, believable arc.
+        state_.velocity.y = 4.65f;
         state_.grounded = false;
+        state_.jumpBufferTimerS = 0.0f;
+        state_.coyoteTimerS = 0.0f;
         state_.mode = LocomotionMode::Jumping;
     }
 
@@ -232,12 +250,16 @@ void HeroControllerCore::UpdateLocomotion(const HeroInput& input, const AlgiersW
     // v15.0.0: HARD zero-fall-through floor clamp (works even when jumping uphill or climbing steep Casbah stairs!)
     if (state_.position.y < supportY)
     {
+        if (!state_.grounded && state_.velocity.y < -0.20f)
+            state_.landingImpactMs = std::max(state_.landingImpactMs, -state_.velocity.y);
         state_.position.y = supportY;
         if (state_.velocity.y < 0.0f) state_.velocity.y = 0.0f;
         state_.grounded = true;
     }
     else if (state_.position.y <= supportY + (state_.grounded ? 0.28f : 0.02f) && state_.velocity.y <= 0.12f)
     {
+        if (!state_.grounded && state_.velocity.y < -0.20f)
+            state_.landingImpactMs = std::max(state_.landingImpactMs, -state_.velocity.y);
         state_.position.y = supportY;
         state_.velocity.y = 0.0f;
         state_.grounded = true;
