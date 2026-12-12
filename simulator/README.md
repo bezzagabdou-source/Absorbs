@@ -80,3 +80,24 @@ ANGLE + SwiftShader) من npm، وترويسات Khronos GLES3/EGL من GitHub �
 التعديلات القوية على اللعبة تُجرى في `AlgiersNative/` (C++ للإركاين/المحاكاة،
 Java للواجهة، `Content/` للأصول). المعاينة في `simulator/` تستخدم نفس محرك
 الهاتف، فأي تغيير في المحرك/الرسوميات سيظهر مباشرة في المعاينة بعد إعادة `build.sh`.
+
+## ماذا ينقص للحصول على نسخة الهاتف الرسومية الكاملة؟
+أُصول اللعبة المتبعة في Git ليست كل ما يشحنه APK — حسب خط إنتاج `elbahdja-android-apk.yml`
+يُكمَل أثنا ء البناء بـ:
+1. **96 نموذج GLB** (سيارات/بنايات/نخيل/بشر) من `Data/ultra_glb_catalog.json` عبر `Tools/fetch_ultra_assets.py`
+   — مصدرها `cdn.mint.gg` وهو **محجوب عن هذه البيئة** (فشل اتصال TLS). ملفات الـ 10 سيارات
+   من GitHub CC0 موجودة في `Content/Models/GH_*.glb`.
+2. **الأصوات الحقيقية**: أذان جزائري، سالم/شعبي من `Tools/fetch_real_human_audio.py` والـ TTS
+   (`edge-tts`/`gTTS`) — تحتاج شبكة خارجية أثناء البناء.
+3. **APK مجزّأ**: مضمّن `Android/app/src/main/assets` يُجهَّز أثناء البناء فقط (رموز + تكستشرات
+   + سبلاش). لا يوجد APK في Git.
+
+تشغيل البيئة الكاملة للهاتف إذن يمرّ بـ:
+```bash
+# على جهاز فيه Android SDK/NDK 26.3 + JDK17 (أو GitHub Actions):
+cd AlgiersNative/Android && ./gradlew assembleDebug       # بعد GitHub Actions: ننشئ workflow على هذه الفرع
+adb install -r app/build/outputs/apk/debug/app-debug.apk   # هاتف حقيقي best للجرافيكس
+```
+المحاكي الرسمي (Android Emulator) **غير ممكن في هذه الحاوية** لغياب `/dev/kvm`، لذلك
+معاينة المتصفح في `simulator/` هي بديل معاينة صادق: نفس محرك الرسم واللوجيك، لكن
+بسرعة برمجية منخفضة (2–10 FPS) وتكستشرات مخفّضة إلى 256px للأداء.
