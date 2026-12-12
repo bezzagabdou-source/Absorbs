@@ -500,19 +500,8 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
     }
 
     private void buildWorldTab() {
-        addSectionTitle("🌍  الوقت، الطقس والانتقال السريع في ولاية الجزائر 16");
-        addChoiceRow("وقت اليوم والإضاءة",
-                new String[]{"☀️ ظهر", "🌅 غروب", "🌙 ليل", "🌄 فجر"},
-                curTime, idx -> {
-                    curTime = idx;
-                    cb.onSettingChanged(NativeBridge.SET_TIME_PRESET, idx);
-                });
-        addChoiceRow("حالة الطقس المتوسطي",
-                new String[]{"☀️ صافي", "🌫️ ضباب بحري", "☁️ غائم", "🌧️ ممطر"},
-                curWeather, idx -> {
-                    curWeather = idx;
-                    cb.onSettingChanged(NativeBridge.SET_WEATHER, idx);
-                });
+        addSectionTitle("🌍  أجواء ALGER HOMTI V1 · الجزائر 16");
+        addInfoCard("☀️ نهار صافي ومشمس دائماً · ظلال واضحة · طقس جاف");
 
         addSectionTitle("🔥  حملة عصابات LAMA — 24 مهمة (صوت AI عربي + ترجمة مزدوجة)");
         LinearLayout mActRow = new LinearLayout(getContext());
@@ -767,9 +756,25 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
 
         TextView credits = new TextView(getContext());
         credits.setText("\nALGER HOMTI · الجزائر حومتي 16 (v" + BuildConfig.VERSION_NAME + " FATAKA EDITION + DZAIR-SHIELD)\nمحرك أصلي نقي C++20 NDK (-O3) + OpenGL ES 3.0 · إزالة نهائية للحبوب والبريق والوميض بدون تقليل الدقة: دقة أصلية كاملة 100% HD/FHD + تنعيم حواف عتادي 4x/2x MSAA + خرائط Trilinear Mipmaps + فلترة Anisotropic 4x/8x + دمج تقنيات PBR مفتوحة المصدر من GitHub: google/filament (Apache-2.0: Geometric Specular AA & Lagrange D_GGX & SpecularAO_Lagarde) و KhronosGroup/ToneMapping (Apache-2.0: PBR Neutral) و wwwtyro/glsl-atmosphere (Unlicense: سماء فيزيائية حقيقية Rayleigh + Mie وغيوم حجمية ناعمة) · إضافة السيارة المطلوبة بالضبط BMW M4 Competition G82 (@m4abod أخضر Isle of Man + أضواء CSL ليزر صفراء + غرافيك ذهبي على الكابو + كاربون فايبر + مرايا M طروفيزور + جنوط 826M مقعرة + أقراص مثقوبة وكاليبر أحمر + لوحة ولاية 16) + 55 سيارة أسطورية جديدة عالية التفاصيل (المجموع 97 مركبة، كلها صلبة ومعتمة 100% بدون أي شفافية!) · تطوير شامل لحركة المشي والجري للبطل وجميع البوتات (دورة ركبة مزدوجة، نقل وزن جانبي، تدوير كتف عكسي) + ذكاء اصطناعي يومي واقعي (تصوير وإعجاب بـ BMW M4، تصفح واجهات المحلات، التلفت عند الرصيف، دردشة متقابلة) · تحسين جذري للأشجار الجزائرية المطلية بالجير وأشجار النخيل والأرصفة وإضاءة نوافذ شقق العاصمة ليلاً.");
+        credits.setText(credits.getText() + "\nالمطور: abdelrezak bezzag");
         credits.setTextColor(0xFFAECAE0);
         credits.setTextSize(11f);
         contentCol.addView(credits);
+    }
+
+    private void addInfoCard(String text) {
+        TextView tv = new TextView(getContext());
+        tv.setText(text);
+        tv.setTextColor(0xFFFFF0B8);
+        tv.setTextSize(12f);
+        tv.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
+        tv.setPadding((int)(12 * dp), (int)(10 * dp), (int)(12 * dp), (int)(10 * dp));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0x88213B25);
+        bg.setCornerRadius(12 * dp);
+        bg.setStroke(Math.max(1, (int)dp), 0xAA64D997);
+        tv.setBackground(bg);
+        contentCol.addView(tv, matchWrapLp(0, (int)(4 * dp), 0, 0));
     }
 
     private void addSectionTitle(String text) {

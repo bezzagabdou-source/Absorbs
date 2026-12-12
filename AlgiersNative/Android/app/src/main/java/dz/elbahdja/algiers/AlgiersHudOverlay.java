@@ -31,6 +31,7 @@ public final class AlgiersHudOverlay extends View {
         void onOpenHanoutOmar();
         void onOpenVehicleShowroom();
         void onOpenWeaponArmory();
+        void onOpenWorldMap();
     }
 
     private static final String[] MISSION_TITLES_AR = {
@@ -126,6 +127,8 @@ public final class AlgiersHudOverlay extends View {
     private String plateStr = "الجزائر 16";
     private String vehNameAr = "على الأقدام · Lacoste";
     private boolean audioMuted = false;
+    private boolean customWaypointEnabled = false;
+    private float customWaypointX, customWaypointZ;
 
     // Subtitle banner state
     private volatile String subAr = "";
@@ -161,6 +164,13 @@ public final class AlgiersHudOverlay extends View {
         pText.setTextAlign(Paint.Align.CENTER);
         pText.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
         pSub.setTextAlign(Paint.Align.CENTER);
+    }
+
+    public void setCustomWaypoint(float x, float z, boolean enabled) {
+        customWaypointX = x;
+        customWaypointZ = z;
+        customWaypointEnabled = enabled;
+        postInvalidateOnAnimation();
     }
 
     public void updateTelemetry(float[] snapshot, String plate, String vehName, boolean muted) {
@@ -368,6 +378,13 @@ public final class AlgiersHudOverlay extends View {
             case MotionEvent.ACTION_POINTER_DOWN: {
                 float x = ev.getX(idx);
                 float y = ev.getY(idx);
+                float mapR = 52f * dp;
+                float mapCx = 14f * dp + mapR;
+                float mapCy = 14f * dp + mapR;
+                if (Math.hypot(x - mapCx, y - mapCy) <= mapR) {
+                    if (hudListener != null) hudListener.onOpenWorldMap();
+                    return true;
+                }
                 TouchBtn hit = (ctxKey == 4) ? null : hitTestButton(x, y);
                 if (hit != null) {
                     hit.pressed = true;
@@ -749,6 +766,20 @@ public final class AlgiersHudOverlay extends View {
                     drawRadarDot(c, prx, pry, 4.2f * dp, flip ? 0xFFFF2A36 : 0xFF288CFF);
                 }
             }
+        }
+
+        // User-selected destination from the interactive native map.
+        if (customWaypointEnabled) {
+            float ux = cx + (customWaypointX - px) * scale;
+            float uz = cy + (customWaypointZ - pz) * scale;
+            float ud = (float)Math.hypot(ux - cx, uz - cy);
+            if (ud > rad - 7f * dp && ud > 1f) {
+                ux = cx + (ux - cx) * (rad - 7f * dp) / ud;
+                uz = cy + (uz - cy) * (rad - 7f * dp) / ud;
+            }
+            drawRadarDot(c, ux, uz, 5.0f * dp, 0xFF20D9FF);
+            pStroke.setColor(Color.WHITE); pStroke.setStrokeWidth(1.3f * dp);
+            c.drawCircle(ux, uz, 7.2f * dp, pStroke);
         }
 
         // Player directional arrow (yaw=0 faces North/-Z -> up on radar)

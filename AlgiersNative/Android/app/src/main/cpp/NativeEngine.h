@@ -583,6 +583,7 @@ public:
     void SetQuality(int qualityLevel);
     void SetTimeOfDay(int preset);
     void SetPaused(bool paused);
+    void SetCustomWaypoint(float x, float z, bool enabled);
 
     void UploadExternalMesh(int slot, const float* pnuVerts, int vertCount,
                             const uint32_t* indices, int indexCount,
@@ -787,6 +788,8 @@ private:
     // Input & thread-safe telemetry/audio queues
     mutable std::mutex inputMtx_;
     TouchInputState input_;
+    bool customWaypointEnabled_ = false;
+    Core::Vec2 customWaypointXZ_{};
     std::vector<int> audioQueue_;
     mutable std::mutex hudMtx_;
     std::vector<float> hudSnapshot_;

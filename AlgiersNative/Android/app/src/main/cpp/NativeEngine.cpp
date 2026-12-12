@@ -4938,10 +4938,23 @@ void NativeEngine::SetQuality(int /*qualityLevel (ignored: single FATAKA mode)*/
     }
 }
 
+void NativeEngine::SetCustomWaypoint(float x, float z, bool enabled)
+{
+    if (!std::isfinite(x) || !std::isfinite(z)) return;
+    std::lock_guard<std::mutex> lock(inputMtx_);
+    customWaypointXZ_ = {Clamp(x, -520.0f, 680.0f), Clamp(z, -430.0f, 520.0f)};
+    customWaypointEnabled_ = enabled;
+}
+
 void NativeEngine::SetTimeOfDay(int preset)
 {
-    timePreset_ = static_cast<TimeOfDayPreset>(((preset % 4) + 4) % 4);
-    farCascadeValid_ = false;
+    (void)preset;
+    // ALGER HOMTI V1 art direction: gameplay remains clear, sunny daytime.
+    if (timePreset_ != TimeOfDayPreset::Midday)
+    {
+        timePreset_ = TimeOfDayPreset::Midday;
+        farCascadeValid_ = false;
+    }
 }
 
 void NativeEngine::SetGraphicsSetting(int key, float value)
@@ -5000,7 +5013,8 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
             SetTimeOfDay(static_cast<int>(std::round(value)));
             break;
         case SET_WEATHER:
-            weatherMode_ = Clamp(static_cast<int>(std::round(value)), 0, 3);
+            (void)value;
+            weatherMode_ = 0;
             break;
         case SET_TRAFFIC_DENSITY:
             maxTrafficDraw_ = Clamp(static_cast<int>(std::round(value)), 0, 36);
@@ -6065,8 +6079,8 @@ void NativeEngine::StepSimulation(float dt)
     }
     if (in.pulseNextTime)
     {
-        // Cycle cleanly starting from GoldenSunset (afternoon -> sunset -> dawn -> night)
-        timePreset_ = static_cast<TimeOfDayPreset>((static_cast<int>(timePreset_) + 1) % 4);
+        // V1 keeps the requested always-sunny daytime presentation.
+        SetTimeOfDay(static_cast<int>(TimeOfDayPreset::Midday));
     }
     if (in.pulseNextDistrict)
     {
@@ -7830,6 +7844,9 @@ void NativeEngine::RenderFrame(float dtSec)
     const bool metalFrame = false;
 #endif
     if (!glReady_ && !metalFrame) return;
+    // V1 atmosphere contract: bright clear daytime and dry weather on both render backends.
+    timePreset_ = TimeOfDayPreset::Midday;
+    weatherMode_ = 0;
     using SteadyClock = std::chrono::steady_clock;
     const auto tFrameStart = SteadyClock::now();
     frameDrawCalls_ = 0;
@@ -11925,14 +11942,40 @@ void NativeEngine::RenderGangMissionWorld(bool shadowOnly, const Mat4* lightVP)
             batchUnitBox_.emissive = col * (1.8f * pulse);
             const float beamH = Clamp(14.0f + dist * 0.14f, 14.0f, 54.0f);
             const Vec3 colAlpha = col;
-            // Slim vertical translucent beacon beam visible across rooftops!
             RenderBatch(batchUnitBox_, Mat4::Translate({wp.x, wy + beamH * 0.5f, wp.y})
                                      * Mat4::RotateY(worldTimeS_ * 1.4f)
                                      * Mat4::Scale({0.42f * pulse, beamH, 0.42f * pulse}), &colAlpha);
-            // Floating rotating diamond marker
             RenderBatch(batchUnitBox_, Mat4::Translate({wp.x, wy + 2.8f + std::sin(worldTimeS_ * 3.8f) * 0.35f, wp.y})
                                      * Mat4::RotateY(worldTimeS_ * 2.2f) * Mat4::RotateZ(0.78f)
                                      * Mat4::Scale({0.95f, 0.95f, 0.95f}), &colAlpha);
+            batchUnitBox_.emissive = {0, 0, 0};
+            glDepthMask(GL_TRUE);
+            glDisable(GL_BLEND);
+        }
+    }
+
+    Core::Vec2 userWp{};
+    bool hasUserWp = false;
+    {
+        std::lock_guard<std::mutex> lock(inputMtx_);
+        userWp = customWaypointXZ_;
+        hasUserWp = customWaypointEnabled_;
+    }
+    if (!shadowOnly && hasUserWp)
+    {
+        const float wy = world_.SampleTerrainHeight(userWp.x, userWp.y);
+        const float dist = LengthXZ(Vec3{userWp.x - pPos.x, 0.0f, userWp.y - pPos.z});
+        if (dist < 420.0f)
+        {
+            const float pulse = 0.88f + 0.12f * std::sin(worldTimeS_ * 5.2f);
+            const Vec3 col{0.10f, 0.82f, 1.0f};
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+            glDepthMask(GL_FALSE);
+            batchUnitBox_.emissive = col * (1.7f * pulse);
+            RenderBatch(batchUnitBox_, Mat4::Translate({userWp.x, wy + 3.0f + std::sin(worldTimeS_ * 4.0f) * 0.25f, userWp.y})
+                                     * Mat4::RotateY(worldTimeS_ * 1.6f) * Mat4::RotateZ(0.78f)
+                                     * Mat4::Scale({0.82f, 0.82f, 0.82f}), &col);
             batchUnitBox_.emissive = {0, 0, 0};
             glDepthMask(GL_TRUE);
             glDisable(GL_BLEND);

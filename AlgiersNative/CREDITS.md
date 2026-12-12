@@ -1,5 +1,9 @@
 # Credits & Asset Licenses — ALGER HOMTI / حياة جزائرية (El Bahdja)
 
+## Project developer
+
+**abdelrezak bezzag** — developer credit, also shown in native in-game Settings on Android and iOS.
+
 This file tracks the license and provenance of every 3D model, texture, audio file, shader, and tool shipped in **ALGER HOMTI / El Bahdja**.
 
 **Legal Policy:** Zero stolen or ripped third-party game assets are used anywhere in this repository. All external media is strictly `CC0-1.0` (Public Domain), `CC-BY-4.0`, or original procedural/project-authored work.

@@ -235,7 +235,7 @@ public final class MainActivity extends Activity {
                 openSettingsPanel(0);
             }
             @Override public void onTogglePhoneCall() {
-                toggleHeroPhoneCall();
+                openInGamePhone();
             }
             @Override public void onOpenHanoutOmar() {
                 AlgiersShowroomDialogs.openHanoutAmmiOmar(MainActivity.this, showroomHost);
@@ -245,6 +245,9 @@ public final class MainActivity extends Activity {
             }
             @Override public void onOpenWeaponArmory() {
                 AlgiersShowroomDialogs.openWeaponArmory(MainActivity.this, showroomHost);
+            }
+            @Override public void onOpenWorldMap() {
+                AlgiersWorldMap.open(MainActivity.this, hudView);
             }
         });
         aiBrain = new AlgiersAiBrain(this);
@@ -450,7 +453,7 @@ public final class MainActivity extends Activity {
         topBar.setPadding((int)(20 * dp), (int)(14 * dp), (int)(20 * dp), 0);
 
         TextView brandPill = new TextView(this);
-        brandPill.setText("🇩🇿  DZ · 16   |   v19.0 FATAKA");
+        brandPill.setText("🇩🇿  DZ · 16   |   ALGER HOMTI V1");
         brandPill.setTextColor(0xFFFFE07A);
         brandPill.setTextSize(10.0f);
         brandPill.setTypeface(Typeface.DEFAULT_BOLD);
@@ -550,11 +553,18 @@ public final class MainActivity extends Activity {
         col.addView(rule, new LinearLayout.LayoutParams((int)(180 * dp), (int)(2.5f * dp)));
 
         TextView sub = new TextView(this);
-        sub.setText("24 حيًا  ·  41 مركبة  ·  جامع الجزائر  ·  DGSN 1548  ·  60 صوتاً");
+        sub.setText("العاصمة الجزائرية · عالم مفتوح · بناء V1.0.0");
         sub.setTextColor(0xFFDCEBF5);
         sub.setTextSize(10.3f);
         sub.setTypeface(Typeface.DEFAULT_BOLD);
-        col.addView(sub, wrapParams(0, (int)(7 * dp), 0, (int)(14 * dp)));
+        col.addView(sub, wrapParams(0, (int)(7 * dp), 0, (int)(6 * dp)));
+
+        TextView developer = new TextView(this);
+        developer.setText("المطور · abdelrezak bezzag");
+        developer.setTextColor(0xFFFFD34F);
+        developer.setTextSize(10.5f);
+        developer.setTypeface(Typeface.DEFAULT_BOLD);
+        col.addView(developer, wrapParams(0, 0, 0, (int)(12 * dp)));
 
         // Primary glowing PLAY CTA
         Button playBtn = new Button(this);
@@ -867,6 +877,18 @@ public final class MainActivity extends Activity {
     public boolean dispatchTouchEvent(MotionEvent ev) {
         if (securityGuard != null) securityGuard.inspectMotionEvent(ev);
         return super.dispatchTouchEvent(ev);
+    }
+
+    private void openInGamePhone() {
+        AlgiersPhoneApp.open(this, new AlgiersPhoneApp.Actions() {
+            @Override public void call(String contact) {
+                if (hudView != null) hudView.showSubtitle("📞 جاري الاتصال بـ " + contact, "Calling " + contact, false, 2200L);
+                toggleHeroPhoneCall();
+            }
+            @Override public void subtitle(String arabic, String english) {
+                if (hudView != null) hudView.showSubtitle(arabic, english, false, 2600L);
+            }
+        });
     }
 
     private void toggleHeroPhoneCall() {

@@ -39,6 +39,7 @@ void DzEngine_RenderFrame(DzEngineHandle* h, float dtSec) { if (h) h->engine.Ren
 void DzEngine_SetQuality(DzEngineHandle* h, int qualityLevel) { if (h) h->engine.SetQuality(qualityLevel); }
 void DzEngine_SetTimeOfDay(DzEngineHandle* h, int preset) { if (h) h->engine.SetTimeOfDay(preset); }
 void DzEngine_SetPaused(DzEngineHandle* h, int paused) { if (h) h->engine.SetPaused(paused != 0); }
+void DzEngine_SetCustomWaypoint(DzEngineHandle* h, float x, float z, int enabled) { if (h) h->engine.SetCustomWaypoint(x, z, enabled != 0); }
 
 void DzEngine_UploadTextureRGBA(DzEngineHandle* h, int slot, int width, int height, const uint8_t* rgbaPixels)
 {

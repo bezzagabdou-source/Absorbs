@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build & Sign ALGER HOMTI Native C++20 APK v24.3.0 FATAKA (arm64 + armv7)
+    name: Build ALGER HOMTI Native C++20 APK V1 (arm64 + armv7)
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -232,10 +232,10 @@ jobs:
             AlgiersNative/Android/app/src/main/assets/audio/intro_theme.ogg
           ls -lh AlgiersNative/Android/app/src/main/assets/audio/intro_theme.ogg
 
-      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v24.3.0)
+      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v1.0.0)
         run: |
           python3 AlgiersNative/Tools/generate_integrity_manifest.py \
-            AlgiersNative/Android/app/src/main/assets 24.3.0
+            AlgiersNative/Android/app/src/main/assets 1.0.0
           python3 AlgiersNative/Tools/generate_integrity_manifest.py \
             AlgiersNative/Android/app/src/main/assets --verify
 
@@ -269,7 +269,7 @@ jobs:
         run: |
           trap 'rc=$?; echo "::error::Step18 verify failed (rc=$rc) line=$LINENO cmd=$BASH_COMMAND | BYTES=${BYTES:-?} CORE=${CORE_TEX:-?} SHOP=${SHOP_TEX:-?} WAV=${WAV_CNT:-?} GLB=${GLB_CNT:-?} HUM=${HUM_CNT:-?} MISS=${MISS_OGG:-?} HAN=${HANOUT_OGG:-?} CHAABI=${CHAABI_CNT:-?}"; exit $rc' ERR
           SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
-          OUT_APK="Alger-Homti-v24.3.0-FatakaAlgiers.apk"
+          OUT_APK="Alger-Homti-v1.0.0-FatakaAlgiers.apk"
           cp "$SRC_APK" "$OUT_APK"
           ls -lh "$OUT_APK"
           BYTES=$(stat -c%s "$OUT_APK")
@@ -351,16 +351,16 @@ jobs:
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Alger-Homti-v24.3.0-FatakaAlgiers-APK
-          path: Alger-Homti-v24.3.0-FatakaAlgiers.apk
+          name: Alger-Homti-v1.0.0-FatakaAlgiers-APK
+          path: Alger-Homti-v1.0.0-FatakaAlgiers.apk
           retention-days: 30
 
-      - name: Publish Direct Download GitHub Release (elbahdja-v24.3.0 — Latest)
+      - name: Publish commit-specific V1 Android prerelease
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="elbahdja-v24.3.0"
-          APK="Alger-Homti-v24.3.0-FatakaAlgiers.apk"
+          TAG="alger-homti-v1-${GITHUB_SHA:0:12}"
+          APK="Alger-Homti-v1.0.0-FatakaAlgiers.apk"
           SIZE=$(ls -lh "$APK" | awk '{print $5}')
           BYTES=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | awk '{print $1}')
@@ -373,51 +373,15 @@ jobs:
           TRIS=$(python3 -c "import json; m=json.load(open('AlgiersNative/Android/app/src/main/assets/models_hd/manifest.json')); print(f\"{m.get('totalTriangles',0):,}\")")
 
           cat <<'EOF' > /tmp/release_notes.md
-          ## 🇩🇿🔥 ALGER HOMTI · الجزائر حومتي 16 (`v24.3.0` — FATAKA EDITION · مشي طبيعي + سرقة سيارات GTA + إلقاء قبض سينمائي)
+          ## ALGER HOMTI V1 · Native Android build
 
-          هذه **حزمة Android كاملة قابلة للتثبيت** وليست مشروع مصدر أو تجربة مصغّرة. بُنيت من أحدث كود الفرع، مع الملفات والموارد الكاملة للعبة. هذا تحديث فعلي للمشروع الحالي، وليس ادعاءً بإعادة صنع GTA أو اكتمال كل الأنظمة المستقبلية.
+          Built from the exact source commit named in this release's commit-specific tag.
 
-          ### الجديد في هذا البناء v24.3.0:
-          - مشهد محلات أغنى بمظلات واجهات ثلاثية الأبعاد مجمّعة للرسم، وتحسينات لخامات الشارع المبتل وانعكاساته وتموّجات الماء ورغوة الساحل.
-          - ضبط حركة المشي والجري والهبوط عبر مسار الشخصية المشترك، مع اختبارات انحدار جديدة لميكانيكا الحركة ومظهر البشرة.
-          - خلفية جديدة لخليج الجزائر مضافة إلى موارد Android، وإظهار رقم الإصدار الفعلي داخل شاشة المعلومات.
-          - تحديث رقم التطبيق إلى `24.3.0` (versionCode `25`) واسم الملف ووسم الإصدار؛ لم يعد هذا تنزيل v19.
+          V1 scope in this source update: clear sunny daytime is enforced in the native C++ engine; the HUD radar opens an interactive native Algiers district map with a custom world waypoint; the in-game phone provides native contact, message-thread, and call-log screens on Android; the developer credit is displayed in Settings. iOS receives the corresponding native engine/map/phone changes in the same source commit.
 
-          تحديث كبير (**`__SIZE__`**) على محرك **C++20 NDK (`-O3`) + OpenGL ES 3.0** — نفس الجرافيك الثابت لـ v18 (PBR Filament, 4x MSAA, سماء Rayleigh الفيزيائية) مع **تحسينات لعب كاملة ومظهر أغنى**:
+          Full native C++20/NDK Android package, with the existing game assets and project build pipeline. This release is a prerelease tied to the source commit shown above; verify the workflow and artifact checks before distribution.
 
-          ### 1️⃣ 🚶 مشي طبيعي 100% (Grounded Natural Walk):
-          - دورة كاملة على 14 عظمة: طول خطوة أوسع عند الجري (0.40→0.78 / 0.46→0.80)، هبوط أخف على الحوض (+0.013·|sin| للقدم)، نقل وزن جانبي أهدأ (0.006)، دوران حوض طبيعي (0.055 + عكس الصدر −0.088)، ميلان جذع حقيقي مع السرعة (0.035→0.16)، ضربة كعب/رفع أصابع أدق، تأرجح ذراعين متناسب (0.14→0.55).
-          - النتيجة: البطل يمشي ويجري كإنسان حقيقي — لا انزلاق ولا طفو على الأرض ولا اهتزاز اصطناعي.
-
-          ### 2️⃣ 🚗 زر السرقة — سرقة سيارات الشوارع بأسلوب GTA (`سيارات الشوارع!`):
-          - زر **🚗 سرق** جديد بجانب زر الركوب (أندرويد + iOS) يربط إجراء `ACT_STEAL_CAR = 12`.
-          - يقبض على **أقرب سيارة AI حقيقية** من نفس تشكيلة المرور في اللعبة بالضبط (تاكسي Renault Symbol / BMW M4 وUltra-Legends / المدنيات)، وينشئ نفس الموديل بنفس الطلاء أمامك لحظة السرقة، مع صوت قذف الباب + كلاكس + صوت "ركوب".
-          - **الدرك لا يرحمك:** سرقة سيارة تضيف **+1 نجمة مطاردة** (حتى 5) وتوقف تناقص النجوم لـ 26 ثانية كاملة — سيارات الدورية DGSN تنطلق فوراً!
-
-          ### 3️⃣ 🚓 إلقاء قبض سينمائي كامل عند الإمساك بك (DGSN 1548):
-          - عند قبض ضابط عليك أو نفاد صحتك: **شاشة سوداء تتلاشى** كتسلسل سينمائي (فانيش Handcuff Fade) مع صوت صافرة `AE_POLICE_BUSTED`، ثم **تُستيقظ خارج مركز DGSN 1548** بصحة كاملة.
-          - **غرامة الشرطة تُخصم تلقائياً:** 250 دج × عدد النجوم عند القبض من ضابط (مثال: 4 نجوم = 1000 دج!) أو 400 دج عند الإغماء، مع **إيصال الغرامة يظهر في شريط الـ BUSTED**.
-          - سيارات المطاردة تُلغى بعد القبض مباشرة.
-
-          ### 4️⃣ 🎯 دقة الأمن الوطني واقعية (رماة DGSN مُحترفون):
-          - إصابة الضابط تعتمد الآن على **المسافة**: دقة 68% لصيق الجسم تهبط إلى 15% من بعيد، والضرر يهبط من 10.5 إلى 4.5 حسب المدى (التغطية تبقى تقلل الضرر 68%). نفس النظام طُبّق على عصابات المنافسين.
-
-          ### 5️⃣ 🖼️ إصلاح النص المعكوس على الجداريات:
-          - النص على واجهة مقهى العرض وجداريات النوادي (MCA 1921 / CRB) كان يظهر **معكوساً** من الخلف (مشكلة UV double-sided). الحل: الوجه الأمامي أصبح أحادي الجانب + **وجه خلفي مرسوم بدوران 180° حول Y** بنفس إحداثيات U — تقرأ الجدارية بشكل صحيح من الجهتين بدون أي انعكاس مرآتي.
-
-          ### 6️⃣ 👥 6 ألوان بشرة + 12 زي شارع جزائري حقيقي:
-          - إضافات: **كاركو مِرج عنابي مع تطريز ذهبي** (كاراكو تقليدي)، **جاكيت تيّلسيني للبحارة (teal) + كيبة DGSN زرقاء**، **طراسيط MCA أحمر/أبيض**، و**بدلة Slate مع لمسة شمبانيا** — + لونان بشرة جديدان (قمحي دافئ / بني عميق) لجموع أكثر واقعية.
-
-          ### 7️⃣ 🕌 جامع الجزائر الأعظم + ألوان سينمائية أغنى:
-          - زجاج قمة المنارة (265م) أصبح **أبيض لؤلؤي يشبه المشربية المغربية الحقيقية** بدل الأزرق المصطنع.
-          - رفع الـ Viviance الليلي في التدرج الفيلمي (mix 1.05→1.13 + clamp أعلى) — ألوان الغروب الذهبي أعمق والظلال أدفأ بدون احتراق الأضواء.
-
-          ---
-          - **كل محتوى v18 محفوظ 100%:** 97 مركبة (56 UltraCar + 41 DZ)، BMW M4 G82 نجمة المعرض، سماء Rayleigh + Mie، أشجار الجير الأبيض، ذكاء البوتات اليومي، `DZAIR-SHIELD` (12 طبقة)، توقيع `V1+V2+V3`، **0 MP4**.
-          - ⚠️ **عند التحديث من نسخة أقدم:** يُفضّل حذف النسخة القديمة أولاً لتفادي تعارض التوقيع.
-          - **المعمارية:** `arm64-v8a` + `armeabi-v7a` (Android 7.0+ / OpenGL ES 3.0)
-          - **الحجم:** `__SIZE__` (`__BYTES__` bytes)
-          - **SHA-256:** `__SHA__`
+          Developer: `abdelrezak bezzag`.
           EOF
 
           sed -i \
@@ -437,15 +401,15 @@ jobs:
           for attempt in 1 2 3 4; do
             if gh release view "$TAG" > /dev/null 2>&1; then
               if gh release upload "$TAG" "$APK" --clobber && \
-                 gh release edit "$TAG" --notes-file /tmp/release_notes.md --prerelease=false --latest=true; then
+                 gh release edit "$TAG" --notes-file /tmp/release_notes.md --prerelease; then
                 ok=1; break
               fi
             else
               if gh release create "$TAG" "$APK" \
                    --target "${GITHUB_SHA}" \
-                   --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v24.3.0 · FATAKA · Latest Native Build · Grounded Walk · GTA Carjacking · DGSN Arrest · 97 Vehicles)" \
+                   --title "ALGER HOMTI · الجزائر حومتي 16 — Native APK (V1 · commit ${GITHUB_SHA:0:12})" \
                    --notes-file /tmp/release_notes.md \
-                   --latest; then
+                   --prerelease; then
                 ok=1; break
               fi
             fi
