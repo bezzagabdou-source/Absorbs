@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build & Sign ALGER HOMTI Native C++20 APK v19.0.0 FATAKA (arm64 + armv7)
+    name: Build & Sign ALGER HOMTI Native C++20 APK v24.3.0 FATAKA (arm64 + armv7)
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -232,10 +232,10 @@ jobs:
             AlgiersNative/Android/app/src/main/assets/audio/intro_theme.ogg
           ls -lh AlgiersNative/Android/app/src/main/assets/audio/intro_theme.ogg
 
-      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v19.0.0)
+      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v24.3.0)
         run: |
           python3 AlgiersNative/Tools/generate_integrity_manifest.py \
-            AlgiersNative/Android/app/src/main/assets 19.0.0
+            AlgiersNative/Android/app/src/main/assets 24.3.0
           python3 AlgiersNative/Tools/generate_integrity_manifest.py \
             AlgiersNative/Android/app/src/main/assets --verify
 
@@ -269,7 +269,7 @@ jobs:
         run: |
           trap 'rc=$?; echo "::error::Step18 verify failed (rc=$rc) line=$LINENO cmd=$BASH_COMMAND | BYTES=${BYTES:-?} CORE=${CORE_TEX:-?} SHOP=${SHOP_TEX:-?} WAV=${WAV_CNT:-?} GLB=${GLB_CNT:-?} HUM=${HUM_CNT:-?} MISS=${MISS_OGG:-?} HAN=${HANOUT_OGG:-?} CHAABI=${CHAABI_CNT:-?}"; exit $rc' ERR
           SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
-          OUT_APK="Alger-Homti-v19.0.0-FatakaAlgiers.apk"
+          OUT_APK="Alger-Homti-v24.3.0-FatakaAlgiers.apk"
           cp "$SRC_APK" "$OUT_APK"
           ls -lh "$OUT_APK"
           BYTES=$(stat -c%s "$OUT_APK")
@@ -351,16 +351,16 @@ jobs:
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Alger-Homti-v19.0.0-FatakaAlgiers-APK
-          path: Alger-Homti-v19.0.0-FatakaAlgiers.apk
+          name: Alger-Homti-v24.3.0-FatakaAlgiers-APK
+          path: Alger-Homti-v24.3.0-FatakaAlgiers.apk
           retention-days: 30
 
-      - name: Publish Direct Download GitHub Release (elbahdja-v19.0.0 — Latest)
+      - name: Publish Direct Download GitHub Release (elbahdja-v24.3.0 — Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="elbahdja-v19.0.0"
-          APK="Alger-Homti-v19.0.0-FatakaAlgiers.apk"
+          TAG="elbahdja-v24.3.0"
+          APK="Alger-Homti-v24.3.0-FatakaAlgiers.apk"
           SIZE=$(ls -lh "$APK" | awk '{print $5}')
           BYTES=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | awk '{print $1}')
@@ -373,7 +373,15 @@ jobs:
           TRIS=$(python3 -c "import json; m=json.load(open('AlgiersNative/Android/app/src/main/assets/models_hd/manifest.json')); print(f\"{m.get('totalTriangles',0):,}\")")
 
           cat <<'EOF' > /tmp/release_notes.md
-          ## 🇩🇿🔥 ALGER HOMTI · الجزائر حومتي 16 (`v19.0.0` — FATAKA EDITION · مشي طبيعي + سرقة سيارات GTA + إلقاء قبض سينمائي)
+          ## 🇩🇿🔥 ALGER HOMTI · الجزائر حومتي 16 (`v24.3.0` — FATAKA EDITION · مشي طبيعي + سرقة سيارات GTA + إلقاء قبض سينمائي)
+
+          هذه **حزمة Android كاملة قابلة للتثبيت** وليست مشروع مصدر أو تجربة مصغّرة. بُنيت من أحدث كود الفرع، مع الملفات والموارد الكاملة للعبة. هذا تحديث فعلي للمشروع الحالي، وليس ادعاءً بإعادة صنع GTA أو اكتمال كل الأنظمة المستقبلية.
+
+          ### الجديد في هذا البناء v24.3.0:
+          - مشهد محلات أغنى بمظلات واجهات ثلاثية الأبعاد مجمّعة للرسم، وتحسينات لخامات الشارع المبتل وانعكاساته وتموّجات الماء ورغوة الساحل.
+          - ضبط حركة المشي والجري والهبوط عبر مسار الشخصية المشترك، مع اختبارات انحدار جديدة لميكانيكا الحركة ومظهر البشرة.
+          - خلفية جديدة لخليج الجزائر مضافة إلى موارد Android، وإظهار رقم الإصدار الفعلي داخل شاشة المعلومات.
+          - تحديث رقم التطبيق إلى `24.3.0` (versionCode `25`) واسم الملف ووسم الإصدار؛ لم يعد هذا تنزيل v19.
 
           تحديث كبير (**`__SIZE__`**) على محرك **C++20 NDK (`-O3`) + OpenGL ES 3.0** — نفس الجرافيك الثابت لـ v18 (PBR Filament, 4x MSAA, سماء Rayleigh الفيزيائية) مع **تحسينات لعب كاملة ومظهر أغنى**:
 
@@ -435,7 +443,7 @@ jobs:
             else
               if gh release create "$TAG" "$APK" \
                    --target "${GITHUB_SHA}" \
-                   --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v19.0.0 · FATAKA · Grounded Walk · GTA Carjacking · DGSN Arrest · 97 Vehicles)" \
+                   --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v24.3.0 · FATAKA · Latest Native Build · Grounded Walk · GTA Carjacking · DGSN Arrest · 97 Vehicles)" \
                    --notes-file /tmp/release_notes.md \
                    --latest; then
                 ok=1; break

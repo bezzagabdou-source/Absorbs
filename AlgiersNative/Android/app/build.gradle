@@ -14,8 +14,8 @@ android {
         applicationId "dz.elbahdja.algiers"
         minSdk 24
         targetSdk 34
-        versionCode 24
-        versionName "21.0.0"
+        versionCode 25
+        versionName "24.3.0"
 
         buildConfigField "String", "RELEASE_CERT_SHA256", "\"${pinnedCertSha}\""
         buildConfigField "String", "SHIELD_BUILD_ID", "\"${shieldBuildId}\""
