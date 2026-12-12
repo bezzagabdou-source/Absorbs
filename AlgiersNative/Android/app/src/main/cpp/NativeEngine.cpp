@@ -6961,7 +6961,7 @@ void NativeEngine::StepSimulation(float dt)
         const float lookYaw = Clamp(WrapAngleDiff(camYawRad_, hsNow.yawRad) * 0.45f, -0.58f, 0.58f);
         // Feed the animator the live post-collision ground velocity; smoothing it here would
         // make the foot phase lag the character during starts/stops and visibly slide the soles.
-        heroBlender_.Step(dt, LengthXZ(hms.velocity), 2.4f, 6.2f, hsNow.grounded,
+        heroBlender_.Step(dt, LengthXZ(hsNow.velocity), 2.4f, 6.2f, hsNow.grounded,
                           heroCrouchToggle_ || hsNow.mode == Core::LocomotionMode::Crouching, sittingInCafe_, yawRate, slopeRad,
                           armAct, lookYaw, worldTimeS_, 1.80f, hsNow.velocity.y, hsNow.landingImpactMs);
         // Smooth continuous crouch / peek-fire blend (drops cleanly behind cover, lifts slightly to peek-fire!)
