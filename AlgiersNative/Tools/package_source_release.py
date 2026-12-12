@@ -6,7 +6,8 @@ EVERYTHING a studio needs to take over the project:
 
   ALGER-HOMTI/  the buildable project: engine + Java/JNI + iOS + UE5 shell + CI
                 + Tools/, and Content/ with every source asset at full resolution
-  BUILDS/       signed Android APK (and the iOS IPA when available) + sha256
+  BUILDS/       signed Android APK, the iOS IPA when a local file is supplied,
+                and each file's sha256
   SIMULATOR/    Linux desktop player (quick test without a phone)
   DOCS/         handover, build recipe, technical overview, sale readiness,
                 license inventory, per-asset CSV with SHA-256
@@ -410,7 +411,13 @@ version {version} · packaged {date}
 2. Read  DOCS/LICENSE-INVENTORY.md  (rights review REQUIRED before any sale)
 3. Build DOCS/BUILD.md              (tests, desktop simulator, signed APK, iOS, UE5)
 4. Android: install BUILDS/{apk.name if apk else 'no-apk-built.apk'}
-   iOS:     {('BUILDS/' + ipa_name + ' (unsigned - needs signing before install)') if ipa_name else 'no IPA in this archive - .github/workflows/build-ipa.yml produces it in ~15 min on a macOS runner (see DOCS/BUILD.md)'}
+
+   iOS: this archive has no .ipa when the sandbox cannot reach the release
+        host. Build it on any Mac, or run .github/workflows/build-ipa.yml:
+            xcodegen generate && xcodebuild -scheme Game -sdk iphoneos
+        The result is UNSIGNED: install it through AltStore/Sideloadly with
+        your own Apple ID, or sign it with your certificate. Full steps in
+        DOCS/BUILD.md. {('A signed-ready copy is already in BUILDS/' + ipa_name + '.') if ipa_name else ''}
 
 Everything is included: full C++20 / Java / iOS / UE5 source, all original
 textures, models, audio, splash art, the Linux desktop simulator, CI workflows
