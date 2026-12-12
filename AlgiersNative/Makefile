@@ -22,6 +22,7 @@ TEST_CORE        := $(BUILD_DIR)/test_core
 TEST_HUMANSKIN   := $(BUILD_DIR)/test_humanskin
 TEST_SECURITY    := $(BUILD_DIR)/test_security
 TEST_RENDER      := $(BUILD_DIR)/test_renderdevice
+TEST_TIERS       := $(BUILD_DIR)/test_quality_tiers
 
 .PHONY: all core tools test validate assets audio renders pbr clean
 
@@ -64,14 +65,18 @@ $(TEST_SECURITY): Tests/test_security.cpp Source/ElBahdjaCore/Public/AntiCheatCr
 $(TEST_RENDER): Tests/test_renderdevice.cpp Source/ElBahdjaCore/Public/RenderDevice.h $(CORE_LIB)
 	$(CXX) $(CXXFLAGS) Tests/test_renderdevice.cpp $(CORE_LIB) -o $@ $(LDFLAGS)
 
+$(TEST_TIERS): Tests/test_quality_tiers.cpp Android/app/src/main/cpp/GraphicsConfig.h
+	$(CXX) $(CXXFLAGS) -I Android/app/src/main/cpp Tests/test_quality_tiers.cpp -o $@ $(LDFLAGS)
+
 validate: $(WORLD_VALIDATOR)
 	./$(WORLD_VALIDATOR)
 
-test: $(TEST_CORE) $(TEST_HUMANSKIN) $(TEST_SECURITY) $(TEST_RENDER) $(WORLD_VALIDATOR)
+test: $(TEST_CORE) $(TEST_HUMANSKIN) $(TEST_SECURITY) $(TEST_RENDER) $(TEST_TIERS) $(WORLD_VALIDATOR)
 	./$(TEST_CORE)
 	./$(TEST_HUMANSKIN)
 	./$(TEST_SECURITY)
 	./$(TEST_RENDER)
+	./$(TEST_TIERS)
 	./$(WORLD_VALIDATOR)
 
 assets: $(ASSET_FORGE)

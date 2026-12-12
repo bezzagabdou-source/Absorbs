@@ -407,6 +407,15 @@ bool NativeEngine::InitGL()
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTexSize_);
     if (maxTexSize_ < 1024) maxTexSize_ = 2048;
 
+    // Cache the GL identity strings so the Java device-tier probe can read the
+    // GPU name without needing the GL context itself.
+    {
+        const char* rend = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
+        const char* vend = reinterpret_cast<const char*>(glGetString(GL_VENDOR));
+        glRenderer_ = rend ? rend : "unknown";
+        glVendor_ = vend ? vend : "unknown";
+    }
+
     maxAniso_ = 1.0f;
     const char* extStr = reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
     if (extStr && std::strstr(extStr, "GL_EXT_texture_filter_anisotropic") != nullptr)
@@ -4921,15 +4930,37 @@ void NativeEngine::Resize(int width, int height)
 #endif
 }
 
-void NativeEngine::SetQuality(int /*qualityLevel (ignored: single FATAKA mode)*/)
+void NativeEngine::SetQuality(int qualityLevel)
 {
-    // v20.0.0 FATAKA-OVERHAUL: lower tiers deleted permanently — every device gets the full path.
-    quality_ = GraphicsQuality::Ultra4K;
-    const auto& prof = GfxConfig::kFatakaProfile;
+    // Three tiers instead of one universal Ultra path: a 2 GB phone now renders
+    // 16 NPCs at 150 m with a 512 px single-cascade shadow map, and only a
+    // flagship gets the full 4096x2048 FATAKA atlas.
+    GraphicsQuality tier = GraphicsQuality::Medium;
+    switch (qualityLevel)
+    {
+        case 0:  tier = GraphicsQuality::Low;    break;
+        case 1:  tier = GraphicsQuality::Medium; break;
+        default: tier = GraphicsQuality::High;   break;
+    }
+    quality_ = tier;
+    const auto& prof = GfxConfig::GetQualityProfile(static_cast<int>(tier));
     drawDistanceM_ = prof.drawDistanceM;
     activeAniso_ = std::min(maxAniso_, prof.anisoCap);
-    maxNpcDraw_ = 34;      // Full GPU-skinned crowd — never decimated by device tier
-    maxTrafficDraw_ = 36;  // v20.0.0: full Algiers traffic density (matches 36 spawned agents)
+    switch (tier)
+    {
+        case GraphicsQuality::Low:
+            maxNpcDraw_ = 16;
+            maxTrafficDraw_ = 18;
+            break;
+        case GraphicsQuality::Medium:
+            maxNpcDraw_ = 24;
+            maxTrafficDraw_ = 26;
+            break;
+        default:
+            maxNpcDraw_ = 34;
+            maxTrafficDraw_ = 36;
+            break;
+    }
     if (glReady_)
     {
         if (prof.shadowCascadeSize != shadowSize_ || prof.cascadeCount != shadowCascades_)

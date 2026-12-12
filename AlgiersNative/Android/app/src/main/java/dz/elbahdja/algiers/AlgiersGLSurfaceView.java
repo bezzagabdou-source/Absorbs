@@ -117,13 +117,19 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
         private byte[] pooledTexBuf = null;
         private boolean[] texDone = null;
         private int cachedMaxWorldTexDim = 2048;
+        // ---- adaptive graphics tier (see DeviceTier) -------------------------
+        private int currentTier = DeviceTier.MEDIUM;
+        private int detectedTier = DeviceTier.MEDIUM;
+        private float avgFrameMs = 16.7f;
+        private long tierCheckAccumNs = 0L;
+        private int tierCheckFrames = 0;
         // v17.0.0: Preload core terrain + Algiers limestone facade (35) + crisp MCA 1921 skyline murals (55, 56) on frame 1!
         private static final int[] CRITICAL_TEX_SLOTS = { 0, 8, 9, 10, 11, 24, 35, 49, 55, 56 };
 
         // v20.0.0 FATAKA: single quality mode — full 2048px world textures everywhere
         // (decode uses inSampleSize probing, so peak decode memory stays bounded per-texture).
-        private static int computeMaxWorldTexDim() {
-            return 2048;
+        private int computeMaxWorldTexDim() {
+            return DeviceTier.maxTextureDim(currentTier);
         }
 
         private static final String[] TEX_BASES = {
@@ -216,7 +222,13 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
                 if (callback != null) callback.onInitFailed(err);
                 return;
             }
-            NativeBridge.nativeSetQuality(3); // FATAKA: always Ultra4K
+            // Pick a tier for THIS device (RAM + GPU string + cores), then apply
+            // it before any resource is allocated. The old code hard-coded 3.
+            detectedTier = DeviceTier.detect(appCtx);
+            currentTier = detectedTier;
+            NativeBridge.nativeSetQuality(currentTier);
+            Log.i(TAG, "graphics tier " + DeviceTier.tierName(currentTier)
+                    + " (" + DeviceTier.describe() + ", gpu=" + DeviceTier.gpuName() + ")");
             // v16.0.0 TITAN ENGINE: Non-blocking chunked texture streaming!
             // Upload ONLY 6 critical base terrain/Maqam/road textures inside onSurfaceCreated (<180ms, ZERO ANR/freeze!)
             // then progressively stream 3 textures/frame during the cinematic intro (packed to GL_RGB565 in C++ = 50% less VRAM!)
@@ -228,9 +240,44 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
                 if (crit >= 0 && crit < TEX_BASES.length) uploadSingleTextureSlot(crit);
             }
             stopStreamer();
-            glbLoader = new GlbStreamLoader(appCtx, 3 /*FATAKA*/);
+            glbLoader = new GlbStreamLoader(appCtx, currentTier);
             glbLoader.start();
             lastNs = System.nanoTime();
+        }
+
+        /**
+         * Watch the smoothed frame time and step the tier down when the device
+         * cannot hold the target. Checks once a second so a transient hitch
+         * (asset upload, GC) never triggers a downgrade.
+         */
+        private void adaptTier(float dt) {
+            float ms = dt * 1000f;
+            avgFrameMs += (ms - avgFrameMs) * 0.08f;   // EMA
+            tierCheckAccumNs += (long) (dt * 1e9f);
+            tierCheckFrames++;
+            if (tierCheckAccumNs < 1_000_000_000L) return;
+            tierCheckAccumNs = 0L;
+
+            int next = DeviceTier.adaptToFrameTime(currentTier, avgFrameMs);
+            if (next != currentTier) {
+                currentTier = next;
+                NativeBridge.nativeSetQuality(currentTier);
+                cachedMaxWorldTexDim = computeMaxWorldTexDim();
+                Log.i(TAG, "auto-quality -> " + DeviceTier.tierName(currentTier)
+                        + " @ " + Math.round(avgFrameMs) + " ms/frame");
+            } else if (DeviceTier.canStepUp(currentTier, avgFrameMs)) {
+                currentTier++;
+                NativeBridge.nativeSetQuality(currentTier);
+                cachedMaxWorldTexDim = computeMaxWorldTexDim();
+                Log.i(TAG, "auto-quality -> " + DeviceTier.tierName(currentTier)
+                        + " @ " + Math.round(avgFrameMs) + " ms/frame (headroom)");
+            }
+            tierCheckFrames = 0;
+        }
+
+        /** Points for the settings overlay. */
+        String tierSummary() {
+            return DeviceTier.tierName(currentTier) + " · " + Math.round(avgFrameMs) + " ms";
         }
 
         private int computeSlotTexCap(int slot) {
@@ -245,8 +292,11 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
         private void uploadSingleTextureSlot(int slot) {
             if (texDone == null || slot < 0 || slot >= TEX_BASES.length || texDone[slot]) return;
             int cap = computeSlotTexCap(slot);
-            Bitmap bmp = decodeAssetBitmap(TEX_BASES[slot] + ".png", cap);
+            // .webp first: the stager re-encodes everything to WebP q80, which is
+            // 3-5x smaller than the source PNG with no visible loss at these sizes.
+            Bitmap bmp = decodeAssetBitmap(TEX_BASES[slot] + ".webp", cap);
             if (bmp == null) bmp = decodeAssetBitmap(TEX_BASES[slot] + ".jpg", cap);
+            if (bmp == null) bmp = decodeAssetBitmap(TEX_BASES[slot] + ".png", cap);
             if (bmp == null) {
                 // Give up after this frame's retry budget but NEVER wedge the stream behind a missing file
                 texDone[slot] = true;
@@ -335,6 +385,7 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
             if (dt > 0.05f)  dt = 0.05f;
 
             NativeBridge.nativeRenderFrame(dt);
+            adaptTier(dt);
             if (callback != null) callback.onFrameTick();
         }
     }

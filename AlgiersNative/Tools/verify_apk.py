@@ -179,6 +179,34 @@ def verify(apk: Path) -> bool:
     check(not missing_audio, "voice / adhan / real-SFX / data all present",
           f"missing={missing_audio}" if missing_audio else f"{len([n for n in names if n.startswith('assets/audio/')])} audio files")
 
+    # 9b ─ every literal asset path in the Java sources must exist
+    audio_src = (HERE / "Android/app/src/main/java/dz/elbahdja/algiers/AlgiersAudioManager.java").read_text(encoding="utf-8")
+    refs = set(re.findall(r'"((?:audio|data|textures)/[^"%]+\.[a-z0-9]{2,4})"', audio_src))
+    dangling = []
+    for r in refs:
+        if "assets/" + r in names:
+            continue
+        # the loaders probe extensions, so an .ogg reference is satisfied by a .wav
+        stem = r.rsplit(".", 1)[0]
+        if any("assets/" + stem + ext in names for ext in (".ogg", ".wav", ".mp3", ".webp", ".jpg", ".png")):
+            continue
+        dangling.append(r)
+    check(not dangling, "hard-coded audio/data paths in Java resolve",
+          f"{len(refs)} refs" + (f", dangling={dangling}" if dangling else ""))
+
+    # 9c ─ chaabi playlist entries must exist (a stale playlist silently kills the cafe radio)
+    pl = "assets/audio/human/chaabi_playlist.json"
+    if pl in names:
+        try:
+            tracks = json.loads(z.read(pl)).get("tracks", [])
+            bad = [t["file"] for t in tracks
+                   if "assets/audio/human/" + t["file"] not in names
+                   and "assets/" + t["file"] not in names]
+            check(not bad, "chaabi playlist tracks exist on disk",
+                  f"{len(tracks)} track(s)" + (f", missing={bad}" if bad else ""))
+        except Exception as exc:
+            check(False, "chaabi playlist parses", str(exc))
+
     # 10 ─ signature
     print("\n[10] signature")
     sig = subprocess.run([str(JDK), "-jar", str(APKSIGNER), "verify",
@@ -222,5 +250,5 @@ def verify(apk: Path) -> bool:
 
 
 if __name__ == "__main__":
-    target = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "build/Alger-Homti-v1.0.1.apk"
+    target = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "build/Alger-Homti-v1.0.2-lite.apk"
     sys.exit(0 if verify(target) else 1)

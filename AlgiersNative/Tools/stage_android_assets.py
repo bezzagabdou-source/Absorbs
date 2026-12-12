@@ -269,7 +269,10 @@ def glb_stats(path: Path) -> dict:
 
 
 def stage_models(dst: Path) -> dict:
-    src_dir = CONTENT / "Models"
+    # The optimizer writes every shippable GLB (reduced + health-gated) into
+    # Content/ModelsLite; fall back to the originals only if it has not run.
+    lite = CONTENT / "ModelsLite"
+    src_dir = lite if lite.is_dir() and any(lite.glob("*.glb")) else CONTENT / "Models"
     out = dst / "models_hd"
     out.mkdir(parents=True, exist_ok=True)
 
@@ -282,7 +285,11 @@ def stage_models(dst: Path) -> dict:
     copied = {}
     for key in set(SLOT_MAP.values()):
         rel, _kind, _t = AVAILABLE[key]
-        s = CONTENT / rel
+        candidate = src_dir / Path(rel).name
+        s = candidate if candidate.exists() else CONTENT / rel
+        if not candidate.exists() and src_dir != CONTENT / "Models":
+            print(f"  [skip] {key}: rejected by the GLB health gate", file=sys.stderr)
+            continue
         if not s.exists():
             print(f"  [WARN] missing GLB {s}", file=sys.stderr)
             continue
@@ -335,42 +342,70 @@ def stage_models(dst: Path) -> dict:
 
 
 def stage_textures(dst: Path) -> int:
-    """AlgiersGLSurfaceView opens textures/<name> with no extension, so the file
-    name must stay byte-identical. Copy through, recursing into shop/.
-    Zero alpha anywhere in the set (verified) -> re-encode PNG->JPEG at q=92 to
-    keep the APK near Play's 150 MB limit without any visible loss."""
+    """Re-encode every world texture to WebP for the APK.
+
+    The source set is 82 MB of PNG (64.7 MB of it uncompressed pixels). The
+    engine only ever needs 512-1024 px of it on a phone, so each texture is
+    downscaled to its tier ceiling and encoded as WebP q80 — 3-5x smaller than
+    the PNG with no visible loss at these viewing distances.
+
+    File *stems* must stay byte-identical (the renderer opens
+    `textures/<T_...>` and appends the extension), so only the extension and
+    the pixel dimensions change, and the renderer now tries .webp first.
+
+    Real transparency is preserved: any texture whose alpha channel actually
+    varies is kept as lossless WebP rather than flattened onto black.
+    """
     sdir = CONTENT / "Textures"
     ddir = dst / "textures"
     ddir.mkdir(parents=True, exist_ok=True)
     n = 0
     try:
         from PIL import Image
-        have_pil = True
     except ImportError:
-        have_pil = False
+        # no Pillow: ship the originals rather than nothing
+        for f in sorted(sdir.rglob("*")):
+            if f.is_file():
+                out = ddir / f.relative_to(sdir)
+                out.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(f, out)
+                n += 1
+        return n
 
     for f in sorted(sdir.rglob("*")):
         if not f.is_file():
             continue
-        rel = f.relative_to(sdir)
-        out = ddir / rel
+        out = ddir / (f.relative_to(sdir).with_suffix(".webp"))
         out.parent.mkdir(parents=True, exist_ok=True)
-        if have_pil and f.suffix.lower() == ".png" and f.stat().st_size > 400_000:
-            try:
-                im = Image.open(f)
-                if im.mode in ("RGBA", "LA", "P"):
-                    im = im.convert("RGBA")
-                    if im.getchannel("A").getextrema()[0] < 250:
-                        shutil.copy2(f, out)   # keep real transparency as PNG
-                        n += 1
-                        continue
-                im.convert("RGB").save(out, "JPEG", quality=92, optimize=True)
-                n += 1
-                continue
-            except Exception:
-                pass
-        shutil.copy2(f, out)
-        n += 1
+        try:
+            im = Image.open(f)
+            # Two caps: the 13 "hero" surfaces the camera is always looking at
+            # keep 1024 px, everything else (building variants, decals, shop
+            # cards) drops to 768. At gameplay distance that is invisible and
+            # saves roughly half the texture payload.
+            stem = f.stem
+            hero = stem.startswith(("T_Algiers_AsphaltReal", "T_Maqam_", "T_Algiers_PlazaGranite",
+                                    "T_Algiers_LimestonePlaster", "T_Algiers_MedGrass",
+                                    "T_Algiers_GraffitiMural", "T_Algiers_Ground_Real",
+                                    "T_Window_Algiers_Haussmann", "T_Algiers_Shopfront_Cafe",
+                                    "T_Plate_DZ16", "T_Algiers_MedWalk"))
+            cap = 1024 if hero else 768
+            q = 80 if hero else 72
+            if max(im.size) > cap:
+                im.thumbnail((cap, cap), Image.LANCZOS)
+            if im.mode in ("RGBA", "LA", "P"):
+                rgba = im.convert("RGBA")
+                if rgba.getchannel("A").getextrema()[0] < 250:
+                    rgba.save(out, "WEBP", lossless=True, method=4)   # real alpha
+                else:
+                    rgba.convert("RGB").save(out, "WEBP", quality=q, method=6)
+            else:
+                im.convert("RGB").save(out, "WEBP", quality=q, method=6)
+            n += 1
+        except Exception as exc:
+            print(f"  [WARN] texture {f.name}: {exc}", file=sys.stderr)
+            shutil.copy2(f, ddir / f.relative_to(sdir))
+            n += 1
     return n
 
 
@@ -476,15 +511,135 @@ def synth_missing_audio(dst: Path) -> dict:
     out["barks"] = len(list(human.glob("voice_*.ogg")))
     out["sfx"] = len(list((adir / "sfx_real").glob("*.wav")))
     out["skipped"] = False
-    # refresh playlist after new clips appear
-    chaabi = sorted(p.name for p in human.glob("chaabi_*.mp3"))
-    if chaabi:
-        tracks = [{"file": n,
-                   "title_ar": "شعبي جزائري — تسجيل حقيقي",
-                   "artist_ar": "تسجيل موثّق · adhan-audio (GitHub)"} for n in chaabi]
-        (human / "chaabi_playlist.json").write_text(
-            json.dumps({"tracks": tracks}, indent=2, ensure_ascii=False), encoding="utf-8")
     return out
+
+
+def compress_audio(dst: Path) -> int:
+    """Re-encode the synthesized WAV bank to OGG Vorbis.
+
+    The 29 SFX WAVs are 44.1 kHz 16-bit mono — fine on a workstation, wasteful
+    on a phone. At q3 (~112 kbps) they are 4-8x smaller and indistinguishable
+    for one-shot effects. `AlgiersAudioManager.loadAssetSound` now probes .ogg
+    before .wav, so this is purely a size win with an automatic fallback.
+    """
+    adir = dst / "audio"
+    ff = None
+    try:
+        import imageio_ffmpeg  # type: ignore
+        ff = imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        ff = shutil.which("ffmpeg")
+    if not ff:
+        return 0
+    n = 0
+    for wavf in sorted(adir.glob("*.wav")):
+        ogg = wavf.with_suffix(".ogg")
+        try:
+            subprocess.run([ff, "-v", "error", "-y", "-i", str(wavf),
+                            "-c:a", "libvorbis", "-q:a", "3", str(ogg)],
+                           check=True, capture_output=True, timeout=120)
+            if ogg.exists() and ogg.stat().st_size > 512:
+                wavf.unlink()
+                n += 1
+        except Exception:
+            pass
+    return n
+
+
+def build_intro_theme(dst: Path) -> int:
+    """Synthesize audio/intro_theme.ogg — the Andalousi-orchestral lobby theme.
+
+    It is procedurally generated (Tools/generate_intro_music.py, zero samples),
+    32 s, seamlessly looping. The renderer asks for it by exact name, so a
+    missing file is a silent failure: the lobby simply has no music.
+    """
+    out = dst / "audio" / "intro_theme.ogg"
+    if out.exists() and out.stat().st_size > 100_000:
+        return 1
+    script = ROOT / "Tools" / "generate_intro_music.py"
+    if not script.exists():
+        return 0
+    import os
+    env = dict(os.environ)
+    try:
+        import imageio_ffmpeg  # type: ignore
+        bindir = Path("/tmp/elbahdja-ffbin")
+        bindir.mkdir(exist_ok=True)
+        exe = imageio_ffmpeg.get_ffmpeg_exe()
+        for name in ("ffmpeg", "ffprobe"):
+            link = bindir / name
+            if link.exists() or link.is_symlink():
+                link.unlink()
+            link.symlink_to(exe)
+        env["PATH"] = f"{bindir}:{env.get('PATH', '')}"
+    except Exception:
+        pass
+    try:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run([sys.executable, str(script), str(out)],
+                       check=False, env=env, capture_output=True, timeout=300)
+    except Exception:
+        return 0
+    return 1 if out.exists() and out.stat().st_size > 100_000 else 0
+
+
+def write_chaabi_playlist(dst: Path) -> int:
+    """Write audio/human/chaabi_playlist.json AFTER every re-encode, so the file
+    names it lists actually exist. (Writing it earlier shipped a playlist that
+    pointed at chaabi_cheb_ali_01.mp3 after compress_music had renamed it to
+    .ogg — a silent failure: the cafe radio would simply never start.)"""
+    human = dst / "audio" / "human"
+    if not human.is_dir():
+        return 0
+    files = sorted(p.name for p in human.glob("chaabi_*.*")
+                   if p.suffix.lower() in (".ogg", ".mp3", ".wav"))
+    if not files:
+        return 0
+    tracks = [{"file": n,
+               "title_ar": "شعبي جزائري — تسجيل حقيقي",
+               "artist_ar": "تسجيل موثّق · adhan-audio (GitHub)"} for n in files]
+    (human / "chaabi_playlist.json").write_text(
+        json.dumps({"tracks": tracks}, indent=2, ensure_ascii=False), encoding="utf-8")
+    return len(tracks)
+
+
+def compress_music(dst: Path) -> int:
+    """Re-encode the long real recordings down to speech/music-appropriate mono.
+
+    The chaabi track ships at 155 kbps stereo, 3.8 MB, for a cafe radio that
+    plays through a phone speaker. 96 kbps mono is transparent at that playback
+    path and cuts it to ~1 MB. The adhan (8 kbps source) is left alone — it is
+    already compressed harder than anything we could produce.
+    """
+    adir = dst / "audio" / "human"
+    if not adir.is_dir():
+        return 0
+    ff = None
+    try:
+        import imageio_ffmpeg  # type: ignore
+        ff = imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        ff = shutil.which("ffmpeg")
+    if not ff:
+        return 0
+    n = 0
+    for f in sorted(adir.glob("*.mp3")):
+        if f.stat().st_size < 900_000:      # already small enough
+            continue
+        tmp = f.with_suffix(".tmp.ogg")
+        try:
+            subprocess.run([ff, "-v", "error", "-y", "-i", str(f), "-ac", "1",
+                            "-c:a", "libvorbis", "-q:a", "2", str(tmp)],
+                           check=True, capture_output=True, timeout=600)
+            if tmp.exists() and 0 < tmp.stat().st_size < f.stat().st_size * 0.6:
+                tmp.replace(f.with_suffix(".ogg"))
+                f.unlink()
+                n += 1
+            else:
+                tmp.unlink(missing_ok=True)
+        except Exception:
+            tmp.unlink(missing_ok=True)
+    return n
 
 
 def build_ambience(dst: Path) -> int:
@@ -536,11 +691,23 @@ def main(argv: list[str]) -> int:
     a = stage_audio(dst)
     v = synth_missing_audio(dst)
     nbeds = build_ambience(dst)
+    ncomp = compress_audio(dst)
+    nmus = compress_music(dst)
+    nplay = write_chaabi_playlist(dst)
+    ntheme = build_intro_theme(dst)
     print(f"    {a['sfx']} synthesized SFX, {a['sfxReal']} real recordings, {len(a['human'])} human/ambience clips", flush=True)
     if not v['skipped']:
         print(f"    + {v['barks']} generated Darija voice barks, {v['sfx']} DSP real-SFX", flush=True)
     if nbeds:
         print(f"    + {nbeds} seamless 60 s ambience beds", flush=True)
+    if ncomp:
+        print(f"    + {ncomp} WAVs re-encoded to OGG", flush=True)
+    if nmus:
+        print(f"    + {nmus} long recordings re-encoded to mono OGG", flush=True)
+    if nplay:
+        print(f"    + chaabi playlist rewritten for {nplay} track(s)", flush=True)
+    if ntheme:
+        print("    + 32 s original intro/lobby theme (DSP)", flush=True)
 
     print("==> [4/4] Data manifests", flush=True)
     print(f"    {stage_data(dst)} json", flush=True)

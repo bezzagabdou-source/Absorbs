@@ -283,7 +283,10 @@ enum class TimeOfDayPreset : int
 // v20.0.0 FATAKA-OVERHAUL: single quality mode. All lower tiers deleted — Ultra4K only.
 enum class GraphicsQuality : int
 {
-    Ultra4K = 3
+    Low     = 0,
+    Medium  = 1,
+    High    = 2,
+    Ultra4K = 2   // alias: HIGH is the old FATAKA path
 };
 
 struct GpuVertex
@@ -620,6 +623,8 @@ public:
     std::string GetActivePlateString() const;
     std::string GetActiveVehicleNameAr() const;
     std::string GetLastInitError() const;
+    const std::string& GetGlRenderer() const { return glRenderer_; }
+    const std::string& GetGlVendor() const { return glVendor_; }
 
     // DZAIR-SHIELD v14.0.0: Authenticated Save, Challenge-Response, Asset HMAC & Deep Scan API
     bool        LoadSignedSave(const std::string& token, const std::string& deviceSalt, uint32_t minSeq);
@@ -782,7 +787,7 @@ private:
     void* metalLayer_ = nullptr; // CAMetalLayer* owned by the iOS shell (never freed here)
 #endif
     TimeOfDayPreset timePreset_ = TimeOfDayPreset::Midday; // v16.0.0 DEFAULT: Crisp sunlit Mediterranean Algiers (true grey concrete Maqam & vivid sky!)
-    GraphicsQuality quality_ = GraphicsQuality::Ultra4K; // FATAKA single mode
+    GraphicsQuality quality_ = GraphicsQuality::Low; // auto-detected at start; see SetQuality
     std::string lastError_;
 
     // Input & thread-safe telemetry/audio queues
@@ -888,6 +893,8 @@ private:
     int shadowSize_ = 2048;
     int shadowCascades_ = 1;
     int maxTexSize_ = 4096;
+    std::string glRenderer_;   // GL_RENDERER, cached on init (device tier probing)
+    std::string glVendor_;     // GL_VENDOR
     int shadowFrameCounter_ = 0;
     int pausedFrameSkip_ = 0;
     bool farCascadeValid_ = false;

@@ -685,12 +685,26 @@ public final class AlgiersAudioManager {
         return loadAssetSound("audio/" + fallbackName);
     }
 
+    /**
+     * Loads a SoundPool sample by path, trying .ogg first and .wav second.
+     *
+     * <p>The build pipeline re-encodes every WAV to OGG (≈80 % smaller with no
+     * audible difference at these lengths). SoundPool wants an AssetFileDescriptor
+     * — i.e. an uncompressed, stored ZIP entry — so the caller cannot "sniff"
+     * the real extension; trying both here is what lets the assets shrink
+     * without touching every call site.
+     */
     private int loadAssetSound(String path) {
-        try (AssetFileDescriptor afd = assets.openFd(path)) {
-            return soundPool.load(afd, 1);
-        } catch (Throwable t) {
-            return 0;
+        String base = path;
+        int dot = path.lastIndexOf('.');
+        if (dot > 0) base = path.substring(0, dot);
+        for (String ext : new String[]{".ogg", ".wav", ".mp3"}) {
+            try (AssetFileDescriptor afd = assets.openFd(base + ext)) {
+                int id = soundPool.load(afd, 1);
+                if (id != 0) return id;
+            } catch (Throwable ignored) {}
         }
+        return 0;
     }
 
     private void loadSfxBank() {
@@ -735,15 +749,21 @@ public final class AlgiersAudioManager {
         //    v16.0.0: Prepared PAUSED & SILENT (autoStart=false) — starts ONLY after user enters gameplay!
         String ambPath = availableHuman.contains("amb_city_real.ogg")
                 ? "audio/human/amb_city_real.ogg"
-                : "audio/amb_algiers_city.wav";
+                : "audio/amb_algiers_city.ogg";
         ambPlayer = createLoopingPlayer(ambPath, 0f, false);
+        if (ambPlayer == null) {
+            ambPlayer = createLoopingPlayer("audio/amb_algiers_city.wav", 0f, false);
+        }
 
         // 2. COMPLETE UNTRUNCATED human Algerian Adhan — always begins cleanly at 00:00 ("Allahu Akbar")
         //    and finishes completely through closing "La ilaha illa Allah" with a respectful pause before replay!
         String adhanPath = availableHuman.contains("adhan_algiers.ogg")
                 ? "audio/human/adhan_algiers.ogg"
-                : "audio/amb_mosque_serenity.wav";
+                : "audio/amb_mosque_serenity.ogg";
         adhanPlayer = createAdhanPlayer(adhanPath);
+        if (adhanPlayer == null) {
+            adhanPlayer = createAdhanPlayer("audio/amb_mosque_serenity.wav");
+        }
     }
 
     /** v16.0.0: Plays original cinematic Andalusi-Orchestral theme strictly during Intro & Lobby screens! */

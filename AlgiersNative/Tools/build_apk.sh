@@ -25,8 +25,8 @@ OUT="${OUT:-build/apk}"
 KS_PASS="${KS_PASS:-elbahdja16dz}"
 KS_ALIAS="elbahdja16"
 PKG="dz.elbahdja.algiers"
-VERSION_CODE=27
-VERSION_NAME="1.0.1"
+VERSION_CODE=28
+VERSION_NAME="1.0.2"
 
 CH="$TOOLCHAIN/clang/clang-r522817"
 NDK="$TOOLCHAIN/ndk-mirror/toolchains/llvm/prebuilt/linux-x86_64"
@@ -52,6 +52,10 @@ done
 [[ -d "$SYSROOT/usr/include/c++/v1" ]] || { echo "MISSING NDK sysroot C++ headers" >&2; exit 1; }
 [[ -e "$COMPAT/numbers" ]] || { echo "MISSING <numbers> shim: $COMPAT/numbers" >&2; exit 1; }
 
+PY="${PY:-/home/user/Absorbs/.venv/bin/python}"
+[[ -x "$PY" ]] || PY="$(command -v python3)"
+[[ -n "$PY" ]] || { echo "no python3 available (needed for asset staging)" >&2; exit 1; }
+
 step() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 ok()   { printf '    \033[32m✓\033[0m %s\n' "$*"; }
 
@@ -61,10 +65,16 @@ rm -rf "$OUT"
 mkdir -p "$OUT"/{assets,classes,dex,lib/arm64-v8a,lib/armeabi-v7a,res,keystore,manifest}
 
 # ─────────────────────────────────────────────────────────────────────────────
+step "0b/7 Reduce GLB geometry (per-model triangle budget + health gate)"
+if [[ "${SKIP_GLB_OPT:-0}" != "1" ]]; then
+  GLB_BUDGET="${GLB_BUDGET:-1400}"
+  "$PY" Tools/glb_optimize.py Content/Models Content/ModelsLite --budget-tris "$GLB_BUDGET" \
+      2>&1 | tail -6
+  ok "Content/ModelsLite: $(du -sh Content/ModelsLite 2>/dev/null | cut -f1)"
+fi
+
+# ─────────────────────────────────────────────────────────────────────────────
 step "1/7  Stage runtime assets (models_hd / textures / audio / data)"
-PY="${PY:-/home/user/Absorbs/.venv/bin/python}"
-[[ -x "$PY" ]] || PY="$(command -v python3)"
-[[ -n "$PY" ]] || { echo "no python3 available (needed for asset staging)" >&2; exit 1; }
 "$PY" Tools/stage_android_assets.py "$OUT/assets" || {
   echo "    (asset staging failed — building without assets)" >&2
 }
@@ -150,6 +160,8 @@ public final class BuildConfig {
 }
 EOF
 mapfile -t JAVA_SRC < <(find Android/app/src/main/java -name '*.java')
+rm -rf "$OUT/dex"
+mkdir -p "$OUT/dex"
 "$JDK/bin/javac" --release 8 -nowarn -encoding UTF-8 \
     -classpath "$ANDROID_JAR" -d "$OUT/classes" \
     "$OUT/gen/$PKG_PATH/BuildConfig.java" "${JAVA_SRC[@]}" 2>"$OUT/javac.log" || {
@@ -202,7 +214,7 @@ ok "signed"
 step "7/7  Verify"
 "$JDK/bin/java" -jar "$APKSIGNER_JAR" verify --min-sdk-version 24 "$OUT/app-signed.apk" \
   && ok "signature verified"
-FINAL="build/Alger-Homti-v${VERSION_NAME}.apk"
+FINAL="build/Alger-Homti-v${VERSION_NAME}-lite.apk"
 cp -f "$OUT/app-signed.apk" "$FINAL"
 printf '\n\033[1;32mBUILD OK\033[0m  %s  (%s)\n' "$FINAL" "$(du -h "$FINAL" | cut -f1)"
 echo "    install with:  adb install -r $(basename "$FINAL")"

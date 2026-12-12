@@ -233,6 +233,12 @@ public final class NativeBridge {
     public static native String nativeGetActiveVehicleNameAr();
     public static native String nativeGetLastError();
 
+    /** GL_RENDERER, e.g. "Mali-G52 MC2". Used by {@link DeviceTier} to pick a graphics tier. */
+    public static native String nativeGetGlRendererInfo();
+
+    /** GL_VENDOR, e.g. "ARM". */
+    public static native String nativeGetGlVendorInfo();
+
     // DZAIR-SHIELD v14.0.0: Authenticated Save, Asset HMAC, Challenge-Response & Deep Scan
     public static native boolean nativeLoadSignedSave(String token, String deviceSalt, int minSeq);
     public static native boolean nativeMigrateLegacySave(int dinar, int respect, int missionId,

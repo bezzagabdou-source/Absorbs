@@ -30,23 +30,61 @@ struct QualityProfile
     bool  enableFilmPolish;        // Subtle optical vignette + anti-banding micro film grain
 };
 
-// v20.0.0 FATAKA-OVERHAUL: ONE quality profile. All lower tiers deleted permanently.
-// iOS/Android ship the full Ultra4K path (True 2048 Fast-Z CSM 2-cascade, 8x aniso, 360m skyline).
-// Older devices are handled by the engine's runtime FPS guard (draw-distance breathing only) —
-// never by degrading materials, shadows, MSAA, textures, or draw calls.
-inline constexpr QualityProfile kFatakaProfile = {
-    "FATAKA",
+// ============================================================================
+// TIERS — three profiles, chosen at runtime (see SetQuality + DeviceTier).
+// This mirrors how large mobile shooters ship: one binary, a cheap profile for
+// low-end phones, a middle profile, and the full path for flagships. The old
+// "one Ultra profile for every device" policy is what made the APK unplayable
+// on anything with a Mali-G52 or an Adreno 505.
+// ============================================================================
+
+// LOW — 2 GB RAM class. Expect 30-45 FPS on a 2019 budget phone.
+inline constexpr QualityProfile kLowProfile = {
+    "LOW",
+    150.0f,          // drawDistanceM
+    512, 1, 4,       // shadow 512, single cascade, refresh every 4th frame
+    22.0f, 0.0f,
+    30.0f, 0.0f,
+    false, 2.0f,     // trilinear off (2x faster on Mali), 2x aniso
+    512,             // maxGlbTexDim
+    false, false     // no sun shafts, no film polish
+};
+
+// MEDIUM — 4 GB RAM class. Expect 45-60 FPS on a Snapdragon 6-series.
+inline constexpr QualityProfile kMediumProfile = {
+    "MEDIUM",
+    240.0f,
+    1024, 1, 2,
+    28.0f, 0.0f,
+    42.0f, 0.0f,
+    true, 4.0f,
+    768,
+    true, false
+};
+
+// HIGH — 6 GB+ class. The original FATAKA look, now only where it fits.
+inline constexpr QualityProfile kHighProfile = {
+    "HIGH",
     360.0f,
     2048, 2, 3,
     34.0f, 152.0f,
     50.0f, 174.0f,
-    true, 16.0f, 1024,
+    true, 16.0f,
+    1024,
     true, true
 };
 
-inline constexpr const QualityProfile& GetQualityProfile(int /*level (ignored: single mode)*/)
+// Kept for source compatibility with older call sites.
+inline constexpr const QualityProfile& kFatakaProfile = kHighProfile;
+
+inline constexpr const QualityProfile& GetQualityProfile(int level)
 {
-    return kFatakaProfile;
+    switch (level)
+    {
+        case 0:  return kLowProfile;
+        case 1:  return kMediumProfile;
+        default: return kHighProfile;
+    }
 }
 
 inline constexpr const QualityProfile& GetQualityProfile()

@@ -56,8 +56,15 @@ public final class GlbStreamLoader {
 
     public GlbStreamLoader(Context ctx, int qualityLevel) {
         this.assets = ctx.getApplicationContext().getAssets();
-        // v20.0.0 FATAKA: single quality mode — 1536px GLB texture ceiling (2x v19) — razor-sharp building facades.
-        this.maxTexDim = 1536;
+        // GLB texture ceiling now follows the device tier: a 2 GB phone decodes
+        // 512 px textures (4x less VRAM and ~3x less decode time) instead of 1536.
+        int texDim = 512;
+        try {
+            texDim = dz.elbahdja.algiers.DeviceTier.maxTextureDim(qualityLevel);
+        } catch (Throwable ignored) {}
+        this.maxTexDim = texDim;
+        android.util.Log.i("ElBahdjaGlb", "GLB streamer qualityLevel=" + qualityLevel
+                + " maxTexDim=" + this.maxTexDim);
     }
 
     public void start() {

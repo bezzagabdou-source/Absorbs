@@ -40,3 +40,6 @@ Android/local.properties
 
 # Prebuilt APK artifacts (built by Tools/build_apk.sh; keep out of git, attach to releases)
 build/*.apk
+
+# Optimized GLB cache produced by Tools/glb_optimize.py
+Content/ModelsLite/

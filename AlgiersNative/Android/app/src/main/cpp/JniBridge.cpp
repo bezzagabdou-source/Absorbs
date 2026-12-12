@@ -163,6 +163,20 @@ Java_dz_elbahdja_algiers_NativeBridge_nativeGetLastError(JNIEnv* env, jclass)
     return env->NewStringUTF(s.c_str());
 }
 
+JNIEXPORT jstring JNICALL
+Java_dz_elbahdja_algiers_NativeBridge_nativeGetGlRendererInfo(JNIEnv* env, jclass)
+{
+    const std::string s = Engine().GetGlRenderer();
+    return env->NewStringUTF(s.c_str());
+}
+
+JNIEXPORT jstring JNICALL
+Java_dz_elbahdja_algiers_NativeBridge_nativeGetGlVendorInfo(JNIEnv* env, jclass)
+{
+    const std::string s = Engine().GetGlVendor();
+    return env->NewStringUTF(s.c_str());
+}
+
 JNIEXPORT void JNICALL
 Java_dz_elbahdja_algiers_NativeBridge_nativeUploadExternalMesh(
     JNIEnv* env, jclass, jint slot,
