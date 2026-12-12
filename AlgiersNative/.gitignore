@@ -46,3 +46,8 @@ Content/ModelsLite/
 
 # Python bytecode from the build tools
 __pycache__/
+
+# Handover package: the >100 MB archive itself is split into parts for git,
+# the whole .zip stays local (GitHub rejects files over 100 MB).
+dist/*.zip
+dist/.cache/

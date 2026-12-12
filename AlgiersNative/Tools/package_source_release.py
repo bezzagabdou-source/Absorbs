@@ -4,13 +4,14 @@
 Produces `dist/ALGER-HOMTI-<VERSION>-COMPLETE-SOURCE-<BUILD>.zip` containing
 EVERYTHING a studio needs to take over the project:
 
-  code/        full git checkout of AlgiersNative (working tree, no build caches)
-  assets/      every texture, model, sound, video, splash, render — at source
-               resolution, non-destructive (nothing downscaled, nothing dropped)
-  builds/      signed release APK + checksums
-  docs/        README, CREDITS, CHANGELOG, ROADMAP, build recipe, handover notes
-  licenses/    third-party asset provenance + license inventory
-  MANIFEST.json + SHA256SUMS of the whole package
+  ALGER-HOMTI/  the buildable project: engine + Java/JNI + iOS + UE5 shell + CI
+                + Tools/, and Content/ with every source asset at full resolution
+  BUILDS/       signed Android APK (and the iOS IPA when available) + sha256
+  SIMULATOR/    Linux desktop player (quick test without a phone)
+  DOCS/         handover, build recipe, technical overview, sale readiness,
+                license inventory, per-asset CSV with SHA-256
+  LICENSES/     third-party asset provenance
+  MANIFEST.json counts, sizes, git commit, build checksums
 
 Nothing is recompressed destructively; `--store` is used for media so the
 buyer's own pipelines see the original bytes.
@@ -143,7 +144,7 @@ def gather_licenses(asset_files: list[Path]) -> dict:
     """Inventory third-party provenance already recorded in CREDITS/manifests."""
     inv = {"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "note": "Downstream studio must re-verify every third-party asset "
-                   "before commercial distribution (see docs/CREDITS.md).",
+                   "before commercial distribution (see ALGER-HOMTI/CREDITS.md).",
            "classes": {}}
     by_ext = {}
     for f in asset_files:
@@ -293,7 +294,7 @@ LBS), vehicle physics, traffic AI, missions, HUD and audio mixer are all in-hous
 A UE5 shell (`Source/ElBahdja`, `ElBahdja.uproject`) is included for a future
 high-end port, and `iOS/` holds a Metal target.
 
-## Source layout (code/AlgiersNative)
+## Source layout (ALGER-HOMTI/)
 | Path | Role |
 | --- | --- |
 | `Android/app/src/main/cpp/` | engine: `NativeEngine`, `ShadersGLES`, `GraphicsConfig` (LOW/MED/HIGH), `HumanSkin`, vehicle + traffic sim, `JniBridge` |
@@ -352,10 +353,10 @@ still ask for is listed below, with the honest status of each item.
 | Item | Status in this package | What to do |
 | --- | --- | --- |
 | Full source code | ✅ included, builds and passes tests | — |
-| Reproducible build | ✅ `docs/BUILD.md`, offline toolchain recipe | — |
+| Reproducible build | ✅ `DOCS/BUILD.md`, offline toolchain recipe | — |
 | Signed APK | ✅ `builds/Alger-Homti-v1.0.2-lite.apk` (v1+v2+v3, 24/24 checks) | — |
 | Signing keystore | ❌ intentionally not shipped (a buyer gets a fresh key) | transfer the keystore privately, or re-sign |
-| Third-party asset rights | ⚠️ mixed — CC0 models, project-owned art, and two unlicensed recordings | full review in `docs/LICENSE-INVENTORY.md`; replace `adhan_algiers.mp3` / `chaabi_cheb_ali_01.mp3` or obtain written permission before a commercial sale |
+| Third-party asset rights | ⚠️ mixed — CC0 models, project-owned art, and two unlicensed recordings | full review in `DOCS/LICENSE-INVENTORY.md`; replace `adhan_algiers.mp3` / `chaabi_cheb_ali_01.mp3` or obtain written permission before a commercial sale |
 | Trademark / name rights | ⚠️ «الجزائر حومتي / ALGER HOMTI» branding is included as-is | confirm you own the mark, or the buyer renames |
 | Device-tested performance | ❌ no device in this environment | run a 10-minute soak on a low-end and a flagship phone, record FPS/RAM, attach to the deal |
 | Store compliance | ❌ not reviewed | targetSdk 34, no analytics/ads SDK bundled (a plus), verify Play policy items |
@@ -365,7 +366,7 @@ still ask for is listed below, with the honest status of each item.
 1. NDA → demo build + this package under evaluation licence.
 2. Technical audit window (buyer runs `make test` + `build_apk.sh` themselves).
 3. Sign an asset-assignment schedule listing every file class in
-   `docs/ASSET-MANIFEST.csv` (path, bytes, SHA-256) — this is the cleanest way to
+   `DOCS/ASSET-MANIFEST.csv` (path, bytes, SHA-256) — this is the cleanest way to
    transfer ownership of the media.
 4. Hand over the keystore, store listings, and any third-party permissions separately.
 
@@ -378,11 +379,11 @@ def start_here_text(version, apk_version, date, apk, ipa_name=None) -> str:
     return f"""ALGER HOMTI — complete source handover
 version {version} · packaged {date}
 
-1. Read  docs/HANDOVER.md          (what is inside, what to check first)
-2. Read  docs/LICENSE-INVENTORY.md (rights review REQUIRED before any sale)
-3. Build docs/BUILD.md             (tests, desktop simulator, signed APK, UE5/iOS)
-4. Install BUILDS/{apk.name if apk else 'no-apk-built.apk'}  (Android)
-   iOS: BUILDS/{ipa_name or 'IPA not attached'} (unsigned - needs signing)
+1. Read  DOCS/HANDOVER.md           (what is inside, what to check first)
+2. Read  DOCS/LICENSE-INVENTORY.md  (rights review REQUIRED before any sale)
+3. Build DOCS/BUILD.md              (tests, desktop simulator, signed APK, iOS, UE5)
+4. Android: install BUILDS/{apk.name if apk else 'no-apk-built.apk'}
+   iOS:     {('BUILDS/' + ipa_name + ' (unsigned - needs signing before install)') if ipa_name else 'no IPA in this archive - .github/workflows/build-ipa.yml produces it in ~15 min on a macOS runner (see DOCS/BUILD.md)'}
 
 Everything is included: full C++20 / Java / iOS / UE5 source, all original
 textures, models, audio, splash art, the Linux desktop simulator, CI workflows
@@ -401,13 +402,13 @@ Version **{version}** · packaged {date}
 
 | المسار | المحتوى |
 | --- | --- |
-| `code/AlgiersNative/` | المشروع الكامل: C++20 NDK + OpenGL ES 3.0 + Java/JNI + واجهة UE5 (`Source/ElBahdja`) + هدف iOS |
-| `code/simulator/` | لاعب سطح المكتب على Linux (OpenGL/ANGLE) للتجربة السريعة بدون هاتف |
-| `assets/AlgiersNative/Content/` | كل الخامات والمجسمات والأصوات **بالدقة الأصلية** |
+| `ALGER-HOMTI/` | المشروع الكامل القابل للبناء: C++20 NDK + OpenGL ES 3.0 + Java/JNI + واجهة UE5 (`Source/ElBahdja`) + هدف iOS + `Content/` بكل الأصول |
+| `SIMULATOR/` | لاعب سطح المكتب على Linux (OpenGL/ANGLE) للتجربة السريعة بدون هاتف |
+| `ALGER-HOMTI/Content/` | كل الخامات والمجسمات والأصوات **بالدقة الأصلية** + `ModelsLite/` المحسّن |
 | `BUILDS/` | `{apk.name if apk else 'لا يوجد APK'}` {('+ `' + ipa_name + '`') if ipa_name else '(الـ IPA يُبنى من CI كما في DOCS/BUILD.md)'} |
-| `docs/BUILD.md` | خطوات البناء الكاملة بدون Gradle |
-| `docs/LICENSE-INVENTORY.md` | جرد التراخيص والأصول — **يجب مراجعته قبل البيع التجاري** |
-| `docs/ASSET-MANIFEST.csv` | جدول كل أصل: المسار، النوع، الحجم، SHA-256 |
+| `DOCS/BUILD.md` | خطوات البناء الكاملة بدون Gradle |
+| `DOCS/LICENSE-INVENTORY.md` | جرد التراخيص والأصول — **يجب مراجعته قبل البيع التجاري** |
+| `DOCS/ASSET-MANIFEST.csv` | جدول كل أصل: المسار، النوع، الحجم، SHA-256 |
 
 ## ما تم تسليمه
 - **كود كامل يعمل**: `make test` يمرّ بنجاح (66 + 28 اختبار وحدة، WorldValidator 0 مخالفات)
@@ -418,7 +419,7 @@ Version **{version}** · packaged {date}
 ## ملاحظات استلام (Read-me-first)
 1. **التراخيص**: بعض المجسمات من مصدر CC0 (Khronos/Innerscene)، وبعض التسجيلات
    الصوتية (أذان/شعبي) من `mohsalvi/adhan-audio` **بدون ملف ترخيص صريح** — راجعها
-   مع المستشار القانوني قبل أي بيع أو نشر تجاري. التفاصيل في `docs/LICENSE-INVENTORY.md`.
+   مع المستشار القانوني قبل أي بيع أو نشر تجاري. التفاصيل في `DOCS/LICENSE-INVENTORY.md`.
 2. **الاسم والعلامة**: «الجزائر حومتي / ALGER HOMTI» علامة المشروع الأصلية؛ البيع لا
    ينقل حقوق طرف ثالث.
 3. **بيانات التوقيع**: ملف الـ keystore ليس داخل الحزمة (لأسباب أمنية). إن أردت
@@ -439,13 +440,13 @@ def build_text() -> str:
 
 ## 1. Host tests (no device needed)
 ```bash
-cd code/AlgiersNative
+cd ALGER-HOMTI
 make test          # 66 core + 28 render + quality-tier + WorldValidator
 ```
 
 ## 2. Desktop simulator (Linux)
 ```bash
-cd code/simulator
+cd SIMULATOR
 ./build.sh && ./run_local.sh
 ```
 
@@ -455,7 +456,7 @@ clang r522817. All are resolved from `build/host-toolchain` if present, otherwis
 `$ANDROID_SDK_ROOT` / `$JAVA_HOME`. `Tools/toolchain_setup.md` documents the offline recipe.
 
 ```bash
-cd code/AlgiersNative
+cd ALGER-HOMTI
 ./Tools/build_apk.sh              # stages assets -> WebP/OGG -> clang -> dex -> aapt2 -> zip -> sign -> verify
 python3 Tools/verify_apk.py       # 24 structural checks
 ```
@@ -470,7 +471,7 @@ WAV→OGG q3, oversized MP3→mono OGG, and `Tools/glb_optimize.py` builds
 untouched** — change the tier caps and rebuild to trade size for fidelity.
 
 ## 4. UE5 / iOS
-- `code/AlgiersNative/ElBahdja.uproject` + `Source/ElBahdja` target UE5.5+.
+- `ALGER-HOMTI/ElBahdja.uproject` + `Source/ElBahdja` target UE5.5+.
 - iOS: `ALGER-HOMTI/iOS/` is an XcodeGen/Metal target. `project.yml` regenerates the
   project (`xcodegen generate`), then `xcodebuild -scheme Game -sdk iphoneos`.
   An **unsigned** arm64 IPA installs only on a jailbroken device or via a
@@ -511,8 +512,7 @@ def license_text(asset_files) -> str:
 def license_md() -> str:
     return """# Third-party provenance
 
-Fully detailed in `code/AlgiersNative/CREDITS.md` (shipped at
-`code/AlgiersNative/CREDITS.md`) and `docs/LICENSE-INVENTORY.md`.
+Fully detailed in `ALGER-HOMTI/CREDITS.md` and `DOCS/LICENSE-INVENTORY.md`.
 
 Summary:
 - CC0-1.0: GitHub-hosted sample models (Khronos, Innerscene), AmbientCG textures.

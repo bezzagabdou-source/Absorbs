@@ -113,8 +113,13 @@ sha256 للأرشيف الكامل:
 """, encoding="utf-8")
 
     # ---- commit + push (git is the only working upload path) ---------------
+    # The archive itself is >100 MB and GitHub rejects it; only the parts,
+    # the checksum and the how-to are committed.
     rel_dist = dist.relative_to(REPO)
-    run(["git", "add", "-f", str(rel_dist)])
+    total = src.stat().st_size
+    run(["git", "add", "-f", str(dist / "HOW-TO-DOWNLOAD.txt"),
+         str(dist / (src.name + ".sha256"))])
+    run(["git", "add", "-f"] + [str(p) for p in parts])
     diff = subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=REPO,
                           capture_output=True, text=True).stdout.strip()
     if diff:
