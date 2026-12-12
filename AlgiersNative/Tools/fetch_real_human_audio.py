@@ -574,8 +574,10 @@ def main() -> int:
         return 2
     synth_only = "--synth-only" in sys.argv[2:]
 
-    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
-        print("[ERROR] ffmpeg and ffprobe are required!")
+    # ffprobe is optional: probe_duration() falls back to parsing ffmpeg's stderr.
+    # Only ffmpeg is a hard requirement (transcoding + loudness normalisation).
+    if not shutil.which("ffmpeg"):
+        print("[ERROR] ffmpeg is required (ffprobe is optional)!")
         return 1
 
     base_dir = Path(sys.argv[1])

@@ -363,7 +363,9 @@ def stage_textures(dst: Path) -> int:
     try:
         from PIL import Image
     except ImportError:
-        # no Pillow: ship the originals rather than nothing
+        # No Pillow: ship the originals rather than nothing…
+        print("    !! Pillow missing — textures are staged as-is "
+              "(`pip install pillow` restores WebP: 62 MB -> 7 MB)")
         for f in sorted(sdir.rglob("*")):
             if f.is_file():
                 out = ddir / f.relative_to(sdir)
@@ -479,22 +481,29 @@ def synth_missing_audio(dst: Path) -> dict:
             exe = imageio_ffmpeg.get_ffmpeg_exe()
             bindir = Path("/tmp/elbahdja-ffbin")
             bindir.mkdir(exist_ok=True)
-            for name in ("ffmpeg", "ffprobe"):
-                link = bindir / name
-                if link.exists() or link.is_symlink():
-                    link.unlink()
-                link.symlink_to(exe)
+            link = bindir / "ffmpeg"
+            if link.exists() or link.is_symlink():
+                link.unlink()
+            link.symlink_to(exe)
+            # ffprobe is NOT faked: the generator falls back to parsing ffmpeg's
+            # own stderr when the real ffprobe binary is absent.
             env["PATH"] = f"{bindir}:{env.get('PATH', '')}"
     except Exception:
+        print("    !! no ffmpeg found — skipping real voice/SFX generation "
+              "(`pip install imageio-ffmpeg` restores it)")
         return out
 
     script = ROOT / "Tools" / "fetch_real_human_audio.py"
     if not script.exists():
         return out
     try:
-        subprocess.run([sys.executable, str(script), str(adir), "--synth-only"],
-                       check=False, env=env, capture_output=True, timeout=900)
-    except Exception:
+        r = subprocess.run([sys.executable, str(script), str(adir), "--synth-only"],
+                           check=False, env=env, capture_output=True, timeout=900)
+        if r.returncode != 0:
+            tail = (r.stderr or r.stdout or b"").decode("utf-8", "ignore")[-400:]
+            print(f"    !! voice/SFX generator exited {r.returncode}: {tail.strip()[:200]}")
+    except Exception as exc:
+        print(f"    !! voice/SFX generator failed: {exc}")
         return out
 
     # .m4a -> .ogg so the Android inventory scan sees them
