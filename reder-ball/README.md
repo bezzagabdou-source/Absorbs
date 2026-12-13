@@ -40,6 +40,22 @@ reder-ball/
 
 ---
 
+## ⬇️ تحميل جاهز (يبنيهما GitHub Actions تلقائياً)
+
+كل دفع جديد يبني الملفين على خوادم GitHub وينشرهما في إصدار المشروع:
+
+**📦 الإصدار:** https://github.com/bezzagabdou-source/Absorbs/releases/tag/reder-ball-latest
+
+| الملف | الحجم | ملاحظات |
+|---|---|---|
+| `app-debug.apk` | ~12.9 MB | يُثبَّت مباشرة على أي أندرويد 7.0+ (فعّل "مصادر غير معروفة") |
+| `RederBall-unsigned.ipa` | ~44 KB | iOS بدون توقيع — يُعاد توقيعه بـ Xcode أو AltStore/Sideloadly |
+
+سير العمل: `.github/workflows/reder-ball.yml`
+(محرك C++ يُبني عبر NDK/CMake على Linux · تطبيق iOS يُبنى بـ Xcode على macOS · ثم يُرفقا للإصدار).
+
+---
+
 ## 📱 بناء APK (Android Studio)
 
 1. افتح مجلد `android/` في **Android Studio** (Hedgehog أو أحدث).
