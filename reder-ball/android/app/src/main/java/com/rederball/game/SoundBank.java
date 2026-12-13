@@ -21,18 +21,28 @@ public final class SoundBank {
 
     public static final int WHISTLE = 0, KICK = 1, CROWD = 2, NET = 3, CROWD_GOAL = 4;
 
-    public void load(final Runnable onReady) {
+    /** SoundPool لا يقبل InputStream — نكتب الـ WAV إلى ملف مؤقت ثم نحمّله بالمسار. */
+    public void load(final android.content.Context ctx, final Runnable onReady) {
         new Thread(() -> {
             try {
-                ids[WHISTLE] = pool.load(new java.io.ByteArrayInputStream(whistleWav()), 1);
-                ids[KICK]     = pool.load(new java.io.ByteArrayInputStream(kickWav()), 1);
-                ids[CROWD]    = pool.load(new java.io.ByteArrayInputStream(crowdWav()), 1);
-                ids[NET]      = pool.load(new java.io.ByteArrayInputStream(netWav()), 1);
-                ids[CROWD_GOAL]= pool.load(new java.io.ByteArrayInputStream(crowdGoalWav()), 1);
+                java.io.File dir = ctx.getCacheDir();
+                ids[WHISTLE]   = pool.load(write(dir, "rb_whistle.wav", whistleWav()), 1);
+                ids[KICK]      = pool.load(write(dir, "rb_kick.wav", kickWav()), 1);
+                ids[CROWD]     = pool.load(write(dir, "rb_crowd.wav", crowdWav()), 1);
+                ids[NET]       = pool.load(write(dir, "rb_net.wav", netWav()), 1);
+                ids[CROWD_GOAL]= pool.load(write(dir, "rb_goal.wav", crowdGoalWav()), 1);
                 ready = true;
                 if (onReady != null) onReady.run();
             } catch (Throwable t) { /* يبقى الصوت صامتاً */ }
         }, "soundbank").start();
+    }
+
+    private static String write(java.io.File dir, String name, byte[] data) throws java.io.IOException {
+        java.io.File f = new java.io.File(dir, name);
+        try (java.io.FileOutputStream fos = new java.io.FileOutputStream(f)) {
+            fos.write(data);
+        }
+        return f.getAbsolutePath();
     }
 
     public void play(int id, float vol, float rate) {

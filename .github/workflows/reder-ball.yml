@@ -71,7 +71,7 @@ jobs:
             grep -A 12 "What went wrong" build.log | head -30
             grep -E "error:|FAILED|Could not|Execution failed" build.log | head -30
             echo "==========================="
-            JAVAC=$(grep -E "error:|\.java:[0-9]+:" build.log | head -25 | tr '\n' ' ' | cut -c1-2800)
+            JAVAC=$(grep -A 3 "error:" build.log | head -60 | tr '\n' ' | ' | cut -c1-2800)
             MSG=$(grep -A 12 "What went wrong" build.log | head -20 | tr '\n' ' ' | cut -c1-1500)
             [ -n "$JAVAC" ] && echo "::error title=Java compile errors::$JAVAC"
             echo "::error title=Gradle build failed::$MSG"

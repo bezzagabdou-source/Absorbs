@@ -106,7 +106,7 @@ public class GameSurfaceView extends GLSurfaceView implements GLSurfaceView.Rend
         engine.create();
         engine.reset(homeIdx, awayIdx);
         engine.setControlled(3);
-        sounds.load(null);
+        sounds.load(getContext(), null);
         lastNs = System.nanoTime();
     }
 
