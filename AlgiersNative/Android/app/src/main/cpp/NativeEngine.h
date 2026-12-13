@@ -401,6 +401,8 @@ struct AlgerianNpc
     float targetYawRad = 0.0f;
     float walkSpeed = 1.45f;
     float gaitPhase = 0.0f;
+    float headLookYawRad = 0.0f;
+    float headLookPitchRad = 0.0f;
     float stateTimer = 0.0f;
     float actionPhase = 0.0f;
     float waveTimer = 0.0f;
@@ -581,6 +583,7 @@ public:
     void SetQuality(int qualityLevel);
     void SetTimeOfDay(int preset);
     void SetPaused(bool paused);
+    void SetCustomWaypoint(float x, float z, bool enabled);
 
     void UploadExternalMesh(int slot, const float* pnuVerts, int vertCount,
                             const uint32_t* indices, int indexCount,
@@ -785,6 +788,8 @@ private:
     // Input & thread-safe telemetry/audio queues
     mutable std::mutex inputMtx_;
     TouchInputState input_;
+    bool customWaypointEnabled_ = false;
+    Core::Vec2 customWaypointXZ_{};
     std::vector<int> audioQueue_;
     mutable std::mutex hudMtx_;
     std::vector<float> hudSnapshot_;
@@ -830,7 +835,7 @@ private:
         GLint uUseShadow = -1, uShadowTexel = -1, uHasCascade1 = -1, uNightFactor = -1, uTime = -1;
         GLint uScreenParams = -1;
         GLint uCamPos = -1, uSunDir = -1, uSunColor = -1, uSkyColor = -1, uBounceColor = -1;
-        GLint uFogColor = -1, uFogStart = -1, uFogEnd = -1, uExposure = -1, uVibrance = -1;
+        GLint uFogColor = -1, uFogStart = -1, uFogEnd = -1, uExposure = -1, uVibrance = -1, uRain = -1;
         GLint uPt0PosR = -1, uPt0Col = -1, uPt1PosR = -1, uPt1Col = -1, uPt2PosR = -1, uPt2Col = -1;
         GLint uAlbedoTex = -1, uShadowMap = -1, uLacosteTex = -1, uEnvMap = -1;
     } pbrLoc_{};

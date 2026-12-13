@@ -220,6 +220,7 @@ public final class NativeBridge {
     public static native void nativeSetQuality(int qualityLevel);
     public static native void nativeSetTimeOfDay(int preset);
     public static native void nativeSetPaused(boolean paused);
+    public static native void nativeSetCustomWaypoint(float x, float z, boolean enabled);
     public static native void nativeSetMoveStick(float x, float y);
     public static native void nativeSetDrivingControls(float throttle, float brake, float steer,
                                                        boolean handbrake, boolean wheelie);

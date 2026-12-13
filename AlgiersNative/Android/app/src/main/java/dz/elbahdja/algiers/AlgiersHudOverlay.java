@@ -31,6 +31,7 @@ public final class AlgiersHudOverlay extends View {
         void onOpenHanoutOmar();
         void onOpenVehicleShowroom();
         void onOpenWeaponArmory();
+        void onOpenWorldMap();
     }
 
     private static final String[] MISSION_TITLES_AR = {
@@ -126,6 +127,8 @@ public final class AlgiersHudOverlay extends View {
     private String plateStr = "الجزائر 16";
     private String vehNameAr = "على الأقدام · Lacoste";
     private boolean audioMuted = false;
+    private boolean customWaypointEnabled = false;
+    private float customWaypointX, customWaypointZ;
 
     // Subtitle banner state
     private volatile String subAr = "";
@@ -161,6 +164,13 @@ public final class AlgiersHudOverlay extends View {
         pText.setTextAlign(Paint.Align.CENTER);
         pText.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
         pSub.setTextAlign(Paint.Align.CENTER);
+    }
+
+    public void setCustomWaypoint(float x, float z, boolean enabled) {
+        customWaypointX = x;
+        customWaypointZ = z;
+        customWaypointEnabled = enabled;
+        postInvalidateOnAnimation();
     }
 
     public void updateTelemetry(float[] snapshot, String plate, String vehName, boolean muted) {
@@ -368,6 +378,13 @@ public final class AlgiersHudOverlay extends View {
             case MotionEvent.ACTION_POINTER_DOWN: {
                 float x = ev.getX(idx);
                 float y = ev.getY(idx);
+                float mapR = 52f * dp;
+                float mapCx = 14f * dp + mapR;
+                float mapCy = 14f * dp + mapR;
+                if (Math.hypot(x - mapCx, y - mapCy) <= mapR) {
+                    if (hudListener != null) hudListener.onOpenWorldMap();
+                    return true;
+                }
                 TouchBtn hit = (ctxKey == 4) ? null : hitTestButton(x, y);
                 if (hit != null) {
                     hit.pressed = true;
@@ -751,6 +768,22 @@ public final class AlgiersHudOverlay extends View {
             }
         }
 
+        // User-selected destination from the interactive native map.
+        if (customWaypointEnabled) {
+            float ux = cx + (customWaypointX - px) * scale;
+            float uz = cy + (customWaypointZ - pz) * scale;
+            float ud = (float)Math.hypot(ux - cx, uz - cy);
+            if (ud > rad - 7f * dp && ud > 1f) {
+                ux = cx + (ux - cx) * (rad - 7f * dp) / ud;
+                uz = cy + (uz - cy) * (rad - 7f * dp) / ud;
+            }
+            pStroke.setColor(0xAA20D9FF); pStroke.setStrokeWidth(1.8f * dp);
+            c.drawLine(cx, cy, ux, uz, pStroke);
+            drawRadarDot(c, ux, uz, 5.0f * dp, 0xFF20D9FF);
+            pStroke.setColor(Color.WHITE); pStroke.setStrokeWidth(1.3f * dp);
+            c.drawCircle(ux, uz, 7.2f * dp, pStroke);
+        }
+
         // Player directional arrow (yaw=0 faces North/-Z -> up on radar)
         c.save();
         c.translate(cx, cy);
@@ -765,6 +798,11 @@ public final class AlgiersHudOverlay extends View {
         c.drawPath(tmpPath, pFill);
         c.restore();
 
+        pText.setColor(0xFFF2FFF8);
+        pText.setTextSize(7.5f * dp);
+        pText.setTypeface(Typeface.DEFAULT_BOLD);
+        pText.setTextAlign(Paint.Align.CENTER);
+        c.drawText("🗺 MAP", cx, cy + rad - 5.0f * dp, pText);
         c.restore();
 
         // v7.0.0 AAA Golden-Brass Dzair Radar Bezel Ring (matches IMG_2728-2730!)

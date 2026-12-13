@@ -96,7 +96,7 @@ inline constexpr TimeOfDayPalette kTimeOfDayPalettes[4] = {
         {0.68f, 0.82f, 0.94f},
         {1.00f, 0.96f, 0.86f},
         165.0f, 920.0f,
-        0.96f, 1.20f, 0.0f
+        0.96f, 1.26f, 0.0f
     },
     // 1: GoldenSunset (Warm Mediterranean late-afternoon Algiers sunset — rich golden sun + crisp blue-slate shade, zero muddy wash!)
     {
@@ -109,7 +109,7 @@ inline constexpr TimeOfDayPalette kTimeOfDayPalettes[4] = {
         {0.92f, 0.72f, 0.50f},
         {1.00f, 0.86f, 0.58f},
         142.0f, 840.0f,
-        0.98f, 1.18f, 0.08f
+        0.98f, 1.23f, 0.08f
     },
     // 2: AlgiersNight (Crisp blue-silver Mediterranean moonlight + rich warm streetlamp/window contrast!)
     {
@@ -135,7 +135,7 @@ inline constexpr TimeOfDayPalette kTimeOfDayPalettes[4] = {
         {0.90f, 0.72f, 0.51f},
         {1.00f, 0.85f, 0.59f},
         110.0f, 610.0f,
-        0.99f, 1.04f, 0.18f
+        0.99f, 1.10f, 0.18f
     }
 };
 

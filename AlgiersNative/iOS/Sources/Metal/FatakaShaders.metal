@@ -428,6 +428,7 @@ fragment float4 fataka_pbr_fragment(
     float rough = clamp(draw.roughness, 0.05, 1.0);
     float metal = draw.metallic;
     float coatScale = 1.0; // v21.0.0 FORZA-GRADE: paint finish scales the clearcoat layer
+    float rainWetRoad = 0.0;
     float3 emissive = draw.emissive.rgb;
 
     // Material-class finish (matches GLES3 material table 1..12)
@@ -456,7 +457,12 @@ fragment float4 fataka_pbr_fragment(
             sin(in.worldPos.x * 0.075 + sin(in.worldPos.z * 0.055) * 1.2) *
             cos(in.worldPos.z * 0.068 - cos(in.worldPos.x * 0.048) * 1.1) * 0.5 + 0.5);
         albedo *= mix(float3(0.96, 0.94, 0.91), float3(0.82, 0.81, 0.80), dampPatch * 0.32) * tireTrack * (0.96 + 0.04 * macroN);
+        float puddleField = sin(in.worldPos.x * 0.11 + sin(in.worldPos.z * 0.07) * 1.4)
+                          * cos(in.worldPos.z * 0.095 - sin(in.worldPos.x * 0.06) * 1.2);
+        rainWetRoad = clamp(frame.pad0, 0.0, 1.0) * smoothstep(0.48, 0.82, puddleField);
+        albedo *= mix(1.0, 0.73, rainWetRoad * 0.42);
         rough = clamp(mix(0.86, 0.52, dampPatch * 0.50), 0.48, 0.94);
+        rough = mix(rough, 0.20, rainWetRoad * 0.82);
     }
     else if (draw.matKind > 3.5 && draw.matKind < 4.5)
     {
@@ -892,6 +898,12 @@ fragment float4 fataka_pbr_fragment(
     float3 envSpecCol = mix(float3(specLuma), envSpecRaw, mix(0.54, 0.78, metal));
     float iblGain = mix(0.52, 0.92, metal) * mix(1.0, 0.42, rough * rough);
     ambient += envSpecCol * F_ibl * iblGain * mix(0.58, 1.0, shadow) + clearcoatEnv;
+    if (rainWetRoad > 0.01)
+    {
+        float wetFresnel = 0.025 + 0.72 * pow(1.0 - ndv, 5.0);
+        float3 wetSky = envMap.sample(linearSampler, reflect(-V, N), level(mix(2.6, 0.65, rainWetRoad))).rgb * 2.0;
+        ambient += wetSky * wetFresnel * rainWetRoad * 0.22;
+    }
 
     // Dynamic point lights (0 = flame/muzzle, 1 = vehicle LEDs, 2 = police beacon)
     float3 ptLight = float3(0.0);
@@ -1459,13 +1471,14 @@ vertex WaterVertexOut fataka_water_vertex(
 static float waveHeight(float2 p, float t, float rain)
 {
     float h = 0.0;
-    // Fine, rain-driven ripple field rides over the broad Mediterranean swells.
-    h += sin(p.x * 1.75 + p.y * 1.31 - t * 5.4) * 0.018 * clamp(rain, 0.0, 1.0);
+    // Cross-swell field + progressively finer capillary ripples; rain strengthens short wind-skewed rings.
     h += sin(p.x * 0.16 + p.y * 0.12 - t * 1.75) * 0.34;
     h += cos(p.y * 0.24 - p.x * 0.18 - t * 1.42) * 0.26;
     h += sin((p.x + p.y * 1.25) * 0.48 + t * 2.45) * 0.14;
     h += cos((p.x * 1.35 - p.y) * 0.86 - t * 3.10) * 0.08;
     h += sin((p.x * 2.1 + p.y * 1.9) * 0.92 + t * 3.85) * 0.04;
+    h += sin(p.x * 1.75 + p.y * 1.31 - t * 5.4) * (0.018 + 0.018 * clamp(rain, 0.0, 1.0));
+    h += cos(p.x * 3.1 - p.y * 2.4 + t * 6.2) * (0.010 + 0.010 * clamp(rain, 0.0, 1.0));
     return h;
 }
 
@@ -1526,9 +1539,14 @@ fragment float4 fataka_water_fragment(
     // Wind whitecaps on open-sea swells + lacy shoreline breaking foam
     float cap = smoothstep(0.76, 0.98, in.crest) * smoothstep(0.32, 0.68, hC + 0.3) * (1.0 - clamp(dist / 650.0, 0.0, 1.0));
     float surfWave = 0.5 + 0.5 * sin(in.worldPos.z * 0.62 - t * 3.1 + sin(p.x * 0.19) * 1.8);
-    float shoreFoam = smoothstep(-400.0, -366.0, in.worldPos.z) * smoothstep(0.30, 0.85, surfWave);
-    float foamAmt = clamp(shoreFoam * 0.62 + cap * 0.24, 0.0, 0.72);
-    col = mix(col, float3(0.74, 0.86, 0.92), foamAmt);
+    float foamDetail = 0.5 + 0.5 * sin(p.x * 1.10 + sin(p.y * 0.62 + t * 1.35) * 1.8)
+                                  * cos(p.y * 1.34 - t * 1.16);
+    float shoreBand = smoothstep(-405.0, -388.0, in.worldPos.z) * (1.0 - smoothstep(-372.0, -359.0, in.worldPos.z));
+    float shoreFoam = shoreBand * smoothstep(0.26, 0.78, surfWave) * smoothstep(0.22, 0.76, foamDetail);
+    float rainFoam = rain * smoothstep(0.72, 0.96, in.crest) * 0.12;
+    float foamAmt = clamp(shoreFoam * 0.70 + cap * 0.24 + rainFoam, 0.0, 0.78);
+    float3 foamColor = mix(float3(0.78, 0.89, 0.94), float3(0.62, 0.73, 0.82), rain * 0.32);
+    col = mix(col, foamColor, foamAmt);
 
     float fogT = clamp((dist - 460.0) / 1780.0, 0.0, 0.82);
     col = mix(col, frame.fogColorFogStart.rgb, fogT);

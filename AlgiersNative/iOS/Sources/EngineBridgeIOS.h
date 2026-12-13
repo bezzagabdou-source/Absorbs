@@ -37,6 +37,7 @@ void DzEngine_RenderFrame(DzEngineHandle* h, float dtSec);
 void DzEngine_SetQuality(DzEngineHandle* h, int qualityLevel);
 void DzEngine_SetTimeOfDay(DzEngineHandle* h, int preset);
 void DzEngine_SetPaused(DzEngineHandle* h, int paused);
+void DzEngine_SetCustomWaypoint(DzEngineHandle* h, float x, float z, int enabled);
 
 void DzEngine_UploadTextureRGBA(DzEngineHandle* h, int slot, int width, int height, const uint8_t* rgbaPixels);
 void DzEngine_UploadExternalMesh(DzEngineHandle* h, int slot,

@@ -1,0 +1,118 @@
+name: El Bahdja Native C++20 CI
+
+on:
+  push:
+    paths:
+      - 'AlgiersNative/**'
+      - '.github/workflows/elbahdja-native-ci.yml'
+  pull_request:
+    paths:
+      - 'AlgiersNative/**'
+      - '.github/workflows/elbahdja-native-ci.yml'
+  workflow_dispatch:
+
+jobs:
+  build-test-assets:
+    name: Build C++20 Core, Run 83 Tests + WorldValidator & Validate Pipeline
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: AlgiersNative
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ make python3 glslang-tools
+
+      - name: Validate ALL 12 OpenGL ES 3.00 shaders with Khronos glslangValidator
+        run: |
+          python3 Tools/validate_shaders.py
+
+      - name: Compile C++20 core & tools with strict warnings-as-errors
+        run: |
+          make clean
+          make CXXFLAGS="-std=c++20 -O2 -Wall -Wextra -Wpedantic -Werror -ISource/ElBahdjaCore/Public" all
+          ./build/test_core
+          ./build/test_humanskin
+          ./build/test_security
+          ./build/WorldValidator
+
+      - name: Validate JSON data manifests
+        run: |
+          python3 -m json.tool Data/algiers_districts.json > /dev/null
+          python3 -m json.tool Data/algerian_voice_lines.json > /dev/null
+          python3 -m json.tool Data/algerian_memes_web_manifest.json > /dev/null
+          python3 -m json.tool ElBahdja.uproject > /dev/null
+
+      - name: Run AssetForge (34 GLB incl. v20.2 Bordj El Kiffan + v21 hyperbikes) + 10 GitHub CC0 Cars, AudioSynth (29 WAV), PreviewRenderer & PBR generator
+        run: |
+          make assets audio renders pbr
+          test "$(ls -1 Content/Models/*.glb | wc -l)" -eq 47
+          test "$(ls -1 Content/Audio/*.wav | wc -l)" -eq 29
+          test "$(ls -1 Content/Renders/*.png | wc -l)" -eq 4
+
+      - name: Upload preview renders artifact (viewable from iPhone/browser)
+        uses: actions/upload-artifact@v4
+        with:
+          name: elbahdja-pbr-renders
+          path: AlgiersNative/Content/Renders/*.png
+
+  publish-ios-preview:
+    name: Publish public v24.1.0 iOS preview download
+    if: github.event_name == 'push' && github.ref == 'refs/heads/arena/c7db1089-absorbs' && contains(github.event.head_commit.message, '[publish-ios-preview]')
+    needs: build-test-assets
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download verified arm64 IPA from successful iOS CI run
+        uses: actions/download-artifact@v4
+        with:
+          name: Game-ipa-iOS-arm64-v24.1.0-Unsigned
+          path: /tmp/ios-release
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 48651240294
+
+      - name: Publish as a non-latest prerelease with a direct IPA asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          IPA=/tmp/ios-release/Game.ipa
+          TAG="elbahdja-v24.1.0-preview.1"
+          test -s "$IPA"
+          printf '%s\n' \
+            'Built as arm64 for iOS 16+ by GitHub Actions run 48651240294.' \
+            'Includes the swept vehicle collision update and Android child-NPC removal.' \
+            'This is a non-latest preview release, not the official latest release.' \
+            'The IPA is unsigned and requires signing before normal iPhone installation.' > /tmp/ios-preview-notes.md
+
+          published=0
+          for attempt in 1 2 3 4; do
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              if gh release upload "$TAG" "$IPA" --clobber; then
+                published=1
+                break
+              fi
+            else
+              if gh release create "$TAG" "$IPA" --target "$GITHUB_SHA" \
+                   --title "ALGER HOMTI v24.1.0 Preview 1 — Unsigned iOS IPA" \
+                   --notes-file /tmp/ios-preview-notes.md --prerelease; then
+                published=1
+                break
+              fi
+            fi
+            echo "::warning::Direct IPA release publish attempt ${attempt} failed; retrying in 20s."
+            sleep 20
+          done
+          if [ "$published" != "1" ]; then
+            echo "::error::Failed to publish the direct IPA asset after 4 attempts."
+            exit 1
+          fi
+          gh release view "$TAG" --json assets --jq '.assets[] | "RELEASE ASSET: \(.name) \(.size) bytes \(.url)"'

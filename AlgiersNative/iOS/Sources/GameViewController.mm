@@ -381,15 +381,41 @@ static const HanoutItem kHanoutItems[14] = {
     float _tel[213];
     BOOL _ready;
     int _tick;
+    BOOL _customWaypointEnabled;
+    float _customWaypointX;
+    float _customWaypointZ;
 }
+@property(nonatomic, copy) void (^onMapTap)(float x, float z);
 - (void)updateTelemetry:(const float *)tel;
+- (void)setCustomWaypointX:(float)x z:(float)z enabled:(BOOL)enabled;
 @end
 
 @implementation DzRadarView
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
-    if (self) { self.backgroundColor = [UIColor clearColor]; self.userInteractionEnabled = NO; }
+    if (self) {
+        self.backgroundColor = [UIColor clearColor];
+        self.userInteractionEnabled = YES;
+        UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(onMapTapGesture:)];
+        [self addGestureRecognizer:tap];
+    }
     return self;
+}
+- (void)onMapTapGesture:(UITapGestureRecognizer *)tap {
+    if (tap.state != UIGestureRecognizerStateEnded || !_ready || !self.onMapTap) return;
+    CGPoint pt = [tap locationInView:self];
+    const float rad = (float)(fmin(self.bounds.size.width, self.bounds.size.height) * 0.5 - 5.0);
+    const float dx = (float)pt.x - (float)self.bounds.size.width * 0.5f;
+    const float dz = (float)pt.y - (float)self.bounds.size.height * 0.5f;
+    const float scale = rad / 220.0f;
+    if (scale <= 0.0f || hypotf(dx, dz) > rad) return;
+    const float wx = _tel[0] + ((float)pt.x - (float)self.bounds.size.width * 0.5f) / scale;
+    const float wz = _tel[2] + ((float)pt.y - (float)self.bounds.size.height * 0.5f) / scale;
+    self.onMapTap(wx, wz);
+}
+- (void)setCustomWaypointX:(float)x z:(float)z enabled:(BOOL)enabled {
+    _customWaypointX = x; _customWaypointZ = z; _customWaypointEnabled = enabled;
+    [self setNeedsDisplay];
 }
 - (void)updateTelemetry:(const float *)tel {
     if (!tel) return;
@@ -479,6 +505,16 @@ static const HanoutItem kHanoutItems[14] = {
             CGContextFillEllipseInRect(ctx, CGRectMake(wp.x - pr, wp.y - pr, pr * 2, pr * 2));
         }
 
+        // Custom user waypoint selected by tapping the native radar map (cyan).
+        if (_customWaypointEnabled) {
+            CGPoint userWp = mapPt(_customWaypointX, _customWaypointZ, true);
+            CGContextSetStrokeColorWithColor(ctx, ColHex(0xFF20D9FF).CGColor);
+            CGContextSetLineWidth(ctx, 1.4);
+            CGContextStrokeEllipseInRect(ctx, CGRectMake(userWp.x - 5.4, userWp.y - 5.4, 10.8, 10.8));
+            CGContextSetFillColorWithColor(ctx, ColHex(0xFF20D9FF).CGColor);
+            CGContextFillEllipseInRect(ctx, CGRectMake(userWp.x - 2.4, userWp.y - 2.4, 4.8, 4.8));
+        }
+
         // Player heading arrow (rotates with Lama / car yaw!)
         CGContextSaveGState(ctx);
         CGContextTranslateCTM(ctx, cx, cy);
@@ -507,6 +543,94 @@ static const HanoutItem kHanoutItems[14] = {
     CGContextSetLineWidth(ctx, wanted > 0 ? 2.4 : 1.8);
     CGContextAddArc(ctx, cx, cy, r, 0, M_PI * 2.0, 0);
     CGContextStrokePath(ctx);
+}
+@end
+
+@interface DzWorldMapView : UIView
+@property(nonatomic) float playerX;
+@property(nonatomic) float playerZ;
+@property(nonatomic) float waypointX;
+@property(nonatomic) float waypointZ;
+@property(nonatomic) BOOL hasWaypoint;
+@property(nonatomic, copy) void (^onDestination)(float x, float z);
+@end
+
+@implementation DzWorldMapView
+- (instancetype)initWithFrame:(CGRect)frame {
+    self = [super initWithFrame:frame];
+    if (self) {
+        self.backgroundColor = ColHex(0xFF12688A);
+        self.layer.cornerRadius = 12;
+        self.layer.masksToBounds = YES;
+        self.userInteractionEnabled = YES;
+        [self addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(onMapTap:)]];
+    }
+    return self;
+}
+- (CGPoint)pointForX:(float)x z:(float)z {
+    const CGFloat nx = (x + 520.0f) / 1200.0f;
+    const CGFloat nz = (z + 430.0f) / 950.0f;
+    return CGPointMake(nx * self.bounds.size.width, nz * self.bounds.size.height);
+}
+- (void)onMapTap:(UITapGestureRecognizer *)tap {
+    if (tap.state != UIGestureRecognizerStateEnded) return;
+    CGPoint p = [tap locationInView:self];
+    const float x = -520.0f + (float)(p.x / fmax(self.bounds.size.width, 1.0)) * 1200.0f;
+    const float z = -430.0f + (float)(p.y / fmax(self.bounds.size.height, 1.0)) * 950.0f;
+    self.waypointX = x; self.waypointZ = z; self.hasWaypoint = YES;
+    [self setNeedsDisplay];
+    if (self.onDestination) self.onDestination(x, z);
+}
+- (void)drawRect:(CGRect)rect {
+    CGContextRef ctx = UIGraphicsGetCurrentContext();
+    if (!ctx) return;
+    const CGFloat w = rect.size.width, h = rect.size.height;
+    CGContextSetFillColorWithColor(ctx, ColHex(0xFF12688A).CGColor); CGContextFillRect(ctx, rect);
+    UIBezierPath *land = [UIBezierPath bezierPath];
+    [land moveToPoint:CGPointMake(0, h * 0.29)];
+    [land addCurveToPoint:CGPointMake(w, h * 0.27) controlPoint1:CGPointMake(w * 0.24, h * 0.17) controlPoint2:CGPointMake(w * 0.68, h * 0.39)];
+    [land addLineToPoint:CGPointMake(w, h)]; [land addLineToPoint:CGPointMake(0, h)]; [land closePath];
+    [ColHex(0xFF9DBD91) setFill]; [land fill];
+    [[UIColor colorWithRed:0.94 green:0.83 blue:0.54 alpha:1] setStroke];
+    UIBezierPath *coast = [UIBezierPath bezierPath]; coast.lineWidth = 2.0;
+    [coast moveToPoint:CGPointMake(0, h * 0.29)];
+    [coast addCurveToPoint:CGPointMake(w, h * 0.27) controlPoint1:CGPointMake(w * 0.24, h * 0.17) controlPoint2:CGPointMake(w * 0.68, h * 0.39)]; [coast stroke];
+    [[UIColor colorWithRed:1 green:0.91 blue:0.64 alpha:0.85] setStroke];
+    for (int i = 0; i < 5; ++i) {
+        UIBezierPath *road = [UIBezierPath bezierPath]; road.lineWidth = 2.4;
+        CGFloat y = h * (0.40 + i * 0.115); [road moveToPoint:CGPointMake(w * 0.035, y)];
+        [road addLineToPoint:CGPointMake(w * 0.97, y - h * 0.035)]; [road stroke];
+    }
+    [[UIColor colorWithWhite:1 alpha:0.48] setStroke];
+    for (int i = 0; i < 7; ++i) {
+        UIBezierPath *street = [UIBezierPath bezierPath]; street.lineWidth = 1.0;
+        CGFloat x = w * (0.08 + i * 0.14); [street moveToPoint:CGPointMake(x, h * 0.32)];
+        [street addLineToPoint:CGPointMake(x + w * 0.025, h * 0.97)]; [street stroke];
+    }
+    NSDictionary *sea = @{NSFontAttributeName:[UIFont systemFontOfSize:MAX(10.0, w * 0.028) weight:UIFontWeightBold], NSForegroundColorAttributeName:ColHex(0xFFE9F8FF)};
+    [@"البحر الأبيض المتوسط" drawAtPoint:CGPointMake(w * 0.5 - 60, h * 0.09) withAttributes:sea];
+    NSArray<NSDictionary *> *districts = @[
+        @{@"t":@"باب الوادي", @"x":@0.16, @"y":@0.42}, @{@"t":@"القصبة", @"x":@0.36, @"y":@0.49},
+        @{@"t":@"الجزائر الوسطى", @"x":@0.58, @"y":@0.50}, @{@"t":@"الحراش", @"x":@0.82, @"y":@0.59},
+        @{@"t":@"بولوغين", @"x":@0.19, @"y":@0.64}
+    ];
+    NSDictionary *districtStyle = @{NSFontAttributeName:[UIFont systemFontOfSize:MAX(9.0, w * 0.022) weight:UIFontWeightBold], NSForegroundColorAttributeName:ColHex(0xFF203928)};
+    for (NSDictionary *d in districts) {
+        NSString *name = d[@"t"];
+        CGSize size = [name sizeWithAttributes:districtStyle];
+        CGFloat x = [d[@"x"] doubleValue] * w, y = [d[@"y"] doubleValue] * h;
+        [name drawAtPoint:CGPointMake(x - size.width * 0.5, y) withAttributes:districtStyle];
+    }
+    CGPoint player = [self pointForX:self.playerX z:self.playerZ];
+    CGContextSetFillColorWithColor(ctx, ColHex(0xFFFFFFFF).CGColor); CGContextFillEllipseInRect(ctx, CGRectMake(player.x - 4, player.y - 4, 8, 8));
+    if (self.hasWaypoint) {
+        CGPoint target = [self pointForX:self.waypointX z:self.waypointZ];
+        CGContextSetStrokeColorWithColor(ctx, ColHex(0xFF20D9FF).CGColor); CGContextSetLineWidth(ctx, 3.0);
+        CGContextStrokeEllipseInRect(ctx, CGRectMake(target.x - 8, target.y - 8, 16, 16));
+        CGContextSetFillColorWithColor(ctx, ColHex(0xFF20D9FF).CGColor); CGContextFillEllipseInRect(ctx, CGRectMake(target.x - 3, target.y - 3, 6, 6));
+    }
+    NSDictionary *hint = @{NSFontAttributeName:[UIFont systemFontOfSize:MAX(9.0, w * 0.020) weight:UIFontWeightHeavy], NSForegroundColorAttributeName:ColHex(0xFF153621)};
+    [@"اضغط لتحديد وجهتك" drawAtPoint:CGPointMake(w * 0.5 - 55, h * 0.94) withAttributes:hint];
 }
 @end
 
@@ -670,6 +794,12 @@ static const HanoutItem kHanoutItems[14] = {
     UIView *_modalBg;
     UIView *_modalCard;
     UILabel *_hanoutBubbleLbl;
+    NSInteger _phoneTab;
+    NSString *_phoneContact;
+    BOOL _phoneSent;
+    BOOL _userWaypointEnabled;
+    float _userWaypointX;
+    float _userWaypointZ;
 }
 
 #pragma mark - Full-Screen Orientation & Hidden Status Bar
@@ -1347,7 +1477,7 @@ static const HanoutItem kHanoutItems[14] = {
     [_lobbyView addSubview:st];
 
     UILabel *kick = [[UILabel alloc] init];
-    kick.text = @"SUMMER UPDATE 22  ·  ALGIERS BAY  ·  OPEN WORLD";
+    kick.text = @"ALGER HOMTI V1  ·  NATIVE OPEN WORLD  ·  ALGIERS";
     kick.font = [UIFont systemFontOfSize:11 weight:UIFontWeightHeavy];
     kick.textColor = ColHex(0xFF42E8A4);
     [st addArrangedSubview:kick];
@@ -1367,11 +1497,17 @@ static const HanoutItem kHanoutItems[14] = {
     [st addArrangedSubview:tAr];
 
     UILabel *sub = [[UILabel alloc] init];
-    sub.text = @"صيف العاصمة · طريق ساحلي جديد · أحياء ومجسمات 3D · لاما والحومة";
+    sub.text = @"نهار مشمس · خريطة Waypoint تفاعلية · هاتف الحومة";
     sub.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightSemibold];
     sub.textColor = ColHex(0xE8EAF4FF);
     sub.adjustsFontSizeToFitWidth = YES;
     [st addArrangedSubview:sub];
+
+    UILabel *developer = [[UILabel alloc] init];
+    developer.text = @"المطور · abdelrezak bezzag";
+    developer.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBold];
+    developer.textColor = ColHex(0xFFFFD34F);
+    [st addArrangedSubview:developer];
 
     UIStackView *row = [[UIStackView alloc] init];
     row.axis = UILayoutConstraintAxisHorizontal;
@@ -1533,6 +1669,11 @@ static const HanoutItem kHanoutItems[14] = {
 
     // Top-left Radar + District + Stats beside it (exact Android layout -> huge open center screen!)
     _radar = [[DzRadarView alloc] init];
+    _radar.onMapTap = ^(float x, float z) {
+        (void)x; (void)z;
+        GameViewController *s = ws;
+        if (s) [s openWorldMap];
+    };
     [_hudView addSubview:_radar];
 
     _distPill = [[UILabel alloc] init];
@@ -1795,7 +1936,7 @@ static const HanoutItem kHanoutItems[14] = {
     _fReload = [self mkTap: @"↻" sub:@"تعبئة"  fill:0xAA1E2B3A stroke:0xFFF5BE16 round:YES blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 5, 0); }];
     _fAim    = [self mkHold:@"🎯" sub:@"تصويب"  fill:0xAA1E2B3A stroke:0xFFFF6666 round:YES blk:^(BOOL p){ GameViewController *s = ws; if (s) s->_aim = p; }];
     _fGreet  = [self mkTap: @"👋" sub:@"سلام"   fill:0x99005832 stroke:0xFF4CF09C round:YES blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 7, 0); }];
-    _fPhone  = [self mkTap: @"📱" sub:@"هاتف"   fill:0xB81E1A12 stroke:0xFFD9B252 round:YES blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_SetGraphicsSetting(s->_engine, 34, -1.0f); }];
+    _fPhone  = [self mkTap: @"📱" sub:@"هاتف"   fill:0xB81E1A12 stroke:0xFFD9B252 round:YES blk:^{ GameViewController *s = ws; if (s) [s openPhoneApp]; }];
     _fMount  = [self mkTap: @"🏍️" sub:@"ركوب"   fill:0xCC007E42 stroke:0xFF72FFB2 round:YES blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 1, 0); }];
     _fSteal  = [self mkTap: @"🚗" sub:@"سرق"    fill:0xCC202E3E stroke:0xFFF5BE16 round:YES blk:^{ GameViewController *s = ws; if (s && s->_engine) DzEngine_TriggerAction(s->_engine, 12, 0); }];
 
@@ -2017,6 +2158,127 @@ static const HanoutItem kHanoutItems[14] = {
 - (void)onCafePlay   { [_audio toggleChaabiPlayPause]; }
 - (void)onCafeNext   { [_audio nextChaabiTrack]; }
 - (void)onCafeSit    { if (_engine) DzEngine_SetGraphicsSetting(_engine, 25, -1.0f); }
+
+#pragma mark - Interactive Native Algiers Map
+
+- (void)openWorldMap {
+    if (!_engine) return;
+    UIScrollView *sv = [self presentModal:@"🗺️ خريطة الجزائر · اضغط لاختيار وجهتك" tag:5507 extra:nil extraH:0];
+    const CGFloat cw = sv.bounds.size.width;
+    DzWorldMapView *map = [[DzWorldMapView alloc] initWithFrame:CGRectMake(5, 4, cw - 10, 214)];
+    map.playerX = _tel[0]; map.playerZ = _tel[2];
+    map.hasWaypoint = _userWaypointEnabled;
+    map.waypointX = _userWaypointX; map.waypointZ = _userWaypointZ;
+    __weak GameViewController *weakSelf = self;
+    map.onDestination = ^(float x, float z) {
+        GameViewController *s = weakSelf;
+        if (!s || !s->_engine) return;
+        s->_userWaypointEnabled = YES; s->_userWaypointX = x; s->_userWaypointZ = z;
+        DzEngine_SetCustomWaypoint(s->_engine, x, z, 1);
+        [s->_radar setCustomWaypointX:x z:z enabled:YES];
+    };
+    [sv addSubview:map];
+    UIButton *clear = [UIButton buttonWithType:UIButtonTypeSystem];
+    clear.frame = CGRectMake(5, 224, cw - 10, 30);
+    [clear setTitle:@"إلغاء علامة الوجهة" forState:UIControlStateNormal];
+    clear.titleLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBold];
+    [clear setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    StyleBox(clear, 0xCC8A1C24, 0xAAFF9A9E, 1, 8);
+    [clear addTarget:self action:@selector(onClearWorldWaypoint) forControlEvents:UIControlEventTouchUpInside];
+    [sv addSubview:clear];
+    sv.contentSize = CGSizeMake(cw, 260);
+}
+
+- (void)onClearWorldWaypoint {
+    _userWaypointEnabled = NO;
+    if (_engine) DzEngine_SetCustomWaypoint(_engine, 0.0f, 0.0f, 0);
+    [_radar setCustomWaypointX:0.0f z:0.0f enabled:NO];
+    [self openWorldMap];
+}
+
+#pragma mark - Native In-Game Phone
+
+- (void)openPhoneApp {
+    UIScrollView *sv = [self presentModal:@"📱 تليفون حومتي · دزاير" tag:5506 extra:nil extraH:0];
+    const CGFloat cw = sv.bounds.size.width;
+    CGFloat y = 4;
+    NSArray<NSString *> *tabs = @[@"جهات الاتصال", @"الرسائل", @"المكالمات"];
+    const CGFloat bw = (cw - 18) / 3.0;
+    for (NSInteger i = 0; i < tabs.count; ++i) {
+        UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+        b.frame = CGRectMake(4 + i * (bw + 5), y, bw, 30);
+        b.tag = i;
+        [b setTitle:tabs[i] forState:UIControlStateNormal];
+        b.titleLabel.font = [UIFont systemFontOfSize:10 weight:UIFontWeightBold];
+        [b setTitleColor:(i == _phoneTab ? [UIColor blackColor] : [UIColor whiteColor]) forState:UIControlStateNormal];
+        StyleBox(b, i == _phoneTab ? 0xFFFACA16 : 0xDD102238, 0x883CE0FF, 0.8, 8);
+        [b addTarget:self action:@selector(onPhoneTab:) forControlEvents:UIControlEventTouchUpInside];
+        [sv addSubview:b];
+    }
+    y += 38;
+    NSArray<NSString *> *people = @[@"خالتي زهرة · العائلة · باب الوادي", @"مراد · صاحبك · القصبة", @"ياسين · الميكانيكي · الحراش", @"ليلى · الجزائر الوسطى", @"سي الطاهر · بولوغين"];
+    if (_phoneTab == 0) {
+        for (NSInteger i = 0; i < people.count; ++i) {
+            UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+            b.frame = CGRectMake(5, y, cw - 10, 34); b.tag = i;
+            [b setTitle:[NSString stringWithFormat:@"👤  %@     اتصال ☎", people[i]] forState:UIControlStateNormal];
+            b.titleLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBold];
+            [b setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+            StyleBox(b, 0xDD102238, 0x663CE0FF, 0.8, 8);
+            [b addTarget:self action:@selector(onPhoneCall:) forControlEvents:UIControlEventTouchUpInside];
+            [sv addSubview:b]; y += 39;
+        }
+    } else if (_phoneTab == 1) {
+        UILabel *contact = [[UILabel alloc] initWithFrame:CGRectMake(6, y, cw - 12, 25)];
+        contact.text = [NSString stringWithFormat:@"محادثة مع %@", _phoneContact ?: @"مراد"];
+        contact.textColor = ColHex(0xFFFACA16); contact.textAlignment = NSTextAlignmentRight;
+        contact.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBold]; [sv addSubview:contact]; y += 30;
+        NSArray<NSString *> *msgs = @[@"مراد: السلام عليكم، واش راك؟", @"أنت: لاباس الحمد لله، راني في العاصمة.", @"مراد: نلتقاو في ساحة الشهداء؟", @"أنت: على الساعة خمسة إن شاء الله."];
+        for (NSUInteger i = 0; i < msgs.count; ++i) {
+            UILabel *m = [[UILabel alloc] initWithFrame:CGRectMake(8, y, cw - 16, 28)];
+            m.text = msgs[i]; m.textAlignment = NSTextAlignmentRight;
+            m.textColor = (i % 2) ? ColHex(0xFFB9F2D6) : ColHex(0xFFE5EFF8);
+            m.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
+            StyleBox(m, (i % 2) ? 0x66326B50 : 0x66304558, 0, 0, 7); [sv addSubview:m]; y += 32;
+        }
+        if (_phoneSent) {
+            UILabel *sent = [[UILabel alloc] initWithFrame:CGRectMake(8, y, cw - 16, 28)];
+            sent.text = @"أنت: راني جاي، خليلي بلاصة!"; sent.textAlignment = NSTextAlignmentRight;
+            sent.textColor = ColHex(0xFFB9F2D6); sent.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
+            StyleBox(sent, 0x66326B50, 0, 0, 7); [sv addSubview:sent]; y += 32;
+        }
+        UIButton *send = [UIButton buttonWithType:UIButtonTypeSystem];
+        send.frame = CGRectMake(8, y + 3, cw - 16, 34);
+        [send setTitle:@"إرسال رسالة: راني جاي، خليلي بلاصة!" forState:UIControlStateNormal];
+        [send setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+        StyleBox(send, 0xFF145B4B, 0xAA64D997, 1, 8);
+        [send addTarget:self action:@selector(onPhoneSend) forControlEvents:UIControlEventTouchUpInside]; [sv addSubview:send]; y += 42;
+    } else {
+        NSArray<NSString *> *calls = @[@"↙ مراد · اليوم 14:32 · واردة", @"↗ ياسين · اليوم 11:05 · صادرة", @"↙ خالتي زهرة · أمس 20:14 · فائتة"];
+        for (NSInteger i = 0; i < calls.count; ++i) {
+            UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem]; b.frame = CGRectMake(5, y, cw - 10, 36); b.tag = i;
+            [b setTitle:[calls[i] stringByAppendingString:@"   ☎"] forState:UIControlStateNormal];
+            [b setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal]; b.titleLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBold];
+            StyleBox(b, 0xDD102238, 0x663CE0FF, 0.8, 8);
+            [b addTarget:self action:@selector(onPhoneCall:) forControlEvents:UIControlEventTouchUpInside]; [sv addSubview:b]; y += 41;
+        }
+    }
+    sv.contentSize = CGSizeMake(cw, y + 8);
+}
+
+- (void)onPhoneTab:(UIButton *)button { _phoneTab = button.tag; [self openPhoneApp]; }
+- (void)onPhoneCall:(UIButton *)button {
+    NSArray<NSString *> *people = @[@"خالتي زهرة", @"مراد", @"ياسين", @"ليلى", @"سي الطاهر"];
+    NSInteger idx = button.tag % (NSInteger)people.count;
+    _phoneContact = people[idx];
+    if (_engine) DzEngine_SetGraphicsSetting(_engine, 34, -1.0f);
+    [self closeModal];
+}
+- (void)onPhoneSend {
+    _phoneSent = YES;
+    _phoneTab = 1;
+    [self openPhoneApp];
+}
 
 #pragma mark - Modal Shell
 
@@ -2405,9 +2667,17 @@ static const HanoutItem kHanoutItems[14] = {
     }
     row(@[@"2048 HD", @"3072 UHD", @"4096 MAX"], -1, 9);
 
-    hdr(@"🌤️ وقت النهار والطقس");
-    row(@[@"☀️ ظهر", @"🌅 غروب", @"🌙 ليل", @"🌄 فجر"], _timePreset, 2);
-    row(@[@"صافي", @"ضباب بحري", @"غائم", @"🌧️ مطر"], _weatherMode, 3);
+    hdr(@"🌤️ أجواء ALGER HOMTI V1");
+    {
+        UILabel *sun = [[UILabel alloc] initWithFrame:CGRectMake(8, y, cw - 16, 34)];
+        sun.text = @"☀️ نهار صافي ومشمس دائماً · ظلال واضحة · طقس جاف";
+        sun.font = [UIFont systemFontOfSize:11 weight:UIFontWeightBold];
+        sun.textColor = ColHex(0xFFFFE79A);
+        sun.textAlignment = NSTextAlignmentRight;
+        sun.numberOfLines = 2;
+        StyleBox(sun, 0x88213B25, 0xAA64D997, 1.0, 9);
+        [sv addSubview:sun]; y += 40;
+    }
 
     hdr(@"🐊 بدلة لاكوست & شكل شخصية لاما (3D الواقعية)");
     row(@[@"أزرق ملكي", @"أخضر DZ", @"أبيض لؤلؤي", @"أسود", @"عنابي", @"سماوي"], _lacostePreset, 4);
@@ -2425,9 +2695,21 @@ static const HanoutItem kHanoutItems[14] = {
     hdr(@"⚡ أدوات سريعة");
     row(@[@"🚔 مسح النجوم", @"💧 ماء ألترا", @"📊 عداد الأداء", @"🏪 حانوت عمر", @"💾 حفظ"], -1, 6);
 
+    hdr(@"🗺️ الخريطة التفاعلية · اضغط الرادار لتحديد waypoint");
+    row(@[@"إلغاء علامة الوجهة"], -1, 10);
+
     hdr(@"📍 تنقل سريع لمعالم الجزائر العاصمة 16");
     row(@[@"مقام الشهيد", @"القصبة", @"باب الوادي", @"الصابلات"], -1, 7);
     row(@[@"حيدرة", @"ديدوش مراد", @"الحراش", @"جامع الجزائر"], -1, 8);
+
+    hdr(@"👨‍💻 المطور");
+    UILabel *credit = [[UILabel alloc] initWithFrame:CGRectMake(8, y, cw - 16, 28)];
+    credit.text = @"abdelrezak bezzag";
+    credit.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBlack];
+    credit.textColor = ColHex(0xFFFFD34F);
+    credit.textAlignment = NSTextAlignmentRight;
+    [sv addSubview:credit];
+    y += 34;
 
     sv.contentSize = CGSizeMake(cw, y + 10);
 }
@@ -2435,8 +2717,8 @@ static const HanoutItem kHanoutItems[14] = {
 - (void)onSetChoice:(UIButton *)b {
     if (!_engine) return;
     const int grp = (int)(b.tag / 100), val = (int)(b.tag % 100);
-    if (grp == 2) { _timePreset = val; DzEngine_SetTimeOfDay(_engine, val); [self openSettings]; }
-    else if (grp == 3)   { _weatherMode = val; DzEngine_SetGraphicsSetting(_engine, 8, (float)val); [self openSettings]; }
+    if (grp == 2) { _timePreset = 0; DzEngine_SetTimeOfDay(_engine, 0); [self openSettings]; }
+    else if (grp == 3) { _weatherMode = 0; DzEngine_SetGraphicsSetting(_engine, 8, 0.0f); [self openSettings]; }
     else if (grp == 4)   { _lacostePreset = val; DzEngine_SetGraphicsSetting(_engine, 12, (float)val); [self openSettings]; }
     else if (grp == 5)   { _heroStyle = val; DzEngine_SetGraphicsSetting(_engine, 17, (float)val); [self openSettings]; }
     else if (grp == 9)   {
@@ -2452,6 +2734,7 @@ static const HanoutItem kHanoutItems[14] = {
         [self closeModal];
     } else if (grp == 7) { DzEngine_SetGraphicsSetting(_engine, 14, (float)val); [self closeModal]; }
     else if (grp == 8)   { DzEngine_SetGraphicsSetting(_engine, 14, (float)(4 + val)); [self closeModal]; }
+    else if (grp == 10)  { DzEngine_SetCustomWaypoint(_engine, 0.0f, 0.0f, 0); [_radar setCustomWaypointX:0.0f z:0.0f enabled:NO]; [self closeModal]; }
 }
 - (void)onSetSlider:(UISlider *)sl { if (_engine) DzEngine_SetGraphicsSetting(_engine, (int)sl.tag, sl.value); }
 

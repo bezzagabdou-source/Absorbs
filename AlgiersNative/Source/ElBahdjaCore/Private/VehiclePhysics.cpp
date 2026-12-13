@@ -1078,13 +1078,12 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
         const float alphaR = std::atan2(vLat - lr * state_.yawRate, std::abs(vxSafe));
 
         const float rearGripScale = input.handbrake ? 0.34f : 1.0f;
-        // v21.0.0 FORZA-GRADE: lateral load transfer from real lateral acceleration (not a constant)
-        // In body coordinates, steady cornering acceleration is forward speed * yaw rate.
-        // vLat is near zero in a clean turn, so using it here silently disabled load transfer.
+        // Lateral acceleration in body coordinates is forward speed * yaw rate.
+        // vLat approaches zero in a clean steady turn, so using it here disabled transfer.
         const float latAccelEst = vFwd * state_.yawRate;
         const float latTransfer = (spec_.massKg * latAccelEst * spec_.cgHeightM) / spec_.trackWidthM;
-        const float latF = 0.5f * latTransfer;
-        const float latR = 0.5f * latTransfer;
+        const float latFrontN = 0.5f * latTransfer;
+        const float latRearN = 0.5f * latTransfer;
         // v20.0.0+v21.0.0: longitudinal + aero downforce combined with true cg height transfer
         const float longAccelEst = fLong / spec_.massKg;
         const float axleTransfer = (spec_.massKg * longAccelEst * spec_.cgHeightM) / spec_.wheelbaseM;
@@ -1107,10 +1106,10 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
         maxSkid = std::max(std::abs(alphaF), std::abs(alphaR));
 
         // Per-wheel vertical loads (skid-mark density, suspension force)
-        wheelNormalLoads[0] = Clamp(fzF - latF, 0.04f * staticNormal, 1.7f * staticNormal);
-        wheelNormalLoads[1] = Clamp(fzF + latF, 0.04f * staticNormal, 1.7f * staticNormal);
-        wheelNormalLoads[2] = Clamp(fzR - latR, 0.04f * staticNormal, 1.7f * staticNormal);
-        wheelNormalLoads[3] = Clamp(fzR + latR, 0.04f * staticNormal, 1.7f * staticNormal);
+        wheelNormalLoads[0] = Clamp(fzF - latFrontN, 0.04f * staticNormal, 1.7f * staticNormal);
+        wheelNormalLoads[1] = Clamp(fzF + latFrontN, 0.04f * staticNormal, 1.7f * staticNormal);
+        wheelNormalLoads[2] = Clamp(fzR - latRearN, 0.04f * staticNormal, 1.7f * staticNormal);
+        wheelNormalLoads[3] = Clamp(fzR + latRearN, 0.04f * staticNormal, 1.7f * staticNormal);
     }
     else if (state_.grounded)
     {

@@ -79,6 +79,12 @@ Java_dz_elbahdja_algiers_NativeBridge_nativeSetPaused(JNIEnv*, jclass, jboolean 
 }
 
 JNIEXPORT void JNICALL
+Java_dz_elbahdja_algiers_NativeBridge_nativeSetCustomWaypoint(JNIEnv*, jclass, jfloat x, jfloat z, jboolean enabled)
+{
+    Engine().SetCustomWaypoint(x, z, enabled == JNI_TRUE);
+}
+
+JNIEXPORT void JNICALL
 Java_dz_elbahdja_algiers_NativeBridge_nativeSetMoveStick(JNIEnv*, jclass, jfloat x, jfloat y)
 {
     Engine().SetMoveStick(x, y);

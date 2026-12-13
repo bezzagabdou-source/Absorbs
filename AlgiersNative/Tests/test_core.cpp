@@ -188,8 +188,8 @@ int main()
     for (int i = 0; i < 40; ++i) golfGTI.Step(drift, world, 1.0f / 60.0f);
     Check(golfGTI.GetState().tireSqueal01 > 0.2f, "Handbrake cornering triggers realistic Pacejka tire slip & squeal");
 
-    // Per-wheel loads must respond to the actual centripetal acceleration and survive
-    // the suspension update (the old vLat*yawRate estimate was nearly zero in clean turns).
+    // Verify cornering load transfer is based on yaw acceleration and is not erased
+    // by the later suspension telemetry update.
     CarSimulator loadTransferCar(catalog[2]);
     loadTransferCar.Reset({0.0f, 0.0f, 46.0f}, 0.0f, world);
     VehicleControlInput corner{}; corner.throttle = 0.72f; corner.steer = 0.62f;

@@ -239,6 +239,7 @@ uniform float uFogStart;
 uniform float uFogEnd;
 uniform float uExposure;
 uniform float uVibrance;
+uniform float uRain;       // 0..1: shared wet-weather response for roads, terrain, and coast
 
 // Dynamic point lights: (xyz = worldPos, w = radius)
 uniform vec4 uPointLight0PosR;
@@ -437,6 +438,7 @@ void main() {
     float rough = clamp(uRoughness, 0.05, 1.0);
     float metal = uMetallic;
     float coatScale = 1.0; // v21.0.0 FORZA-GRADE: paint finish scales the clearcoat layer
+    float rainWetRoad = 0.0;
     vec3 emissive = uEmissive;
 
     // Material-class micro-detail & clean photoreal Algiers surfaces (v18.0.0: zero grainy high-freq noise!)
@@ -460,7 +462,13 @@ void main() {
             sin(vWorldPos.x * 0.075 + sin(vWorldPos.z * 0.055) * 1.2) *
             cos(vWorldPos.z * 0.068 - cos(vWorldPos.x * 0.048) * 1.1) * 0.5 + 0.5);
         albedo *= mix(vec3(0.96, 0.94, 0.91), vec3(0.82, 0.81, 0.80), dampPatch * 0.32) * tireTrack * (0.96 + 0.04 * macroN);
+        float puddleField = sin(vWorldPos.x * 0.11 + sin(vWorldPos.z * 0.07) * 1.4)
+                          * cos(vWorldPos.z * 0.095 - sin(vWorldPos.x * 0.06) * 1.2);
+        rainWetRoad = clamp(uRain, 0.0, 1.0) * smoothstep(0.48, 0.82, puddleField);
+        // Rain darkens low spots and lowers roughness; keep dry asphalt's existing matte-satin response.
+        albedo *= mix(1.0, 0.73, rainWetRoad * 0.42);
         rough = clamp(mix(0.86, 0.52, dampPatch * 0.50), 0.48, 0.94);
+        rough = mix(rough, 0.20, rainWetRoad * 0.82);
     } else if (uMatKind > 3.5 && uMatKind < 4.5) {
         // 4: Architectural Glass Windows — authentic Algiers apartment night lighting (warm 2700K, cool TV blue, soft curtain!)
         vec2 winCell = floor(vWorldPos.xz * 0.36 + vec2(0.0, vWorldPos.y * 0.29));
@@ -870,6 +878,11 @@ void main() {
     vec3 envSpecCol = mix(vec3(specLuma), envSpecRaw, mix(0.54, 0.78, metal));
     float iblGain = mix(0.52, 0.92, metal) * mix(1.0, 0.42, rough * rough);
     ambient += envSpecCol * F_ibl * iblGain * mix(0.58, 1.0, shadow) + clearcoatEnv;
+    if (rainWetRoad > 0.01) {
+        float wetFresnel = 0.025 + 0.72 * pow(1.0 - ndv, 5.0);
+        vec3 wetSky = textureLod(uEnvMap, reflect(-V, N), mix(2.6, 0.65, rainWetRoad)).rgb * 2.0;
+        ambient += wetSky * wetFresnel * rainWetRoad * 0.22;
+    }
 
     // Dynamic point lights: 0 = flame/muzzle, 1 = vehicle LEDs, 2 = flashing police barrage beacon!
     vec3 ptLight = vec3(0.0);
@@ -1527,15 +1540,16 @@ uniform float uRain;
 uniform mediump samplerCube uEnvMap;
 out vec4 fragColor;
 
-float waveHeight(vec2 p, float t) {
+float waveHeight(vec2 p, float t, float rain) {
     float h = 0.0;
-    // Fine, rain-driven ripple field rides over the broad Mediterranean swells.
-    h += sin(p.x * 1.75 + p.y * 1.31 - t * 5.4) * 0.018 * clamp(uRain, 0.0, 1.0);
+    // Cross-swell field + progressively finer capillary ripples; rain adds short, wind-skewed rings.
     h += sin(p.x * 0.16 + p.y * 0.12 - t * 1.75) * 0.34;
     h += cos(p.y * 0.24 - p.x * 0.18 - t * 1.42) * 0.26;
     h += sin((p.x + p.y * 1.25) * 0.48 + t * 2.45) * 0.14;
     h += cos((p.x * 1.35 - p.y) * 0.86 - t * 3.10) * 0.08;
     h += sin((p.x * 2.1 + p.y * 1.9) * 0.92 + t * 3.85) * 0.04;
+    h += sin(p.x * 1.75 + p.y * 1.31 - t * 5.4) * (0.018 + 0.018 * clamp(rain, 0.0, 1.0));
+    h += cos(p.x * 3.1 - p.y * 2.4 + t * 6.2) * (0.010 + 0.010 * clamp(rain, 0.0, 1.0));
     return h;
 }
 
@@ -1544,9 +1558,9 @@ void main() {
     float dist = length(uCamPos - vWorldPos);
     // Analytic multi-octave normal attenuated gracefully with distance (ZERO horizon shimmer!)
     float eps = 0.35;
-    float hC = waveHeight(p, uTime);
-    float hX = waveHeight(p + vec2(eps, 0.0), uTime);
-    float hZ = waveHeight(p + vec2(0.0, eps), uTime);
+    float hC = waveHeight(p, uTime, uRain);
+    float hX = waveHeight(p + vec2(eps, 0.0), uTime, uRain);
+    float hZ = waveHeight(p + vec2(0.0, eps), uTime, uRain);
     float normFade = mix(0.24, 0.06, clamp((dist - 120.0) / 700.0, 0.0, 1.0));
     vec3 N = normalize(vec3((hC - hX) / eps * normFade, 1.0, (hC - hZ) / eps * normFade));
     vec3 V = normalize(uCamPos - vWorldPos);
@@ -1586,9 +1600,14 @@ void main() {
     // Subtle wind whitecaps on open sea swells + lacy layered shoreline breaking foam!
     float cap = smoothstep(0.76, 0.98, vCrest) * smoothstep(0.32, 0.68, hC + 0.3) * (1.0 - clamp(dist / 650.0, 0.0, 1.0));
     float surfWave = 0.5 + 0.5 * sin(vWorldPos.z * 0.62 - uTime * 3.1 + sin(p.x * 0.19) * 1.8);
-    float shoreFoam = smoothstep(-400.0, -366.0, vWorldPos.z) * smoothstep(0.30, 0.85, surfWave);
-    float foamAmt = clamp(shoreFoam * 0.62 + cap * 0.24, 0.0, 0.72);
-    col = mix(col, vec3(0.74, 0.86, 0.92), foamAmt);
+    float foamDetail = 0.5 + 0.5 * sin(p.x * 1.10 + sin(p.y * 0.62 + uTime * 1.35) * 1.8)
+                                  * cos(p.y * 1.34 - uTime * 1.16);
+    float shoreBand = smoothstep(-405.0, -388.0, vWorldPos.z) * (1.0 - smoothstep(-372.0, -359.0, vWorldPos.z));
+    float shoreFoam = shoreBand * smoothstep(0.26, 0.78, surfWave) * smoothstep(0.22, 0.76, foamDetail);
+    float rainFoam = clamp(uRain, 0.0, 1.0) * smoothstep(0.72, 0.96, vCrest) * 0.12;
+    float foamAmt = clamp(shoreFoam * 0.70 + cap * 0.24 + rainFoam, 0.0, 0.78);
+    vec3 foamColor = mix(vec3(0.78, 0.89, 0.94), vec3(0.62, 0.73, 0.82), clamp(uRain, 0.0, 1.0) * 0.32);
+    col = mix(col, foamColor, foamAmt);
 
     float fogT = clamp((dist - 460.0) / 1780.0, 0.0, 0.82);
     col = mix(col, uFogColor, fogT);

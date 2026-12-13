@@ -1399,6 +1399,7 @@ bool NativeEngine::CompileAllShaders()
     pbrLoc_.uFogEnd       = loc("uFogEnd");
     pbrLoc_.uExposure     = loc("uExposure");
     pbrLoc_.uVibrance     = loc("uVibrance");
+    pbrLoc_.uRain         = loc("uRain");
     pbrLoc_.uPt0PosR      = loc("uPointLight0PosR");
     pbrLoc_.uPt0Col       = loc("uPointLight0Col");
     pbrLoc_.uPt1PosR      = loc("uPointLight1PosR");
@@ -4937,10 +4938,23 @@ void NativeEngine::SetQuality(int /*qualityLevel (ignored: single FATAKA mode)*/
     }
 }
 
+void NativeEngine::SetCustomWaypoint(float x, float z, bool enabled)
+{
+    if (!std::isfinite(x) || !std::isfinite(z)) return;
+    std::lock_guard<std::mutex> lock(inputMtx_);
+    customWaypointXZ_ = {Clamp(x, -520.0f, 680.0f), Clamp(z, -430.0f, 520.0f)};
+    customWaypointEnabled_ = enabled;
+}
+
 void NativeEngine::SetTimeOfDay(int preset)
 {
-    timePreset_ = static_cast<TimeOfDayPreset>(((preset % 4) + 4) % 4);
-    farCascadeValid_ = false;
+    (void)preset;
+    // ALGER HOMTI V1 art direction: gameplay remains clear, sunny daytime.
+    if (timePreset_ != TimeOfDayPreset::Midday)
+    {
+        timePreset_ = TimeOfDayPreset::Midday;
+        farCascadeValid_ = false;
+    }
 }
 
 void NativeEngine::SetGraphicsSetting(int key, float value)
@@ -4999,7 +5013,8 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
             SetTimeOfDay(static_cast<int>(std::round(value)));
             break;
         case SET_WEATHER:
-            weatherMode_ = Clamp(static_cast<int>(std::round(value)), 0, 3);
+            (void)value;
+            weatherMode_ = 0;
             break;
         case SET_TRAFFIC_DENSITY:
             maxTrafficDraw_ = Clamp(static_cast<int>(std::round(value)), 0, 36);
@@ -6064,8 +6079,8 @@ void NativeEngine::StepSimulation(float dt)
     }
     if (in.pulseNextTime)
     {
-        // Cycle cleanly starting from GoldenSunset (afternoon -> sunset -> dawn -> night)
-        timePreset_ = static_cast<TimeOfDayPreset>((static_cast<int>(timePreset_) + 1) % 4);
+        // V1 keeps the requested always-sunny daytime presentation.
+        SetTimeOfDay(static_cast<int>(TimeOfDayPreset::Midday));
     }
     if (in.pulseNextDistrict)
     {
@@ -6960,7 +6975,7 @@ void NativeEngine::StepSimulation(float dt)
         const float lookYaw = Clamp(WrapAngleDiff(camYawRad_, hsNow.yawRad) * 0.45f, -0.58f, 0.58f);
         // Feed the animator the live post-collision ground velocity; smoothing it here would
         // make the foot phase lag the character during starts/stops and visibly slide the soles.
-        heroBlender_.Step(dt, LengthXZ(hms.velocity), 2.4f, 6.2f, hsNow.grounded,
+        heroBlender_.Step(dt, LengthXZ(hsNow.velocity), 2.4f, 6.2f, hsNow.grounded,
                           heroCrouchToggle_ || hsNow.mode == Core::LocomotionMode::Crouching, sittingInCafe_, yawRate, slopeRad,
                           armAct, lookYaw, worldTimeS_, 1.80f, hsNow.velocity.y, hsNow.landingImpactMs);
         // Smooth continuous crouch / peek-fire blend (drops cleanly behind cover, lifts slightly to peek-fire!)
@@ -7829,6 +7844,9 @@ void NativeEngine::RenderFrame(float dtSec)
     const bool metalFrame = false;
 #endif
     if (!glReady_ && !metalFrame) return;
+    // V1 atmosphere contract: bright clear daytime and dry weather on both render backends.
+    timePreset_ = TimeOfDayPreset::Midday;
+    weatherMode_ = 0;
     using SteadyClock = std::chrono::steady_clock;
     const auto tFrameStart = SteadyClock::now();
     frameDrawCalls_ = 0;
@@ -8116,6 +8134,7 @@ void NativeEngine::RenderFrame(float dtSec)
     glUniform1f(pbrLoc_.uFogEnd, fogEnd_);
     glUniform1f(pbrLoc_.uExposure, exposure_);
     glUniform1f(pbrLoc_.uVibrance, vibrance_);
+    if (pbrLoc_.uRain >= 0) glUniform1f(pbrLoc_.uRain, (weatherMode_ == 3) ? 1.0f : 0.0f);
     glUniform1f(pbrLoc_.uUseShadow, shadowFbo_ ? 1.0f : 0.0f);
     glUniform1f(pbrLoc_.uShadowTexel, 1.0f / std::max(shadowSize_, 1));
     if (pbrLoc_.uHasCascade1 >= 0) glUniform1f(pbrLoc_.uHasCascade1, (useFarCascade && farCascadeValid_) ? 1.0f : 0.0f);
@@ -10855,6 +10874,21 @@ void NativeEngine::StepAlgerianNpcs(float dt)
         const bool isMoving = (spdNow > 0.14f);
         if (isMoving) ++movingCount;
         AdvanceNpcGait(n, stepMoved, dt);
+
+        // Responsive face/eye direction: nearby pedestrians glance toward the player, then return to
+        // an independent idle scan. The exponential spring prevents abrupt head snaps at 60 FPS.
+        const Vec3 toHero = heroPos - n.pos;
+        const float lookDist = LengthXZ(toHero);
+        const float attention = 1.0f - Smoothstep(3.0f, 18.0f, lookDist);
+        const float heroYaw = std::atan2(toHero.x, -toHero.z);
+        const float idleLook = std::sin(n.actionPhase * 0.57f + static_cast<float>(i) * 1.13f) * 0.10f;
+        const float targetHeadYaw = Clamp(WrapAngleDiff(heroYaw, n.yawRad), -0.68f, 0.68f) * attention
+                                 + idleLook * (1.0f - attention);
+        const float targetHeadPitch = Clamp(std::atan2(heroPos.y + 1.42f - (n.pos.y + n.heightScale * 1.54f),
+                                                       std::max(1.0f, lookDist)), -0.20f, 0.20f) * attention;
+        n.headLookYawRad = ExpDecay(n.headLookYawRad, targetHeadYaw, 4.8f, dt);
+        n.headLookPitchRad = ExpDecay(n.headLookPitchRad, targetHeadPitch, 4.2f, dt);
+
         const bool hasArmAct = (n.waveTimer > 0.0f) || n.holdPhoneEar || n.holdPhoneLow || n.holdPhoneCam ||
                                isPolice || (n.behavior == NpcBehavior::SmokingCasual);
         n.armBlend01 = ExpDecay(n.armBlend01, hasArmAct ? 1.0f : 0.0f, 7.5f, dt);
@@ -10974,7 +11008,8 @@ void NativeEngine::RenderAlgerianNpcs(bool shadowOnly, const Mat4* lightVP)
                 const float kPi = Core::kPi;
                 fb.torsoLeanX = 0.10f * mv + 0.24f * sp;
                 fb.breathScale = 1.0f + 0.035f * std::sin(n.actionPhase * 2.25f);
-                fb.headYaw = std::sin(n.actionPhase * 0.72f + static_cast<float>(c.idx) * 1.1f) * 0.18f;
+                fb.headYaw = n.headLookYawRad;
+                fb.headPitch = n.headLookPitchRad;
                 fb.hipLPitch = std::sin(phw) * sw * mv;
                 fb.hipRPitch = std::sin(phw + kPi) * sw * mv;
                 fb.kneeLPitch = 0.07f + std::max(0.0f, -std::sin(phw - 0.7f)) * (1.18f + 0.55f * sp) * mv;
@@ -11025,7 +11060,8 @@ void NativeEngine::RenderAlgerianNpcs(bool shadowOnly, const Mat4* lightVP)
             hp.sprint01 = n.sprintBlend01;
             hp.actionPhase = n.actionPhase;
             hp.armActionBlend = n.armBlend01;
-            hp.headYawRad = std::sin(n.actionPhase * 0.72f + static_cast<float>(c.idx) * 1.1f) * 0.18f;
+            hp.headYawRad = n.headLookYawRad;
+            hp.headPitchRad = n.headLookPitchRad;
 
             if (n.combatState == AlgerianNpc::CombatState::Dying ||
                 n.combatState == AlgerianNpc::CombatState::Dead)
@@ -11906,14 +11942,40 @@ void NativeEngine::RenderGangMissionWorld(bool shadowOnly, const Mat4* lightVP)
             batchUnitBox_.emissive = col * (1.8f * pulse);
             const float beamH = Clamp(14.0f + dist * 0.14f, 14.0f, 54.0f);
             const Vec3 colAlpha = col;
-            // Slim vertical translucent beacon beam visible across rooftops!
             RenderBatch(batchUnitBox_, Mat4::Translate({wp.x, wy + beamH * 0.5f, wp.y})
                                      * Mat4::RotateY(worldTimeS_ * 1.4f)
                                      * Mat4::Scale({0.42f * pulse, beamH, 0.42f * pulse}), &colAlpha);
-            // Floating rotating diamond marker
             RenderBatch(batchUnitBox_, Mat4::Translate({wp.x, wy + 2.8f + std::sin(worldTimeS_ * 3.8f) * 0.35f, wp.y})
                                      * Mat4::RotateY(worldTimeS_ * 2.2f) * Mat4::RotateZ(0.78f)
                                      * Mat4::Scale({0.95f, 0.95f, 0.95f}), &colAlpha);
+            batchUnitBox_.emissive = {0, 0, 0};
+            glDepthMask(GL_TRUE);
+            glDisable(GL_BLEND);
+        }
+    }
+
+    Core::Vec2 userWp{};
+    bool hasUserWp = false;
+    {
+        std::lock_guard<std::mutex> lock(inputMtx_);
+        userWp = customWaypointXZ_;
+        hasUserWp = customWaypointEnabled_;
+    }
+    if (!shadowOnly && hasUserWp)
+    {
+        const float wy = world_.SampleTerrainHeight(userWp.x, userWp.y);
+        const float dist = LengthXZ(Vec3{userWp.x - pPos.x, 0.0f, userWp.y - pPos.z});
+        if (dist < 420.0f)
+        {
+            const float pulse = 0.88f + 0.12f * std::sin(worldTimeS_ * 5.2f);
+            const Vec3 col{0.10f, 0.82f, 1.0f};
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+            glDepthMask(GL_FALSE);
+            batchUnitBox_.emissive = col * (1.7f * pulse);
+            RenderBatch(batchUnitBox_, Mat4::Translate({userWp.x, wy + 3.0f + std::sin(worldTimeS_ * 4.0f) * 0.25f, userWp.y})
+                                     * Mat4::RotateY(worldTimeS_ * 1.6f) * Mat4::RotateZ(0.78f)
+                                     * Mat4::Scale({0.82f, 0.82f, 0.82f}), &col);
             batchUnitBox_.emissive = {0, 0, 0};
             glDepthMask(GL_TRUE);
             glDisable(GL_BLEND);
@@ -12047,7 +12109,9 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
 
     // Static batched geometry buckets (minimal draw calls, silky-smooth 60 FPS on Android!)
     std::vector<GpuVertex> vBrick, vWall, vClay, vConcrete, vMetal, vTrashDark, vTrashCol, vCurbRed, vCurbWht, vBlueTank;
+    std::vector<GpuVertex> vShopAwning;
     std::vector<uint32_t>  iBrick, iWall, iClay, iConcrete, iMetal, iTrashDark, iTrashCol, iCurbRed, iCurbWht, iBlueTank;
+    std::vector<uint32_t>  iShopAwning;
 #if !defined(__ANDROID__)
     playingKids_.clear();
     kidPitches_.clear();
@@ -12128,8 +12192,27 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
             if (ci % 2 == 0) AppendBoxRaw(vCurbRed, iCurbRed, xf(cx, 0.11f, d * 0.5f + 2.72f), {1.08f, 0.20f, 0.24f}, yaw, cRed);
             else             AppendBoxRaw(vCurbWht, iCurbWht, xf(cx, 0.11f, d * 0.5f + 2.72f), {1.08f, 0.20f, 0.24f}, yaw, cWhtP);
         }
-        // Green corrugated awning hood above storefront + glowing sign frame rail
-        AppendBoxRaw(vMetal, iMetal, xf(0, 3.08f, d * 0.5f + 0.55f), {w * 0.68f, 0.10f, 1.15f}, yaw, cShut);
+        // Layered 3D shop canopy: individual sun-faded panels, striped valance, fascia trim and metal brackets.
+        // The textured sign stays on the wall; this separate mesh gives each hanout real depth and shadow-catching edges.
+        const float canopyW = w * 0.68f;
+        const float panelW = canopyW / 6.0f;
+        const Vec3 shadeCream = SrgbColorToLin(ColorRGBA::FromSRGB8(224, 208, 174));
+        const Vec3 shadeGreen = SrgbColorToLin(ColorRGBA::FromSRGB8(18, 106, 63));
+        const Vec3 shadeRed = SrgbColorToLin(ColorRGBA::FromSRGB8(166, 42, 35));
+        const Vec3 shadeAccent = ((si % 2) == 0) ? shadeGreen : shadeRed;
+        for (int panel = 0; panel < 6; ++panel)
+        {
+            const float panelX = -canopyW * 0.5f + (panel + 0.5f) * panelW;
+            const Vec3 cloth = ((panel + si) % 2 == 0) ? shadeCream : shadeAccent;
+            AppendBoxRaw(vShopAwning, iShopAwning, xf(panelX, 3.03f, d * 0.5f + 0.84f),
+                         {panelW * 0.98f, 0.052f, 0.82f}, yaw, cloth);
+            AppendBoxRaw(vShopAwning, iShopAwning, xf(panelX, 2.82f, d * 0.5f + 1.245f),
+                         {panelW * 0.98f, 0.30f, 0.085f}, yaw, cloth * 0.96f);
+        }
+        AppendBoxRaw(vShopAwning, iShopAwning, xf(0, 3.17f, d * 0.5f + 0.82f),
+                     {canopyW + 0.10f, 0.075f, 0.10f}, yaw, SrgbColorToLin(ColorRGBA::FromSRGB8(42, 48, 43)));
+        AppendBoxRaw(vMetal, iMetal, xf(-canopyW * 0.48f, 2.89f, d * 0.5f + 0.70f), {0.065f, 0.38f, 0.78f}, yaw, cIron);
+        AppendBoxRaw(vMetal, iMetal, xf( canopyW * 0.48f, 2.89f, d * 0.5f + 0.70f), {0.065f, 0.38f, 0.78f}, yaw, cIron);
         // 3D Physical HAMOUD (yellow) & IFRI (blue) outdoor glass fridges beside the door!
         AppendBoxRaw(vTrashCol, iTrashCol, xf(-2.55f, 0.96f, d * 0.5f + 0.36f), {0.68f, 1.86f, 0.58f}, yaw, cYel);
         AppendBoxRaw(vBlueTank, iBlueTank, xf(-1.82f, 0.96f, d * 0.5f + 0.36f), {0.68f, 1.86f, 0.58f}, yaw, cBotB);
@@ -12633,6 +12716,7 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
     pushBatch(vClay,      iClay,      TEX_CLAY_PLASTER, 0.32f, 0.86f, 0.91f, 0.0f, 2.0f);
     pushBatch(vConcrete,  iConcrete,  TEX_PLAZA_GRANITE,0.36f, 0.56f, 0.86f, 0.0f, 1.0f);
     pushBatch(vMetal,     iMetal,     -1,               0.0f,  0.0f,  0.34f, 0.82f, 0.0f);
+    pushBatch(vShopAwning,iShopAwning,-1,               0.0f,  0.0f,  0.68f, 0.0f, 0.0f);
     pushBatch(vTrashDark, iTrashDark, -1,               0.0f,  0.0f,  0.54f, 0.14f, 0.0f);
     pushBatch(vTrashCol,  iTrashCol,  -1,               0.0f,  0.0f,  0.46f, 0.12f, 0.0f);
     pushBatch(vCurbRed,   iCurbRed,   TEX_PLAZA_GRANITE,0.45f, 0.36f, 0.78f, 0.0f, 1.0f);
