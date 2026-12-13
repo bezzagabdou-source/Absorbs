@@ -115,15 +115,17 @@ jobs:
       - name: Build unsigned iOS app
         working-directory: reder-ball/ios
         run: |
-          xcodebuild -project RederBall.xcodeproj -scheme RederBall -configuration Release \
+            xcodebuild -project RederBall.xcodeproj -scheme RederBall -configuration Release \
             -destination 'generic/platform=iOS' \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             ONLY_ACTIVE_ARCH=NO \
             build -derivedDataPath build > xcode.log 2>&1 || {
               echo "===== XCODE ERRORS ====="
               grep -E "error:|fatal" xcode.log | head -40
-              MSG=$(grep -E "error:|fatal" xcode.log | head -25 | tr '\n' ' ' | cut -c1-2800)
-              [ -z "$MSG" ] && MSG=$(tail -40 xcode.log | tr '\n' ' ' | cut -c1-2800)
+              grep -A 10 "Undefined symbols" xcode.log | head -30
+              grep -E "^ld:|clang: error" xcode.log | head -20
+              MSG=$( { grep -E "error:" xcode.log; grep -A 8 "Undefined symbols" xcode.log; grep "^ld:" xcode.log; } | head -30 | tr '\n' ' ' | cut -c1-3000)
+              [ -z "$MSG" ] && MSG=$(tail -50 xcode.log | tr '\n' ' ' | cut -c1-3000)
               echo "::error title=Xcode build failed::$MSG"
               exit 1
             }
