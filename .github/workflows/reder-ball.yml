@@ -64,7 +64,19 @@ jobs:
 
       - name: Build APK
         working-directory: reder-ball/android
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: |
+          gradle --version
+          gradle assembleDebug --no-daemon --stacktrace > build.log 2>&1 || {
+            echo "===== WHAT WENT WRONG ====="
+            grep -A 12 "What went wrong" build.log | head -30
+            grep -E "error:|FAILED|Could not|Execution failed" build.log | head -30
+            echo "==========================="
+            MSG=$(grep -A 12 "What went wrong" build.log | head -20 | tr '\n' ' ' | cut -c1-2800)
+            [ -z "$MSG" ] && MSG=$(tail -30 build.log | tr '\n' ' ' | cut -c1-2800)
+            echo "::error title=Gradle build failed::$MSG"
+            exit 1
+          }
+          tail -5 build.log
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -87,7 +99,7 @@ jobs:
 
   ios-ipa:
     name: iOS IPA (C++ engine + Objective-C, Xcode)
-    runs-on: macos-14
+    runs-on: macos-13
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -106,7 +118,15 @@ jobs:
             -destination 'generic/platform=iOS' \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             ONLY_ACTIVE_ARCH=NO \
-            build -derivedDataPath build
+            build -derivedDataPath build > xcode.log 2>&1 || {
+              echo "===== XCODE ERRORS ====="
+              grep -E "error:|fatal" xcode.log | head -40
+              MSG=$(grep -E "error:|fatal" xcode.log | head -25 | tr '\n' ' ' | cut -c1-2800)
+              [ -z "$MSG" ] && MSG=$(tail -40 xcode.log | tr '\n' ' ' | cut -c1-2800)
+              echo "::error title=Xcode build failed::$MSG"
+              exit 1
+            }
+          tail -3 xcode.log
 
       - name: Package IPA
         working-directory: reder-ball/ios
