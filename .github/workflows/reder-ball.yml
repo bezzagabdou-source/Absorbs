@@ -31,9 +31,11 @@ jobs:
       - name: Setup Android SDK (مدمج على خوادم GitHub)
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
-          sdkmanager --version
-          sdkmanager "ndk;26.1.10909125" "cmake;3.22.1" "platforms;android-35" "build-tools;35.0.0"
-          sdkmanager --list_installed | head -30
+          SDKM=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -1)
+          echo "SDKM=$SDKM" >> "$GITHUB_ENV"
+          "$SDKM" --version
+          "$SDKM" --install_root="$ANDROID_HOME" \
+            "ndk;26.1.10909125" "cmake;3.22.1" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Setup Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
@@ -59,6 +61,55 @@ jobs:
           APK=$(ls reder-ball/android/app/build/outputs/apk/debug/*.apk | head -1)
           gh release create reder-ball-latest "$APK" \
             --title "REDER BALL v1.0.0 — APK" \
-            --notes "لعبة كرة قدم شوارع — محرك C++17 + تطبيق Java/OpenGL ES. ابنِ IPA من مجلد ios/ حسب التعليمات." \
+            --notes "لعبة كرة قدم شوارع — محرك C++17 + تطبيق Java/OpenGL ES." \
             --target "$GITHUB_SHA" || \
           gh release upload reder-ball-latest "$APK" --clobber
+
+  ios-ipa:
+    name: iOS IPA (C++ engine + Objective-C, Xcode)
+    runs-on: macos-14
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: reder-ball/ios
+        run: xcodegen generate
+
+      - name: Build unsigned iOS app
+        working-directory: reder-ball/ios
+        run: |
+          xcodebuild -project RederBall.xcodeproj -scheme RederBall -configuration Release \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            ONLY_ACTIVE_ARCH=NO \
+            build -derivedDataPath build
+
+      - name: Package IPA
+        working-directory: reder-ball/ios
+        run: |
+          APP=build/Build/Products/Release-iphoneos/RederBall.app
+          test -d "$APP" || { echo "app not found"; find build -name "*.app" ; exit 1; }
+          mkdir -p stage/Payload
+          cp -R "$APP" stage/Payload/
+          cd stage && zip -qr ../RederBall-unsigned.ipa Payload
+          ls -la ../RederBall-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: REDER-BALL-IPA
+          path: reder-ball/ios/RederBall-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Attach IPA to release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload reder-ball-latest reder-ball/ios/RederBall-unsigned.ipa --clobber || \
+          gh release create reder-ball-latest reder-ball/ios/RederBall-unsigned.ipa \
+            --title "REDER BALL v1.0.0" --notes "APK + IPA" --target "$GITHUB_SHA"
