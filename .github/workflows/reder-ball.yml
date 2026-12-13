@@ -1,0 +1,65 @@
+name: REDER BALL — Build APK
+
+on:
+  push:
+    branches: [ arena/aa78ce27-absorbs ]
+    paths:
+      - 'reder-ball/**'
+      - '.github/workflows/reder-ball.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: reder-ball-build
+  cancel-in-progress: false
+
+jobs:
+  android-apk:
+    name: Android APK (C++ NDK + Java)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK, CMake, platform
+        run: |
+          sdkmanager "ndk;26.1.10909125" "cmake;3.22.1" "platforms;android-35" "build-tools;35.0.0"
+          sdkmanager --list_installed | head -30
+
+      - name: Setup Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APK
+        working-directory: reder-ball/android
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: REDER-BALL-APK
+          path: reder-ball/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Publish GitHub Release with APK
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(ls reder-ball/android/app/build/outputs/apk/debug/*.apk | head -1)
+          gh release create reder-ball-latest "$APK" \
+            --title "REDER BALL v1.0.0 — APK" \
+            --notes "لعبة كرة قدم شوارع — محرك C++17 + تطبيق Java/OpenGL ES. ابنِ IPA من مجلد ios/ حسب التعليمات." \
+            --target "$GITHUB_SHA" || \
+          gh release upload reder-ball-latest "$APK" --clobber
