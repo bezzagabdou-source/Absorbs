@@ -203,7 +203,8 @@ public:
     Vec3 SweepAndSlideStaticCollisionsXZ(const Vec3& start, const Vec3& displacement, float radius,
                                          Vec3& outContactNormal, bool& outCollided) const noexcept;
     // Discrete recovery for spawn overlaps and other penetration edge cases.
-    Vec3 ResolveStaticCollisionsXZ(const Vec3& pos, float radius, bool& outCollided) const noexcept;
+    Vec3 ResolveStaticCollisionsXZ(const Vec3& pos, float radius, bool& outCollided,
+                                   bool allowSeaAccess = false) const noexcept;
 
     const std::vector<LandmarkDef>& GetLandmarks() const noexcept { return landmarks_; }
     const std::vector<RoadSpline>& GetRoads() const noexcept { return roads_; }

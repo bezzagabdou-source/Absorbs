@@ -69,6 +69,17 @@ float AlgiersWorldData::SampleTerrainHeight(float x, float z) const noexcept
         h = Lerp(h, -2.5f, seaT);
     }
 
+    // 6B. Walkable public sea-access ramp through the existing central seawall opening.
+    // Keep it narrow enough to preserve the coastal road/barriers on both sides, and
+    // blend the terrain down to the waterline so the player never drops off a hard ledge.
+    if (std::abs(x) < 14.0f && z < -326.0f)
+    {
+        const float across = 1.0f - Smoothstep(7.0f, 14.0f, std::abs(x));
+        const float shore = 1.0f - Smoothstep(-396.0f, -326.0f, z);
+        const float rampBlend = across * shore;
+        h = Lerp(h, -0.25f, rampBlend);
+    }
+
     // 7. Add Algiers speedbump ("dodane") micro-elevation
     h += SampleSpeedBumpOffset(x, z);
 
@@ -134,7 +145,7 @@ bool AlgiersWorldData::SampleStaircase(float x, float z, float& outHeight, float
 
 SurfaceType AlgiersWorldData::SampleSurfaceType(float x, float z) const noexcept
 {
-    if (z < -398.0f) return SurfaceType::BayWater;
+    if (z < -398.0f || (std::abs(x) < 9.0f && z < -360.0f)) return SurfaceType::BayWater;
     if (SampleSpeedBumpOffset(x, z) > 0.01f) return SurfaceType::SpeedBumpRubber;
 
     const float distCenter = std::sqrt(x * x + z * z);
@@ -341,7 +352,8 @@ Vec3 AlgiersWorldData::SweepAndSlideStaticCollisionsXZ(const Vec3& start, const 
     return position;
 }
 
-Vec3 AlgiersWorldData::ResolveStaticCollisionsXZ(const Vec3& pos, float radius, bool& outCollided) const noexcept
+Vec3 AlgiersWorldData::ResolveStaticCollisionsXZ(const Vec3& pos, float radius, bool& outCollided,
+                                                 bool allowSeaAccess) const noexcept
 {
     Vec3 resolved = pos;
     outCollided = false;
@@ -371,9 +383,13 @@ Vec3 AlgiersWorldData::ResolveStaticCollisionsXZ(const Vec3& pos, float radius, 
         }
         if (!hitPass) break;
     }
-    // Keep strictly inside continuous terrain bowl & seawall (never reach void or deep sea floor!)
-    const float clampedX = Clamp(resolved.x, -700.0f, 756.0f);
-    const float clampedZ = Clamp(resolved.z, -342.0f, 628.0f);
+    // Preserve the closed coastline except for the on-foot player's narrow Corniche gate.
+    const bool seaGate = allowSeaAccess && std::abs(resolved.x) <= 8.0f;
+    const float minZ = seaGate ? -418.0f : -342.0f;
+    const float clampedX = (allowSeaAccess && resolved.z < -342.0f)
+        ? Clamp(resolved.x, -8.0f, 8.0f)
+        : Clamp(resolved.x, -700.0f, 756.0f);
+    const float clampedZ = Clamp(resolved.z, minZ, 628.0f);
     if (clampedX != resolved.x || clampedZ != resolved.z) outCollided = true;
     resolved.x = clampedX;
     resolved.z = clampedZ;

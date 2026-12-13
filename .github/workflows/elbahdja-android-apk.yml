@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build ALGER HOMTI Native C++20 APK V1.0.2 (arm64 + armv7)
+    name: Build ALGER HOMTI Native C++20 APK V1.0.3 (arm64 + armv7)
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -232,10 +232,10 @@ jobs:
             AlgiersNative/Android/app/src/main/assets/audio/intro_theme.ogg
           ls -lh AlgiersNative/Android/app/src/main/assets/audio/intro_theme.ogg
 
-      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v1.0.2)
+      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v1.0.3)
         run: |
           python3 AlgiersNative/Tools/generate_integrity_manifest.py \
-            AlgiersNative/Android/app/src/main/assets 1.0.2
+            AlgiersNative/Android/app/src/main/assets 1.0.3
           python3 AlgiersNative/Tools/generate_integrity_manifest.py \
             AlgiersNative/Android/app/src/main/assets --verify
 
@@ -269,7 +269,7 @@ jobs:
         run: |
           trap 'rc=$?; echo "::error::Step18 verify failed (rc=$rc) line=$LINENO cmd=$BASH_COMMAND | BYTES=${BYTES:-?} CORE=${CORE_TEX:-?} SHOP=${SHOP_TEX:-?} WAV=${WAV_CNT:-?} GLB=${GLB_CNT:-?} HUM=${HUM_CNT:-?} MISS=${MISS_OGG:-?} HAN=${HANOUT_OGG:-?} CHAABI=${CHAABI_CNT:-?}"; exit $rc' ERR
           SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
-          OUT_APK="Alger-Homti-v1.0.2-FatakaAlgiers.apk"
+          OUT_APK="Alger-Homti-v1.0.3-FatakaAlgiers.apk"
           cp "$SRC_APK" "$OUT_APK"
           ls -lh "$OUT_APK"
           BYTES=$(stat -c%s "$OUT_APK")
@@ -347,12 +347,36 @@ jobs:
           test "$MISS_OGG" -ge 48
           test "$HANOUT_OGG" -ge 12
           test "$CHAABI_CNT" -ge 1
+          unzip -l "$OUT_APK" | grep -q "lib/x86_64/libelbahdja_native.so"
+
+      - name: Smoke-test fresh Android 14 emulator installation and launch
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb install -r "$GITHUB_WORKSPACE/Alger-Homti-v1.0.3-FatakaAlgiers.apk"
+            adb shell am force-stop dz.elbahdja.algiers
+            adb shell monkey -p dz.elbahdja.algiers -c android.intent.category.LAUNCHER 1
+            sleep 25
+            APP_PID=$(adb shell pidof -s dz.elbahdja.algiers | tr -d '\r')
+            test -n "$APP_PID"
+            if adb logcat -d --pid="$APP_PID" | grep -E 'FATAL EXCEPTION|Fatal signal [0-9]+|UnsatisfiedLinkError'; then
+              echo "[FAIL] Emulator detected a fatal launch/native-library error."
+              exit 1
+            fi
+            adb shell screencap -p /sdcard/alger-homti-smoke.png
+            adb pull /sdcard/alger-homti-smoke.png "$GITHUB_WORKSPACE/alger-homti-emulator-smoke.png"
 
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Alger-Homti-v1.0.2-FatakaAlgiers-APK
-          path: Alger-Homti-v1.0.2-FatakaAlgiers.apk
+          name: Alger-Homti-v1.0.3-APK-and-emulator-smoke
+          path: |
+            Alger-Homti-v1.0.3-FatakaAlgiers.apk
+            alger-homti-emulator-smoke.png
           retention-days: 30
 
       - name: Publish commit-specific V1 Android prerelease
@@ -360,7 +384,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="alger-homti-v1-${GITHUB_SHA:0:12}"
-          APK="Alger-Homti-v1.0.2-FatakaAlgiers.apk"
+          APK="Alger-Homti-v1.0.3-FatakaAlgiers.apk"
           SIZE=$(ls -lh "$APK" | awk '{print $5}')
           BYTES=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | awk '{print $1}')
@@ -373,11 +397,11 @@ jobs:
           TRIS=$(python3 -c "import json; m=json.load(open('AlgiersNative/Android/app/src/main/assets/models_hd/manifest.json')); print(f\"{m.get('totalTriangles',0):,}\")")
 
           cat <<'EOF' > /tmp/release_notes.md
-          ## ALGER HOMTI V1.0.2 · Native Android build
+          ## ALGER HOMTI V1.0.3 · Native Android build
 
           Built from the exact source commit named in this release's commit-specific tag.
 
-          V1 scope in this source update: clear sunny daytime is enforced in the native C++ engine; the HUD radar opens an interactive native Algiers district map with a custom world waypoint; the in-game phone provides native contact, message-thread, and call-log screens on Android; the developer credit is displayed in Settings. iOS receives the corresponding native engine/map/phone changes in the same source commit.
+          Gameplay additions in this source update: the hero starts outside the main DGSN headquarters forecourt; the central Corniche opens into a bounded, shallow swimming inlet with buoyancy and weapons stowed while swimming. Android's native x86_64 build is installed and launched on a clean Android 14 emulator before publication; the smoke screenshot is included in the Actions artifact.
 
           Full native C++20/NDK Android package, with the existing game assets and project build pipeline. This release is a prerelease tied to the source commit shown above; verify the workflow and artifact checks before distribution.
 

@@ -303,8 +303,14 @@ NativeEngine::NativeEngine()
         }
     }
 
-    // v16.0.0: Spawn Hero cleanly on sunlit Riadh El Feth promenade (r=48m, well south of 42.2m Maqam outer curb!)
-    hero_.Reset({0.0f, 42.0f, 48.0f}, 0.0f, world_);
+    // Start on the open forecourt outside the main DGSN HQ entrance, facing the station.
+    constexpr float kDgsnSpawnX = 69.0f;
+    constexpr float kDgsnSpawnZ = 14.5f;
+    constexpr float kDgsnSpawnYaw = -1.832595715f; // -105 degrees, station frontage orientation
+    const float spawnY = world_.SampleTerrainHeight(kDgsnSpawnX, kDgsnSpawnZ)
+                       + SampleSurfaceLift(kDgsnSpawnX, kDgsnSpawnZ);
+    hero_.Reset({kDgsnSpawnX, spawnY, kDgsnSpawnZ}, kDgsnSpawnYaw, world_);
+    camYawRad_ = kDgsnSpawnYaw;
     hero_.MutableState().outfit = GetLacostePreset(0);
 
     // v16.0.0: Yamaha TMAX 560 parked cleanly beside hero on flat granite promenade (r=48.7m — NEVER inside Maqam stairs!)
@@ -419,7 +425,7 @@ bool NativeEngine::InitGL()
 
     // Expansive Shimmering Algiers Bay water mesh (reaches full horizon ±2600m — zero empty sea cutoff!)
     {
-        constexpr int gx = 56, gz = 34;
+        constexpr int gx = 224, gz = 34;
         std::vector<float> wv;
         std::vector<uint32_t> wi;
         wv.reserve((gx + 1) * (gz + 1) * 3);
@@ -442,6 +448,12 @@ bool NativeEngine::InitGL()
             {
                 const uint32_t row0 = static_cast<uint32_t>(j * (gx + 1) + i);
                 const uint32_t row1 = row0 + (gx + 1);
+                const float cellX = 0.25f * (wv[(row0 * 3)] + wv[(row1 * 3)] +
+                                                   wv[((row0 + 1) * 3)] + wv[((row1 + 1) * 3)]);
+                const float cellZ = 0.25f * (wv[(row0 * 3) + 2] + wv[(row1 * 3) + 2] +
+                                                   wv[((row0 + 1) * 3) + 2] + wv[((row1 + 1) * 3) + 2]);
+                // Leave a narrow inlet open through the shore band so the ramp is not covered by water.
+                if (std::abs(cellX) < 16.0f && cellZ > -410.0f && cellZ < -345.0f) continue;
                 wi.push_back(row0); wi.push_back(row1); wi.push_back(row0 + 1);
                 wi.push_back(row0 + 1); wi.push_back(row1); wi.push_back(row1 + 1);
             }
@@ -5904,7 +5916,7 @@ void NativeEngine::TeleportToDistrict(int idx)
         { -92.0f,   82.0f,   20.0f, AE_VOICE_CASBAH, false }, // 1: Zankat Ouled Gens Mauvais (Narrow Alley!)
         { grandCafePos_.x, grandCafePos_.z + 5.2f, 0.0f, AE_VOICE_CAFE, true }, // 2: Grand Chaabi Café El Bahdja
         {-165.0f, -210.0f,    0.0f, AE_VOICE_CASBAH, false }, // 3: Lower Casbah Square & Terraces
-        {  30.0f,   18.0f,  -85.0f, AE_VOICE_MAQAM,  false }, // 4: DGSN 1548 Police HQ
+        {  69.0f,   14.5f, -105.0f, AE_VOICE_MAQAM,  false }, // 4: Main DGSN HQ front forecourt
         {   0.0f, -312.0f,    0.0f, AE_VOICE_HAMMA,  false }, // 5: Bay of Algiers Seafront Corniche
         {-115.0f,  -55.0f,   35.0f, AE_VOICE_CAFE,   false }, // 6: Belouizdad / Belcourt Boulevard
         { 148.0f, -145.0f,    0.0f, AE_VOICE_HAMMA,  false }, // 7: Jardin d'Essai du Hamma
@@ -13155,7 +13167,7 @@ void NativeEngine::StepRealismAudioAndHanout(float dt)
     }
 
     // 3. Crisp rhythmic Algiers concrete footstep SFX synced exactly to LAMA's walk/sprint cycle!
-    if (activeVehicleIdx_ == -1 && hs.grounded && hs.speedMs > 0.9f)
+    if (activeVehicleIdx_ == -1 && hs.grounded && !hs.swimming && hs.speedMs > 0.9f)
     {
         const int halfStep = static_cast<int>(std::floor(hs.walkCyclePhase / Core::kPi));
         if (halfStep != lastFootstepHalf_)

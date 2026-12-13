@@ -81,7 +81,20 @@ void HeroControllerCore::Step(const HeroInput& input, const AlgiersWorldData& wo
         else
         {
             UpdateLocomotion(stepIn, world, h);
-            UpdateArsenal(stepIn, world, h, outCombatEvents);
+            if (state_.swimming)
+            {
+                // Keep firearms and melee stowed while in the water; combat resumes on land.
+                state_.arsenal.activeSlot = WeaponSlot::Unarmed;
+                state_.arsenal.pendingSlot = WeaponSlot::Unarmed;
+                state_.arsenal.actionState = WeaponActionState::Ready;
+                state_.arsenal.isAimingADS = false;
+                state_.arsenal.adsBlend01 = 0.0f;
+                state_.arsenal.krondariBladeOpen01 = 0.0f;
+            }
+            else
+            {
+                UpdateArsenal(stepIn, world, h, outCombatEvents);
+            }
         }
 
         // Player can smoke both on foot and smoothly while chilling beside/cruising
@@ -93,6 +106,8 @@ void HeroControllerCore::Step(const HeroInput& input, const AlgiersWorldData& wo
 
 void HeroControllerCore::UpdateLocomotion(const HeroInput& input, const AlgiersWorldData& world, float dt)
 {
+    // The central Corniche gate opens onto a shallow, bounded swimming channel.
+    state_.swimming = std::abs(state_.position.x) <= 8.0f && state_.position.z < -380.0f;
     const Vec3 camFwd{std::sin(input.cameraYawRad), 0.0f, -std::cos(input.cameraYawRad)};
     const Vec3 camRight{std::cos(input.cameraYawRad), 0.0f, std::sin(input.cameraYawRad)};
     Vec3 wishDir = camFwd * input.moveForward + camRight * input.moveRight;
@@ -100,12 +115,13 @@ void HeroControllerCore::UpdateLocomotion(const HeroInput& input, const AlgiersW
     if (wishMag > 1e-4f) wishDir = wishDir.Normalized();
 
     // v18.0.0: Silky AAA GTA/RDR2-fluid locomotion speeds & responsive analog turn curve!
-    const bool canSprint = input.sprint && !input.crouch && !state_.arsenal.isAimingADS && state_.stamina > 5.0f && wishMag > 0.20f;
-    float maxSpeed = 4.55f; // Fluid agile Algiers street jog
-    if (input.crouch)                     maxSpeed = 2.38f;
-    else if (state_.arsenal.isAimingADS)  maxSpeed = 2.65f;
-    else if (canSprint)                   maxSpeed = 7.95f; // Crisp athletic sprint
-    else if (wishMag < 0.52f)             maxSpeed = 2.15f; // Realistic unhurried street walk
+    const bool canSprint = !state_.swimming && input.sprint && !input.crouch && !state_.arsenal.isAimingADS && state_.stamina > 5.0f && wishMag > 0.20f;
+    float maxSpeed = state_.swimming ? 2.35f : 4.55f; // Controlled strokes in water; agile street jog on land
+    if (state_.swimming && input.sprint) maxSpeed = 3.35f;
+    else if (!state_.swimming && input.crouch)                    maxSpeed = 2.38f;
+    else if (!state_.swimming && state_.arsenal.isAimingADS)      maxSpeed = 2.65f;
+    else if (canSprint)                                            maxSpeed = 7.95f; // Crisp athletic sprint
+    else if (!state_.swimming && wishMag < 0.52f)                 maxSpeed = 2.15f; // Realistic unhurried street walk
 
     // Stamina drain / generous recovery
     if (canSprint)
@@ -168,7 +184,7 @@ void HeroControllerCore::UpdateLocomotion(const HeroInput& input, const AlgiersW
     state_.jumpBufferTimerS = input.jumpPressed
         ? 0.12f
         : std::max(0.0f, state_.jumpBufferTimerS - dt);
-    if (state_.jumpBufferTimerS > 0.0f && state_.coyoteTimerS > 0.0f && !input.crouch)
+    if (!state_.swimming && state_.jumpBufferTimerS > 0.0f && state_.coyoteTimerS > 0.0f && !input.crouch)
     {
         // 4.65 m/s with the gravity below gives a controlled ~0.75 m hop and a soft, believable arc.
         state_.velocity.y = 4.65f;
@@ -179,7 +195,13 @@ void HeroControllerCore::UpdateLocomotion(const HeroInput& input, const AlgiersW
     }
 
     // Gravity & position update
-    if (!state_.grounded)
+    if (state_.swimming)
+    {
+        // Buoyancy settles the capsule at the surface instead of applying gravity through the water.
+        state_.grounded = true;
+        state_.velocity.y = ExpDecay(state_.velocity.y, 0.0f, 10.0f, dt);
+    }
+    else if (!state_.grounded)
     {
         state_.velocity.y -= kGravity * 1.45f * dt; // Responsive action-game gravity arc
     }
@@ -202,7 +224,7 @@ void HeroControllerCore::UpdateLocomotion(const HeroInput& input, const AlgiersW
 
     // Resolve static collisions against buildings, mosques & Maqam Echahid plinths with smooth wall-slide!
     bool hitWall = false;
-    const Vec3 pushed = world.ResolveStaticCollisionsXZ(state_.position, state_.capsuleRadiusM, hitWall);
+    const Vec3 pushed = world.ResolveStaticCollisionsXZ(state_.position, state_.capsuleRadiusM, hitWall, true);
     state_.collidedWall = hitWall;
     if (hitWall)
     {
@@ -233,7 +255,7 @@ void HeroControllerCore::UpdateLocomotion(const HeroInput& input, const AlgiersW
         state_.position.z = prevPos.z;
         terrainY = world.SampleTerrainHeight(state_.position.x, state_.position.z);
     }
-    float supportY = std::max(terrainY, -0.25f);
+    float supportY = state_.swimming ? -0.85f : std::max(terrainY, -0.25f);
     state_.onStairs = false;
     if (world.SampleStaircase(state_.position.x, state_.position.z, stairH, stairPitch) &&
         std::isfinite(stairH) && stairH >= terrainY - 0.4f)
@@ -248,6 +270,11 @@ void HeroControllerCore::UpdateLocomotion(const HeroInput& input, const AlgiersW
     }
 
     // v15.0.0: HARD zero-fall-through floor clamp (works even when jumping uphill or climbing steep Casbah stairs!)
+    if (state_.swimming)
+    {
+        state_.position.y = ExpDecay(state_.position.y, supportY, 4.0f, dt);
+        state_.velocity.y = 0.0f;
+    }
     if (state_.position.y < supportY)
     {
         if (!state_.grounded && state_.velocity.y < -0.20f)
@@ -255,6 +282,11 @@ void HeroControllerCore::UpdateLocomotion(const HeroInput& input, const AlgiersW
         state_.position.y = supportY;
         if (state_.velocity.y < 0.0f) state_.velocity.y = 0.0f;
         state_.grounded = true;
+    }
+    else if (state_.swimming)
+    {
+        state_.grounded = true;
+        state_.velocity.y = 0.0f;
     }
     else if (state_.position.y <= supportY + (state_.grounded ? 0.28f : 0.02f) && state_.velocity.y <= 0.12f)
     {
@@ -277,7 +309,9 @@ void HeroControllerCore::UpdateLocomotion(const HeroInput& input, const AlgiersW
     }
 
     // Mode classification for animation blueprint state machine
-    if (!state_.grounded)
+    if (state_.swimming)
+        state_.mode = LocomotionMode::Swimming;
+    else if (!state_.grounded)
         state_.mode = (state_.velocity.y > 0.2f) ? LocomotionMode::Jumping : LocomotionMode::Falling;
     else if (input.crouch)
         state_.mode = LocomotionMode::Crouching;

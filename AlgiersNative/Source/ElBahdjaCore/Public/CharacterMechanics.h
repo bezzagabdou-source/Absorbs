@@ -35,7 +35,8 @@ enum class LocomotionMode : uint8_t
     MountingVehicle,
     RidingTMAX,
     DrivingCar,
-    DismountingVehicle
+    DismountingVehicle,
+    Swimming
 };
 
 // === Smoking & 3D Volumetric Smoke Particle System ===
@@ -213,6 +214,7 @@ struct HeroState
     float landingImpactMs   = 0.0f; // One-frame touchdown impulse for the animation rig
     float mountBlend01      = 0.0f;
     bool  grounded          = true;
+    bool  swimming          = false;
     bool  onStairs          = false;
     bool  collidedWall      = false;
     int   activeVehicleId   = -1;

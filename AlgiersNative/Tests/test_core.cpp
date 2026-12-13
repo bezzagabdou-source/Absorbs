@@ -42,6 +42,18 @@ int main()
     const float hBay   = world.SampleTerrainHeight(0.0f, -420.0f);
     Check(std::abs(hMaqam - 42.0f) < 0.25f, "Maqam Echahid plateau sits cleanly at ~42.0m local elevation");
     Check(hBay < 0.0f, "Algiers Bay north (-Z) descends below sea level");
+    const float gateRampHigh = world.SampleTerrainHeight(0.0f, -340.0f);
+    const float gateRampLow = world.SampleTerrainHeight(0.0f, -395.0f);
+    Check(gateRampLow < gateRampHigh && gateRampLow < 1.0f,
+          "Central Corniche sea-access gate blends down to a shallow walkable waterline");
+    Check(world.SampleSurfaceType(0.0f, -390.0f) == SurfaceType::BayWater,
+          "Central sea-access inlet is recognized as water for swimming and gameplay");
+    bool coastHit = false;
+    const Vec3 closedCoast = world.ResolveStaticCollisionsXZ({0.0f, 0.0f, -400.0f}, 0.36f, coastHit);
+    bool gateHit = false;
+    const Vec3 openGate = world.ResolveStaticCollisionsXZ({0.0f, 0.0f, -400.0f}, 0.36f, gateHit, true);
+    Check(closedCoast.z > -350.0f && openGate.z < -395.0f,
+          "Only the on-foot sea-gate path permits entering the bounded bay; default world collision stays closed");
     Check(world.QueryDistrict(0.0f, 0.0f) == AlgiersDistrict::RiadhElFeth, "Origin belongs to Riadh El Feth district");
     Check(world.QueryDistrict(-165.0f, -230.0f) == AlgiersDistrict::CasbahLowerStairs, "Ketchaoua coordinates map to Casbah district");
     Check(world.GetBuildings().size() >= 25, "Populated dense Algiers neighborhood buildings, mosques & cafes");
@@ -204,6 +216,20 @@ int main()
     std::cout << "\n[4/6] Testing Lacoste Hero Smoking & 3D Smoke Particles...\n";
     HeroControllerCore hero;
     hero.Reset({0.0f, 42.0f, 36.0f}, 0.0f, world);
+
+    HeroControllerCore swimmer;
+    swimmer.Reset({0.0f, -0.25f, -385.0f}, 0.0f, world);
+    HeroInput swimInput{};
+    swimInput.requestWeaponSlot = static_cast<int>(WeaponSlot::Pistol9mm);
+    SmokingEvents swimSmoke{}; CombatEvents swimCombat{};
+    for (int i = 0; i < 60; ++i)
+        swimmer.Step(swimInput, world, 1.0f / 60.0f, swimSmoke, swimCombat);
+    Check(swimmer.GetState().swimming && swimmer.GetState().mode == LocomotionMode::Swimming,
+          "Hero enters the swim locomotion mode inside the Corniche inlet");
+    Check(swimmer.GetState().grounded && std::abs(swimmer.GetState().position.y + 0.85f) < 0.05f,
+          "Swimming applies buoyancy and holds the hero at the sea surface");
+    Check(swimmer.GetState().arsenal.activeSlot == WeaponSlot::Unarmed,
+          "Weapon equip remains disabled while swimming");
 
     // A held jump input is one intentional jump, never an automatic bunny-hop loop.
     HeroControllerCore jumpTapTest;
