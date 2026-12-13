@@ -5,7 +5,9 @@ plugins {
 android {
     namespace 'com.rederball.game'
     compileSdk 35
-    ndkVersion '26.1.10909125'
+    // NDK المكتشف تلقائياً على خوادم CI (ANDROID_NDK_VERSION) أو الافتراضي محلياً
+    def ciNdk = System.getenv("ANDROID_NDK_VERSION")
+    ndkVersion = (ciNdk != null && !ciNdk.isEmpty()) ? ciNdk : '26.1.10909125'
 
     defaultConfig {
         applicationId "com.rederball.game"

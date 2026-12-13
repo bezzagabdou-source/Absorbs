@@ -28,14 +28,34 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK (مدمج على خوادم GitHub)
+      - name: Setup Android SDK (اكتشاف تلقائي + تثبيت ناقص)
         run: |
+          set -e
           echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/ndk" 2>/dev/null || echo "(no ndk)"
+          ls "$ANDROID_HOME/cmake" 2>/dev/null || echo "(no cmake)"
+          ls "$ANDROID_HOME/platforms" 2>/dev/null || true
           SDKM=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -1)
-          echo "SDKM=$SDKM" >> "$GITHUB_ENV"
-          "$SDKM" --version
-          "$SDKM" --install_root="$ANDROID_HOME" \
-            "ndk;26.1.10909125" "cmake;3.22.1" "platforms;android-35" "build-tools;35.0.0"
+          echo "SDKM=$SDKM"
+          "$SDKM" --version || true
+          # قبول التراخيص أولاً
+          yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+          # NDK: استعمل المثبّت أو ثبّت آخر إصدار مدعوم
+          if [ -d "$ANDROID_HOME/ndk" ] && [ -n "$(ls -A "$ANDROID_HOME/ndk")" ]; then
+            NDK_VER=$(ls "$ANDROID_HOME/ndk" | sort -V | tail -1)
+          else
+            NDK_VER="26.1.10909125"
+            "$SDKM" "ndk;$NDK_VER"
+          fi
+          echo "ANDROID_NDK_VERSION=$NDK_VER" >> "$GITHUB_ENV"
+          # CMake 3.22.1 (يلزمه AGP)
+          if [ ! -d "$ANDROID_HOME/cmake/3.22.1" ]; then
+            "$SDKM" "cmake;3.22.1"
+          fi
+          # منصة وأدوات البناء
+          "$SDKM" "platforms;android-35" || true
+          "$SDKM" "build-tools;35.0.0" || true
+          echo "Using NDK $NDK_VER"
 
       - name: Setup Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
