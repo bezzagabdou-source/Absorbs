@@ -251,6 +251,7 @@ public final class MainActivity extends Activity {
             }
         });
         aiBrain = new AlgiersAiBrain(this);
+        hudView.setLanguageMode(GameLanguage.get(this));
         hudView.setVisibility(View.GONE);
         root.addView(hudView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -325,6 +326,14 @@ public final class MainActivity extends Activity {
                 screenSecureEnabled = enabled;
                 if (enabled) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
                 else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            }
+            @Override public void onLanguageChanged(int languageMode) {
+                if (hudView != null) hudView.setLanguageMode(languageMode);
+                String confirmation = GameLanguage.choose(languageMode,
+                        "تم تغيير لغة اللعبة وحفظ اختيارك.",
+                        "La langue du jeu a été modifiée et enregistrée.",
+                        "Game language changed and saved.");
+                if (hudView != null) hudView.showSubtitle(confirmation, confirmation, false, 2600L);
             }
         });
         settingsOverlay.setVisibility(View.GONE);

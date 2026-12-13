@@ -54,12 +54,16 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         void onRunDeepSecurityScan(Runnable onDone);
         boolean isScreenSecureEnabled();
         void onToggleScreenSecure(boolean enabled);
+        void onLanguageChanged(int languageMode);
     }
 
     private final float dp;
     private final Callback cb;
     private final LinearLayout contentCol;
     private final Button[] tabBtns = new Button[6];
+    private Button closeButton;
+    private TextView headerTitle;
+    private String[] tabLabels;
     private int activeTab = 0;
     private int langMode = 0; // 0=AR, 1=FR, 2=EN
     private TextView diagText;
@@ -77,7 +81,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
     private int curTrafficPace = 100;
     private int curNpcPace = 100;
     private boolean curDebugOverlay = false;
-    private boolean curAutoFpsGuard = false; // Default OFF: launch EVERY phone on maximum Ultra 4K!
+    private boolean curAutoFpsGuard = true; // Default ON: gracefully trim distant draw budgets when frame time stays high.
     private int curTime = 0;
     private int curWeather = 0;
     private int curLacoste = 0;
@@ -195,6 +199,8 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         super(ctx);
         this.cb = cb;
         this.dp = ctx.getResources().getDisplayMetrics().density;
+        this.langMode = GameLanguage.get(ctx);
+        setLayoutDirection(langMode == GameLanguage.ARABIC_DZ ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
 
         // Subtle translucent tinted backdrop — keeps the live 3D Algiers city clearly visible behind!
         setBackgroundColor(0x6604101B);
@@ -223,21 +229,24 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(0, 0, 0, (int)(8 * dp));
 
-        Button closeBtn = makeGlassPill("✕  إغلاق واللعب", 0xCC008A46, 0xFFFACA16, Color.WHITE);
-        closeBtn.setOnClickListener(v -> cb.onCloseSettings());
-        header.addView(closeBtn, wrapLp(0, 0, (int)(10 * dp), 0));
+        closeButton = makeGlassPill(GameLanguage.choose(langMode, "✕  إغلاق واللعب", "✕  Fermer et jouer", "✕  Close & play"), 0xCC008A46, 0xFFFACA16, Color.WHITE);
+        closeButton.setOnClickListener(v -> cb.onCloseSettings());
+        header.addView(closeButton, wrapLp(0, 0, (int)(10 * dp), 0));
 
-        TextView title = new TextView(ctx);
-        title.setText("ALGER HOMTI  ·  الجزائر حومتي 16  —  الإعدادات الشاملة والمرآب");
-        title.setTextColor(0xFFFDF4D2);
-        title.setTextSize(15.5f);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setGravity(Gravity.CENTER);
+        headerTitle = new TextView(ctx);
+        headerTitle.setText(GameLanguage.choose(langMode,
+                "ALGER HOMTI · الجزائر حومتي 16 — الإعدادات والمرآب",
+                "ALGER HOMTI · Alger — Réglages et garage",
+                "ALGER HOMTI · Algiers — Settings & Garage"));
+        headerTitle.setTextColor(0xFFFDF4D2);
+        headerTitle.setTextSize(15.5f);
+        headerTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        headerTitle.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        header.addView(title, tlp);
+        header.addView(headerTitle, tlp);
 
         TextView ver = new TextView(ctx);
-        ver.setText("v7.0.0 ULTRA · LAMA");
+        ver.setText("v" + BuildConfig.VERSION_NAME + " · LAMA");
         ver.setTextColor(0xFF5AF2A2);
         ver.setTextSize(10.5f);
         ver.setTypeface(Typeface.DEFAULT_BOLD);
@@ -267,14 +276,16 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         tabScroll.setVerticalScrollBarEnabled(false);
         LinearLayout tabRail = new LinearLayout(ctx);
         tabRail.setOrientation(LinearLayout.VERTICAL);
-        String[] tabLabels = {
-            "🎨  الرسوميات والأداء",
-            "🔊  الصوت والأذان",
-            "🎮  التحكم والكاميرا",
-            "🌍  العالم والانتقال",
-            "🏎️  المرآب والملابس",
-            "⚙️  اللغة والنظام"
-        };
+        tabLabels = langMode == GameLanguage.FRENCH ? new String[]{
+            "🎨  Graphismes", "🔊  Audio et adhan", "🎮  Commandes et caméra",
+            "🌍  Monde et déplacements", "🏎️  Garage et tenues", "⚙️  Langue et système"
+        } : (langMode == GameLanguage.ENGLISH ? new String[]{
+            "🎨  Graphics & performance", "🔊  Audio & adhan", "🎮  Controls & camera",
+            "🌍  World & travel", "🏎️  Garage & outfits", "⚙️  Language & system"
+        } : new String[]{
+            "🎨  الرسوميات والأداء", "🔊  الصوت والأذان", "🎮  التحكم والكاميرا",
+            "🌍  العالم والانتقال", "🏎️  المرآب والملابس", "⚙️  اللغة والنظام"
+        });
         for (int i = 0; i < 6; i++) {
             final int ti = i;
             Button tb = new Button(ctx);
@@ -428,7 +439,10 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
             curDebugOverlay = on;
             cb.onSettingChanged(NativeBridge.SET_DEBUG_OVERLAY, on ? 1f : 0f);
         });
-        addToggle("حماية FPS التلقائية الاختيارية (تبدأ معطّلة للحفاظ على 4K)", curAutoFpsGuard, on -> {
+        addToggle(GameLanguage.choose(langMode,
+                "حماية FPS تلقائية: تخفيف العناصر البعيدة عند هبوط الإطارات",
+                "FPS adaptatif : alléger la scène lointaine si nécessaire",
+                "Adaptive FPS guard: trim distant scene load when frames dip"), curAutoFpsGuard, on -> {
             curAutoFpsGuard = on;
             cb.onSettingChanged(NativeBridge.SET_AUTO_FPS_GUARD, on ? 1f : 0f);
         });
@@ -617,11 +631,40 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         }
     }
 
+    public void setLanguageMode(int mode) {
+        langMode = Math.max(GameLanguage.ARABIC_DZ, Math.min(GameLanguage.ENGLISH, mode));
+        GameLanguage.set(getContext(), langMode);
+        setLayoutDirection(langMode == GameLanguage.ARABIC_DZ ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        if (closeButton != null) closeButton.setText(GameLanguage.choose(langMode,
+                "✕  إغلاق واللعب", "✕  Fermer et jouer", "✕  Close & play"));
+        if (headerTitle != null) headerTitle.setText(GameLanguage.choose(langMode,
+                "ALGER HOMTI · الجزائر حومتي 16 — الإعدادات والمرآب",
+                "ALGER HOMTI · Alger — Réglages et garage",
+                "ALGER HOMTI · Algiers — Settings & Garage"));
+        tabLabels = langMode == GameLanguage.FRENCH ? new String[]{
+                "🎨  Graphismes", "🔊  Audio et adhan", "🎮  Commandes et caméra",
+                "🌍  Monde et déplacements", "🏎️  Garage et tenues", "⚙️  Langue et système"
+        } : (langMode == GameLanguage.ENGLISH ? new String[]{
+                "🎨  Graphics & performance", "🔊  Audio & adhan", "🎮  Controls & camera",
+                "🌍  World & travel", "🏎️  Garage & outfits", "⚙️  Language & system"
+        } : new String[]{
+                "🎨  الرسوميات والأداء", "🔊  الصوت والأذان", "🎮  التحكم والكاميرا",
+                "🌍  العالم والانتقال", "🏎️  المرآب والملابس", "⚙️  اللغة والنظام"
+        });
+        for (int i = 0; i < tabBtns.length; i++) {
+            if (tabBtns[i] != null) tabBtns[i].setText(tabLabels[i]);
+        }
+        rebuildTabContent();
+    }
+
     private void buildSystemTab() {
-        addSectionTitle("⚙️  اللغة والتشخيص");
-        addChoiceRow("لغة الواجهة (Language)",
-                new String[]{"العربية (DZ)", "Français", "English"},
-                langMode, idx -> langMode = idx);
+        addSectionTitle(GameLanguage.choose(langMode, "⚙️  اللغة والتشخيص", "⚙️  Langue et diagnostic", "⚙️  Language & diagnostics"));
+        addChoiceRow(GameLanguage.choose(langMode, "لغة الواجهة", "Langue de l’interface", "Interface language"),
+                new String[]{"العربية الجزائرية", "Français", "English"},
+                langMode, idx -> {
+                    setLanguageMode(idx);
+                    cb.onLanguageChanged(idx);
+                });
 
         diagText = new TextView(getContext());
         diagText.setTextColor(0xFF7CF8B8);
@@ -645,7 +688,8 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
             curExposure = 100; curVibrance = 100; curSens = 100;
             curTraffic = 29; curNpcs = 220; curTime = 0; curWeather = 0; curDrawDist = 380; curShadow = 2048;
             curWaterUltra = true; curExtHumans = true; curAutoCam = true;
-            curDebugOverlay = false; curAutoFpsGuard = false; curTrafficPace = 100; curNpcPace = 100;
+            curDebugOverlay = false; curAutoFpsGuard = true; curTrafficPace = 100; curNpcPace = 100;
+            cb.onSettingChanged(NativeBridge.SET_AUTO_FPS_GUARD, 1f);
             cb.onSettingChanged(NativeBridge.SET_FOV_DEG, 56);
             cb.onSettingChanged(NativeBridge.SET_EXPOSURE, 1f);
             cb.onSettingChanged(NativeBridge.SET_VIBRANCE, 1f);

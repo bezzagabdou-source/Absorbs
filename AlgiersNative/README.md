@@ -2,9 +2,9 @@
 
 ## V1 source update (Android + iOS)
 
-The V1 source line uses the existing native C++20 game engine and app shells; it is not a web app. Current gameplay build: Android `1.0.1` / versionCode `27`; iOS `1.0.1` / build `33` (minimum iOS 16). Developer credit: **abdelrezak bezzag**.
+The V1 source line uses the existing native C++20 game engine and app shells; it is not a web app. Current source identity: Android `1.0.2` / versionCode `28`; iOS `1.0.2` / build `34` (minimum iOS 16). Developer credit: **abdelrezak bezzag**.
 
-This update adds/enforces a clear sunny daytime and dry-weather presentation in the shared native engine, an interactive district map that sets a custom world waypoint from the HUD radar, and a native in-game phone with contacts, message threads, and call history on both platforms. On iOS, tapping the radar opens a full map overlay with five district labels, roads, current position, waypoint selection, and clear-waypoint action; the Android radar opens the corresponding native map. Both HUD minimaps show the user waypoint. Settings and launch screens show the requested developer credit. Existing city content, vehicles, missions, combat, and NPC systems are preserved; this source update does not claim that every requested world/animation expansion is newly implemented.
+The current branch's V1 gameplay slice includes a clear sunny daytime and dry-weather presentation in the shared native engine, an interactive district map with a custom world waypoint, and a native in-game phone with contacts, message threads, and call history on both platforms. The `1.0.2` iteration additionally makes Android's Arabic/French/English language selector persistent and applies the choice to HUD controls, district and mission labels, time/camera labels, and Settings navigation; it also enables an adaptive distant-scene draw budget by default, reducing visible NPC/traffic budgets only after sustained low frame rate and restoring them gradually. The car physics regression from the previous patch remains covered by a test. These are targeted changes on the existing world and engine—not a claim that every requested AAA-scale art, audio, animation, and iOS-localization expansion is complete.
 
 ### Local validation and build
 

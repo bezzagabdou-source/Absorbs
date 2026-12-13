@@ -88,9 +88,52 @@ public final class AlgiersHudOverlay extends View {
         "أولاد فايت"
     };
 
+    private static final String[] MISSION_TITLES_FR = {
+        "Ramasse 4 000 DA", "Rendez-vous à Ouled Djoune", "Sac secret de Belouizdad",
+        "Protection · Climat de France", "Course TMAX · Corniche", "Ruelles de la Casbah haute",
+        "Cargo nocturne des Sablettes", "Embuscade au marché d’El Harrach", "Livraison · Didouche Mourad",
+        "Deal au café El Bahdja", "Sauver l’ami · Hussein Dey", "Briser le blocus · Ruisseau",
+        "Poursuite à Tlemly", "Pièces auto · Bir Mourad Raïs", "Négociations à Bir Khadem",
+        "Voiture de luxe · Hydra", "Embuscade à Bouzaréah", "Sécuriser Chéraga",
+        "Convoi d’Ouled Fayet", "Virée à El Hamma", "Tempête à Bab El Oued",
+        "Opération El Madania · Kouba", "Échapper à la DGSN", "Dernier braquage · Roi d’Alger"
+    };
+    private static final String[] MISSION_TITLES_EN = {
+        "Collect 4,000 DZD", "Meet at Ouled Djoune", "Belouizdad secret bag",
+        "Protection · Climat de France", "TMAX Bay race", "Upper Casbah alleys",
+        "Sablettes night cargo", "El Harrach market ambush", "Didouche Mourad delivery",
+        "El Bahdja cafe deal", "Rescue · Hussein Dey", "Break the Ruisseau blockade",
+        "Tlemly street chase", "Parts run · Bir Mourad Rais", "Bir Khadem negotiations",
+        "Luxury car · Hydra", "Bouzaréah lookout ambush", "Secure Chéraga",
+        "Ouled Fayet convoy", "El Hamma quick tour", "Bab El Oued storm",
+        "El Madania · Kouba operation", "Break the DGSN pursuit", "Final heist · King of Algiers"
+    };
+    private static final String[] DISTRICT_NAMES_FR = {
+        "Riadh El Feth · Maqam", "Hauts d’El Madania", "Bois des Arcades", "Belouizdad · Belcourt",
+        "Jardin d’Essai · El Hamma", "Basse Casbah et ruelles", "Port et baie d’Alger",
+        "Bab El Oued · Place des Martyrs", "Didouche Mourad · Grande Poste", "Hydra · El Biar",
+        "Ben Aknoun · Autoroute", "Sablettes · Corniche", "Ouled Djoune · ruelles",
+        "Climat de France · arcades", "Haute Casbah", "El Harrach · Grand marché",
+        "Hussein Dey · avenue", "Ruisseau · Les Fusillés", "Tlemly panoramique",
+        "Bir Mourad Raïs · échangeur", "Bir Khadem sud", "Bouzaréah · Observatoire",
+        "Chéraga · quartier commerçant", "Ouled Fayet"
+    };
+    private static final String[] DISTRICT_NAMES_EN = {
+        "Riadh El Feth · Martyrs’ Memorial", "Upper El Madania", "Bois des Arcades", "Belouizdad · Belcourt",
+        "Test Garden · El Hamma", "Lower Casbah lanes", "Algiers Port & Bay", "Bab El Oued · Ketchaoua",
+        "Didouche Mourad · Central Post", "Hydra · El Biar", "Ben Aknoun · Highway", "Sablettes · Seafront",
+        "Ouled Djoune narrow streets", "Climat de France arcades", "Upper Casbah", "El Harrach market",
+        "Hussein Dey main street", "Ruisseau · Les Fusillés", "Tlemly panorama", "Bir Mourad Rais interchange",
+        "Bir Khadem South", "Bouzaréah Observatory", "Chéraga commercial district", "Ouled Fayet"
+    };
+
     private static final String[] TIME_LABELS = {"☀️ ظهر", "🌅 غروب", "🌙 ليل", "🌄 فجر"};
+    private static final String[] TIME_LABELS_FR = {"☀️ Midi", "🌅 Coucher", "🌙 Nuit", "🌄 Aube"};
+    private static final String[] TIME_LABELS_EN = {"☀️ Noon", "🌅 Sunset", "🌙 Night", "🌄 Dawn"};
     private static final String FATAKA_LABEL = "فاتاكا"; // v20.0.0: single quality mode (all lower tiers deleted)
     private static final String[] CAM_LABELS  = {"📷 متابعة", "📷 قريبة", "📷 مقصورة", "📷 سينما"};
+    private static final String[] CAM_LABELS_FR = {"📷 Suivi", "📷 Proche", "📷 Habitacle", "📷 Cinéma"};
+    private static final String[] CAM_LABELS_EN = {"📷 Follow", "📷 Close", "📷 Cabin", "📷 Cinema"};
 
     private static final class TouchBtn {
         final String id;
@@ -129,6 +172,7 @@ public final class AlgiersHudOverlay extends View {
     private boolean audioMuted = false;
     private boolean customWaypointEnabled = false;
     private float customWaypointX, customWaypointZ;
+    private volatile int languageMode = GameLanguage.ARABIC_DZ;
 
     // Subtitle banner state
     private volatile String subAr = "";
@@ -164,6 +208,11 @@ public final class AlgiersHudOverlay extends View {
         pText.setTextAlign(Paint.Align.CENTER);
         pText.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
         pSub.setTextAlign(Paint.Align.CENTER);
+    }
+
+    public void setLanguageMode(int mode) {
+        languageMode = Math.max(GameLanguage.ARABIC_DZ, Math.min(GameLanguage.ENGLISH, mode));
+        postInvalidateOnAnimation();
     }
 
     public void setCustomWaypoint(float x, float z, boolean enabled) {
@@ -331,6 +380,86 @@ public final class AlgiersHudOverlay extends View {
             addCircle("lights", "💡", "أضواء",  w - pad - 84f * dp, py - 34f * dp, 22f * dp, 0xAA26384A, 0xFFFFEA70, false);
             addCircle("siren",  "🚨", "سيران",  pad + 96f * dp, sy - 38f * dp, 22f * dp, 0xAA1B2A52, 0xFF66B2FF, false);
             addCircle("mount",  "🚪", "نزول",   pad + 36f * dp, sy - 38f * dp, 25f * dp, 0xCC8A1C24, 0xFFFF9A9E, false);
+        }
+    }
+
+    private String localeText(String ar, String fr, String en) {
+        return GameLanguage.choose(languageMode, ar, fr, en);
+    }
+
+    private String localizedButtonLabel(String id, String fallback) {
+        switch (id) {
+            case "meme": return localeText("😂 ميم", "😂 Mème", "😂 Meme");
+            case "time": {
+                int time = Math.max(0, Math.min(3, Math.round(tel[21])));
+                return languageMode == GameLanguage.FRENCH ? TIME_LABELS_FR[time]
+                        : (languageMode == GameLanguage.ENGLISH ? TIME_LABELS_EN[time] : TIME_LABELS[time]);
+            }
+            case "dist": return localeText("📍 حي", "📍 Quartier", "📍 District");
+            case "swapv": return localeText("🚘 سيارات", "🚘 Voitures", "🚘 Cars");
+            case "armory": return localeText("🔫 أسلحة", "🔫 Armes", "🔫 Weapons");
+            case "lacoste": return localeText("🐊 بدلة", "🐊 Tenue", "🐊 Outfit");
+            case "cam": {
+                int cam = Math.max(0, Math.min(3, Math.round(tel.length > 109 ? tel[109] : 0)));
+                return languageMode == GameLanguage.FRENCH ? CAM_LABELS_FR[cam]
+                        : (languageMode == GameLanguage.ENGLISH ? CAM_LABELS_EN[cam] : CAM_LABELS[cam]);
+            }
+            case "attack": return "⚔️";
+            case "smoke": return "🚬";
+            case "sprint": return "⚡";
+            case "jump": return "⬆";
+            case "cover": return "🛡️";
+            case "reload": return "↻";
+            case "aim": return "🎯";
+            case "greet": return "👋";
+            case "phone": return "📱";
+            case "mount": return "🏍️";
+            case "steal": return "🚗";
+            case "w0": return localeText("✊ يد", "✊ Main", "✊ Fist");
+            case "w1": return localeText("🔪 كرونداري", "🔪 Krondari", "🔪 Krondari");
+            case "w2": return "🔫 9mm";
+            case "hanout": return "🏪 " + localeText("حانوت عمي عمر", "Épicerie Omar", "Omar’s shop");
+            case "tram": return localeText("🚋 سيترام سيتاديس 402", "🚋 Tramway Citadis 402", "🚋 Citadis Tram 402");
+            case "left": return "◀";
+            case "right": return "▶";
+            case "gas": return "▲";
+            case "brake": return "▼";
+            case "wheelie": return "🏍️";
+            case "drift": return "💨";
+            case "nitro": return "🔥";
+            case "horn": return "📯";
+            case "lights": return "💡";
+            case "siren": return "🚨";
+            default: return fallback;
+        }
+    }
+
+    private String localizedButtonSub(String id, String fallback) {
+        switch (id) {
+            case "attack": return localeText("هجوم", "Attaque", "Attack");
+            case "smoke": return localeText("دخان", "Fumer", "Smoke");
+            case "sprint": return localeText("جري", "Courir", "Sprint");
+            case "jump": return localeText("قفز", "Saut", "Jump");
+            case "cover": return localeText("اختباء", "Couverture", "Cover");
+            case "reload": return localeText("تعبئة", "Recharger", "Reload");
+            case "aim": return localeText("تصويب", "Viser", "Aim");
+            case "greet": return localeText("سلام", "Saluer", "Greet");
+            case "phone": return localeText("هاتف", "Téléphone", "Phone");
+            case "mount": return localeText("ركوب", "Monter", "Ride");
+            case "steal": return localeText("سرق", "Voler", "Steal");
+            case "left": return localeText("يسار", "Gauche", "Left");
+            case "right": return localeText("يمين", "Droite", "Right");
+            case "gas": return localeText("بنزين", "Accélérer", "Gas");
+            case "brake": return localeText("فرامل", "Freiner", "Brake");
+            case "wheelie": return localeText("ويلي", "Roue arrière", "Wheelie");
+            case "drift": return localeText("دريفت", "Dérapage", "Drift");
+            case "nitro": return localeText("نيترو", "Nitro", "Nitro");
+            case "horn": return localeText("كلاكس", "Klaxon", "Horn");
+            case "lights": return localeText("أضواء", "Phares", "Lights");
+            case "siren": return localeText("سيران", "Gyrophare", "Siren");
+            case "hanout": return localeText("اضغط للدخول والشراء · 🔊 محادثة", "Entrer, acheter · 🔊 Parler", "Enter, shop · 🔊 Talk");
+            case "tram": return localeText("محطة سيتي كلير ماتان — برج الكيفان", "Station Cité Clair Matin — Bordj El Kiffan", "Cité Clair Matin stop — Bordj El Kiffan");
+            default: return fallback;
         }
     }
 
@@ -802,7 +931,7 @@ public final class AlgiersHudOverlay extends View {
         pText.setTextSize(7.5f * dp);
         pText.setTypeface(Typeface.DEFAULT_BOLD);
         pText.setTextAlign(Paint.Align.CENTER);
-        c.drawText("🗺 MAP", cx, cy + rad - 5.0f * dp, pText);
+        c.drawText(localeText("🗺 خريطة", "🗺 Carte", "🗺 Map"), cx, cy + rad - 5.0f * dp, pText);
         c.restore();
 
         // v7.0.0 AAA Golden-Brass Dzair Radar Bezel Ring (matches IMG_2728-2730!)
@@ -822,7 +951,9 @@ public final class AlgiersHudOverlay extends View {
         c.drawRoundRect(tmpRect, 10f * dp, 10f * dp, pStroke);
         pText.setColor(0xFFFFF4D2);
         pText.setTextSize(9.2f * dp);
-        c.drawText(DISTRICT_NAMES_AR[dIdx], tmpRect.centerX(), tmpRect.centerY() + 3.5f * dp, pText);
+        String districtName = languageMode == GameLanguage.FRENCH ? DISTRICT_NAMES_FR[dIdx]
+                : (languageMode == GameLanguage.ENGLISH ? DISTRICT_NAMES_EN[dIdx] : DISTRICT_NAMES_AR[dIdx]);
+        c.drawText(districtName, tmpRect.centerX(), tmpRect.centerY() + 3.5f * dp, pText);
     }
 
     private void drawRadarDot(Canvas c, float x, float y, float r, int color) {
@@ -937,7 +1068,9 @@ public final class AlgiersHudOverlay extends View {
 
         pText.setColor(0xFFFFF2C2);
         pText.setTextSize(10.2f * dp);
-        c.drawText(String.format(Locale.US, "★ LAMA #%d · %s", mId + 1, MISSION_TITLES_AR[mId]),
+        String missionTitle = languageMode == GameLanguage.FRENCH ? MISSION_TITLES_FR[mId]
+                : (languageMode == GameLanguage.ENGLISH ? MISSION_TITLES_EN[mId] : MISSION_TITLES_AR[mId]);
+        c.drawText(String.format(Locale.US, "★ LAMA #%d · %s", mId + 1, missionTitle),
                 px + pw * 0.5f, py + 16.5f * dp, pText);
 
         pSub.setColor(stage == 2 ? 0xFF9DF8C8 : 0xFFE8CA72);
@@ -1130,7 +1263,6 @@ public final class AlgiersHudOverlay extends View {
     }
 
     private void drawButtons(Canvas c, int mode, int weapon) {
-        int timeIdx = Math.max(0, Math.round(tel[21])) % 4;
         int camIdx  = Math.max(0, Math.min(3, Math.round(tel.length > 109 ? tel[109] : 0)));
         boolean hlOn = (tel.length > 107 && tel[107] > 0.5f);
         boolean srOn = (tel.length > 108 && tel[108] > 0.5f);
@@ -1194,10 +1326,13 @@ public final class AlgiersHudOverlay extends View {
                 c.drawRoundRect(tmpRect, 12f * dp, 12f * dp, pStroke);
             }
 
-            String lbl = b.label;
-            if (b.id.equals("time")) lbl = TIME_LABELS[timeIdx];
-            else if (b.id.equals("cam")) lbl = CAM_LABELS[camIdx];
-            else if (b.id.equals("mute")) lbl = audioMuted ? "🔇" : "🔊";
+            String lbl = localizedButtonLabel(b.id, b.label);
+            if (b.id.equals("cam")) {
+                lbl = languageMode == GameLanguage.FRENCH ? CAM_LABELS_FR[camIdx]
+                        : (languageMode == GameLanguage.ENGLISH ? CAM_LABELS_EN[camIdx] : CAM_LABELS[camIdx]);
+            } else if (b.id.equals("mute")) {
+                lbl = audioMuted ? "🔇" : "🔊";
+            }
 
             pText.setColor(0xFFFFFFFF);
             if (b.sub.isEmpty()) {

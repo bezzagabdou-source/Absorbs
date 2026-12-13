@@ -7112,24 +7112,36 @@ void NativeEngine::StepSimulation(float dt)
     lastFrameMs_ = 1000.0f / std::max(smoothedFps_, 1.0f);
     if (autoFpsGuard_)
     {
-        // v20.0.0 FATAKA-OVERHAUL: SINGLE quality mode — the guard may only breathe draw-distance
-        // (restorative when FPS recovers), it may NEVER drop shadows, MSAA, textures, or density.
+        // Preserve full-resolution textures/shadows; shed distant scene work only when
+        // sustained frame time is poor, then restore the budget slowly after headroom returns.
         if (smoothedFps_ < 25.0f)
         {
             autoFpsLowTimer_ += dt;
-            if (autoFpsLowTimer_ > 4.5f)
+            autoFpsAdjustTimer_ += dt;
+            if (autoFpsLowTimer_ >= 2.5f && autoFpsAdjustTimer_ >= 1.5f)
             {
-                autoFpsLowTimer_ = 0.0f;
-                drawDistanceM_ = std::max(210.0f, drawDistanceM_ - 40.0f); // Breathe in, never below HLM tier
+                autoFpsAdjustTimer_ = 0.0f;
+                drawDistanceM_ = std::max(180.0f, drawDistanceM_ - 28.0f);
+                maxNpcDraw_ = std::max(10, maxNpcDraw_ - 3);
+                maxTrafficDraw_ = std::max(12, maxTrafficDraw_ - 4);
             }
         }
-        else if (smoothedFps_ > 46.0f && drawDistanceM_ < 360.0f)
+        else if (smoothedFps_ > 40.0f)
         {
-            drawDistanceM_ = std::min(360.0f, drawDistanceM_ + 60.0f * dt); // Ease back out to full skyline
+            autoFpsLowTimer_ = std::max(0.0f, autoFpsLowTimer_ - dt * 2.0f);
+            autoFpsAdjustTimer_ += dt;
+            if (autoFpsAdjustTimer_ >= 1.25f)
+            {
+                autoFpsAdjustTimer_ = 0.0f;
+                drawDistanceM_ = std::min(360.0f, drawDistanceM_ + 18.0f);
+                maxNpcDraw_ = std::min(34, maxNpcDraw_ + 2);
+                maxTrafficDraw_ = std::min(36, maxTrafficDraw_ + 2);
+            }
         }
         else
         {
             autoFpsLowTimer_ = std::max(0.0f, autoFpsLowTimer_ - dt * 0.5f);
+            autoFpsAdjustTimer_ = 0.0f;
         }
     }
 

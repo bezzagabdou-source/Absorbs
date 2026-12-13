@@ -1165,8 +1165,13 @@ private:
     float aiNpcPaceScale_ = 1.0f;
     bool debugOverlayOn_ = false;
     bool heroPhoneCallOn_ = false;
-    bool autoFpsGuard_ = false;
+#if defined(ELBAHDJA_METAL)
+    bool autoFpsGuard_ = false; // iOS already uses Metal DRS + memory-pressure streaming guard.
+#else
+    bool autoFpsGuard_ = true;  // Android trims distant render budgets by default when frame time stays high.
+#endif
     float autoFpsLowTimer_ = 0.0f;
+    float autoFpsAdjustTimer_ = 0.0f;
     float lastFrameMs_ = 16.6f;
     int collisionAccum_ = 0;
     float collisionWindowS_ = 0.0f;

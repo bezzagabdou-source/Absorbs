@@ -2,6 +2,14 @@
 
 ---
 
+## `v1.0.2` — *Adaptive Scene Budget, Persistent HUD Languages, Cornering Physics Fix*
+
+- Android now remembers Arabic (DZ), French, or English across launches and applies the choice to touch-control captions, minimap labels, district names, mission titles, time/camera pills, and Settings navigation. The language selection was previously only a visual choice and did not affect gameplay HUD text.
+- Enabled the Android adaptive-FPS guard by default. After sustained FPS below 25, it gradually reduces draw distance and visible NPC/traffic budgets; it restores those budgets gradually above 40 FPS. Textures, shadow maps, and game simulation are not disabled. This is a workload policy, not proof of a particular frame rate on weak phones.
+- Fixed car cornering load transfer to use forward speed × yaw rate; per-wheel normal loads now retain axle and lateral transfer instead of being overwritten by suspension telemetry. Added a regression test confirming outside-wheel load increase.
+- Release identity: Android `1.0.2` / versionCode `28`; iOS `1.0.2` / build `34`; minimum iOS `16.0`. iOS language localization is not part of this slice.
+- Local portable verification: strict C++20 `-Werror` build; Core 67/67, HumanSkin 107/107, Security 60/60, RenderDevice 28/28, WorldValidator 0 violations. GitHub CI/build and physical device verification are reported only after they run for this commit.
+
 ## `v24.2.0` (2026-12-05) — *Bilingual Achievements, Curated iOS/Android Showrooms, iPhone Preview IPA*
 
 - Added 12 deterministic bilingual campaign achievements based on existing save fields: mission completion, cash pickups/Casbah cache, balance, respect, vehicle upgrades, and outfits. Android and iOS HUDs announce new achievements; the native engine exports an unlock mask at telemetry index 212 (213-float ABI).
