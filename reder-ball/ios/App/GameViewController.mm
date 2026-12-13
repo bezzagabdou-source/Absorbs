@@ -236,10 +236,8 @@
     AVSpeechUtterance *u = [AVSpeechUtterance speechUtteranceWithString:text];
     u.rate = AVSpeechUtteranceDefaultSpeechRate * 1.06f;
     for (NSString *lang in @[ @"ar-DZ", @"ar-SA", @"ar-EG", @"ar" ]) {
-        if ([speech isLanguageAvailable:lang]) {
-            u.voice = [AVSpeechSynthesisVoice voiceWithLanguage:lang];
-            break;
-        }
+        AVSpeechSynthesisVoice *v = [AVSpeechSynthesisVoice voiceWithLanguage:lang];
+        if (v != nil) { u.voice = v; break; }
     }
     [speech speakUtterance:u];
 }
