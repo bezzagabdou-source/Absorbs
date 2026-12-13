@@ -45,12 +45,15 @@ public final class Teams {
 
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         // خلفية متدرجة داخل الدرع
+        // درع بمضلّع (lineTo فقط — يعمل على كل إصدارات android.jar)
         Path shield = new Path();
         shield.moveTo(pad, pad);
         shield.lineTo(w - pad, pad);
         shield.lineTo(w - pad, w * 0.55f);
-        shield.quadraticTo(w - pad, w * 0.9f, w * 0.5f, w - pad);
-        shield.quadraticTo(pad, w * 0.9f, pad, w * 0.55f);
+        shield.lineTo(w * 0.78f, w * 0.82f);
+        shield.lineTo(w * 0.5f, w - pad);
+        shield.lineTo(w * 0.22f, w * 0.82f);
+        shield.lineTo(pad, w * 0.55f);
         shield.close();
         p.setShader(new LinearGradient(0, 0, 0, w, c.primary, c.secondary, Shader.TileMode.CLAMP));
         cv.drawPath(shield, p);
