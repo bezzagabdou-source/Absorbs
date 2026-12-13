@@ -1,6 +1,7 @@
 #import <GLKit/GLKit.h>
 #import <AVFoundation/AVFoundation.h>
 #import <UIKit/UIKit.h>
+#import "GameViewController.h"
 #import "iOSRenderer.h"
 #import "reder/engine.h"
 #import "ControlsView.h"
@@ -9,8 +10,6 @@
  * REDER BALL — واجهة اللعبة على iOS:
  * حلقة GLKView + محرك C++ + معلّق عربي (AVSpeechSynthesizer) + تحكم لمس + زوم سينمائي.
  */
-@interface GameViewController : GLKViewController <GLKViewDelegate>
-@end
 
 @implementation GameViewController {
     iOSRenderer *renderer;
