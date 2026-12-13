@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">REDER BALL</string>
+    <string name="title">REDER BALL</string>
+    <string name="tagline">ستريت فوتبول · الجزائر</string>
+    <string name="subtitle">كرة شوارع بفيزياء واقعية وتعليق عربي</string>
+    <string name="engine_note">محرّك فيزيائي C++17 · تطبيق Java · OpenGL ES 2.0
+فيزياء كرة (ماغنيس/ارتداد/تدحرج) · ذكاء اصطناعي · مدرّجات وجمهور · كاميرا سينمائية</string>
+    <string name="start">ابدأ المباراة</string>
+    <string name="choose_teams">اختر الأندية الجزائرية</string>
+    <string name="pick_first">اختر فريقك أولاً</string>
+    <string name="fulltime">صافرة النهاية</string>
+    <string name="rematch">مباراة جديدة</string>
+    <string name="menu">القائمة الرئيسية</string>
+</resources>
