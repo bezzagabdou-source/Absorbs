@@ -4,10 +4,12 @@ on:
   push:
     paths:
       - 'AlgiersNative/**'
+      - 'LICENSES/**'
       - '.github/workflows/elbahdja-native-ci.yml'
   pull_request:
     paths:
       - 'AlgiersNative/**'
+      - 'LICENSES/**'
       - '.github/workflows/elbahdja-native-ci.yml'
   workflow_dispatch:
 
