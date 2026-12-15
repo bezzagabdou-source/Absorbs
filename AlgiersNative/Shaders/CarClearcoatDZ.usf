@@ -1,0 +1,53 @@
+// El Bahdja — Custom 4K HLSL Shader: Dual-Lobe Automotive Metallic Clearcoat (TMAX 560 & DZ Cars)
+// Produces rich saturated Mediterranean sun glints, subtle metallic flake sparkle & dusty rocker fade
+
+#pragma once
+
+struct FCarPaintOut
+{
+    float3 BaseColor;
+    float  Metallic;
+    float  Roughness;
+    float  ClearCoat;
+    float  ClearCoatRoughness;
+};
+
+float Hash21Flake(float2 p)
+{
+    p = frac(p * float2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return frac(p.x * p.y);
+}
+
+FCarPaintOut EvaluateAlgerianCarClearcoat(
+    float3 PrimaryPaint,
+    float2 UV,
+    float3 WorldNormal,
+    float3 ViewDir,
+    float  HeightFromGroundM,
+    float  RoadDustAmount,
+    float  FlakeIntensity)
+{
+    FCarPaintOut Out;
+
+    float NdotV = saturate(dot(normalize(WorldNormal), normalize(ViewDir)));
+    // Subtle two-tone flop: deeper richer hue at grazing angles under strong Algiers sunlight
+    float flop = pow(1.0 - NdotV, 2.4);
+    float3 deepPaint = pow(max(PrimaryPaint, 0.001), 1.38);
+    float3 paint = lerp(PrimaryPaint * 1.08, deepPaint, flop * 0.55);
+
+    // Fine metallic paint micro-flakes
+    float flake = smoothstep(0.78, 0.99, Hash21Flake(floor(UV * 640.0)));
+    paint += (PrimaryPaint * 0.5 + 0.5) * flake * FlakeIntensity * 0.14;
+
+    // Realistic subtle coastal road dust near lower rocker panels (< 0.38m)
+    float dustMask = saturate((0.38 - HeightFromGroundM) / 0.38) * RoadDustAmount * saturate(1.0 - WorldNormal.z * 0.6);
+    float3 dustColor = float3(0.68, 0.61, 0.50);
+
+    Out.BaseColor          = saturate(lerp(paint, dustColor, dustMask));
+    Out.Metallic           = lerp(0.58, 0.04, dustMask);
+    Out.Roughness          = lerp(0.18 - flake * 0.05, 0.86, dustMask);
+    Out.ClearCoat          = lerp(1.0, 0.05, dustMask);
+    Out.ClearCoatRoughness = lerp(0.035, 0.55, dustMask);
+    return Out;
+}

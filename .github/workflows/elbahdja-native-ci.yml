@@ -1,0 +1,76 @@
+name: El Bahdja Native C++20 CI
+
+on:
+  push:
+    paths:
+      - 'AlgiersNative/**'
+      - '.github/workflows/elbahdja-native-ci.yml'
+  pull_request:
+    paths:
+      - 'AlgiersNative/**'
+      - '.github/workflows/elbahdja-native-ci.yml'
+  workflow_dispatch:
+
+jobs:
+  build-test-assets:
+    name: Build C++20 Core, Run 83 Tests + WorldValidator & Validate Pipeline
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: AlgiersNative
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ make python3 glslang-tools
+
+      - name: Validate ALL 12 OpenGL ES 3.00 shaders with Khronos glslangValidator
+        run: |
+          python3 Tools/validate_shaders.py
+
+      - name: Compile C++20 core & tools with strict warnings-as-errors
+        run: |
+          make clean
+          make CXXFLAGS="-std=c++20 -O2 -Wall -Wextra -Wpedantic -Werror -ISource/ElBahdjaCore/Public" all
+          ./build/test_core
+          ./build/test_humanskin
+          ./build/test_security
+          ./build/WorldValidator
+
+      - name: Validate JSON data manifests
+        run: |
+          python3 -m json.tool Data/algiers_districts.json > /dev/null
+          python3 -m json.tool Data/algerian_voice_lines.json > /dev/null
+          python3 -m json.tool Data/algerian_memes_web_manifest.json > /dev/null
+
+      # Phase 0 gates: license registry must be fresh, and the asset-integrity
+      # tool must actually detect (and prune) corrupted cached downloads.
+      - name: Phase 0 — credits freshness & asset-integrity self-test
+        run: |
+          python3 Tools/gen_credits.py --check
+          T=$(mktemp -d)
+          mkdir -p "$T/audio"
+          echo hello > "$T/audio/x.wav"
+          python3 Tools/asset_integrity.py record "$T" "$T/m.json"
+          echo tampered > "$T/audio/x.wav"
+          OUT=$(python3 Tools/asset_integrity.py prune "$T" "$T/m.json")
+          echo "$OUT"
+          echo "$OUT" | grep -q "PRUNE" || { echo "[FAIL] prune did not flag corrupted file"; exit 1; }
+          test ! -f "$T/audio/x.wav" || { echo "[FAIL] prune did not delete corrupted file"; exit 1; }
+          echo "[PASS] credits registry fresh + asset_integrity detects corruption"
+
+      - name: Run AssetForge (30 GLB) + 4 GitHub CC0 Cars, AudioSynth (29 WAV), PreviewRenderer & PBR generator
+        run: |
+          make assets audio renders pbr
+          test "$(ls -1 Content/Models/*.glb | wc -l)" -eq 34
+          test "$(ls -1 Content/Audio/*.wav | wc -l)" -eq 29
+          test "$(ls -1 Content/Renders/*.png | wc -l)" -eq 4
+
+      - name: Upload preview renders artifact (viewable from iPhone/browser)
+        uses: actions/upload-artifact@v4
+        with:
+          name: elbahdja-pbr-renders
+          path: AlgiersNative/Content/Renders/*.png

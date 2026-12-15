@@ -1,0 +1,1184 @@
+{
+  "schema": "alger-homti-credits/v1",
+  "game": "ALGER HOMTI · الجزائر حومتي 16",
+  "policy": "Only CC0 / public-domain / permissive (MIT, Apache-2.0, zlib, BSD) / CC-BY (with attribution) assets may be added. Every external asset MUST be listed here with name, URL, license, author and files used.",
+  "generatedBy": "AlgiersNative/Tools/gen_credits.py",
+  "externalModelCount": 96,
+  "entries": [
+    {
+      "name": "Algiers Taxi 16",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_taxi_yellow.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/6b6203883c279bfad13d080cf069b777eb0ae4cc70e04533f9e52360c744ad91",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 18858
+    },
+    {
+      "name": "Renault Symbol Silver",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_symbol_silver.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/f25096fa940b1ece067017b70fff6d9dff65aa610aabb08c3015b545d4a9c379",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19736
+    },
+    {
+      "name": "VW Golf 7 GTI",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_golf7_gti.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/a57a53c4de87116ab6b7ec2f44487389aab9e4ca0216954785c25fc9a18b7333",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 18816
+    },
+    {
+      "name": "Renault Clio 4 GT",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_clio4_blue.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/24409916c6a5cd556bb79b7624f1913d7b048c54545cd9d3a74c08cecd8f72bc",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19262
+    },
+    {
+      "name": "Peugeot 208 GT",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_peugeot208_yel.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/debf0cfd1a55b60f80c8624335f9ca331a110802ece02e417b9b17277c6828d5",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19430
+    },
+    {
+      "name": "Dacia Sandero Stepway",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_stepway_gray.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/b5347ef9c393cfb428819414815a7d983e29f6ebe48a1ebd5d01c56d9b0cabcc",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19228
+    },
+    {
+      "name": "DGSN Police Sedan",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_police_dgsn.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/4ca9977517ee4cd3c8c1a12a44be9796942fc34b1e3f9334f9b6e0ca58af716c",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19778
+    },
+    {
+      "name": "Police DGSN SUV",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_police_bri_suv.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/56ed1f02a1163fbc32d94519781278b0f849cd07d3903b3df4b88308ec1610c2",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19160
+    },
+    {
+      "name": "Yassir VTC Sedan",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_taxi_yassir.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/9dcd51cfe5e885605faf5c3903454359aa2ab33c771b12c433a623e10eec1862",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19416
+    },
+    {
+      "name": "Hyundai i10 White",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_i10_white.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/5c8b67168b43801934ee883fd648f029645457ee518483d65d5a76ce38e4aff5",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19464
+    },
+    {
+      "name": "Peugeot 206 Silver",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_206_silver.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/3d7051ae2ada74668eb0110ab1f23bfbcc490b2dd73bddc04b566c34e3b1ffbf",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 18792
+    },
+    {
+      "name": "Kia Picanto Blue",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_picanto_blue.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/60187383c915c71fb258f1bc35c4ad3f73753b0fbe9a8ea699e570371092adf3",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19240
+    },
+    {
+      "name": "Stepway Copper",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_stepway_orange.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/9309d77025271d13454e3ac9b88a615c293bb00c7adf63075679f00482bb190e",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19684
+    },
+    {
+      "name": "VW Passat Black",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_passat_black.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/781544459e0c069e93fd903d4bcb32cbbcd73169a61dc66e90f6a8bc2fb5a1e6",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19884
+    },
+    {
+      "name": "Hyundai Accent Navy",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_accent_navy.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/57fd6c8184b092b1a7eebf1939194481e28ab1da39aa2f893d1a209e56f21778",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19800
+    },
+    {
+      "name": "Fiat Tipo Rosso",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_tipo_red.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/b3129206b0b55c25897905177871f56214f4cbbfef4bfd059ea48ee2820ef6ce",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19696
+    },
+    {
+      "name": "Seat Ibiza FR",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_ibiza_beige.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/9a5d9d6c8532f9ae7391380c3d319e448d6800640b55e2777061c0c5c4c6cb61",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19618
+    },
+    {
+      "name": "Hyundai Tucson White",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_tucson_white.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/1da2d141eb65aaa367c4a386c1695c0cf3d56e7c610af607b79f16138810b7ef",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 18912
+    },
+    {
+      "name": "Kangoo Utility Van",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_kangoo_van.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/13f1d50ed2dc15df034427f87b2e335bdf67714e76a624e145fe125394d1286a",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19724
+    },
+    {
+      "name": "ETUSA City Bus",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_etusa_bus.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/61cc50d5a53f04b70873b4048280e19dcd3c07806ef19a7b7fe96adb1ad4b49a",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19446
+    },
+    {
+      "name": "Civil Protection 14",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_ambulance_dz.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/cfcac5c511c1bbb21b9449bbd56a5256b29c31762946c5b8ced3b1f7339da50b",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19396
+    },
+    {
+      "name": "Sport Fastback Sedan",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_cla_fastback.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/b65107200927a811595bf86225253f0f275e5a9785fd2e160149ffbe92ee2206",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19250
+    },
+    {
+      "name": "Yamaha Sport Bike",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/moto_sport_blue.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/c62db39976cd79e537ecdf6b3fce45a1962b745bfde63c0c7798c9033be2aa16",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19064
+    },
+    {
+      "name": "Police Traffic Moto",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/moto_police_dgsn.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/dd5fc61093c14c087dccc2a208710760d5057a4dd4f992a02e0e6ed99a92a879",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19644
+    },
+    {
+      "name": "Algiers City Scooter",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/moto_scooter_blk.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/67a892c189be6308a3ddab96db90ccadd4028abc8eed4ae3550da48baf45ddc8",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 18662
+    },
+    {
+      "name": "Algiers Haussmann",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/bld_haussmann.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/f13097eae07ec0d5623c7805e461ac09ef40bfbc1a1fdff878cc975f04162c71",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19590
+    },
+    {
+      "name": "Algiers Stucco Apt",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/bld_stucco_apt.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/4e3fcec31a9b0e51ce0489946937eb07067b7c132d2bf82d80fe1179b632bdfc",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19800
+    },
+    {
+      "name": "Algiers Art Deco",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/bld_artdeco.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/24aa5a7486e8cb05ebcf73a4b4458ac4a71cf18079bd342b8222380a3417ca5f",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 18982
+    },
+    {
+      "name": "Corner Block",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/bld_corner_block.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/755780e1d5ce97112c255008026282102e9467e74457754a84561f0cd90d16dc",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 18588
+    },
+    {
+      "name": "Mediterranean Villa",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/bld_med_villa.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/9055f652a78d114ad2b700e65979cc988edf9f68e96235dbb830986099cff3ed",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 18888
+    },
+    {
+      "name": "Whitewashed Villa",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/bld_casbah_stucco.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/e842ea3903d6f79a8b39bfb0b1a11d9d3137e0230ccc00175d912a722a9f011f",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19716
+    },
+    {
+      "name": "Corner Cafe",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/bld_corner_cafe.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/415af433b5aedff34ee3cf16cd2e05400102b698e2a2e60eb72c4853a47b98ce",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 18598
+    },
+    {
+      "name": "Algiers Superette",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/bld_grocery_shop.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/98be8e5dbb7f27c0bd4a03982d93c1a660a00a6c6c6f500614614b17ffa1fa31",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 18974
+    },
+    {
+      "name": "Modern Apartment",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/bld_modern_apt.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/6023ae2d514a445951aad8bdb6e796e9c606302a8f38ab305e0a274d6867666a",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19016
+    },
+    {
+      "name": "DGSN Police Station",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/bld_police_station.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/3735a255e18f9a2669aca3b3db7bb6106250d1cbd14f56e8cbba2e0f1312b41f",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19730
+    },
+    {
+      "name": "Domed Stone Mosque",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/bld_stone_mosque.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/5605d6dc6d6850fae83e4ea929a796466179e12367e6970e6f4f07c98c1298b3",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19040
+    },
+    {
+      "name": "Date Palm",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/tree_date_palm.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/8e1a5dc9fb724340b2c743a7c6e1948060a0244a32d13aa3021a7acf5ddd5f77",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19602
+    },
+    {
+      "name": "Royal Palm",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/tree_royal_palm.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/de95ca6ffb13f0047be667403706c61b16f1b801920ca86c1ec1bff9e400506c",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19048
+    },
+    {
+      "name": "Fan Palm",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/tree_fan_palm.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/90a90459eebb8c7ac5259db1b0a8812cb41039544b23613cc859e044301988db",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19282
+    },
+    {
+      "name": "Olive Tree",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/tree_olive.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/ca8eee1589ab110cfca1f2151bed5909850e0c617860c2e8c1023624c9ee05e9",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19658
+    },
+    {
+      "name": "Cypress Tree",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/tree_cypress.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/4230f542d1182ab025927c81bdd758664ac55df33a54bad50ea80135cc64c3ea",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 18498
+    },
+    {
+      "name": "Cafe Chair",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/prop_cafe_chair.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/b431d776e3021732012c574d50da1494cb7a722ab94d587be68d423ced6ffbec",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19020
+    },
+    {
+      "name": "Cafe Table",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/prop_cafe_table.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/c931768d4eb0e052854d2cafcb7aad77c58a02412fc0f2d678ff67cb5458d01e",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19146
+    },
+    {
+      "name": "Coffee Cup",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/prop_coffee_cup.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/49d07cfae043c6b9eb791b3c0c80e1c04be9d33d4093e5a9effad33a56190c24",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19624
+    },
+    {
+      "name": "Mosque Bookshelf",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/prop_bookshelf.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/11333212a8cabe9bd1c0249d6a2780733c432ae72b73a4c4e452a8a45c2ae1f9",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19814
+    },
+    {
+      "name": "Mosque Chandelier",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/prop_chandelier.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/bc1ee81494e645fe0cac3d20660d97ffc4d5ec4a6b0d4e9cda7dcaf5386d24e2",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19158
+    },
+    {
+      "name": "ETUSA Shelter",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/prop_bus_shelter.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/135ca8f584c8edbf710d5bb8fcd0940e06cf64cc5926019d4fe48b31e63e1e63",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 18890
+    },
+    {
+      "name": "Double Street Lamp",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/prop_street_lamp.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/b6020ec5bb6423fbd2a24bb745bedcfca675434206800f81020baad36ed54184",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19954
+    },
+    {
+      "name": "Classic Algiers Lamp",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/prop_victorian_lamp.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/1d7c0de872b9b69e52234a75eec61be2d5886f5cef280c3f2dc44b922e470b21",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 18974
+    },
+    {
+      "name": "Police Boom Gate",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/prop_boom_gate.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/33080c630872503251e9f7d71416eef0c099f1568943928cfd1bda78443f37e6",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 18928
+    },
+    {
+      "name": "Concrete Barrier",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/prop_jersey.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/4e121383e2e101b96592a72fbcb6a77080c32cf4f65dd714eb2cbbc6b28b784e",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19118
+    },
+    {
+      "name": "Police Barricade",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/prop_barricade.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/ca84a8be373ba3d3b478c71f746eb3a0366f622654bf26695d7973c0cf62e0eb",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19224
+    },
+    {
+      "name": "Traffic Cone",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/prop_cone.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/44ebc893f79f11ea2620a915764418283b125a30803eebd916c532026b84e07e",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19368
+    },
+    {
+      "name": "Park Bench",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/prop_bench.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/66e577eec77b4728d9ff2c4541b14851ace4871dcd577c421290a394c1372821",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19764
+    },
+    {
+      "name": "Trash Bin",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/prop_trash_bin.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/58b6c3b4ff924d9a81b4281f121d35411f8fa67ef6aac4f4d21b07f13bdaa461",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19186
+    },
+    {
+      "name": "Metal Dumpster",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/prop_dumpster.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/ff1b25abc37cfe440878de4a4a06695f2f9c311c59664eb63d0ebc66a59f9b96",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19462
+    },
+    {
+      "name": "Algiers Cargo Ship",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/ship_cargo.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/3572a8f8d944bcf60e0d98565f82ffc74d74f00a09a6038cdefb0f9bd18b4b5f",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19526
+    },
+    {
+      "name": "Algerie Ferry",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/ship_ferry.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/900ac59fbec261f72b768711b8d10906545baba560a8b26969f9f596a69ece49",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19658
+    },
+    {
+      "name": "Sailing Yacht",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/ship_yacht.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/6a08c4c3ff7f598253dcf8b6e93aa9f39e049ad85470f71bd5d0ce036db040b0",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19700
+    },
+    {
+      "name": "Fishing Boat",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/ship_fishing.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/4db610522caa707ae465ccdc76851ebe52e7a9dab3f8cfa118f53e17d7f5e4c9",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19878
+    },
+    {
+      "name": "Young Man",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/hum_young_man.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/1f41c46c62a18a490859182f0aa20ca28b879a2e34ce39d325ffc8f0308d0148",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19988
+    },
+    {
+      "name": "Casual Man",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/hum_casual_man.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/d4a8d6fa265761af3bfb29b4ef0eb097a8d468bbf129108d0dda8c5f25688f8e",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19330
+    },
+    {
+      "name": "Middle-Aged Man",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/hum_middle_man.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/00be687f127edfade8b940cac25648439695131aeeffa905139a8e3e49d5739d",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19994
+    },
+    {
+      "name": "Elder Man",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/hum_elderly_man.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/ae45490629008bb8608b0c8ee8295674c0925817225dd53024decb6f7ef86832",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19938
+    },
+    {
+      "name": "Woman in Hijab",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/hum_woman_hijab.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/74e54ff8cd345bdec3aff8b475b9e90a44b396c4095002d4d9619b1c9f2ce82a",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19430
+    },
+    {
+      "name": "Casual Woman",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/hum_woman_casual.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/786fc61e70931877ae6be358b956114eef4686d9d6e1964eb0eada17c691bf01",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 18646
+    },
+    {
+      "name": "Police Officer",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/hum_police_officer.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/af64b75d85e436de51353cee491402878f0b1baf2263c816d9bc677ac7c3f185",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 18860
+    },
+    {
+      "name": "Traffic Police",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/hum_traffic_police.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/44e566fc31346642b6e381babcd63acfb05c7a50704660449991ff13076f739a",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19320
+    },
+    {
+      "name": "Cafe Waiter",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/hum_barista.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/17adc7fdb56484b0e14d6a2c7d744218b4eccd2b6a6510212a60db253c90977c",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19560
+    },
+    {
+      "name": "Tourist",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/hum_tourist.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/6ac0aed6d269af78be66011e285f780ed94b114f3760e97327e66a5e2499b9e2",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19592
+    },
+    {
+      "name": "Student",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/hum_student.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/66c8d99b839af75cddbef76475e0fe83a797180613dc67521c7e11ba5d9ef58a",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19680
+    },
+    {
+      "name": "Suit Man",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/hum_business_man.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/c02a12ba25db2e281015cb25d8910347256d92c7e124f83e486d4ab55da1bb48",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19082
+    },
+    {
+      "name": "Red GT Sports Car",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_v5_red_gt.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/a48562173ee793d79703636cb0ccc623ae9b75bd3299837797fbad45f7dc6946",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19408
+    },
+    {
+      "name": "Blue Sports Car",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_v5_blue_hyper.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/ae7f89e79ee0f1ac526fe373eaf9c452a6e4840aebdeeca741fa8aac7dd50947",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19092
+    },
+    {
+      "name": "Classic Hot Hatch",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_v5_hot_hatch.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/43aabef6ccf01461c3db19be3755b221fa3490bddc8eddeb88d27226aa845ed3",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19094
+    },
+    {
+      "name": "Luxury Coupe",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_v5_lux_coupe.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/c665791164f4b7b81b4c485e5de782cd38c9076b7baf2d38b72b241da8a9bcfc",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19348
+    },
+    {
+      "name": "White Sport SUV",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_v5_white_suv.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/953070d7bb140e72c4f77a5edc794a370a6604342e0a4fe9a0c2abdc1c83315f",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19136
+    },
+    {
+      "name": "Classic Luxury Sedan",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_v5_classic_sed.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/29a3839456a00c7251b973d28f2510d9e6357cd6bbb61d3a90e9095e702e5074",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19578
+    },
+    {
+      "name": "Armored Black SUV",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_v5_armored_suv.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/62f8efed89461b538b2b5b2d9343de7fe55a382ecb182c8783883408e3fec59a",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19086
+    },
+    {
+      "name": "Yellow Taxi Van DZ",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/car_v5_taxi_van.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/a39f68026f666a03216181bf42196238ec7949e3db6b2d17e5d78650990c49bf",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19984
+    },
+    {
+      "name": "Maghrebi Riad House",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/bld_v5_casbah_riad.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/5ccb540f4e8bc53580785f9b5cb347a69e05de56c83a36123bc953efa2f52a81",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 18668
+    },
+    {
+      "name": "Red Brick Apartment",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/bld_v5_brick_apt.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/35536cb38fec89f572411ad234812675a5af7ce3b8b6b0b5d7a3993dc7bb48bd",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 18970
+    },
+    {
+      "name": "Downtown Storefront Row",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/bld_v5_storefront.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/c50a50e3a3df5ddd1d2ea5a95c7147283b17b88644f43d9045376b93600f5e8f",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19120
+    },
+    {
+      "name": "Algiers Grand Hotel",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/bld_v5_grand_hotel.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/3c23c3e7b524492964a6dc6908b386bbd5702182c69782342ed1e5bb7361c9e0",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19330
+    },
+    {
+      "name": "Bougainvillea Shrub",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/plt_v5_bougain.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/d58ca11e91526095b5950b85b2e0953cea233be7507aae2bbdef47df67b0eece",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19308
+    },
+    {
+      "name": "Mediterranean Agave",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/plt_v5_agave.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/e8ed36c61e73e5284f1c2e69e4e26d07dea27fdba5f8fa9f8f801342287e4c33",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19778
+    },
+    {
+      "name": "Trimmed Boxwood Hedge",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/plt_v5_hedge.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/f92b2d5f4bee98fb60e931f6eee40c4620174baebafabfec0942d9f30ee35cbd",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19430
+    },
+    {
+      "name": "Flowering Rose Bush",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/plt_v5_rose_bush.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/3cfc9043a81698ef1b3109f73a6ae5e78690712cf1d6d59660cba3895b2bf072",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19922
+    },
+    {
+      "name": "Hero Athlete Tracksuit",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/hum_v5_hero_runner.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/fc319f1700ebd4e8bf8d25154f8d651fd16bc20a615964a217c376ae9f853790",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19480
+    },
+    {
+      "name": "Walking Algiers Man",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/hum_v5_walk_man.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/2c43441b5f006e9135f6d543a525de9a526974ab46730abe3f29d250473092ed",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19204
+    },
+    {
+      "name": "Realistic Young Woman",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/hum_v5_young_woman.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/bddd6f2d7dbc16a7fd2e19e8fbdeb456c0c666470278e7b3e60e7a77c4dff277",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19840
+    },
+    {
+      "name": "Walking Woman",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/hum_v5_walk_woman.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/a3feb85281c00c422ec063e03556708ad5c68b558be514005316b6f8568d4cff",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 18878
+    },
+    {
+      "name": "Didouche Shopper",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/hum_v5_shopper.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/d483b53edca4b52ab4d5d04d0d6b634aa0e57d9b89a99829c0ad4a91332923fb",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 18822
+    },
+    {
+      "name": "DGSN Female Officer",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/hum_v5_police_fem.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/e72cd86f15b85a0dcbb53dff1d01efadd9b061857da324838792e13b22bbccb1",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 19864
+    },
+    {
+      "name": "Cafe El Bahdja Waiter",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/hum_v5_cafe_waiter.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/d98fe8786935c023af75caa9b7f37fbc277f5ce0a0089cdfe0ade312bc72c7cb",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 18676
+    },
+    {
+      "name": "Elderly Algiers Woman",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Android/app/src/main/assets/models_hd/hum_v5_elder_woman.glb"
+      ],
+      "url": "https://cdn.mint.gg/owned-artifacts/ec8b3909e43c8007e3ce601f6942b1f0266f3065bc75c09bc4ee0dcf37ee42bf",
+      "license": "CC0-1.0",
+      "author": "mint.gg owned-artifact library (CC0)",
+      "triangles": 18820
+    },
+    {
+      "name": "ALGER HOMTI procedural world models (AssetForge)",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Content/Models/AlgiersCafeElBahdja.glb",
+        "AlgiersNative/Content/Models/AlgiersCasbahHouse.glb",
+        "AlgiersNative/Content/Models/AlgiersDistrictChunk.glb",
+        "AlgiersNative/Content/Models/AlgiersHaussmannBuilding.glb",
+        "AlgiersNative/Content/Models/AlgiersMosque.glb",
+        "AlgiersNative/Content/Models/Car_Clio4GT.glb",
+        "AlgiersNative/Content/Models/Car_Golf7GTI.glb",
+        "AlgiersNative/Content/Models/Car_Peugeot208.glb",
+        "AlgiersNative/Content/Models/Car_RenaultSymbolCiv.glb",
+        "AlgiersNative/Content/Models/Car_RenaultSymbolTaxi.glb",
+        "AlgiersNative/Content/Models/Car_SanderoStepway.glb",
+        "AlgiersNative/Content/Models/DjamaaElDjazair.glb",
+        "AlgiersNative/Content/Models/HeroLacoste.glb",
+        "AlgiersNative/Content/Models/KetchaouaMosque.glb",
+        "AlgiersNative/Content/Models/MaqamEchahid.glb",
+        "AlgiersNative/Content/Models/Moto_Coxi115.glb",
+        "AlgiersNative/Content/Models/Moto_Driver150.glb",
+        "AlgiersNative/Content/Models/Moto_Jockey125.glb",
+        "AlgiersNative/Content/Models/Prop_AlgiersBillboard.glb",
+        "AlgiersNative/Content/Models/Prop_AlgiersBusShelter.glb",
+        "AlgiersNative/Content/Models/Prop_AlgiersHighwayGantry.glb",
+        "AlgiersNative/Content/Models/Prop_JerseyBarrier.glb",
+        "AlgiersNative/Content/Models/Prop_Lamppost.glb",
+        "AlgiersNative/Content/Models/Prop_PalmTree.glb",
+        "AlgiersNative/Content/Models/Prop_PoliceBarrage.glb",
+        "AlgiersNative/Content/Models/Prop_SteelGuardrail.glb",
+        "AlgiersNative/Content/Models/Prop_StoneBollard.glb",
+        "AlgiersNative/Content/Models/Weapon_Krondari.glb",
+        "AlgiersNative/Content/Models/Weapon_Pistol9mm.glb",
+        "AlgiersNative/Content/Models/YamahaTMAX560.glb"
+      ],
+      "url": "in-repo (Tools/AssetForge)",
+      "license": "CC0-1.0 (original work by ALGER HOMTI)",
+      "author": "ALGER HOMTI / ElBahdja"
+    },
+    {
+      "name": "ALGER HOMTI audio bank (procedural synthesis + foley)",
+      "kind": "audio",
+      "files": [
+        "AlgiersNative/Content/Audio/amb_algiers_city.wav",
+        "AlgiersNative/Content/Audio/amb_mosque_serenity.wav",
+        "AlgiersNative/Content/Audio/meme_stinger_dz.wav",
+        "AlgiersNative/Content/Audio/sfx_car_door_slam.wav",
+        "AlgiersNative/Content/Audio/sfx_car_gti.wav",
+        "AlgiersNative/Content/Audio/sfx_car_sedan.wav",
+        "AlgiersNative/Content/Audio/sfx_cash_register.wav",
+        "AlgiersNative/Content/Audio/sfx_casing_clink.wav",
+        "AlgiersNative/Content/Audio/sfx_dodane_thump.wav",
+        "AlgiersNative/Content/Audio/sfx_flag_flap.wav",
+        "AlgiersNative/Content/Audio/sfx_food_crunch.wav",
+        "AlgiersNative/Content/Audio/sfx_footstep_concrete.wav",
+        "AlgiersNative/Content/Audio/sfx_horn_dz.wav",
+        "AlgiersNative/Content/Audio/sfx_krondari_ratchet.wav",
+        "AlgiersNative/Content/Audio/sfx_krondari_slash.wav",
+        "AlgiersNative/Content/Audio/sfx_lighter_flick.wav",
+        "AlgiersNative/Content/Audio/sfx_pistol_reload.wav",
+        "AlgiersNative/Content/Audio/sfx_pistol_shot.wav",
+        "AlgiersNative/Content/Audio/sfx_scooter_rev.wav",
+        "AlgiersNative/Content/Audio/sfx_shop_bell.wav",
+        "AlgiersNative/Content/Audio/sfx_smoke_exhale.wav",
+        "AlgiersNative/Content/Audio/sfx_smoke_inhale.wav",
+        "AlgiersNative/Content/Audio/sfx_soda_open.wav",
+        "AlgiersNative/Content/Audio/sfx_tire_screech.wav",
+        "AlgiersNative/Content/Audio/sfx_tmax_beep.wav",
+        "AlgiersNative/Content/Audio/sfx_tmax_idle.wav",
+        "AlgiersNative/Content/Audio/sfx_tmax_rev.wav",
+        "AlgiersNative/Content/Audio/sfx_weapon_equip.wav",
+        "AlgiersNative/Content/Audio/voice_stinger_dz.wav"
+      ],
+      "url": "in-repo (Tools/AudioSynth)",
+      "license": "CC0-1.0 (original work by ALGER HOMTI)",
+      "author": "ALGER HOMTI / ElBahdja"
+    },
+    {
+      "name": "Innerscene Sedan / Compact Hatch / Fourgon Van / PoliceSUV",
+      "kind": "model",
+      "files": [
+        "AlgiersNative/Content/Models/GH_Innerscene_Sedan.glb",
+        "AlgiersNative/Content/Models/GH_Innerscene_Hatch.glb",
+        "AlgiersNative/Content/Models/GH_Innerscene_Fourgon.glb",
+        "AlgiersNative/Content/Models/GH_Innerscene_PoliceSUV.glb"
+      ],
+      "url": "https://github.com/Innerscene/3d-models",
+      "license": "CC0-1.0",
+      "author": "Innerscene 3D Library"
+    },
+    {
+      "name": "Poly Haven CC0 photogrammetry PBR (2K, fetched at build time)",
+      "kind": "texture-set",
+      "files": [
+        "assets/textures/pbr/ph_asphalt_*",
+        "assets/textures/pbr/ph_pavement_*",
+        "assets/textures/pbr/ph_concrete_*",
+        "assets/textures/pbr/ph_plaster_*",
+        "assets/textures/pbr/ph_marble_*",
+        "assets/textures/pbr/ph_cedar_wood_*",
+        "assets/textures/pbr/ph_med_grass_*"
+      ],
+      "url": "https://polyhaven.com/a/asphalt_02",
+      "license": "CC0-1.0",
+      "author": "Poly Haven"
+    },
+    {
+      "name": "Real human Algerian Adhan, chaabi & street SFX (fetched at build time)",
+      "kind": "audio",
+      "files": [
+        "assets/audio/human/** (audio_manifest.json lists per-clip source URL + license)",
+        "assets/audio/missions/*.ogg (generated offline by edge-tts/gTTS — see Tools/generate_lama_mission_voices.py)",
+        "assets/audio/hanout/*.ogg (generated offline — Tools/generate_hanout_voices.py)"
+      ],
+      "url": "https://archive.org/ · https://commons.wikimedia.org/ · https://www.myinstants.com/",
+      "license": "per-clip: see audio_manifest.json inside the APK (public-domain / CC0 / CC-BY where applicable)",
+      "author": "various — recorded sources",
+      "note": "Every clip must carry a license field in audio_manifest.json; anything not provably permissive is dropped by fetch_real_human_audio.py validation."
+    }
+  ]
+}
