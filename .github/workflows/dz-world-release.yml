@@ -1,0 +1,42 @@
+name: DZ World 3D — attach APK to release
+
+# Uploads public/dz-world/DZ-World-3D.apk to the GitHub Release "dz-world-3d-v1"
+# (Fastly CDN download link: https://github.com/bezzagabdou-source/Absorbs/releases/download/dz-world-3d-v1/DZ-World-3D.apk)
+# Runs when the trigger file is touched on the dz-world branch.
+
+on:
+  push:
+    branches:
+      - arena/ef81c952-absorbs
+    paths:
+      - ".github/dz-world-release.trigger"
+      - ".github/workflows/dz-world-release.yml"
+      - "public/dz-world/DZ-World-3D.apk"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dz-world-release
+  cancel-in-progress: true
+
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Attach APK to release (upload / overwrite)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          APK="public/dz-world/DZ-World-3D.apk"
+          ls -la "$APK"
+          # make sure the release exists (create if it was never made)
+          if ! gh release view dz-world-3d-v1 >/dev/null 2>&1; then
+            gh release create dz-world-3d-v1 --title "DZ World 3D v1.0.0 — APK أندرويد (عالم الجزائر المفتوح)" --notes "لعبة عالم جزائري مفتوح 3D — تحميل مباشر: DZ-World-3D.apk"
+          fi
+          gh release upload dz-world-3d-v1 "$APK" --clobber
+          gh release view dz-world-3d-v1 --json assets --jq '.assets[] | .name + " " + (.size|tostring) + " bytes → " + .url'
