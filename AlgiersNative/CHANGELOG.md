@@ -78,7 +78,7 @@ All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** 
   - Cached all `progSky_` and `progWater_` uniform locations (`skyLoc_`, `waterLoc_`), eliminating `18` `glGetUniformLocation` driver calls per frame.
   - Dynamic texture filter switching (`ApplyTextureFilterQuality()`) applies bilinear mipmaps (`2×` faster on Mali) on `Low`/`Medium` and trilinear on `High`/`Ultra4K`.
 - **Top HUD Overlap Fix (`AlgiersHudOverlay.java`):** Moved centered `★ LAMA #1` mission card to `y = 50dp` on narrow landscape screens (`w < 860dp`) so the top-right action pills no longer overlap it on `20:9` phones.
-- **Zero broken features:** Preserved all 37 vehicles, physics/crash, police, Grand Café, weapons, `حانوت عمي عمر`, 6-preset Lacoste tracksuit, Arabic RTL UI, music, Adhan, voice memes, 48 mission + 12 Hanout human voices, 14 waving flags, zero road barriers, zero Google TTS, zero `.mp4` videos.
+- **Zero broken features:** Preserved all 37 vehicles, physics/crash, police, Grand Café, weapons, `حانوت عمي عمر`, 6-preset BledSport tracksuit, Arabic RTL UI, music, Adhan, voice memes, 48 mission + 12 Hanout human voices, 14 waving flags, zero road barriers, zero Google TTS, zero `.mp4` videos.
 
 ---
 
@@ -87,14 +87,14 @@ All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** 
 - **Fixed black `0 FPS` 3D screen on real Android GPUs (`ShadersGLES.h`):** Added missing `layout(location = 2) in vec2 aUV;` attribute declaration in `kShadowVert` (introduced in `v9.0.0` waving flag cloth shadow code, which caused `CompileAllShaders()` → `NativeEngine::InitGL()` to return `false` on every device).
 - **Added mandatory Khronos `glslangValidator` compile + link gate (`Tools/validate_shaders.py`):** Compiles & links all 12 OpenGL ES 3.00 shaders (`6` programs) in both `elbahdja-native-ci.yml` and `elbahdja-android-apk.yml` before packaging any APK.
 - **Permanently removed LAMA/gangs entry screen & ALL MP4 videos:** Deleted `AlgiersLobbyView.java`, `AlgiersStoryIntroOverlay.java`, `T_Lobby_GTA6_Algiers.jpg`, `Content/Textures/story/`, `Tools/build_story_intro_video.py`, and `Tools/build_intro_video.py`; restored the clean static Maqam Echahid HD splash screen in `MainActivity.java` with zero `TextureView`/`MediaPlayer` video playback, removed the video replay button from `AlgiersSettingsOverlay.java`, and enforced `0` `.mp4` files inside the APK.
-- **Zero gameplay changes:** Kept upgraded 6-preset 14-bone Lacoste tracksuit, `حانوت عمي عمر` (14 Algerian products + 12 voices), 37 vehicles, weapon menu, 14 waving Algerian flags, and all street realism intact.
+- **Zero gameplay changes:** Kept upgraded 6-preset 14-bone BledSport tracksuit, `حانوت عمي عمر` (14 Algerian products + 12 voices), 37 vehicles, weapon menu, 14 waving Algerian flags, and all street realism intact.
 
 ---
 
-## `v10.0.0 RISE OF LAMA` (2026-12-05) — *GTA 6-Style Glowing Algiers Lobby, 62s Full-HD First-Launch Story Intro Film (LAMA vs AMMAR in Clear Algerian Darija) & Upgraded 14-Bone Skeletal Lacoste Tracksuit*
+## `v10.0.0 RISE OF LAMA` (2026-12-05) — *GTA 6-Style Glowing Algiers Lobby, 62s Full-HD First-Launch Story Intro Film (LAMA vs AMMAR in Clear Algerian Darija) & Upgraded 14-Bone Skeletal BledSport Tracksuit*
 
 ### GTA 6-Style Algiers Lobby & Glowing Logo (`AlgiersLobbyView.java`, `T_Lobby_GTA6_Algiers.jpg`)
-- Generated official-grade **`T_Lobby_GTA6_Algiers.jpg`** (`1376×768` 16:9 golden-violet Mediterranean sunset over Algiers Bay & Maqam Echahid featuring LAMA in his signature white/cobalt-blue/black Lacoste tracksuit next to his matte-black Yamaha TMAX 560).
+- Generated official-grade **`T_Lobby_GTA6_Algiers.jpg`** (`1376×768` 16:9 golden-violet Mediterranean sunset over Algiers Bay & Maqam Echahid featuring LAMA in his signature white/cobalt-blue/black BledSport tracksuit next to his matte-black Yamaha TMAX 560).
 - Built **`AlgiersLobbyView`** with smooth breathing parallax zoom, optional looping 1080p skyline MP4 backdrop toggle, **60 FPS `LobbyFxCanvas`** (volumetric sunset god-rays, 56 glowing rising embers & bokeh orbs, horizontal anamorphic lens flare), **60 FPS `GlowingLogoView`** (`BlurMaskFilter` pulsing gold/emerald neon corona, liquid-gold metallic gradient Arabic title **`الجزائر حومتي`**, chrome **`ALGER HOMTI [16]`**, periodic diagonal specular glint sweep), and **ultra-modern spring-animated frosted-glass pro buttons** with continuous sheen shimmer on **`▶ ابدأ اللعب الآن`**.
 
 ### 62-Second Full-HD First-Launch Story Intro Film (`build_story_intro_video.py`, `AlgiersStoryIntroOverlay.java`)
@@ -102,9 +102,9 @@ All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** 
 - **`Tools/build_story_intro_video.py`** synthesizes **9 crystal-clear offline Algerian Darija voice lines** (`ar-DZ-IsmaelNeural` for LAMA, deep `-7Hz` `ar-TN-HediNeural` for AMMAR, `ar-MA-JamalNeural` for the gang; zero Google TTS SDK) mixed with sidechain ducking over a **62.0s stereo cinematic score + gunfire/ricochet/dry-click/bass-drop/heartbeat/labored-panting/boot-steps/cigar-crackle Foley**, procedural rain, embers, cigar smoke, crimson pulse vignette, synchronized muzzle flashes, camera recoil shakes, and sliding `2.39:1` anamorphic letterbox bars (`1920×1080 @ 24fps` `fastdecode` H.264 + AAC 192kbps stereo).
 - **`AlgiersStoryIntroOverlay.java`** auto-plays on **first launch** (`SharedPreferences` `story_intro_v10_seen`), is replayable anytime from the lobby (**`🎬 فيلم القصة: لاما ضد عمّار`**) or Settings, renders crisp **native Android HarfBuzz RTL dual subtitles** (`story_intro_subtitles.json`), speaker color badges, timeline timer, mute & skip pills, and finishes with a **golden-white cinematic flash transition** straight into live 3D gameplay.
 
-### Upgraded 14-Bone Skeletal Lacoste Tracksuit (`ShadersGLES.h`, `NativeEngine.cpp`)
+### Upgraded 14-Bone Skeletal BledSport Tracksuit (`ShadersGLES.h`, `NativeEngine.cpp`)
 - Expanded track-pant wrap (`|nx| < 0.26`) to eliminate any old GLB clothing peeking through in wide stances; added twin outer side-piping, front hip crocodile dot, ribbed ankle cuffs & white-midsole trainers.
-- Added **real embroidered green Lacoste crocodile badge sampled directly onto LAMA's front left chest** (from `T_Lama_Lacoste_Back.jpg`), metallic silver central zipper + slider pull, yoke seam piping, diagonal pocket trim, and live **6-preset colorway switching** encoded cleanly in `uMatKind` (`11.00..11.40`) with zero face/hand skin tint bleed.
+- Added **real embroidered green BledSport crocodile badge sampled directly onto LAMA's front left chest** (from `T_Lama_Bled_Back.jpg`), metallic silver central zipper + slider pull, yoke seam piping, diagonal pocket trim, and live **6-preset colorway switching** encoded cleanly in `uMatKind` (`11.00..11.40`) with zero face/hand skin tint bleed.
 
 ---
 
@@ -152,7 +152,7 @@ All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** 
 
 ### Wave 3 — Flagship Mobile Atmosphere, Clouds & PBR Materials (`ShadersGLES.h`)
 - **`kSkyFrag`:** Physical Rayleigh + Chappuis ozone air-mass gradient, marine coastal horizon band, anti-solar Belt of Venus dusk arc, dual-lobe Henyey-Greenstein Mie sun scattering, radial crepuscular god-rays, silky high-altitude cirrus, **3-sample Beer-Lambert volumetric cumulus** with multi-scatter powder silver-lining, textured lunar mare moon, subtle Milky Way band, multi-temperature twinkling stars, and ACES filmic rolloff + 8-bit OLED dither.
-- **`kPbrFrag` & `kTerrainFrag`:** Height-aware coastal valley mist + directional Mie aerial perspective fog, dual-lobe skin subsurface scattering (`matKind` `8` & `11`), woven cotton piqué sheen on `LAMA`'s Lacoste tracksuit, and crisp brushed-steel glints on high-metallic weapons.
+- **`kPbrFrag` & `kTerrainFrag`:** Height-aware coastal valley mist + directional Mie aerial perspective fog, dual-lobe skin subsurface scattering (`matKind` `8` & `11`), woven cotton piqué sheen on `LAMA`'s BledSport tracksuit, and crisp brushed-steel glints on high-metallic weapons.
 
 ### Wave 4 — Complete Collision Hardening, Socketed Weapons/Smoking & Lethal NPC AI (`NativeEngine.{h,cpp}`)
 - **Collision & Barrier Hardening:** Unified world perimeter (`x ∈ [-512, 512]`, `z ∈ [-342, 505]` seawall, removing stale `470m`/`-356m` clamps); building OBBs matched to `std::max(fixed, sizeM * 0.49f)`; substepped anti-tunneling collision on player cars & Yamaha TMAX 560; camera spring-arm OBB raymarch (`UpdateCamera`); `ResolveCircleBarriers` added to pursuing DGSN police, fleeing criminals, and `missionRivals_`; cruiser-vs-cruiser & cruiser-vs-player separation; `RaycastBarriers()` stopping both player & enemy bullets on solid walls with concrete dust & ricochet sparks.
@@ -183,7 +183,7 @@ All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** 
 ### Wave 3 — High-FPS AAA OpenGL ES 3.00 Shaders (`ShadersGLES.h`)
 - **GPU 14-Bone LBS + Vehicle Wheel Spin/Steer Rig (`kPbrVert` / `kShadowVert`):** Added `aJoints`/`aWeights` (locations 4/5), `uBones[14]` matrix palette (`mode = 1.0`), and physical wheel spin + front-wheel steer rig (`mode = 3.0`) on all CC0 GLB cars & motorcycles.
 - **5-Tap Rotated Vogel PCF Shadows:** 44% fewer texture fetches than 9-tap Gaussian PCF, crisper penumbra, dramatic warm-sun vs cool-slate shadow contrast (`0.055–0.06` floor, matching `IMG_2728–2730.jpeg`), plus royal concentric Maqam marble esplanade shading.
-- **Exact `LAMA` Lacoste Tracksuit (`uMatKind == 11.0`, `uLacosteTex`):** Seam-locked onto normalized rest pose — preserves original photorealistic GLB head/hair/hands, samples `T_Lama_Lacoste_Back.jpg` (white upper yoke + green crocodile + bold black `LACOSTE` + royal cobalt blue `#0B4FA8` lower back), crisp white left sleeve, jet-black right sleeve, and jet-black track pants with outer right thigh white/blue/lime stripe.
+- **Exact `LAMA` BledSport Tracksuit (`uMatKind == 11.0`, `uBledSportTex`):** Seam-locked onto normalized rest pose — preserves original photorealistic GLB head/hair/hands, samples `T_Lama_Bled_Back.jpg` (white upper yoke + green crocodile + bold black `BLED` + royal cobalt blue `#0B4FA8` lower back), crisp white left sleeve, jet-black right sleeve, and jet-black track pants with outer right thigh white/blue/lime stripe.
 
 ### Wave 4 — Native GLES 3.0 Engine Overhaul (`NativeEngine.{h,cpp}`)
 - **Robot Character Permanently Removed:** Locked `useExtHumans_ = true`; neutral upright human GLBs **`{60, 61, 62, 71}`** for `LAMA` on foot, seated in Grand Chaabi Café, **and** seated riding the 2026 TMAX 560; zero robot fallback for NPCs.
@@ -195,7 +195,7 @@ All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** 
 
 ### Wave 5 & Wave 6 — Fluent AI Arabic Voices, Fast-Decode Intro & AAA Android UI
 - **48 Fluent Offline Neural AI Arabic/Algerian Mission Voice Clips (`Tools/generate_lama_mission_voices.py`):** Pre-synthesizes `m00_{meet,done}.ogg .. m23_{meet,done}.ogg` (`24 kHz` mono Vorbis, `-16 LUFS` loudnorm) using non-blocking `MediaPlayer.prepareAsync()` for **zero chopping or stuttering**, bundled offline with `Data/lama_missions_manifest.json` (MSA Arabic الفصحى + English dual subtitles). Strictly zero forbidden platform speech-engine references.
-- **Upgraded Textures & Fast-Decode 1080p MP4 Intro:** Wired `T_Maqam_Plaza_Marble_D.jpg` (2048×2048) → `TEX_PLAZA_GRANITE = 9` and `T_Lama_Lacoste_Back.jpg` (1024×1024) → `TEX_LAMA_LACOSTE_BACK = 46` (`47` HD textures total). Dropped mosque photos from `intro_alger_homti.mp4` and encoded with **`-profile:v main -tune fastdecode -bf 0 -g 30 -movflags +faststart`** for instant zero-lag launch playback.
+- **Upgraded Textures & Fast-Decode 1080p MP4 Intro:** Wired `T_Maqam_Plaza_Marble_D.jpg` (2048×2048) → `TEX_PLAZA_GRANITE = 9` and `T_Lama_Bled_Back.jpg` (1024×1024) → `TEX_LAMA_BLED_BACK = 46` (`47` HD textures total). Dropped mosque photos from `intro_alger_homti.mp4` and encoded with **`-profile:v main -tune fastdecode -bf 0 -g 30 -movflags +faststart`** for instant zero-lag launch playback.
 - **AAA Dark-Glass HUD & Settings (`AlgiersHudOverlay.java`, `AlgiersSettingsOverlay.java`):** Upgraded to golden-brass radar bezel w/ flashing red/blue police blips, dark-glass `LAMA` mission stage card (`DriveToMeet` / `Parley` / `Action` + distance + rivals + `Respect XP`), auto-wrapping cinema-grade **dual MSA Arabic + English subtitle bar**, red hit vignette, **BUSTED/ESCAPED** banners, removed robot toggle, added **24-mission selector** & **24-district GPS teleport list**, and bumped APK to `versionCode 7` (`7.0.0`).
 
 ---
@@ -211,7 +211,7 @@ All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** 
 - Added **`Source/ElBahdjaCore/Public/HumanSkin.h`** + GPU vertex skinning inside **`ShadersGLES.h`** (`kPbrVert` & `kShadowVert`, uniforms `uLocalNorm`, `uRigA..C`).
 - Supports breathing idle, walk/sprint stride synced strictly to ground speed (zero foot slip), acceleration/stop lean, turn bank, jump/tuck, slope pitch IK, seated velvet-chair posture (bent hips & knees), head look-at, Krondari knife slash, 9mm pistol aim, smoking puff, greeting wave, and **smartphone-at-ear call pose (`📱 هاتف`)**.
 - Animated vertex-skinned **shadows** cast cleanly into the 24-bit RGB `2048×2048` shadow map.
-- Desaturated matte piqué Lacoste tracksuit tinting (no neon glare).
+- Desaturated matte piqué BledSport tracksuit tinting (no neon glare).
 
 ### Phase 3 — Smart Autonomous Pedestrian AI (`PedestrianAI.h`)
 - Added **`Source/ElBahdjaCore/Public/PedestrianAI.h`**: `SidewalkNavGrid` + A* search, reciprocal collision avoidance (**ORCA/RVO** `ComputeRvoSafeVelocity`), 3-ray predictive obstacle feelers, automatic stuck detector (`stuckTimerS > 1.6s`), Algiers time-of-day crowd schedule (`SampleAlgiersDailySchedule`), utility behavior selection, non-cloning appearance selection (`PickDiverseHumanSlot`), and 3-tier distance animation LOD (`ComputePedAnimLod`).
@@ -234,7 +234,7 @@ All notable changes to the pure native **C++20 NDK + OpenGL ES 3.0 + Java/JNI** 
 ### Phase 6 — Missions, Economy, Shop, Save/Load & Offline-First Darija Companion
 - Added **`Source/ElBahdjaCore/Public/MissionSystem.h`**: starts at **`3,000 دج`** with objective #1 **`★ اجمع 4000 دج`** (+12 glowing sidewalk DZD envelopes & chained café/mosque/delivery/corniche objectives).
 - Upgraded `AlgiersHudOverlay.java` to sleek dark-gold Dzair styling: top-center mission progress pill, pickup toast, clock + `دج` counter, golden pulsing mission waypoint beacon on the circular radar, **`📱 هاتف`** phone-call button, and Debug Overlay.
-- Added **Shop & Upgrades** inside the Garage tab (Car Turbo Lv.1–3, TMAX 560 Sport Tune Lv.1–3, Lacoste Outfit Pack) and automatic **`SharedPreferences` Save/Load** persistence (restored on launch, saved on mission/dinar/upgrade change & `onPause`).
+- Added **Shop & Upgrades** inside the Garage tab (Car Turbo Lv.1–3, TMAX 560 Sport Tune Lv.1–3, BledSport Outfit Pack) and automatic **`SharedPreferences` Save/Load** persistence (restored on launch, saved on mission/dinar/upgrade change & `onPause`).
 - Added **`AlgiersAiBrain.java`**: 100% **offline-first** Algerian Darija phone-call brain with optional user-entered Groq key stored strictly on-device in `SharedPreferences` (**zero hardcoded API keys** anywhere in code or APK).
 - Expanded JNI HUD telemetry buffer from `128` → **`160`** floats (`SettingKey 0..35`).
 

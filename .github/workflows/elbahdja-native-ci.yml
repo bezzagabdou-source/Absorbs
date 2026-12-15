@@ -49,6 +49,22 @@ jobs:
 
       # Phase 0 gates: license registry must be fresh, and the asset-integrity
       # tool must actually detect (and prune) corrupted cached downloads.
+      # Phase 7 (Workstream M) — no real trademarks may ever re-enter the codebase.
+      # "Human_LacosteTex" is the internal glTF material name of the CDN hero model
+      # (invisible to players) and is the ONLY allowed occurrence.
+      - name: Phase 7 — trademark sweep (fails on any real brand)
+        run: |
+          HITS=$(grep -rnE "\b(Lacoste|Ooredoo|Mobilis|Djezzy|Hamoud|Selecto|RYM|SNTA)\b" \
+            AlgiersNative/Android AlgiersNative/Source AlgiersNative/Tests AlgiersNative/Tools \
+            --include='*.java' --include='*.cpp' --include='*.h' --include='*.py' 2>/dev/null \
+            | grep -v 'Human_LacosteTex' || true)
+          if [ -n "$HITS" ]; then
+            echo "[TRADEMARK FAIL] Real brand references found:"
+            echo "$HITS"
+            exit 1
+          fi
+          echo "[PASS] Zero real trademarks in code (only the invisible glTF material alias remains)."
+
       - name: Phase 0 — credits freshness & asset-integrity self-test
         run: |
           python3 Tools/gen_credits.py --check

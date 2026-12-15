@@ -8,7 +8,7 @@ Downloads:
      15 cafe/mosque/street/barrage props, 4 Algiers Bay harbor ships, 12 realistic humans).
   2. Real CC0 2K photogrammetry PBR textures (Diffuse + OpenGL Normal maps) from Poly Haven API.
   3. Cleans/crops & generates bespoke razor-sharp 2K Algiers textures (human face padding fill,
-     Lacoste jersey clean crop, ALGER HOMTI graffiti crop, TMAX 560 7" TFT OLED dashboard,
+     BledSport jersey clean crop, ALGER HOMTI graffiti crop, TMAX 560 7" TFT OLED dashboard,
      DGSN 1548 official police station sign, and Android launcher icons from T_AlgerHomti_Logo.png).
 """
 import concurrent.futures
@@ -297,22 +297,22 @@ def process_and_generate_2k_textures(out_tex_dir: Path):
         sq.save(out_tex_dir / "T_Algiers_PlazaGranite_D.jpg", "JPEG", quality=95, subsampling=0)
         print("  [TEX v7] Upgraded T_Algiers_PlazaGranite_D.jpg from T_Maqam_Plaza_Marble_D.jpg (2048x2048)", flush=True)
 
-    # 1c. v7.0.0: Exact LAMA Lacoste tracksuit back print (white yoke + green croc + black LACOSTE + royal cobalt blue!)
-    lama_p = SRC_TEX_DIR / "T_Lama_Lacoste_Back.jpg"
+    # 1c. v7.0.0: Exact LAMA BledSport tracksuit back print (white yoke + green croc + black BLED + royal cobalt blue!)
+    lama_p = SRC_TEX_DIR / "T_Lama_Bled_Back.jpg"
     if lama_p.exists():
         im = Image.open(lama_p).convert("RGB")
         w, h = im.size
         s = min(w, h)
         ox, oy = (w - s) // 2, (h - s) // 2
         sq = im.crop((ox, oy, ox + s, oy + s)).resize((1024, 1024), Image.Resampling.LANCZOS)
-        sq.save(out_tex_dir / "T_Lama_Lacoste_Back.jpg", "JPEG", quality=96, subsampling=0)
-        print("  [TEX v7] Packed T_Lama_Lacoste_Back.jpg (1024x1024 crisp back print)", flush=True)
+        sq.save(out_tex_dir / "T_Lama_Bled_Back.jpg", "JPEG", quality=96, subsampling=0)
+        print("  [TEX v7] Packed T_Lama_Bled_Back.jpg (1024x1024 crisp back print)", flush=True)
 
     # 2. Auto-crop studio framing margins on billboards & ALGER HOMTI graffiti concrete wall
     crops = [
         ("T_Ad_Algiers_Telecom_D.png",    "T_Ad_Algiers_Telecom_D.jpg",    (0.065, 0.065, 0.935, 0.935)),
-        ("T_Ad_Algiers_Mobilis_D.png",    "T_Ad_Algiers_Mobilis_D.jpg",    (0.075, 0.075, 0.925, 0.925)),
-        ("T_Ad_Algiers_Ooredoo_D.png",    "T_Ad_Algiers_Ooredoo_D.jpg",    (0.100, 0.100, 0.900, 0.900)),
+        ("T_Ad_MobiDz_D.png",    "T_Ad_MobiDz_D.jpg",    (0.075, 0.075, 0.925, 0.925)),
+        ("T_Ad_KasbahTel_D.png",    "T_Ad_KasbahTel_D.jpg",    (0.100, 0.100, 0.900, 0.900)),
         ("T_Sign_Algiers_Road_D.png",     "T_Sign_Algiers_Road_D.jpg",     (0.020, 0.020, 0.980, 0.980)),
         ("T_Graffiti_Alger_Homti_D.png",  "T_Graffiti_Alger_Homti_D.jpg",  (0.078, 0.088, 0.922, 0.920)),
     ]
@@ -323,8 +323,8 @@ def process_and_generate_2k_textures(out_tex_dir: Path):
             w, h = im.size
             save_jpg(im.crop((int(w * l), int(h * t), int(w * r), int(h * b))), dst_name, max_dim=2048, q=95)
 
-    # 3. Clean Lacoste Tracksuit fabric texture (crop interior torso cloth cleanly removing drafting grid!)
-    lac_p = SRC_TEX_DIR / "T_Lacoste_Tracksuit_D.png"
+    # 3. Clean BledSport Tracksuit fabric texture (crop interior torso cloth cleanly removing drafting grid!)
+    lac_p = SRC_TEX_DIR / "T_BledSport_Tracksuit_D.png"
     if lac_p.exists():
         im = Image.open(lac_p).convert("RGB")
         w, h = im.size
@@ -338,7 +338,7 @@ def process_and_generate_2k_textures(out_tex_dir: Path):
         draw.rectangle([zx - 2, 0, zx + 2, fh], fill=(192, 198, 204))
         for zy in range(4, fh, 6):
             draw.line([(zx - 2, zy), (zx + 2, zy)], fill=(120, 128, 134), width=1)
-        save_jpg(front.resize((1024, 1024), Image.Resampling.LANCZOS), "T_Lacoste_Tracksuit_D.jpg", max_dim=1024, q=96)
+        save_jpg(front.resize((1024, 1024), Image.Resampling.LANCZOS), "T_BledSport_Tracksuit_D.jpg", max_dim=1024, q=96)
 
     # 4. Clean Algerian Human Face UV texture (replace grey UV background corners with hair/olive skin!)
     face_p = SRC_TEX_DIR / "T_Human_Face_Algerian_D.png"
@@ -359,12 +359,12 @@ def process_and_generate_2k_textures(out_tex_dir: Path):
                         px[x, y] = (176, 136, 108)
         save_jpg(im, "T_Human_Face_Algerian_D.jpg", max_dim=1024, q=96)
 
-    # 5. Keep razor-sharp lossless PNGs for license plates, Lacoste emblem, & legendary ALGER HOMTI logo
+    # 5. Keep razor-sharp lossless PNGs for license plates, BledSport emblem, & legendary ALGER HOMTI logo
     for png_name, md in [
         ("T_Plate_DZ16_Front_White.png", 1040),
         ("T_Plate_DZ16_Rear_Yellow.png", 1040),
         ("T_Plate_TMAX_DZ16_Yellow.png", 550),
-        ("T_Lacoste_Logo_D.png", 768),
+        ("T_BledSport_Logo_D.png", 768),
     ]:
         p = SRC_TEX_DIR / png_name
         if p.exists():
@@ -462,7 +462,7 @@ def main():
     tex_dir = assets_dir / "textures"
     glb_dir = assets_dir / "models_hd"
 
-    print("==> [1/3] Processing & staging 2K Algiers, Lacoste, Face, Mosque & Window textures...", flush=True)
+    print("==> [1/3] Processing & staging 2K Algiers, BledSport, Face, Mosque & Window textures...", flush=True)
     process_and_generate_2k_textures(tex_dir)
 
     print("==> [2/3] Fetching CC0 2K Poly Haven photogrammetry PBR maps...", flush=True)

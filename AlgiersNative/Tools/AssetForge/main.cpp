@@ -36,7 +36,7 @@ int main(int argc, char** argv)
     ok &= emit(BuildAlgiersHaussmannBuilding(false),   "AlgiersHaussmannBuilding.glb");
     ok &= emit(BuildAlgiersHaussmannBuilding(true),    "AlgiersCafeElBahdja.glb");
     ok &= emit(BuildAlgiersCasbahHouse(),              "AlgiersCasbahHouse.glb");
-    ok &= emit(BuildHeroLacoste(),                     "HeroLacoste.glb");
+    ok &= emit(BuildHeroBled(),                     "HeroBled.glb");
     ok &= emit(BuildYamahaTMAX560(),                   "YamahaTMAX560.glb");
     ok &= emit(BuildMotoDriver150(),                   "Moto_Driver150.glb");
     ok &= emit(BuildMotoCoxi115(),                     "Moto_Coxi115.glb");

@@ -114,12 +114,12 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
             "textures/T_Algiers_Mashrabiya_D",       // 12
             "textures/T_Ad_Algiers_Soda_D",          // 13
             "textures/T_Ad_Algiers_Telecom_D",       // 14
-            "textures/T_Ad_Algiers_Mobilis_D",       // 15
-            "textures/T_Ad_Algiers_Ooredoo_D",       // 16
+            "textures/T_Ad_MobiDz_D",       // 15
+            "textures/T_Ad_KasbahTel_D",       // 16
             "textures/T_Sign_Algiers_Road_D",        // 17
-            "textures/T_Lacoste_Logo_D",             // 18
+            "textures/T_BledSport_Logo_D",             // 18
             "textures/T_Human_Face_Algerian_D",      // 19
-            "textures/T_Lacoste_Tracksuit_D",        // 20
+            "textures/T_BledSport_Tracksuit_D",        // 20
             "textures/T_Mosque_Carpet_D",            // 21
             "textures/T_Mosque_Calligraphy_D",       // 22
             "textures/T_Mosque_StainedGlass_D",      // 23
@@ -145,7 +145,7 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
             "textures/T_Dz_StopSign",                // 43
             "textures/T_Dz_SidewalkTile",            // 44
             "textures/T_Dz_WeatheredPlaster",        // 45
-            "textures/T_Lama_Lacoste_Back",          // 46 (Exact LAMA Lacoste tracksuit back print!)
+            "textures/T_Lama_Bled_Back",          // 46 (Exact LAMA BledSport tracksuit back print!)
             "textures/T_Algeria_Flag_Cloth_D",       // 47 (v9.0.0 Hyper-realistic woven Algerian cloth flag)
             "textures/T_Hanout_AmmiOmar_D",          // 48 (v9.0.0 Authentic حانوت عمي عمر storefront & sign)
             "textures/T_Algiers_Ground_Real_D",      // 49 (v12.0.0 Authentic Algerian dusty 'tuf' dirt & gravel)

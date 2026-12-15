@@ -29,9 +29,9 @@ public final class NativeBridge {
     public static final int TEX_AD_MOBILIS      = 15;
     public static final int TEX_AD_OOREDOO      = 16;
     public static final int TEX_SIGN_ROAD       = 17;
-    public static final int TEX_LACOSTE_LOGO    = 18;
+    public static final int TEX_BLED_LOGO    = 18;
     public static final int TEX_HUMAN_FACE      = 19;
-    public static final int TEX_LACOSTE_SUIT    = 20;
+    public static final int TEX_BLED_SUIT    = 20;
     public static final int TEX_MOSQUE_CARPET   = 21;
     public static final int TEX_MOSQUE_CALLIG   = 22;
     public static final int TEX_MOSQUE_GLASS    = 23;
@@ -57,7 +57,7 @@ public final class NativeBridge {
     public static final int TEX_DZ_STOP_SIGN    = 43;
     public static final int TEX_DZ_SIDEWALK     = 44;
     public static final int TEX_DZ_PLASTER      = 45;
-    public static final int TEX_LAMA_LACOSTE_BACK = 46;
+    public static final int TEX_LAMA_BLED_BACK = 46;
     // v9.0.0: EL HOUMA REALISM — Flag cloth, Hanout Ammi Omar, photoreal ground/asphalt/wall
     public static final int TEX_ALGERIA_FLAG      = 47;
     public static final int TEX_HANOUT_OMAR       = 48;
@@ -83,7 +83,7 @@ public final class NativeBridge {
     public static final int ACT_HORN          = 6;
     public static final int ACT_GREET         = 7;
     public static final int ACT_NEXT_VEHICLE  = 8;
-    public static final int ACT_NEXT_LACOSTE  = 9;
+    public static final int ACT_NEXT_BLED  = 9;
     public static final int ACT_NEXT_TIME     = 10;
     public static final int ACT_NEXT_DISTRICT = 11;
 
@@ -100,7 +100,7 @@ public final class NativeBridge {
     public static final int SET_TRAFFIC_DENSITY = 9;
     public static final int SET_NPC_DENSITY     = 10;
     public static final int SET_AUTO_CAM        = 11;
-    public static final int SET_LACOSTE_PRESET  = 12;
+    public static final int SET_BLED_PRESET  = 12;
     public static final int SET_GARAGE_VEHICLE  = 13;
     public static final int SET_TELEPORT_SPOT   = 14;
     public static final int SET_WATER_ULTRA     = 15;

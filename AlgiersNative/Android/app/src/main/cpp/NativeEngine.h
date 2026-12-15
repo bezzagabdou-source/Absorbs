@@ -55,9 +55,9 @@ enum TextureSlot : int
     TEX_AD_MOBILIS     = 15,
     TEX_AD_OOREDOO     = 16,
     TEX_SIGN_ROAD      = 17,
-    TEX_LACOSTE_LOGO   = 18,
+    TEX_BLED_LOGO   = 18,
     TEX_HUMAN_FACE     = 19,
-    TEX_LACOSTE_SUIT   = 20,
+    TEX_BLED_SUIT   = 20,
     TEX_MOSQUE_CARPET  = 21,
     TEX_MOSQUE_CALLIG  = 22,
     TEX_MOSQUE_GLASS   = 23,
@@ -83,7 +83,7 @@ enum TextureSlot : int
     TEX_DZ_STOP_SIGN    = 43,
     TEX_DZ_SIDEWALK_TILE = 44,
     TEX_DZ_WEATHERED_PLASTER = 45,
-    TEX_LAMA_LACOSTE_BACK = 46,
+    TEX_LAMA_BLED_BACK = 46,
     // v9.0.0: El Houma Realism — Waving Algerian Flag, Hanout Ammi Omar, Real Ground/Asphalt/Peeling Wall!
     TEX_ALGERIA_FLAG      = 47,
     TEX_HANOUT_OMAR       = 48,
@@ -119,7 +119,7 @@ enum SettingKey : int
     SET_TRAFFIC_DENSITY = 9,  // 0..24
     SET_NPC_DENSITY     = 10, // 0..220 (draws closest crisp humans!)
     SET_AUTO_CAM        = 11, // 0/1
-    SET_LACOSTE_PRESET  = 12, // 0..5
+    SET_BLED_PRESET  = 12, // 0..5
     SET_GARAGE_VEHICLE  = 13, // 0=TMAX560, 1..30=Cars(GLB 0..21 & 72..79), 31..33=Bonus Motos(GLB 22..24)
     SET_TELEPORT_SPOT   = 14, // 0..7 landmarks incl. inside walkable Mosque!
     SET_WATER_ULTRA     = 15, // 0/1
@@ -136,7 +136,7 @@ enum SettingKey : int
     SET_AI_TRAFFIC_PACE = 26, // 0.45..1.45 AI traffic pace (local or optional Groq City Director)
     SET_AI_NPC_PACE     = 27, // 0.55..1.45 AI pedestrian pace
     SET_DEBUG_OVERLAY   = 28, // 0/1 diagnostic FPS/bots/cars/collisions overlay
-    SET_SHOP_BUY        = 29, // 1=CarTurbo, 2=TmaxTune, 3=LacostePack
+    SET_SHOP_BUY        = 29, // 1=CarTurbo, 2=TmaxTune, 3=BledSportPack
     SET_SAVE_DINAR      = 30, // Restore saved DZD balance
     SET_SAVE_MISSION    = 31, // Restore saved mission index
     SET_SAVE_COMPLETED  = 32, // Restore completed mission count
@@ -376,7 +376,7 @@ enum class NpcBehavior : int
 
 struct AlgerianNpc
 {
-    int extGlbSlot = -1;   // 60..71 realistic ~19.5k-tri CC0 human GLB (-1 = seamless Lacoste articulated)
+    int extGlbSlot = -1;   // 60..71 realistic ~19.5k-tri CC0 human GLB (-1 = seamless BledSport articulated)
     bool isSeated = false;
     bool isPraying = false;
     Core::Vec3 pos{0, 0, 0};
@@ -392,8 +392,8 @@ struct AlgerianNpc
     float waveTimer = 0.0f;
     float smokeTimer = 0.0f;
     float heightScale = 1.0f;
-    int headGear = 0;      // 0=fade hair, 1=Lacoste cap, 2=white chachia, 3=DGSN police cap
-    bool wearLacoste = false;
+    int headGear = 0;      // 0=fade hair, 1=BledSport cap, 2=white chachia, 3=DGSN police cap
+    bool wearBledSport = false;
     bool holdPhoneEar = false;
     bool holdPhoneLow = false;
     bool holdPhoneCam = false;
@@ -454,7 +454,7 @@ struct HumanPalette
     Core::Vec3 pants{0.02f, 0.24f, 0.11f};
     Core::Vec3 skin{0.58f, 0.34f, 0.20f};
     int headGear = 1;
-    bool showLacosteBadge = true;
+    bool showBledSportBadge = true;
 };
 
 struct HumanPose
@@ -505,7 +505,7 @@ struct TouchInputState
     bool pulseHorn = false;
     bool pulseGreet = false;
     bool pulseNextVehicle = false;
-    bool pulseNextLacoste = false;
+    bool pulseNextBledSport = false;
     bool pulseNextTime = false;
     bool pulseNextDistrict = false;
     int  pendingWeaponSlot = -1;
@@ -647,7 +647,7 @@ private:
     int activeVehicleIdx_ = -1;
     int nearVehicleIdx_ = -1;
     float nearVehicleDist_ = 999.0f;
-    int currentLacostePreset_ = 0;
+    int currentBledSportPreset_ = 0;
     int currentDistrictTeleport_ = 0;
     Core::AlgiersDistrict lastAnnouncedDistrict_ = Core::AlgiersDistrict::RiadhElFeth;
     float voiceCooldownS_ = 0.0f;
@@ -734,7 +734,7 @@ private:
         GLint uCamPos = -1, uSunDir = -1, uSunColor = -1, uSkyColor = -1, uBounceColor = -1;
         GLint uFogColor = -1, uFogStart = -1, uFogEnd = -1, uExposure = -1, uVibrance = -1;
         GLint uPt0PosR = -1, uPt0Col = -1, uPt1PosR = -1, uPt1Col = -1, uPt2PosR = -1, uPt2Col = -1;
-        GLint uAlbedoTex = -1, uShadowMap = -1, uLacosteTex = -1, uEnvMap = -1;
+        GLint uAlbedoTex = -1, uShadowMap = -1, uBledSportTex = -1, uEnvMap = -1;
     } pbrLoc_{};
 
     struct ShadowLocs
@@ -869,7 +869,7 @@ private:
     GpuMesh meshHumanThigh_;
     GpuMesh meshHumanCalf_;
     GpuMesh meshHumanSneaker_;
-    GpuMesh meshHumanHead_[4]; // 0=fade hair, 1=Lacoste cap, 2=white chachia, 3=DGSN police cap
+    GpuMesh meshHumanHead_[4]; // 0=fade hair, 1=BledSport cap, 2=white chachia, 3=DGSN police cap
     GpuMesh meshHumanPhone_;
     GpuDrawBatch batchUnitBox_;
     GpuDrawBatch batchTexQuad_;

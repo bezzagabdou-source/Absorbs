@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build & Sign ALGER HOMTI Native C++20 APK v15.2.0 APEX ALGIERS (arm64 + armv7)
+    name: Build & Sign ALGER HOMTI Native C++20 APK v15.3.0 APEX ALGIERS (arm64 + armv7)
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -97,7 +97,7 @@ jobs:
           # Stage core 2K HD textures + Maqam splash drawable + logo + launcher icons + 96 CC0 GLBs
           python3 AlgiersNative/Tools/fetch_ultra_assets.py "$ASSETS"
 
-          # v9.0.0..v15.2.0: Photoreal Algerian world textures + GTA Intro slides + AAA Lobby backdrop
+          # v9.0.0..v15.3.0: Photoreal Algerian world textures + GTA Intro slides + AAA Lobby backdrop
           for f in T_Algeria_Flag_Cloth_D.jpg T_Hanout_AmmiOmar_D.jpg T_DGSN_Police_Sign_D.jpg \
                    T_Algiers_Ground_Real_D.jpg T_Algiers_Asphalt_Cracked_D.jpg T_Algiers_Wall_Street_D.jpg \
                    T_Algerian_Brick_Yajour_D.jpg T_Algiers_Facade_Rich_D.jpg T_Dz_SidewalkTile.jpg \
@@ -212,6 +212,14 @@ jobs:
           python3 AlgiersNative/Tools/asset_integrity.py record "$ASSETS" "$M"
           python3 AlgiersNative/Tools/asset_integrity.py gate "$ASSETS" "$M"
 
+      # Save immediately after all fetches succeed: even if the NDK/Gradle compile
+      # fails later, the next build can run fully offline from this cache.
+      - name: Save external asset cache (offline fallback for next builds)
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/.ext-asset-cache"
+          cp -a AlgiersNative/Android/app/src/main/assets/. "$GITHUB_WORKSPACE/.ext-asset-cache/"
+          echo "[CACHE] Saved $(du -sh "$GITHUB_WORKSPACE/.ext-asset-cache" | cut -f1) of external assets."
+
       - name: Install Android NDK 26 & CMake 3.22.1
         run: |
           yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
@@ -243,10 +251,10 @@ jobs:
           echo "ELBAHDJA_CERT_SHA256=${CERT_SHA}" >> "$GITHUB_ENV"
           echo "[DZAIR-SHIELD] Pinned release certificate SHA-256 = ${CERT_SHA:0:16}..."
 
-      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v15.2.0)
+      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v15.3.0)
         run: |
           python3 AlgiersNative/Tools/generate_integrity_manifest.py \
-            AlgiersNative/Android/app/src/main/assets 15.2.0
+            AlgiersNative/Android/app/src/main/assets 15.3.0
           python3 AlgiersNative/Tools/generate_integrity_manifest.py \
             AlgiersNative/Android/app/src/main/assets --verify
 
@@ -279,7 +287,7 @@ jobs:
       - name: Verify APK signature (V1+V2+V3, minSdk 24), zipalign, binary hardening (RELRO/NX/strip), ZERO plaintext sigs & full assets
         run: |
           SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
-          OUT_APK="Alger-Homti-v15.2.0-ApexAlgiers.apk"
+          OUT_APK="Alger-Homti-v15.3.0-ApexAlgiers.apk"
           cp "$SRC_APK" "$OUT_APK"
           ls -lh "$OUT_APK"
           BYTES=$(stat -c%s "$OUT_APK")
@@ -309,7 +317,7 @@ jobs:
           unzip -l "$OUT_APK" | grep -q "assets/models_hd/manifest.json"
           unzip -l "$OUT_APK" | grep -q "assets/audio/human/adhan_algiers.ogg"
           unzip -l "$OUT_APK" | grep -q "assets/audio/human/chaabi_playlist.json"
-          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Lama_Lacoste_Back.jpg"
+          unzip -l "$OUT_APK" | grep -q "assets/textures/T_Lama_Bled_Back.jpg"
           unzip -l "$OUT_APK" | grep -q "assets/textures/T_Algiers_PlazaGranite_D.jpg"
           unzip -l "$OUT_APK" | grep -q "assets/textures/T_Algeria_Flag_Cloth_D.jpg"
           unzip -l "$OUT_APK" | grep -q "assets/textures/T_Hanout_AmmiOmar_D.jpg"
@@ -355,7 +363,7 @@ jobs:
       # 250 MB = regression cap vs v15.0.0 (261,225,187 B); 150 MB = Phase 2 target.
       - name: Budget check — APK size report vs hard budgets
         run: |
-          APK="Alger-Homti-v15.2.0-ApexAlgiers.apk"
+          APK="Alger-Homti-v15.3.0-ApexAlgiers.apk"
           BYTES=$(stat -c%s "$APK")
           HARD_CAP=262144000   # 250 MB — fail the build on size regression
           PHASE2_TARGET=157286400  # 150 MB — informational until Phase 2 lands
@@ -364,7 +372,7 @@ jobs:
           OGG_CNT=$(unzip -l "$APK" | grep -cE "assets/audio/.*\.ogg$" || true)
           TEX_CNT=$(unzip -l "$APK" | grep -cE "assets/textures/.*\.(jpg|png)$" || true)
           cat > budget-report.md <<EOF
-          # ALGER HOMTI v15.2.0 — CI Budget Report
+          # ALGER HOMTI v15.3.0 — CI Budget Report
 
           | Metric | Value | Budget | Status |
           |---|---|---|---|
@@ -391,27 +399,19 @@ jobs:
           path: budget-report.md
           retention-days: 90
 
-      # Phase 0 — persist every fetched/generated asset so the NEXT build can run
-      # fully offline even if cdn.mint.gg / Poly Haven / Myinstants are down.
-      - name: Save external asset cache (offline fallback for next builds)
-        run: |
-          mkdir -p "$GITHUB_WORKSPACE/.ext-asset-cache"
-          cp -a AlgiersNative/Android/app/src/main/assets/. "$GITHUB_WORKSPACE/.ext-asset-cache/"
-          echo "[CACHE] Saved $(du -sh "$GITHUB_WORKSPACE/.ext-asset-cache" | cut -f1) of external assets."
-
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Alger-Homti-v15.2.0-ApexAlgiers-APK
-          path: Alger-Homti-v15.2.0-ApexAlgiers.apk
+          name: Alger-Homti-v15.3.0-ApexAlgiers-APK
+          path: Alger-Homti-v15.3.0-ApexAlgiers.apk
           retention-days: 30
 
-      - name: Publish Direct Download GitHub Release (elbahdja-v15.2.0 — Latest)
+      - name: Publish Direct Download GitHub Release (elbahdja-v15.3.0 — Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="elbahdja-v15.2.0"
-          APK="Alger-Homti-v15.2.0-ApexAlgiers.apk"
+          TAG="elbahdja-v15.3.0"
+          APK="Alger-Homti-v15.3.0-ApexAlgiers.apk"
           SIZE=$(ls -lh "$APK" | awk '{print $5}')
           BYTES=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | awk '{print $1}')
@@ -424,9 +424,14 @@ jobs:
           TRIS=$(python3 -c "import json; m=json.load(open('AlgiersNative/Android/app/src/main/assets/models_hd/manifest.json')); print(f\"{m.get('totalTriangles',0):,}\")")
 
           cat <<'EOF' > /tmp/release_notes.md
-          ## 🇩🇿🔥 ALGER HOMTI · الجزائر حومتي 16 (`v15.2.0` — MISSION PHASE 1 · صفر انتهاكات: بوابة إجهاد آليّة + تماسك أرضي + سقف سرعة عكسية)
+          ## 🇩🇿🔥 ALGER HOMTI · الجزائر حومتي 16 (`v15.3.0` — MISSION PHASE 1 · صفر انتهاكات: بوابة إجهاد آليّة + تماسك أرضي + سقف سرعة عكسية)
 
           **المرحلة 1 (Stability & Collision)** — كل ما في المرحلتين 0 و1 مفعّل، وكل ما كان في `v15.0.0` محفوظ 100%:
+
+          ### 0️⃣ المرحلة 7 — تنظيف العلامات التجارية (Workstream M) — جديد في v15.3.0:
+          - **إزالة كل العلامات الحقيقية من اللعبة:** Lacoste → **BLED SPORT** (شعار فنك أصلي جديد)، Ooredoo → **Kasbah Tel**، Mobilis → **MobiDz**، Djezzy → **Sahara Link**، Hamoud/Selecto/Ifri/Candia/Ramy/Bimo/El Mordjene/Soummam → علامات تخيلية جزائرية (رمال، سيروكو، تاسيلي، كاميليا، نرجس، ميمو، ذاكي، أطلس)، سجائر RYM الحقيقية → نوفا.
+          - **10 خامات جديدة أصلية بالكامل** (شعار + قماش البدلة + طباعة الظهر + لافتتان إعلانيتان + 6 منتجات حانوت) — لا توجد أي صورة أو شعار محمي في الـ APK.
+          - حذف شيدرات UE5 الميتة + كل المعرّفات والنصوص والبوابات موحّدة مع فحص CI يمنع رجوع أي علامة قديمة.
 
           ### 1️⃣ بوابة الإجهاد الصفرية (Zero-Glitch Stress Gate) — جديدة في CI:
           - **10,000 قيادة عشوائية** لكل السيارات السبع (عشوائي/بنزيم/full-brake/رخص/درفت +25 م/ث) مع فحص NaN، سقوط تحت الأرض، قفزات، سرعة عكسية، حدود العالم، وتعلق >5 ثوانٍ.
@@ -488,7 +493,7 @@ jobs:
           else
             gh release create "$TAG" "$APK" \
               --target "${GITHUB_SHA}" \
-              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v15.2.0 · APEX ALGIERS + DZAIR-SHIELD)" \
+              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v15.3.0 · APEX ALGIERS + DZAIR-SHIELD)" \
               --notes-file /tmp/release_notes.md \
               --latest
           fi

@@ -122,10 +122,10 @@ public final class AlgiersHudOverlay extends View {
     private final float[] sharedTel = new float[NativeBridge.HUD_TELEMETRY_SIZE];
     private final float[] tel = new float[NativeBridge.HUD_TELEMETRY_SIZE];
     private String sharedPlate = "الجزائر 16";
-    private String sharedVehName = "على الأقدام · Lacoste";
+    private String sharedVehName = "على الأقدام · BledSport";
     private boolean sharedMuted = false;
     private String plateStr = "الجزائر 16";
-    private String vehNameAr = "على الأقدام · Lacoste";
+    private String vehNameAr = "على الأقدام · BledSport";
     private boolean audioMuted = false;
 
     // Subtitle banner state
@@ -240,7 +240,7 @@ public final class AlgiersHudOverlay extends View {
             addPill("armory", "🔫 أسلحة", "", rx - 60f * dp, topY, 60f * dp, pillH, 0xCC4A141C, 0xFFFF7B7B, false); rx -= 60f * dp + gap;
         }
         if (ctxKey == 0 || ctxKey == 5) {
-            addPill("lacoste", "🐊 بدلة", "", rx - 56f * dp, topY, 56f * dp, pillH, 0x99004A28, 0xCC18DC72, false);
+            addPill("bled", "👟 بدلة", "", rx - 56f * dp, topY, 56f * dp, pillH, 0x99004A28, 0xCC18DC72, false);
         } else if (ctxKey == 10 || ctxKey == 20) {
             int camM = Math.max(0, Math.min(3, Math.round(tel.length > 109 ? tel[109] : 0)));
             addPill("cam", CAM_LABELS[camM], "", rx - 62f * dp, topY, 62f * dp, pillH, 0x99102A42, 0xCC74D4FF, false);
@@ -482,7 +482,7 @@ public final class AlgiersHudOverlay extends View {
             case "hanout":
                 if (hudListener != null) hudListener.onOpenHanoutOmar();
                 break;
-            case "lacoste": NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_LACOSTE, 0); break;
+            case "bled": NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_BLED, 0); break;
             case "time":    NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_TIME, 0); break;
             case "dist":    NativeBridge.nativeTriggerAction(NativeBridge.ACT_NEXT_DISTRICT, 0); break;
             case "lights":  NativeBridge.nativeSetSetting(NativeBridge.SET_HEADLIGHTS, -1f); break;

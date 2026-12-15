@@ -260,7 +260,7 @@ int main(int argc, char** argv)
         Framebuffer fb(1200, 800);
         fb.ClearMediterraneanSky({0.14f, 0.22f, 0.36f}, {0.42f, 0.56f, 0.72f});
         const auto cars = ElBahdja::Core::GetAlgerianCarCatalog();
-        RenderSceneViewport(fb,   0,   0, 600, 400, BuildHeroLacoste(),        {{ 1.35f, 1.32f, -2.85f}, {0.0f, 1.08f, -0.04f}, 42.0f}, {0.5f, 0.7f, -0.5f});
+        RenderSceneViewport(fb,   0,   0, 600, 400, BuildHeroBled(),        {{ 1.35f, 1.32f, -2.85f}, {0.0f, 1.08f, -0.04f}, 42.0f}, {0.5f, 0.7f, -0.5f});
         RenderSceneViewport(fb, 600,   0, 600, 400, BuildYamahaTMAX560(),      {{ 2.55f, 1.15f, -2.05f}, {0.0f, 0.68f,  0.08f}, 42.0f}, {0.6f, 0.7f, -0.4f});
         RenderSceneViewport(fb,   0, 400, 600, 400, BuildAlgerianCar(cars[0]), {{ 4.35f, 1.62f, -4.15f}, {0.0f, 0.68f,  0.0f},  40.0f}, {0.6f, 0.7f, -0.4f});
         RenderSceneViewport(fb, 600, 400, 600, 400, BuildAlgerianCar(cars[2]), {{ 4.35f, 1.62f, -4.15f}, {0.0f, 0.68f,  0.0f},  40.0f}, {0.6f, 0.7f, -0.4f});
