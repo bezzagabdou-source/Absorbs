@@ -40,3 +40,18 @@ jobs:
           fi
           gh release upload dz-world-3d-v1 "$APK" --clobber
           gh release view dz-world-3d-v1 --json assets --jq '.assets[] | .name + " " + (.size|tostring) + " bytes → " + .url'
+
+      - name: Verify public links (Vercel CDN + GitHub release)
+        run: |
+          set -e
+          echo "— Vercel game:"
+          curl -fsSL -o /tmp/index.html -w "  http=%{http_code} size=%{size_download} time=%{time_total}s\n" https://maqam-dz-world-3d.vercel.app/
+          grep -q "DZ World" /tmp/index.html && echo "  index.html contains DZ World ✓"
+          echo "— Vercel APK:"
+          curl -fsSL -o /tmp/vercel.apk -w "  http=%{http_code} size=%{size_download} time=%{time_total}s speed=%{speed_download}B/s\n" https://maqam-dz-world-3d.vercel.app/DZ-World-3D.apk
+          echo "  sha256 $(sha256sum /tmp/vercel.apk | cut -d' ' -f1)"
+          sha256sum /tmp/vercel.apk | cut -d' ' -f1 | grep -q e5d5becb9a78cea5dcbb6131bd5c1acbd04e3f8a3b87088f06b2312c142cd428 && echo "  Vercel APK sha256 matches ✓"
+          echo "— GitHub release asset:"
+          curl -fsSL -o /tmp/gh.apk -w "  http=%{http_code} size=%{size_download} time=%{time_total}s speed=%{speed_download}B/s\n" https://github.com/bezzagabdou-source/Absorbs/releases/download/dz-world-3d-v1/DZ-World-3D.apk
+          echo "  sha256 $(sha256sum /tmp/gh.apk | cut -d' ' -f1)"
+          sha256sum /tmp/gh.apk | cut -d' ' -f1 | grep -q e5d5becb9a78cea5dcbb6131bd5c1acbd04e3f8a3b87088f06b2312c142cd428 && echo "  GitHub release APK sha256 matches ✓"
