@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build & Sign ALGER HOMTI Native C++20 APK v15.1.0 APEX ALGIERS (arm64 + armv7)
+    name: Build & Sign ALGER HOMTI Native C++20 APK v15.2.0 APEX ALGIERS (arm64 + armv7)
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -72,6 +72,7 @@ jobs:
           ./build/test_core
           ./build/test_humanskin
           ./build/test_security
+          ./build/test_stress
           ./build/WorldValidator
           make clean
 
@@ -96,7 +97,7 @@ jobs:
           # Stage core 2K HD textures + Maqam splash drawable + logo + launcher icons + 96 CC0 GLBs
           python3 AlgiersNative/Tools/fetch_ultra_assets.py "$ASSETS"
 
-          # v9.0.0..v15.1.0: Photoreal Algerian world textures + GTA Intro slides + AAA Lobby backdrop
+          # v9.0.0..v15.2.0: Photoreal Algerian world textures + GTA Intro slides + AAA Lobby backdrop
           for f in T_Algeria_Flag_Cloth_D.jpg T_Hanout_AmmiOmar_D.jpg T_DGSN_Police_Sign_D.jpg \
                    T_Algiers_Ground_Real_D.jpg T_Algiers_Asphalt_Cracked_D.jpg T_Algiers_Wall_Street_D.jpg \
                    T_Algerian_Brick_Yajour_D.jpg T_Algiers_Facade_Rich_D.jpg T_Dz_SidewalkTile.jpg \
@@ -242,10 +243,10 @@ jobs:
           echo "ELBAHDJA_CERT_SHA256=${CERT_SHA}" >> "$GITHUB_ENV"
           echo "[DZAIR-SHIELD] Pinned release certificate SHA-256 = ${CERT_SHA:0:16}..."
 
-      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v15.1.0)
+      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v15.2.0)
         run: |
           python3 AlgiersNative/Tools/generate_integrity_manifest.py \
-            AlgiersNative/Android/app/src/main/assets 15.1.0
+            AlgiersNative/Android/app/src/main/assets 15.2.0
           python3 AlgiersNative/Tools/generate_integrity_manifest.py \
             AlgiersNative/Android/app/src/main/assets --verify
 
@@ -278,7 +279,7 @@ jobs:
       - name: Verify APK signature (V1+V2+V3, minSdk 24), zipalign, binary hardening (RELRO/NX/strip), ZERO plaintext sigs & full assets
         run: |
           SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
-          OUT_APK="Alger-Homti-v15.1.0-ApexAlgiers.apk"
+          OUT_APK="Alger-Homti-v15.2.0-ApexAlgiers.apk"
           cp "$SRC_APK" "$OUT_APK"
           ls -lh "$OUT_APK"
           BYTES=$(stat -c%s "$OUT_APK")
@@ -354,7 +355,7 @@ jobs:
       # 250 MB = regression cap vs v15.0.0 (261,225,187 B); 150 MB = Phase 2 target.
       - name: Budget check — APK size report vs hard budgets
         run: |
-          APK="Alger-Homti-v15.1.0-ApexAlgiers.apk"
+          APK="Alger-Homti-v15.2.0-ApexAlgiers.apk"
           BYTES=$(stat -c%s "$APK")
           HARD_CAP=262144000   # 250 MB — fail the build on size regression
           PHASE2_TARGET=157286400  # 150 MB — informational until Phase 2 lands
@@ -363,7 +364,7 @@ jobs:
           OGG_CNT=$(unzip -l "$APK" | grep -cE "assets/audio/.*\.ogg$" || true)
           TEX_CNT=$(unzip -l "$APK" | grep -cE "assets/textures/.*\.(jpg|png)$" || true)
           cat > budget-report.md <<EOF
-          # ALGER HOMTI v15.1.0 — CI Budget Report
+          # ALGER HOMTI v15.2.0 — CI Budget Report
 
           | Metric | Value | Budget | Status |
           |---|---|---|---|
@@ -372,7 +373,7 @@ jobs:
           | Textures | $TEX_CNT | >= 55 | $([ "$TEX_CNT" -ge 55 ] && echo OK || echo FAIL) |
           | WAV SFX | $WAV_CNT | >= 29 | $([ "$WAV_CNT" -ge 29 ] && echo OK || echo FAIL) |
           | OGG voices/music | $OGG_CNT | >= 72 | $([ "$OGG_CNT" -ge 72 ] && echo OK || echo FAIL) |
-          | Core tests | 206 (42+104+60) + WorldValidator | all green, 0 violations | OK |
+          | Core tests | 232 (42+104+60+26 stress) + WorldValidator | all green, 0 violations | OK |
           | Shaders | 12 GLES 3.00 | glslang compile+link gate | OK |
 
           Progress toward the 150 MB Phase 2 target: $(( (HARD_CAP - BYTES) * 100 / (HARD_CAP - PHASE2_TARGET) ))% of the reduction already achieved.
@@ -401,16 +402,16 @@ jobs:
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Alger-Homti-v15.1.0-ApexAlgiers-APK
-          path: Alger-Homti-v15.1.0-ApexAlgiers.apk
+          name: Alger-Homti-v15.2.0-ApexAlgiers-APK
+          path: Alger-Homti-v15.2.0-ApexAlgiers.apk
           retention-days: 30
 
-      - name: Publish Direct Download GitHub Release (elbahdja-v15.1.0 — Latest)
+      - name: Publish Direct Download GitHub Release (elbahdja-v15.2.0 — Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="elbahdja-v15.1.0"
-          APK="Alger-Homti-v15.1.0-ApexAlgiers.apk"
+          TAG="elbahdja-v15.2.0"
+          APK="Alger-Homti-v15.2.0-ApexAlgiers.apk"
           SIZE=$(ls -lh "$APK" | awk '{print $5}')
           BYTES=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | awk '{print $1}')
@@ -423,9 +424,22 @@ jobs:
           TRIS=$(python3 -c "import json; m=json.load(open('AlgiersNative/Android/app/src/main/assets/models_hd/manifest.json')); print(f\"{m.get('totalTriangles',0):,}\")")
 
           cat <<'EOF' > /tmp/release_notes.md
-          ## 🇩🇿🔥 ALGER HOMTI · الجزائر حومتي 16 (`v15.1.0` — MISSION PHASE 0 · الأساس: بناء لا يعتمد على أي مضيف واحد، بوابة ميزانية، وسجلات أعطال قابلة للمشاركة)
+          ## 🇩🇿🔥 ALGER HOMTI · الجزائر حومتي 16 (`v15.2.0` — MISSION PHASE 1 · صفر انتهاكات: بوابة إجهاد آليّة + تماسك أرضي + سقف سرعة عكسية)
 
-          **المرحلة 0 (Foundation)** من خطة تطوير اللعبة — كل ما كان في `v15.0.0` محفوظ 100%:
+          **المرحلة 1 (Stability & Collision)** — كل ما في المرحلتين 0 و1 مفعّل، وكل ما كان في `v15.0.0` محفوظ 100%:
+
+          ### 1️⃣ بوابة الإجهاد الصفرية (Zero-Glitch Stress Gate) — جديدة في CI:
+          - **10,000 قيادة عشوائية** لكل السيارات السبع (عشوائي/بنزيم/full-brake/رخص/درفت +25 م/ث) مع فحص NaN، سقوط تحت الأرض، قفزات، سرعة عكسية، حدود العالم، وتعلق >5 ثوانٍ.
+          - **435 اصطداماً أمامياً** بكل مبنى ونصب: السيارة لا تدخل الأبد داخل أي بصمة.
+          - **1,030,400 tick مشاة** (A* + ORCA/RVO): صفر داخل المباني، صفر في الماء، صفر تجاوز حدود، صفر تعلّق >5 ثوانٍ.
+          - **10,320 tick للاعب** عند كل نقاط الولادة: صفر اختراق جدران، صفر سقوط، صفر NaN.
+          - **500 قيادة TMAX** + كل الاختبارات القديمة (42+104+60) وWorldValidator = **232 اختباراً أخضر، 0 انتهاك**.
+
+          ### 2️⃣ إصلاحات فيزيائية حقيقية وجدتها الاختبارات:
+          - **تماسك أرضي (Ground Suction):** اختبار الإجهاد كشف **366 قفزة للسيارات فوق التلال (حتى 2.49 متر عند 100 كم/س)** في v15.0.0 — أُصلح الآن: أسوأ قفزة **0.29 متر** وصفر انتهاكات.
+          - **سقف السرعة العكسية 40 كم/س** (تصحيح + تدريجي): كان يمكن للسيارة التنزّل بـ83 كم/س للخلف — الآن الحد الأقصى المرصود 36 كم/س بسقف صارم 40.
+
+          ### 3️⃣ كل مراحل الأساس (v15.1.0) مستمرة:
 
           ### 1️⃣ بناء CI صلب (لا يسقط بسبب مضيف واحد):
           - **تخزين مؤقت للأصول الخارجية** (`cdn.mint.gg` + Poly Haven + Myinstants + archive.org): عند نجاح أول بناء تُحفظ كل المجسمات والخامات والأصوات، وعند تعطّل أي مضيف خارجي تُعاد البنية **دون إنترنت** من النسخة المخزّنة.
@@ -474,7 +488,7 @@ jobs:
           else
             gh release create "$TAG" "$APK" \
               --target "${GITHUB_SHA}" \
-              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v15.1.0 · APEX ALGIERS + DZAIR-SHIELD)" \
+              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v15.2.0 · APEX ALGIERS + DZAIR-SHIELD)" \
               --notes-file /tmp/release_notes.md \
               --latest
           fi

@@ -20,6 +20,7 @@ WORLD_VALIDATOR  := $(BUILD_DIR)/WorldValidator
 TEST_CORE        := $(BUILD_DIR)/test_core
 TEST_HUMANSKIN   := $(BUILD_DIR)/test_humanskin
 TEST_SECURITY    := $(BUILD_DIR)/test_security
+TEST_STRESS      := $(BUILD_DIR)/test_stress
 
 .PHONY: all core tools test validate assets audio renders pbr clean
 
@@ -59,13 +60,17 @@ $(TEST_HUMANSKIN): Tests/test_humanskin.cpp Source/ElBahdjaCore/Public/HumanSkin
 $(TEST_SECURITY): Tests/test_security.cpp Source/ElBahdjaCore/Public/AntiCheatCrypto.h Source/ElBahdjaCore/Public/DzairShield.h $(CORE_LIB)
 	$(CXX) $(CXXFLAGS) Tests/test_security.cpp $(CORE_LIB) -o $@ $(LDFLAGS)
 
+$(TEST_STRESS): Tests/test_stress.cpp $(CORE_LIB)
+	$(CXX) $(CXXFLAGS) Tests/test_stress.cpp $(CORE_LIB) -o $@ $(LDFLAGS)
+
 validate: $(WORLD_VALIDATOR)
 	./$(WORLD_VALIDATOR)
 
-test: $(TEST_CORE) $(TEST_HUMANSKIN) $(TEST_SECURITY) $(WORLD_VALIDATOR)
+test: $(TEST_CORE) $(TEST_HUMANSKIN) $(TEST_SECURITY) $(TEST_STRESS) $(WORLD_VALIDATOR)
 	./$(TEST_CORE)
 	./$(TEST_HUMANSKIN)
 	./$(TEST_SECURITY)
+	./$(TEST_STRESS)
 	./$(WORLD_VALIDATOR)
 
 assets: $(ASSET_FORGE)

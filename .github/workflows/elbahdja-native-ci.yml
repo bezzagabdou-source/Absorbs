@@ -38,6 +38,7 @@ jobs:
           ./build/test_core
           ./build/test_humanskin
           ./build/test_security
+          ./build/test_stress
           ./build/WorldValidator
 
       - name: Validate JSON data manifests

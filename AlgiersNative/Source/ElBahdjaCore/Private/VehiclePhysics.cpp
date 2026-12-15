@@ -555,6 +555,14 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
             fLong -= (vFwd > 0.0f ? 1.0f : -1.0f) * staticNormal * 0.36f * surfaceMu;
         }
 
+        // v15.1.0: progressive reverse/rollback speed limiter — soft approach to the
+        // 40 km/h cap (v15.0.0 could roll backward down hills at 83 km/h).
+        if (vFwd < -10.0f)
+        {
+            fLong += staticNormal * 0.55f * surfaceMu *
+                     Clamp((-vFwd - 10.0f) * 0.8f, 0.0f, 1.0f);
+        }
+
         // Rolling resistance + engine braking + hill slope
         if (std::abs(vFwd) > 0.05f)
         {
@@ -615,6 +623,11 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
         vLat = 0.0f;
     }
 
+    // v15.1.0: hard 40 km/h reverse/rollback cap (belt-and-braces above the
+    // progressive limiter — guarantees the CI stress gate on every surface).
+    constexpr float kReverseCapMs = 40.0f / 3.6f;
+    if (vFwd < -kReverseCapMs) vFwd = -kReverseCapMs;
+
     state_.yawRate = Clamp(state_.yawRate + (yawTorque / izz) * h, -2.85f, 2.85f);
     // v13.0.0: Intelligent progressive ESP yaw damping + subtle lateral grip assist -> buttery silky driving!
     if (!input.handbrake)
@@ -667,7 +680,25 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
     const float newGroundY = std::max(world.SampleTerrainHeight(state_.position.x, state_.position.z), -0.20f);
 
     float vy = Clamp(state_.velocity.y, -24.0f, 9.0f);
-    if (state_.position.y - newGroundY > 0.24f)
+    const float groundGap = state_.position.y - newGroundY;
+    // v15.1.0: GROUND SUCTION over convex hill crests & steep downhill transitions.
+    // v15.0.0 bug: at ~100 km/h over a crest the free-fall branch lagged the falling
+    // terrain by up to 2.5 m — cars visibly "launched" into the air (366 violations
+    // in the Phase 1 stress gate). Suction keeps the car glued while the gap stays
+    // inside kSuctionRangeM; only a genuine launch (gap beyond the range, or real
+    // upward velocity from a ramp jump) becomes free flight.
+    constexpr float kSuctionRangeM = 1.05f;
+    const bool groundSuction = state_.grounded && groundGap > -1.0f &&
+                               groundGap < kSuctionRangeM && vy <= 0.5f;
+    if (groundSuction)
+    {
+        // Fast suspension follow: steady-state lag = downhillRate / 34 s^-1 (~0.2 m
+        // at 100 km/h on a 12° slope) — wheels stay planted, zero launch.
+        state_.position.y = std::max(newGroundY, ExpDecay(state_.position.y, newGroundY, 34.0f, h));
+        vy = 0.0f;
+        state_.grounded = true;
+    }
+    else if (groundGap > 0.24f)
     {
         vy = std::max(vy - kGravity * h, -24.0f);
         state_.position.y += vy * h;

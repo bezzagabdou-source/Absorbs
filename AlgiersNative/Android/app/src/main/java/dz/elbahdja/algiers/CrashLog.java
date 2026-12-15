@@ -44,7 +44,7 @@ public final class CrashLog {
             sCrashDir = new File(ctx.getApplicationContext().getFilesDir(), "crashlogs");
             //noinspection ResultOfMethodCallIgnored
             sCrashDir.mkdirs();
-            final Thread.UncaughtException prev = Thread.getDefaultUncaughtExceptionHandler();
+            final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
             Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> {
                 try {
                     writeCrashReport(thread, throwable);
