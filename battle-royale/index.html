@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BLACKZONE: WARFRONT — 4km² 3D Battle Royale</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <!-- Pinned Three.js 0.170.0 vendored locally for offline/sandbox reliability -->
+  <!-- CDN equivalent: https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three/three.module.min.js",
+      "three/addons/": "./vendor/three/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Loading Screen -->
+  <div id="loading-screen">
+    <div class="brand-mark" data-i18n="title">BLACKZONE: WARFRONT</div>
+    <div class="brand-sub" data-i18n="subtitle">4KM² TACTICAL BATTLE ROYALE</div>
+    <div class="loading-bar"><div id="loading-bar-fill"></div></div>
+    <div id="loading-text">Initializing WebGL2 Engine...</div>
+  </div>
+
+  <!-- Main Menu over Live Animated 3D World -->
+  <div id="main-menu" class="hidden">
+    <div class="menu-panel">
+      <div class="menu-title" data-i18n="title">BLACKZONE: WARFRONT</div>
+      <div class="menu-sub" data-i18n="subtitle">4KM² TACTICAL BATTLE ROYALE</div>
+
+      <div class="lobby-grid">
+        <div class="field">
+          <label data-i18n="mode">Mode</label>
+          <select id="opt-mode">
+            <option value="solo" data-i18n="solo">Solo (100)</option>
+            <option value="squad" data-i18n="squad">Squads of 3</option>
+          </select>
+        </div>
+        <div class="field">
+          <label data-i18n="difficulty">AI Difficulty</label>
+          <select id="opt-difficulty">
+            <option value="rookie" data-i18n="rookie">Rookie</option>
+            <option value="regular" selected data-i18n="regular">Regular</option>
+            <option value="veteran" data-i18n="veteran">Veteran</option>
+            <option value="elite" data-i18n="elite">Elite</option>
+          </select>
+        </div>
+        <div class="field">
+          <label data-i18n="timeOfDay">Time of Day</label>
+          <select id="opt-time">
+            <option value="dawn">Dawn</option>
+            <option value="noon">Noon</option>
+            <option value="golden" selected>Golden Hour</option>
+            <option value="dusk">Dusk</option>
+            <option value="night">Night</option>
+          </select>
+        </div>
+        <div class="field">
+          <label data-i18n="weather">Weather</label>
+          <select id="opt-weather">
+            <option value="clear" selected>Clear</option>
+            <option value="overcast">Overcast</option>
+            <option value="rain">Rain</option>
+            <option value="fog">Heavy Fog</option>
+            <option value="snow">Mountain Snow</option>
+          </select>
+        </div>
+        <div class="field">
+          <label data-i18n="quality">Graphics Preset</label>
+          <select id="opt-quality">
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high" selected>High</option>
+            <option value="ultra">Ultra</option>
+          </select>
+        </div>
+        <div class="field">
+          <label data-i18n="language">Language</label>
+          <select id="opt-language">
+            <option value="en" selected>English</option>
+            <option value="ar">العربية (RTL)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="check-row">
+        <label><input type="checkbox" id="opt-gulag" checked /> <span data-i18n="gulag">Gulag 2nd Chance</span></label>
+        <label><input type="checkbox" id="opt-contracts" checked /> <span data-i18n="contracts">Contracts &amp; Buy Stations</span></label>
+      </div>
+
+      <button id="btn-deploy" class="btn btn-primary" data-i18n="play">DEPLOY</button>
+      <button id="btn-open-settings" class="btn btn-ghost" data-i18n="settings">SETTINGS</button>
+    </div>
+  </div>
+
+  <!-- Active Match HUD -->
+  <div id="hud" class="hidden">
+    <div id="hud-compass">
+      <div class="cmp-needle"></div>
+      <div id="hud-compass-track"></div>
+    </div>
+
+    <div id="minimap-wrap">
+      <canvas id="minimap-canvas" width="220" height="220"></canvas>
+      <div id="zone-strip">
+        <span id="hud-zone-label">NEXT ZONE</span>
+        <span id="hud-zone-timer">00:55</span>
+      </div>
+    </div>
+
+    <div id="hud-top-right">
+      <div class="pill"><span data-i18n="alive">ALIVE</span><strong id="hud-alive">100</strong></div>
+      <div class="pill"><span data-i18n="kills">KILLS</span><strong id="hud-kills">0</strong></div>
+      <div class="pill cash"><span data-i18n="cash">CASH</span><strong id="hud-cash">$500</strong></div>
+    </div>
+
+    <div id="hud-killfeed"></div>
+    <div id="hud-contract" class="hidden"></div>
+    <div id="hud-callout" class="hidden"></div>
+    <div id="hud-heartbeat" class="hidden"></div>
+
+    <div id="hud-gas-warn" class="hidden" data-i18n="inGas">IN TOXIC GAS!</div>
+    <div id="hud-banner" class="hidden"></div>
+    <div id="hud-prompt" class="hidden"></div>
+    <div id="hud-channel" class="hidden">
+      <div id="hud-channel-label">RELOADING</div>
+      <div class="ch-bar"><div id="hud-channel-fill"></div></div>
+    </div>
+
+    <div id="hud-crosshair">
+      <span class="ch top"></span>
+      <span class="ch bot"></span>
+      <span class="ch lft"></span>
+      <span class="ch rgt"></span>
+      <span class="ch dot"></span>
+    </div>
+    <div id="hud-hitmarker" class="hidden"></div>
+    <div id="hud-dmg-arc"></div>
+    <div id="hud-dmg-nums"></div>
+
+    <div id="hud-vitals">
+      <div class="armor-row">
+        <div class="armor-slot"><div id="hud-armor-0" class="armor-fill"></div></div>
+        <div class="armor-slot"><div id="hud-armor-1" class="armor-fill"></div></div>
+        <div class="armor-slot"><div id="hud-armor-2" class="armor-fill"></div></div>
+      </div>
+      <div class="hp-row">
+        <div class="hp-bar"><div id="hud-hp-fill"></div></div>
+        <div id="hud-hp-val">100</div>
+      </div>
+      <div class="stam-bar"><div id="hud-stamina-fill"></div></div>
+      <div class="vitals-gear">
+        <span>[4] 🛡 <b id="hud-plates-count">2</b></span>
+        <span>[5] ➕ <b id="hud-meds-count">4</b></span>
+        <span>[H] 💓</span>
+        <span>[M] MAP</span>
+      </div>
+    </div>
+
+    <div id="hud-weapon">
+      <div class="wpn-top">
+        <span id="hud-wpn-rarity">COMMON</span>
+        <span id="hud-wpn-mode">AUTO</span>
+      </div>
+      <div id="hud-wpn-name">M4A1 Tactical</div>
+      <div class="ammo-row">
+        <span id="hud-ammo-mag">30</span>
+        <span id="hud-ammo-res">90</span>
+      </div>
+      <div id="hud-throwables"></div>
+    </div>
+  </div>
+
+  <!-- 8x Sniper Scope Overlay -->
+  <div id="scope-overlay" class="hidden"></div>
+
+  <!-- F3 Debug Profiler -->
+  <div id="debug-overlay" class="hidden"></div>
+
+  <!-- Optional Touch Controls (Mobile) -->
+  <div id="touch-controls" class="hidden">
+    <div id="touch-move" class="touch-pad"></div>
+    <div id="touch-look" class="touch-pad"></div>
+    <div class="touch-btns">
+      <button id="t-fire" class="t-btn">FIRE</button>
+      <button id="t-ads" class="t-btn">ADS</button>
+      <button id="t-jump" class="t-btn">JUMP</button>
+      <button id="t-crouch" class="t-btn">CROUCH</button>
+      <button id="t-reload" class="t-btn">RELOAD</button>
+      <button id="t-use" class="t-btn">USE</button>
+    </div>
+  </div>
+
+  <!-- Pause Menu -->
+  <div id="pause-menu" class="modal hidden">
+    <div class="modal-card" style="max-width:380px;">
+      <div class="modal-head"><h2 data-i18n="paused">PAUSED</h2></div>
+      <button id="btn-resume" class="btn btn-primary" data-i18n="resume">RESUME</button>
+      <button id="btn-pause-settings" class="btn btn-ghost" data-i18n="settings">SETTINGS</button>
+      <button id="btn-pause-menu" class="btn btn-ghost" data-i18n="mainMenu">MAIN MENU</button>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 data-i18n="settings">SETTINGS</h2>
+        <button id="btn-close-settings" class="close-x">✕</button>
+      </div>
+      <div class="settings-grid">
+        <div class="field"><label data-i18n="quality">Graphics Preset</label><select id="set-quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></div>
+        <div class="field"><label data-i18n="language">Language</label><select id="set-language"><option value="en">English</option><option value="ar">العربية (RTL)</option></select></div>
+        <div class="field"><label data-i18n="perspective">Camera</label><select id="set-perspective"><option value="fp" data-i18n="firstPerson">First Person</option><option value="tp" data-i18n="thirdPerson">Third Person</option></select></div>
+        <div class="field"><label><span data-i18n="fov">Field of View</span> (<b id="val-fov">78°</b>)</label><input id="set-fov" type="range" min="60" max="110" step="1" /></div>
+        <div class="field"><label><span data-i18n="sensitivity">Mouse Sensitivity</span> (<b id="val-sens">1.00</b>)</label><input id="set-sens" type="range" min="0.2" max="2.5" step="0.05" /></div>
+        <div class="field"><label><span data-i18n="masterVol">Master Volume</span> (<b id="val-master">78%</b>)</label><input id="set-master" type="range" min="0" max="1" step="0.02" /></div>
+        <div class="field"><label><span data-i18n="sfxVol">SFX Volume</span> (<b id="val-sfx">90%</b>)</label><input id="set-sfx" type="range" min="0" max="1" step="0.02" /></div>
+        <div class="field"><label><span data-i18n="ambVol">Ambience Volume</span> (<b id="val-amb">55%</b>)</label><input id="set-amb" type="range" min="0" max="1" step="0.02" /></div>
+      </div>
+      <div class="check-row" style="margin-top:14px;">
+        <label><input type="checkbox" id="set-invertY" /> <span data-i18n="invertY">Invert Y-Axis</span></label>
+        <label><input type="checkbox" id="set-motionBlur" /> <span data-i18n="motionBlur">Motion Blur</span></label>
+        <label><input type="checkbox" id="set-damageNums" checked /> <span data-i18n="damageNums">Damage Numbers</span></label>
+        <label><input type="checkbox" id="set-autoPickup" checked /> <span data-i18n="autoPickup">Auto-Pickup Ammo</span></label>
+        <label><input type="checkbox" id="set-touch" /> <span data-i18n="touchControls">Touch Controls (Mobile)</span></label>
+      </div>
+      <h3 style="font-size:0.8rem;letter-spacing:0.12em;color:#94a3b8;margin-top:12px;" data-i18n="controls">CONTROLS (Click to rebind)</h3>
+      <div id="keybind-list" class="kb-grid"></div>
+    </div>
+  </div>
+
+  <!-- Tactical Full-Screen Map Modal (M) -->
+  <div id="map-modal" class="modal hidden">
+    <div class="modal-card" style="width:min(640px,95vw);">
+      <div class="modal-head">
+        <h2>TACTICAL MAP — 4KM²</h2>
+        <button id="btn-close-map" class="close-x">✕</button>
+      </div>
+      <canvas id="full-map-canvas" width="600" height="600"></canvas>
+      <div style="text-align:center;color:#94a3b8;font-size:0.78rem;margin-top:8px;" data-i18n="mapHint">M: Close Map | Right-Click: Ping</div>
+    </div>
+  </div>
+
+  <!-- Buy Station Modal (F) -->
+  <div id="buy-modal" class="modal hidden">
+    <div class="modal-card" style="max-width:540px;">
+      <div class="modal-head">
+        <h2><span data-i18n="buyTitle">BUY STATION</span> — <b id="buy-cash" style="color:#34d399;">$0</b></h2>
+        <button id="btn-close-buy" class="close-x">✕</button>
+      </div>
+      <div id="buy-list" class="buy-grid"></div>
+    </div>
+  </div>
+
+  <!-- Drag-and-Drop Inventory Modal (Tab) -->
+  <div id="inventory-modal" class="modal hidden">
+    <div class="modal-card" style="width:min(780px,95vw);">
+      <div class="modal-head">
+        <h2 data-i18n="inventory">INVENTORY</h2>
+        <button id="btn-close-inv" class="close-x">✕</button>
+      </div>
+      <div id="inv-meta" style="font-size:0.78rem;color:#94a3b8;margin-bottom:10px;"></div>
+      <div class="inv-cols">
+        <div class="inv-col"><h3 data-i18n="equipment">EQUIPMENT</h3><div id="inv-equipment"></div></div>
+        <div class="inv-col"><h3 data-i18n="backpack">BACKPACK</h3><div id="inv-backpack" class="inv-pack-grid"></div><div id="inv-inspect" style="font-size:0.74rem;color:#cbd5e1;margin-top:8px;"></div></div>
+        <div class="inv-col"><h3 data-i18n="groundLoot">NEARBY LOOT</h3><div id="inv-ground"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- End-of-Match Summary Modal -->
+  <div id="end-modal" class="modal hidden">
+    <div class="modal-card" style="max-width:500px;">
+      <div id="end-title" class="end-title win">VICTORY ROYALE</div>
+      <div id="end-stats" class="stats-grid"></div>
+      <button id="btn-end-again" class="btn btn-primary" data-i18n="playAgain">PLAY AGAIN</button>
+      <button id="btn-end-menu" class="btn btn-ghost" data-i18n="mainMenu">MAIN MENU</button>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
