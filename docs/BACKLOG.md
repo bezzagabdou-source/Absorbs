@@ -35,7 +35,7 @@
 | # | المرحلة | الحالة |
 |---|---|---|
 | 1 | Stability & collision (stress tests, CCD, respawn) | ✅ done (v15.2.0) |
-| 2 | Size & performance (LOD/gltfpack, KTX2/ASTC, streaming, auto-quality) → ≤150MB | 🔄 **قيد التنفيذ (v15.5.0)**: arm64-only ✓، محسّن GLB آمن للقارئ (`Tools/optimize_glb.mjs`, ~33% محلي) ✓، محسّن خامات 1024px + PNG→JPG (`Tools/optimize_textures.py`, ~90% محلي) ✓، تقرير ميزانية مفصّل كملاحظات CI ✓ — القياس القادم يقرر فتح بوابة 150MB صارمة |
+| 2 | Size & performance (LOD/gltfpack, KTX2/ASTC, streaming, auto-quality) → ≤150MB | 🔄 **v15.5.0 = 182.9MB (كان 258 = -29%)**: خامات 83→18MB (−64MB) ✓، arm64-only ✓؛ **v15.6.0** = إصلاح مسار GLBOPT (لم يعمل في v15.5.0 بسبب `cd /tmp`) + بوابة صارمة ≥60 مجسم محسّن + ** HARD_CAP=150MB** — يُقاس عند هذا البناء |
 | 3 | Visual overhaul (إضاءة، بحر، مبانٍ، أشجار، شوارع، شرطة) | قادم |
 | 4 | Vehicles & cameras (مقصورة احترافية، 7 كاميرات، تعامل) | قادم |
 | 5 | Characters & AI (مشاة navmesh، ذكاء مرور/شرطة) | قادم |
