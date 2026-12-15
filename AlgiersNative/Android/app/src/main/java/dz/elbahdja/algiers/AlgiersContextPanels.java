@@ -114,7 +114,7 @@ public final class AlgiersContextPanels extends FrameLayout {
         qamisToast = new TextView(ctx);
         qamisToast.setTextColor(0xFFFDF6DC);
         qamisToast.setTextSize(12.2f);
-        qamisToast.setTypeface(Typeface.DEFAULT_BOLD);
+        qamisToast.setTypeface(AppFonts.bold());
         qamisToast.setGravity(Gravity.CENTER);
         qamisToast.setPadding(d(18), d(7), d(18), d(7));
         qamisToast.setBackground(pillBg(0xDD083A26, 0xFFF3CA4C, 18));
@@ -136,7 +136,7 @@ public final class AlgiersContextPanels extends FrameLayout {
         qamisBadge.setText("🕌  داخل المسجد · تم ارتداء القميص تلقائيًا · السلاح مخفي");
         qamisBadge.setTextColor(0xFFA7F7CA);
         qamisBadge.setTextSize(10.8f);
-        qamisBadge.setTypeface(Typeface.DEFAULT_BOLD);
+        qamisBadge.setTypeface(AppFonts.bold());
         qamisBadge.setSingleLine(true);
         mosqueBar.addView(qamisBadge, wrap(0, 0, 0, d(6)));
 
@@ -183,13 +183,13 @@ public final class AlgiersContextPanels extends FrameLayout {
         salatHeaderText = new TextView(ctx);
         salatHeaderText.setTextColor(0xFFF6D96B);
         salatHeaderText.setTextSize(11.4f);
-        salatHeaderText.setTypeface(Typeface.DEFAULT_BOLD);
+        salatHeaderText.setTypeface(AppFonts.bold());
         topCard.addView(salatHeaderText, wrap(0, 0, 0, d(2)));
 
         salatStepTitle = new TextView(ctx);
         salatStepTitle.setTextColor(Color.WHITE);
         salatStepTitle.setTextSize(16.0f);
-        salatStepTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        salatStepTitle.setTypeface(AppFonts.bold());
         salatStepTitle.setGravity(Gravity.CENTER);
         topCard.addView(salatStepTitle, wrap(0, 0, 0, d(2)));
 
@@ -208,7 +208,7 @@ public final class AlgiersContextPanels extends FrameLayout {
             TextView cp = new TextView(ctx);
             cp.setText(CHAIN_LABELS[i]);
             cp.setTextSize(8.8f);
-            cp.setTypeface(Typeface.DEFAULT_BOLD);
+            cp.setTypeface(AppFonts.bold());
             cp.setPadding(d(5), d(2), d(5), d(2));
             cp.setTextColor(0xAA9FC9B4);
             cp.setBackground(pillBg(0x660B3324, 0x4445A87A, 8));
@@ -262,7 +262,7 @@ public final class AlgiersContextPanels extends FrameLayout {
         stillnessLabel.setText("الطمأنينة في الركن...");
         stillnessLabel.setTextColor(0xFFCFF2DF);
         stillnessLabel.setTextSize(9.8f);
-        stillnessLabel.setTypeface(Typeface.DEFAULT_BOLD);
+        stillnessLabel.setTypeface(AppFonts.bold());
         stCol.addView(stillnessLabel, wrap(0, 0, 0, d(3)));
 
         FrameLayout stTrack = new FrameLayout(ctx);
@@ -301,7 +301,7 @@ public final class AlgiersContextPanels extends FrameLayout {
         cafeTrackTitle.setText("🎵  مقهى البهجة الشعبي الكبير");
         cafeTrackTitle.setTextColor(0xFFFDE49C);
         cafeTrackTitle.setTextSize(11.6f);
-        cafeTrackTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        cafeTrackTitle.setTypeface(AppFonts.bold());
         cafeTrackTitle.setSingleLine(true);
         cafeBar.addView(cafeTrackTitle, wrap(0, 0, 0, d(1)));
 
@@ -524,7 +524,7 @@ public final class AlgiersContextPanels extends FrameLayout {
         b.setText(label);
         b.setTextColor(textCol);
         b.setTextSize(sp);
-        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setTypeface(AppFonts.bold());
         b.setAllCaps(false);
         b.setSingleLine(true);
         b.setBackground(pillBg(fill, stroke, 12));

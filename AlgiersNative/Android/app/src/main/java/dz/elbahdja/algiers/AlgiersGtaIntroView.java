@@ -131,11 +131,11 @@ public final class AlgiersGtaIntroView extends View {
 
         strokePaint.setStyle(Paint.Style.STROKE);
 
-        kickerPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+        kickerPaint.setTypeface(AppFonts.bold());
         kickerPaint.setLetterSpacing(0.22f);
         kickerPaint.setTextSize(10.0f * dp);
 
-        titleArPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+        titleArPaint.setTypeface(AppFonts.bold());
         titleArPaint.setColor(0xFFFFFFFF);
         titleArPaint.setTextSize(30.0f * dp);
         titleArPaint.setShadowLayer(14f * dp, 0f, 3f * dp, 0xEE000000);
@@ -145,12 +145,12 @@ public final class AlgiersGtaIntroView extends View {
         titleLatPaint.setTextSize(15.0f * dp);
         titleLatPaint.setShadowLayer(8f * dp, 0f, 2f * dp, 0xDD000000);
 
-        subPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+        subPaint.setTypeface(AppFonts.bold());
         subPaint.setColor(0xE8E8F2F8);
         subPaint.setTextSize(11.2f * dp);
         subPaint.setShadowLayer(6f * dp, 0f, 1.5f * dp, 0xEE000000);
 
-        skipPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+        skipPaint.setTypeface(AppFonts.bold());
         skipPaint.setColor(0xFFFFFFFF);
         skipPaint.setTextSize(11.5f * dp);
         skipPaint.setTextAlign(Paint.Align.CENTER);

@@ -93,6 +93,9 @@ jobs:
 
           # Native C++ AudioSynth engine & mechanical foley + v9.0.0 physical street/Hanout SFX (29 WAVs)
           cp AlgiersNative/Content/Audio/*.wav "$ASSETS/audio/"
+          # Phase 8 — bundle OFL Cairo fonts (Arabic-first UI typography)
+          mkdir -p "$ASSETS/fonts"
+          cp -f AlgiersNative/Content/Fonts/*.ttf AlgiersNative/Content/Fonts/OFL-Cairo.txt "$ASSETS/fonts/"
 
           # Stage core 2K HD textures + Maqam splash drawable + logo + launcher icons + 96 CC0 GLBs
           python3 AlgiersNative/Tools/fetch_ultra_assets.py "$ASSETS"
@@ -231,11 +234,14 @@ jobs:
           OPT_OK=0; OPT_SKIP=0
           for g in "$ASSETS"/models_hd/*.glb; do
             [ -e "$g" ] || continue
-            if node /tmp/glt/optimize_glb.mjs "$g" "$g.opt" > /tmp/glt/last.log 2>&1 && [ -s "$g.opt" ]; then
-              mv "$g.opt" "$g"; OPT_OK=$((OPT_OK+1))
+            # Output MUST end in .glb: gltf-transform picks JSON-vs-binary from the
+            # extension, and a bare ".opt" wrote glTF-JSON into our .glb files
+            # (caught by the header sweep — all 100 were invalid).
+            if node /tmp/glt/optimize_glb.mjs "$g" "$g.opt.glb" > /tmp/glt/last.log 2>&1 && [ -s "$g.opt.glb" ]; then
+              mv "$g.opt.glb" "$g"; OPT_OK=$((OPT_OK+1))
             else
               echo "::warning::GLBOPT skipped $(basename "$g"): $(tail -1 /tmp/glt/last.log)"
-              rm -f "$g.opt"; OPT_SKIP=$((OPT_SKIP+1))
+              rm -f "$g.opt.glb"; OPT_SKIP=$((OPT_SKIP+1))
             fi
           done
           AFTER=$(du -sb "$ASSETS/models_hd" | cut -f1)
@@ -554,6 +560,9 @@ jobs:
           4. **مقصورة** حقيقية داخل السيارة/الدراجة (السائق يختفي من العرض) · 5. **بعيدة** ·
           6. **جانبية** (تتبّع جانبي90°) · 7. **سينما** (دوران تلقائي بطيء — على القدم وعند القيادة).
           + وضع **أول شخص على القدمين** في وضع المقصورة (تحكّم كامل بالنظر).
+
+          ### 🔤 المرحلة 8 (جزئي) — خط Cairo العربي (OFL):
+          - خط **Cairo** (SIL Open Font License 1.1) مرفق داخل APK (`Content/Fonts/` + رخصته `OFL-Cairo.txt`) ويُستخدم الآن في **كل نصوص الواجهة العربية** (HUD، اللوحات، الإعدادات، المعرض، شاشة الافتتاح) بدل الخط الافتراضي لكل جهاز — مع تراجع آمن تلقائي إذا فشل التحميل.
 
           ### 📦 اختبارات: `test_core` 42/42 · `test_humanskin` 104/104 · `test_security` 60/60 · `test_stress` 26/26 · WorldValidator 0 مخالفة · 12 شيدر ✓.
           EOF

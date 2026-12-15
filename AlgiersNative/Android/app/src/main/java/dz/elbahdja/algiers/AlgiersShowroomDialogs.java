@@ -169,7 +169,7 @@ public final class AlgiersShowroomDialogs {
         tvTitle.setText("🏪  حانوت عمي عمر  ·  HANOUT AMMI OMAR");
         tvTitle.setTextColor(0xFFFDF7D0);
         tvTitle.setTextSize(16.5f);
-        tvTitle.setTypeface(null, Typeface.BOLD);
+        tvTitle.setTypeface(AppFonts.bold());
         TextView tvSub = new TextView(ctx);
         tvSub.setText("منتجات جزائرية أصلية 100% · باب الوادي · المدنية · الحراش · كلش بارد وسخون!");
         tvSub.setTextColor(0xFFA8F2C8);
@@ -183,7 +183,7 @@ public final class AlgiersShowroomDialogs {
         btnClose.setText("✕  خروج");
         btnClose.setTextColor(Color.WHITE);
         btnClose.setTextSize(11.5f);
-        btnClose.setTypeface(null, Typeface.BOLD);
+        btnClose.setTypeface(AppFonts.bold());
         btnClose.setPadding(dp(ctx, 12), dp(ctx, 6), dp(ctx, 12), dp(ctx, 6));
         btnClose.setBackground(makeCardBg(0xCCB81D24, 0xFFFF9A9E, dp(ctx, 9), dp(ctx, 1)));
         header.addView(btnClose);
@@ -229,7 +229,7 @@ public final class AlgiersShowroomDialogs {
         tvSpeaker.setText("لاما · LAMA  (محادثة صوتية حقيقية 🔊)");
         tvSpeaker.setTextColor(0xFFFACA16);
         tvSpeaker.setTextSize(10f);
-        tvSpeaker.setTypeface(null, Typeface.BOLD);
+        tvSpeaker.setTypeface(AppFonts.bold());
         TextView tvLineAr = new TextView(ctx);
         tvLineAr.setText("«السلام عليكم عمي عمر، واش راك لاباس؟ جيت نقضي شوية صوالح من الحانوت.»");
         tvLineAr.setTextColor(Color.WHITE);
@@ -251,7 +251,7 @@ public final class AlgiersShowroomDialogs {
         btnTalk.setText("🗣️ تكلم");
         btnTalk.setTextColor(Color.WHITE);
         btnTalk.setTextSize(10.5f);
-        btnTalk.setTypeface(null, Typeface.BOLD);
+        btnTalk.setTypeface(AppFonts.bold());
         btnTalk.setPadding(dp(ctx, 10), dp(ctx, 6), dp(ctx, 10), dp(ctx, 6));
         btnTalk.setBackground(makeCardBg(0xCC007E42, 0xFF72FFB2, dp(ctx, 8), dp(ctx, 1)));
         btnTalk.setOnClickListener(v -> {
@@ -305,7 +305,7 @@ public final class AlgiersShowroomDialogs {
                 chip.setText(catLabels[ci]);
                 chip.setTextColor(sel ? 0xFF06160E : 0xFFDFF6E8);
                 chip.setTextSize(10.8f);
-                chip.setTypeface(null, sel ? Typeface.BOLD : Typeface.NORMAL);
+                chip.setTypeface(sel ? AppFonts.bold() : AppFonts.regular());
                 chip.setPadding(dp(ctx, 12), dp(ctx, 5), dp(ctx, 12), dp(ctx, 5));
                 chip.setBackground(makeCardBg(sel ? 0xFFFACA16 : 0xAA0C221A, sel ? 0xFFFFFFFF : 0x8838B87C, dp(ctx, 14), dp(ctx, 1)));
                 chip.setOnClickListener(v -> {
@@ -416,7 +416,7 @@ public final class AlgiersShowroomDialogs {
         tvBadge.setText(it.badge);
         tvBadge.setTextColor(Color.WHITE);
         tvBadge.setTextSize(8.5f);
-        tvBadge.setTypeface(null, Typeface.BOLD);
+        tvBadge.setTypeface(AppFonts.bold());
         tvBadge.setPadding(dp(ctx, 6), dp(ctx, 2), dp(ctx, 6), dp(ctx, 2));
         tvBadge.setBackground(makeCardBg(0xCC005E30, 0xAA66FFB2, dp(ctx, 6), dp(ctx, 0.8f)));
         FrameLayout.LayoutParams bLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -428,7 +428,7 @@ public final class AlgiersShowroomDialogs {
         tvPrice.setText(it.priceDzd + " دج");
         tvPrice.setTextColor(0xFF0A140E);
         tvPrice.setTextSize(9.8f);
-        tvPrice.setTypeface(null, Typeface.BOLD);
+        tvPrice.setTypeface(AppFonts.bold());
         tvPrice.setPadding(dp(ctx, 7), dp(ctx, 2), dp(ctx, 7), dp(ctx, 2));
         tvPrice.setBackground(makeCardBg(0xFFFACA16, 0xFFFFFFFF, dp(ctx, 6), dp(ctx, 0.8f)));
         FrameLayout.LayoutParams pLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -443,7 +443,7 @@ public final class AlgiersShowroomDialogs {
         tvName.setText(it.nameAr);
         tvName.setTextColor(Color.WHITE);
         tvName.setTextSize(11.8f);
-        tvName.setTypeface(null, Typeface.BOLD);
+        tvName.setTypeface(AppFonts.bold());
         tvName.setMaxLines(1);
         tvName.setEllipsize(TextUtils.TruncateAt.END);
         tvName.setPadding(dp(ctx, 2), dp(ctx, 4), dp(ctx, 2), 0);
@@ -475,7 +475,7 @@ public final class AlgiersShowroomDialogs {
         btnBuy.setText("🛒  شراء الآن  ·  " + it.priceDzd + " DA");
         btnBuy.setTextColor(Color.WHITE);
         btnBuy.setTextSize(10.5f);
-        btnBuy.setTypeface(null, Typeface.BOLD);
+        btnBuy.setTypeface(AppFonts.bold());
         btnBuy.setGravity(Gravity.CENTER);
         btnBuy.setPadding(dp(ctx, 6), dp(ctx, 6), dp(ctx, 6), dp(ctx, 6));
         btnBuy.setBackground(makeCardBg(0xDD008444, 0xFF72FFB2, dp(ctx, 8), dp(ctx, 1)));
@@ -589,7 +589,7 @@ public final class AlgiersShowroomDialogs {
         tvTitle.setText("🚘  معرض المركبات والدراجات  ·  ALGIERS GARAGE (37)");
         tvTitle.setTextColor(Color.WHITE);
         tvTitle.setTextSize(15.5f);
-        tvTitle.setTypeface(null, Typeface.BOLD);
+        tvTitle.setTypeface(AppFonts.bold());
         TextView tvSub = new TextView(ctx);
         tvSub.setText("اضغط على أي دراجة أو سيارة لاستدعائها فوراً في الشارع! (TMAX · Driver · Coxi · Jockey + 30 سيارة)");
         tvSub.setTextColor(0xFF9AD8FF);
@@ -602,7 +602,7 @@ public final class AlgiersShowroomDialogs {
         btnClose.setText("✕  إغلاق");
         btnClose.setTextColor(Color.WHITE);
         btnClose.setTextSize(11.5f);
-        btnClose.setTypeface(null, Typeface.BOLD);
+        btnClose.setTypeface(AppFonts.bold());
         btnClose.setPadding(dp(ctx, 12), dp(ctx, 6), dp(ctx, 12), dp(ctx, 6));
         btnClose.setBackground(makeCardBg(0xCCB81D24, 0xFFFF9A9E, dp(ctx, 9), dp(ctx, 1)));
         header.addView(btnClose);
@@ -638,7 +638,7 @@ public final class AlgiersShowroomDialogs {
                 pill.setGravity(Gravity.CENTER);
                 pill.setTextColor(sel ? 0xFF061220 : Color.WHITE);
                 pill.setTextSize(11f);
-                pill.setTypeface(null, Typeface.BOLD);
+                pill.setTypeface(AppFonts.bold());
                 pill.setPadding(dp(ctx, 10), dp(ctx, 7), dp(ctx, 10), dp(ctx, 7));
                 pill.setBackground(makeCardBg(sel ? 0xFFFACA16 : 0xAA0E253D, sel ? Color.WHITE : 0x883CE0FF, dp(ctx, 11), dp(ctx, 1)));
                 pill.setOnClickListener(v -> { tab[0] = fi; rebuild[0].run(); });
@@ -698,7 +698,7 @@ public final class AlgiersShowroomDialogs {
         tvTag.setText(vc.tag);
         tvTag.setTextColor(heroBike ? 0xFF0A140E : Color.WHITE);
         tvTag.setTextSize(8.5f);
-        tvTag.setTypeface(null, Typeface.BOLD);
+        tvTag.setTypeface(AppFonts.bold());
         tvTag.setPadding(dp(ctx, 6), dp(ctx, 2), dp(ctx, 6), dp(ctx, 2));
         tvTag.setBackground(makeCardBg(heroBike ? 0xFFFACA16 : 0xCC0C3A62, Color.WHITE, dp(ctx, 6), dp(ctx, 0.7f)));
         FrameLayout.LayoutParams tLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -711,7 +711,7 @@ public final class AlgiersShowroomDialogs {
         tvName.setText(vc.nameAr);
         tvName.setTextColor(Color.WHITE);
         tvName.setTextSize(11.6f);
-        tvName.setTypeface(null, Typeface.BOLD);
+        tvName.setTypeface(AppFonts.bold());
         tvName.setMaxLines(1);
         tvName.setEllipsize(TextUtils.TruncateAt.END);
         tvName.setPadding(dp(ctx, 2), dp(ctx, 4), dp(ctx, 2), 0);
@@ -734,7 +734,7 @@ public final class AlgiersShowroomDialogs {
         btnSpawn.setText(vc.isMoto ? "🏍️  إستدعاء وركوب" : "🚗  إستدعاء السيارة");
         btnSpawn.setTextColor(Color.WHITE);
         btnSpawn.setTextSize(10.5f);
-        btnSpawn.setTypeface(null, Typeface.BOLD);
+        btnSpawn.setTypeface(AppFonts.bold());
         btnSpawn.setGravity(Gravity.CENTER);
         btnSpawn.setPadding(dp(ctx, 6), dp(ctx, 6), dp(ctx, 6), dp(ctx, 6));
         btnSpawn.setBackground(makeCardBg(vc.isMoto ? 0xDD007E42 : 0xDD0B4F8A, vc.isMoto ? 0xFF72FFB2 : 0xFF78D8FF, dp(ctx, 8), dp(ctx, 1)));
@@ -779,7 +779,7 @@ public final class AlgiersShowroomDialogs {
         tvTitle.setText("🔫  الأسلحة والمعدات  ·  ALGIERS ARMORY");
         tvTitle.setTextColor(Color.WHITE);
         tvTitle.setTextSize(16f);
-        tvTitle.setTypeface(null, Typeface.BOLD);
+        tvTitle.setTypeface(AppFonts.bold());
         TextView tvSub = new TextView(ctx);
         tvSub.setText("اضغط على أي سلاح أو عدة لحملها فوراً في يد الشخصية!");
         tvSub.setTextColor(0xFFFFC0C4);
@@ -792,7 +792,7 @@ public final class AlgiersShowroomDialogs {
         btnClose.setText("✕  إغلاق");
         btnClose.setTextColor(Color.WHITE);
         btnClose.setTextSize(11.5f);
-        btnClose.setTypeface(null, Typeface.BOLD);
+        btnClose.setTypeface(AppFonts.bold());
         btnClose.setPadding(dp(ctx, 12), dp(ctx, 6), dp(ctx, 12), dp(ctx, 6));
         btnClose.setBackground(makeCardBg(0xCC222E3D, 0xFFAACCFF, dp(ctx, 9), dp(ctx, 1)));
         header.addView(btnClose);
@@ -832,7 +832,7 @@ public final class AlgiersShowroomDialogs {
         btnAmmo.setText("📦 +15 رصاصة — 400 دج");
         btnAmmo.setTextColor(0xFF091218);
         btnAmmo.setTextSize(10f);
-        btnAmmo.setTypeface(null, Typeface.BOLD);
+        btnAmmo.setTypeface(AppFonts.bold());
         btnAmmo.setGravity(Gravity.CENTER);
         btnAmmo.setPadding(dp(ctx, 6), dp(ctx, 5), dp(ctx, 6), dp(ctx, 5));
         btnAmmo.setBackground(makeCardBg(0xFFFACA16, Color.WHITE, dp(ctx, 7), dp(ctx, 0.9f)));
@@ -904,7 +904,7 @@ public final class AlgiersShowroomDialogs {
         tvB.setText(equipped ? "✅ مُجهّز الآن" : badge);
         tvB.setTextColor(equipped ? 0xFF06160E : Color.WHITE);
         tvB.setTextSize(9f);
-        tvB.setTypeface(null, Typeface.BOLD);
+        tvB.setTypeface(AppFonts.bold());
         tvB.setPadding(dp(ctx, 7), dp(ctx, 2), dp(ctx, 7), dp(ctx, 2));
         tvB.setBackground(makeCardBg(equipped ? 0xFF42F09B : 0xCC3C1820, Color.WHITE, dp(ctx, 6), dp(ctx, 0.7f)));
         FrameLayout.LayoutParams bLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -917,7 +917,7 @@ public final class AlgiersShowroomDialogs {
         tvName.setText(nameAr);
         tvName.setTextColor(Color.WHITE);
         tvName.setTextSize(12.8f);
-        tvName.setTypeface(null, Typeface.BOLD);
+        tvName.setTypeface(AppFonts.bold());
         tvName.setPadding(dp(ctx, 2), dp(ctx, 5), dp(ctx, 2), 0);
         card.addView(tvName);
 
@@ -935,7 +935,7 @@ public final class AlgiersShowroomDialogs {
         btnEq.setText(equipped ? "✅ مُجهّز في يدك" : "⚡  حمل وتجهيز");
         btnEq.setTextColor(Color.WHITE);
         btnEq.setTextSize(11f);
-        btnEq.setTypeface(null, Typeface.BOLD);
+        btnEq.setTypeface(AppFonts.bold());
         btnEq.setGravity(Gravity.CENTER);
         btnEq.setPadding(dp(ctx, 6), dp(ctx, 7), dp(ctx, 6), dp(ctx, 7));
         btnEq.setBackground(makeCardBg(equipped ? 0xDD008848 : 0xDDB8222E, equipped ? 0xFF72FFB2 : 0xFFFFA0A6, dp(ctx, 8), dp(ctx, 1)));
@@ -963,7 +963,7 @@ public final class AlgiersShowroomDialogs {
         tv.setText(txt);
         tv.setTextColor(Color.WHITE);
         tv.setTextSize(10.5f);
-        tv.setTypeface(null, Typeface.BOLD);
+        tv.setTypeface(AppFonts.bold());
         tv.setGravity(Gravity.CENTER);
         tv.setPadding(dp(ctx, 8), dp(ctx, 5), dp(ctx, 8), dp(ctx, 5));
         tv.setBackground(makeCardBg(fill, stroke, dp(ctx, 9), dp(ctx, 1)));

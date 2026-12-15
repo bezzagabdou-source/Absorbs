@@ -143,6 +143,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        AppFonts.init(this); // Phase 8: bundled OFL Cairo (Arabic-first UI typography)
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
@@ -434,7 +435,7 @@ public final class MainActivity extends Activity {
         brandPill.setText("🇩🇿  DZ · 16   |   v15.0 APEX");
         brandPill.setTextColor(0xFFFFE07A);
         brandPill.setTextSize(10.0f);
-        brandPill.setTypeface(Typeface.DEFAULT_BOLD);
+        brandPill.setTypeface(AppFonts.bold());
         brandPill.setPadding((int)(11 * dp), (int)(4 * dp), (int)(11 * dp), (int)(4 * dp));
         GradientDrawable bpBg = new GradientDrawable();
         bpBg.setColor(0xAA08131E);
@@ -447,7 +448,7 @@ public final class MainActivity extends Activity {
         shieldPill.setText("🛡️ DZAIR-SHIELD");
         shieldPill.setTextColor(0xFF7AFAC0);
         shieldPill.setTextSize(9.8f);
-        shieldPill.setTypeface(Typeface.DEFAULT_BOLD);
+        shieldPill.setTypeface(AppFonts.bold());
         shieldPill.setPadding((int)(10 * dp), (int)(4 * dp), (int)(10 * dp), (int)(4 * dp));
         GradientDrawable spBg = new GradientDrawable();
         spBg.setColor(0xAA041E17);
@@ -460,7 +461,7 @@ public final class MainActivity extends Activity {
         ramPill.setText(detectRamBadgeLabel());
         ramPill.setTextColor(0xFF9EDBFF);
         ramPill.setTextSize(9.5f);
-        ramPill.setTypeface(Typeface.DEFAULT_BOLD);
+        ramPill.setTypeface(AppFonts.bold());
         ramPill.setPadding((int)(9 * dp), (int)(4 * dp), (int)(9 * dp), (int)(4 * dp));
         GradientDrawable rpBg = new GradientDrawable();
         rpBg.setColor(0xAA071A2A);
@@ -504,7 +505,7 @@ public final class MainActivity extends Activity {
         kicker.setTextColor(0xFF3AE892);
         kicker.setTextSize(9.5f);
         kicker.setLetterSpacing(0.18f);
-        kicker.setTypeface(Typeface.DEFAULT_BOLD);
+        kicker.setTypeface(AppFonts.bold());
         col.addView(kicker, wrapParams(0, 0, 0, (int)(2 * dp)));
 
         TextView titleLat = new TextView(this);
@@ -519,7 +520,7 @@ public final class MainActivity extends Activity {
         titleAr.setText("الجزائر حومتي 16");
         titleAr.setTextColor(0xFFFACA16);
         titleAr.setTextSize(17.5f);
-        titleAr.setTypeface(Typeface.DEFAULT_BOLD);
+        titleAr.setTypeface(AppFonts.bold());
         titleAr.setShadowLayer(8f, 0f, 2f, 0xDD000000);
         col.addView(titleAr, wrapParams(0, 0, 0, (int)(6 * dp)));
 
@@ -534,7 +535,7 @@ public final class MainActivity extends Activity {
         sub.setText("24 حيًا  ·  41 مركبة  ·  جامع الجزائر  ·  DGSN 1548  ·  60 صوتاً");
         sub.setTextColor(0xFFDCEBF5);
         sub.setTextSize(10.3f);
-        sub.setTypeface(Typeface.DEFAULT_BOLD);
+        sub.setTypeface(AppFonts.bold());
         col.addView(sub, wrapParams(0, (int)(7 * dp), 0, (int)(14 * dp)));
 
         // Primary glowing PLAY CTA
@@ -542,7 +543,7 @@ public final class MainActivity extends Activity {
         playBtn.setText("▶   ابدأ اللعب   ·   PLAY NOW");
         playBtn.setTextColor(Color.WHITE);
         playBtn.setTextSize(14.5f);
-        playBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        playBtn.setTypeface(AppFonts.bold());
         playBtn.setAllCaps(false);
         playBtn.setPadding((int)(18 * dp), (int)(12 * dp), (int)(18 * dp), (int)(12 * dp));
         GradientDrawable playBg = new GradientDrawable(
@@ -613,7 +614,7 @@ public final class MainActivity extends Activity {
         splashLoadText.setText("🏛️  جاهز للانطلاق · جارٍ تجهيز مجسمات الجزائر العاصمة 3D...");
         splashLoadText.setTextColor(0xFFA2FCD0);
         splashLoadText.setTextSize(9.8f);
-        splashLoadText.setTypeface(Typeface.DEFAULT_BOLD);
+        splashLoadText.setTypeface(AppFonts.bold());
         botCol.addView(splashLoadText, wrapParams(0, 0, 0, (int)(4 * dp)));
 
         splashProgressMaxPx = (int) Math.max(220 * dp, getResources().getDisplayMetrics().widthPixels - 48 * dp);
@@ -798,7 +799,7 @@ public final class MainActivity extends Activity {
             title.setText("🛡️ DZAIR-SHIELD · تم إيقاف اللعبة أمنيًا");
             title.setTextColor(0xFFFF6677);
             title.setTextSize(17.5f);
-            title.setTypeface(Typeface.DEFAULT_BOLD);
+            title.setTypeface(AppFonts.bold());
             title.setGravity(Gravity.CENTER);
             card.addView(title);
 
@@ -896,7 +897,7 @@ public final class MainActivity extends Activity {
         b.setAllCaps(false);
         b.setTextColor(textCol);
         b.setTextSize(sp);
-        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setTypeface(AppFonts.bold());
         GradientDrawable g = new GradientDrawable();
         g.setColor(fill);
         g.setCornerRadius(16 * dp);
@@ -926,7 +927,7 @@ public final class MainActivity extends Activity {
         tv.setText("🎙️ أصوات وميمز جزائرية حقيقية");
         tv.setTextColor(0xFFFACA16);
         tv.setTextSize(13f);
-        tv.setTypeface(Typeface.DEFAULT_BOLD);
+        tv.setTypeface(AppFonts.bold());
         hdr.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         Button close = new Button(this);
@@ -942,7 +943,7 @@ public final class MainActivity extends Activity {
         adhanBtn.setAllCaps(false);
         adhanBtn.setTextColor(Color.WHITE);
         adhanBtn.setTextSize(12f);
-        adhanBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        adhanBtn.setTypeface(AppFonts.bold());
         GradientDrawable aBg = new GradientDrawable();
         aBg.setColor(0xCC006B3B);
         aBg.setCornerRadius(10 * dp);

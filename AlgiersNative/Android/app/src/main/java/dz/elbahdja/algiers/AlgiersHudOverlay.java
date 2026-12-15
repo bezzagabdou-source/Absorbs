@@ -162,7 +162,7 @@ public final class AlgiersHudOverlay extends View {
 
         pStroke.setStyle(Paint.Style.STROKE);
         pText.setTextAlign(Paint.Align.CENTER);
-        pText.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+        pText.setTypeface(AppFonts.bold());
         pSub.setTextAlign(Paint.Align.CENTER);
     }
 

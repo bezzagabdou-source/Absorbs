@@ -234,7 +234,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         title.setText("ALGER HOMTI  ·  الجزائر حومتي 16  —  الإعدادات الشاملة والمرآب");
         title.setTextColor(0xFFFDF4D2);
         title.setTextSize(15.5f);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTypeface(AppFonts.bold());
         title.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         header.addView(title, tlp);
@@ -243,7 +243,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         ver.setText("v7.0.0 ULTRA · LAMA");
         ver.setTextColor(0xFF5AF2A2);
         ver.setTextSize(10.5f);
-        ver.setTypeface(Typeface.DEFAULT_BOLD);
+        ver.setTypeface(AppFonts.bold());
         ver.setPadding((int)(10 * dp), (int)(4 * dp), (int)(10 * dp), (int)(4 * dp));
         GradientDrawable vbg = new GradientDrawable();
         vbg.setColor(0x88083324);
@@ -284,7 +284,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
             tb.setText(tabLabels[i]);
             tb.setAllCaps(false);
             tb.setTextSize(12f);
-            tb.setTypeface(Typeface.DEFAULT_BOLD);
+            tb.setTypeface(AppFonts.bold());
             tb.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
             tb.setPadding((int)(12 * dp), (int)(10 * dp), (int)(12 * dp), (int)(10 * dp));
             tb.setOnClickListener(v -> openTab(ti));
@@ -790,7 +790,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         tv.setText(text);
         tv.setTextColor(0xFFFACA16);
         tv.setTextSize(13.5f);
-        tv.setTypeface(Typeface.DEFAULT_BOLD);
+        tv.setTypeface(AppFonts.bold());
         tv.setPadding(0, (int)(6 * dp), 0, (int)(8 * dp));
         contentCol.addView(tv);
     }
@@ -811,7 +811,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         lb.setText(label);
         lb.setTextColor(0xFFE6F4FD);
         lb.setTextSize(12f);
-        lb.setTypeface(Typeface.DEFAULT_BOLD);
+        lb.setTypeface(AppFonts.bold());
         box.addView(lb, matchWrapLp(0, 0, 0, (int)(5 * dp)));
 
         LinearLayout row = new LinearLayout(getContext());
@@ -863,7 +863,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         valTv.setText(cur + unit);
         valTv.setTextColor(0xFFFACA16);
         valTv.setTextSize(11.8f);
-        valTv.setTypeface(Typeface.DEFAULT_BOLD);
+        valTv.setTypeface(AppFonts.bold());
         top.addView(valTv);
         box.addView(top);
 
@@ -912,7 +912,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         b.setAllCaps(false);
         b.setTextColor(textCol);
         b.setTextSize(12f);
-        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setTypeface(AppFonts.bold());
         b.setPadding((int)(14 * dp), (int)(7 * dp), (int)(14 * dp), (int)(7 * dp));
         GradientDrawable d = new GradientDrawable();
         d.setColor(fill);
