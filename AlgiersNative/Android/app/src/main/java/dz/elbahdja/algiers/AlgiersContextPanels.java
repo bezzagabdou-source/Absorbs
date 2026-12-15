@@ -390,7 +390,7 @@ public final class AlgiersContextPanels extends FrameLayout {
             qamisToast.setText("🕌  تم ارتداء القميص الجزائري تلقائيًا احتراماً لحرمة المسجد · تم إخفاء السلاح");
             qamisToastUntilMs = now + 4200L;
         } else if (!inMosque && wasInsideMosque) {
-            qamisToast.setText("👟  العودة إلى بدلة بلِد سبورت خارج المسجد");
+            qamisToast.setText("🐊  العودة إلى بدلة لاكوست خارج المسجد");
             qamisToastUntilMs = now + 2200L;
         }
         wasInsideMosque = inMosque;

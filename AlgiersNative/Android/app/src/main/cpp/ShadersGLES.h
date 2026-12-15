@@ -78,7 +78,7 @@ void main() {
 
 // ============================================================================
 // 2. MAIN AAA ALGIERS PBR + 14-BONE NORMALIZED GPU LBS + WHEEL SPIN/STEER RIG
-//    + EXACT LAMA BLED TRACKSUIT + 5-TAP VOGEL PCF + DZAIR ACES FILMIC
+//    + EXACT LAMA LACOSTE TRACKSUIT + 5-TAP VOGEL PCF + DZAIR ACES FILMIC
 // ============================================================================
 inline constexpr const char* kPbrVert = R"(#version 300 es
 precision highp float;
@@ -133,7 +133,7 @@ void main() {
     if (mode > 0.5 && mode < 2.5) {
         lp = (uLocalNorm * vec4(aPos, 1.0)).xyz;
         ln = normalize(mat3(uLocalNorm) * aNormal);
-        rp = lp / max(uRigA.x, 0.5); // Normalized rest pose for seam-locked BledSport tracksuit!
+        rp = lp / max(uRigA.x, 0.5); // Normalized rest pose for seam-locked Lacoste tracksuit!
         applyHumanRig(lp, ln);
     } else if (mode > 2.5 && mode < 3.5) {
         // v7.0.0: True physical GPU wheel spin & front wheel steering on ALL CC0 GLB cars & TMAX!
@@ -220,7 +220,7 @@ uniform float uRoughness;
 uniform float uClearcoat;    // 0..1 car enamel shine
 uniform float uHasTex;       // 0 or 1
 uniform float uTriplanar;    // 0 = mesh UV, >0 = world-space triplanar tile frequency (1/meters)
-uniform float uMatKind;      // 0=std, 1=trav, 2=plaster, 3=asph, 4=glass, 5=car, 6=foliage, 7=sign, 8=human, 9=cloth, 11=LamaBledSport
+uniform float uMatKind;      // 0=std, 1=trav, 2=plaster, 3=asph, 4=glass, 5=car, 6=foliage, 7=sign, 8=human, 9=cloth, 11=LamaLacoste
 uniform float uBumpStrength; // derivative relief strength
 uniform float uUseShadow;    // 0 or 1
 uniform float uShadowTexel;  // 1.0 / shadowCascadeSize
@@ -250,7 +250,7 @@ uniform vec3 uPointLight2Col;
 
 uniform sampler2D uAlbedoTex;
 uniform highp sampler2DShadow uShadowMap;
-uniform sampler2D uBledSportTex;
+uniform sampler2D uLacosteTex;
 uniform mediump samplerCube uEnvMap;
 
 out vec4 fragColor;
@@ -435,7 +435,7 @@ void main() {
         rough = clamp(mix(max(rough, 0.52), 0.42, skinM * 0.6), 0.38, 0.74);
         metal = min(metal, 0.02);
     } else if (uMatKind > 10.5 && uMatKind < 11.5) {
-        // 11.xx: v10.0.0 UPGRADED LAMA BLED TRACKSUIT ON 14-BONE SKELETAL RIG!
+        // 11.xx: v10.0.0 UPGRADED LAMA LACOSTE TRACKSUIT ON 14-BONE SKELETAL RIG!
         //   Preserves real ~20k-tri GLB head, fade haircut, ears, neck & hands 100% untouched (zero tint bleed!).
         //   Fractional part selects live colorway preset (0..5 via HUD/Settings button):
         //     0 = Iconic Royal Cobalt / White / Black (matches lobby & story film!)
@@ -444,7 +444,7 @@ void main() {
         float nx = vRestPos.x;
         float ny = vRestPos.y;
         float nz = vRestPos.z;
-        // Micro cotton-pique BledSport waffle knit texture + real GLB clothing crease shading
+        // Micro cotton-pique Lacoste waffle knit texture + real GLB clothing crease shading
         float knit = 0.945 + 0.055 * sin(nx * 520.0) * cos(ny * 520.0);
         float foldShade = mix(0.82, 1.12, clamp(microH, 0.14, 0.96));
         vec3 cWhite = vec3(0.79, 0.80, 0.81) * knit * foldShade;
@@ -452,7 +452,7 @@ void main() {
         vec3 cLime  = vec3(0.30, 0.58, 0.06) * knit;
         vec3 cGold  = vec3(0.68, 0.50, 0.10) * knit;
         vec3 cAccent = vec3(0.008, 0.098, 0.48); // Preset 0: Iconic Royal Cobalt (#0B4FA8)
-        if (pIdx > 0.5 && pIdx < 1.5)      cAccent = vec3(0.006, 0.185, 0.068); // 1: Algeria Emerald BledSport
+        if (pIdx > 0.5 && pIdx < 1.5)      cAccent = vec3(0.006, 0.185, 0.068); // 1: Algeria Emerald Lacoste
         else if (pIdx > 1.5 && pIdx < 2.5) cAccent = vec3(0.62, 0.64, 0.66);    // 2: Pearl White / Silver
         else if (pIdx > 2.5 && pIdx < 3.5) cAccent = vec3(0.032, 0.036, 0.045); // 3: Midnight Obsidian
         else if (pIdx > 3.5 && pIdx < 4.5) cAccent = vec3(0.24, 0.018, 0.042);  // 4: Royal Burgundy
@@ -472,7 +472,7 @@ void main() {
             else                 albedo = vec3(0.025, 0.028, 0.036);
             rough = 0.58; metal = 0.02;
         } else if (ny >= 0.068 && ny < 0.495 && abs(nx) < 0.26 && !isLowHand) {
-            // Full-wrap jet-black BledSport track pants (covers wide stances seamlessly — ZERO old pants bleed!)
+            // Full-wrap jet-black Lacoste track pants (covers wide stances seamlessly — ZERO old pants bleed!)
             vec3 pants = cBlack;
             bool onOuterR = (nx > 0.066 && abs(nz) < 0.062);
             bool onOuterL = (nx < -0.066 && abs(nz) < 0.048);
@@ -487,7 +487,7 @@ void main() {
             if (nz < -0.015 && nx > 0.032 && nx < 0.062 && ny > 0.415 && ny < 0.436) {
                 float cu = clamp(0.38 + (nx - 0.032) / 0.030 * 0.24, 0.0, 1.0);
                 float cv = clamp(0.11 + (0.436 - ny) / 0.021 * 0.26, 0.0, 1.0);
-                vec3 ct = pow(max(texture(uBledSportTex, vec2(cu, cv)).rgb, vec3(0.0)), vec3(2.2));
+                vec3 ct = pow(max(texture(uLacosteTex, vec2(cu, cv)).rgb, vec3(0.0)), vec3(2.2));
                 if (ct.g > ct.r + 0.02 && ct.g < 0.42) pants = ct * 1.25;
             }
             // Elasticated ankle cuff rib
@@ -504,16 +504,16 @@ void main() {
                     else if (abs(nz) < 0.018 && ny > 0.59 && ny < 0.78) albedo = cBlack;
                     else albedo = cWhite;
                 } else if (nx > 0.098) {
-                    // RIGHT SLEEVE: Jet-black BledSport jacket sleeve + crisp white shoulder stripe & cuff rim
+                    // RIGHT SLEEVE: Jet-black Lacoste jacket sleeve + crisp white shoulder stripe & cuff rim
                     if (ny < 0.568 && ny > 0.558) albedo = cWhite * 0.85;
                     else if (ny > 0.755 && abs(nz) < 0.024) albedo = cWhite;
                     else albedo = cBlack;
                 } else {
-                    // TORSO: Back samples T_Lama_Bled_Back.jpg (embroidered green croc + BLED + color block!)
+                    // TORSO: Back samples T_Lama_Lacoste_Back.jpg (embroidered green croc + LACOSTE + color block!)
                     if (nz > 0.008) {
                         float bu = clamp(0.50 + nx / 0.212, 0.02, 0.98);
                         float bv = clamp(1.0 - (ny - 0.500) / 0.312, 0.02, 0.98);
-                        vec3 lac = pow(max(texture(uBledSportTex, vec2(bu, bv)).rgb, vec3(0.0)), vec3(2.2));
+                        vec3 lac = pow(max(texture(uLacosteTex, vec2(bu, bv)).rgb, vec3(0.0)), vec3(2.2));
                         // Re-tint ONLY the royal cobalt lower block when player switches colorway presets (1..5)
                         if (pIdx > 0.5 && bv > 0.57 && lac.b > lac.r * 1.8 && lac.b > lac.g * 1.2) {
                             float lumaB = clamp(lac.b / 0.46, 0.45, 1.25);
@@ -534,16 +534,16 @@ void main() {
                         // Diagonal zip hand-pocket trim on lower front panels
                         float pLine = abs((ny - 0.565) - (abs(nx) - 0.048) * 1.35);
                         if (abs(nx) > 0.046 && abs(nx) < 0.082 && pLine < 0.0032) front = mix(front, cWhite, 0.55);
-                        // Real embroidered GREEN BLED CROCODILE sampled onto left front chest!
+                        // Real embroidered GREEN LACOSTE CROCODILE sampled onto left front chest!
                         if (nx > 0.022 && nx < 0.072 && ny > 0.712 && ny < 0.752) {
                             float cu = clamp(0.375 + (nx - 0.022) / 0.050 * 0.250, 0.0, 1.0);
                             float cv = clamp(0.115 + (0.752 - ny) / 0.040 * 0.265, 0.0, 1.0);
-                            vec3 croc = pow(max(texture(uBledSportTex, vec2(cu, cv)).rgb, vec3(0.0)), vec3(2.2));
+                            vec3 croc = pow(max(texture(uLacosteTex, vec2(cu, cv)).rgb, vec3(0.0)), vec3(2.2));
                             // Blend green crocodile embroidery crisply onto white cotton chest yoke
                             float isCroc = smoothstep(0.55, 0.28, (croc.r + croc.b) * 0.5);
                             front = mix(front, croc * foldShade * 1.15, isCroc);
                         }
-                        // Central metallic silver BledSport zipper + slider pull
+                        // Central metallic silver Lacoste zipper + slider pull
                         if (abs(nx) < 0.0042) {
                             front = (ny > 0.772 && ny < 0.790) ? vec3(0.75, 0.77, 0.80) : vec3(0.55, 0.57, 0.60);
                             isZipMetal = true; metal = 0.78; rough = 0.24;
@@ -615,7 +615,7 @@ void main() {
         rough = 0.82;
         metal = 0.0;
     } else if (uMatKind > 8.5) {
-        // 9: Real Woven Cotton Pique Cloth / BledSport Tracksuit (crisp matte knit weave + zero sheen washout!)
+        // 9: Real Woven Cotton Pique Cloth / Lacoste Tracksuit (crisp matte knit weave + zero sheen washout!)
         float knit = 0.96 + 0.04 * sin(vUV.x * 160.0) * cos(vUV.y * 160.0);
         albedo *= knit;
         rough = clamp(max(rough, 0.72), 0.68, 0.92);
@@ -735,7 +735,7 @@ void main() {
         float fabricRim = pow(1.0 - ndv, 2.8) * 0.18;
         direct += mix(albedo, vec3(0.95), 0.35) * uSkyColor * fabricRim;
     } else if (uMatKind > 8.5) {
-        // v8.0.0: LAMA BledSport cotton pique micro-sheen on clothes + warm skin SSS on face/hands!
+        // v8.0.0: LAMA Lacoste cotton pique micro-sheen on clothes + warm skin SSS on face/hands!
         float isHeadSkin = smoothstep(0.80, 0.84, vRestPos.y);
         float sheen = pow(1.0 - ndv, 3.1) * mix(0.20, 0.08, isHeadSkin);
         direct += mix(albedo, vec3(0.96), 0.28) * uSkyColor * sheen;

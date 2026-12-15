@@ -8,10 +8,10 @@
 namespace ElBahdja::Core
 {
 
-// === BledSport Tracksuit Customization ===
-struct BledSportOutfitPreset
+// === Lacoste Tracksuit Customization ===
+struct LacosteOutfitPreset
 {
-    ColorRGBA jacketPrimary   = ColorRGBA::FromSRGB8(0, 118, 68);   // Signature BledSport emerald green
+    ColorRGBA jacketPrimary   = ColorRGBA::FromSRGB8(0, 118, 68);   // Signature Lacoste emerald green
     ColorRGBA jacketSecondary = ColorRGBA::FromSRGB8(246, 248, 250);// Crisp white chest panel
     ColorRGBA stripeAccent    = ColorRGBA::FromSRGB8(12, 34, 72);   // Deep navy piping
     ColorRGBA pantsColor      = ColorRGBA::FromSRGB8(0, 98, 56);    // Matching emerald joggers
@@ -214,7 +214,7 @@ struct HeroState
     bool  collidedWall      = false;
     int   activeVehicleId   = -1;
     LocomotionMode mode     = LocomotionMode::Idle;
-    BledSportOutfitPreset outfit{};
+    LacosteOutfitPreset outfit{};
     SmokingStatus smoking{};
     ArsenalStatus arsenal{};
 };

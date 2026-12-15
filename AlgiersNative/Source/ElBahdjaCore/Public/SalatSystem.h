@@ -75,7 +75,7 @@ struct SalatSnapshot
     int        seqTotal       = 1;       // exact total step count for this prayer
     bool       hasShortSurah  = false;   // true in R1 & R2 Qiyam only!
     bool       wearingQamis   = false;
-    float      qamisBlend01   = 0.0f;    // 0 = BledSport tracksuit, 1 = crisp white Algerian Qamis
+    float      qamisBlend01   = 0.0f;    // 0 = Lacoste tracksuit, 1 = crisp white Algerian Qamis
     float      qamisEquipAnim = 0.0f;    // 0..1 smooth arm-adjustment transition when putting on Qamis
 };
 

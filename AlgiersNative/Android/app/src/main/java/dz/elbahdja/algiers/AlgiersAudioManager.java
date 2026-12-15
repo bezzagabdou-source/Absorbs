@@ -356,8 +356,8 @@ public final class AlgiersAudioManager {
                 durMs = 4600L; break;
             case NativeBridge.AE_HANOUT_OMAR_GREET:
                 file = "hanout_greet_omar.ogg"; speaker = "عمي عمر · AMMI OMAR";
-                ar = "وعليكم السلام وليدي لاما، مرحبا بيك في حانوت عمي عمر! اليوم كاين سيروكو، ليمون رمال، نرجس، كاميليا، ميمو، ذاكي، والكارانطيطا والمحاجب سخونين!";
-                en = "Wa alaykum salam LAMA, welcome to Hanout Ammi Omar! Fresh Sirocco, Rimal, Narjiss, Camélia, Mimo, Zaki, hot Garantita & Mhajeb!";
+                ar = "وعليكم السلام وليدي لاما، مرحبا بيك في حانوت عمي عمر! اليوم كاين سيلكتو، حمود البيضاء، رامي، كانديا، بيمو، المرجان، والكارانطيطا والمحاجب سخونين!";
+                en = "Wa alaykum salam LAMA, welcome to Hanout Ammi Omar! Fresh Selecto, Hamoud, Ramy, Candia, Bimo, El Mordjene, hot Garantita & Mhajeb!";
                 durMs = 8200L; break;
             case NativeBridge.AE_HANOUT_BUY_DRINK:
                 file = "hanout_buy_drink.ogg"; speaker = "عمي عمر · AMMI OMAR";
@@ -371,13 +371,13 @@ public final class AlgiersAudioManager {
                 durMs = 5200L; break;
             case NativeBridge.AE_HANOUT_BUY_SNACK:
                 file = "hanout_buy_snack.ogg"; speaker = "عمي عمر · AMMI OMAR";
-                ar = "يعطيك الصحة، هادي سلعة بلادنا مية بالمية! أطلس وميمو وذاكي ما يتبدلوش.";
-                en = "100% Algerian local goods! Atlas, Mimo & Zaki can't be beaten!";
+                ar = "يعطيك الصحة، هادي سلعة بلادنا مية بالمية! صومام وبيمو والمرجان ما يتبدلوش.";
+                en = "100% Algerian local goods! Soummam, Bimo & El Mordjene can't be beaten!";
                 durMs = 5000L; break;
             case NativeBridge.AE_HANOUT_BUY_CIG:
                 file = "hanout_buy_cig.ogg"; speaker = "عمي عمر · AMMI OMAR";
-                ar = "هاك الباكي تاع نوفا، بصح ما تكثرش من الدخان يا وليدي، تهلا في صحتك.";
-                en = "Here's the Nova pack, go easy on the smoking son — take care of your health!";
+                ar = "هاك الباكي تاع الريم، بصح ما تكثرش من الدخان يا وليدي، تهلا في صحتك.";
+                en = "Here's the Rym pack, go easy on the smoking son — take care of your health!";
                 durMs = 5000L; break;
             case NativeBridge.AE_HANOUT_NO_MONEY:
                 file = "hanout_no_money.ogg"; speaker = "عمي عمر · AMMI OMAR";
@@ -406,8 +406,8 @@ public final class AlgiersAudioManager {
                 durMs = 4800L; break;
             case NativeBridge.AE_HANOUT_OMAR_GREET2:
                 file = "hanout_greet_omar_2.ogg"; speaker = "عمي عمر · AMMI OMAR";
-                ar = "أهلا بوليد الحومة! الحانوت حانوتك، الفريجيدار راه معمر سيروكو ورمال وتاسيلي.";
-                en = "Welcome neighborhood legend! Fridge is stacked with Sirocco, Rimal & Tassili.";
+                ar = "أهلا بوليد الحومة! الحانوت حانوتك، الفريجيدار راه معمر سيلكتو وحمود وإيفري.";
+                en = "Welcome neighborhood legend! Fridge is stacked with Selecto, Hamoud & Ifri.";
                 durMs = 5000L; break;
             default:
                 return;

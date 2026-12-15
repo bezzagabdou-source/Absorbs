@@ -60,7 +60,7 @@ def should_include_full_hash(rel: str) -> bool:
         return True
     # Key gameplay textures (kept crisp so on-device async verify completes in <120 ms!)
     key_tex = {
-        "textures/T_Lama_Bled_Back.jpg",
+        "textures/T_Lama_Lacoste_Back.jpg",
         "textures/T_Algeria_Flag_Cloth_D.jpg",
         "textures/T_Hanout_AmmiOmar_D.jpg",
         "textures/T_DGSN_Police_Sign_D.jpg",

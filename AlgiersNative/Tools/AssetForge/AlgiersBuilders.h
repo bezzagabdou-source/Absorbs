@@ -1458,23 +1458,23 @@ inline SceneModel BuildAlgiersCasbahHouse()
 }
 
 // ============================================================================
-// 7. HERO CHARACTER IN BLED TRACKSUIT + LIT CIGARETTE & 3D SMOKE PUFFS
+// 7. HERO CHARACTER IN LACOSTE TRACKSUIT + LIT CIGARETTE & 3D SMOKE PUFFS
 // ============================================================================
-inline SceneModel BuildHeroBled()
+inline SceneModel BuildHeroLacoste()
 {
     SceneModel m;
-    m.name = "HeroBled";
-    // Realistic Smooth-Shaded Anatomical Algerian Hero in Crisp BledSport Tracksuit (ZERO Minecraft blocks!)
+    m.name = "HeroLacoste";
+    // Realistic Smooth-Shaded Anatomical Algerian Hero in Crisp Lacoste Tracksuit (ZERO Minecraft blocks!)
     MeshBuilder b(m);
 
     const int matSkin    = m.AddMaterial({"Hero_SkinMed",       ColorRGBA::FromSRGB8(208, 160, 124), 0.0f, 0.56f});
     const int matHair    = m.AddMaterial({"Hero_HairBeard",     ColorRGBA::FromSRGB8(22, 18, 16),    0.0f, 0.78f});
     const int matEyeW    = m.AddMaterial({"Hero_EyeWhite",      ColorRGBA::FromSRGB8(228, 226, 222), 0.0f, 0.18f});
-    const int matLacG    = m.AddMaterial({"BledSport_Emerald",    ColorRGBA::FromSRGB8(0, 122, 68),    0.0f, 0.68f});
-    const int matLacW    = m.AddMaterial({"BledSport_CrispWhite", ColorRGBA::FromSRGB8(228, 232, 236), 0.0f, 0.66f});
-    const int matLacNavy = m.AddMaterial({"BledSport_NavyStripe", ColorRGBA::FromSRGB8(12, 34, 74),    0.0f, 0.70f});
-    const int matCroc    = m.AddMaterial({"BledSport_CrocBadge",  ColorRGBA::FromSRGB8(12, 192, 66),   0.08f, 0.40f});
-    const int matZip     = m.AddMaterial({"BledSport_MetalZip",   ColorRGBA::FromSRGB8(192, 198, 206), 0.88f, 0.24f});
+    const int matLacG    = m.AddMaterial({"Lacoste_Emerald",    ColorRGBA::FromSRGB8(0, 122, 68),    0.0f, 0.68f});
+    const int matLacW    = m.AddMaterial({"Lacoste_CrispWhite", ColorRGBA::FromSRGB8(228, 232, 236), 0.0f, 0.66f});
+    const int matLacNavy = m.AddMaterial({"Lacoste_NavyStripe", ColorRGBA::FromSRGB8(12, 34, 74),    0.0f, 0.70f});
+    const int matCroc    = m.AddMaterial({"Lacoste_CrocBadge",  ColorRGBA::FromSRGB8(12, 192, 66),   0.08f, 0.40f});
+    const int matZip     = m.AddMaterial({"Lacoste_MetalZip",   ColorRGBA::FromSRGB8(192, 198, 206), 0.88f, 0.24f});
     const int matShoe    = m.AddMaterial({"Sneaker_WhiteAir",   ColorRGBA::FromSRGB8(226, 230, 234), 0.05f, 0.34f});
     const int matSole    = m.AddMaterial({"Sneaker_AirSole",    ColorRGBA::FromSRGB8(26, 30, 38),    0.10f, 0.46f});
     const int matCap     = m.AddMaterial({"Hero_CapBlack",      ColorRGBA::FromSRGB8(18, 24, 34),    0.0f, 0.66f});
@@ -1482,7 +1482,7 @@ inline SceneModel BuildHeroBled()
     const int matEmber   = m.AddMaterial({"Cigarette_Ember",    ColorRGBA::FromSRGB8(255, 86, 12),   0.0f, 0.12f, {1.2f, 0.32f, 0.02f}});
     const int matSmoke   = m.AddMaterial({"Cigarette_Smoke3D",  ColorRGBA::FromSRGB8(214, 224, 236, 140), 0.0f, 0.95f, {0,0,0}, false, true});
 
-    // Sculpted athletic AirMax/TN sneakers + smooth anatomical tapered BledSport jogger legs
+    // Sculpted athletic AirMax/TN sneakers + smooth anatomical tapered Lacoste jogger legs
     for (int s = -1; s <= 1; s += 2)
     {
         const float lx = s * 0.105f;
@@ -1527,7 +1527,7 @@ inline SceneModel BuildHeroBled()
         b.AddSmoothLoft(matLacG, lowerRings, true);
         b.AddSmoothLoft(matLacW, upperRings, true);
     }
-    // Navy chevron band, metallic zipper & BledSport green croc emblem on chest
+    // Navy chevron band, metallic zipper & Lacoste green croc emblem on chest
     b.AddCylinderY(matLacNavy, {0, 1.205f, 0}, 0.197f, 0.200f, 0.036f, 18);
     b.AddCylinderBetween(matZip, {0, 0.97f, -0.114f}, {0, 1.44f, -0.118f}, 0.008f, 0.008f, 6);
     b.AddSphere(matCroc, {0.095f, 1.33f, -0.132f}, 0.028f, 0.016f, 0.008f, 6, 10);
@@ -1557,7 +1557,7 @@ inline SceneModel BuildHeroBled()
         b.AddSphere(matSmoke, sp, r, r * 1.1f, r, 6, 8);
     }
 
-    // Anatomical neck, oval head, jaw, nose, ears, eyes, beard & BledSport baseball cap
+    // Anatomical neck, oval head, jaw, nose, ears, eyes, beard & Lacoste baseball cap
     b.AddCylinderY(matSkin, {0, 1.47f, 0}, 0.058f, 0.053f, 0.095f, 14);
     b.AddSphere(matSkin, {0, 1.645f, -0.005f}, 0.094f, 0.118f, 0.104f, 14, 18); // Cranium
     b.AddSphere(matSkin, {0, 1.575f, -0.025f}, 0.072f, 0.058f, 0.078f, 10, 14); // Jaw/chin
@@ -1591,8 +1591,8 @@ inline SceneModel BuildHumanTorsoPart()
     const int matZip = m.AddMaterial({"Human_MetalZip",   ColorRGBA::FromSRGB8(212, 218, 226), 0.88f, 0.22f});
 
     // Organic continuous torso loft y=0 (waist/hips overlap) -> y=+0.53m (neck base), facing -Z!
-    // Front (-Z) and back (+Z) mapped directly with planar UVs [0..1] onto cropped T_BledSport_Tracksuit_D.jpg
-    // so the REAL woven piqué cotton, white chest band, navy piping, zipper & green BledSport croc show crisply!
+    // Front (-Z) and back (+Z) mapped directly with planar UVs [0..1] onto cropped T_Lacoste_Tracksuit_D.jpg
+    // so the REAL woven piqué cotton, white chest band, navy piping, zipper & green Lacoste croc show crisply!
     const float ys[10]  = {-0.03f, 0.04f, 0.12f, 0.20f, 0.28f, 0.35f, 0.42f, 0.47f, 0.51f, 0.54f};
     const float rxs[10] = {0.172f, 0.166f, 0.170f, 0.186f, 0.206f, 0.224f, 0.232f, 0.198f, 0.126f, 0.088f};
     const float rzs[10] = {0.114f, 0.108f, 0.110f, 0.120f, 0.130f, 0.132f, 0.122f, 0.106f, 0.092f, 0.080f};
@@ -1612,7 +1612,7 @@ inline SceneModel BuildHumanTorsoPart()
             if (sa > 0.0f && y >= 0.04f && y <= 0.18f) zScale = 0.93f; // natural lumbar hollow
             const Vec3 p{ca * rxs[r], y, sa * rzs[r] * zScale};
             const Vec3 n = Vec3{ca / rxs[r], (r == 8 || r == 9) ? 0.35f : 0.0f, sa / (rzs[r] * zScale)}.Normalized();
-            // Seamless mirror-free planar X UV so front chest (-Z, sa<0) shows exact centered BledSport jacket!
+            // Seamless mirror-free planar X UV so front chest (-Z, sa<0) shows exact centered Lacoste jacket!
             const float u = Core::Clamp(0.5f + (p.x / 0.46f), 0.02f, 0.98f);
             sm.vertices.push_back({p, n, {u, Core::Clamp(v, 0.02f, 0.98f)}});
         }
@@ -1629,7 +1629,7 @@ inline SceneModel BuildHumanTorsoPart()
             sm.indices.push_back(i1); sm.indices.push_back(i2); sm.indices.push_back(i3);
         }
     }
-    // Sporty high BledSport zip collar, metal slider zipper, & seamless rounded deltoid shoulder blends
+    // Sporty high Lacoste zip collar, metal slider zipper, & seamless rounded deltoid shoulder blends
     b.AddCylinderY(matAcc, {0, 0.495f, 0}, 0.090f, 0.084f, 0.070f, 20);
     b.AddCylinderBetween(matZip, {0, 0.01f, -0.112f}, {0, 0.30f, -0.143f}, 0.006f, 0.006f, 6);
     b.AddCylinderBetween(matZip, {0, 0.30f, -0.143f}, {0, 0.50f, -0.110f}, 0.006f, 0.006f, 6);
@@ -1712,7 +1712,7 @@ inline SceneModel BuildHumanSneakerPart()
 
 inline SceneModel BuildHumanHeadPart(int headGearStyle)
 {
-    // headGearStyle: 0 = sleek Algerian fade haircut, 1 = BledSport baseball cap, 2 = white chachia, 3 = DGSN police cap
+    // headGearStyle: 0 = sleek Algerian fade haircut, 1 = Lacoste baseball cap, 2 = white chachia, 3 = DGSN police cap
     SceneModel m;
     m.name = "HumanPart_Head";
     MeshBuilder b(m);
@@ -1793,7 +1793,7 @@ inline SceneModel BuildHumanHeadPart(int headGearStyle)
     }
     else if (headGearStyle == 1)
     {
-        // Sporty BledSport baseball cap with smooth curved visor + green crocodile emblem!
+        // Sporty Lacoste baseball cap with smooth curved visor + green crocodile emblem!
         b.AddSphere(matHat,  {0, 0.242f, 0.002f}, 0.102f, 0.068f, 0.110f, 12, 18);
         b.AddSphere(matHat,  {0, 0.226f,-0.114f}, 0.088f, 0.011f, 0.070f, 8, 14);
         b.AddSphere(matCroc, {0, 0.258f,-0.106f}, 0.020f, 0.011f, 0.006f, 6, 8);
@@ -3209,9 +3209,9 @@ inline SceneModel BuildAlgiersDistrictShowcase()
     }
     b.AppendModel(BuildPoliceBarrage(), {{28.0f, 0.08f, 44.0f}, Core::DegToRad(90.0f), 0, 0, {1, 1, 1}});
 
-    // Iconic vehicles & BledSport Hero parked in the sunlit foreground
+    // Iconic vehicles & Lacoste Hero parked in the sunlit foreground
     const auto cars = Core::GetAlgerianCarCatalog();
-    b.AppendModel(BuildHeroBled(),        {{ 1.2f, 0.08f, 41.2f}, Core::DegToRad(18.0f), 0, 0, {1, 1, 1}});
+    b.AppendModel(BuildHeroLacoste(),        {{ 1.2f, 0.08f, 41.2f}, Core::DegToRad(18.0f), 0, 0, {1, 1, 1}});
     b.AppendModel(BuildYamahaTMAX560(),      {{ 3.1f, 0.08f, 41.4f}, Core::DegToRad(-55.0f), 0, 0, {1, 1, 1}});
     b.AppendModel(BuildAlgerianCar(cars[0]), {{-4.5f, 0.08f, 41.6f}, Core::DegToRad(84.0f), 0, 0, {1, 1, 1}});
     b.AppendModel(BuildAlgerianCar(cars[2]), {{10.5f, 0.08f, 46.2f}, Core::DegToRad(-88.0f),0, 0, {1, 1, 1}});

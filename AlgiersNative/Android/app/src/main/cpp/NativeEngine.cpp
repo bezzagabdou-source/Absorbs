@@ -102,9 +102,9 @@ GLuint LinkProgram(const char* vsSrc, const char* fsSrc, std::string& errOut)
     return p;
 }
 
-Core::BledSportOutfitPreset GetBledSportPreset(int idx)
+Core::LacosteOutfitPreset GetLacostePreset(int idx)
 {
-    Core::BledSportOutfitPreset p;
+    Core::LacosteOutfitPreset p;
     switch (idx & 3)
     {
         case 0: // Classic Algerian Emerald / Crisp White / Navy
@@ -128,7 +128,7 @@ Core::BledSportOutfitPreset GetBledSportPreset(int idx)
             p.pantsColor      = ColorRGBA::FromSRGB8(12, 26, 56);
             p.capColor        = ColorRGBA::FromSRGB8(180, 22, 34);
             break;
-        default: // Stealth Black / Vivid BledSport Green / Gold
+        default: // Stealth Black / Vivid Lacoste Green / Gold
             p.jacketPrimary   = ColorRGBA::FromSRGB8(24, 28, 34);
             p.jacketSecondary = ColorRGBA::FromSRGB8(0, 148, 82);
             p.stripeAccent    = ColorRGBA::FromSRGB8(245, 198, 28);
@@ -249,7 +249,7 @@ NativeEngine::NativeEngine()
 
     // Spawn Hero cleanly on sunlit Riadh El Feth esplanade facing monumental 92m Maqam Echahid (-Z)!
     hero_.Reset({0.0f, 42.0f, 46.5f}, 0.0f, world_);
-    hero_.MutableState().outfit = GetBledSportPreset(0);
+    hero_.MutableState().outfit = GetLacostePreset(0);
 
     // Park Yamaha TMAX 560 Tech MAX right beside the hero in the spotlight
     tmax_.Reset({3.8f, 42.0f, 40.5f}, DegToRad(-38.0f), world_);
@@ -412,7 +412,7 @@ bool NativeEngine::InitGL()
         else if (i == TEX_AD_MOBILIS)    { px[0] = 20;  px[1] = 148; px[2] = 74;  }
         else if (i == TEX_AD_OOREDOO)    { px[0] = 212; px[1] = 24;  px[2] = 32;  }
         else if (i == TEX_SIGN_ROAD)     { px[0] = 14;  px[1] = 86;  px[2] = 182; }
-        else if (i == TEX_BLED_LOGO)  { px[0] = 12;  px[1] = 34;  px[2] = 68;  }
+        else if (i == TEX_LACOSTE_LOGO)  { px[0] = 12;  px[1] = 34;  px[2] = 68;  }
         else if (i == TEX_BRICK_YAJOUR)  { px[0] = 166; px[1] = 82;  px[2] = 52;  }
         else if (i == TEX_ROOF_QARMOUD)  { px[0] = 178; px[1] = 84;  px[2] = 48;  }
         else if (i == TEX_MOSQUE_MIHRAB) { px[0] = 212; px[1] = 196; px[2] = 162; }
@@ -690,7 +690,7 @@ bool NativeEngine::CompileAllShaders()
     pbrLoc_.uPt2Col       = loc("uPointLight2Col");
     pbrLoc_.uAlbedoTex    = loc("uAlbedoTex");
     pbrLoc_.uShadowMap    = loc("uShadowMap");
-    pbrLoc_.uBledSportTex   = loc("uBledSportTex");
+    pbrLoc_.uLacosteTex   = loc("uLacosteTex");
     pbrLoc_.uEnvMap       = loc("uEnvMap");
 
     auto tloc = [&](const char* n) { return glGetUniformLocation(progTerrain_, n); };
@@ -975,7 +975,7 @@ void NativeEngine::UploadTextureRGBA(int slot, int width, int height, const uint
     const auto& prof = GfxConfig::GetQualityProfile(static_cast<int>(quality_));
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, prof.trilinearMipmaps ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR_MIPMAP_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    // Repeat ONLY seamless tileable surface materials; clamp all ads, billboards, faces, BledSport, signs & plates!
+    // Repeat ONLY seamless tileable surface materials; clamp all ads, billboards, faces, Lacoste, signs & plates!
     const bool repeat = (slot == TEX_ASPHALT || slot == TEX_ZELLIGE ||
                          slot == TEX_MOSQUE_CARPET || slot == TEX_MOSQUE_CALLIG ||
                          slot == TEX_BRICK_YAJOUR || slot == TEX_ROOF_QARMOUD ||
@@ -1372,11 +1372,11 @@ void NativeEngine::RenderExternalGlb(int slot, const Mat4& worldModel, float ext
     {
         ResetGpuRigUniforms(false);
     }
-    if (mk > 10.5f && mk < 11.5f && texUploaded_[TEX_LAMA_BLED_BACK])
+    if (mk > 10.5f && mk < 11.5f && texUploaded_[TEX_LAMA_LACOSTE_BACK])
     {
         glActiveTexture(GL_TEXTURE2);
-        glBindTexture(GL_TEXTURE_2D, textures_[TEX_LAMA_BLED_BACK]);
-        if (pbrLoc_.uBledSportTex >= 0) glUniform1i(pbrLoc_.uBledSportTex, 2);
+        glBindTexture(GL_TEXTURE_2D, textures_[TEX_LAMA_LACOSTE_BACK]);
+        if (pbrLoc_.uLacosteTex >= 0) glUniform1i(pbrLoc_.uLacosteTex, 2);
     }
     glUniform2f(pbrLoc_.uUVScale, 1.0f, 1.0f);
     glUniform4f(pbrLoc_.uBaseColor, col.x, col.y, col.z, 1.0f);
@@ -1610,11 +1610,11 @@ GpuMesh NativeEngine::UploadSceneModel(const AssetForge::SceneModel& model, floa
         }
         else if (mn == "Human_LacosteTex")
         {
-            b.texSlot = TEX_BLED_SUIT;
-            b.matKind = 9.0f; // Woven cotton pique BledSport tracksuit!
+            b.texSlot = TEX_LACOSTE_SUIT;
+            b.matKind = 9.0f; // Woven cotton pique Lacoste tracksuit!
             b.roughness = 0.78f;
             b.baseLinear = {1.0f, 1.0f, 1.0f};
-            b.humanTintChannel = 5; // Real BledSport texture preserves full color when emerald preset, shifts cleanly for alternate colorways!
+            b.humanTintChannel = 5; // Real Lacoste texture preserves full color when emerald preset, shifts cleanly for alternate colorways!
         }
 
         const bool isPaint = (mn.find("_Paint") != std::string::npos ||
@@ -2585,7 +2585,7 @@ void NativeEngine::BuildProceduralPropsAndDecals()
     for (const auto& l : lamps_)     AddBarrierObb(l.pos.x, l.pos.z, 0.0f, 0.22f, 0.22f);
     for (const auto& d : dumpsters_) AddBarrierObb(d.pos.x, d.pos.z, d.yaw, 0.72f, 0.50f);
 
-    // G) AUTHENTIC ALGIERS ROADSIDE 3D BILLBOARDS (Rimal Beverages / Sirocco, Sahara Link 5G+, MobiDz 4G+, Kasbah Tel / Tassili!)
+    // G) AUTHENTIC ALGIERS ROADSIDE 3D BILLBOARDS (Hamoud Boualem / Selecto, Djezzy 5G+, Mobilis 4G+, Ooredoo / Ifri!)
     auto addBillboard = [&](float x, float z, float yawDeg, int texFront, int texBack)
     {
         const float y = world_.SampleTerrainHeight(x, z);
@@ -3764,10 +3764,10 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
         case SET_AUTO_CAM:
             autoCamFollow_ = (value > 0.5f);
             break;
-        case SET_BLED_PRESET:
+        case SET_LACOSTE_PRESET:
         {
-            currentBledSportPreset_ = ((static_cast<int>(std::round(value)) % 6) + 6) % 6;
-            hero_.MutableState().outfit = GetBledSportPreset(currentBledSportPreset_);
+            currentLacostePreset_ = ((static_cast<int>(std::round(value)) % 6) + 6) % 6;
+            hero_.MutableState().outfit = GetLacostePreset(currentLacostePreset_);
             break;
         }
         case SET_GARAGE_VEHICLE:
@@ -3955,7 +3955,7 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
                 PushAudio(AE_WEAPON_EQUIP);
                 PushAudio(AE_VOICE_PISTOL);
             } else if (slot == 3) {
-                // Trigger authentic Nova 16 cigarette puff if player has cigarettes in pack!
+                // Trigger authentic Rym 16 cigarette puff if player has cigarettes in pack!
                 if (hs.smoking.cigarettesInPack > 0) {
                     if (hs.smoking.state == Core::SmokingState::None) {
                         --hs.smoking.cigarettesInPack;
@@ -4357,7 +4357,7 @@ void NativeEngine::TriggerAction(int actionId, int param)
         case 6: input_.pulseHorn        = true; break;
         case 7: input_.pulseGreet       = true; break;
         case 8: input_.pulseNextVehicle = true; break;
-        case 9: input_.pulseNextBledSport = true; break;
+        case 9: input_.pulseNextLacoste = true; break;
         case 10: input_.pulseNextTime   = true; break;
         case 11: input_.pulseNextDistrict = true; break;
         default: break;
@@ -4568,7 +4568,7 @@ void NativeEngine::TeleportToDistrict(int idx)
     {
         hero_.Reset({sp.x, y, sp.z}, yaw, world_);
         hero_.MutableState().position.y = y;
-        hero_.MutableState().outfit = GetBledSportPreset(currentBledSportPreset_);
+        hero_.MutableState().outfit = GetLacostePreset(currentLacostePreset_);
         if (inM) hero_.MutableState().arsenal.activeSlot = Core::WeaponSlot::Unarmed;
         if (!inM)
             tmax_.Reset({sp.x + 3.6f, world_.SampleTerrainHeight(sp.x + 3.6f, sp.z - 4.0f), sp.z - 4.0f}, yaw - 0.5f, world_);
@@ -4633,7 +4633,7 @@ void NativeEngine::StepSimulation(float dt)
         input_.pulseHorn = false;
         input_.pulseGreet = false;
         input_.pulseNextVehicle = false;
-        input_.pulseNextBledSport = false;
+        input_.pulseNextLacoste = false;
         input_.pulseNextTime = false;
         input_.pulseNextDistrict = false;
         input_.pendingWeaponSlot = -1;
@@ -4666,10 +4666,10 @@ void NativeEngine::StepSimulation(float dt)
         camDragIdleTimer_ += dt;
     }
 
-    if (in.pulseNextBledSport)
+    if (in.pulseNextLacoste)
     {
-        currentBledSportPreset_ = (currentBledSportPreset_ + 1) & 3;
-        hero_.MutableState().outfit = GetBledSportPreset(currentBledSportPreset_);
+        currentLacostePreset_ = (currentLacostePreset_ + 1) & 3;
+        hero_.MutableState().outfit = GetLacostePreset(currentLacostePreset_);
     }
     if (in.pulseNextTime)
     {
@@ -5967,7 +5967,7 @@ void NativeEngine::StepSimulation(float dt)
                 ? "TMAX 560 قريب"
                 : (nearVehicleIdx_ >= 1 && nearVehicleDist_ < 6.5f)
                     ? carCatalog_[static_cast<size_t>(nearVehicleIdx_ - 1)].displayNameAr
-                    : "على الأقدام · BledSport";
+                    : "على الأقدام · Lacoste";
             activePlateStr_ = "الجزائر 16";
         }
 
@@ -5994,7 +5994,7 @@ void NativeEngine::StepSimulation(float dt)
         s[20] = hs.stamina;
         s[21] = static_cast<float>(timePreset_);
         s[22] = static_cast<float>(quality_);
-        s[23] = static_cast<float>(currentBledSportPreset_);
+        s[23] = static_cast<float>(currentLacostePreset_);
         s[24] = wheelieDeg;
         s[25] = tireSqueal;
         s[26] = smoothedFps_;
@@ -6572,7 +6572,7 @@ void NativeEngine::RenderFrame(float dtSec)
     glBindTexture(GL_TEXTURE_2D, shadowDepthTex_);
     glUniform1i(pbrLoc_.uShadowMap, 1);
     glUniform1i(pbrLoc_.uAlbedoTex, 0);
-    if (pbrLoc_.uBledSportTex >= 0) glUniform1i(pbrLoc_.uBledSportTex, 2);
+    if (pbrLoc_.uLacosteTex >= 0) glUniform1i(pbrLoc_.uLacosteTex, 2);
     if (pbrLoc_.uEnvMap >= 0 && envCubeTex_)
     {
         glActiveTexture(GL_TEXTURE3);
@@ -6933,7 +6933,7 @@ void NativeEngine::RenderFrame(float dtSec)
             batchTexQuad_.matKind = 0.0f;
         }
 
-        // Render photorealistic LAMA hero in EXACT BledSport tracksuit seated on 2026 TMAX 560 (ZERO robot!)
+        // Render photorealistic LAMA hero in EXACT Lacoste tracksuit seated on 2026 TMAX 560 (ZERO robot!)
         if (activeVehicleIdx_ == 0)
         {
             RenderArticulatedHero(true, tm * Mat4::Translate({0.0f, 0.34f, 0.12f}), false, nullptr);
@@ -7126,7 +7126,7 @@ void NativeEngine::RenderFrame(float dtSec)
     RenderGangMissionWorld(false, nullptr);
     RenderAlgiersStreetRealismV9(false, nullptr);
 
-    // Smooth Anatomical BledSport Hero on foot (ZERO Minecraft blocks — lit cigarette, Krondari knife, or 9mm pistol!)
+    // Smooth Anatomical Lacoste Hero on foot (ZERO Minecraft blocks — lit cigarette, Krondari knife, or 9mm pistol!)
     if (activeVehicleIdx_ == -1)
     {
         RenderArticulatedHero(false, Mat4::Identity(), false, nullptr);
@@ -7576,9 +7576,9 @@ void NativeEngine::RenderHumanMeshTinted(const GpuMesh& mesh, const Mat4& model,
     }
     const Vec3 whiteTint{1.0f, 1.0f, 1.0f};
     const Vec3 suitTint{
-        Lerp(1.0f, Clamp(pal.primary.x * 2.4f + 0.30f, 0.25f, 1.15f), pal.showBledSportBadge ? 0.0f : 0.85f),
-        Lerp(1.0f, Clamp(pal.primary.y * 2.4f + 0.30f, 0.25f, 1.15f), pal.showBledSportBadge ? 0.0f : 0.85f),
-        Lerp(1.0f, Clamp(pal.primary.z * 2.4f + 0.30f, 0.25f, 1.15f), pal.showBledSportBadge ? 0.0f : 0.85f)
+        Lerp(1.0f, Clamp(pal.primary.x * 2.4f + 0.30f, 0.25f, 1.15f), pal.showLacosteBadge ? 0.0f : 0.85f),
+        Lerp(1.0f, Clamp(pal.primary.y * 2.4f + 0.30f, 0.25f, 1.15f), pal.showLacosteBadge ? 0.0f : 0.85f),
+        Lerp(1.0f, Clamp(pal.primary.z * 2.4f + 0.30f, 0.25f, 1.15f), pal.showLacosteBadge ? 0.0f : 0.85f)
     };
     for (const auto& b : mesh.batches)
     {
@@ -7590,9 +7590,9 @@ void NativeEngine::RenderHumanMeshTinted(const GpuMesh& mesh, const Mat4& model,
             case 3: tint = &pal.accent;    break;
             case 4: tint = &pal.skin;      break;
             case 5:
-                // Show TRUE photorealistic emerald/white/navy BledSport crocodile cotton pique texture!
-                tint = (pal.showBledSportBadge && texUploaded_[TEX_BLED_SUIT])
-                     ? (currentBledSportPreset_ == 0 ? &whiteTint : &suitTint)
+                // Show TRUE photorealistic emerald/white/navy Lacoste crocodile cotton pique texture!
+                tint = (pal.showLacosteBadge && texUploaded_[TEX_LACOSTE_SUIT])
+                     ? (currentLacostePreset_ == 0 ? &whiteTint : &suitTint)
                      : &pal.primary;
                 break;
             default: break;
@@ -7642,10 +7642,10 @@ void NativeEngine::RenderAnatomicalHuman(const Mat4& rootMat, const HumanPalette
     const Mat4 torsoBreathM = torsoM * Mat4::Scale({pose.breathScale, 1.0f, pose.breathScale});
     RenderHumanMeshTinted(meshHumanTorso_, torsoBreathM, pal, false, shadowOnly, lightVP);
 
-    // Real crisp embroidered BLED green crocodile logo patch on left chest (-Z) & bold back badge (+Z)!
-    if (pal.showBledSportBadge && !shadowOnly)
+    // Real crisp embroidered LACOSTE green crocodile logo patch on left chest (-Z) & bold back badge (+Z)!
+    if (pal.showLacosteBadge && !shadowOnly)
     {
-        batchTexQuad_.texSlot = TEX_BLED_LOGO;
+        batchTexQuad_.texSlot = TEX_LACOSTE_LOGO;
         batchTexQuad_.roughness = 0.58f;
         batchTexQuad_.metallic = 0.0f;
         batchTexQuad_.matKind = 7.0f;
@@ -7655,7 +7655,7 @@ void NativeEngine::RenderAnatomicalHuman(const Mat4& rootMat, const HumanPalette
             * Mat4::Translate({0.095f, 0.365f, -0.141f})
             * Mat4::RotateY(Core::kPi)
             * Mat4::Scale({0.072f, 0.072f, 1.0f}));
-        // Iconic large embroidered BLED back emblem (crystal-clear in 3rd-person gameplay view!)
+        // Iconic large embroidered LACOSTE back emblem (crystal-clear in 3rd-person gameplay view!)
         RenderBatch(batchTexQuad_, torsoBreathM
             * Mat4::Translate({0.0f, 0.345f, 0.134f})
             * Mat4::Scale({0.175f, 0.175f, 1.0f}));
@@ -7761,9 +7761,9 @@ void NativeEngine::RenderArticulatedHero(bool seatedOnTmax, const Mat4& seatTran
     }
     if (chosenSlot < 0) return; // Wait briefly for GLB stream instead of EVER flashing a robot!
 
-    // v10.0.0: Upgraded BledSport tracksuit shader (matKind = 11.00 .. 11.40) on 14-bone skeletal hero LAMA!
+    // v10.0.0: Upgraded Lacoste tracksuit shader (matKind = 11.00 .. 11.40) on 14-bone skeletal hero LAMA!
     // Preset 0 = iconic royal cobalt/white/black + green croc matching lobby & story intro film; 1..5 switch live!
-    const float heroMatKind = 11.0f + static_cast<float>(Clamp(currentBledSportPreset_, 0, 5)) * 0.08f;
+    const float heroMatKind = 11.0f + static_cast<float>(Clamp(currentLacostePreset_, 0, 5)) * 0.08f;
 
     if (seatedOnTmax)
     {
@@ -7800,7 +7800,7 @@ void NativeEngine::RenderArticulatedHero(bool seatedOnTmax, const Mat4& seatTran
         return;
     }
 
-    // 2. OUTDOORS ON FOOT -> REAL 14-BONE GPU LBS ~20K-TRI HUMAN "LAMA" IN EXACT BLED TRACKSUIT!
+    // 2. OUTDOORS ON FOOT -> REAL 14-BONE GPU LBS ~20K-TRI HUMAN "LAMA" IN EXACT LACOSTE TRACKSUIT!
     //    (v13.0.0: REMOVED dark square shadow box beneath hero! Real 2-Cascade Fast-Z CSM casts crisp 3D human shadow!)
     const float rollZ = Clamp(heroSteerLean_ * 0.45f, -0.11f, 0.11f);
     Core::HumanPoseParams hp = heroBlender_.current;
@@ -7963,10 +7963,10 @@ void NativeEngine::InitAlgerianNpcs()
         SrgbColorToLin(ColorRGBA::FromSRGB8(184, 136, 102)),
         SrgbColorToLin(ColorRGBA::FromSRGB8(152, 108, 78))
     };
-    struct Outfit { ColorRGBA pri, sec, acc, pants; bool bled; int hat; };
+    struct Outfit { ColorRGBA pri, sec, acc, pants; bool lacoste; int hat; };
     const Outfit streetOutfits[8] = {
-        { ColorRGBA::FromSRGB8(0, 122, 68),   ColorRGBA::FromSRGB8(232,236,240), ColorRGBA::FromSRGB8(12,34,74),   ColorRGBA::FromSRGB8(0, 104, 58),  true,  1 }, // BledSport Emerald
-        { ColorRGBA::FromSRGB8(18, 42, 86),   ColorRGBA::FromSRGB8(228,232,236), ColorRGBA::FromSRGB8(210,32,42),  ColorRGBA::FromSRGB8(18, 28, 48),  true,  0 }, // BledSport Navy
+        { ColorRGBA::FromSRGB8(0, 122, 68),   ColorRGBA::FromSRGB8(232,236,240), ColorRGBA::FromSRGB8(12,34,74),   ColorRGBA::FromSRGB8(0, 104, 58),  true,  1 }, // Lacoste Emerald
+        { ColorRGBA::FromSRGB8(18, 42, 86),   ColorRGBA::FromSRGB8(228,232,236), ColorRGBA::FromSRGB8(210,32,42),  ColorRGBA::FromSRGB8(18, 28, 48),  true,  0 }, // Lacoste Navy
         { ColorRGBA::FromSRGB8(32, 36, 44),   ColorRGBA::FromSRGB8(62, 68, 78),  ColorRGBA::FromSRGB8(230,185,32), ColorRGBA::FromSRGB8(28, 32, 38),  false, 0 }, // Algiers charcoal jacket
         { ColorRGBA::FromSRGB8(148, 36, 42),  ColorRGBA::FromSRGB8(236,236,232), ColorRGBA::FromSRGB8(24,28,34),   ColorRGBA::FromSRGB8(36, 52, 84),  false, 0 }, // Belcourt CRB red + jeans
         { ColorRGBA::FromSRGB8(18, 92, 54),   ColorRGBA::FromSRGB8(204,34,38),   ColorRGBA::FromSRGB8(238,238,238),ColorRGBA::FromSRGB8(24, 30, 38),  false, 1 }, // MCA green/red casual
@@ -8007,7 +8007,7 @@ void NativeEngine::InitAlgerianNpcs()
             n.colAccent    = SrgbColorToLin(ColorRGBA::FromSRGB8(224, 212, 48));
             n.colPants     = SrgbColorToLin(ColorRGBA::FromSRGB8(12, 32, 78));
             n.headGear     = 3;
-            n.wearBledSport  = false;
+            n.wearLacoste  = false;
         }
         else
         {
@@ -8017,7 +8017,7 @@ void NativeEngine::InitAlgerianNpcs()
             n.colAccent    = SrgbColorToLin(of.acc);
             n.colPants     = SrgbColorToLin(of.pants);
             n.headGear     = of.hat;
-            n.wearBledSport  = of.bled;
+            n.wearLacoste  = of.lacoste;
         }
         const int idx = static_cast<int>(npcs_.size());
         npcs_.push_back(n);
@@ -8025,7 +8025,7 @@ void NativeEngine::InitAlgerianNpcs()
     };
 
     // 1) Visible right around spawn on Riadh El Feth Esplanade (IMMEDIATE living Algiers atmosphere!)
-    pushSafeNpc(-7.2f,  35.5f,  18.0f, NpcBehavior::TalkingOnPhone,   0, 0, 1.00f); // BledSport guy talking on smartphone!
+    pushSafeNpc(-7.2f,  35.5f,  18.0f, NpcBehavior::TalkingOnPhone,   0, 0, 1.00f); // Lacoste guy talking on smartphone!
     pushSafeNpc( 9.5f,  34.2f, -28.0f, NpcBehavior::TakingPhotoMaqam, 5, 1, 0.97f); // Photographing Maqam Echahid!
     pushSafeNpc(-15.5f, 38.0f,  75.0f, NpcBehavior::CheckingPhone,    1, 2, 1.02f); // Texting on phone!
     pushSafeNpc( 16.5f, 36.8f, -110.f, NpcBehavior::SmokingCasual,    2, 1, 1.03f); // Casual smoke near esplanade
@@ -8175,7 +8175,7 @@ void NativeEngine::InitAlgerianNpcs()
         sn.isSeated = true;
         static constexpr int kSeatCiv[4] = {60, 61, 63, 71};
         sn.extGlbSlot = kSeatCiv[ci % 4];
-        sn.wearBledSport = (ci % 2 == 0);
+        sn.wearLacoste = (ci % 2 == 0);
         sn.headGear = static_cast<int>(ci % 2);
         sn.heightScale = 0.96f + 0.04f * static_cast<float>(ci % 3);
         sn.actionPhase = static_cast<float>(ci) * 1.4f;
@@ -8224,7 +8224,7 @@ void NativeEngine::InitAlgerianNpcs()
             pn.baseBehavior = NpcBehavior::MosquePraying;
             pn.isPraying = true;
             pn.extGlbSlot = -1;
-            pn.wearBledSport = false;
+            pn.wearLacoste = false;
             pn.headGear = 2; // Traditional respectful white Algerian chachia!
             pn.heightScale = isImam ? 1.02f : (0.95f + std::fmod(std::abs(lx * 0.13f + lz * 0.07f), 0.08f));
             pn.actionPhase = phase; // Synchronized congregation Salat rows!
@@ -10369,7 +10369,7 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
                         AppendBoxRaw(vTrashDark, iTrashDark, {bx, by + bs * 0.45f, bz}, {bs, bs * 0.92f, bs * 0.95f}, rng.Range(0.0f, 3.14f), cBag);
                         AppendBoxRaw(vTrashDark, iTrashDark, {bx, by + bs * 0.96f, bz}, {bs * 0.36f, bs * 0.24f, bs * 0.36f}, rng.Range(0.0f, 3.14f), cBag);
                     }
-                    // Flattened discarded cardboard boxes + scattered miniature plastic bottles (Tassili/Narjiss/Rimal)
+                    // Flattened discarded cardboard boxes + scattered miniature plastic bottles (Ifri/Ramy/Hamoud)
                     for (int ki = 0; ki < 2; ++ki)
                     {
                         const float kx = tx + rng.Range(-1.8f, 1.8f);
@@ -10824,20 +10824,20 @@ void NativeEngine::HandleHanoutPurchase(int itemIdx)
     // kind: 0=drink, 1=hot food, 2=local snack/dairy, 3=cafe/atay, 4=rym cigarettes
     struct ProdSpec { int priceDzd; float hpGain; float stamGain; int cigsAdd; int kind; };
     static constexpr ProdSpec kCatalog[14] = {
-        { 150, 25.0f,  30.0f, 0, 0 }, // 0: Sirocco Rimal Beverages
-        { 140, 25.0f,  35.0f, 0, 0 }, // 1: Rimal La Blanche
-        {  60, 20.0f,  45.0f, 0, 0 }, // 2: Tassili Mineral Water
-        { 130, 30.0f,  40.0f, 0, 0 }, // 3: Narjiss Cocktail 1.25L
-        { 190, 40.0f,  35.0f, 0, 0 }, // 4: Camélia Choco 1L
-        {  55, 25.0f,  20.0f, 0, 2 }, // 5: Atlas Yaourt Fraise
-        {  70, 20.0f,  30.0f, 0, 2 }, // 6: MIMO Gaufrette Chocolat
+        { 150, 25.0f,  30.0f, 0, 0 }, // 0: Selecto Hamoud Boualem
+        { 140, 25.0f,  35.0f, 0, 0 }, // 1: Hamoud La Blanche
+        {  60, 20.0f,  45.0f, 0, 0 }, // 2: Ifri Mineral Water
+        { 130, 30.0f,  40.0f, 0, 0 }, // 3: Ramy Cocktail 1.25L
+        { 190, 40.0f,  35.0f, 0, 0 }, // 4: Candia Choco 1L
+        {  55, 25.0f,  20.0f, 0, 2 }, // 5: Soummam Yaourt Fraise
+        {  70, 20.0f,  30.0f, 0, 2 }, // 6: BIMO Gaufrette Chocolat
         {  80, 22.0f,  22.0f, 0, 2 }, // 7: Chips DZ Mahboul
-        { 550, 85.0f,  80.0f, 0, 2 }, // 8: Zaki CEBON Hazelnut Cream
+        { 550, 85.0f,  80.0f, 0, 2 }, // 8: El Mordjene CEBON Hazelnut Cream
         { 100, 55.0f,  35.0f, 0, 1 }, // 9: Garantita chaude + cumin & harissa
         { 160, 70.0f,  45.0f, 0, 1 }, // 10: Mhajeb harine
         { 150, 65.0f,  40.0f, 0, 1 }, // 11: Casse-croute Kachir & Fromage
         { 120, 20.0f, 100.0f, 0, 3 }, // 12: Atay & Qahwa El Bahdja
-        { 320,  5.0f,  15.0f, 5, 4 }, // 13: NOVA 16 Cigarettes (+5 cigs)
+        { 320,  5.0f,  15.0f, 5, 4 }, // 13: RYM 16 Cigarettes (+5 cigs)
     };
     if (itemIdx < 0 || itemIdx >= 14) return;
     const auto& p = kCatalog[itemIdx];

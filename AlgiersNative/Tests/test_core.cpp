@@ -113,7 +113,7 @@ int main()
     Check(golfGTI.GetState().tireSqueal01 > 0.2f, "Handbrake cornering triggers realistic Pacejka tire slip & squeal");
 
     // 4. Hero Character Locomotion, Smoking & 3D Curl-Noise Smoke Simulation
-    std::cout << "\n[4/6] Testing BledSport Hero Smoking & 3D Smoke Particles...\n";
+    std::cout << "\n[4/6] Testing Lacoste Hero Smoking & 3D Smoke Particles...\n";
     HeroControllerCore hero;
     hero.Reset({0.0f, 42.0f, 36.0f}, 0.0f, world);
     SmokingEvents smEv{}; CombatEvents cbEv{};

@@ -34,12 +34,12 @@ import java.util.Locale;
 /**
  * v9.0.0 "EL HOUMA REALISM" — Ultra-polished Native Android Glassmorphic Modals:
  *  1) حانوت عمي عمر (Hanout Ammi Omar): 14 authentic 100% Algerian everyday products with
- *     high-detail photography, live DZD/HP/Stamina/Nova counters, and LIVE offline human-voice
+ *     high-detail photography, live DZD/HP/Stamina/Rym counters, and LIVE offline human-voice
  *     LAMA ↔ عمي عمر Arabic/Darija dialogue with bilingual subtitles!
  *  2) معرض المركبات (Algiers Vehicle Showroom): Visual 3D PBR preview cards for Yamaha TMAX 560,
  *     VMS Driver 150, VMS Coxi 115, VMS Jockey 125 + 3 bonus CC0 bikes & 30 Algerian cars — 1-tap SPAWN!
  *  3) الأسلحة والمعدات (Weapon Armory): Visual cards for Krondari Knife, 9mm Pistol (+ 1-tap Ammo Buy),
- *     NOVA Algerian Cigarettes, and Unarmed — 1-tap EQUIP!
+ *     RYM 16 Algerian Cigarettes, and Unarmed — 1-tap EQUIP!
  *
  * Strictly 100% native Android views, zero WebView, zero Google TTS SDK.
  */
@@ -130,20 +130,20 @@ public final class AlgiersShowroomDialogs {
     }
 
     private static final HanoutItem[] HANOUT_CATALOG = {
-        new HanoutItem(0,  1, "سيروكو تفاح بارد",      "Sirocco 1L (Cold)",       "رمال للمشروبات · 1878",   "textures/shop/prod_sirocco.jpg",    "🔥 الأكثر طلباً", 150, 25, 30, 0),
-        new HanoutItem(1,  1, "ليمون رمال",          "Rimal Lemonade",       "رمال للمشروبات · الجزائر","textures/shop/prod_rimal.jpg",     "❄️ مثلّجة",       140, 25, 35, 0),
-        new HanoutItem(2,  1, "ماء معدني تاسيلي",       "Tassili Mineral Water 1.5L", "بجاية · جرجرة",        "textures/shop/prod_tassili.jpg",       "💧 طبيعي",        60,  20, 45, 0),
-        new HanoutItem(3,  1, "عصير نرجس برتقال",      "Narjiss Juice Orange",       "نرجس · صناعة جزائرية", "textures/shop/prod_narjiss.jpg",       "🍊 طازج",         130, 30, 40, 0),
-        new HanoutItem(4,  3, "كاميليا شوكو",           "Camélia Choco 1L",         "كاميليا · الجزائر",      "textures/shop/prod_camelia.jpg",     "🍫 لذيذ",         190, 40, 35, 0),
-        new HanoutItem(5,  3, "ياغورت أطلس",          "Atlas Yogurt Pack",     "أقبو · أطلس",         "textures/shop/prod_atlas.jpg",    "🥛 أصلي",         55,  25, 20, 0),
-        new HanoutItem(6,  3, "ميمو قوفريط وشكولاطة",  "MIMO Wafer & Biscuits",   "ميمو · منذ 1982",      "textures/shop/prod_mimo.jpg",       "⭐ كلاسيكي",      70,  20, 30, 0),
+        new HanoutItem(0,  1, "سيلكتو تفاح بارد",      "Selecto 1L (Cold)",       "حمود بوعلام · 1878",   "textures/shop/prod_selecto.jpg",    "🔥 الأكثر طلباً", 150, 25, 30, 0),
+        new HanoutItem(1,  1, "حمود البيضاء",          "Hamoud La Blanche",       "حمود بوعلام · الجزائر","textures/shop/prod_hamoud.jpg",     "❄️ مثلّجة",       140, 25, 35, 0),
+        new HanoutItem(2,  1, "ماء معدني إيفري",       "Ifri Mineral Water 1.5L", "بجاية · جرجرة",        "textures/shop/prod_ifri.jpg",       "💧 طبيعي",        60,  20, 45, 0),
+        new HanoutItem(3,  1, "عصير رامي برتقال",      "Ramy Juice Orange",       "رامي · صناعة جزائرية", "textures/shop/prod_ramy.jpg",       "🍊 طازج",         130, 30, 40, 0),
+        new HanoutItem(4,  3, "كانديا شوكو",           "Candia Choco 1L",         "تريفل · الجزائر",      "textures/shop/prod_candia.jpg",     "🍫 لذيذ",         190, 40, 35, 0),
+        new HanoutItem(5,  3, "ياغورت صومام",          "Soummam Yogurt Pack",     "أقبو · صومام",         "textures/shop/prod_soummam.jpg",    "🥛 أصلي",         55,  25, 20, 0),
+        new HanoutItem(6,  3, "بيمو قوفريط وشكولاطة",  "BIMO Wafer & Biscuits",   "بيمو · منذ 1982",      "textures/shop/prod_bimo.jpg",       "⭐ كلاسيكي",      70,  20, 30, 0),
         new HanoutItem(7,  3, "شيبس محبوبي حار",       "Algerian Crispy Chips",   "سناك الحومة 100%",     "textures/shop/prod_chips.jpg",      "🌶️ مقرمش",        80,  22, 22, 0),
-        new HanoutItem(8,  3, "كريمة ذاكي بالبندق", "Zaki CEBON",       "ذاكي · عالمية!",      "textures/shop/prod_zaki.jpg", "👑 فاخرة",        550, 85, 80, 0),
+        new HanoutItem(8,  3, "كريمة المرجان بالبندق", "El Mordjene CEBON",       "سيبون · عالمية!",      "textures/shop/prod_elmordjene.jpg", "👑 فاخرة",        550, 85, 80, 0),
         new HanoutItem(9,  2, "كارانطيطا بالكمون",     "Hot Garantita Sandwich",  "سخونة بالهريسة",       "textures/shop/prod_garantita.jpg",  "🔥 سخونة",        100, 55, 35, 0),
         new HanoutItem(10, 2, "محاجب حارين",           "Spicy Mhajeb (x2)",       "بصل وطماطم وهريسة",    "textures/shop/prod_mhajeb.jpg",     "🌶️ تفور!",        160, 70, 45, 0),
         new HanoutItem(11, 2, "كاشير وفرماج في مطلوع", "Kachir & Cheese Baguette","فطور ولاد الحومة",     "textures/shop/prod_kachir.jpg",     "🥖 مشبع",         150, 65, 40, 0),
         new HanoutItem(12, 4, "أتاي بالنعناع وقهوة",   "Mint Tea & Espresso",     "قهوة البهجة مضبوطة",   "textures/shop/prod_cafe_atay.jpg",  "⚡ طاقة 100%",    120, 20, 100, 0),
-        new HanoutItem(13, 4, "دخان نوفا (باكي)",    "NOVA Algerian Pack",    "نوفا · +5 سجائر",      "textures/shop/prod_nova.jpg",    "🚬 +5 سجائر",     320, 5,  15, 5),
+        new HanoutItem(13, 4, "دخان ريم 16 (باكي)",    "RYM 16 Algerian Pack",    "SNTA · +5 سجائر",      "textures/shop/prod_cig_rym.jpg",    "🚬 +5 سجائر",     320, 5,  15, 5),
     };
 
     public static void openHanoutAmmiOmar(Context ctx, Host host) {
@@ -189,7 +189,7 @@ public final class AlgiersShowroomDialogs {
         header.addView(btnClose);
         root.addView(header, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // ---- Live Stats Strip (DZD, HP, Stamina, Nova Cigarettes) ----
+        // ---- Live Stats Strip (DZD, HP, Stamina, Rym Cigarettes) ----
         LinearLayout statBar = new LinearLayout(ctx);
         statBar.setOrientation(LinearLayout.HORIZONTAL);
         statBar.setGravity(Gravity.CENTER_VERTICAL);
@@ -292,7 +292,7 @@ public final class AlgiersShowroomDialogs {
             tvDzd.setText(String.format(Locale.US, "💰 %,d دج", dzd));
             tvHp.setText(String.format(Locale.US, "❤️ صحة %d%%", hp));
             tvStam.setText(String.format(Locale.US, "⚡ طاقة %d%%", st));
-            tvCigs.setText(String.format(Locale.US, "🚬 نوفا: %d", cigs));
+            tvCigs.setText(String.format(Locale.US, "🚬 ريم: %d", cigs));
         };
 
         final Runnable[] rebuildGrid = new Runnable[1];
@@ -350,7 +350,7 @@ public final class AlgiersShowroomDialogs {
         final AlgiersAudioManager audio = host.getAudio();
         final AlgiersAudioManager.HanoutVoiceListener vl = (code, speaker, ar, en) -> ui.post(() -> {
             boolean isLama = speaker.contains("LAMA");
-            tvAvatar.setText(isLama ? "👟" : "🧔🏻‍♂️");
+            tvAvatar.setText(isLama ? "🐊" : "🧔🏻‍♂️");
             tvSpeaker.setText(speaker + "  ·  🔊 صوت بشري مباشر");
             tvSpeaker.setTextColor(isLama ? 0xFF56E8A2 : 0xFFFACA16);
             tvLineAr.setText("«" + ar + "»");
@@ -804,7 +804,7 @@ public final class AlgiersShowroomDialogs {
         int res  = tel.length > 14  ? Math.round(tel[14]) : 0;
         int cigs = tel.length > 190 ? Math.round(tel[190]) : 0;
         TextView tvStatus = makeStatBadge(ctx,
-                String.format(Locale.US, "💰 الرصيد: %,d دج    ·    🔫 ذخيرة 9mm: %d / %d    ·    🚬 نوفا: %d", dzd, mag, res, cigs),
+                String.format(Locale.US, "💰 الرصيد: %,d دج    ·    🔫 ذخيرة 9mm: %d / %d    ·    🚬 ريم: %d", dzd, mag, res, cigs),
                 0xCC1E1216, 0xFFFACA16);
         LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         stLp.topMargin = dp(ctx, 8);
@@ -842,7 +842,7 @@ public final class AlgiersShowroomDialogs {
             ui.postDelayed(() -> {
                 float[] t2 = host.getTelemetry();
                 tvStatus.setText(String.format(Locale.US,
-                        "💰 الرصيد: %,d دج    ·    🔫 ذخيرة 9mm: %d / %d    ·    🚬 نوفا: %d",
+                        "💰 الرصيد: %,d دج    ·    🔫 ذخيرة 9mm: %d / %d    ·    🚬 ريم: %d",
                         t2.length > 105 ? Math.round(t2[105]) : 0L,
                         t2.length > 13 ? Math.round(t2[13]) : 0,
                         t2.length > 14 ? Math.round(t2[14]) : 0,
@@ -860,8 +860,8 @@ public final class AlgiersShowroomDialogs {
 
         LinearLayout row2 = new LinearLayout(ctx);
         row2.setOrientation(LinearLayout.HORIZONTAL);
-        row2.addView(buildWeaponCard(ctx, host, dlg, 3, "سيجارة نوفا", "NOVA Algerian Cigarette",
-                "textures/shop/prod_nova.jpg", "🚬 إشعال وتدخين · متبقي " + cigs, 18, 90, curSmoke != 0, null),
+        row2.addView(buildWeaponCard(ctx, host, dlg, 3, "دخان ريم 16 (سيجارة)", "RYM 16 Algerian Cigarette",
+                "textures/shop/prod_cig_rym.jpg", "🚬 إشعال وتدخين · متبقي " + cigs, 18, 90, curSmoke != 0, null),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         addHSpacer(ctx, row2, 10);
         row2.addView(buildWeaponCard(ctx, host, dlg, 0, "بدون سلاح (يدين)", "Unarmed / Street Boxing",

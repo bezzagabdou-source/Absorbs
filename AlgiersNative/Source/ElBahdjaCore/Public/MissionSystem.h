@@ -13,7 +13,7 @@ namespace ElBahdja::Core
 // ============================================================================
 // MissionSystem.h — v7.0.0 ULTRA · "LAMA" 24-Mission GTA Algiers Gang Campaign
 //
-// Protagonist: LAMA (wears the iconic White/Cobalt-Blue/Black BledSport tracksuit)
+// Protagonist: LAMA (wears the iconic White/Cobalt-Blue/Black Lacoste tracksuit)
 // Every gang mission runs a true GTA 3-stage open-world loop:
 //   Stage 0 (DriveToMeet)    -> Drive by car/TMAX to pulsing golden GPS beacon
 //   Stage 1 (ParleyDialogue) -> Meet live 3D gang crew + neural AI Arabic voice
@@ -94,7 +94,7 @@ struct EconomySaveData
     int completedMissions = 0;
     int turboLevel = 0;           // 0..3
     int tmaxTuneLevel = 0;        // 0..3
-    int unlockedOutfitsMask = 1;  // BledSport presets
+    int unlockedOutfitsMask = 1;  // Lacoste presets
     uint32_t collectedPickupsMask = 0;
 };
 
@@ -444,7 +444,7 @@ public:
         return dirty;
     }
 
-    // Shop purchase actions (itemId: 1=Car Turbo Upgrade, 2=TMAX Sport Tune, 3=BledSport Outfit Pack)
+    // Shop purchase actions (itemId: 1=Car Turbo Upgrade, 2=TMAX Sport Tune, 3=Lacoste Outfit Pack)
     bool PurchaseUpgrade(int itemId, int& ioEngineDinar) noexcept
     {
         int cost = 0;

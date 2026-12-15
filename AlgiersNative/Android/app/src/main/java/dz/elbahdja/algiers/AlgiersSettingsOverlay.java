@@ -24,7 +24,7 @@ import java.util.Locale;
 /**
  * Massive, ultra-modern, transparent glassmorphic Settings & 26-Vehicle Garage Menu
  * for ALGER HOMTI v4.0.0 ULTRA (6 tabs: Graphics, Audio/Adhan, Controls, World/Teleport,
- * Garage/BledSport, Language & Diagnostics). Lets the sunlit live 3D Algiers world shine behind!
+ * Garage/Lacoste, Language & Diagnostics). Lets the sunlit live 3D Algiers world shine behind!
  */
 public final class AlgiersSettingsOverlay extends FrameLayout {
 
@@ -83,7 +83,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
     private boolean curAutoFpsGuard = false; // Default OFF: launch EVERY phone on maximum Ultra 4K!
     private int curTime = 0;
     private int curWeather = 0;
-    private int curBledSport = 0;
+    private int curLacoste = 0;
     private int curHeroStyle = 0;
     private int curGarageVeh = 0;
     private boolean curWaterUltra = true;
@@ -131,13 +131,13 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         "🛵 36. VMS Jockey 125 · جوكي 125 (جديد v9!)"
     };
 
-    private static final String[] BLED_NAMES = {
-        "👟 أخضر كلاسيكي بلِد سبورت (أصلي)",
-        "👟 أزرق بحري العاصمة (Navy)",
-        "👟 أبيض لؤلؤي · البهجة",
-        "👟 أسود ليلي · Midnight",
-        "👟 عنابي وذهبي · Royal",
-        "👟 أزرق سماوي · المتوسط"
+    private static final String[] LACOSTE_NAMES = {
+        "🐊 أخضر كلاسيكي لاكوست (أصلي)",
+        "🐊 أزرق بحري العاصمة (Navy)",
+        "🐊 أبيض لؤلؤي · البهجة",
+        "🐊 أسود ليلي · Midnight",
+        "🐊 عنابي وذهبي · Royal",
+        "🐊 أزرق سماوي · المتوسط"
     };
 
     private static final String[] TELEPORT_NAMES = {
@@ -410,8 +410,8 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
             curNpcs = v;
             cb.onSettingChanged(NativeBridge.SET_NPC_DENSITY, v);
         });
-        addChoiceRow("مظهر البطل LAMA الواقعي (بشري 100% — بدلة بلِد سبورت)",
-                new String[]{"LAMA 👟", "كاجوال", "ستريت", "كلاسيك"},
+        addChoiceRow("مظهر البطل LAMA الواقعي (بشري 100% — بدلة لاكوست)",
+                new String[]{"LAMA 🐊", "كاجوال", "ستريت", "كلاسيك"},
                 curHeroStyle, idx -> {
                     curHeroStyle = idx;
                     cb.onSettingChanged(NativeBridge.SET_HERO_STYLE, idx);
@@ -568,18 +568,18 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
     }
 
     private void buildGarageTab() {
-        addSectionTitle("👟  بدلات بلِد سبورت (BledSport) الأصلية للبطل");
-        for (int i = 0; i < BLED_NAMES.length; i++) {
+        addSectionTitle("🐊  بدلات لاكوست (Lacoste) الأصلية للبطل");
+        for (int i = 0; i < LACOSTE_NAMES.length; i++) {
             final int li = i;
-            boolean sel = (li == curBledSport);
-            Button b = makeGlassPill(BLED_NAMES[i] + (sel ? "  ✓" : ""),
+            boolean sel = (li == curLacoste);
+            Button b = makeGlassPill(LACOSTE_NAMES[i] + (sel ? "  ✓" : ""),
                     sel ? 0xCC008646 : 0x770C2336,
                     sel ? 0xFFFACA16 : 0x6658B88A,
                     Color.WHITE);
             b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
             b.setOnClickListener(v -> {
-                curBledSport = li;
-                cb.onSettingChanged(NativeBridge.SET_BLED_PRESET, li);
+                curLacoste = li;
+                cb.onSettingChanged(NativeBridge.SET_LACOSTE_PRESET, li);
                 rebuildTabContent();
             });
             contentCol.addView(b, matchWrapLp(0, 0, 0, (int)(5 * dp)));
@@ -608,7 +608,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         });
         contentCol.addView(bTmax, matchWrapLp(0, 0, 0, (int)(5 * dp)));
 
-        Button bLac = makeGlassPill("👟 فتح حزمة أزياء بلِد سبورت الكاملة — 1,500 دج", 0xBB103A2E, 0xFF5AF2A2, Color.WHITE);
+        Button bLac = makeGlassPill("🐊 فتح حزمة أزياء لاكوست الكاملة — 1,500 دج", 0xBB103A2E, 0xFF5AF2A2, Color.WHITE);
         bLac.setOnClickListener(v -> {
             cb.onSettingChanged(NativeBridge.SET_SHOP_BUY, 3f);
             postDelayed(this::rebuildTabContent, 160L);

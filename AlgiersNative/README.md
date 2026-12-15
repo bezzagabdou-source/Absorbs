@@ -30,7 +30,7 @@
 | :---: | :---: |
 | ![Panorama](Content/Renders/render_algiers_panorama.png) | ![Landmarks](Content/Renders/render_landmarks_sheet.png) |
 
-| البطل بلباس BledSport + TMAX 560 + السيارات | سكين كرونداري + مسدس 9mm |
+| البطل بلباس Lacoste + TMAX 560 + السيارات | سكين كرونداري + مسدس 9mm |
 | :---: | :---: |
 | ![Hero & Vehicles](Content/Renders/render_hero_vehicles_sheet.png) | ![Weapons](Content/Renders/render_weapons_sheet.png) |
 
@@ -44,8 +44,8 @@
 - **الأحياء والشوارع**: رياض الفتح، المدنية، غابة الأقواس، بلوزداد/بلكور، حديقة التجارب بالحامة، دروج القصبة (*زناقي ودروج*)، وخليج الجزائر.
 - **التفاصيل الجزائرية**: عمارات بيضاء بشرفات حديدية زرقاء، مكيفات هوائية خارجية (*AC*)، صحون هوائية (*paraboles*)، خزانات ماء زرقاء، **مقهى البهجة** وحانوت أصيل، أشجار نخيل، أعمدة إنارة، **ممهلات (*dodanes*)** صفراء وسوداء، إشارات مرور، وجداريات و**غرافيتي جزائري واقعي** عالي الدقة (`T_Algiers_GraffitiMural_D.png`, `T_Algiers_GraffitiStreet2_D.png`).
 
-### 2. الشخصية الرئيسية بلباس BledSport الكامل
-- بدلة رياضية **BledSport** (أخضر زمردي/أبيض/كحلي مع شارة التمساح)، حذاء رياضي أبيض، وقبعة.
+### 2. الشخصية الرئيسية بلباس Lacoste الكامل
+- بدلة رياضية **Lacoste** (أخضر زمردي/أبيض/كحلي مع شارة التمساح)، حذاء رياضي أبيض، وقبعة.
 - **التدخين وإشعال السجائر**: دورة حالات كاملة (*إخراج السيجارة ← شرارة الولاعة ← اشتعال اللهب ← سحب النفس ← نفث دخان ثلاثي الأبعاد حقيقي* عبر **240 جسيم 3D** بمحاكاة **Curl-Noise 3D** + شيدر `VolumetricSmoke3D.usf`).
 - **الأسلحة**:
   - **سكين كرونداري (Okapi KO9070)** بمقبض خشب الكرز، هلال و3 نجوم نحاسية، حلقة القفل العلوية، وصوت الطقطقة المعدنية المميزة من **3 درجات (*CLACK-CLACK-CLACK*)** (`sfx_krondari_ratchet.wav`).
@@ -87,7 +87,7 @@ AlgiersNative/
 │   ├── AlgiersAtmosphere.usf          # سماء وضوء متوسطي زاهي + ACES
 │   ├── VolumetricSmoke3D.usf          # دخان السجائر 3D بضوضاء Curl
 │   ├── GraffitiDecalPBR.usf           # إسقاط غرافيتي متآكل على الجص
-│   ├── BledSportFabricPBR.usf           # نسيج قطن Piqué بلمعة Sheen
+│   ├── LacosteFabricPBR.usf           # نسيج قطن Piqué بلمعة Sheen
 │   └── CarClearcoatDZ.usf             # طلاء سيارات مزدوج الطبقة Clearcoat
 ├── Source/
 │   ├── ElBahdja.Target.cs / ElBahdjaEditor.Target.cs
@@ -98,7 +98,7 @@ AlgiersNative/
 │       ├── ElBahdjaModule             # تسجيل الشيدرات /Project/ElBahdja
 │       ├── ElBahdjaGameMode           # تبديل سلس بين المشي / TMAX / السيارات
 │       ├── AlgiersWorldGenerator      # توليد التضاريس والمعالم والمباني والطرق والممهلات
-│       ├── AlgiersHeroCharacter       # البطل بلباس BledSport وحركة الدروج
+│       ├── AlgiersHeroCharacter       # البطل بلباس Lacoste وحركة الدروج
 │       ├── SmokingComponent           # التدخين وإشعال السجائر والـ 3D Smoke
 │       ├── ArsenalComponent           # سكين الكرونداري ومسدس 9mm والفوارغ
 │       ├── TMAXMotorcyclePawn         # دراجة Yamaha TMAX 560 بميلان 46° و FOV ديناميكي

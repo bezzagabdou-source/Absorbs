@@ -36,7 +36,7 @@ All **96 external `.glb` models** (`1,855,618` total triangles) downloaded durin
 
 - **Core architectural, street, signage, license plate, and `shop/` (`حانوت عمي عمر`) card textures:**
   - **Author / Generator:** ALGER HOMTI / El Bahdja Project (`Tools/generate_pbr_maps.py`, `Content/Textures/`)
-  - **License:** Project Original (note: hero tracksuit graphic `T_Lama_Bled_Back.jpg` is maintained in an isolated replaceable texture slot; Phase 3 adds a user-swappable decal/logo slot so releases can freely use original branding without third-party trademarks).
+  - **License:** Project Original (note: hero tracksuit graphic `T_Lama_Lacoste_Back.jpg` is maintained in an isolated replaceable texture slot; Phase 3 adds a user-swappable decal/logo slot so releases can freely use original branding without third-party trademarks).
 - **Upcoming Phase 2 CC0 PBR Material Sources (Reserved):**
   - [Poly Haven](https://polyhaven.com/license) — `CC0-1.0` Public Domain (asphalt, plaster, limestone, concrete, soil, HDRI sky references)
   - [ambientCG](https://ambientcg.com/) — `CC0-1.0` Public Domain (Normal / Roughness / AO PBR texture sets)
