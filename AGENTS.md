@@ -17,7 +17,7 @@ PostgreSQL (Drizzle), Firebase Auth, Vercel. لا تبعيات جديدة إلا
 ## بنية سريعة
 - الصفحات: `src/app/**` — التطبيق: `src/app/app/**` — API: `src/app/api/**`
 - المحركات: `src/lib/{smith,apex,brain}/**` · `gemini.ts` · `fusion.ts` · `titan.ts` · `mind.ts`
-- الاختبارات الفعلية: `scripts/**` (`smoke:smith`, `smoke:apex`, `smoke:code`, `test:kb`, `preflight`)
+- الاختبارات الفعلية: `scripts/**` (`smoke:smith`, `smoke:apex`, `smoke:code`, `smoke:world`, `test:kb`, `preflight`)
 
 ## تعريف «منجز»
 - `tsc` + `lint` + `next build` بلا أخطاء
