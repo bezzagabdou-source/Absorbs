@@ -128,7 +128,7 @@ enum SettingKey : int
     SET_NITRO_TRIGGER   = 18, // 0/1 hold turbo nitro boost
     SET_HEADLIGHTS      = 19, // 0/1 or -1 toggle vehicle headlights
     SET_POLICE_SIREN    = 20, // 0/1 or -1 toggle DGSN police siren/strobe
-    SET_CAM_VIEW_MODE   = 21, // 0=3rd, 1=close, 2=hood, -1=cycle
+    SET_CAM_VIEW_MODE   = 21, // 0=3rd, 1=close, 2=hood, 3=cockpit, 4=far, 5=side, 6=orbit, -1=cycle
     SET_SALAT_SELECT    = 22, // 0=Fajr, 1=Dhuhr, 2=Asr, 3=Maghrib, 4=Isha
     SET_SALAT_ACTION    = 23, // 1=Start, 2=NextRukn, 3=Cancel
     SET_SALAT_AUTO      = 24, // 0=Manual, 1=Auto-guided
@@ -974,7 +974,7 @@ private:
     float nitroBurstT_ = 0.0f;
     bool headlightsOn_ = false;
     bool sirenOn_ = false;
-    int camViewMode_ = 0;        // 0=3rd person, 1=Close cinematic, 2=Hood/1st person
+    int camViewMode_ = 0;        // 0=3rd, 1=Close, 2=Hood, 3=Cockpit/FP, 4=Far, 5=Side, 6=Orbit (Phase 4: 7 modes)
     float mountAnimT_ = 0.0f;
     float muzzleFlashT_ = 0.0f;
     Core::Vec3 muzzleFlashPos_{0, 0, 0};

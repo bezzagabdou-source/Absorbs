@@ -90,7 +90,9 @@ public final class AlgiersHudOverlay extends View {
 
     private static final String[] TIME_LABELS = {"☀️ ظهر", "🌅 غروب", "🌙 ليل", "🌄 فجر"};
     private static final String[] QUAL_LABELS = {"منخفض", "متوسط", "عالي", "4K فائق"};
-    private static final String[] CAM_LABELS  = {"📷 متابعة", "📷 قريبة", "📷 مقصورة", "📷 سينما"};
+    private static final String[] CAM_LABELS  = {
+            "📷 متابعة", "📷 قريبة", "📷 غطاء", "📷 مقصورة", "📷 بعيدة", "📷 جانبية", "📷 سينما"
+    };
 
     private static final class TouchBtn {
         final String id;
@@ -242,7 +244,7 @@ public final class AlgiersHudOverlay extends View {
         if (ctxKey == 0 || ctxKey == 5) {
             addPill("lacoste", "🐊 بدلة", "", rx - 56f * dp, topY, 56f * dp, pillH, 0x99004A28, 0xCC18DC72, false);
         } else if (ctxKey == 10 || ctxKey == 20) {
-            int camM = Math.max(0, Math.min(3, Math.round(tel.length > 109 ? tel[109] : 0)));
+            int camM = Math.max(0, Math.min(6, Math.round(tel.length > 109 ? tel[109] : 0)));
             addPill("cam", CAM_LABELS[camM], "", rx - 62f * dp, topY, 62f * dp, pillH, 0x99102A42, 0xCC74D4FF, false);
         }
 
@@ -1061,7 +1063,7 @@ public final class AlgiersHudOverlay extends View {
     private void drawButtons(Canvas c, int mode, int weapon) {
         int timeIdx = Math.max(0, Math.round(tel[21])) % 4;
         int qualIdx = Math.max(0, Math.min(3, Math.round(tel.length > 125 ? tel[125] : tel[22])));
-        int camIdx  = Math.max(0, Math.min(3, Math.round(tel.length > 109 ? tel[109] : 0)));
+        int camIdx  = Math.max(0, Math.min(6, Math.round(tel.length > 109 ? tel[109] : 0)));
         boolean hlOn = (tel.length > 107 && tel[107] > 0.5f);
         boolean srOn = (tel.length > 108 && tel[108] > 0.5f);
 

@@ -4022,8 +4022,8 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
             sirenOn_ = (value < -0.5f) ? !sirenOn_ : (value > 0.5f);
             break;
         case SET_CAM_VIEW_MODE:
-            camViewMode_ = (value < -0.5f) ? ((camViewMode_ + 1) % 3)
-                                           : Clamp(static_cast<int>(std::round(value)), 0, 2);
+            camViewMode_ = (value < -0.5f) ? ((camViewMode_ + 1) % 7)
+                                           : Clamp(static_cast<int>(std::round(value)), 0, 6);
             break;
         case SET_SALAT_SELECT:
             salat_.SelectPrayer(static_cast<Core::PrayerType>(Clamp(static_cast<int>(std::round(value)), 0, 4)));
@@ -6166,7 +6166,10 @@ void NativeEngine::StepSimulation(float dt)
 void NativeEngine::UpdateCamera(float dt)
 {
     Vec3 focus = hero_.GetState().position + Vec3{0, 1.55f, 0};
-    float dist = (camViewMode_ == 1) ? 3.1f : ((camViewMode_ == 2) ? 1.75f : 4.55f);
+    float dist = (camViewMode_ == 1) ? 3.1f
+               : ((camViewMode_ == 2) ? 1.75f
+               : ((camViewMode_ == 4) ? 7.60f
+               : ((camViewMode_ == 3) ? 0.05f : 4.55f)));
     float desiredFov = userFovDeg_;
     float desiredPitch = Clamp(camPitchRad_ - camRecoilPitch_, -0.35f, 0.92f);
 
@@ -6196,12 +6199,24 @@ void NativeEngine::UpdateCamera(float dt)
     {
         const auto& ts = tmax_.GetState();
         const float swoop = mountAnimT_ * 1.4f;
-        focus = ts.position + Vec3{0, (camViewMode_ == 2) ? 1.48f : 1.25f, 0};
+        const bool camCockpitT = (camViewMode_ == 3);
+        const Vec3 tfwd{std::sin(ts.yawRad), 0.0f, -std::cos(ts.yawRad)};
+        focus = ts.position + Vec3{0, (camViewMode_ == 2) ? 1.48f : (camCockpitT ? 1.34f : 1.25f), 0}
+              + (camCockpitT ? tfwd * 2.6f : Vec3{0, 0, 0});
         dist = (camViewMode_ == 2) ? 0.55f
-             : ((camViewMode_ == 1) ? 3.45f : 4.75f) + Clamp(ts.speedKmh / 160.0f, 0.0f, 1.0f) * 1.05f + swoop;
+             : camCockpitT ? 2.45f
+             : (camViewMode_ == 4) ? (10.6f + Clamp(ts.speedKmh / 160.0f, 0.0f, 1.0f) * 1.45f + swoop)
+             : (camViewMode_ == 6) ? (8.20f + Clamp(ts.speedKmh / 160.0f, 0.0f, 1.0f) * 1.10f + swoop)
+             : (((camViewMode_ == 1) ? 3.45f : 4.75f) + Clamp(ts.speedKmh / 160.0f, 0.0f, 1.0f) * 1.05f + swoop);
+        if (camCockpitT) desiredPitch = Clamp(desiredPitch, -0.12f, 0.12f);
         desiredFov = Lerp(userFovDeg_ + 2.0f, userFovDeg_ + 18.0f, Clamp(ts.speedKmh / 165.0f, 0.0f, 1.0f))
                    + ((nitroHeld_ && nitro01_ > 0.05f) ? 6.5f : 0.0f);
-        if (autoCamFollow_ && camDragIdleTimer_ > 0.9f && (ts.speedKmh > 2.5f || camViewMode_ == 2))
+        if (camViewMode_ == 6 && camDragIdleTimer_ > 0.9f)
+        {
+            camYawRad_ += dt * 0.24f; // driving orbit
+        }
+        else if (autoCamFollow_ && camDragIdleTimer_ > 0.9f &&
+                 (ts.speedKmh > 2.5f || camViewMode_ == 2 || camViewMode_ == 3))
         {
             camYawRad_ += WrapAngleDiff(ts.yawRad, camYawRad_) * Clamp(dt * 5.2f, 0.0f, 1.0f);
         }
@@ -6211,13 +6226,23 @@ void NativeEngine::UpdateCamera(float dt)
         const auto& cs = cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState();
         const float swoop = mountAnimT_ * 1.8f;
         const Vec3 cfwd{std::sin(cs.yawRad), 0, -std::cos(cs.yawRad)};
-        focus = cs.position + Vec3{0, (camViewMode_ == 2) ? 1.42f : 1.55f, 0} +
-                ((camViewMode_ == 2) ? cfwd * 0.45f : Vec3{0, 0, 0});
+        const bool camCockpitC = (camViewMode_ == 3);
+        focus = cs.position + Vec3{0, (camViewMode_ == 2) ? 1.42f : (camCockpitC ? 1.14f : 1.55f), 0} +
+                ((camViewMode_ == 2) ? cfwd * 0.45f : (camCockpitC ? cfwd * 4.0f : Vec3{0, 0, 0}));
         dist = (camViewMode_ == 2) ? 0.35f
-             : ((camViewMode_ == 1) ? 4.85f : 6.65f) + Clamp(cs.speedKmh / 180.0f, 0.0f, 1.0f) * 1.25f + swoop;
+             : camCockpitC ? 3.85f
+             : (camViewMode_ == 4) ? (11.0f + Clamp(cs.speedKmh / 180.0f, 0.0f, 1.0f) * 1.55f + swoop)
+             : (camViewMode_ == 6) ? (8.60f + Clamp(cs.speedKmh / 180.0f, 0.0f, 1.0f) * 1.15f + swoop)
+             : (((camViewMode_ == 1) ? 4.85f : 6.65f) + Clamp(cs.speedKmh / 180.0f, 0.0f, 1.0f) * 1.25f + swoop);
+        if (camCockpitC) desiredPitch = Clamp(desiredPitch, -0.12f, 0.12f);
         desiredFov = Lerp(userFovDeg_, userFovDeg_ + 15.0f, Clamp(cs.speedKmh / 175.0f, 0.0f, 1.0f))
                    + ((nitroHeld_ && nitro01_ > 0.05f) ? 6.5f : 0.0f);
-        if (autoCamFollow_ && camDragIdleTimer_ > 0.9f && (cs.speedKmh > 2.5f || camViewMode_ == 2))
+        if (camViewMode_ == 6 && camDragIdleTimer_ > 0.9f)
+        {
+            camYawRad_ += dt * 0.22f; // driving orbit
+        }
+        else if (autoCamFollow_ && camDragIdleTimer_ > 0.9f &&
+                 (cs.speedKmh > 2.5f || camViewMode_ == 2 || camViewMode_ == 3))
         {
             camYawRad_ += WrapAngleDiff(cs.yawRad, camYawRad_) * Clamp(dt * 4.8f, 0.0f, 1.0f);
         }
@@ -6249,9 +6274,32 @@ void NativeEngine::UpdateCamera(float dt)
         desiredPitch = std::min(desiredPitch, 0.28f);
     }
 
+    // Phase 4 (7 cameras): on-foot extended modes 3..6 — FP, far, side, orbit.
+    if (activeVehicleIdx_ < 0 && !salat_.IsActiveOrCompleted() && !sittingInCafe_)
+    {
+        if (camViewMode_ == 3)
+        {
+            // True first-person on foot: camera at eye height, free user pitch.
+            focus = hero_.GetState().position + Vec3{0.0f, 1.62f - 0.42f * heroCrouch01_, 0.0f};
+            dist = 0.05f;
+            desiredFov = userFovDeg_ + 6.0f;
+            desiredPitch = Clamp(camPitchRad_ - camRecoilPitch_, -1.15f, 1.15f);
+        }
+        else if (camViewMode_ == 4) { dist = 7.60f; } // far cinematic chase
+        else if (camViewMode_ == 5) { dist = 5.60f; } // side tracking (90° arm below)
+        else if (camViewMode_ == 6)
+        {
+            // Slow hands-off cinematic orbit (paused while the user drags).
+            dist = 6.40f;
+            if (camDragIdleTimer_ > 0.9f) camYawRad_ += dt * 0.26f;
+        }
+    }
+
     const float cp = std::cos(desiredPitch);
     const float sp = std::sin(desiredPitch);
-    const Vec3 back{-std::sin(camYawRad_) * cp, sp, std::cos(camYawRad_) * cp};
+    // Phase 4: side-tracking mode swings the spring arm 90° while focus stays on subject.
+    const float armYaw = camYawRad_ + ((camViewMode_ == 5) ? DegToRad(90.0f) : 0.0f);
+    const Vec3 back{-std::sin(armYaw) * cp, sp, std::cos(armYaw) * cp};
     Vec3 wantPos = focus + back * dist;
 
     // v8.0.0: 5-step camera spring-arm raymarch from hero focus -> wantPos (NEVER clips through walls!)
@@ -6977,7 +7025,7 @@ void NativeEngine::RenderFrame(float dtSec)
             carWheelSpin_[i] = wheelSpinRad_;
             carSteerRad_[i] = steerSmoothRad_;
             // Subtle steering-animated seated LAMA driver inside left-hand Algiers cabin (scaled cleanly below roof, zero clip!)
-            if (camViewMode_ != 2 && !usedGlb)
+            if (camViewMode_ != 2 && camViewMode_ != 3 && !usedGlb)
             {
                 const Mat4 drvM = cm * Mat4::Translate({-0.36f, 0.14f, 0.08f}) * Mat4::Scale({0.84f, 0.80f, 0.84f});
                 RenderArticulatedHero(true, drvM, false, nullptr);

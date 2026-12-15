@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build & Sign ALGER HOMTI Native C++20 APK v15.6.0 APEX ALGIERS (arm64-only, Phase 2 size)
+    name: Build & Sign ALGER HOMTI Native C++20 APK v15.7.0 APEX ALGIERS (arm64-only, Phase 2 size)
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -97,7 +97,7 @@ jobs:
           # Stage core 2K HD textures + Maqam splash drawable + logo + launcher icons + 96 CC0 GLBs
           python3 AlgiersNative/Tools/fetch_ultra_assets.py "$ASSETS"
 
-          # v9.0.0..v15.6.0: Photoreal Algerian world textures + GTA Intro slides + AAA Lobby backdrop
+          # v9.0.0..v15.7.0: Photoreal Algerian world textures + GTA Intro slides + AAA Lobby backdrop
           for f in T_Algeria_Flag_Cloth_D.jpg T_Hanout_AmmiOmar_D.jpg T_DGSN_Police_Sign_D.jpg \
                    T_Algiers_Ground_Real_D.jpg T_Algiers_Asphalt_Cracked_D.jpg T_Algiers_Wall_Street_D.jpg \
                    T_Algerian_Brick_Yajour_D.jpg T_Algiers_Facade_Rich_D.jpg T_Dz_SidewalkTile.jpg \
@@ -217,7 +217,7 @@ jobs:
       - name: Phase 2 — optimize models_hd GLBs (loader-safe, ~30% smaller, zero visual change)
         run: |
           # ABSOLUTE path: this step cds into /tmp/glt for npm module resolution,
-          # and a relative $ASSETS silently globbed nothing in v15.6.0 (0 optimized).
+          # and a relative $ASSETS silently globbed nothing in v15.7.0 (0 optimized).
           ASSETS="$GITHUB_WORKSPACE/AlgiersNative/Android/app/src/main/assets"
           command -v node >/dev/null || { echo "::error::node required for GLB optimizer"; exit 1; }
           GLB_TOTAL=$(ls -1 "$ASSETS/models_hd"/*.glb 2>/dev/null | wc -l)
@@ -243,6 +243,27 @@ jobs:
           # Hard gate: if we found >=70 GLBs, at least 60 must actually optimize —
           # catches silent no-ops (path bugs, npm failures) instead of shipping bloated APKs.
           test "$OPT_OK" -ge 60 || { echo "::error::GLBOPT only optimized $OPT_OK/$GLB_TOTAL glbs — refusing to ship unoptimized models_hd"; exit 1; }
+          # Immediate header sanity on every rewritten GLB (same rule as asset_integrity gate).
+          python3 - << 'PY'
+          import struct, sys, pathlib
+          bad = []
+          root = pathlib.Path(__import__("os").environ["GITHUB_WORKSPACE"]) / "AlgiersNative/Android/app/src/main/assets/models_hd"
+          for g in sorted(root.glob("*.glb")):
+              try:
+                  head = g.read_bytes()[:12]
+                  if len(head) < 12 or head[:4] != b"glTF":
+                      bad.append(g.name); continue
+                  ver, total = struct.unpack_from("<II", head, 4)
+                  if ver != 2 or total != g.stat().st_size:
+                      bad.append(f"{g.name} (ver={ver} total={total} size={g.stat().st_size})")
+              except OSError:
+                  bad.append(g.name)
+          for b in bad:
+              print(f"::error::GLB_BAD_HEADER {b}")
+          if bad:
+              sys.exit(1)
+          print(f"[GLBOPT] header sweep OK for {len(list(root.glob('*.glb')))} glbs")
+          PY
 
       # Phase 2 — texture budget: 1024px cap + opaque PNG -> progressive JPG
       # (AlgiersGLSurfaceView falls back .png -> .jpg, so this is load-safe).
@@ -258,10 +279,20 @@ jobs:
       # (texture dimensions, valid glTF headers, minimum GLB count).
       - name: Phase 0 — record asset checksums & gate texture/GLB budgets
         run: |
+          trap 'echo "::error::ASSET_GATE_FAILED line=$LINENO exit=$?"' ERR
           ASSETS="AlgiersNative/Android/app/src/main/assets"
           M="$GITHUB_WORKSPACE/.ext-asset-cache/asset_checksums.json"
-          python3 AlgiersNative/Tools/asset_integrity.py record "$ASSETS" "$M"
-          python3 AlgiersNative/Tools/asset_integrity.py gate "$ASSETS" "$M"
+          python3 -u AlgiersNative/Tools/asset_integrity.py record "$ASSETS" "$M"
+          set +e
+          OUT=$(python3 -u AlgiersNative/Tools/asset_integrity.py gate "$ASSETS" "$M" 2>&1)
+          RC=$?
+          set -e
+          echo "$OUT"
+          if [ "$RC" -ne 0 ]; then
+            echo "$OUT" | grep -F "[FAIL]" | sed 's/^/::error::/' || true
+            echo "::error::asset integrity gate failed (rc=$RC)"
+            exit "$RC"
+          fi
 
       - name: Install Android NDK 26 & CMake 3.22.1
         run: |
@@ -294,7 +325,7 @@ jobs:
           echo "ELBAHDJA_CERT_SHA256=${CERT_SHA}" >> "$GITHUB_ENV"
           echo "[DZAIR-SHIELD] Pinned release certificate SHA-256 = ${CERT_SHA:0:16}..."
 
-      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v15.6.0)
+      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v15.7.0)
         run: |
           python3 AlgiersNative/Tools/generate_integrity_manifest.py \
             AlgiersNative/Android/app/src/main/assets 15.2.0
@@ -341,7 +372,7 @@ jobs:
           # Breadcrumbs: surface the exact failing line as an annotation (readable via API).
           trap 'echo "::error::VERIFY_FAILED line=$LINENO exit=$?"' ERR
           SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
-          OUT_APK="Alger-Homti-v15.6.0-ApexAlgiers.apk"
+          OUT_APK="Alger-Homti-v15.7.0-ApexAlgiers.apk"
           cp "$SRC_APK" "$OUT_APK"
           ls -lh "$OUT_APK"
           BYTES=$(stat -c%s "$OUT_APK")
@@ -419,7 +450,7 @@ jobs:
       # 250 MB = regression cap vs v15.0.0 (261,225,187 B); 150 MB = Phase 2 target.
       - name: Budget check — APK size report vs hard budgets
         run: |
-          APK="Alger-Homti-v15.6.0-ApexAlgiers.apk"
+          APK="Alger-Homti-v15.7.0-ApexAlgiers.apk"
           BYTES=$(stat -c%s "$APK")
           HARD_CAP=157286400   # Phase 2 HARD gate: 150 MB base APK (arm64-only)
           PHASE2_TARGET=157286400  # 150 MB
@@ -428,7 +459,7 @@ jobs:
           OGG_CNT=$(unzip -l "$APK" | grep -cE "assets/audio/.*\.ogg$" || true)
           TEX_CNT=$(unzip -l "$APK" | grep -cE "assets/textures/.*\.(jpg|png)$" || true)
           cat > budget-report.md <<EOF
-          # ALGER HOMTI v15.6.0 — CI Budget Report
+          # ALGER HOMTI v15.7.0 — CI Budget Report
 
           | Metric | Value | Budget | Status |
           |---|---|---|---|
@@ -474,11 +505,11 @@ jobs:
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Alger-Homti-v15.6.0-ApexAlgiers-APK
-          path: Alger-Homti-v15.6.0-ApexAlgiers.apk
+          name: Alger-Homti-v15.7.0-ApexAlgiers-APK
+          path: Alger-Homti-v15.7.0-ApexAlgiers.apk
           retention-days: 30
 
-      - name: Publish Direct Download GitHub Release (elbahdja-v15.6.0 — Latest)
+      - name: Publish Direct Download GitHub Release (elbahdja-v15.7.0 — Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -488,8 +519,8 @@ jobs:
           for pub_attempt in 1 2 3; do
             if (
               set -e
-              TAG="elbahdja-v15.6.0"
-          APK="Alger-Homti-v15.6.0-ApexAlgiers.apk"
+              TAG="elbahdja-v15.7.0"
+          APK="Alger-Homti-v15.7.0-ApexAlgiers.apk"
           SIZE=$(ls -lh "$APK" | awk '{print $5}')
           BYTES=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | awk '{print $1}')
@@ -502,7 +533,7 @@ jobs:
           TRIS=$(python3 -c "import json; m=json.load(open('AlgiersNative/Android/app/src/main/assets/models_hd/manifest.json')); print(f\"{m.get('totalTriangles',0):,}\")")
 
           cat <<'EOF' > /tmp/release_notes.md
-          ## 🇩🇿 ALGER HOMTI · الجزائر حومتي 16 (`v15.6.0` — المرحلة 2 مكتملة: ≤150MB)
+          ## 🇩🇿 ALGER HOMTI · الجزائر حومتي 16 (`v15.7.0` — المرحلة 2 مكتملة: ≤150MB)
 
           **المرحلة 2 (Size & Performance) — النسخة النهائية:** بوابة **150MB صارمة** مفعّلة الآن (يفشل البناء عند تجاوزها).
 
@@ -516,6 +547,13 @@ jobs:
           ### ✅ محفوظ 100%:
           - **الاسترجاع الكامل للعلامات التجارية بطلب المالك** (v15.4.0): لاكوست، Ooredoo، Mobilis، منتجات الحانوت كما كانت.
           - المراحل 0 و1 + إصلاحات CI (فخّ ERR، فحص بحدود الكلمة، إعادة محاولة Gradle/chaabi).
+
+          ### 📹 المرحلة 4 — نظام الكاميرات المتعدّد (7 أوضاع):
+          من زر «الكاميرا» الواحد في الـ HUD يدور الآن بين **7 أوضاع**:
+          1. **متابعة** (الافتراضية — كما كانت تمامًا) · 2. **قريبة** سينمائية · 3. **غطاء المحرك** ·
+          4. **مقصورة** حقيقية داخل السيارة/الدراجة (السائق يختفي من العرض) · 5. **بعيدة** ·
+          6. **جانبية** (تتبّع جانبي90°) · 7. **سينما** (دوران تلقائي بطيء — على القدم وعند القيادة).
+          + وضع **أول شخص على القدمين** في وضع المقصورة (تحكّم كامل بالنظر).
 
           ### 📦 اختبارات: `test_core` 42/42 · `test_humanskin` 104/104 · `test_security` 60/60 · `test_stress` 26/26 · WorldValidator 0 مخالفة · 12 شيدر ✓.
           EOF
@@ -539,7 +577,7 @@ jobs:
           else
             gh release create "$TAG" "$APK" \
               --target "${GITHUB_SHA}" \
-              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v15.6.0 · APEX ALGIERS + DZAIR-SHIELD)" \
+              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v15.7.0 · APEX ALGIERS + DZAIR-SHIELD)" \
               --notes-file /tmp/release_notes.md \
               --latest
           fi
@@ -551,6 +589,6 @@ jobs:
             sleep 20
           done
           if [ "$PUBLISH_OK" -ne 1 ]; then
-            echo "::error::PUBLISH_FAILED all 3 attempts for elbahdja-v15.6.0"
+            echo "::error::PUBLISH_FAILED all 3 attempts for elbahdja-v15.7.0"
             exit 1
           fi
