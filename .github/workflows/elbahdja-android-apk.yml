@@ -383,7 +383,9 @@ jobs:
           ls -lh "$OUT_APK"
           BYTES=$(stat -c%s "$OUT_APK")
           echo "[SIZE] ${OUT_APK} = ${BYTES} bytes ($((BYTES / 1048576)) MB)"
-          test "$BYTES" -ge 83886080
+          # Anti-truncation floor only — asset-count gates above do the real work.
+          # Phase 2 optimization legitimately lands well under the old 80MB floor.
+          test "$BYTES" -ge 41943040
 
           "${ANDROID_HOME}/build-tools/34.0.0/zipalign" -c -v 4 "$OUT_APK" | tail -n 5
           "${ANDROID_HOME}/build-tools/34.0.0/apksigner" verify --min-sdk-version 24 --verbose --print-certs "$OUT_APK"
