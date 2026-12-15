@@ -286,6 +286,8 @@ jobs:
 
       - name: Verify APK signature (V1+V2+V3, minSdk 24), zipalign, binary hardening (RELRO/NX/strip), ZERO plaintext sigs & full assets
         run: |
+          # Breadcrumbs: surface the exact failing line as an annotation (readable via API).
+          trap 'echo "::error::VERIFY_FAILED line=$LINENO exit=$?"' ERR
           SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
           OUT_APK="Alger-Homti-v15.3.0-ApexAlgiers.apk"
           cp "$SRC_APK" "$OUT_APK"
@@ -303,7 +305,9 @@ jobs:
           readelf -lW /tmp/apk_audit/lib/arm64-v8a/libelbahdja_native.so | grep -q "GNU_RELRO"
           readelf -dW /tmp/apk_audit/lib/arm64-v8a/libelbahdja_native.so | grep -q "BIND_NOW"
           ! readelf -lW /tmp/apk_audit/lib/arm64-v8a/libelbahdja_native.so | grep "GNU_STACK" | grep -q "RWE"
-          ! strings /tmp/apk_audit/lib/arm64-v8a/libelbahdja_native.so | grep -qiE "frida|gameguardian|xposed|lsposed|luckypatcher|cheatengine"
+          # Word-boundary match only: raw substring scans false-positive on random
+          # encoded blobs inside the .so (observed flake: "frida" inside ciphertext).
+          ! strings /tmp/apk_audit/lib/arm64-v8a/libelbahdja_native.so | grep -qiE "(^|[^A-Za-z0-9])(frida|gameguardian|xposed|lsposed|luckypatcher|cheatengine)([^A-Za-z0-9]|$)"
           echo "[HARDENING OK] Full RELRO + BIND_NOW + NX stack + stripped + zero plaintext cheat strings!"
 
           unzip -l "$OUT_APK" | grep -q "lib/arm64-v8a/libelbahdja_native.so"
