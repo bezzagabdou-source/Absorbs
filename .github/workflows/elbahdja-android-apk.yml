@@ -168,7 +168,16 @@ jobs:
       - name: Fetch, validate & normalize COMPLETE real human Algerian Adhan, Chaabi cafe singing, voices, memes & SFX
         run: |
           ASSETS="AlgiersNative/Android/app/src/main/assets"
-          python3 AlgiersNative/Tools/fetch_real_human_audio.py "$ASSETS/audio"
+          # Retry whole fetch until chaabi tracks land (Wikimedia rate-limits/flakes are
+          # the historical cause of late verify-gate failures — fail HERE, early & loud).
+          for attempt in 1 2 3; do
+            python3 AlgiersNative/Tools/fetch_real_human_audio.py "$ASSETS/audio" || true
+            CHAABI_CNT=$(ls -1 "$ASSETS/audio/human"/chaabi_*.ogg 2>/dev/null | wc -l || true)
+            echo "[CHAABI FETCH] attempt $attempt -> ${CHAABI_CNT} tracks"
+            [ "$CHAABI_CNT" -ge 1 ] && break
+            sleep 20
+          done
+          test "$CHAABI_CNT" -ge 1 || { echo "::error::CHAABI_FETCH_FAILED no chaabi_*.ogg after 3 attempts (seed cache + wikimedia)"; exit 1; }
           ADHAN_FILE="$ASSETS/audio/human/adhan_algiers.ogg"
           ADHAN_DUR=$(ffprobe -v error -select_streams a:0 -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$ADHAN_FILE")
           echo "[ADHAN CHECK] Full duration = ${ADHAN_DUR}s"
@@ -264,7 +273,16 @@ jobs:
           ELBAHDJA_KEY_PASS: elbahdja16dz
         run: |
           set -o pipefail
-          if ! gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/gradle.log; then
+          GRADLE_OK=0
+          for attempt in 1 2 3; do
+            if gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/gradle.log; then
+              GRADLE_OK=1
+              break
+            fi
+            echo "::warning::gradle attempt $attempt failed (often Maven Central 429 rate-limit) — retrying in 30s"
+            sleep 30
+          done
+          if [ "$GRADLE_OK" -ne 1 ]; then
             python3 - << 'PY'
           import re
           txt = open('/tmp/gradle.log', errors='replace').read().splitlines()
