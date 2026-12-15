@@ -21,6 +21,7 @@ import {
   type LucideIcon,
   Anvil,
   Trophy,
+  Globe2,
 } from "lucide-react";
 import { useCredits, UserAvatar } from "@/components/app/app-shell";
 import { useAuth } from "@/lib/auth-context";
@@ -66,6 +67,7 @@ export default function HubPage() {
     { href: "/app/studio", label: "الاستوديو", sub: "بناء مواقع وألعاب", icon: Wand2 },
     { href: "/app/tools", label: "الأدوات", sub: "أدوات جاهزة", icon: LayoutGrid },
     { href: "/app/studio/video", label: "الصور والفيديو", sub: "توليد بصري", icon: ImageIcon },
+    { href: "/app/world", label: "الجزائر 3D", sub: "عالم مفتوح: مدن، سيارات، مقام الشهيد", icon: Globe2, tone: "gold", badge: "جديد", wide: true },
     { href: "/app/arcade", label: "الأركيد", sub: "ألعابك المولَّدة", icon: Gamepad2 },
     { href: "/app/smith", label: "صانع الألعاب", sub: "لعبة كاملة في ثانية ⚡", icon: Anvil, tone: "gold" },
     { href: "/app/mastery", label: "مسار الإتقان", sub: "XP · شارات · صدارة", icon: Trophy },

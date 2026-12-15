@@ -16,7 +16,8 @@
     "test:design": "node scripts/v19-design-test.mjs",
     "smoke:apex": "node --experimental-strip-types --import ./scripts/apex-smoke/register.mjs scripts/v18-apex-selftest.mjs",
     "build:apex": "node scripts/build-apex-runtime.mjs",
-    "smoke:code": "node --experimental-strip-types --import ./scripts/apex-smoke/register.mjs scripts/v18-nexus-code-test.mjs"
+    "smoke:code": "node --experimental-strip-types --import ./scripts/apex-smoke/register.mjs scripts/v18-nexus-code-test.mjs",
+    "smoke:world": "node scripts/dz-world-smoke.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-arabic": "^5.3.0",

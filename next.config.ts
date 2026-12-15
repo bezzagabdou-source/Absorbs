@@ -26,6 +26,7 @@ const nextConfig: NextConfig = {
       { source: `/games`, destination: "/app/tools/game-builder", permanent: false },
       { source: `/game-builder`, destination: "/app/tools/game-builder", permanent: false },
       { source: `/arcade`, destination: "/app/arcade", permanent: false },
+      { source: `/world`, destination: "/app/world", permanent: false },
       { source: `/studio`, destination: "/app/studio", permanent: false },
       { source: `/upgrade`, destination: "/app/upgrade", permanent: false },
     ];

@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>الجزائر — عالم مفتوح 3D | DZ World</title>
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="gl" aria-label="عالم الجزائر ثلاثي الأبعاد"></canvas>
+
+<!-- شاشة التحميل -->
+<div id="loader">
+  <div class="ld-card">
+    <div class="ld-emblem" aria-hidden="true">
+      <svg viewBox="0 0 64 64" width="64" height="64"><circle cx="32" cy="32" r="31" fill="#006233"/><circle cx="32" cy="32" r="31" fill="none" stroke="#d4af37" stroke-width="2"/><path d="M38 14a19 19 0 1 0 0 36 15.5 15.5 0 1 1 0-36z" fill="#f5f5f5"/><path d="M41.5 25l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6-4.5-4.2 6.1-.7z" fill="#d21034"/></svg>
+    </div>
+    <h1>الجزائر <span>عالم مفتوح</span></h1>
+    <p class="ld-sub">مدن جزائرية حيّة · سيارات · مقام الشهيد · فيزياء حقيقية</p>
+    <div class="ld-bar"><i id="ld-fill"></i></div>
+    <p id="ld-text" class="ld-text">جاري تجهيز العالم…</p>
+    <p id="ld-tip" class="ld-tip"></p>
+  </div>
+</div>
+
+<!-- الواجهة -->
+<div id="hud" class="hidden">
+  <div class="hud-top">
+    <div class="pill brand">
+      <svg viewBox="0 0 64 64" width="26" height="26"><circle cx="32" cy="32" r="31" fill="#006233"/><path d="M38 14a19 19 0 1 0 0 36 15.5 15.5 0 1 1 0-36z" fill="#f5f5f5"/><path d="M41.5 25l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6-4.5-4.2 6.1-.7z" fill="#d21034"/></svg>
+      <b>الجزائر</b><span class="pill-sub" id="hud-district">الجزائر العاصمة</span>
+    </div>
+    <div class="hud-right">
+      <button id="btn-map" class="icon-btn" title="الخريطة" aria-label="الخريطة"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></button>
+      <button id="btn-sound" class="icon-btn" title="الصوت" aria-label="الصوت"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+      <button id="btn-shot" class="icon-btn" title="صورة" aria-label="صورة"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h3l2-3h8l2 3h3v12H3z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>
+      <button id="btn-full" class="icon-btn" title="ملء الشاشة" aria-label="ملء الشاشة"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg></button>
+      <button id="btn-menu" class="icon-btn" title="القائمة" aria-label="القائمة"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    </div>
+  </div>
+
+  <div id="compass" class="pill compass"><span id="compass-arrow">➜</span><span id="compass-name">مقام الشهيد</span><em id="compass-dist">0 م</em></div>
+
+  <div id="clock" class="pill clock"><span id="clock-icon" style="font-size:14px">🌇</span><b id="clock-time">17:30</b></div>
+
+  <div id="location" class="location hidden"><b id="loc-ar"></b><span id="loc-fr"></span><p id="loc-tag"></p></div>
+
+  <div id="hint" class="pill hint">اسحب للدوران حول الشخصية · WASD للحركة · Shift للجري</div>
+
+  <!-- عصا التحكم للمس -->
+  <div id="stick" class="stick"><div id="stick-knob" class="stick-knob"></div></div>
+
+  <!-- أزرار الحركة للمس -->
+  <div id="actions" class="actions">
+    <button id="act-jump" class="act">⤒</button>
+    <button id="act-run" class="act">🏃</button>
+    <button id="act-car" class="act act-big">🚗</button>
+  </div>
+
+  <div id="fps" class="fps hidden">60</div>
+</div>
+
+<!-- القائمة -->
+<div id="menu" class="overlay">
+  <div class="menu-card">
+    <h1 class="menu-title">الجزائر <span class="gold">عالم مفتوح 3D</span></h1>
+    <p class="menu-sub">تجوّل في أحياء جزائرية حيّة: القصبة، باب الوادي، وهران، وقلب العاصمة — مع مقام الشهيد، مساجد، زليج، نخيل، سيارات جزائرية وترامواي، وفيزياء حقيقية.</p>
+    <button id="menu-start" class="btn btn-gold">ابدأ اللعب</button>
+    <div class="menu-grid">
+      <div class="menu-box">
+        <h3>الوقت</h3>
+        <div class="seg">
+          <button data-tod="day">نهار</button>
+          <button data-tod="sunset" class="on">غروب</button>
+          <button data-tod="night">ليل</button>
+          <button data-tod="cycle">تلقائي</button>
+        </div>
+      </div>
+      <div class="menu-box">
+        <h3>الجودة</h3>
+        <div class="seg">
+          <button data-q="auto" class="on">تلقائي</button>
+          <button data-q="high">عالية</button>
+          <button data-q="mid">متوسطة</button>
+        </div>
+      </div>
+    </div>
+    <div class="menu-box places">
+      <h3>أماكن سريعة</h3>
+      <div class="seg wrap">
+        <button data-go="maqam">مقام الشهيد</button>
+        <button data-go="central">قلب العاصمة</button>
+        <button data-go="casbah">القصبة</button>
+        <button data-go="bab">باب الوادي</button>
+        <button data-go="oran">وهران</button>
+        <button data-go="tram">محطة الترامواي</button>
+      </div>
+    </div>
+    <p class="menu-help">
+      <b>الكيبورد:</b> WASD/الأسهم حركة · Space قفز · Shift جري · E ركوب/نزول السيارة · C تبديل الكاميرا · T تغيير الوقت · M الخريطة · H إخفاء الواجهة<br>
+      <b>اللمس:</b> العصا للحركة · اسحب على الشاشة للدوران · الأزرار يمينًا للقفز والجري والسيارة
+    </p>
+    <p class="menu-credit">صُنع بحب في الجزائر — Three.js · خامات مرسومة بالكود · بلا أي اتصال بالإنترنت</p>
+    <button id="menu-close" class="btn btn-ghost hidden">متابعة اللعب</button>
+  </div>
+</div>
+
+<!-- الخريطة الكبيرة -->
+<div id="bigmap" class="overlay hidden">
+  <div class="map-card">
+    <h2>خريطة العالم 🗺️</h2>
+    <canvas id="bigmap-canvas" width="640" height="640"></canvas>
+    <div class="map-legend"><span><i class="mapdot" style="background:#4ade80"></i> أنت</span><span><i class="mapdot" style="background:#facc15"></i> سيارات</span><span><i class="mapdot" style="background:#c084fc"></i> الترامواي</span><span><i class="mapdot" style="background:#fb923c"></i> معالم</span></div>
+    <button id="bigmap-close" class="btn btn-ghost">إغلاق</button>
+  </div>
+</div>
+
+<div id="fatal" class="hidden"><div class="fatal-card"><h2>تعذّر تشغيل العالم ثلاثي الأبعاد</h2><p id="fatal-msg"></p></div></div>
+
+<script type="module" src="./src/main.js"></script>
+<script>
+  // Fallback for browsers without ES modules / import maps: show a helpful message instead of a blank page
+  setTimeout(function () {
+    if (!window.__dzReady && !document.getElementById("fatal")?.classList.contains("hidden") === false) {
+      var ld = document.getElementById("ld-text");
+      if (ld) ld.textContent = "إن استمر التحميل طويلًا: حدّث الصفحة أو افتح المتصفح Chrome/Edge حديثًا.";
+    }
+  }, 12000);
+</script>
+</body>
+</html>
