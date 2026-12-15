@@ -4,6 +4,8 @@
 
 ## التشغيل
 
+- **تطبيق أندرويد (APK):** حمّل من [GitHub Releases](https://github.com/bezzagabdou-source/Absorbs/releases/download/dz-world-3d-v1/DZ-World-3D.apk) (333KB) أو من زر التحميل داخل قائمة اللعبة — التفاصيل في `docs/DZ-APK.md`.
+- **نسخة الويب المنشورة (Vercel):** https://maqam-dz-world-3d.vercel.app/
 - داخل التطبيق: `/world` → يعيد التوجيه إلى `/app/world` (إطار كامل الشاشة + إعادة تحميل + ملء الشاشة).
 - مستقلًا: `public/dz-world/index.html` (أي خادم ملفات ثابت).
 - فحص سريع: `npm run smoke:world` (يتحقق أن كل الوحدات موجودة، الاستيرادات سليمة، بلا روابط خارجية).

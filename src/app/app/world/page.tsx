@@ -7,7 +7,7 @@
  */
 import { useRef } from "react";
 import Link from "next/link";
-import { ExternalLink, Gamepad2, Maximize2, RotateCcw, ShieldCheck } from "lucide-react";
+import { Download, ExternalLink, Gamepad2, Maximize2, RotateCcw, ShieldCheck } from "lucide-react";
 
 export default function WorldPage() {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -28,6 +28,15 @@ export default function WorldPage() {
           <span className="hidden items-center gap-1 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-200 sm:flex">
             <ShieldCheck className="h-3.5 w-3.5" /> يعمل دون إنترنت
           </span>
+          <a
+            href="https://github.com/bezzagabdou-source/Absorbs/releases/download/dz-world-3d-v1/DZ-World-3D.apk"
+            className="flex h-9 items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-2.5 text-[11px] font-bold text-emerald-100 transition hover:bg-emerald-500/25 active:scale-95"
+            aria-label="تحميل تطبيق أندرويد APK"
+            title="تحميل تطبيق أندرويد APK — 333KB"
+          >
+            <Download className="h-4 w-4" />
+            <span className="hidden sm:inline">APK</span>
+          </a>
           <Link
             href="/dz-world/index.html"
             target="_blank"
