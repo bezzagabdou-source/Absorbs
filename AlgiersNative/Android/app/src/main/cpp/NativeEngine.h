@@ -152,7 +152,14 @@ enum SettingKey : int
     SET_HANOUT_EVENT    = 41, // 1=open(bell+LAMA greet), 2=Ammi Omar reply, 3=close(bye), 4=LAMA thanks
     SET_EQUIP_WEAPON    = 42, // 0=Unarmed, 1=Krondari, 2=Pistol9mm, 3=Smoke Rym cigarette
     SET_BUY_AMMO        = 43, // +15 rounds 9mm ammo (400 DZD)
-    SET_HERO_COVER      = 44  // v12.0.0: -1=toggle, 0=stand, 1=crouch/cover behind walls & cars ('اختباء')
+    SET_HERO_COVER      = 44, // v12.0.0: -1=toggle, 0=stand, 1=crouch/cover behind walls & cars ('اختباء')
+    // Phase 9 — new toggleable features (v15.8.0)
+    SET_CAM_SHAKE       = 45, // 1=on (default), 0=disable impact camera shake
+    SET_INVERT_PITCH    = 46, // 1=invert vertical look
+    SET_FOV_SPEED_BOOST = 47, // 1=on (default), 0=constant FOV while driving
+    SET_AUTO_SPRINT     = 48, // 1=auto-sprint while moving on foot
+    SET_RECOIL_CAM      = 49, // 1=on (default), 0=no weapon recoil camera kick
+    SET_MOUNT_ANIM      = 50  // 1=on (default), 0=no mount/dismount camera swoop
 };
 
 struct ExternalGlbSlot
@@ -975,6 +982,12 @@ private:
     bool headlightsOn_ = false;
     bool sirenOn_ = false;
     int camViewMode_ = 0;        // 0=3rd, 1=Close, 2=Hood, 3=Cockpit/FP, 4=Far, 5=Side, 6=Orbit (Phase 4: 7 modes)
+    bool camShakeOn_ = true;      // Phase 9: impact camera shake master toggle
+    bool invertCamPitch_ = false; // Phase 9: invert vertical look
+    bool fovSpeedBoost_ = true;   // Phase 9: speed-reactive FOV widening
+    bool autoSprint_ = false;     // Phase 9: hands-free sprint while moving
+    bool recoilCamOn_ = true;     // Phase 9: weapon recoil camera kick
+    bool mountAnimOn_ = true;     // Phase 9: mount/dismount camera swoop
     float mountAnimT_ = 0.0f;
     float muzzleFlashT_ = 0.0f;
     Core::Vec3 muzzleFlashPos_{0, 0, 0};

@@ -134,6 +134,13 @@ public final class NativeBridge {
     public static final int SET_EQUIP_WEAPON        = 42;
     public static final int SET_BUY_AMMO            = 43;
     public static final int SET_HERO_COVER          = 44;
+    // Phase 9 — new toggleable features (v15.8.0)
+    public static final int SET_CAM_SHAKE           = 45;
+    public static final int SET_INVERT_PITCH        = 46;
+    public static final int SET_FOV_SPEED_BOOST     = 47;
+    public static final int SET_AUTO_SPRINT         = 48;
+    public static final int SET_RECOIL_CAM          = 49;
+    public static final int SET_MOUNT_ANIM          = 50;
 
     // Audio event codes
     public static final int AE_LIGHTER_FLICK    = 1;

@@ -3997,6 +3997,12 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
             }
             break;
         }
+        case SET_CAM_SHAKE:       camShakeOn_ = (value > 0.5f); break;
+        case SET_INVERT_PITCH:    invertCamPitch_ = (value > 0.5f); break;
+        case SET_FOV_SPEED_BOOST: fovSpeedBoost_ = (value > 0.5f); break;
+        case SET_AUTO_SPRINT:     autoSprint_ = (value > 0.5f); break;
+        case SET_RECOIL_CAM:      recoilCamOn_ = (value > 0.5f); break;
+        case SET_MOUNT_ANIM:      mountAnimOn_ = (value > 0.5f); break;
         case SET_HERO_COVER:
         {
             // v12.0.0: Tactical Crouch & Wall/Car Cover toggle ('اختباء')
@@ -4658,7 +4664,7 @@ void NativeEngine::StepSimulation(float dt)
     if (std::abs(in.pendingCamDeltaX) > 0.01f || std::abs(in.pendingCamDeltaY) > 0.01f)
     {
         camYawRad_ += in.pendingCamDeltaX * 0.0048f;
-        camPitchRad_ = Clamp(camPitchRad_ + in.pendingCamDeltaY * 0.0038f, -0.18f, 1.08f);
+        camPitchRad_ = Clamp(camPitchRad_ + in.pendingCamDeltaY * (invertCamPitch_ ? -0.0038f : 0.0038f), -0.18f, 1.08f);
         camDragIdleTimer_ = 0.0f;
     }
     else
@@ -4722,7 +4728,7 @@ void NativeEngine::StepSimulation(float dt)
     }
     hi.cameraYawRad = camYawRad_;
     hi.cameraPitchRad = camPitchRad_;
-    hi.sprint = (blockControlsForSalat || sittingInCafe_) ? false : in.sprint;
+    hi.sprint = (blockControlsForSalat || sittingInCafe_) ? false : (in.sprint || autoSprint_);
     hi.jumpPressed = (blockControlsForSalat || sittingInCafe_) ? false : in.jump;
     hi.toggleSmoke = sanctuaryLock ? false : in.pulseSmokeToggle;
     hi.takePuffPressed = sanctuaryLock ? false : in.pulseSmokePuff;
@@ -6171,7 +6177,7 @@ void NativeEngine::UpdateCamera(float dt)
                : ((camViewMode_ == 4) ? 7.60f
                : ((camViewMode_ == 3) ? 0.05f : 4.55f)));
     float desiredFov = userFovDeg_;
-    float desiredPitch = Clamp(camPitchRad_ - camRecoilPitch_, -0.35f, 0.92f);
+    float desiredPitch = Clamp(camPitchRad_ - camRecoilPitch_ * (recoilCamOn_ ? 1.0f : 0.0f), -0.35f, 0.92f);
 
     if (salat_.IsActiveOrCompleted())
     {
@@ -6198,7 +6204,7 @@ void NativeEngine::UpdateCamera(float dt)
     else if (activeVehicleIdx_ == 0)
     {
         const auto& ts = tmax_.GetState();
-        const float swoop = mountAnimT_ * 1.4f;
+        const float swoop = mountAnimOn_ ? mountAnimT_ * 1.4f : 0.0f;
         const bool camCockpitT = (camViewMode_ == 3);
         const Vec3 tfwd{std::sin(ts.yawRad), 0.0f, -std::cos(ts.yawRad)};
         focus = ts.position + Vec3{0, (camViewMode_ == 2) ? 1.48f : (camCockpitT ? 1.34f : 1.25f), 0}
@@ -6224,7 +6230,7 @@ void NativeEngine::UpdateCamera(float dt)
     else if (activeVehicleIdx_ >= 1)
     {
         const auto& cs = cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState();
-        const float swoop = mountAnimT_ * 1.8f;
+        const float swoop = mountAnimOn_ ? mountAnimT_ * 1.8f : 0.0f;
         const Vec3 cfwd{std::sin(cs.yawRad), 0, -std::cos(cs.yawRad)};
         const bool camCockpitC = (camViewMode_ == 3);
         focus = cs.position + Vec3{0, (camViewMode_ == 2) ? 1.42f : (camCockpitC ? 1.14f : 1.55f), 0} +
@@ -6283,7 +6289,7 @@ void NativeEngine::UpdateCamera(float dt)
             focus = hero_.GetState().position + Vec3{0.0f, 1.62f - 0.42f * heroCrouch01_, 0.0f};
             dist = 0.05f;
             desiredFov = userFovDeg_ + 6.0f;
-            desiredPitch = Clamp(camPitchRad_ - camRecoilPitch_, -1.15f, 1.15f);
+            desiredPitch = Clamp(camPitchRad_ - camRecoilPitch_ * (recoilCamOn_ ? 1.0f : 0.0f), -1.15f, 1.15f);
         }
         else if (camViewMode_ == 4) { dist = 7.60f; } // far cinematic chase
         else if (camViewMode_ == 5) { dist = 5.60f; } // side tracking (90° arm below)
@@ -6330,7 +6336,7 @@ void NativeEngine::UpdateCamera(float dt)
     const float gH = world_.SampleTerrainHeight(wantPos.x, wantPos.z);
     if (wantPos.y < gH + 0.95f) wantPos.y = gH + 0.95f;
 
-    if (camShake_ > 0.002f)
+    if (camShake_ > 0.002f && camShakeOn_)
     {
         wantPos.x += std::sin(worldTimeS_ * 67.0f) * camShake_;
         wantPos.y += std::cos(worldTimeS_ * 83.0f) * camShake_ * 0.7f;
@@ -6363,6 +6369,7 @@ void NativeEngine::UpdateCamera(float dt)
         ExpDecay(camTarget_.z, focus.z, tgtRate, dt)
     };
     const float baseFovOffset = userFovDeg_ - 56.0f;
+    if (!fovSpeedBoost_) desiredFov = userFovDeg_;
     camFovDeg_ = ExpDecay(camFovDeg_, Clamp(desiredFov + baseFovOffset, 44.0f, 84.0f), 7.5f, dt);
 }
 

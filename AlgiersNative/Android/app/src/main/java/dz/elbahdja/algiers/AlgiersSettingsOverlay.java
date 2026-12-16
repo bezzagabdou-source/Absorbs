@@ -86,6 +86,17 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
     private int curLacoste = 0;
     private int curHeroStyle = 0;
     private int curGarageVeh = 0;
+    // Phase 9 — new toggleable features (v15.8.0)
+    private boolean curCamShake = true;
+    private boolean curInvertPitch = false;
+    private boolean curFovSpeedBoost = true;
+    private boolean curAutoSprint = false;
+    private boolean curRecoilCam = true;
+    private boolean curMountAnim = true;
+    private boolean curSpeedMph = false;
+    private boolean curArNumerals = false;
+    private boolean curPhotoGrid = false;
+    private int curMapZoom = 1; // 0=160m 1=240m 2=400m
     private boolean curWaterUltra = true;
     private boolean curExtHumans = true;
     private boolean curAutoCam = true;
@@ -437,6 +448,47 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
             curAutoFpsGuard = on;
             cb.onSettingChanged(NativeBridge.SET_AUTO_FPS_GUARD, on ? 1f : 0f);
         });
+        // ===== Phase 9 — new toggleable features (v15.8.0) =====
+        addToggle("📳 اهتزاز الكاميرا عند الاصطدام (Camera Shake)", curCamShake, on -> {
+            curCamShake = on;
+            cb.onSettingChanged(NativeBridge.SET_CAM_SHAKE, on ? 1f : 0f);
+        });
+        addToggle("↕️ عكس محور النظر الرأسي (Invert Pitch)", curInvertPitch, on -> {
+            curInvertPitch = on;
+            cb.onSettingChanged(NativeBridge.SET_INVERT_PITCH, on ? 1f : 0f);
+        });
+        addToggle("🏎️ توسيع FOV مع السرعة (Speed FOV Boost)", curFovSpeedBoost, on -> {
+            curFovSpeedBoost = on;
+            cb.onSettingChanged(NativeBridge.SET_FOV_SPEED_BOOST, on ? 1f : 0f);
+        });
+        addToggle("🏃 الجري التلقائي أثناء الحركة (Auto Sprint)", curAutoSprint, on -> {
+            curAutoSprint = on;
+            cb.onSettingChanged(NativeBridge.SET_AUTO_SPRINT, on ? 1f : 0f);
+        });
+        addToggle("🔫 اهتزاز الكاميرا مع ارتداد السلاح (Recoil Cam)", curRecoilCam, on -> {
+            curRecoilCam = on;
+            cb.onSettingChanged(NativeBridge.SET_RECOIL_CAM, on ? 1f : 0f);
+        });
+        addToggle("🏍️ حركة الكاميرا عند الركوب/النزول (Mount Anim)", curMountAnim, on -> {
+            curMountAnim = on;
+            cb.onSettingChanged(NativeBridge.SET_MOUNT_ANIM, on ? 1f : 0f);
+        });
+        addToggle("🏁 عدّاد السرعة بالميل/ساعة (MPH بدل كم/س)", AlgiersHudOverlay.sSpeedMph, on -> {
+            AlgiersHudOverlay.sSpeedMph = on;
+            curSpeedMph = on;
+        });
+        addToggle("٠١٢٣ الأرقام العربية الهندية على الشاشة (Arabic-Indic numerals)", AlgiersHudOverlay.sArNumerals, on -> {
+            AlgiersHudOverlay.sArNumerals = on;
+            curArNumerals = on;
+        });
+        addToggle("📐 شبكة تكوين الصور (Photo Grid — rule of thirds)", AlgiersHudOverlay.sPhotoGrid, on -> {
+            AlgiersHudOverlay.sPhotoGrid = on;
+            curPhotoGrid = on;
+        });
+        addChoiceRow("🔎 مدى الرادار (Radar Zoom)", new String[]{"160م قريب", "240م افتراضي", "400م واسع"}, curMapZoom, idx -> {
+            curMapZoom = idx;
+            AlgiersHudOverlay.sMapZoomM = new int[]{160, 240, 400}[idx];
+        });
     }
 
     private void buildAudioTab() {
@@ -661,6 +713,17 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
             curExposure = 100; curVibrance = 100; curSens = 100;
             curTraffic = 29; curNpcs = 220; curTime = 0; curWeather = 0; curQuality = 3; curDrawDist = 380; curShadow = 2048;
             curWaterUltra = true; curExtHumans = true; curAutoCam = true;
+            curCamShake = true; curInvertPitch = false; curFovSpeedBoost = true;
+            curAutoSprint = false; curRecoilCam = true; curMountAnim = true;
+            curSpeedMph = false; curArNumerals = false; curPhotoGrid = false; curMapZoom = 1;
+            AlgiersHudOverlay.sSpeedMph = false; AlgiersHudOverlay.sArNumerals = false;
+            AlgiersHudOverlay.sPhotoGrid = false; AlgiersHudOverlay.sMapZoomM = 240;
+            cb.onSettingChanged(NativeBridge.SET_CAM_SHAKE, 1f);
+            cb.onSettingChanged(NativeBridge.SET_INVERT_PITCH, 0f);
+            cb.onSettingChanged(NativeBridge.SET_FOV_SPEED_BOOST, 1f);
+            cb.onSettingChanged(NativeBridge.SET_AUTO_SPRINT, 0f);
+            cb.onSettingChanged(NativeBridge.SET_RECOIL_CAM, 1f);
+            cb.onSettingChanged(NativeBridge.SET_MOUNT_ANIM, 1f);
             curDebugOverlay = false; curAutoFpsGuard = false; curTrafficPace = 100; curNpcPace = 100;
             cb.onQualityPresetChanged(3);
             cb.onSettingChanged(NativeBridge.SET_FOV_DEG, 56);

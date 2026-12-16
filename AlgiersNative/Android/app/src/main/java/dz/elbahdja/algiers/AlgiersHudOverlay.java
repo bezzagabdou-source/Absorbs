@@ -90,6 +90,22 @@ public final class AlgiersHudOverlay extends View {
 
     private static final String[] TIME_LABELS = {"☀️ ظهر", "🌅 غروب", "🌙 ليل", "🌄 فجر"};
     private static final String[] QUAL_LABELS = {"منخفض", "متوسط", "عالي", "4K فائق"};
+    // Phase 9 — Java-side toggleable HUD features (written by AlgiersSettingsOverlay)
+    public static volatile boolean sSpeedMph = false;     // km/h <-> mph speedometer
+    public static volatile boolean sArNumerals = false;   // Arabic-Indic digits (٠١٢٣) on speed + plate
+    public static volatile boolean sPhotoGrid = false;    // rule-of-thirds composition grid
+    public static volatile int sMapZoomM = 240;           // radar radius in metres (160/240/400)
+
+    static String arDigits(String s) {
+        if (s == null || s.isEmpty()) return s;
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            b.append(ch >= '0' && ch <= '9') ? (char) ('٠' + (ch - '0')) : ch;
+        }
+        return b.toString();
+    }
+
     private static final String[] CAM_LABELS  = {
             "📷 متابعة", "📷 قريبة", "📷 غطاء", "📷 مقصورة", "📷 بعيدة", "📷 جانبية", "📷 سينما"
     };
@@ -683,7 +699,7 @@ public final class AlgiersHudOverlay extends View {
         c.drawRect(cx - rad, cy - rad, cx + rad, cy + rad, pFill);
 
         float px = tel[0], pz = tel[2];
-        float scale = rad / 240f; // 240m radar radius
+        float scale = rad / (float) Math.max(60, sMapZoomM); // Phase 9: selectable radar radius
 
         // Algiers Bay water line (z < -375)
         float seaY = cy + (-375f - pz) * scale;
@@ -1007,14 +1023,16 @@ public final class AlgiersHudOverlay extends View {
         pStroke.setStrokeWidth(1.8f * dp);
         c.drawRoundRect(tmpRect, 14f * dp, 14f * dp, pStroke);
 
-        // Digital speed (km/h)
-        int spd = Math.round(Math.abs(tel[4]));
+        // Digital speed (km/h or mph — Phase 9 unit toggle)
+        int spd = Math.round(Math.abs(tel[4]) * (sSpeedMph ? 0.621371f : 1.0f));
         pText.setColor(0xFFFFFFFF);
         pText.setTextSize(26f * dp);
-        c.drawText(String.format(Locale.US, "%d", spd), cx - 34f * dp, top + 34f * dp, pText);
+        String spdTxt = String.format(Locale.US, "%d", spd);
+        if (sArNumerals) spdTxt = arDigits(spdTxt);
+        c.drawText(spdTxt, cx - 34f * dp, top + 34f * dp, pText);
         pSub.setColor(0xFF9AC8E2);
         pSub.setTextSize(9f * dp);
-        c.drawText("KM/H", cx - 34f * dp, top + 45f * dp, pSub);
+        c.drawText(sSpeedMph ? "MPH" : "KM/H", cx - 34f * dp, top + 45f * dp, pSub);
 
         // Right metric: TMAX Lean angle (deg) OR Car Gear
         if (mode == 1) {
@@ -1057,7 +1075,7 @@ public final class AlgiersHudOverlay extends View {
         c.drawText("DZ", px + 9f * dp, py + 12.5f * dp, pText);
         pText.setColor(0xFF111418);
         pText.setTextSize(10.5f * dp);
-        c.drawText(plateStr, px + 18f * dp + (pw - 18f * dp) * 0.5f, py + 13.5f * dp, pText);
+        c.drawText(sArNumerals ? arDigits(plateStr) : plateStr, px + 18f * dp + (pw - 18f * dp) * 0.5f, py + 13.5f * dp, pText);
     }
 
     private void drawButtons(Canvas c, int mode, int weapon) {
@@ -1199,6 +1217,21 @@ public final class AlgiersHudOverlay extends View {
                 c.drawText(line, w * 0.5f, cy, pSub);
                 cy += 13.0f * dp;
             }
+        }
+
+        // Phase 9: photo composition grid (rule of thirds) for screenshots
+        if (sPhotoGrid) {
+            float gw = c.getWidth(), gh = c.getHeight();
+            int gc = pStroke.getColor();
+            float gwth = pStroke.getStrokeWidth();
+            pStroke.setColor(0x59FFFFFF);
+            pStroke.setStrokeWidth(1.2f * dp);
+            c.drawLine(gw / 3f, 0, gw / 3f, gh, pStroke);
+            c.drawLine(2f * gw / 3f, 0, 2f * gw / 3f, gh, pStroke);
+            c.drawLine(0, gh / 3f, gw, gh / 3f, pStroke);
+            c.drawLine(0, 2f * gh / 3f, gw, 2f * gh / 3f, pStroke);
+            pStroke.setColor(gc);
+            pStroke.setStrokeWidth(gwth);
         }
     }
 
