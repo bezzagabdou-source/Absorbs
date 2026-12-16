@@ -65,10 +65,10 @@ jobs:
           test ! -f "$T/audio/x.wav" || { echo "[FAIL] prune did not delete corrupted file"; exit 1; }
           echo "[PASS] credits registry fresh + asset_integrity detects corruption"
 
-      - name: Run AssetForge (30 GLB) + 4 GitHub CC0 Cars, AudioSynth (29 WAV), PreviewRenderer & PBR generator
+      - name: Run AssetForge (31 GLB) + 4 GitHub CC0 Cars, AudioSynth (29 WAV), PreviewRenderer & PBR generator
         run: |
           make assets audio renders pbr
-          test "$(ls -1 Content/Models/*.glb | wc -l)" -eq 34
+          test "$(ls -1 Content/Models/*.glb | wc -l)" -eq 35
           test "$(ls -1 Content/Audio/*.wav | wc -l)" -eq 29
           test "$(ls -1 Content/Renders/*.png | wc -l)" -eq 4
 
