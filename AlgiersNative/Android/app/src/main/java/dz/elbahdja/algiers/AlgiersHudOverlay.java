@@ -101,7 +101,7 @@ public final class AlgiersHudOverlay extends View {
         StringBuilder b = new StringBuilder(s.length());
         for (int i = 0; i < s.length(); i++) {
             char ch = s.charAt(i);
-            b.append(ch >= '0' && ch <= '9') ? (char) ('٠' + (ch - '0')) : ch;
+            b.append(ch >= '0' && ch <= '9' ? (char) ('٠' + (ch - '0')) : ch);
         }
         return b.toString();
     }
