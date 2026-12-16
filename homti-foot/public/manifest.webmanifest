@@ -1,0 +1,20 @@
+{
+  "name": "HOMTI FOOT — حومتي فوت",
+  "short_name": "HOMTI FOOT",
+  "description": "Algerian street football in the neighborhood at sunset. 2v2 to 5v5, Coupe de la Houma, career mode.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0d1b3e",
+  "theme_color": "#0e7a43",
+  "categories": ["games", "sports"],
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

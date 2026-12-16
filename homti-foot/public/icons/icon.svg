@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0d1b3e"/>
+      <stop offset="52%" stop-color="#2c4470"/>
+      <stop offset="82%" stop-color="#c95b3c"/>
+      <stop offset="100%" stop-color="#f5b85b"/>
+    </linearGradient>
+    <clipPath id="clip">
+      <rect width="512" height="512" rx="96"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#clip)">
+    <rect width="512" height="512" fill="url(#dusk)"/>
+    <!-- Zellige diamond border accent -->
+    <polygon points="256,28 280,52 256,76 232,52" fill="#0e7a43" stroke="#f5b85b" stroke-width="5"/>
+    <!-- Silhouette apartment blocks -->
+    <rect x="-10" y="130" width="125" height="290" fill="#182238"/>
+    <rect x="405" y="185" width="120" height="235" fill="#182238"/>
+    <!-- Warm lit windows -->
+    <rect x="20" y="170" width="22" height="18" rx="2" fill="#ffd27d"/>
+    <rect x="65" y="210" width="22" height="18" rx="2" fill="#ffc25e"/>
+    <rect x="20" y="260" width="22" height="18" rx="2" fill="#6fb3ef"/>
+    <rect x="432" y="220" width="22" height="18" rx="2" fill="#ffd27d"/>
+    <rect x="468" y="265" width="20" height="18" rx="2" fill="#ffc25e"/>
+    <!-- Ground asphalt -->
+    <rect x="0" y="370" width="512" height="142" fill="#232833"/>
+    <rect x="0" y="366" width="512" height="10" fill="#e3b23c"/>
+    <!-- Street lamps glow -->
+    <circle cx="150" cy="145" r="34" fill="#ff9f3a" opacity="0.3"/>
+    <circle cx="150" cy="145" r="10" fill="#ffe1a3"/>
+    <circle cx="362" cy="145" r="34" fill="#ff9f3a" opacity="0.3"/>
+    <circle cx="362" cy="145" r="10" fill="#ffe1a3"/>
+    <!-- Soccer ball hero -->
+    <circle cx="256" cy="274" r="96" fill="#f7f2e8" stroke="#182238" stroke-width="10"/>
+    <polygon points="256,214 294,242 280,287 232,287 218,242" fill="#0e7a43"/>
+    <path d="M256,178 L256,214 M332,216 L294,242 M310,348 L280,287 M202,348 L232,287 M180,216 L218,242" stroke="#182238" stroke-width="9" stroke-linecap="round"/>
+    <!-- Title crest pill -->
+    <rect x="96" y="396" width="320" height="72" rx="18" fill="#0e7a43" stroke="#f5b85b" stroke-width="5"/>
+    <text x="256" y="445" font-family="system-ui,sans-serif" font-weight="900" font-size="38" fill="#ffffff" text-anchor="middle" letter-spacing="2">HOMTI FOOT</text>
+  </g>
+</svg>

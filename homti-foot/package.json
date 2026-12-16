@@ -1,0 +1,24 @@
+{
+  "name": "homti-foot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "HOMTI FOOT — Algerian Street Football (Mobile-First 3D Web Game & PWA)",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types tests/run-all.ts",
+    "package": "node tools/package-zip.mjs"
+  },
+  "dependencies": {
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "@types/three": "^0.174.0",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0"
+  }
+}
