@@ -1,4 +1,5 @@
 name: Build Unsigned iOS IPA (Game.ipa)
+# retry after hosted macOS arm64 capacity failure
 
 on:
   push:
