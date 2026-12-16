@@ -1078,9 +1078,10 @@ public:
     }
 
     // ---- Combat Anti-Rapid-Fire ----
-    bool ValidatePistolShot(double nowS)
+    bool ValidatePistolShot(double nowS, double minSec = -1.0)
     {
-        if (nowS - lastPistolShotS_ < kMinPistolShotSec)
+        const double minS = (minSec > 0.0) ? minSec : kMinPistolShotSec; // v15.13.0: UZI passes its own physical cadence
+        if (nowS - lastPistolShotS_ < minS)
         {
             if (++rapidFireStrikes_ >= 3)
                 RaiseThreat(FLAG_RAPID_FIRE_HACK, 24, "RAPID_9MM", "Sub-physical pistol fire rate");

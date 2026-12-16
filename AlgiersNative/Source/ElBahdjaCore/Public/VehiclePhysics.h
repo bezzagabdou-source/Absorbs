@@ -115,6 +115,8 @@ struct CarState
     bool  grounded         = true;
     bool  absActive        = false;
     bool  drifting         = false;
+    bool  handbrakePrev    = false;   // v15.13.0: drift-exit detection
+    float handbrakeGripBoostT = 0.0f; // v15.13.0: rear-grip catch after releasing the handbrake mid-drift
     bool  brakeLightsOn    = false;
     bool  reverseLightsOn  = false;
     bool  headlightsOn     = true;

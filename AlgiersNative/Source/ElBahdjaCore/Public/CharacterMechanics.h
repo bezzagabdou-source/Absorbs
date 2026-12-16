@@ -96,7 +96,9 @@ enum class WeaponSlot : uint8_t
 {
     Unarmed = 0,
     KrondariKnife,
-    Pistol9mm
+    Pistol9mm,
+    // NOTE: value 3 is reserved by SET_EQUIP_WEAPON for the cigarette action — uzi lives at 4.
+    UziAuto = 4 // v15.13.0: full-auto "تاتي-تاتي" SMG — the strongest close-range system
 };
 
 enum class WeaponActionState : uint8_t
@@ -176,6 +178,11 @@ struct ArsenalStatus
     float recoilVelPitch          = 0.0f;
     float muzzleFlashTimerS       = 0.0f;
     float fireCooldownS           = 0.0f;
+    // ---- v15.13.0 UZI AUTO + adaptive aim bloom ----
+    int   uziMagAmmo              = 40;
+    int   uziReserveAmmo          = 160;
+    int   uziMagCapacity          = 40;
+    float aimBloom01              = 0.0f; // [0..1] shot cone growth — resets on aim/ADS
 };
 
 struct HeroInput

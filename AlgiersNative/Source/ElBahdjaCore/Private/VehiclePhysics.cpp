@@ -424,6 +424,13 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
     const Vec3 right{std::cos(state_.yawRad), 0.0f, std::sin(state_.yawRad)};
 
     float vFwd = state_.velocity.Dot(forward);
+    // v15.13.0 GTA6 drift-exit "catch": releasing the handbrake mid-drift briefly boosts rear grip
+    if (!input.handbrake && state_.handbrakePrev && std::abs(vFwd) > 7.0f && std::abs(state_.yawRate) > 0.50f)
+    {
+        state_.handbrakeGripBoostT = 0.38f;
+    }
+    state_.handbrakePrev = input.handbrake;
+    state_.handbrakeGripBoostT = std::max(0.0f, state_.handbrakeGripBoostT - h);
     float vLat = state_.velocity.Dot(right);
     const float speedAbs = std::hypot(vFwd, vLat);
 
@@ -588,7 +595,8 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
         const float alphaF = std::atan2(vLat + lf * state_.yawRate, std::abs(vxSafe)) - (vFwd >= 0.0f ? centerSteer : -centerSteer);
         const float alphaR = std::atan2(vLat - lr * state_.yawRate, std::abs(vxSafe));
 
-        const float rearGripScale = input.handbrake ? 0.34f : 1.0f;
+        const float rearGripScale = input.handbrake ? 0.34f
+                                   : (state_.handbrakeGripBoostT > 0.0f ? 1.16f : 1.0f);
         const float fzF = staticNormal * (lr / spec_.wheelbaseM);
         const float fzR = staticNormal * (lf / spec_.wheelbaseM);
 
@@ -632,7 +640,9 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
     // v13.0.0: Intelligent progressive ESP yaw damping + subtle lateral grip assist -> buttery silky driving!
     if (!input.handbrake)
     {
-        const float espRate = Lerp(1.85f, 3.10f, Smoothstep(8.0f, 38.0f, speedAbs));
+        float espRate = Lerp(1.85f, 3.10f, Smoothstep(8.0f, 38.0f, speedAbs));
+        // v15.13.0 GTA6 power-oversteer: hard throttle + deep steer at speed loosens the tail (playful slides!)
+        if (throttle > 0.70f && std::abs(rawSteer) > 0.42f && speedAbs > 11.0f) espRate *= 0.52f;
         state_.yawRate *= std::exp(-espRate * h);
         // Smoothly damp unwanted sideways slide jitter when steering straight
         if (std::abs(rawSteer) < 0.10f && speedAbs > 3.0f)

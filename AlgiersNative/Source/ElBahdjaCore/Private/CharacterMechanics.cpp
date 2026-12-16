@@ -504,6 +504,8 @@ void HeroControllerCore::UpdateArsenal(const HeroInput& input, const AlgiersWorl
 {
     auto& ar = state_.arsenal;
     ar.fireCooldownS = std::max(0.0f, ar.fireCooldownS - dt);
+    // v15.13.0: adaptive aim bloom — tightens back after each burst
+    ar.aimBloom01 = ExpDecay(ar.aimBloom01, 0.0f, 3.6f, dt);
     ar.muzzleFlashTimerS = std::max(0.0f, ar.muzzleFlashTimerS - dt);
 
     // Critically damped recoil recovery spring
@@ -514,7 +516,7 @@ void HeroControllerCore::UpdateArsenal(const HeroInput& input, const AlgiersWorl
     ar.recoilYawRad = ExpDecay(ar.recoilYawRad, 0.0f, 14.0f, dt);
 
     // Handle weapon slot switching
-    if (input.requestWeaponSlot >= 0 && input.requestWeaponSlot <= 2)
+    if (input.requestWeaponSlot >= 0 && input.requestWeaponSlot <= 4 && input.requestWeaponSlot != 3)
     {
         const auto req = static_cast<WeaponSlot>(input.requestWeaponSlot);
         if (req != ar.activeSlot && ar.actionState != WeaponActionState::Holstering)
@@ -537,7 +539,7 @@ void HeroControllerCore::UpdateArsenal(const HeroInput& input, const AlgiersWorl
     }
 
     ar.actionTimerS += dt;
-    ar.isAimingADS = (ar.activeSlot == WeaponSlot::Pistol9mm && input.aimOrHeavy &&
+    ar.isAimingADS = ((ar.activeSlot == WeaponSlot::Pistol9mm || ar.activeSlot == WeaponSlot::UziAuto) && input.aimOrHeavy &&
                       ar.actionState != WeaponActionState::Reloading &&
                       ar.actionState != WeaponActionState::Holstering);
     ar.adsBlend01 = ExpDecay(ar.adsBlend01, ar.isAimingADS ? 1.0f : 0.0f, 14.0f, dt);
@@ -580,7 +582,7 @@ void HeroControllerCore::UpdateArsenal(const HeroInput& input, const AlgiersWorl
                 ar.actionTimerS = 0.0f;
             }
         }
-        else if (ar.activeSlot == WeaponSlot::Pistol9mm)
+        else if (ar.activeSlot == WeaponSlot::Pistol9mm || ar.activeSlot == WeaponSlot::UziAuto)
         {
             if (ar.actionTimerS >= 0.32f)
             {
@@ -640,13 +642,18 @@ void HeroControllerCore::UpdateArsenal(const HeroInput& input, const AlgiersWorl
                     const float recoilScale = (ar.isAimingADS ? 0.65f : 1.0f) * (1.0f - 0.18f * state_.smoking.calmFocusBuff01);
                     ar.recoilVelPitch += 1.65f * recoilScale;
                     ar.recoilYawRad += rng_.Range(-0.018f, 0.018f) * recoilScale;
+                    // v15.13.0: shots open the adaptive bloom cone (no more laser-perfect semi-auto)
+                    ar.aimBloom01 = Clamp(ar.aimBloom01 + 0.070f, 0.0f, 1.0f);
+                    const float pBloom = ar.aimBloom01 * 0.048f;
+                    const float pBYaw = rng_.Range(-1.0f, 1.0f) * pBloom;
+                    const float pBPit = rng_.Range(-1.0f, 1.0f) * pBloom;
 
-                    const float cosP = std::cos(input.cameraPitchRad + ar.recoilPitchRad);
-                    const float sinP = std::sin(input.cameraPitchRad + ar.recoilPitchRad);
+                    const float cosP = std::cos(input.cameraPitchRad + ar.recoilPitchRad + pBPit);
+                    const float sinP = std::sin(input.cameraPitchRad + ar.recoilPitchRad + pBPit);
                     const Vec3 aimDir{
-                        std::sin(input.cameraYawRad + ar.recoilYawRad) * cosP,
+                        std::sin(input.cameraYawRad + ar.recoilYawRad + pBYaw) * cosP,
                         sinP,
-                        -std::cos(input.cameraYawRad + ar.recoilYawRad) * cosP
+                        -std::cos(input.cameraYawRad + ar.recoilYawRad + pBYaw) * cosP
                     };
                     const Vec3 muzzle = state_.position + Vec3{0.0f, 1.46f, 0.0f} + fwd * 0.58f + right * 0.14f;
 
@@ -665,6 +672,60 @@ void HeroControllerCore::UpdateArsenal(const HeroInput& input, const AlgiersWorl
                 else
                 {
                     ar.fireCooldownS = 0.25f;
+                    ev.pistolDryFire = true;
+                }
+            }
+        }
+        else if (ar.activeSlot == WeaponSlot::UziAuto)
+        {
+            // v15.13.0: FULL-AUTO "تاتي-تاتي" — ~700 rpm,40-round mag, growing bloom, snappy recoil
+            if (input.reloadPressed && ar.uziMagAmmo < ar.uziMagCapacity && ar.uziReserveAmmo > 0)
+            {
+                ar.actionState = WeaponActionState::Reloading;
+                ar.actionTimerS = 0.0f;
+                ev.pistolReloadStart = true;
+            }
+            else if (input.primaryAttack && ar.fireCooldownS <= 0.0f)
+            {
+                if (ar.uziMagAmmo > 0)
+                {
+                    ar.uziMagAmmo--;
+                    ar.fireCooldownS = 0.086f; // ~698 rpm full-auto
+                    ar.muzzleFlashTimerS = 0.040f;
+                    ar.actionState = WeaponActionState::Firing;
+                    ar.actionTimerS = 0.0f;
+                    ar.aimBloom01 = Clamp(ar.aimBloom01 + 0.105f, 0.0f, 1.0f);
+
+                    const float recoilScale = ar.isAimingADS ? 0.60f : 1.0f;
+                    ar.recoilVelPitch += 1.12f * recoilScale;
+                    ar.recoilYawRad += rng_.Range(-0.030f, 0.030f) * recoilScale;
+
+                    const float uBloom = ar.aimBloom01 * 0.052f;
+                    const float uBYaw = rng_.Range(-1.0f, 1.0f) * uBloom;
+                    const float uBPit = rng_.Range(-1.0f, 1.0f) * uBloom;
+                    const float cosP = std::cos(input.cameraPitchRad + ar.recoilPitchRad + uBPit);
+                    const float sinP = std::sin(input.cameraPitchRad + ar.recoilPitchRad + uBPit);
+                    const Vec3 aimDir{
+                        std::sin(input.cameraYawRad + ar.recoilYawRad + uBYaw) * cosP,
+                        sinP,
+                        -std::cos(input.cameraYawRad + ar.recoilYawRad + uBYaw) * cosP
+                    };
+                    const Vec3 muzzle = state_.position + Vec3{0.0f, 1.46f, 0.0f} + fwd * 0.58f + right * 0.14f;
+
+                    ev.pistolFired = true;
+                    ev.hasShotThisStep = true;
+                    ev.lastShot = {muzzle, aimDir.Normalized(), 385.0f, 34.0f, 120.0f};
+
+                    ShellCasing3D sh;
+                    sh.pos = muzzle - fwd * 0.14f;
+                    sh.vel = state_.velocity + right * rng_.Range(2.3f, 3.5f) +
+                             Vec3{0.0f, rng_.Range(1.7f, 2.5f), 0.0f} - fwd * rng_.Range(0.4f, 0.9f);
+                    if (shellCasings_.size() >= kMaxShellCasings) shellCasings_.erase(shellCasings_.begin());
+                    shellCasings_.push_back(sh);
+                }
+                else
+                {
+                    ar.fireCooldownS = 0.22f;
                     ev.pistolDryFire = true;
                 }
             }
@@ -720,7 +781,8 @@ void HeroControllerCore::UpdateArsenal(const HeroInput& input, const AlgiersWorl
         break;
 
     case WeaponActionState::Firing:
-        if (ar.actionTimerS >= 0.12f)
+        // v15.13.0: full-auto UZI cycles much faster than the semi-auto 9mm
+        if (ar.actionTimerS >= (ar.activeSlot == WeaponSlot::UziAuto ? 0.055f : 0.12f))
         {
             ar.actionState = WeaponActionState::Ready;
             ar.actionTimerS = 0.0f;
@@ -730,10 +792,20 @@ void HeroControllerCore::UpdateArsenal(const HeroInput& input, const AlgiersWorl
     case WeaponActionState::Reloading:
         if (ar.actionTimerS >= 1.48f)
         {
-            const int need = ar.pistolMagCapacity - ar.pistolMagAmmo;
-            const int take = std::min(need, ar.pistolReserveAmmo);
-            ar.pistolMagAmmo += take;
-            ar.pistolReserveAmmo -= take;
+            if (ar.activeSlot == WeaponSlot::UziAuto)
+            {
+                const int needU = ar.uziMagCapacity - ar.uziMagAmmo;
+                const int takeU = std::min(needU, ar.uziReserveAmmo);
+                ar.uziMagAmmo += takeU;
+                ar.uziReserveAmmo -= takeU;
+            }
+            else
+            {
+                const int need = ar.pistolMagCapacity - ar.pistolMagAmmo;
+                const int take = std::min(need, ar.pistolReserveAmmo);
+                ar.pistolMagAmmo += take;
+                ar.pistolReserveAmmo -= take;
+            }
             ar.actionState = WeaponActionState::Ready;
             ar.actionTimerS = 0.0f;
             ev.pistolReloadComplete = true;

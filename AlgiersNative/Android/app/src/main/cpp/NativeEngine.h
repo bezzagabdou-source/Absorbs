@@ -682,6 +682,10 @@ private:
     Core::Vec3 camPos_{0.0f, 45.0f, 54.0f};
     Core::Vec3 camTarget_{0.0f, 44.0f, 42.0f};
     float camYawRad_ = 0.0f;
+    // ---- v15.13.0 GTA6 driving-camera feel ----
+    float camLookBias_ = 0.0f;   // look-into-turn yaw bias (rad)
+    float camSwayAmt_ = 0.0f;    // lateral cornering lag (m)
+    float camPitchLean_ = 0.0f;  // brake/accel pitch lean (rad)
     float camPitchRad_ = 0.24f;
     float camFovDeg_ = 56.0f;
     float camDragIdleTimer_ = 0.0f;
@@ -883,6 +887,7 @@ private:
     std::vector<GpuMesh> meshCars_; // 7 Algerian cars!
     GpuMesh meshKrondari_;
     GpuMesh meshPistol_;
+    GpuMesh meshUzi_; // v15.13.0 full-auto تاتي-تاتي
     // Smooth anatomical human body-part meshes (ZERO Minecraft blocks — shared by Hero & 32 NPC bots!)
     GpuMesh meshHumanTorso_;
     GpuMesh meshHumanPelvis_;

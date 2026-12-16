@@ -2857,6 +2857,58 @@ inline SceneModel BuildWeaponPistol9mm()
 }
 
 // ============================================================================
+// v15.13.0: FULL-AUTO UZI "تاتي-تاتي" SMG — compact receiver, grip magazine,
+//           folding wire stock, barrel shroud. (-Z = muzzle, origin at grip)
+// ============================================================================
+inline SceneModel BuildWeaponUzi()
+{
+    SceneModel m;
+    m.name = "Weapon_UziAuto";
+    MeshBuilder b(m);
+
+    const int matRecv  = m.AddMaterial({"Uzi_GunmetalReceiver", ColorRGBA::FromSRGB8(44, 48, 55),  0.86f, 0.30f});
+    const int matPoly  = m.AddMaterial({"Uzi_PolymerGrip",      ColorRGBA::FromSRGB8(22, 24, 28),  0.12f, 0.68f});
+    const int matSteel = m.AddMaterial({"Uzi_SteelBarrel",      ColorRGBA::FromSRGB8(138, 144, 152), 0.94f, 0.24f});
+    const int matSight = m.AddMaterial({"Uzi_SightDot",         ColorRGBA::FromSRGB8(240, 255, 240), 0.0f, 0.15f, {0.3f, 0.9f, 0.3f}});
+
+    // Stamped-steel receiver box (top-mounted cocking knob channel)
+    b.AddBox(matRecv, {0, 0.024f, -0.010f}, {0.034f, 0.056f, 0.215f});
+    b.AddBox(matRecv, {0, 0.054f, -0.020f}, {0.020f, 0.010f, 0.130f});
+
+    // Barrel shroud + protruding barrel + muzzle crown
+    b.AddCylinderBetween(matSteel, {0, 0.026f, -0.112f}, {0, 0.026f, -0.152f}, 0.0115f, 0.0115f, 10);
+    b.AddCylinderBetween(matSteel, {0, 0.026f, -0.152f}, {0, 0.026f, -0.164f}, 0.0075f, 0.0075f, 10);
+
+    // Iron sights (front post + rear notch ears)
+    b.AddBox(matSight, {0, 0.062f, -0.108f}, {0.004f, 0.014f, 0.006f});
+    b.AddBox(matRecv, {-0.008f, 0.062f, 0.078f}, {0.005f, 0.014f, 0.008f});
+    b.AddBox(matRecv, { 0.008f, 0.062f, 0.078f}, {0.005f, 0.014f, 0.008f});
+
+    // Ejection port inset (right side) + charging handle
+    b.AddBox(matPoly, {0.0175f, 0.030f, 0.012f}, {0.004f, 0.022f, 0.052f});
+    b.AddBox(matSteel, {0.020f, 0.050f, -0.045f}, {0.010f, 0.010f, 0.026f});
+
+    // Pistol grip with through-grip magazine (UZI hallmark) — slight rear rake
+    b.AddBox(matPoly, {0, -0.056f, 0.046f}, {0.027f, 0.104f, 0.043f}, 0, Core::DegToRad(-12.0f));
+    b.AddBox(matRecv, {0, -0.108f, 0.057f}, {0.031f, 0.013f, 0.049f}, 0, Core::DegToRad(-12.0f));
+    // Grip finger swells
+    for (int i = 0; i < 3; ++i)
+        b.AddBox(matPoly, {0, -0.040f - i * 0.020f, 0.068f - i * 0.004f}, {0.028f, 0.008f, 0.008f}, 0, Core::DegToRad(-12.0f));
+
+    // Trigger guard + trigger
+    b.AddBox(matPoly, {0, -0.024f, -0.008f}, {0.012f, 0.005f, 0.052f});
+    b.AddBox(matPoly, {0, -0.012f, -0.032f}, {0.012f, 0.026f, 0.005f});
+    b.AddBox(matSteel, {0, -0.016f, 0.004f}, {0.005f, 0.018f, 0.006f}, 0, Core::DegToRad(18.0f));
+
+    // Folding wire stock (stowed rear struts + butt plate)
+    b.AddBox(matSteel, {-0.019f, 0.006f, 0.145f}, {0.006f, 0.010f, 0.105f});
+    b.AddBox(matSteel, { 0.019f, 0.006f, 0.145f}, {0.006f, 0.010f, 0.105f});
+    b.AddBox(matRecv, {0, 0.004f, 0.200f}, {0.046f, 0.052f, 0.010f});
+
+    return m;
+}
+
+// ============================================================================
 // 12. STREET PROPS: PALM TREE (Jardin d'Essai), LAMPPOST, TRAFFIC LIGHT & DODANE
 // ============================================================================
 inline SceneModel BuildPropPalmTree()

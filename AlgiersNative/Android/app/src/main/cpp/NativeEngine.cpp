@@ -567,6 +567,7 @@ void NativeEngine::ShutdownGL()
     meshCars_.clear();
     meshKrondari_.Destroy();
     meshPistol_.Destroy();
+    meshUzi_.Destroy();
     meshHumanTorso_.Destroy();
     meshHumanPelvis_.Destroy();
     meshHumanUpperArm_.Destroy();
@@ -2552,6 +2553,7 @@ void NativeEngine::BuildCharacterAndVehicleMeshes()
     }
     meshKrondari_ = UploadSceneModel(AssetForge::BuildWeaponKrondari(), 0.25f);
     meshPistol_   = UploadSceneModel(AssetForge::BuildWeaponPistol9mm(), 0.15f);
+    meshUzi_      = UploadSceneModel(AssetForge::BuildWeaponUzi(), 0.15f); // v15.13.0 تاتي-تاتي
 
     // Smooth-Shaded Anatomical 3D Human Body-Part Meshes (ZERO Minecraft cubes — Hero & 32 NPC Bots!)
     meshHumanTorso_    = UploadSceneModel(AssetForge::BuildHumanTorsoPart());
@@ -4239,6 +4241,12 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
                 hs.arsenal.actionState = Core::WeaponActionState::Ready;
                 PushAudio(AE_WEAPON_EQUIP);
                 PushAudio(AE_VOICE_PISTOL);
+            } else if (slot == 4) {
+                // v15.13.0: full-auto UZI "تاتي-تاتي" — instant equip
+                hs.arsenal.activeSlot = Core::WeaponSlot::UziAuto;
+                hs.arsenal.pendingSlot = Core::WeaponSlot::UziAuto;
+                hs.arsenal.actionState = Core::WeaponActionState::Ready;
+                PushAudio(AE_WEAPON_EQUIP);
             } else if (slot == 3) {
                 // Trigger authentic Rym 16 cigarette puff if player has cigarettes in pack!
                 if (hs.smoking.cigarettesInPack > 0) {
@@ -5318,10 +5326,14 @@ void NativeEngine::StepSimulation(float dt)
         Shield::NativeRuntimeScanner::ReadMonotonicClocks(mR, mB);
         {
             std::lock_guard<std::mutex> slk(shieldMtx_);
-            (void)shield_.ValidatePistolShot(mR);
+            const bool uziShot = (hero_.GetState().arsenal.activeSlot == Core::WeaponSlot::UziAuto);
+            (void)shield_.ValidatePistolShot(mR, uziShot ? 0.075 : -1.0);
         }
         PushAudio(AE_PISTOL_SHOT);
-        camShake_ = std::min(0.32f, camShake_ + 0.14f);
+        {
+            const bool uziShot2 = (hero_.GetState().arsenal.activeSlot == Core::WeaponSlot::UziAuto);
+            camShake_ = std::min(0.34f, camShake_ + (uziShot2 ? 0.11f : 0.14f));
+        }
         camRecoilPitch_ = std::min(0.14f, camRecoilPitch_ + 0.034f);
         heroRecoilKick01_ = 1.0f;
         muzzleFlashT_ = 0.080f;
@@ -5815,7 +5827,8 @@ void NativeEngine::StepSimulation(float dt)
         {
             armAct = Core::RightArmAction::SipTea;
         }
-        else if (hsNow.arsenal.activeSlot == Core::WeaponSlot::Pistol9mm)
+        else if (hsNow.arsenal.activeSlot == Core::WeaponSlot::Pistol9mm ||
+                 hsNow.arsenal.activeSlot == Core::WeaponSlot::UziAuto)
         {
             armAct = (in.aim || in.attack || muzzleFlashT_ > 0.01f || hsNow.arsenal.adsBlend01 > 0.15f)
                    ? Core::RightArmAction::PistolAim
@@ -6394,8 +6407,10 @@ void NativeEngine::StepSimulation(float dt)
         s[10] = static_cast<float>(nearVehicleIdx_);
         s[11] = nearVehicleDist_;
         s[12] = static_cast<float>(hs.arsenal.activeSlot);
-        s[13] = static_cast<float>(hs.arsenal.pistolMagAmmo);
-        s[14] = static_cast<float>(hs.arsenal.pistolReserveAmmo);
+        // v15.13.0: publish the ACTIVE weapon's ammo (UZI uses its own magazine)
+        const bool uziActive = (hs.arsenal.activeSlot == Core::WeaponSlot::UziAuto);
+        s[13] = static_cast<float>(uziActive ? hs.arsenal.uziMagAmmo : hs.arsenal.pistolMagAmmo);
+        s[14] = static_cast<float>(uziActive ? hs.arsenal.uziReserveAmmo : hs.arsenal.pistolReserveAmmo);
         s[15] = static_cast<float>(hs.smoking.state);
         s[16] = hs.smoking.cigaretteRemaining;
         s[17] = static_cast<float>(hs.smoking.cigarettesInPack);
@@ -6524,7 +6539,8 @@ void NativeEngine::StepSimulation(float dt)
             s[182] = static_cast<float>(totalKills_);
             s[183] = heroRecoilKick01_;
             s[184] = (hs.smoking.state != Core::SmokingState::None) ? hs.smoking.cigaretteRemaining : 0.0f;
-            s[185] = (hs.arsenal.activeSlot == Core::WeaponSlot::Pistol9mm &&
+            s[185] = ((hs.arsenal.activeSlot == Core::WeaponSlot::Pistol9mm ||
+                       hs.arsenal.activeSlot == Core::WeaponSlot::UziAuto) &&
                       (heroBlender_.current.rightArm == Core::RightArmAction::PistolAim || muzzleFlashT_ > 0.01f))
                    ? 1.0f : 0.0f;
             // v9.0.0: Hanout Ammi Omar proximity [186..188] + active custom moto [189] (0=TMAX,1=Driver,2=Coxi,3=Jockey)
@@ -6591,6 +6607,7 @@ void NativeEngine::UpdateCamera(float dt)
                : ((camViewMode_ == 3) ? 0.05f : 4.55f)));
     float desiredFov = userFovDeg_;
     float desiredPitch = Clamp(camPitchRad_ - camRecoilPitch_ * (recoilCamOn_ ? 1.0f : 0.0f), -0.35f, 0.92f);
+    float gtaLookT = 0.0f, gtaSwayT = 0.0f, gtaLeanT = 0.0f; // v15.13.0 GTA6 driving feel targets
 
     if (salat_.IsActiveOrCompleted())
     {
@@ -6630,6 +6647,14 @@ void NativeEngine::UpdateCamera(float dt)
         if (camCockpitT) desiredPitch = Clamp(desiredPitch, -0.12f, 0.12f);
         desiredFov = Lerp(userFovDeg_ + 2.0f, userFovDeg_ + 18.0f, Clamp(ts.speedKmh / 165.0f, 0.0f, 1.0f))
                    + ((nitroHeld_ && nitro01_ > 0.05f) ? 6.5f : 0.0f);
+        if (camViewMode_ != 2 && camViewMode_ != 3)
+        {
+            // GTA6 feel: look INTO the turn + lateral camera lag + brake/accel pitch lean
+            const float sp01 = Clamp(ts.speedKmh / 150.0f, 0.0f, 1.0f);
+            gtaLookT = -steerSmoothRad_ * sp01 * 0.14f;
+            gtaSwayT = -Clamp(ts.yawRate * ts.speedMs * 0.05f, -1.0f, 1.0f);
+            gtaLeanT = Clamp(-ts.pitchRad * 0.7f, -0.05f, 0.05f);
+        }
         if (camViewMode_ == 6 && camDragIdleTimer_ > 0.9f)
         {
             camYawRad_ += dt * 0.24f; // driving orbit
@@ -6656,6 +6681,13 @@ void NativeEngine::UpdateCamera(float dt)
         if (camCockpitC) desiredPitch = Clamp(desiredPitch, -0.12f, 0.12f);
         desiredFov = Lerp(userFovDeg_, userFovDeg_ + 15.0f, Clamp(cs.speedKmh / 175.0f, 0.0f, 1.0f))
                    + ((nitroHeld_ && nitro01_ > 0.05f) ? 6.5f : 0.0f);
+        if (camViewMode_ != 2 && camViewMode_ != 3)
+        {
+            const float sp01 = Clamp(cs.speedKmh / 160.0f, 0.0f, 1.0f);
+            gtaLookT = -steerSmoothRad_ * sp01 * 0.14f;
+            gtaSwayT = -Clamp(cs.yawRate * cs.speedMs * 0.05f, -1.0f, 1.0f);
+            gtaLeanT = Clamp(cs.bodyPitchRad * 0.8f, -0.05f, 0.05f);
+        }
         if (camViewMode_ == 6 && camDragIdleTimer_ > 0.9f)
         {
             camYawRad_ += dt * 0.22f; // driving orbit
@@ -6714,10 +6746,19 @@ void NativeEngine::UpdateCamera(float dt)
         }
     }
 
+    // v15.13.0: GTA6 driving-camera dynamics (chase modes only — cockpit/mirror untouched)
+    {
+        const bool gtaDrive = (activeVehicleIdx_ >= 0) && camViewMode_ != 2 && camViewMode_ != 3;
+        camLookBias_ = ExpDecay(camLookBias_, gtaDrive ? gtaLookT : 0.0f, 8.0f, dt);
+        camSwayAmt_ = ExpDecay(camSwayAmt_, gtaDrive ? gtaSwayT : 0.0f, 6.0f, dt);
+        camPitchLean_ = ExpDecay(camPitchLean_, gtaDrive ? gtaLeanT : 0.0f, 7.0f, dt);
+        desiredPitch = Clamp(desiredPitch + camPitchLean_, -0.40f, 0.95f);
+    }
+
     const float cp = std::cos(desiredPitch);
     const float sp = std::sin(desiredPitch);
     // Phase 4: side-tracking mode swings the spring arm 90° while focus stays on subject.
-    const float armYaw = camYawRad_ + ((camViewMode_ == 5) ? DegToRad(90.0f) : 0.0f);
+    const float armYaw = camYawRad_ + ((camViewMode_ == 5) ? DegToRad(90.0f) : 0.0f) + camLookBias_;
     const Vec3 back{-std::sin(armYaw) * cp, sp, std::cos(armYaw) * cp};
     Vec3 wantPos = focus + back * dist;
 
@@ -6745,6 +6786,12 @@ void NativeEngine::UpdateCamera(float dt)
             wantPos.x = probe.x;
             wantPos.z = probe.z;
         }
+    }
+    // v15.13.0: lateral cornering lag — camera trails outside the turn (GTA6 hallmark)
+    if (activeVehicleIdx_ >= 0 && std::abs(camSwayAmt_) > 0.001f)
+    {
+        wantPos.x += std::cos(camYawRad_) * camSwayAmt_;
+        wantPos.z += std::sin(camYawRad_) * camSwayAmt_;
     }
     const float gH = world_.SampleTerrainHeight(wantPos.x, wantPos.z);
     if (wantPos.y < gH + 0.95f) wantPos.y = gH + 0.95f;
@@ -8338,14 +8385,18 @@ void NativeEngine::RenderArticulatedHero(bool seatedOnTmax, const Mat4& seatTran
         RenderPbrMesh(meshHumanPhone_, pm, nullptr, false, nullptr, 1.2f);
     }
 
-    // B) 9mm Pistol anchored inside right palm (two-handed grip when aiming, recoil kickback + star muzzle flash!)
-    if (hs.arsenal.activeSlot == Core::WeaponSlot::Pistol9mm)
+    // B) 9mm Pistol / UZI anchored inside right palm (recoil kickback + star muzzle flash!)
+    if (hs.arsenal.activeSlot == Core::WeaponSlot::Pistol9mm ||
+        hs.arsenal.activeSlot == Core::WeaponSlot::UziAuto)
     {
+        const bool uziInHand = (hs.arsenal.activeSlot == Core::WeaponSlot::UziAuto);
+        const float wScale = uziInHand ? 1.24f : 1.14f;
         const Mat4 gm = rightPalmW * Mat4::RotateX(-Core::kHalfPi)
-                      * Mat4::Translate({0.0f, 0.048f, -0.040f + heroRecoilKick01_ * 0.028f})
-                      * Mat4::RotateX(heroRecoilKick01_ * 0.16f)
-                      * Mat4::Scale({1.14f, 1.14f, 1.14f});
-        RenderPbrMesh(meshPistol_, gm, nullptr, false, nullptr, 1.0f);
+                      * Mat4::Translate({0.0f, uziInHand ? 0.056f : 0.048f,
+                                         -0.040f + heroRecoilKick01_ * 0.028f})
+                      * Mat4::RotateX(heroRecoilKick01_ * (uziInHand ? 0.20f : 0.16f))
+                      * Mat4::Scale({wScale, wScale, wScale});
+        RenderPbrMesh(uziInHand ? meshUzi_ : meshPistol_, gm, nullptr, false, nullptr, 1.0f);
         if (muzzleFlashT_ > 0.0f)
         {
             const float f01 = muzzleFlashT_ / 0.080f;

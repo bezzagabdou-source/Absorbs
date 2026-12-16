@@ -49,6 +49,7 @@ int main(int argc, char** argv)
     ok &= emit(BuildAlgerianCar(cars[5]),              "Car_SanderoStepway.glb");
     ok &= emit(BuildWeaponKrondari(),                  "Weapon_Krondari.glb");
     ok &= emit(BuildWeaponPistol9mm(),                 "Weapon_Pistol9mm.glb");
+    ok &= emit(BuildWeaponUzi(),                      "Weapon_UziAuto.glb");  // v15.13.0 تاتي-تاتي
     ok &= emit(BuildPropPalmTree(),                    "Prop_PalmTree.glb");
     ok &= emit(BuildPropLamppost(),                    "Prop_Lamppost.glb");
     ok &= emit(BuildJerseyBarrier(),                   "Prop_JerseyBarrier.glb");

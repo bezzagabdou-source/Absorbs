@@ -312,13 +312,14 @@ public final class AlgiersHudOverlay extends View {
             addCircle("phone",  "📱", "هاتف",  w - pad - 24f * dp, topY + pillH + 86f * dp, 22f * dp, 0xB81E1A12, 0xFFD9B252, false);
             addCircle("mount",  "🏍️", "ركوب",  bx - 64f * dp, by - 122f * dp, 26f * dp, 0xCC007E42, 0xFF72FFB2, false);
 
-            // Weapon bar (bottom-center): 1 Unarmed / 2 Krondari / 3 Pistol 9mm
+            // Weapon bar (bottom-center): 1 Unarmed / 2 Krondari / 3 Pistol 9mm / 4 UZI تاتي-تاتي
             float ww = 64f * dp, wh = 33f * dp;
             float wy = h - pad - wh;
-            float wx = w * 0.5f - (ww * 1.5f + gap + 6f * dp);
+            float wx = w * 0.5f - (ww * 2f + gap * 1.5f + 6f * dp);
             addPill("w0", "✊ يد",       "", wx, wy, ww, wh, 0x990C1926, 0xAA88B0C8, false);
             addPill("w1", "🔪 كرونداري", "", wx + ww + gap, wy, ww + 12f * dp, wh, 0x992C1612, 0xCCF5BE16, false);
             addPill("w2", "🔫 9mm",      "", wx + (ww + gap) * 2 + 12f * dp, wy, ww, wh, 0x991A222E, 0xCCFF6B6B, false);
+            addPill("w3", "💥 تاتي-تاتي", "", wx + (ww + gap) * 3 + 12f * dp, wy, ww + 22f * dp, wh, 0x992A1030, 0xCCFF7A45, false);
 
             // v9.0.0 Floating glowing proximity button: حانوت عمي عمر (visible when tel[186] > 0.5f!)
             float hw = 188f * dp, hh = 42f * dp;
@@ -379,7 +380,7 @@ public final class AlgiersHudOverlay extends View {
             TouchBtn b = buttons.get(i);
             if (b.id.equals("mount") && Math.round(tel[8]) == 0 && tel[11] > 6.6f) continue;
             if (b.id.equals("hanout") && !(Math.round(tel[8]) == 0 && tel.length > 186 && tel[186] > 0.5f)) continue;
-            if ((b.id.equals("reload") || b.id.equals("aim")) && Math.round(tel[12]) != 2) continue;
+            if ((b.id.equals("reload") || b.id.equals("aim")) && Math.round(tel[12]) != 2 && Math.round(tel[12]) != 4) continue;
             if (x >= b.rect.left - slop && x <= b.rect.right + slop &&
                 y >= b.rect.top - slop && y <= b.rect.bottom + slop) {
                 return b;
@@ -507,6 +508,7 @@ public final class AlgiersHudOverlay extends View {
             case "w0":      NativeBridge.nativeTriggerAction(NativeBridge.ACT_WEAPON_SLOT, 0); break;
             case "w1":      NativeBridge.nativeTriggerAction(NativeBridge.ACT_WEAPON_SLOT, 1); break;
             case "w2":      NativeBridge.nativeTriggerAction(NativeBridge.ACT_WEAPON_SLOT, 2); break;
+            case "w3":      NativeBridge.nativeTriggerAction(NativeBridge.ACT_WEAPON_SLOT, 4); break; // UZI slot4
             case "reload":  NativeBridge.nativeTriggerAction(NativeBridge.ACT_RELOAD, 0); break;
             case "cover":   NativeBridge.nativeSetSetting(NativeBridge.SET_HERO_COVER, -1f); break;
             case "horn":    NativeBridge.nativeTriggerAction(NativeBridge.ACT_HORN, 0); break;
@@ -619,7 +621,7 @@ public final class AlgiersHudOverlay extends View {
         // 4. Dynamic 9mm Crosshair + Crisp Tactical Hit / Headshot / Kill X-Marker (v8.0.0!)
         {
             float cx = w * 0.5f, cy = h * 0.5f;
-            if (ctxKey == 0 && weapon == 2) {
+            if (ctxKey == 0 && (weapon == 2 || weapon == 4)) {
                 float recoilSpread = (tel.length > 183 ? Math.max(0f, tel[183]) : 0f) * 14f * dp;
                 float r = (isPressed("aim") ? 5.5f * dp : 10.5f * dp) + recoilSpread;
                 pStroke.setColor(0xEEFFFFFF);
@@ -849,11 +851,11 @@ public final class AlgiersHudOverlay extends View {
             pSub.setTextSize(9.5f * dp);
             String stageAr = (smSt == 2 || smSt == 3) ? "إشعال" : (smSt == 5 ? "سحب" : (smSt == 6 ? "نفث" : "سيجارة"));
             c.drawText("🚬 " + stageAr + " · " + Math.round(tel[16] * 100f) + "% · علبة " + Math.round(tel[17]), x, y + 39f * dp, pSub);
-        } else if (mode == 0 && weapon == 2) {
+        } else if (mode == 0 && (weapon == 2 || weapon == 4)) {
             pSub.setTextAlign(Paint.Align.LEFT);
             pSub.setColor(0xFFFFE28A);
             pSub.setTextSize(10.5f * dp);
-            String ammo = (tel[29] > 0.5f) ? "جاري التعبئة..." : ("🔫 " + Math.round(tel[13]) + " / " + Math.round(tel[14]) + killBadge);
+            String ammo = (tel[29] > 0.5f) ? "جاري التعبئة..." : (((weapon == 4) ? "💥 " : "🔫 ") + Math.round(tel[13]) + " / " + Math.round(tel[14]) + killBadge);
             c.drawText(ammo, x, y + 34f * dp, pSub);
         } else {
             pSub.setTextAlign(Paint.Align.LEFT);
@@ -1116,11 +1118,12 @@ public final class AlgiersHudOverlay extends View {
         for (TouchBtn b : buttons) {
             if (b.id.equals("mount") && mode == 0 && tel[11] > 6.6f) continue;
             if (b.id.equals("hanout") && !(mode == 0 && tel.length > 186 && tel[186] > 0.5f)) continue;
-            if ((b.id.equals("reload") || b.id.equals("aim")) && weapon != 2) continue;
+            if ((b.id.equals("reload") || b.id.equals("aim")) && weapon != 2 && weapon != 4) continue;
 
             boolean selected = (b.id.equals("w0") && weapon == 0) ||
                                (b.id.equals("w1") && weapon == 1) ||
                                (b.id.equals("w2") && weapon == 2) ||
+                               (b.id.equals("w3") && weapon == 4) ||
                                (b.id.equals("smoke") && Math.round(tel[15]) != 0) ||
                                (b.id.equals("cover") && tel.length > 200 && tel[200] > 0.25f) ||
                                (b.id.equals("lights") && hlOn) ||
