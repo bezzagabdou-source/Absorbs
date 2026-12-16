@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#101a2b" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="description" content="Homti Foot — one more match before the lamps come on." />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <title>Homti Foot — Yalla, nlaabou!</title>
+  </head>
+  <body>
+    <main id="game" aria-label="Homti Foot playable street football scene">
+      <canvas id="world" aria-label="Street football game view"></canvas>
+      <div class="vignette" aria-hidden="true"></div>
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Homti Foot home"><span class="brand-mark">HF</span><span><b>HOMTI</b><small>STREET FOOTBALL</small></span></a>
+        <div class="match-pill"><span class="live-dot"></span><span>CITÉ DES BLOCS</span><i></i><b id="clock">18:42</b></div>
+        <button id="pause" class="icon-button" aria-label="Pause game">Ⅱ</button>
+      </header>
+      <section class="scoreboard" aria-label="Score">
+        <div class="team-tag home"><span class="crest">H</span><span>LES VOISINS</span></div>
+        <strong><span id="score-home">0</span><em>:</em><span id="score-away">0</span></strong>
+        <div class="team-tag away"><span>LES BLÉUS</span><span class="crest away-crest">B</span></div>
+      </section>
+      <div class="tip-chip"><span>✦</span><span id="tip">Yalla, pass it off the wall!</span></div>
+      <div class="event-label" id="event-label" aria-live="polite">GOLDEN HOUR · FIRST TO 3</div>
+      <div class="debug-panel" id="debug-panel" aria-live="polite">
+        <div class="debug-title">MATCH TELEMETRY <button id="debug-close" aria-label="Close telemetry">×</button></div>
+        <div><span>FRAME</span><b id="debug-fps">-- fps · -- ms</b></div>
+        <div><span>RENDER</span><b id="debug-render">-- calls · -- tris</b></div>
+        <div><span>QUALITY</span><b id="debug-quality">AUTO · MEDIUM</b></div>
+        <div><span>SIM CORE</span><b id="debug-core">JS FALLBACK</b></div>
+      </div>
+      <div class="controls" id="controls">
+        <div class="joystick-zone" id="stick-zone" aria-label="Movement joystick">
+          <div class="stick-base"><div class="stick-knob" id="stick-knob"><span></span></div></div>
+          <small>MOVE</small>
+        </div>
+        <div class="action-cluster">
+          <button class="action skill" data-action="skill" aria-label="Skill move"><span>✦</span><small>SKILL</small></button>
+          <button class="action sprint" data-action="sprint" aria-label="Sprint"><span>↗</span><small>SPRINT</small></button>
+          <button class="action pass" data-action="pass" aria-label="Pass"><span>➤</span><small>PASS</small></button>
+          <button class="action shoot" data-action="shoot" aria-label="Shoot"><span>◉</span><small>SHOOT</small><i class="power-ring"></i></button>
+        </div>
+      </div>
+      <div class="kickoff-toast" id="toast" role="status"><b>YALLA, NLAABOU!</b><span>Move with the stick · shoot for goal</span><button id="toast-dismiss">LET’S PLAY <span>→</span></button></div>
+      <div class="pause-shade" id="pause-shade" hidden>
+        <div class="pause-card"><span class="eyebrow">TAKE A BREATHER</span><h1>Match paused</h1><p>The lamps can wait a minute.</p><button id="resume" class="primary-button">BACK TO THE STREET <span>→</span></button><label for="quality">GRAPHICS <select id="quality"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label><button id="settings-debug" class="text-button">Show match telemetry</button></div>
+      </div>
+      <button id="debug-toggle" class="debug-toggle" aria-label="Toggle performance telemetry">FPS</button>
+      <div class="orientation-note">Turn your phone sideways for the full pitch <span>↻</span></div>
+      <footer class="bottom-meta"><span>ALGIERS · 16</span><span><i></i> NO REF, JUST RESPECT</span><span>BUILD 0.1 · FOUNDATION</span></footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

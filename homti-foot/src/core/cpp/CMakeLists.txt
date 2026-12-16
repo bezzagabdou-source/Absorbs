@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.20)
+project(homti_foot_core LANGUAGES CXX)
+add_library(homti_core STATIC engine.cpp)
+target_compile_features(homti_core PUBLIC cxx_std_20)
+target_include_directories(homti_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_options(homti_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
+include(CTest)
+if(BUILD_TESTING AND NOT EMSCRIPTEN)
+  add_executable(homti_core_smoke engine.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../../tests/cpp_smoke.cpp)
+  target_compile_features(homti_core_smoke PRIVATE cxx_std_20)
+  target_compile_options(homti_core_smoke PRIVATE -Wall -Wextra -Wpedantic -Werror)
+  add_test(NAME homti_core_smoke COMMAND homti_core_smoke)
+endif()
+if(EMSCRIPTEN)
+  add_executable(homti_core_wasm engine.cpp)
+  target_compile_features(homti_core_wasm PRIVATE cxx_std_20)
+  target_compile_options(homti_core_wasm PRIVATE -O3 -msimd128 -Wall -Wextra -Wpedantic)
+  target_link_options(homti_core_wasm PRIVATE
+    "-sMODULARIZE=1" "-sEXPORT_ES6=1" "-sENVIRONMENT=web,worker"
+    "-sEXPORTED_FUNCTIONS=['_malloc','_free','_engine_create','_engine_reset','_engine_update','_engine_state_ptr','_engine_kick']"
+    "-sEXPORTED_RUNTIME_METHODS=['HEAPF32']" "-sALLOW_MEMORY_GROWTH=1")
+  set_target_properties(homti_core_wasm PROPERTIES SUFFIX ".js")
+endif()

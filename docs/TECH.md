@@ -11,7 +11,7 @@ Keep the existing repository and its production Next.js app intact. Add an isola
 - **Three.js/WebGL2 shell:** camera, generated scene, UI overlays and input. One renderer, shared materials, instancing; no per-frame object allocations in core loops. WebGPU is deferred; WebGL2 is the baseline Safari-compatible path.
 - **Touch and keyboard input:** pointer events captured on control surfaces, input values normalized to `[-1,1]`, browser gestures suppressed only while interacting with the game. Orientation hint and safe-area CSS.
 - **PWA:** web manifest and service worker cache only same-origin static shell/build assets; network-first is not required for gameplay. Update messaging and offline fallback avoid caching API/private data.
-- **Java 17 tools:** planned under `tools-java/` only when actual asset/data needs justify them. Asset/license audit and localization/map validation scripts can begin as lightweight Node tools; Java must not block the web build. Android wrapper is optional and deferred.
+- **Java 17 tools:** the intended tooling home is `tools-java/` for atlas/map/localization/license tools, with Android wrapper optional. JDK 17 and Gradle are not installed in this sandbox, so no Java implementation is being claimed in this delivery; it is a tracked follow-up and must be added/tested in a Java-enabled environment before the full stack requirement is considered met. Node scripts can validate the web build meanwhile; Java must not block the web build.
 
 ## Why not a full Three.js game in the Next app?
 

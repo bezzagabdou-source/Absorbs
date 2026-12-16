@@ -253,3 +253,18 @@ public/                     manifest · sw.js · offline.html · icons/ · og.pn
 **ترويسات جديدة:** `x-nexus: v11-legend` · `x-canvas: <نوع>` · `x-titan: on`
 
 > ✅ بلا تغيير كاسر، بلا تبعيات جديدة، و`tsc` + `eslint` + `next build` تمرّ نظيفة.
+
+---
+
+## ⚽ HOMTI FOOT — Algerian Street Football
+
+A standalone mobile-first game is being developed in [`homti-foot/`](./homti-foot/), isolated from the existing Next.js application. The current playable foundation has a generated dusk street blockout, thumb joystick, pass/charged shot/sprint/skill controls, keyboard controls, score/reset loop, quality selector, telemetry panel and offline PWA shell.
+
+```sh
+npm --prefix homti-foot install
+npm --prefix homti-foot run dev
+npm --prefix homti-foot run test
+npm --prefix homti-foot run build
+```
+
+See the phase board at [`docs/TASKBOARD.md`](./docs/TASKBOARD.md), game design at [`docs/GDD.md`](./docs/GDD.md), and package-specific setup/known limitations in [`homti-foot/README.md`](./homti-foot/README.md). The C++20 core source and WASM build recipe are present; this environment has no Emscripten toolchain, so the browser currently uses its explicit TypeScript fallback. iPhone Safari and weak-phone performance remain physical-device QA gates, not claimed results.

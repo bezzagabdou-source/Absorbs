@@ -1,0 +1,32 @@
+name: Homti Foot
+
+on:
+  push:
+    paths:
+      - 'homti-foot/**'
+      - 'docs/**'
+      - '.github/workflows/homti-foot.yml'
+  pull_request:
+    paths:
+      - 'homti-foot/**'
+      - 'docs/**'
+      - '.github/workflows/homti-foot.yml'
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: homti-foot
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: homti-foot/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run test:cpp
+      - run: npm run build

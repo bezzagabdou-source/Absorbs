@@ -1,0 +1,25 @@
+{
+  "name": "homti-foot-game",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "lint": "eslint src tests vite.config.ts",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test:cpp": "g++ -std=c++20 -Wall -Wextra -Wpedantic -Werror src/core/cpp/engine.cpp tests/cpp_smoke.cpp -o /tmp/homti-foot-core-smoke && /tmp/homti-foot-core-smoke"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.180.0",
+    "@types/node": "^22.19.15",
+    "eslint": "^10.17.0",
+    "typescript-eslint": "^8.76.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.2"
+  }
+}
