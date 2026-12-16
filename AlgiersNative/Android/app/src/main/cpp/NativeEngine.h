@@ -25,6 +25,12 @@
 #if defined(__ANDROID__)
 #  include <GLES3/gl3.h>
 #  include <android/log.h>
+#elif defined(__APPLE__)
+#  ifndef GLES_SILENCE_DEPRECATION
+#    define GLES_SILENCE_DEPRECATION 1
+#  endif
+#  include <OpenGLES/ES3/gl.h>
+#  include <OpenGLES/ES3/glext.h>
 #elif defined(ELBAHDJA_HOST_SYNTAX_CHECK)
 #  include "MockGLES3.h"
 #else
