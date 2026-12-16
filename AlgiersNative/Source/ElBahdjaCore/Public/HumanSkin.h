@@ -200,7 +200,7 @@ struct HumanAnimBlender
 
             // Synchronize stride phase directly to actual horizontal distance traveled!
             // Typical anatomical full 2-step stride cycle = ~0.82 * heightM walking, ~1.22 * heightM sprinting
-            const float strideLengthM = Lerp(0.84f, 1.24f, current.sprint01) * current.heightM;
+            const float strideLengthM = Lerp(0.90f, 1.50f, current.sprint01) * current.heightM; // v15.12.0: longer human stride (phase stays distance-synced)
             if (grounded && groundSpeedMs > 0.08f)
             {
                 const float dPhase = (groundSpeedMs * h / std::max(0.45f, strideLengthM)) * kTwoPi;

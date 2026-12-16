@@ -3979,7 +3979,7 @@ void NativeEngine::StartZaffa()
     for (auto& n : npcs_)
     {
         const float d = std::hypot(n.pos.x - cx, n.pos.z - cz);
-        if (d < 52.0f) n.waveTimer = std::max(n.waveTimer, 24.0f);
+        if (d < 52.0f) n.waveTimer = std::max(n.waveTimer, 7.0f); // v15.12.0: natural greeting (was 24s = robotic endless wave)
     }
 }
 
@@ -5856,7 +5856,9 @@ void NativeEngine::StepSimulation(float dt)
         }
 
         const float lookYaw = Clamp(WrapAngleDiff(camYawRad_, hsNow.yawRad) * 0.45f, -0.58f, 0.58f);
-        heroBlender_.Step(dt, heroSpeedSmooth_, 2.4f, 6.2f, hsNow.grounded,
+        // v15.12.0: blend windows match UpdateLocomotion speeds (walk 2.25 / jog 4.65 / sprint 7.85)
+        // — the old 2.4/6.2 put the hero at 64% SPRINT pose during a mere jog (weird gait).
+        heroBlender_.Step(dt, heroSpeedSmooth_, 3.1f, 7.85f, hsNow.grounded,
                           heroCrouchToggle_ || hsNow.mode == Core::LocomotionMode::Crouching, sittingInCafe_, yawRate, slopeRad,
                           armAct, lookYaw, worldTimeS_, 1.80f);
         // Smooth continuous crouch / peek-fire blend (drops cleanly behind cover, lifts slightly to peek-fire!)
@@ -9128,7 +9130,14 @@ void NativeEngine::StepAlgerianNpcs(float dt)
             }
             n.pos.y = world_.SampleTerrainHeight(n.pos.x, n.pos.z);
             n.moveBlend01 = ExpDecay(n.moveBlend01, 1.0f, 9.0f, dt);
-            n.gaitPhase = std::fmod(n.gaitPhase + dt * 10.8f, Core::kTwoPi * 16.0f);
+            // v15.12.0 FIX: stride-sync to the ACTUAL flee speed (4.55 m/s) — the old fixed
+            // 10.8 rad/s ran legs at ~57% of true cadence = visible moonwalk while panicking.
+            {
+                const float fleeStrideM = std::max(0.5f, 0.86f * (1.76f * n.heightScale));
+                const float fleeStepM = std::sqrt(n.vel.x * n.vel.x + n.vel.z * n.vel.z) * dt;
+                n.gaitPhase = std::fmod(n.gaitPhase + (fleeStepM / fleeStrideM) * Core::kTwoPi,
+                                        Core::kTwoPi * 16.0f);
+            }
             ++movingCount;
             if (n.panicTimerS <= 0.0f && dHero > 34.0f)
             {
@@ -9346,7 +9355,12 @@ void NativeEngine::StepAlgerianNpcs(float dt)
         }
 
         // v15.10.0: honor the Adhan — stand still (traffic already eased to a stop)
-        if (cityHold) { n.vel.x = 0.0f; n.vel.z = 0.0f; }
+        // v15.12.0 FIX: smooth deceleration instead of a hard zero (no instant mid-stride freeze snap).
+        if (cityHold)
+        {
+            n.vel.x = ExpDecay(n.vel.x, 0.0f, 9.0f, dt);
+            n.vel.z = ExpDecay(n.vel.z, 0.0f, 9.0f, dt);
+        }
 
         // Integrate position + HARD OBB wall/building/table/tree separation + vehicle exclusion (ZERO clipping!)
         const float oldX = n.pos.x, oldZ = n.pos.z;
@@ -10165,7 +10179,9 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
             rv.pos.x = Clamp(rv.pos.x, -512.0f, 512.0f); rv.pos.z = Clamp(rv.pos.z, -342.0f, 505.0f);
             rv.pos.y = world_.SampleTerrainHeight(rv.pos.x, rv.pos.z);
             rv.move01 = 0.85f;
-            rv.gaitPhase = std::fmod(rv.gaitPhase + dt * 7.2f, Core::kTwoPi * 16.0f);
+            // v15.12.0 FIX: stride-sync the 2.6 m/s chase (old fixed 7.2 rad/s slid the feet).
+            rv.gaitPhase = std::fmod(rv.gaitPhase + ((step / 1.514f) * Core::kTwoPi),
+                                     Core::kTwoPi * 16.0f);
         }
         else
         {
