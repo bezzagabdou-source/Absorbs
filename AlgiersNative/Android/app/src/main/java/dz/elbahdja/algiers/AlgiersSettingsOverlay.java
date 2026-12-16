@@ -387,6 +387,25 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
                     rebuildTabContent();
                 });
 
+        // v15.9.0: one-tap LIGHT preset for weak phones — everything basic, instantly.
+        LinearLayout liteRow = new LinearLayout(getContext());
+        liteRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button liteBtn = makeGlassPill("⚡ وضع الهواتف الضعيفة — تخفيف فوري", 0x990E2A3A, 0xFFFFC94A, 0xFFFFE9A8);
+        liteBtn.setOnClickListener(v -> {
+            curQuality = 0; curDrawDist = 135; curShadow = 512; curTraffic = 12; curNpcs = 80;
+            curWaterUltra = false; curAutoFpsGuard = true;
+            cb.onQualityPresetChanged(0);
+            cb.onSettingChanged(NativeBridge.SET_DRAW_DIST, 135);
+            cb.onSettingChanged(NativeBridge.SET_SHADOW_SIZE, 512);
+            cb.onSettingChanged(NativeBridge.SET_TRAFFIC_DENSITY, 12);
+            cb.onSettingChanged(NativeBridge.SET_NPC_DENSITY, 80);
+            cb.onSettingChanged(NativeBridge.SET_WATER_ULTRA, 0f);
+            cb.onSettingChanged(NativeBridge.SET_AUTO_FPS_GUARD, 1f);
+            rebuildTabContent();
+        });
+        liteRow.addView(liteBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        contentCol.addView(liteRow, matchWrapLp(0, 0, 0, (int)(6 * dp)));
+
         addSlider("مسافة الرؤية (Draw Distance LOD)", 85, 420, curDrawDist, "m", v -> {
             curDrawDist = v;
             cb.onSettingChanged(NativeBridge.SET_DRAW_DIST, v);

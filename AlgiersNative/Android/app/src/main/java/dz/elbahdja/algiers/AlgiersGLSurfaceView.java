@@ -83,18 +83,21 @@ public final class AlgiersGLSurfaceView extends GLSurfaceView {
 
         private static int detectDefaultQuality(Context ctx) {
             long totalMb = detectTotalRamMb(ctx);
-            if (totalMb <= 2800L) return 0; // Low (2-3GB entry devices)
-            if (totalMb <= 4700L) return 1; // 4GB RAM APEX-Tuned Medium (768x2 Fast-Z CSM, 4x Aniso, golden shafts!)
-            if (totalMb <= 7200L) return 2; // High (6GB phones: 1024x2 CSM, 4x Aniso, 512px GLB tex)
-            return 3;                       // Ultra4K (8GB+ flagship phones: 1536x2 CSM, 8x Aniso, 768px GLB tex)
+            // v15.9.0: one notch lighter by default for weak/mid phones (owner request:
+            // "استعمل الأساسيات لتخفيض اللعبة جدًا في الهواتف الضعيفة") — Ultra4K stays a
+            // manual opt-in for true 12GB flagships only.
+            if (totalMb <= 3000L) return 0; // Low (2-3GB entry devices)
+            if (totalMb <= 5400L) return 1; // 4-5GB RAM: Medium (768x2 Fast-Z CSM, 4x Aniso)
+            if (totalMb <= 8600L) return 2; // 6-8GB: High (1024x2 CSM, 4x Aniso, 512px GLB tex)
+            return 3;                       // Ultra4K (12GB+ flagships, manual-friendly)
         }
 
         private static int computeMaxWorldTexDim(Context ctx) {
             // v15.0.0 4GB RAM Optimization: prevents decoding 57 full 2048x2048 RGBA8 bitmaps (~912 MB peak!)
             // On 4GB phones, 1024px mipmapped + 4x Aniso looks razor-sharp while slashing RAM/VRAM by ~68%!
             long totalMb = detectTotalRamMb(ctx);
-            if (totalMb <= 3100L) return 512;
-            if (totalMb <= 4800L) return 1024;
+            if (totalMb <= 3400L) return 512;
+            if (totalMb <= 6500L) return 1024; // v15.9.0: 4-6GB phones keep 1024px textures (big RAM save)
             return 2048;
         }
 

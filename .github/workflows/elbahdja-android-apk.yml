@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build & Sign ALGER HOMTI Native C++20 APK v15.8.0 APEX ALGIERS (arm64-only, Phase 2 size)
+    name: Build & Sign ALGER HOMTI Native C++20 APK v15.9.0 APEX ALGIERS (arm64-only, Phase 2 size)
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -100,7 +100,7 @@ jobs:
           # Stage core 2K HD textures + Maqam splash drawable + logo + launcher icons + 96 CC0 GLBs
           python3 AlgiersNative/Tools/fetch_ultra_assets.py "$ASSETS"
 
-          # v9.0.0..v15.8.0: Photoreal Algerian world textures + GTA Intro slides + AAA Lobby backdrop
+          # v9.0.0..v15.9.0: Photoreal Algerian world textures + GTA Intro slides + AAA Lobby backdrop
           for f in T_Algeria_Flag_Cloth_D.jpg T_Hanout_AmmiOmar_D.jpg T_DGSN_Police_Sign_D.jpg \
                    T_Algiers_Ground_Real_D.jpg T_Algiers_Asphalt_Cracked_D.jpg T_Algiers_Wall_Street_D.jpg \
                    T_Algerian_Brick_Yajour_D.jpg T_Algiers_Facade_Rich_D.jpg T_Dz_SidewalkTile.jpg \
@@ -220,7 +220,7 @@ jobs:
       - name: Phase 2 — optimize models_hd GLBs (loader-safe, ~30% smaller, zero visual change)
         run: |
           # ABSOLUTE path: this step cds into /tmp/glt for npm module resolution,
-          # and a relative $ASSETS silently globbed nothing in v15.8.0 (0 optimized).
+          # and a relative $ASSETS silently globbed nothing in v15.9.0 (0 optimized).
           ASSETS="$GITHUB_WORKSPACE/AlgiersNative/Android/app/src/main/assets"
           command -v node >/dev/null || { echo "::error::node required for GLB optimizer"; exit 1; }
           GLB_TOTAL=$(ls -1 "$ASSETS/models_hd"/*.glb 2>/dev/null | wc -l)
@@ -331,7 +331,7 @@ jobs:
           echo "ELBAHDJA_CERT_SHA256=${CERT_SHA}" >> "$GITHUB_ENV"
           echo "[DZAIR-SHIELD] Pinned release certificate SHA-256 = ${CERT_SHA:0:16}..."
 
-      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v15.8.0)
+      - name: Generate HMAC-SHA256 Signed Asset Integrity Manifest (DZAIR-SHIELD v15.9.0)
         run: |
           python3 AlgiersNative/Tools/generate_integrity_manifest.py \
             AlgiersNative/Android/app/src/main/assets 15.2.0
@@ -378,7 +378,7 @@ jobs:
           # Breadcrumbs: surface the exact failing line as an annotation (readable via API).
           trap 'echo "::error::VERIFY_FAILED line=$LINENO exit=$?"' ERR
           SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
-          OUT_APK="Alger-Homti-v15.8.0-ApexAlgiers.apk"
+          OUT_APK="Alger-Homti-v15.9.0-ApexAlgiers.apk"
           cp "$SRC_APK" "$OUT_APK"
           ls -lh "$OUT_APK"
           BYTES=$(stat -c%s "$OUT_APK")
@@ -458,7 +458,7 @@ jobs:
       # 250 MB = regression cap vs v15.0.0 (261,225,187 B); 150 MB = Phase 2 target.
       - name: Budget check — APK size report vs hard budgets
         run: |
-          APK="Alger-Homti-v15.8.0-ApexAlgiers.apk"
+          APK="Alger-Homti-v15.9.0-ApexAlgiers.apk"
           BYTES=$(stat -c%s "$APK")
           HARD_CAP=157286400   # Phase 2 HARD gate: 150 MB base APK (arm64-only)
           PHASE2_TARGET=157286400  # 150 MB
@@ -467,7 +467,7 @@ jobs:
           OGG_CNT=$(unzip -l "$APK" | grep -cE "assets/audio/.*\.ogg$" || true)
           TEX_CNT=$(unzip -l "$APK" | grep -cE "assets/textures/.*\.(jpg|png)$" || true)
           cat > budget-report.md <<EOF
-          # ALGER HOMTI v15.8.0 — CI Budget Report
+          # ALGER HOMTI v15.9.0 — CI Budget Report
 
           | Metric | Value | Budget | Status |
           |---|---|---|---|
@@ -513,11 +513,11 @@ jobs:
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Alger-Homti-v15.8.0-ApexAlgiers-APK
-          path: Alger-Homti-v15.8.0-ApexAlgiers.apk
+          name: Alger-Homti-v15.9.0-ApexAlgiers-APK
+          path: Alger-Homti-v15.9.0-ApexAlgiers.apk
           retention-days: 30
 
-      - name: Publish Direct Download GitHub Release (elbahdja-v15.8.0 — Latest)
+      - name: Publish Direct Download GitHub Release (elbahdja-v15.9.0 — Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -527,8 +527,8 @@ jobs:
           for pub_attempt in 1 2 3; do
             if (
               set -e
-              TAG="elbahdja-v15.8.0"
-          APK="Alger-Homti-v15.8.0-ApexAlgiers.apk"
+              TAG="elbahdja-v15.9.0"
+          APK="Alger-Homti-v15.9.0-ApexAlgiers.apk"
           SIZE=$(ls -lh "$APK" | awk '{print $5}')
           BYTES=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | awk '{print $1}')
@@ -541,7 +541,7 @@ jobs:
           TRIS=$(python3 -c "import json; m=json.load(open('AlgiersNative/Android/app/src/main/assets/models_hd/manifest.json')); print(f\"{m.get('totalTriangles',0):,}\")")
 
           cat <<'EOF' > /tmp/release_notes.md
-          ## 🇩🇿 ALGER HOMTI · الجزائر حومتي 16 (`v15.8.0` — المرحلة 2 مكتملة: ≤150MB)
+          ## 🇩🇿 ALGER HOMTI · الجزائر حومتي 16 (`v15.9.0` — المرحلة 2 مكتملة: ≤150MB)
 
           **المرحلة 2 (Size & Performance) — النسخة النهائية:** بوابة **150MB صارمة** مفعّلة الآن (يفشل البناء عند تجاوزها).
 
@@ -566,7 +566,7 @@ jobs:
           ### 🔤 المرحلة 8 (جزئي) — خط Cairo العربي (OFL):
           - خط **Cairo** (SIL Open Font License 1.1) مرفق داخل APK (`Content/Fonts/` + رخصته `OFL-Cairo.txt`) ويُستخدم الآن في **كل نصوص الواجهة العربية** (HUD، اللوحات، الإعدادات، المعرض، شاشة الافتتاح) بدل الخط الافتراضي لكل جهاز — مع تراجع آمن تلقائي إذا فشل التحميل.
 
-          ### 🎮 المرحلة 9 — 10 ميزات قابلة للتبديل جديدة (v15.8.0):
+          ### 🎮 المرحلة 9 — 10 ميزات قابلة للتبديل جديدة (v15.9.0):
           - **6 مفاتيح محرك**: اهتزاز الكاميرا عند الاصطدام · عكس محور النظر · توسيع FOV مع السرعة · الجري التلقائي · ارتداد السلاح (كاميرا) · حركة الكاميرا عند الركوب — كلها مع "استعادة الافتراضي".
           - **4 مفاتيح واجهة**: عدّاد MPH · أرقام عربية هندية (٠١٢٣) على السرعة واللوحة · شبكة تكوين الصور (rule of thirds) · زوم الرادار (160/240/400م).
           - إجمالي الميزات القابلة للتبديل في اللعبة الآن **>100** (55 مفتاح إعداد +23 صف +26 زر HUD +7 كاميرات) — موثّقة في BACKLOG.
@@ -574,6 +574,14 @@ jobs:
           ### 📲 المرحلة 10 — دليل تثبيت عربي + توثيق:
           - **`docs/INSTALL-AR.md`**: دليل تثبيت عربي كامل (التحميل، السماح بالمصادر غير المعروفة، قائمة فحص الإصدار، التحديث، إعادة البناء على GitHub).
           - تدقيق المراحل 3/5/6 موثَّق في BACKLOG (بيئة Gerstner/ACES · ذكاء ORCA/IDM/DGSN · فيزياء الرنّات/CCD).
+
+          ### 📱 دفعة v15.9.0 — تخفيف + إصلاحات + واجهات عصرية:
+          - **تخفيف الهواتف الضعيفة**: بوّابة جودة تلقائية حسب RAM أخفّ درجة (4–6GB → High + خامات 1024px، Ultra4K لـ12GB+ فقط) + زر واحد **"⚡ وضع الهواتف الضعيفة"** في الإعدادات (جودة منخفضة + رؤية 135م + ظلال 512 + مرور 12 + مواطنين 80 + بحر عادي + حماية FPS) + خلفية الدخول تُفكّ بنصف الحجم (≈3x أقل RAM).
+          - **إصلاح الرجل الأزرق (مشية مجمّدة)**: فرع الرسوم البعيدة كان يرسم البشر في وضع الاستراحة (mid-stride مجمّد = "يمشي على رجل واحدة") — الآن تُحلّ دورة المشي الحيّة لكل المسافات.
+          - **مشية واقعية**: كوعان مثنيان طبيعيًا (~37° مشي، ~70° جري) + مذاهب ذراع أوسع بدل الذراعين المستقيمتين.
+          - **إصلاح خيوط الكهرباء المعلقة**: الكابلات المتقاطعة تُرسم الآن فقط حيث توجد الأعمدة، والكابل الطولي يمتد عمودًا-إلى-عمود (كان ينتهي في الهواء).
+          - **واجهة دخول عصرية + أزرار حديثة**: أزرار بتدرّج لوني حديث + ظلال + زر "ابدأ اللعب" emerald متوهج بإطار ذهبي + أزرار HUD بتدرّج + ظل ناعم (بدون تخصيص ذاكرة لكل إطار).
+          - **بحر أجمل**: تركيز فيروزي أغنى + رغوة أوسع + لمعان شمس لامع دقيق.
 
           ### 📦 اختبارات: `test_core` 42/42 · `test_humanskin` 104/104 · `test_security` 60/60 · `test_stress` 26/26 · WorldValidator 0 مخالفة · 12 شيدر ✓.
           EOF
@@ -597,7 +605,7 @@ jobs:
           else
             gh release create "$TAG" "$APK" \
               --target "${GITHUB_SHA}" \
-              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v15.8.0 · APEX ALGIERS + DZAIR-SHIELD)" \
+              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v15.9.0 · APEX ALGIERS + DZAIR-SHIELD)" \
               --notes-file /tmp/release_notes.md \
               --latest
           fi
@@ -609,6 +617,6 @@ jobs:
             sleep 20
           done
           if [ "$PUBLISH_OK" -ne 1 ]; then
-            echo "::error::PUBLISH_FAILED all 3 attempts for elbahdja-v15.8.0"
+            echo "::error::PUBLISH_FAILED all 3 attempts for elbahdja-v15.9.0"
             exit 1
           fi

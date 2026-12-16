@@ -96,6 +96,30 @@ public final class AlgiersHudOverlay extends View {
     public static volatile boolean sPhotoGrid = false;    // rule-of-thirds composition grid
     public static volatile int sMapZoomM = 240;           // radar radius in metres (160/240/400)
 
+    // v15.9.0: modern HUD buttons — cached vertical gradient fills (top light -> base) +
+    // soft drop shadows. Cache avoids per-frame allocations (GC-safe at 60 FPS).
+    private final java.util.HashMap<Integer, android.graphics.Shader> btnGradCache = new java.util.HashMap<>();
+
+    static int shadeArgb(int color, float factor) {
+        int a = (color >>> 24) & 0xFF;
+        int r = Math.min(255, Math.round(((color >> 16) & 0xFF) * factor));
+        int g = Math.min(255, Math.round(((color >> 8) & 0xFF) * factor));
+        int b = Math.min(255, Math.round((color & 0xFF) * factor));
+        return (a << 24) | (r << 16) | (g << 8) | b;
+    }
+
+    private android.graphics.Shader gradFor(int color) {
+        android.graphics.Shader sh = btnGradCache.get(color);
+        if (sh == null) {
+            sh = new android.graphics.LinearGradient(0f, 0f, 0f, 64f,
+                    shadeArgb(color, 1.28f), shadeArgb(color, 0.84f),
+                    android.graphics.Shader.TileMode.CLAMP);
+            if (btnGradCache.size() > 48) btnGradCache.clear();
+            btnGradCache.put(color, sh);
+        }
+        return sh;
+    }
+
     static String arDigits(String s) {
         if (s == null || s.isEmpty()) return s;
         StringBuilder b = new StringBuilder(s.length());
@@ -1113,7 +1137,13 @@ public final class AlgiersHudOverlay extends View {
                     c.drawCircle(b.rect.centerX(), b.rect.centerY(), r + 3.5f * dp, pFill);
                     pFill.setColor(baseC);
                 }
+                // Soft drop shadow beneath the puck, then luminous gradient fill
+                pFill.setShader(null);
+                pFill.setColor(0x40000000);
+                c.drawCircle(b.rect.centerX(), b.rect.centerY() + 2.2f * dp, r, pFill);
+                pFill.setShader(gradFor(fill));
                 c.drawCircle(b.rect.centerX(), b.rect.centerY(), r, pFill);
+                pFill.setShader(null);
                 // Crisp subtle inner glass bevel arc
                 int oldSt = pStroke.getColor();
                 float oldW = pStroke.getStrokeWidth();
@@ -1133,7 +1163,12 @@ public final class AlgiersHudOverlay extends View {
                             b.rect.right + 2f * dp, b.rect.bottom + 2f * dp, 13f * dp, 13f * dp, pFill);
                     pFill.setColor(baseC);
                 }
+                pFill.setShader(null);
+                pFill.setColor(0x40000000);
+                c.drawRoundRect(tmpRect.left, tmpRect.top + 2.2f * dp, tmpRect.right, tmpRect.bottom + 2.2f * dp, 13f * dp, 13f * dp, pFill);
+                pFill.setShader(gradFor(fill));
                 c.drawRoundRect(tmpRect, 12f * dp, 12f * dp, pFill);
+                pFill.setShader(null);
                 // Subtle top specular hairline for modern dark-tactical glass finish
                 int baseC2 = pFill.getColor();
                 pFill.setColor(0x1EFFFFFF);

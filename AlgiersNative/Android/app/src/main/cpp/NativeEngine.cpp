@@ -3473,7 +3473,9 @@ void NativeEngine::BuildDzairStreetDetails()
                         wb.AddBox(matWire, {rx, gyR + 7.60f, rz}, {0.10f, 0.10f, 1.35f}, -yaw);
                     }
                     // 3 parallel sagging catenary cross-street cables (4-segment smooth curve!)
-                    for (int wi = -1; wi <= 1; ++wi)
+                    // v15.9.0: ONLY where the support poles exist (si%2==0) — odd segments used to
+                    // draw cables with NO poles = wires floating in the sky!
+                    for (int wi = (si % 2 == 0 ? -1 : 2); wi <= 1; ++wi)
                     {
                         const float along = wi * 0.52f;
                         const float sag   = 0.58f + std::abs(wi) * 0.18f + (si % 3) * 0.08f;
@@ -3487,18 +3489,26 @@ void NativeEngine::BuildDzairStreetDetails()
                         wb.AddCylinderBetween(matWire, p2, p3, 0.024f, 0.024f, 4);
                         wb.AddCylinderBetween(matWire, p3, p4, 0.024f, 0.024f, 4);
                     }
-                    // Longitudinal sagging street cable running along each sidewalk pole-to-pole!
-                    if (len < 65.0f && si % 2 == 0)
+                    // Longitudinal sagging street cable: pole-to-pole across TWO segments so BOTH
+                    // ends land on real poles (v15.9.0: the old single-segment span ended in mid-air
+                    // because the odd waypoint has no pole!).
+                    if (len < 65.0f && si % 2 == 0 && si + 2 < segs)
                     {
+                        const auto& w2 = r.waypoints[si + 2];
+                        const float span = std::hypot(w2.pos.x - wa.pos.x, w2.pos.z - wa.pos.z);
+                        const float sagL = Clamp(span * 0.030f, 0.55f, 1.55f);
                         for (int side = -1; side <= 1; side += 2)
                         {
                             const float ax = wa.pos.x + rgtX * side * (hw + 2.35f);
                             const float az = wa.pos.z + rgtZ * side * (hw + 2.35f);
-                            const float bx = wbP.pos.x + rgtX * side * (hw + 2.35f);
-                            const float bz = wbP.pos.z + rgtZ * side * (hw + 2.35f);
-                            const Vec3 s0{ax, world_.SampleTerrainHeight(ax, az) + 7.45f, az};
-                            const Vec3 s2{bx, world_.SampleTerrainHeight(bx, bz) + 7.45f, bz};
-                            const Vec3 s1 = (s0 + s2) * 0.5f - Vec3{0, 0.85f, 0};
+                            const float bx = w2.pos.x + rgtX * side * (hw + 2.35f);
+                            const float bz = w2.pos.z + rgtZ * side * (hw + 2.35f);
+                            const float gyA = world_.SampleTerrainHeight(ax, az);
+                            const float gyB = world_.SampleTerrainHeight(bx, bz);
+                            if (gyA < 1.0f || gyB < 1.0f) continue; // no pole over water/beach
+                            const Vec3 s0{ax, gyA + 7.45f, az};
+                            const Vec3 s2{bx, gyB + 7.45f, bz};
+                            const Vec3 s1 = (s0 + s2) * 0.5f - Vec3{0, sagL, 0};
                             wb.AddCylinderBetween(matWire, s0, s1, 0.022f, 0.022f, 4);
                             wb.AddCylinderBetween(matWire, s1, s2, 0.022f, 0.022f, 4);
                         }
@@ -9031,21 +9041,24 @@ void NativeEngine::RenderAlgerianNpcs(bool shadowOnly, const Mat4* lightVP)
         // v13.0.0: Real CSM shadow casts crisp silhouette beneath pedestrians (no square box!)
 
         const bool isSpecialState = (n.combatState != AlgerianNpc::CombatState::Calm);
+        // v15.9.0: ALWAYS solve the live gait pose — SimpleRig used to draw the raw rest/bind
+        // pose (frozen mid-stride stance = the "man walking on one leg" bug at distance).
+        Core::HumanPoseParams hp{};
+        hp.heightM = extGlbs_[useSlot].skeleton.heightM;
+        hp.bodyScaleXZ = n.bodyScaleXZ;
+        hp.gaitPhase = n.gaitPhase;
+        hp.move01 = n.moveBlend01;
+        hp.sprint01 = (n.behavior == NpcBehavior::ReactiveDodge || n.isCriminal || (n.isArmedPolice && (wantedStars_ > 0 || n.chaseTargetNpc >= 0))) ? 0.90f : 0.0f;
+        hp.actionPhase = n.actionPhase;
+        hp.armActionBlend = n.armBlend01;
+        hp.headYawRad = std::sin(n.actionPhase * 0.65f) * 0.14f;
         if (lod == Core::PedAnimLod::SimpleRig && !n.isSeated && !n.isCriminal && !n.isArmedPolice && !isSpecialState)
         {
-            RenderExternalGlb(useSlot, hm, 1.0f, nullptr, 8.0f, shadowOnly, lightVP);
+            hp.mode = Core::HumanAnimMode::Locomotion;
+            RenderExternalGlb(useSlot, hm, 1.0f, nullptr, 8.0f, shadowOnly, lightVP, nullptr, -999.0f, &hp);
         }
         else
         {
-            Core::HumanPoseParams hp{};
-            hp.heightM = extGlbs_[useSlot].skeleton.heightM;
-            hp.bodyScaleXZ = n.bodyScaleXZ;
-            hp.gaitPhase = n.gaitPhase;
-            hp.move01 = n.moveBlend01;
-            hp.sprint01 = (n.behavior == NpcBehavior::ReactiveDodge || n.isCriminal || (n.isArmedPolice && (wantedStars_ > 0 || n.chaseTargetNpc >= 0))) ? 0.90f : 0.0f;
-            hp.actionPhase = n.actionPhase;
-            hp.armActionBlend = n.armBlend01;
-            hp.headYawRad = std::sin(n.actionPhase * 0.65f) * 0.14f;
 
             if (n.combatState == AlgerianNpc::CombatState::Dying ||
                 n.combatState == AlgerianNpc::CombatState::Dead)

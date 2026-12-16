@@ -1411,7 +1411,7 @@ void main() {
     // Rich jewel-toned Bay of Algiers depth gradient: abyssal cobalt -> azure -> shallow emerald-turquoise!
     vec3 abyssSea   = vec3(0.004, 0.052, 0.21);
     vec3 midAzure   = vec3(0.008, 0.145, 0.36);
-    vec3 shallowTur = vec3(0.014, 0.34,  0.47);
+    vec3 shallowTur = vec3(0.016, 0.375, 0.505); // v15.9.0: richer corniche turquoise
     float midT   = smoothstep(-820.0, -470.0, vWorldPos.z);
     float shoreT = smoothstep(-490.0, -360.0, vWorldPos.z);
     vec3 waterCol = mix(mix(abyssSea, midAzure, midT), shallowTur, shoreT);
@@ -1434,13 +1434,15 @@ void main() {
     vec3 skyRefl = mix(mix(uFogColor * 0.92, uSkyColor * 1.18, smoothstep(0.0, 0.55, max(R.y, 0.0))), cubeSky * 0.72, 0.68);
     vec3 col = mix(waterCol, skyRefl, clamp(fres * 0.86 + 0.06, 0.0, 0.92));
     col += uSunColor * (pow(max(dot(N, H), 0.0), 320.0) * 2.15 + pow(max(dot(N, H), 0.0), 48.0) * 0.14);
+    // v15.9.0: crisp micro-sparkle on sun-facing wavelets (realistic Mediterranean glitter)
+    col += uSunColor * pow(max(dot(N, H), 0.0), 1400.0) * 2.6 * (0.55 + 0.45 * sin(p.x * 3.7 + p.y * 2.9 + uTime * 5.0));
 
     // Subtle wind whitecaps on open sea swells + lacy layered shoreline breaking foam!
-    float cap = smoothstep(0.76, 0.98, vCrest) * smoothstep(0.32, 0.68, hC + 0.3) * (1.0 - clamp(dist / 650.0, 0.0, 1.0));
+    float cap = smoothstep(0.72, 0.96, vCrest) * smoothstep(0.30, 0.66, hC + 0.3) * (1.0 - clamp(dist / 720.0, 0.0, 1.0));
     float surfWave = 0.5 + 0.5 * sin(vWorldPos.z * 0.62 - uTime * 3.1 + sin(p.x * 0.19) * 1.8);
     float shoreFoam = smoothstep(-400.0, -366.0, vWorldPos.z) * smoothstep(0.30, 0.85, surfWave);
-    float foamAmt = clamp(shoreFoam * 0.62 + cap * 0.24, 0.0, 0.72);
-    col = mix(col, vec3(0.74, 0.86, 0.92), foamAmt);
+    float foamAmt = clamp(shoreFoam * 0.68 + cap * 0.30, 0.0, 0.78);
+    col = mix(col, vec3(0.78, 0.88, 0.94), foamAmt);
 
     float fogT = clamp((dist - 460.0) / 1780.0, 0.0, 0.82);
     col = mix(col, uFogColor, fogT);

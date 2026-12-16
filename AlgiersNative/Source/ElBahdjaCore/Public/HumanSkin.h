@@ -1227,7 +1227,7 @@ inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneGlobalPoses(
     {
         const float hipAmp  = Lerp(0.44f, 0.80f, sp) * mv * d;
         const float kneeAmp = Lerp(0.58f, 1.05f, sp) * mv * d;
-        const float armAmp  = Lerp(0.38f, 0.78f, sp) * mv * (0.45f + 0.55f * d);
+        const float armAmp  = Lerp(0.44f, 0.86f, sp) * mv * (0.45f + 0.55f * d);
         const float idleSway = (1.0f - mv) * 0.014f * std::sin(t * 1.15f);
 
         // Pelvis bob, deep authentic tactical crouch/cover drop, athletic weight shift at idle, lift on jump
@@ -1303,7 +1303,9 @@ inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneGlobalPoses(
         float shLP = -sL * armAmp + 0.45f * jt + 0.03f * breath;
         float shLY = 0.0f;
         float shLR = -(0.04f + 0.06f * sp * mv);
-        float elLP = Lerp(0.14f, 0.80f, sp) * mv + 0.07f + 0.25f * jt;
+        // v15.9.0: realistic relaxed-elbow carriage — elbows stay bent while walking/running
+        // (~35-40 deg at walk, ~70 deg at sprint) instead of the old near-straight zombie arm.
+        float elLP = Lerp(0.14f, 0.80f, sp) * mv + 0.07f + 0.38f * mv * d + 0.10f * std::abs(sL) * mv * d + 0.25f * jt;
         float elLY = 0.0f;
 
         if (ab > 0.001f)
@@ -1340,7 +1342,7 @@ inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneGlobalPoses(
         float shRP = sL * armAmp + 0.45f * jt + 0.03f * breath;
         float shRY = 0.0f;
         float shRR =  (0.04f + 0.06f * sp * mv);
-        float elRP = Lerp(0.14f, 0.80f, sp) * mv + 0.07f + 0.25f * jt;
+        float elRP = Lerp(0.14f, 0.80f, sp) * mv + 0.07f + 0.38f * mv * d + 0.10f * std::abs(sL) * mv * d + 0.25f * jt;
         float elRY = 0.0f;
 
         if (ab > 0.001f && p.rightArm != RightArmAction::NaturalSwing)
