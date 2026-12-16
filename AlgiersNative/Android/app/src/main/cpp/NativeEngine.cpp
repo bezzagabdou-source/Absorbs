@@ -639,6 +639,37 @@ bool NativeEngine::CompileAllShaders()
     progParticle_ = LinkProgram(Shaders::kParticleVert, Shaders::kParticleFrag, lastError_);
     if (!progParticle_) return false;
 
+    // v15.11.0 ULTRA MAX post programs (fullscreen-triangle vertex + composite/bloom/lum)
+    progPostComposite_ = LinkProgram(Shaders::kPostVert, Shaders::kCompositeFrag, lastError_);
+    if (!progPostComposite_) return false;
+    progPostBloom_ = LinkProgram(Shaders::kPostVert, Shaders::kBloomFrag, lastError_);
+    if (!progPostBloom_) return false;
+    progPostLum_ = LinkProgram(Shaders::kPostVert, Shaders::kLumFrag, lastError_);
+    if (!progPostLum_) return false;
+    {
+        auto pl = [&](GLuint pr, const char* n) { return glGetUniformLocation(pr, n); };
+        postLoc_.uScene     = pl(progPostComposite_, "uScene");
+        postLoc_.uBloom     = pl(progPostComposite_, "uBloom");
+        postLoc_.uDepth     = pl(progPostComposite_, "uDepth");
+        postLoc_.uLum       = pl(progPostComposite_, "uLum");
+        postLoc_.uRes       = pl(progPostComposite_, "uRes");
+        postLoc_.uSunUV     = pl(progPostComposite_, "uSunUV");
+        postLoc_.uSunVis    = pl(progPostComposite_, "uSunVis");
+        postLoc_.uNear      = pl(progPostComposite_, "uNear");
+        postLoc_.uFar       = pl(progPostComposite_, "uFar");
+        postLoc_.uBloomOn   = pl(progPostComposite_, "uBloomOn");
+        postLoc_.uGodRayOn  = pl(progPostComposite_, "uGodRayOn");
+        postLoc_.uDofOn     = pl(progPostComposite_, "uDofOn");
+        postLoc_.uMBlurOn   = pl(progPostComposite_, "uMBlurOn");
+        postLoc_.uSpeed     = pl(progPostComposite_, "uSpeed");
+        postLoc_.uSrc       = pl(progPostBloom_, "uSrc");
+        postLoc_.uDir       = pl(progPostBloom_, "uDir");
+        postLoc_.uThreshold = pl(progPostBloom_, "uThreshold");
+        postLoc_.uLumPrev   = pl(progPostLum_, "uLumPrev");
+        postLoc_.uReset     = pl(progPostLum_, "uReset");
+        postLoc_.uLumScene  = pl(progPostLum_, "uScene");
+    }
+
     auto loc = [&](const char* n) { return glGetUniformLocation(progPbr_, n); };
     pbrLoc_.uModel        = loc("uModel");
     pbrLoc_.uLocalNorm    = loc("uLocalNorm");
@@ -812,6 +843,199 @@ void NativeEngine::BuildShadowFBO(int size, int cascades)
     }
     glBindTexture(GL_TEXTURE_2D, 0);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
+// ============================================================================
+// v15.11.0 ULTRA MAX post pipeline — scene / bloom / luminance targets
+// ============================================================================
+bool NativeEngine::EnsurePostTargets()
+{
+    const int rw = std::max(64, static_cast<int>(static_cast<float>(viewW_) * renderScale_));
+    const int rh = std::max(64, static_cast<int>(static_cast<float>(viewH_) * renderScale_));
+    if (postSceneFbo_ != 0 && rw == postBuiltW_ && rh == postBuiltH_)
+    {
+        postW_ = rw;
+        postH_ = rh;
+        return true;
+    }
+    // (Re)create every target for the new render size.
+    auto destroy = [this]() {
+        if (postSceneFbo_)   { glDeleteFramebuffers(1, &postSceneFbo_);   postSceneFbo_ = 0; }
+        if (postSceneCol_)   { glDeleteTextures(1, &postSceneCol_);      postSceneCol_ = 0; }
+        if (postSceneDepth_) { glDeleteTextures(1, &postSceneDepth_);    postSceneDepth_ = 0; }
+        for (int i = 0; i < 2; ++i)
+        {
+            if (postBloomFbo_[i]) { glDeleteFramebuffers(1, &postBloomFbo_[i]); postBloomFbo_[i] = 0; }
+            if (postBloomTex_[i]) { glDeleteTextures(1, &postBloomTex_[i]);     postBloomTex_[i] = 0; }
+            if (postLumFbo_[i])   { glDeleteFramebuffers(1, &postLumFbo_[i]);   postLumFbo_[i] = 0; }
+            if (postLumTex_[i])   { glDeleteTextures(1, &postLumTex_[i]);       postLumTex_[i] = 0; }
+        }
+    };
+    destroy();
+    auto makeCol = [](GLuint& t, int w, int h) {
+        glGenTextures(1, &t);
+        glBindTexture(GL_TEXTURE_2D, t);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    };
+    auto complete = [](GLuint fbo) {
+        return glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    };
+    // Scene colour (render-scale) + shared depth texture (DOF input).
+    makeCol(postSceneCol_, rw, rh);
+    glGenTextures(1, &postSceneDepth_);
+    glBindTexture(GL_TEXTURE_2D, postSceneDepth_);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, rw, rh, 0,
+                 GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glGenFramebuffers(1, &postSceneFbo_);
+    glBindFramebuffer(GL_FRAMEBUFFER, postSceneFbo_);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, postSceneCol_, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, postSceneDepth_, 0);
+    if (!complete(postSceneFbo_))
+    {
+        LOGE("ULTRA MAX: scene FBO incomplete — post pipeline disabled (legacy present)");
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        destroy();
+        return false;
+    }
+    // Bloom pair at quarter resolution.
+    const int bw = std::max(1, rw / 4), bh = std::max(1, rh / 4);
+    for (int i = 0; i < 2; ++i)
+    {
+        makeCol(postBloomTex_[i], bw, bh);
+        glGenFramebuffers(1, &postBloomFbo_[i]);
+        glBindFramebuffer(GL_FRAMEBUFFER, postBloomFbo_[i]);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, postBloomTex_[i], 0);
+        if (!complete(postBloomFbo_[i]))
+        {
+            LOGE("ULTRA MAX: bloom FBO incomplete — post pipeline disabled");
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            destroy();
+            return false;
+        }
+    }
+    // Auto-exposure luminance ping-pong (1x1 RGBA8, no float extension needed).
+    for (int i = 0; i < 2; ++i)
+    {
+        makeCol(postLumTex_[i], 1, 1);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glGenFramebuffers(1, &postLumFbo_[i]);
+        glBindFramebuffer(GL_FRAMEBUFFER, postLumFbo_[i]);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, postLumTex_[i], 0);
+        if (!complete(postLumFbo_[i]))
+        {
+            LOGE("ULTRA MAX: lum FBO incomplete — post pipeline disabled");
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            destroy();
+            return false;
+        }
+    }
+    if (postVao_ == 0) glGenVertexArrays(1, &postVao_);
+    glBindVertexArray(postVao_);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    postBuiltW_ = rw;
+    postBuiltH_ = rh;
+    postW_ = rw;
+    postH_ = rh;
+    postLumInit_ = false;
+    return true;
+}
+
+void NativeEngine::RenderPostComposite()
+{
+    if (postSceneFbo_ == 0 || progPostComposite_ == 0) return; // legacy direct-present path
+    const int rw = postW_, rh = postH_;
+    const GLboolean depthWas = glIsEnabled(GL_DEPTH_TEST);
+    const GLboolean blendWas = glIsEnabled(GL_BLEND);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_BLEND);
+    glBindVertexArray(postVao_);
+    auto drawTri = [this]() { glDrawArrays(GL_TRIANGLES, 0, 3); ++frameDrawCalls_; };
+
+    // ---- step 1: auto-exposure 1x1 luminance ping-pong (smoothed) ----
+    {
+        const int src = postLumIdx_, dst = 1 - src;
+        glBindFramebuffer(GL_FRAMEBUFFER, postLumFbo_[dst]);
+        glViewport(0, 0, 1, 1);
+        glUseProgram(progPostLum_);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, postSceneCol_);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, postLumTex_[src]);
+        glUniform1i(postLoc_.uLumScene, 0);
+        glUniform1i(postLoc_.uLumPrev, 1);
+        glUniform1f(postLoc_.uReset, postLumInit_ ? 0.0f : 1.0f);
+        drawTri();
+        postLumIdx_ = dst;
+        postLumInit_ = true;
+    }
+    // ---- step 2: bloom extract+H (scene->A), V (A->B), H (B->A) ----
+    if (postBloomOn_)
+    {
+        const int bw = std::max(1, rw / 4), bh = std::max(1, rh / 4);
+        glUseProgram(progPostBloom_);
+        glUniform1i(postLoc_.uSrc, 0);
+        glActiveTexture(GL_TEXTURE0);
+        glBindFramebuffer(GL_FRAMEBUFFER, postBloomFbo_[0]);
+        glViewport(0, 0, bw, bh);
+        glBindTexture(GL_TEXTURE_2D, postSceneCol_);
+        glUniform2f(postLoc_.uDir, 1.0f / std::max(rw, 1), 0.0f);
+        glUniform1f(postLoc_.uThreshold, 0.66f);
+        drawTri();
+        glBindFramebuffer(GL_FRAMEBUFFER, postBloomFbo_[1]);
+        glBindTexture(GL_TEXTURE_2D, postBloomTex_[0]);
+        glUniform2f(postLoc_.uDir, 0.0f, 1.0f / std::max(bh, 1));
+        glUniform1f(postLoc_.uThreshold, 0.0f);
+        drawTri();
+        glBindFramebuffer(GL_FRAMEBUFFER, postBloomFbo_[0]);
+        glBindTexture(GL_TEXTURE_2D, postBloomTex_[1]);
+        glUniform2f(postLoc_.uDir, 1.0f / std::max(bw, 1), 0.0f);
+        drawTri();
+    }
+    // ---- step 3: composite FXAA + mblur + DOF + CAS + bloom + god rays + AE -> backbuffer ----
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, viewW_, viewH_);
+    glUseProgram(progPostComposite_);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, postSceneCol_);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, postBloomOn_ ? postBloomTex_[0] : postSceneCol_);
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D, postSceneDepth_);
+    glActiveTexture(GL_TEXTURE3);
+    glBindTexture(GL_TEXTURE_2D, postLumTex_[postLumIdx_]);
+    glUniform1i(postLoc_.uScene, 0);
+    glUniform1i(postLoc_.uBloom, 1);
+    glUniform1i(postLoc_.uDepth, 2);
+    glUniform1i(postLoc_.uLum, 3);
+    glUniform2f(postLoc_.uRes, static_cast<float>(rw), static_cast<float>(rh));
+    glUniform2f(postLoc_.uSunUV, postSunUvX_, postSunUvY_);
+    glUniform1f(postLoc_.uSunVis, postSunVis_);
+    glUniform1f(postLoc_.uNear, 0.42f);  // must match Mat4::Perspective near in RenderFrame
+    glUniform1f(postLoc_.uFar, 2100.0f); // must match Mat4::Perspective far in RenderFrame
+    glUniform1f(postLoc_.uBloomOn, postBloomOn_ ? 1.0f : 0.0f);
+    glUniform1f(postLoc_.uGodRayOn, postGodRayOn_ ? 1.0f : 0.0f);
+    glUniform1f(postLoc_.uDofOn, postDofOn_ ? 1.0f : 0.0f);
+    glUniform1f(postLoc_.uMBlurOn, postMBlurOn_ ? 1.0f : 0.0f);
+    float spMs = heroSpeedSmooth_;
+    if (activeVehicleIdx_ == 0) spMs = tmax_.GetState().speedMs;
+    else if (activeVehicleIdx_ > 0 && activeVehicleIdx_ <= static_cast<int>(cars_.size()))
+        spMs = cars_[static_cast<size_t>(activeVehicleIdx_) - 1].GetState().speedMs;
+    postSpeed_ = std::min(1.0f, std::max(0.0f, spMs / 48.0f));
+    glUniform1f(postLoc_.uSpeed, postSpeed_);
+    drawTri();
+    // restore baseline GL state (InitGL defaults)
+    if (depthWas) glEnable(GL_DEPTH_TEST);
+    if (blendWas) glEnable(GL_BLEND);
+    glActiveTexture(GL_TEXTURE0);
 }
 
 void NativeEngine::RebuildEnvCubemap()
@@ -3696,7 +3920,11 @@ void NativeEngine::SetQuality(int qualityLevel)
     activeAniso_ = std::min(maxAniso_, prof.anisoCap);
     if (glReady_)
     {
-        if (prof.shadowCascadeSize != shadowSize_ || prof.cascadeCount != shadowCascades_)
+        if (ultraShadowsOn_)
+        {
+            if (shadowSize_ != 2048 || shadowCascades_ != 2) BuildShadowFBO(2048, 2); // ULTRA MAX keeps its tiles
+        }
+        else if (prof.shadowCascadeSize != shadowSize_ || prof.cascadeCount != shadowCascades_)
             BuildShadowFBO(prof.shadowCascadeSize, prof.cascadeCount);
         ApplyTextureFilterQuality();
     }
@@ -3790,7 +4018,7 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
             {
                 const int clamped = (sz < 640) ? 512 : (sz < 896) ? 768 : (sz < 1280) ? 1024 : 1536;
                 const int casc = (clamped <= 512) ? 1 : 2;
-                if (clamped != shadowSize_ || casc != shadowCascades_) BuildShadowFBO(clamped, casc);
+                if (!ultraShadowsOn_ && (clamped != shadowSize_ || casc != shadowCascades_)) BuildShadowFBO(clamped, casc); // ULTRA MAX wins over manual size
             }
             break;
         }
@@ -4079,6 +4307,30 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
         }
         case SET_RAMADAN:         ramadanOn_ = (value > 0.5f); break;
         case SET_ZAFFA:           if (value > 0.5f && zaffaT_ <= 0.0f) StartZaffa(); break;
+        // ---- v15.11.0 ULTRA MAX graphics ----
+        case SET_RENDER_SCALE:
+        {
+            const float sc = Clamp(value, 0.5f, 2.0f);
+            if (std::abs(sc - renderScale_) > 0.01f)
+            {
+                renderScale_ = sc;
+                postBuiltW_ = -1; // force target rebuild at the new size
+            }
+            break;
+        }
+        case SET_POST_BLOOM:       postBloomOn_ = (value > 0.5f); break;
+        case SET_POST_GODRAY:      postGodRayOn_ = (value > 0.5f); break;
+        case SET_POST_DOF:         postDofOn_ = (value > 0.5f); break;
+        case SET_POST_MBLUR:       postMBlurOn_ = (value > 0.5f); break;
+        case SET_ULTRA_SHADOWS:
+            ultraShadowsOn_ = (value > 0.5f);
+            if (ultraShadowsOn_) BuildShadowFBO(2048, 2);
+            else
+            {
+                const auto& pr = GfxConfig::GetQualityProfile(static_cast<int>(quality_));
+                BuildShadowFBO(pr.shadowCascadeSize, pr.cascadeCount);
+            }
+            break;
         case SET_ADHAN_HOLD:      adhanHoldEnabled_ = (value > 0.5f); break;
         case SET_HERO_COVER:
         {
@@ -6732,9 +6984,21 @@ void NativeEngine::RenderFrame(float dtSec)
     }
     const auto tShEnd = SteadyClock::now();
 
-    // Main viewport pass
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glViewport(0, 0, viewW_, viewH_);
+    // v15.11.0 ULTRA MAX: main pass renders into the scaled scene FBO;
+    // RenderPostComposite() presents it (FXAA+CAS+bloom+godrays+DOF+mblur) at frame end.
+    const bool usePost = EnsurePostTargets();
+    if (usePost)
+    {
+        glBindFramebuffer(GL_FRAMEBUFFER, postSceneFbo_);
+        glViewport(0, 0, postW_, postH_);
+    }
+    else
+    {
+        glBindFramebuffer(GL_FRAMEBUFFER, 0); // FBO path unavailable: legacy direct present
+        glViewport(0, 0, viewW_, viewH_);
+        postW_ = viewW_;
+        postH_ = viewH_;
+    }
     glClearColor(fogColor_.x, fogColor_.y, fogColor_.z, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
@@ -6750,6 +7014,26 @@ void NativeEngine::RenderFrame(float dtSec)
     camFwdCache_ = camFwd;
     camCosHalfCone_ = std::cos(DegToRad(std::min(88.0f, camFovDeg_ * 0.5f * std::max(aspect, 1.0f) + 14.0f)));
     UpdateFrustumPlanes(viewProj);
+
+    // v15.11.0: sun screen UV + visibility for post god rays (manual clip divide)
+    {
+        const float sx = camPos_.x + sunDir_.x * 1400.0f;
+        const float sy = camPos_.y + sunDir_.y * 1400.0f;
+        const float sz = camPos_.z + sunDir_.z * 1400.0f;
+        const float sw = viewProj.m[3] * sx + viewProj.m[7] * sy + viewProj.m[11] * sz + viewProj.m[15];
+        if (sw > 0.05f)
+        {
+            const float ix = viewProj.m[0] * sx + viewProj.m[4] * sy + viewProj.m[8] * sz + viewProj.m[12];
+            const float iy = viewProj.m[1] * sx + viewProj.m[5] * sy + viewProj.m[9] * sz + viewProj.m[13];
+            postSunUvX_ = (ix / sw) * 0.5f + 0.5f;
+            postSunUvY_ = (iy / sw) * 0.5f + 0.5f;
+            const float facing = camFwdCache_.x * sunDir_.x + camFwdCache_.y * sunDir_.y + camFwdCache_.z * sunDir_.z;
+            const bool onScreen = postSunUvX_ > -0.35f && postSunUvX_ < 1.35f &&
+                                  postSunUvY_ > -0.35f && postSunUvY_ < 1.35f;
+            postSunVis_ = (facing > 0.10f && onScreen) ? 1.0f : 0.0f;
+        }
+        else postSunVis_ = 0.0f;
+    }
 
     // 1. Deep Vivid Mediterranean Sky Dome (Rayleigh + Ozone + 3-Tap Beer-Lambert Cumulus!)
     RenderSkyDome(camFwd, camRight, camUp, camFovDeg_, aspect);
@@ -6780,7 +7064,7 @@ void NativeEngine::RenderFrame(float dtSec)
     if (pbrLoc_.uScreenParams >= 0)
     {
         glUniform4f(pbrLoc_.uScreenParams,
-                    1.0f / std::max(viewW_, 1), 1.0f / std::max(viewH_, 1),
+                    1.0f / std::max(postW_, 1), 1.0f / std::max(postH_, 1),
                     qProf.enableFilmPolish ? 1.0f : 0.0f,
                     qProf.enableSunShafts ? 1.0f : 0.0f);
     }
@@ -7400,6 +7684,9 @@ void NativeEngine::RenderFrame(float dtSec)
     profSceneMs_  = Lerp(profSceneMs_, scMs, 0.14f);
     lastDrawCalls_ = frameDrawCalls_;
     lastTriangles_ = frameTriangles_;
+
+    // v15.11.0 ULTRA MAX: present the scene FBO through the full post chain.
+    RenderPostComposite();
 }
 
 void NativeEngine::RenderShadowCasters(const Mat4& lightVP, float shCull, bool farMacroOnly)

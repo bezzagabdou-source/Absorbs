@@ -164,7 +164,14 @@ enum SettingKey : int
     SET_ADHAN_PAUSE     = 51, // 1=Adhan started (city pauses), 0=Adhan ended (city resumes)
     SET_RAMADAN         = 52, // 1=Ramadan mode ON (Maghrib triggers the Iftar call + streets clear)
     SET_ZAFFA           = 53, // 1=pulse: launch an Algerian wedding zaffa procession
-    SET_ADHAN_HOLD      = 54  // 1=city-wide Adhan respect ON (default), 0=feature disabled
+    SET_ADHAN_HOLD      = 54, // 1=city-wide Adhan respect ON (default), 0=feature disabled
+    // v15.11.0 — ULTRA MAX graphics batch (GTA6-grade post pipeline)
+    SET_RENDER_SCALE     = 55, // 0.75 / 1.0 / 1.25 / 1.5 — supersampled render scale
+    SET_POST_BLOOM       = 56, // 1=true bloom chain, 0=off
+    SET_POST_GODRAY      = 57, // 1=volumetric god rays, 0=off
+    SET_POST_DOF         = 58, // 1=cinematic far DOF, 0=off (default off)
+    SET_POST_MBLUR       = 59, // 1=speed motion blur, 0=off
+    SET_ULTRA_SHADOWS    = 60  // 1=2048x2048 shadow tiles (max VRAM), 0=profile size
 };
 
 struct ExternalGlbSlot
@@ -617,6 +624,8 @@ private:
 
     void RenderShadowCasters(const Mat4& lightVP, float shCull, bool farMacroOnly);
     void RenderShadowPass(const Mat4& nearVP, const Mat4& farVP, bool updateFar);
+    bool EnsurePostTargets();   // v15.11.0 ULTRA MAX: scene/bloom/lum FBOs at render scale (false = legacy path)
+    void RenderPostComposite(); // v15.11.0 ULTRA MAX: FXAA + CAS + bloom + god rays + DOF + motion blur -> backbuffer
     void RenderSkyDome(const Core::Vec3& fwd, const Core::Vec3& right, const Core::Vec3& up,
                        float fovDeg, float aspect);
     void RenderTerrain(const Mat4& viewProj, const Mat4& lightVP, const Mat4& lightVP1);
@@ -1009,6 +1018,29 @@ private:
     float comboPts_ = 0.0f;
     int   comboBank_ = 0;
     float mountAnimT_ = 0.0f;
+    // ---- v15.11.0 ULTRA MAX post pipeline ----
+    GLuint progPostComposite_ = 0, progPostBloom_ = 0, progPostLum_ = 0;
+    GLuint postSceneFbo_ = 0, postSceneCol_ = 0, postSceneDepth_ = 0;
+    GLuint postBloomFbo_[2] = {0, 0}, postBloomTex_[2] = {0, 0};
+    GLuint postLumFbo_[2] = {0, 0}, postLumTex_[2] = {0, 0};
+    GLuint postVao_ = 0;
+    int postW_ = 1280, postH_ = 720;      // current scene-FBO size (render scale applied)
+    int postBuiltW_ = 0, postBuiltH_ = 0; // size the targets were created for
+    int postLumIdx_ = 0;                  // luminance ping-pong read index
+    float renderScale_ = 1.0f;            // SET_RENDER_SCALE multiplier (0.75..1.5)
+    bool postBloomOn_ = true, postGodRayOn_ = true, postDofOn_ = false, postMBlurOn_ = true;
+    bool ultraShadowsOn_ = false;         // SET_ULTRA_SHADOWS (2048x2 tiles)
+    bool postLumInit_ = false;            // first lum pass must seed, not blend
+    float postSpeed_ = 0.0f;              // 0..1 speed factor for radial motion blur
+    float postSunUvX_ = 0.5f, postSunUvY_ = 0.8f;
+    float postSunVis_ = 0.0f;             // sun on-screen factor for god rays
+    struct PostLoc {
+        GLint uScene = -1, uLumPrev = -1, uReset = -1, uLumScene = -1;
+        GLint uSrc = -1, uDir = -1, uThreshold = -1;
+        GLint uBloom = -1, uDepth = -1, uLum = -1, uRes = -1, uSunUV = -1, uSunVis = -1,
+              uNear = -1, uFar = -1, uBloomOn = -1, uGodRayOn = -1, uDofOn = -1,
+              uMBlurOn = -1, uSpeed = -1;
+    } postLoc_;
     float muzzleFlashT_ = 0.0f;
     Core::Vec3 muzzleFlashPos_{0, 0, 0};
     float camRecoilPitch_ = 0.0f;

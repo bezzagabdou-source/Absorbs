@@ -45,6 +45,7 @@
 | 9 | ميزة قابلة للتبديل ×50 | ✅ **v15.8.0**: 55 مفتاح إعداد (6 جديدة: اهتزاز الكاميرا، عكس النظر، توسيع FOV، الجري التلقائي، ارتداد السلاح، حركة الركوب) + 4 واجهة جديدة (MPH، أرقام عربية هندية، شبكة تصوير، زوم الرادار) = **10 ميزات جديدة** + إجمالي الميزات القابلة للتبديل >100 (55 مفتاح +23 صف إعداد +26 زر HUD +7 كاميرات) |
 | 10 | تثبيت عربي مبسّط + توثيق كامل + رخص نظيفة | 🔄 **v15.8.0**: `docs/INSTALL-AR.md` دليل تثبيت عربي كامل + رخص الأصول في `LICENSES/` + إصدار APK نهائي لكل مرحلة — يبقى: README نهائي عند الإغلاق |
 | 11 | مزايا أسطورية (دفعة v15.10.0) | ✅ **منفَّذ**: مدينة تتوقف عند الأذان · زفة عريس جزائرية · عاصفة رملية خليط · شاشة تفوّهت عربية · وضع رمضان (نداء المغرب) · كومبو الانزلاق —6/6 مع CI + إصدار APK |
+| 12 | ULTRA MAX معالجة ما بعد الرندر (دفعة v15.11.0) | ✅ **منفَّذ**: Render Scale ×0.75–1.5 (super-sampling) · FXAA+CAS · Bloom حقيقي1/4 · God Rays24 tap · DOF سينمائي بعيد · Motion Blur سرعة · Auto Exposure 1×1 · Ultra Shadows 2048×2 — كل المراحل A+B في دفعة واحدة مع CI + إصدار APK |
 
 ## ⚠️ KNOWN ISSUES — مشاكل معروفة
 
@@ -63,7 +64,7 @@
 | test_humanskin | 104/104 ✅ | `AlgiersNative/Tests/test_humanskin.cpp` |
 | test_security | 60/60 ✅ | `AlgiersNative/Tests/test_security.cpp` |
 | WorldValidator | 0 violations ✅ | `AlgiersNative/Tools/WorldValidator` |
-| شيدرات GLES 3.00 | 12/12 glslang ✅ | `Tools/validate_shaders.py` |
+| شيدرات GLES 3.00 | 16/16 glslang ✅ (9 برامج) | `Tools/validate_shaders.py` |
 | credits freshness | 101 قيد ✅ | `Tools/gen_credits.py --check` |
 | asset integrity self-test | يكشف التلف ✅ | `Tools/asset_integrity.py` |
 | اختبارات الإجهاد (stress) | 26/26 ✅ (0 انتهاك) | `Tests/test_stress.cpp` |

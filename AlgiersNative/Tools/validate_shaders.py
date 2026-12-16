@@ -21,6 +21,10 @@ SHADER_PAIRS = [
     ("kSkyVert", "kSkyFrag"),
     ("kWaterVert", "kWaterFrag"),
     ("kParticleVert", "kParticleFrag"),
+    # v15.11.0 ULTRA MAX post pipeline
+    ("kPostVert", "kCompositeFrag"),
+    ("kPostVert", "kBloomFrag"),
+    ("kPostVert", "kLumFrag"),
 ]
 
 

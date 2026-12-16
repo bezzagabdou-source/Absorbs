@@ -1488,4 +1488,175 @@ void main() {
 }
 )";
 
+
+// ============================================================================
+// v15.11.0 ULTRA MAX POST-PROCESSING (fullscreen triangle: gl_VertexID only)
+// ============================================================================
+inline constexpr const char* kPostVert = R"(#version 300 es
+precision highp float;
+out vec2 vUV;
+void main() {
+    // fullscreen triangle: (-1,-1) (3,-1) (-1,3)
+    vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)) * 2.0 - 1.0;
+    vUV = p * 0.5 + 0.5;
+    gl_Position = vec4(p, 0.0, 1.0);
+}
+)";
+
+// Auto-exposure: 16-tap scene average into a 1x1 RGBA8 ping-pong target.
+inline constexpr const char* kLumFrag = R"(#version 300 es
+precision highp float;
+in vec2 vUV;
+uniform sampler2D uScene;
+uniform sampler2D uLumPrev;
+uniform float uReset;
+out vec4 fragColor;
+void main() {
+    float acc = 0.0;
+    for (int i = 0; i < 16; ++i) {
+        vec2 o = vec2(float(i % 4) - 1.5, float(i / 4) - 1.5) * 0.21;
+        vec3 c = texture(uScene, clamp(vUV + o, vec2(0.002), vec2(0.998))).rgb;
+        acc += dot(c, vec3(0.2126, 0.7152, 0.0722));
+    }
+    float cur = acc * (1.0 / 16.0);
+    float prev = texture(uLumPrev, vec2(0.5)).r;
+    float sm = (uReset > 0.5) ? cur : mix(prev, cur, 0.045);
+    fragColor = vec4(sm, sm, sm, 1.0);
+}
+)";
+
+// Bloom: threshold extract + separable 9-tap gaussian (uDir = source texel step).
+inline constexpr const char* kBloomFrag = R"(#version 300 es
+precision highp float;
+in vec2 vUV;
+uniform sampler2D uSrc;
+uniform vec2 uDir;
+uniform float uThreshold; // >0 = extract brights on this pass, 0 = plain blur
+out vec4 fragColor;
+void main() {
+    vec3 c = texture(uSrc, vUV).rgb;
+    if (uThreshold > 0.0) {
+        float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        c *= smoothstep(uThreshold, uThreshold + 0.24, l);
+    }
+    vec3 s = c * 0.227027;
+    s += (texture(uSrc, vUV + uDir * 1.3846).rgb + texture(uSrc, vUV - uDir * 1.3846).rgb) * 0.316216;
+    s += (texture(uSrc, vUV + uDir * 3.2308).rgb + texture(uSrc, vUV - uDir * 3.2308).rgb) * 0.070270;
+    fragColor = vec4(s, 1.0);
+}
+)";
+
+// Composite: FXAA + speed motion blur + far DOF + CAS sharpen + bloom + god rays + auto exposure.
+inline constexpr const char* kCompositeFrag = R"(#version 300 es
+precision highp float;
+in vec2 vUV;
+uniform sampler2D uScene;
+uniform sampler2D uBloom;
+uniform sampler2D uDepth;
+uniform sampler2D uLum;
+uniform vec2 uRes;
+uniform vec2 uSunUV;
+uniform float uSunVis;
+uniform float uNear;
+uniform float uFar;
+uniform float uBloomOn;
+uniform float uGodRayOn;
+uniform float uDofOn;
+uniform float uMBlurOn;
+uniform float uSpeed;
+out vec4 fragColor;
+
+float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 tap(vec2 uv) { return texture(uScene, clamp(uv, vec2(0.001), vec2(0.999))).rgb; }
+
+vec3 fxaa(vec2 uv, vec2 tx) {
+    vec3 nw = tap(uv + vec2(-tx.x, -tx.y));
+    vec3 ne = tap(uv + vec2( tx.x, -tx.y));
+    vec3 sw = tap(uv + vec2(-tx.x,  tx.y));
+    vec3 se = tap(uv + vec2( tx.x,  tx.y));
+    vec3 c  = tap(uv);
+    float ln = lum(nw), le = lum(ne), ls = lum(sw), lse = lum(se), lc = lum(c);
+    float mn = min(lc, min(min(ln, le), min(ls, lse)));
+    float mx = max(lc, max(max(ln, le), max(ls, lse)));
+    if (mx - mn < max(0.0312, mx * 0.125)) return c;
+    vec2 dir = vec2(-((ln + le) - (ls + lse)), ((ln + ls) - (le + lse)));
+    float red = max((ln + le + ls + lse) * 0.03125, 0.0078125);
+    float rcp = 1.0 / (min(abs(dir.x), abs(dir.y)) + red);
+    dir = clamp(dir * rcp, -8.0, 8.0) * tx;
+    vec3 a = 0.5 * (tap(uv + dir * (1.0 / 3.0 - 0.5)) + tap(uv + dir * (2.0 / 3.0 - 0.5)));
+    vec3 b = a * 0.5 + 0.25 * (tap(uv - dir * 0.5) + tap(uv + dir * 0.5));
+    float lb = lum(b);
+    return (lb < mn || lb > mx) ? a : b;
+}
+
+void main() {
+    vec2 tx = 1.0 / max(uRes, vec2(1.0));
+    vec2 uv = vUV;
+    vec3 col = fxaa(uv, tx);
+
+    // speed motion blur — radial streaks from screen centre
+    if (uMBlurOn > 0.5 && uSpeed > 0.03) {
+        vec2 dir = (vec2(0.5) - uv) * (0.020 * uSpeed);
+        vec3 acc = tap(uv) * 0.4;
+        acc += tap(uv + dir * 0.3) * 0.12;
+        acc += tap(uv + dir * 0.6) * 0.12;
+        acc += tap(uv + dir * 0.9) * 0.12;
+        acc += tap(uv + dir * 1.2) * 0.12;
+        acc += tap(uv + dir * 1.5) * 0.12;
+        col = mix(col, acc, clamp(uSpeed * 1.5, 0.0, 0.85));
+    }
+
+    // cinematic depth of field — far blur only (linear depth from the scene FBO)
+    if (uDofOn > 0.5) {
+        float d = texture(uDepth, uv).r;
+        float lin = (2.0 * uNear * uFar) / (uFar + uNear - (d * 2.0 - 1.0) * (uFar - uNear));
+        float coc = smoothstep(80.0, 380.0, lin);
+        if (coc > 0.02) {
+            vec2 o = tx * (1.0 + 6.0 * coc);
+            vec3 blur = tap(uv) * 0.20;
+            blur += tap(uv + vec2( o.x, 0.0)) * 0.1;
+            blur += tap(uv + vec2(-o.x, 0.0)) * 0.1;
+            blur += tap(uv + vec2(0.0,  o.y)) * 0.1;
+            blur += tap(uv + vec2(0.0, -o.y)) * 0.1;
+            blur += tap(uv + o * 0.7071) * 0.1;
+            blur += tap(uv - o * 0.7071) * 0.1;
+            blur += tap(uv + vec2(o.x, -o.y) * 0.7071) * 0.1;
+            blur += tap(uv + vec2(-o.x, o.y) * 0.7071) * 0.1;
+            col = mix(col, blur, coc * 0.9);
+        }
+    }
+
+    // CAS-style contrast-adaptive sharpen (unsharp mask on the FXAA result)
+    {
+        vec3 bl = (tap(uv + vec2(0.0, -tx.y)) + tap(uv + vec2(0.0, tx.y)) +
+                   tap(uv + vec2(-tx.x, 0.0)) + tap(uv + vec2(tx.x, 0.0))) * 0.25;
+        col = clamp(col + (col - bl) * 0.55, 0.0, 1.0);
+    }
+
+    // true bloom (quarter-res thresholded blur)
+    if (uBloomOn > 0.5) col += texture(uBloom, uv).rgb * 0.55;
+
+    // volumetric god rays from the sun's screen position
+    if (uGodRayOn > 0.5 && uSunVis > 0.01) {
+        vec2 delta = (uSunUV - uv) * (1.0 / 24.0);
+        vec2 suv = uv;
+        float illum = 0.0;
+        float decay = 0.94;
+        for (int i = 0; i < 24; ++i) {
+            suv += delta;
+            illum += max(0.0, lum(tap(suv)) - 0.60) * decay;
+            decay *= 0.965;
+        }
+        col += vec3(1.0, 0.82, 0.55) * illum * 0.050 * uSunVis;
+    }
+
+    // auto exposure from the smoothed scene average (1x1 ping-pong)
+    float avg = texture(uLum, vec2(0.5)).r;
+    float gain = clamp(0.58 / max(avg, 0.045), 0.72, 1.55);
+    col *= mix(1.0, gain, 0.8);
+
+    fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}
+)";
+
 } // namespace ElBahdja::Android::Shaders

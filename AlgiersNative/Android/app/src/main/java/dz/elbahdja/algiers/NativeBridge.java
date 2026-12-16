@@ -146,6 +146,13 @@ public final class NativeBridge {
     public static final int SET_RAMADAN             = 52;
     public static final int SET_ZAFFA               = 53;
     public static final int SET_ADHAN_HOLD          = 54;
+    // v15.11.0 — ULTRA MAX graphics pipeline (GTA6-grade post chain)
+    public static final int SET_RENDER_SCALE         = 55; // 0.75 / 1.0 / 1.25 / 1.5
+    public static final int SET_POST_BLOOM           = 56;
+    public static final int SET_POST_GODRAY          = 57;
+    public static final int SET_POST_DOF             = 58;
+    public static final int SET_POST_MBLUR           = 59;
+    public static final int SET_ULTRA_SHADOWS        = 60; // 1 = 2048x2048 tiles
 
     // Audio event codes
     public static final int AE_LIGHTER_FLICK    = 1;

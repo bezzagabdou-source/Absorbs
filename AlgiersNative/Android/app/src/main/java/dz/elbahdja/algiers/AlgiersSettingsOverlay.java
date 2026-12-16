@@ -98,6 +98,13 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
     private boolean curPhotoGrid = false;
     private int curMapZoom = 1; // 0=160m 1=240m 2=400m
     private boolean curAdhanHold = true;    // v15.10.0: city pauses for the Adhan
+    // v15.11.0: ULTRA MAX post pipeline (defaults mirror NativeEngine)
+    private int curRenderScaleIdx = 1;     // ×1.0
+    private boolean curPostBloom = true;
+    private boolean curPostGodray = true;
+    private boolean curPostDof = false;
+    private boolean curPostMblur = true;
+    private boolean curUltraShadows = false;
     private boolean curRamadan = false;     // v15.10.0: Ramadan mode
     private boolean curWaterUltra = true;
     private boolean curExtHumans = true;
@@ -396,6 +403,8 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         liteBtn.setOnClickListener(v -> {
             curQuality = 0; curDrawDist = 135; curShadow = 512; curTraffic = 12; curNpcs = 80;
             curWaterUltra = false; curAutoFpsGuard = true;
+            curRenderScaleIdx = 0; curPostBloom = false; curPostGodray = false;
+            curPostDof = false; curPostMblur = false;
             cb.onQualityPresetChanged(0);
             cb.onSettingChanged(NativeBridge.SET_DRAW_DIST, 135);
             cb.onSettingChanged(NativeBridge.SET_SHADOW_SIZE, 512);
@@ -403,10 +412,44 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
             cb.onSettingChanged(NativeBridge.SET_NPC_DENSITY, 80);
             cb.onSettingChanged(NativeBridge.SET_WATER_ULTRA, 0f);
             cb.onSettingChanged(NativeBridge.SET_AUTO_FPS_GUARD, 1f);
+            cb.onSettingChanged(NativeBridge.SET_RENDER_SCALE, 0.75f);
+            cb.onSettingChanged(NativeBridge.SET_POST_BLOOM, 0f);
+            cb.onSettingChanged(NativeBridge.SET_POST_GODRAY, 0f);
+            cb.onSettingChanged(NativeBridge.SET_POST_DOF, 0f);
+            cb.onSettingChanged(NativeBridge.SET_POST_MBLUR, 0f);
             rebuildTabContent();
         });
         liteRow.addView(liteBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         contentCol.addView(liteRow, matchWrapLp(0, 0, 0, (int)(6 * dp)));
+
+        // ---- v15.11.0 ULTRA MAX post pipeline (GTA6-grade) ----
+        addSectionTitle("🚀  ULTRA MAX — معالجة ما بعد الرندر (دقة أسطورية)");
+        addChoiceRow("دقة الرندر فوق الشاشة (Render Scale — أقصى وضوح)",
+                new String[]{"×0.75 (أخف)", "×1.0 (افتراضي)", "×1.25 (حاد)", "×1.5 (أسطوري)"},
+                curRenderScaleIdx, idx -> {
+            curRenderScaleIdx = idx;
+            cb.onSettingChanged(NativeBridge.SET_RENDER_SCALE, new float[]{0.75f, 1.0f, 1.25f, 1.5f}[idx]);
+        });
+        addToggle("✨ توهّج Bloom سينمائي (الشمس والنيون)", curPostBloom, on -> {
+            curPostBloom = on;
+            cb.onSettingChanged(NativeBridge.SET_POST_BLOOM, on ? 1f : 0f);
+        });
+        addToggle("🌅 أشعة الشمس الحجمية God Rays", curPostGodray, on -> {
+            curPostGodray = on;
+            cb.onSettingChanged(NativeBridge.SET_POST_GODRAY, on ? 1f : 0f);
+        });
+        addToggle("🎥 عمق المجال DOF (خلفية سينمائية ناعمة)", curPostDof, on -> {
+            curPostDof = on;
+            cb.onSettingChanged(NativeBridge.SET_POST_DOF, on ? 1f : 0f);
+        });
+        addToggle("💨 ضبابية الحركة مع السرعة (Motion Blur)", curPostMblur, on -> {
+            curPostMblur = on;
+            cb.onSettingChanged(NativeBridge.SET_POST_MBLUR, on ? 1f : 0f);
+        });
+        addToggle("🏔️ ظلال فائقة 2048×2048 (أعلى استهلاك ذاكرة)", curUltraShadows, on -> {
+            curUltraShadows = on;
+            cb.onSettingChanged(NativeBridge.SET_ULTRA_SHADOWS, on ? 1f : 0f);
+        });
 
         addSlider("مسافة الرؤية (Draw Distance LOD)", 85, 420, curDrawDist, "m", v -> {
             curDrawDist = v;
