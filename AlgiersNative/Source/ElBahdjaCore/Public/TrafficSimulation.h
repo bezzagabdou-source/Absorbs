@@ -66,7 +66,7 @@ public:
     AlgiersTrafficSimulation() = default;
 
     void Initialize(const AlgiersWorldData& world, int vehicleCount = 24, uint64_t seed = 160001ULL);
-    void SetAiPaceScale(float scale) noexcept { aiPaceScale_ = Clamp(scale, 0.45f, 1.45f); }
+    void SetAiPaceScale(float scale) noexcept { aiPaceScale_ = Clamp(scale, 0.0f, 1.45f); } // v15.10.0: 0 = full stop (Adhan)
     float GetAiPaceScale() const noexcept { return aiPaceScale_; }
     void SetDynamicObstacles(const std::vector<TrafficObstacle>& obstacles) { dynamicObstacles_ = obstacles; }
     void Step(const AlgiersWorldData& world, const Vec3& playerPos, float dt, std::vector<int>& outHonkingAgentIds);

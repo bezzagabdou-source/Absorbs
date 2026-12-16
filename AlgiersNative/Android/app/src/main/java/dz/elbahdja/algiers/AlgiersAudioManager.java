@@ -31,6 +31,18 @@ import org.json.JSONObject;
 public final class AlgiersAudioManager {
     private static final String TAG = "ElBahdjaAudio";
 
+    // v15.10.0: city-wide Adhan pause — engine listens to Adhan edges
+    public interface AdhanStateListener { void onAdhanState(boolean playing); }
+    private volatile AdhanStateListener adhanStateListener;
+    private volatile boolean adhanPrevTick = false;
+    public void setAdhanStateListener(AdhanStateListener l) { this.adhanStateListener = l; }
+
+    /** v15.10.0: Ramadan Iftar helper — start the full Algerian Adhan if not already sounding. */
+    public void playAdhanNow() {
+        if (adhanPlayingCall || manualAdhanActive) return;
+        toggleAdhanNow();
+    }
+
     public interface SubtitleListener {
         void onSubtitle(String arabic, String latin, boolean isMeme, long durationMs);
     }
@@ -1131,6 +1143,12 @@ public final class AlgiersAudioManager {
                     adhanPlayer.setVolume(av, av);
                 } else {
                     adhanPlayer.setVolume(0f, 0f);
+                }
+                // v15.10.0: edge-detect Adhan state and drive the engine's city-wide pause
+                final boolean nowAdhan = adhanPlayingCall;
+                if (nowAdhan != adhanPrevTick) {
+                    adhanPrevTick = nowAdhan;
+                    if (adhanStateListener != null) adhanStateListener.onAdhanState(nowAdhan);
                 }
             } catch (Throwable ignored) {}
         }

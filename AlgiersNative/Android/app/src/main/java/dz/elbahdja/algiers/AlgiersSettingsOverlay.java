@@ -97,6 +97,8 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
     private boolean curArNumerals = false;
     private boolean curPhotoGrid = false;
     private int curMapZoom = 1; // 0=160m 1=240m 2=400m
+    private boolean curAdhanHold = true;    // v15.10.0: city pauses for the Adhan
+    private boolean curRamadan = false;     // v15.10.0: Ramadan mode
     private boolean curWaterUltra = true;
     private boolean curExtHumans = true;
     private boolean curAutoCam = true;
@@ -545,6 +547,12 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
         addSlider("أصوات المحركات و TMAX 560", 0, 100, curVolEng, "%", v -> { curVolEng = v; cb.onEngineVol(v / 100f); });
         addSlider("الأصوات البشرية والميمز", 0, 100, curVolVoice, "%", v -> { curVolVoice = v; cb.onVoiceVol(v / 100f); });
         addSlider("أجواء مدينة الجزائر والبحر", 0, 100, curVolAmb, "%", v -> { curVolAmb = v; cb.onAmbienceVol(v / 100f); });
+
+        // v15.10.0: legendary — the whole city stops for the Adhan
+        addToggle("🕌 إشراك المدينة عند الأذان — المرور يتوقف والمشاة يقفون احترامًا", curAdhanHold, on -> {
+            curAdhanHold = on;
+            cb.onSettingChanged(NativeBridge.SET_ADHAN_HOLD, on ? 1f : 0f);
+        });
     }
 
     private void buildControlsTab() {
@@ -584,7 +592,7 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
                     cb.onSettingChanged(NativeBridge.SET_TIME_PRESET, idx);
                 });
         addChoiceRow("حالة الطقس المتوسطي",
-                new String[]{"☀️ صافي", "🌫️ ضباب بحري", "☁️ غائم", "🌧️ ممطر"},
+                new String[]{"☀️ صافي", "🌫️ ضباب بحري", "☁️ غائم", "🌧️ ممطر", "🏜️ عاصفة رملية (شرقي)"},
                 curWeather, idx -> {
                     curWeather = idx;
                     cb.onSettingChanged(NativeBridge.SET_WEATHER, idx);
@@ -636,6 +644,18 @@ public final class AlgiersSettingsOverlay extends FrameLayout {
             });
             contentCol.addView(b, matchWrapLp(0, 0, 0, (int)(5 * dp)));
         }
+
+        // v15.10.0: Ramadan mode + wedding zaffa
+        addToggle("🌙 وضع رمضان — نداء المغرب يُذاع والشوارع تتفاغر للإفطار", curRamadan, on -> {
+            curRamadan = on;
+            cb.onSettingChanged(NativeBridge.SET_RAMADAN, on ? 1f : 0f);
+        });
+        LinearLayout zaffaRow = new LinearLayout(getContext());
+        zaffaRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button zaffaBtn = makeGlassPill("🎉 زفة عريس جزائرية — أطلق موكب العرس الآن", 0x993A2450, 0xFFFFC94A, 0xFFFFE9A8);
+        zaffaBtn.setOnClickListener(v -> cb.onSettingChanged(NativeBridge.SET_ZAFFA, 1f));
+        zaffaRow.addView(zaffaBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        contentCol.addView(zaffaRow, matchWrapLp(0, 0, 0, (int)(8 * dp)));
     }
 
     private void buildGarageTab() {

@@ -159,7 +159,12 @@ enum SettingKey : int
     SET_FOV_SPEED_BOOST = 47, // 1=on (default), 0=constant FOV while driving
     SET_AUTO_SPRINT     = 48, // 1=auto-sprint while moving on foot
     SET_RECOIL_CAM      = 49, // 1=on (default), 0=no weapon recoil camera kick
-    SET_MOUNT_ANIM      = 50  // 1=on (default), 0=no mount/dismount camera swoop
+    SET_MOUNT_ANIM      = 50, // 1=on (default), 0=no mount/dismount camera swoop
+    // v15.10.0 — legendary features batch
+    SET_ADHAN_PAUSE     = 51, // 1=Adhan started (city pauses), 0=Adhan ended (city resumes)
+    SET_RAMADAN         = 52, // 1=Ramadan mode ON (Maghrib triggers the Iftar call + streets clear)
+    SET_ZAFFA           = 53, // 1=pulse: launch an Algerian wedding zaffa procession
+    SET_ADHAN_HOLD      = 54  // 1=city-wide Adhan respect ON (default), 0=feature disabled
 };
 
 struct ExternalGlbSlot
@@ -556,6 +561,8 @@ public:
     // Snapshot & audio queue for Java HUD / AudioManager
     int DrainAudioEvents(int* outBuf, int maxCount);
     int CopyHudTelemetry(float* outBuf, int maxFloats) const;
+    void StartZaffa();   // v15.10.0: spawn a honking wedding procession on the nearest road
+    void MaybeIftar();   // v15.10.0: Ramadan — entering Maghrib raises the Iftar pulse
     std::string GetActivePlateString() const;
     std::string GetActiveVehicleNameAr() const;
     std::string GetLastInitError() const;
@@ -988,6 +995,19 @@ private:
     bool autoSprint_ = false;     // Phase 9: hands-free sprint while moving
     bool recoilCamOn_ = true;     // Phase 9: weapon recoil camera kick
     bool mountAnimOn_ = true;     // Phase 9: mount/dismount camera swoop
+    // v15.10.0 — legendary features batch
+    bool adhanHoldEnabled_ = true; // city stands still during the Adhan (owner toggle)
+    bool adhanActive_ = false;     // Adhan currently playing (edge from Java audio)
+    float adhanLingerT_ = 0.0f;    // ped-hold tail after the Adhan ends
+    float preAdhanPace_ = 1.0f;    // traffic AI pace saved before the pause
+    bool ramadanOn_ = false;       // Ramadan mode (Maghrib -> Iftar call)
+    float iftarPulseT_ = 0.0f;     // rising edge for MainActivity -> playAdhanNow()
+    float wastedBannerT_ = 0.0f;   // full-screen WASTED timer
+    float zaffaT_ = 0.0f;          // wedding zaffa procession (26s)
+    float zaffaHornT_ = 0.0f;
+    float comboT_ = 0.0f;          // drift style-combo bank window
+    float comboPts_ = 0.0f;
+    int   comboBank_ = 0;
     float mountAnimT_ = 0.0f;
     float muzzleFlashT_ = 0.0f;
     Core::Vec3 muzzleFlashPos_{0, 0, 0};

@@ -72,6 +72,7 @@ public final class MainActivity extends Activity {
 
     private float keyFwd, keyBack, keyLeft, keyRight;
     private boolean keySprint;
+    private boolean iftarPrevTick = false; // v15.10.0: Ramadan Iftar rising edge
 
     private final Runnable telemetryTick = new Runnable() {
         @Override
@@ -96,6 +97,10 @@ public final class MainActivity extends Activity {
                         audio.updateEngineAudio(mode, vehIdx,
                                 hudTelemetry[4], hudTelemetry[5], hudTelemetry[25], hudTelemetry[31]);
                         audio.updateCafeChaabiAudio(hudTelemetry[112]);
+                        // v15.10.0: Ramadan Iftar — rising edge on tel[214] starts the Adhan
+                        boolean iftarNow = hudTelemetry[214] > 0.5f;
+                        if (iftarNow && !iftarPrevTick) audio.playAdhanNow();
+                        iftarPrevTick = iftarNow;
                     }
                     if (settingsOverlay != null && settingsOverlay.getVisibility() == View.VISIBLE) {
                         settingsOverlay.refreshDiagnostics();
@@ -181,6 +186,11 @@ public final class MainActivity extends Activity {
         });
         root.addView(glView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // v15.10.0: legendary city-wide Adhan pause — audio edges drive the engine
+        audio.setAdhanStateListener(playing -> {
+            if (glView != null) glView.applySetting(NativeBridge.SET_ADHAN_PAUSE, playing ? 1f : 0f);
+        });
 
         showroomHost = new AlgiersShowroomDialogs.Host() {
             @Override public float[] getTelemetry() { return hudTelemetry; }

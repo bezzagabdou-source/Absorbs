@@ -72,7 +72,7 @@ public final class NativeBridge {
     public static final int TEX_CLUB_MURAL_2      = 56;
 
     public static final int EXT_GLB_COUNT       = 100;
-    public static final int HUD_TELEMETRY_SIZE  = 208;
+    public static final int HUD_TELEMETRY_SIZE  = 216; // v15.10.0: +8 legendary-batch channels
 
     // One-shot action IDs matching JniBridge / NativeEngine::TriggerAction
     public static final int ACT_MOUNT_TOGGLE  = 1;
@@ -141,6 +141,11 @@ public final class NativeBridge {
     public static final int SET_AUTO_SPRINT         = 48;
     public static final int SET_RECOIL_CAM          = 49;
     public static final int SET_MOUNT_ANIM          = 50;
+    // v15.10.0 — legendary features batch
+    public static final int SET_ADHAN_PAUSE         = 51;
+    public static final int SET_RAMADAN             = 52;
+    public static final int SET_ZAFFA               = 53;
+    public static final int SET_ADHAN_HOLD          = 54;
 
     // Audio event codes
     public static final int AE_LIGHTER_FLICK    = 1;

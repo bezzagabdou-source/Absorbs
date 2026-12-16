@@ -295,7 +295,7 @@ NativeEngine::NativeEngine()
     }
 
     // Pre-size HUD telemetry buffer (160 floats: 0..127 v5 compatible + 128..159 v6 missions/debug!)
-    hudSnapshot_.assign(208, 0.0f);
+    hudSnapshot_.assign(216, 0.0f); // v15.10.0: +8 slots (wasted/adhan/combo/zaffa/iftar/ramadan)
     npcVisCache_.reserve(256);
     useExtHumans_ = true;
     heroGlbStyle_ = 0; // Slot 60: neutral upright realistic young man ("Lama")!
@@ -826,7 +826,7 @@ void NativeEngine::RebuildEnvCubemap()
     const Vec3 L = sunDir_.Normalized();
     const float dayAmt = Clamp(1.0f - nightFactor_, 0.0f, 1.0f);
     const float sunsetBand = Clamp(1.0f - std::abs(L.y - 0.17f) * 3.0f, 0.0f, 1.0f) * (1.0f - nightFactor_ * 0.72f);
-    const float overcastAmt = (weatherMode_ == 2) ? 0.55f : (weatherMode_ == 3 ? 0.78f : (weatherMode_ == 1 ? 0.30f : 0.0f));
+    const float overcastAmt = (weatherMode_ == 2) ? 0.55f : (weatherMode_ == 3 ? 0.78f : (weatherMode_ == 1 ? 0.30f : (weatherMode_ == 4 ? 0.92f : 0.0f)));
     const float invScale = 1.0f / GfxConfig::kEnvHdrScale;
 
     auto faceDir = [](int face, float u, float v) -> Vec3 {
@@ -3706,6 +3706,53 @@ void NativeEngine::SetTimeOfDay(int preset)
 {
     timePreset_ = static_cast<TimeOfDayPreset>(((preset % 4) + 4) % 4);
     farCascadeValid_ = false;
+    MaybeIftar(); // v15.10.0: Ramadan — entering Maghrib raises the Iftar call pulse
+}
+
+void NativeEngine::MaybeIftar()
+{
+    if (ramadanOn_ && timePreset_ == TimeOfDayPreset::GoldenSunset && iftarPulseT_ <= 0.0f)
+    {
+        iftarPulseT_ = 8.0f;
+    }
+}
+
+void NativeEngine::StartZaffa()
+{
+    // v15.10.0: Algerian wedding zaffa — a slow honking procession of festive white/gold
+    // cars on the nearest road + cheering pedestrians waving along the route.
+    zaffaT_ = 26.0f;
+    zaffaHornT_ = 0.6f;
+    auto& agents = traffic_.MutableAgents();
+    const Vec3 p = hero_.GetState().position;
+    int best = -1;
+    float bestD = 1e9f;
+    for (size_t i = 0; i < agents.size(); ++i)
+    {
+        const float d = std::hypot(agents[i].position.x - p.x, agents[i].position.z - p.z);
+        if (d < bestD) { bestD = d; best = static_cast<int>(i); }
+    }
+    if (best < 0) return;
+    const int road = agents[static_cast<size_t>(best)].roadIndex;
+    const float cx = agents[static_cast<size_t>(best)].position.x;
+    const float cz = agents[static_cast<size_t>(best)].position.z;
+    int placed = 0;
+    for (auto& ag : agents)
+    {
+        if (placed >= 6) break;
+        if (ag.roadIndex != road) continue;
+        ag.targetSpeedMs = 4.3f;
+        ag.honking = true;
+        ag.paintColor = (placed % 2 == 0)
+            ? ColorRGBA::FromSRGB8(246, 243, 235)
+            : ColorRGBA::FromSRGB8(245, 200, 90);
+        ++placed;
+    }
+    for (auto& n : npcs_)
+    {
+        const float d = std::hypot(n.pos.x - cx, n.pos.z - cz);
+        if (d < 52.0f) n.waveTimer = std::max(n.waveTimer, 24.0f);
+    }
 }
 
 void NativeEngine::SetGraphicsSetting(int key, float value)
@@ -3763,7 +3810,7 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
             SetTimeOfDay(static_cast<int>(std::round(value)));
             break;
         case SET_WEATHER:
-            weatherMode_ = Clamp(static_cast<int>(std::round(value)), 0, 3);
+            weatherMode_ = Clamp(static_cast<int>(std::round(value)), 0, 4); // v15.10.0: +4 sandstorm
             break;
         case SET_TRAFFIC_DENSITY:
             maxTrafficDraw_ = Clamp(static_cast<int>(std::round(value)), 0, 24);
@@ -4013,6 +4060,26 @@ void NativeEngine::SetGraphicsSetting(int key, float value)
         case SET_AUTO_SPRINT:     autoSprint_ = (value > 0.5f); break;
         case SET_RECOIL_CAM:      recoilCamOn_ = (value > 0.5f); break;
         case SET_MOUNT_ANIM:      mountAnimOn_ = (value > 0.5f); break;
+        case SET_ADHAN_PAUSE:
+        {
+            // v15.10.0: city-wide Adhan respect — traffic eases to a stop, pedestrians freeze
+            const bool on = value > 0.5f;
+            if (on && !adhanActive_)
+            {
+                preAdhanPace_ = traffic_.GetAiPaceScale();
+                traffic_.SetAiPaceScale(0.0f);
+            }
+            if (!on && adhanActive_)
+            {
+                traffic_.SetAiPaceScale(preAdhanPace_);
+                adhanLingerT_ = 3.2f;
+            }
+            adhanActive_ = on;
+            break;
+        }
+        case SET_RAMADAN:         ramadanOn_ = (value > 0.5f); break;
+        case SET_ZAFFA:           if (value > 0.5f && zaffaT_ <= 0.0f) StartZaffa(); break;
+        case SET_ADHAN_HOLD:      adhanHoldEnabled_ = (value > 0.5f); break;
         case SET_HERO_COVER:
         {
             // v12.0.0: Tactical Crouch & Wall/Car Cover toggle ('اختباء')
@@ -4690,7 +4757,7 @@ void NativeEngine::StepSimulation(float dt)
     if (in.pulseNextTime)
     {
         // Cycle cleanly starting from GoldenSunset (afternoon -> sunset -> dawn -> night)
-        timePreset_ = static_cast<TimeOfDayPreset>((static_cast<int>(timePreset_) + 1) % 4);
+        SetTimeOfDay((static_cast<int>(timePreset_) + 1) % 4);
     }
     if (in.pulseNextDistrict)
     {
@@ -5604,6 +5671,24 @@ void NativeEngine::StepSimulation(float dt)
     if (activeRivalFlashT_ > 0.0f) activeRivalFlashT_ = std::max(0.0f, activeRivalFlashT_ - dt);
     if (playerHitFlashT_ > 0.0f) playerHitFlashT_ = std::max(0.0f, playerHitFlashT_ - dt);
     if (bustedBannerT_ > 0.0f) bustedBannerT_ = std::max(0.0f, bustedBannerT_ - dt);
+    // v15.10.0: legendary batch timers
+    if (wastedBannerT_ > 0.0f) wastedBannerT_ = std::max(0.0f, wastedBannerT_ - dt);
+    if (iftarPulseT_ > 0.0f) iftarPulseT_ = std::max(0.0f, iftarPulseT_ - dt);
+    if (adhanLingerT_ > 0.0f && !adhanActive_) adhanLingerT_ = std::max(0.0f, adhanLingerT_ - dt);
+    if (zaffaT_ > 0.0f)
+    {
+        zaffaT_ -= dt;
+        zaffaHornT_ -= dt;
+        if (zaffaHornT_ <= 0.0f) { zaffaHornT_ = 1.25f; PushAudio(AE_HORN_DZ); }
+        if (zaffaT_ <= 0.0f)
+        {
+            zaffaT_ = 0.0f;
+            for (auto& ag : traffic_.MutableAgents())
+            {
+                if (ag.targetSpeedMs < 6.0f) { ag.targetSpeedMs = 11.0f; ag.honking = false; }
+            }
+        }
+    }
     if (escapedBannerT_ > 0.0f) escapedBannerT_ = std::max(0.0f, escapedBannerT_ - dt);
     if (policeDamageCdS_ > 0.0f) policeDamageCdS_ = std::max(0.0f, policeDamageCdS_ - dt);
 
@@ -5711,6 +5796,43 @@ void NativeEngine::StepSimulation(float dt)
 
     // Step 28 live bidirectional AI Algiers traffic vehicles (IDM radar + corner braking + deadlock breaker!)
     std::vector<int> honks;
+    // v15.10.0: STYLE COMBO — bank drift points while sliding, cash them when the window lapses
+    {
+        bool driftingNow = false;
+        float vKmh = 0.0f;
+        if (activeVehicleIdx_ == 0)
+        {
+            const auto& vs = tmax_.GetState();
+            driftingNow = vs.drifting;
+            vKmh = vs.speedKmh;
+        }
+        else if (activeVehicleIdx_ > 0)
+        {
+            const auto& vs = cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState();
+            driftingNow = vs.drifting;
+            vKmh = vs.speedKmh;
+        }
+        if (driftingNow && vKmh > 34.0f)
+        {
+            comboT_ = 2.7f;
+            comboPts_ += dt * (vKmh - 28.0f) * 2.2f;
+        }
+        else if (comboT_ > 0.0f)
+        {
+            comboT_ -= dt;
+            if (comboT_ <= 0.0f)
+            {
+                comboT_ = 0.0f;
+                comboBank_ += static_cast<int>(comboPts_);
+                comboPts_ = 0.0f;
+            }
+        }
+        else if (comboPts_ > 0.0f && comboT_ <= 0.0f)
+        {
+            comboPts_ = 0.0f;
+        }
+    }
+
     traffic_.Step(world_, pPos, dt, honks);
     if (!honks.empty())
     {
@@ -5830,6 +5952,24 @@ void NativeEngine::StepSimulation(float dt)
                 rp.life = 0.78f;
                 rp.softness = 1.1f;
                 fxParticles_.push_back(rp);
+            }
+        }
+        // v15.10.0: Chergui sandstorm — wind-blown sand motes streaking across the boulevard
+        if (weatherMode_ == 4 && !insideMosque_)
+        {
+            auto rngS = [this](float a, float b) { return Lerp(a, b, fxRng_.NextFloat01()); };
+            for (int r = 0; r < 7 && fxParticles_.size() < 285; ++r)
+            {
+                FxParticle sp{};
+                sp.pos = hp + Vec3{rngS(-20.0f, 20.0f), rngS(0.2f, 7.0f), rngS(-20.0f, 20.0f)};
+                sp.vel = {rngS(11.0f, 17.0f), rngS(-1.4f, -0.3f), rngS(4.0f, 8.0f)};
+                sp.color = {0.83f, 0.70f, 0.46f};
+                sp.alpha = 0.34f;
+                sp.size = 0.055f;
+                sp.grow = 0.0f;
+                sp.life = 1.15f;
+                sp.softness = 1.0f;
+                fxParticles_.push_back(sp);
             }
         }
     }
@@ -6010,6 +6150,15 @@ void NativeEngine::StepSimulation(float dt)
         s[20] = hs.stamina;
         s[21] = static_cast<float>(timePreset_);
         s[22] = static_cast<float>(quality_);
+        // v15.10.0: legendary batch channels (208..215)
+        s[208] = wastedBannerT_;
+        s[209] = (adhanHoldEnabled_ && (adhanActive_ || adhanLingerT_ > 0.0f)) ? 1.0f : 0.0f;
+        s[210] = comboPts_;
+        s[211] = static_cast<float>(comboBank_);
+        s[212] = (comboT_ > 0.0f) ? 1.0f : 0.0f;
+        s[213] = zaffaT_;
+        s[214] = (iftarPulseT_ > 0.0f) ? 1.0f : 0.0f;
+        s[215] = ramadanOn_ ? 1.0f : 0.0f;
         s[23] = static_cast<float>(currentLacostePreset_);
         s[24] = wheelieDeg;
         s[25] = tireSqueal;
@@ -6468,6 +6617,15 @@ void NativeEngine::RenderFrame(float dtSec)
         skyHorizon_ = Vec3{0.16f, 0.21f, 0.27f};
         fogColor_ = Vec3{0.15f, 0.20f, 0.26f};
         fogStart_ = 110.0f; fogEnd_ = 620.0f;
+    }
+    else if (weatherMode_ == 4) // v15.10.0: Chergui sandstorm — hot orange haze, short visibility
+    {
+        sunColor_ = Vec3(sunColor_.x * 1.05f, sunColor_.y * 0.86f, sunColor_.z * 0.58f);
+        skyColor_ = skyColor_ * 0.72f + Vec3{0.30f, 0.22f, 0.10f};
+        skyZenith_ = Vec3{0.42f, 0.31f, 0.17f};
+        skyHorizon_ = Vec3{0.72f, 0.55f, 0.32f};
+        fogColor_ = Vec3{0.68f, 0.52f, 0.30f};
+        fogStart_ = 70.0f; fogEnd_ = 340.0f;
     }
     exposure_ *= userExposureMul_;
     vibrance_ *= userVibranceMul_;
@@ -8520,6 +8678,8 @@ void NativeEngine::InitAlgerianNpcs()
 
 void NativeEngine::StepAlgerianNpcs(float dt)
 {
+    // v15.10.0: city-wide Adhan respect — every pedestrian freezes in place
+    const bool cityHold = adhanHoldEnabled_ && (adhanActive_ || adhanLingerT_ > 0.0f);
     const Vec3 heroPos = hero_.GetState().position;
     const Vec3 vehPos  = (activeVehicleIdx_ == 0) ? tmax_.GetState().position
                        : (activeVehicleIdx_ >= 1) ? cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().position
@@ -8897,6 +9057,9 @@ void NativeEngine::StepAlgerianNpcs(float dt)
                 n.vel.z = ExpDecay(n.vel.z, 0.0f, 8.0f, dt);
             }
         }
+
+        // v15.10.0: honor the Adhan — stand still (traffic already eased to a stop)
+        if (cityHold) { n.vel.x = 0.0f; n.vel.z = 0.0f; }
 
         // Integrate position + HARD OBB wall/building/table/tree separation + vehicle exclusion (ZERO clipping!)
         const float oldX = n.pos.x, oldZ = n.pos.z;
@@ -9759,7 +9922,7 @@ void NativeEngine::StepPoliceAndGangEntities(float dt)
     if (heroHealth_ <= 0.0f)
     {
         heroHealth_ = 100.0f;
-        bustedBannerT_ = 3.8f;
+        wastedBannerT_ = 4.8f; // v15.10.0: full-screen Arabic WASTED (distinct from BUSTED)
         PushAudio(AE_POLICE_BUSTED);
         dinarScore_ = std::max(0, dinarScore_ - 400);
         wantedStars_ = 0;

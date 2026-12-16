@@ -960,7 +960,11 @@ public final class AlgiersHudOverlay extends View {
 
         // GTA BUSTED / ESCAPED / Mission Complete / DZD Pickup Toasts
         float ty = py + ph + 6f * dp;
-        if (tel[164] > 0.1f) {
+        if (tel[214] > 0.1f) {
+            drawCenterToast(c, w, ty, 262f * dp, 0xEE3A2E10, 0xFFFFE07A, "🕌 وقت الإفطار — تقبل الله! رمضان كريم");
+        } else if (tel[213] > 0.1f) {
+            drawCenterToast(c, w, ty, 254f * dp, 0xEE402A66, 0xFFC9A6FF, "🎉 زفة عريس جزائرية في الشارع!");
+        } else if (tel[164] > 0.1f) {
             drawCenterToast(c, w, ty, 224f * dp, 0xEE5C0A0F, 0xFFFF5555, "🚨 تم القبض عليك · BUSTED!");
         } else if (tel[165] > 0.1f) {
             drawCenterToast(c, w, ty, 224f * dp, 0xEE0D4A28, 0xFF42F59B, "✅ أفلتّ من الشرطة · ESCAPED!");
@@ -1267,6 +1271,36 @@ public final class AlgiersHudOverlay extends View {
             c.drawLine(0, 2f * gh / 3f, gw, 2f * gh / 3f, pStroke);
             pStroke.setColor(gc);
             pStroke.setStrokeWidth(gwth);
+        }
+
+        // v15.10.0: STYLE COMBO counter (drift banking)
+        if (tel[212] > 0.5f && tel[210] > 4f) {
+            float pulse = 1f + 0.07f * (float) Math.sin(SystemClock.uptimeMillis() / 90.0);
+            pText.setColor(0xFFFFC94A);
+            pText.setTextSize(21f * dp * pulse);
+            c.drawText("🔥 كومبو +" + Math.round(tel[210]), w - 96f * dp, h * 0.335f, pText);
+            if (tel[211] >= 1f) {
+                pText.setTextSize(10f * dp);
+                pText.setColor(0xFFB8F5D8);
+                c.drawText("⭐ المخزون " + Math.round(tel[211]), w - 96f * dp, h * 0.335f + 17f * dp, pText);
+            }
+        }
+
+        // v15.10.0: full-screen Arabic WASTED cinematic
+        if (tel[208] > 0.1f) {
+            float remain = tel[208];
+            int veil = (int) (0xB8 * Math.min(1f, (4.8f - remain) / 0.45f + 0.55f));
+            pFill.setShader(null);
+            pFill.setColor(Math.max(0, Math.min(255, veil)) << 24 | 0x0F0608);
+            c.drawRect(0f, 0f, (float) c.getWidth(), (float) c.getHeight(), pFill);
+            float cxW = c.getWidth() * 0.5f;
+            float cyH = c.getHeight() * 0.46f;
+            pText.setColor(0xFFFF3B3B);
+            pText.setTextSize(c.getWidth() * 0.17f);
+            c.drawText("تفوّهت", cxW, cyH, pText);
+            pText.setTextSize(c.getWidth() * 0.045f);
+            pText.setColor(0xFFFFC9C9);
+            c.drawText("WASTED · انتهت الجولة — عدت إلى DGSN", cxW, cyH + c.getWidth() * 0.065f, pText);
         }
     }
 
