@@ -89,8 +89,14 @@ Checks clang-format on staged engine sources (< 2 s). Add
 | `windows-msvc` | MSVC `/W4 /WX` build + full `ctest` |
 | `macos-appleclang` | AppleClang build + full `ctest` (iOS toolchain stand-in) |
 | `asan-ubsan` | unit + C-ABI suite under AddressSanitizer/UBSan |
+| `jni-glue` | the JNI glue compiles against the C ABI |
+| `android` | NDK build of `homti_jni` + `gradle :app:assembleDebug` (APK artifact) |
+| `ios` | CMake `-G Xcode` iOS simulator build of the `HomtiFoot` bundle |
+| `java-tools` | `tools-java` JUnit suite + the asset-licence audit on `docs/ASSETS.md` |
 
-Android (APK/AAB), the iOS Xcode project and the Java tools join in Phase 2.
+The build-time tools live in `tools-java/` — see its README for
+`atlasPacker`, `mapExporter`, `localizationCompiler` and
+`assetLicenseAuditor`.
 
 ## Debug overlay
 
