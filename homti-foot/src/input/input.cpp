@@ -547,16 +547,21 @@ PlayerCommand InputSystem::buildCommand(float now, bool ballNearHead, bool ballN
     PlayerCommand cmd;
 
     // --- movement: touch stick, else keyboard WASD, else gamepad ------------
+    // char literals are not valid subscripts (they can be negative on some
+    // targets); go through unsigned char so every toolchain is happy.
+    const auto key = [this](char c) {
+        return keyDown_[static_cast<unsigned char>(c)];
+    };
     math::Vec2 move = stickValue_;
     if (move.lengthSq() < 1e-6f) {
         math::Vec2 k{0.0f, 0.0f};
-        if (keyDown_['w'] || keyDown_['W'])
+        if (key('w') || key('W'))
             k.y -= 1.0f;
-        if (keyDown_['s'] || keyDown_['S'])
+        if (key('s') || key('S'))
             k.y += 1.0f;
-        if (keyDown_['a'] || keyDown_['A'])
+        if (key('a') || key('A'))
             k.x -= 1.0f;
-        if (keyDown_['d'] || keyDown_['D'])
+        if (key('d') || key('D'))
             k.x += 1.0f;
         if (k.lengthSq() > 0.0f)
             move = k.normalized();
@@ -569,7 +574,7 @@ PlayerCommand InputSystem::buildCommand(float now, bool ballNearHead, bool ballN
     bool sprint = held_[static_cast<int>(Button::Sprint)];
     if (!sprint) {
         // keyboard: E held
-        sprint = keyDown_['e'] || keyDown_['E'];
+        sprint = key('e') || key('E');
     }
     cmd.sprint = sprint;
 
