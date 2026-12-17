@@ -28,7 +28,8 @@ TEST_CASE("destroyed slots are recycled") {
 
 TEST_CASE("creating more than the capacity returns the invalid entity") {
     World w;
-    for (int i = 0; i < kMaxEntities; ++i) REQUIRE(w.create() != kInvalidEntity);
+    for (int i = 0; i < kMaxEntities; ++i)
+        REQUIRE(w.create() != kInvalidEntity);
     REQUIRE(w.create() == kInvalidEntity);
     REQUIRE(w.count() == kMaxEntities);
 }
@@ -69,13 +70,15 @@ TEST_CASE("event ring buffers in FIFO order and reports overflow") {
     Event out[8];
     const int n = w.pollEvents(out, 8);
     REQUIRE(n == 5);
-    for (int i = 0; i < n; ++i) REQUIRE(out[i].a == i);
+    for (int i = 0; i < n; ++i)
+        REQUIRE(out[i].a == i);
     REQUIRE(w.pendingEvents() == 0);
 }
 
 TEST_CASE("poll respects the caller buffer size") {
     World w;
-    for (int i = 0; i < 10; ++i) w.emit(Event{});
+    for (int i = 0; i < 10; ++i)
+        w.emit(Event{});
     Event out[4];
     REQUIRE(w.pollEvents(out, 4) == 4);
     REQUIRE(w.pendingEvents() == 6);

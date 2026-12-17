@@ -50,14 +50,14 @@ TEST_CASE("a created engine reports a live frame report") {
     REQUIRE(e != nullptr);
     REQUIRE(std::string(engine_version()).size() > 0);
 
-    engine_step_only(e, 60);                 // headless ticks report too
-    engine_step(e, 1.0 / 60.0);              // ...and so does a rendered frame
+    engine_step_only(e, 60);    // headless ticks report too
+    engine_step(e, 1.0 / 60.0); // ...and so does a rendered frame
 
     homti_frame_report r{};
     REQUIRE(engine_frame_report(e, &r) == 0);
-    REQUIRE(r.alive_entities >= 2);          // player + ball
+    REQUIRE(r.alive_entities >= 2); // player + ball
     REQUIRE(r.state_hash != 0u);
-    REQUIRE(r.draw_calls > 0);               // the frame actually drew
+    REQUIRE(r.draw_calls > 0); // the frame actually drew
     REQUIRE(r.sim_steps >= 0);
     const bool tierInRange = r.tier >= HOMTI_TIER_LOW && r.tier <= HOMTI_TIER_HIGH;
     REQUIRE(tierInRange);
@@ -88,12 +88,13 @@ TEST_CASE("touch input through the ABI reaches the simulation") {
     // drag the virtual stick to the right and let the match run
     engine_touch_down(e, 0, 160.0f, 280.0f);
     engine_touch_move(e, 0, 240.0f, 280.0f);
-    for (int i = 0; i < 90; ++i) engine_step(e, 1.0 / 60.0);
+    for (int i = 0; i < 90; ++i)
+        engine_step(e, 1.0 / 60.0);
     engine_touch_up(e, 0, 240.0f, 280.0f);
 
     homti_frame_report r{};
     REQUIRE(engine_frame_report(e, &r) == 0);
-    REQUIRE(r.player_speed > 0.1f);          // the capsule is actually moving
+    REQUIRE(r.player_speed > 0.1f); // the capsule is actually moving
     REQUIRE(r.dropped_ticks == 0u);
 
     engine_destroy(e);
@@ -127,7 +128,8 @@ TEST_CASE("a screenshot can be written through the ABI") {
     REQUIRE(std::fread(sig, 1, 8, f) == 8);
     std::fclose(f);
     const unsigned char png[8] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
-    for (int i = 0; i < 8; ++i) REQUIRE(sig[i] == png[i]);
+    for (int i = 0; i < 8; ++i)
+        REQUIRE(sig[i] == png[i]);
     std::remove(path.c_str());
 
     engine_destroy(e);

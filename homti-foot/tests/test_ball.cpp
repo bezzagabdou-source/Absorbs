@@ -24,14 +24,14 @@ CollisionWorld smallStreet() {
 }
 
 /// Advance the ball for `seconds` of simulated time at a fixed 60 Hz.
-void runFor(BallSolver& s, BallState& b, const CollisionWorld& w, rng::Rng& rng,
-            float seconds) {
+void runFor(BallSolver& s, BallState& b, const CollisionWorld& w, rng::Rng& rng, float seconds) {
     ImpactSink sink;
     const int steps = static_cast<int>(seconds * 60.0f);
-    for (int i = 0; i < steps; ++i) s.step(b, 1.0f / 60.0f, w, sink, rng);
+    for (int i = 0; i < steps; ++i)
+        s.step(b, 1.0f / 60.0f, w, sink, rng);
 }
 
-}  // namespace
+} // namespace
 
 TEST_CASE("a dropped ball bounces and loses energy each time") {
     BallSolver solver;
@@ -49,17 +49,19 @@ TEST_CASE("a dropped ball bounces and loses energy each time") {
     ImpactSink sink;
     for (int i = 0; i < 60 * 6; ++i) {
         solver.step(ball, 1.0f / 60.0f, w, sink, rng);
-        if (ball.pos.y > prevY && !rising) rising = true;
+        if (ball.pos.y > prevY && !rising)
+            rising = true;
         if (ball.pos.y < prevY && rising) {
             rising = false;
-            if (firstPeak == 0.0f) firstPeak = prevY;
+            if (firstPeak == 0.0f)
+                firstPeak = prevY;
             lastPeak = prevY;
         }
         prevY = ball.pos.y;
     }
     REQUIRE(firstPeak > 0.0f);
     REQUIRE(lastPeak > 0.0f);
-    REQUIRE(lastPeak < firstPeak);   // energy decreases on every bounce
+    REQUIRE(lastPeak < firstPeak); // energy decreases on every bounce
     REQUIRE(ball.bounces >= 2);
 }
 
@@ -70,7 +72,7 @@ TEST_CASE("the ball never tunnels through a wall at max speed") {
 
     BallState ball;
     ball.pos = {0.0f, 0.11f, 0.0f};
-    ball.vel = {40.0f, 0.0f, 0.0f};   // exactly the documented max speed
+    ball.vel = {40.0f, 0.0f, 0.0f}; // exactly the documented max speed
     ball.asleep = false;
 
     ImpactSink sink;
@@ -91,7 +93,7 @@ TEST_CASE("the ball never tunnels through a parked car box") {
 
     BallState ball;
     ball.pos = {0.0f, 0.75f, 0.0f};
-    ball.vel = {38.0f, 0.0f, 0.0f};   // aimed straight at the car
+    ball.vel = {38.0f, 0.0f, 0.0f}; // aimed straight at the car
     ball.asleep = false;
 
     ImpactSink sink;
@@ -105,9 +107,8 @@ TEST_CASE("the ball never tunnels through a parked car box") {
             }
         }
         // the ball must never end up inside the car volume
-        const bool insideCar = ball.pos.x > 2.0f && ball.pos.x < 6.0f &&
-                               ball.pos.z > -1.0f && ball.pos.z < 1.0f &&
-                               ball.pos.y < 1.5f;
+        const bool insideCar = ball.pos.x > 2.0f && ball.pos.x < 6.0f && ball.pos.z > -1.0f &&
+                               ball.pos.z < 1.0f && ball.pos.y < 1.5f;
         REQUIRE_FALSE(insideCar);
     }
     REQUIRE(hitCar);
@@ -125,8 +126,7 @@ TEST_CASE("velocities and positions stay finite through a long random run") {
     ImpactSink sink;
     for (int i = 0; i < 60 * 30; ++i) {
         if (i % 30 == 0) {
-            ball.vel += {rng.range(-15.0f, 15.0f), rng.range(0.0f, 8.0f),
-                         rng.range(-8.0f, 8.0f)};
+            ball.vel += {rng.range(-15.0f, 15.0f), rng.range(0.0f, 8.0f), rng.range(-8.0f, 8.0f)};
             ball.asleep = false;
         }
         solver.step(ball, 1.0f / 60.0f, w, sink, rng);
@@ -218,7 +218,7 @@ TEST_CASE("a sleeping ball stays asleep until it is kicked") {
 
     const math::Vec3 before = ball.pos;
     runFor(solver, ball, w, rng, 2.0f);
-    REQUIRE(ball.pos.x == Approx(before.x));   // still sleeping
+    REQUIRE(ball.pos.x == Approx(before.x)); // still sleeping
 
     solver.kick(ball, {1.0f, 0.0f, 0.0f}, 8.0f, 0.0f);
     REQUIRE_FALSE(ball.asleep);
@@ -234,7 +234,7 @@ TEST_CASE("the ball is reported lost above the roof line") {
 
     BallState ball;
     ball.pos = {0.0f, 1.0f, 0.0f};
-    ball.vel = {0.0f, 30.0f, 0.0f};   // straight up over the roofs
+    ball.vel = {0.0f, 30.0f, 0.0f}; // straight up over the roofs
     ball.asleep = false;
 
     ImpactSink sink;
@@ -242,7 +242,8 @@ TEST_CASE("the ball is reported lost above the roof line") {
     for (int i = 0; i < 60 * 3; ++i) {
         solver.step(ball, 1.0f / 60.0f, w, sink, rng);
         for (int e = 0; e < sink.count(); ++e) {
-            if (sink.at(e).kind == BallImpact::Kind::Lost) lost = true;
+            if (sink.at(e).kind == BallImpact::Kind::Lost)
+                lost = true;
         }
     }
     REQUIRE(lost);

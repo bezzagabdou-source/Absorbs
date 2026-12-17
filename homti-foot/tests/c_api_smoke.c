@@ -28,13 +28,17 @@ int main(void) {
     }
 
     printf("c_api smoke ok  version=%s  ents=%d  hash=0x%llx  draws=%d\n",
-           engine_version(), r.alive_entities,
-           (unsigned long long)r.state_hash, r.draw_calls);
+           engine_version(),
+           r.alive_entities,
+           (unsigned long long)r.state_hash,
+           r.draw_calls);
 
     engine_destroy(e);
     engine_destroy(NULL); /* must stay a no-op */
 
-    if (r.alive_entities < 2) return 3;
-    if (r.state_hash == 0u) return 4;
+    if (r.alive_entities < 2)
+        return 3;
+    if (r.state_hash == 0u)
+        return 4;
     return 0;
 }

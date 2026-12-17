@@ -6,7 +6,7 @@ namespace {
 using math::Mat4;
 using math::Vec3;
 
-}  // namespace
+} // namespace
 
 Mesh makeBox(float hx, float hy, float hz, math::Color color) {
     Mesh m;
@@ -15,12 +15,12 @@ Mesh makeBox(float hx, float hy, float hz, math::Color color) {
     };
     // u x v = n for every face, so the corner winding is CCW seen from outside
     const Face faces[6] = {
-        {{1, 0, 0}, {0, 0, -1}, {0, 1, 0}},    // +X
-        {{-1, 0, 0}, {0, 0, 1}, {0, 1, 0}},    // -X
-        {{0, 1, 0}, {1, 0, 0}, {0, 0, -1}},    // +Y
-        {{0, -1, 0}, {1, 0, 0}, {0, 0, 1}},    // -Y
-        {{0, 0, 1}, {1, 0, 0}, {0, 1, 0}},     // +Z
-        {{0, 0, -1}, {-1, 0, 0}, {0, 1, 0}},   // -Z
+        {{1, 0, 0}, {0, 0, -1}, {0, 1, 0}},  // +X
+        {{-1, 0, 0}, {0, 0, 1}, {0, 1, 0}},  // -X
+        {{0, 1, 0}, {1, 0, 0}, {0, 0, -1}},  // +Y
+        {{0, -1, 0}, {1, 0, 0}, {0, 0, 1}},  // -Y
+        {{0, 0, 1}, {1, 0, 0}, {0, 1, 0}},   // +Z
+        {{0, 0, -1}, {-1, 0, 0}, {0, 1, 0}}, // -Z
     };
     const float h[3] = {hx, hy, hz};
     const auto extentAlong = [&](const math::Vec3& a) {
@@ -155,10 +155,10 @@ Mesh makeCylinder(float radius, float halfHeight, int segments, math::Color colo
         const auto b = a + 2;
         m.indices.push_back(capBase);
         m.indices.push_back(b);
-        m.indices.push_back(a);          // top cap (CCW seen from +Y)
+        m.indices.push_back(a); // top cap (CCW seen from +Y)
         m.indices.push_back(capBase + 1);
         m.indices.push_back(a + 1);
-        m.indices.push_back(b + 1);      // bottom cap
+        m.indices.push_back(b + 1); // bottom cap
     }
     return m;
 }
@@ -182,7 +182,8 @@ void appendMesh(Mesh& dst, const Mesh& src, const Mat4& xform) {
         dst.vertices.push_back(out);
     }
     dst.indices.reserve(dst.indices.size() + src.indices.size());
-    for (std::uint32_t i : src.indices) dst.indices.push_back(base + i);
+    for (std::uint32_t i : src.indices)
+        dst.indices.push_back(base + i);
 }
 
-}  // namespace homti::render
+} // namespace homti::render

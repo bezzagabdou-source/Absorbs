@@ -15,52 +15,86 @@ inline constexpr float kTwoPi = 6.28318530717958647692f;
 // ---------------------------------------------------------------------------
 // scalar helpers
 // ---------------------------------------------------------------------------
-constexpr float minf(float a, float b) { return a < b ? a : b; }
-constexpr float maxf(float a, float b) { return a > b ? a : b; }
+constexpr float minf(float a, float b) {
+    return a < b ? a : b;
+}
+constexpr float maxf(float a, float b) {
+    return a > b ? a : b;
+}
 
 constexpr float clampf(float v, float lo, float hi) {
     return v < lo ? lo : (v > hi ? hi : v);
 }
 
-constexpr float lerpf(float a, float b, float t) { return a + (b - a) * t; }
+constexpr float lerpf(float a, float b, float t) {
+    return a + (b - a) * t;
+}
 
-constexpr float absv(float v) { return v < 0.0f ? -v : v; }
+constexpr float absv(float v) {
+    return v < 0.0f ? -v : v;
+}
 
-constexpr float signf(float v) { return v < 0.0f ? -1.0f : (v > 0.0f ? 1.0f : 0.0f); }
+constexpr float signf(float v) {
+    return v < 0.0f ? -1.0f : (v > 0.0f ? 1.0f : 0.0f);
+}
 
-inline float sqrtf_(float v) { return std::sqrt(v); }
-inline float rsqrtf_(float v) { return 1.0f / std::sqrt(v); }
-inline float sinf_(float v) { return std::sin(v); }
-inline float cosf_(float v) { return std::cos(v); }
-inline float atan2f_(float y, float x) { return std::atan2(y, x); }
-inline float acosf_(float v) { return std::acos(clampf(v, -1.0f, 1.0f)); }
+inline float sqrtf_(float v) {
+    return std::sqrt(v);
+}
+inline float rsqrtf_(float v) {
+    return 1.0f / std::sqrt(v);
+}
+inline float sinf_(float v) {
+    return std::sin(v);
+}
+inline float cosf_(float v) {
+    return std::cos(v);
+}
+inline float atan2f_(float y, float x) {
+    return std::atan2(y, x);
+}
+inline float acosf_(float v) {
+    return std::acos(clampf(v, -1.0f, 1.0f));
+}
 
 constexpr float smoothstepf(float e0, float e1, float x) {
     const float t = clampf((x - e0) / (e1 - e0), 0.0f, 1.0f);
     return t * t * (3.0f - 2.0f * t);
 }
 
-constexpr float squaref(float v) { return v * v; }
+constexpr float squaref(float v) {
+    return v * v;
+}
 
-inline bool isFinite(float v) { return std::isfinite(v); }
+inline bool isFinite(float v) {
+    return std::isfinite(v);
+}
 
 /// Guard against NaN/Inf sneaking into the simulation. Returns 0 for non-finite.
-inline float sanitize(float v) { return isFinite(v) ? v : 0.0f; }
+inline float sanitize(float v) {
+    return isFinite(v) ? v : 0.0f;
+}
 
-constexpr float degToRad(float d) { return d * (kPi / 180.0f); }
-constexpr float radToDeg(float r) { return r * (180.0f / kPi); }
+constexpr float degToRad(float d) {
+    return d * (kPi / 180.0f);
+}
+constexpr float radToDeg(float r) {
+    return r * (180.0f / kPi);
+}
 
 /// Shortest signed angular difference b - a, wrapped to [-pi, pi].
 inline float angleDelta(float a, float b) {
     float d = std::fmod(b - a + kPi, kTwoPi);
-    if (d < 0.0f) d += kTwoPi;
+    if (d < 0.0f)
+        d += kTwoPi;
     return d - kPi;
 }
 
 /// Move `current` toward `target` by at most `maxDelta`.
 inline float moveToward(float current, float target, float maxDelta) {
     const float d = target - current;
-    if (absv(d) <= maxDelta) return target;
+    if (absv(d) <= maxDelta)
+        return target;
     return current + signf(d) * maxDelta;
 }
 
@@ -79,9 +113,21 @@ struct Vec2 {
     constexpr Vec2 operator*(float s) const { return {x * s, y * s}; }
     constexpr Vec2 operator/(float s) const { return {x / s, y / s}; }
     constexpr Vec2 operator-() const { return {-x, -y}; }
-    Vec2& operator+=(Vec2 o) { x += o.x; y += o.y; return *this; }
-    Vec2& operator-=(Vec2 o) { x -= o.x; y -= o.y; return *this; }
-    Vec2& operator*=(float s) { x *= s; y *= s; return *this; }
+    Vec2& operator+=(Vec2 o) {
+        x += o.x;
+        y += o.y;
+        return *this;
+    }
+    Vec2& operator-=(Vec2 o) {
+        x -= o.x;
+        y -= o.y;
+        return *this;
+    }
+    Vec2& operator*=(float s) {
+        x *= s;
+        y *= s;
+        return *this;
+    }
     constexpr bool operator==(const Vec2&) const = default;
 
     constexpr float dot(Vec2 o) const { return x * o.x + y * o.y; }
@@ -91,7 +137,8 @@ struct Vec2 {
 
     Vec2 normalized() const {
         const float l2 = x * x + y * y;
-        if (l2 < 1e-12f) return {0.0f, 0.0f};
+        if (l2 < 1e-12f)
+            return {0.0f, 0.0f};
         const float inv = 1.0f / std::sqrt(l2);
         return {x * inv, y * inv};
     }
@@ -105,14 +152,18 @@ struct Vec2 {
     bool finite() const { return isFinite(x) && isFinite(y); }
 };
 
-inline constexpr Vec2 operator*(float s, Vec2 v) { return v * s; }
+inline constexpr Vec2 operator*(float s, Vec2 v) {
+    return v * s;
+}
 
 inline constexpr Vec2 lerp(Vec2 a, Vec2 b, float t) {
     return {lerpf(a.x, b.x, t), lerpf(a.y, b.y, t)};
 }
 
 /// 2D perp (90° counter-clockwise).
-inline constexpr Vec2 perp(Vec2 v) { return {-v.y, v.x}; }
+inline constexpr Vec2 perp(Vec2 v) {
+    return {-v.y, v.x};
+}
 
 // ---------------------------------------------------------------------------
 // Vec3
@@ -131,9 +182,24 @@ struct Vec3 {
     constexpr Vec3 operator*(float s) const { return {x * s, y * s, z * s}; }
     constexpr Vec3 operator/(float s) const { return {x / s, y / s, z / s}; }
     constexpr Vec3 operator-() const { return {-x, -y, -z}; }
-    Vec3& operator+=(Vec3 o) { x += o.x; y += o.y; z += o.z; return *this; }
-    Vec3& operator-=(Vec3 o) { x -= o.x; y -= o.y; z -= o.z; return *this; }
-    Vec3& operator*=(float s) { x *= s; y *= s; z *= s; return *this; }
+    Vec3& operator+=(Vec3 o) {
+        x += o.x;
+        y += o.y;
+        z += o.z;
+        return *this;
+    }
+    Vec3& operator-=(Vec3 o) {
+        x -= o.x;
+        y -= o.y;
+        z -= o.z;
+        return *this;
+    }
+    Vec3& operator*=(float s) {
+        x *= s;
+        y *= s;
+        z *= s;
+        return *this;
+    }
     constexpr bool operator==(const Vec3&) const = default;
 
     constexpr float dot(Vec3 o) const { return x * o.x + y * o.y + z * o.z; }
@@ -145,7 +211,8 @@ struct Vec3 {
 
     Vec3 normalized() const {
         const float l2 = x * x + y * y + z * z;
-        if (l2 < 1e-12f) return {0.0f, 0.0f, 0.0f};
+        if (l2 < 1e-12f)
+            return {0.0f, 0.0f, 0.0f};
         const float inv = 1.0f / std::sqrt(l2);
         return {x * inv, y * inv, z * inv};
     }
@@ -154,13 +221,17 @@ struct Vec3 {
     bool finite() const { return isFinite(x) && isFinite(y) && isFinite(z); }
 };
 
-inline constexpr Vec3 operator*(float s, Vec3 v) { return v * s; }
+inline constexpr Vec3 operator*(float s, Vec3 v) {
+    return v * s;
+}
 
 inline constexpr Vec3 lerp(Vec3 a, Vec3 b, float t) {
     return {lerpf(a.x, b.x, t), lerpf(a.y, b.y, t), lerpf(a.z, b.z, t)};
 }
 
-inline Vec3 sanitize(Vec3 v) { return {sanitize(v.x), sanitize(v.y), sanitize(v.z)}; }
+inline Vec3 sanitize(Vec3 v) {
+    return {sanitize(v.x), sanitize(v.y), sanitize(v.z)};
+}
 
 // ---------------------------------------------------------------------------
 // geometry helpers
@@ -169,7 +240,8 @@ inline Vec3 sanitize(Vec3 v) { return {sanitize(v.x), sanitize(v.y), sanitize(v.
 inline Vec2 closestPointOnSegment(Vec2 a, Vec2 b, Vec2 p) {
     const Vec2 ab = b - a;
     const float denom = ab.lengthSq();
-    if (denom < 1e-12f) return a;
+    if (denom < 1e-12f)
+        return a;
     const float t = clampf((p - a).dot(ab) / denom, 0.0f, 1.0f);
     return a + ab * t;
 }
@@ -190,16 +262,22 @@ inline bool rayAabb(Vec2 origin, Vec2 dir, Vec2 mn, Vec2 mx, float maxT, float& 
     const float hi[2] = {mx.x, mx.y};
     for (int i = 0; i < 2; ++i) {
         if (absv(d[i]) < 1e-9f) {
-            if (o[i] < lo[i] || o[i] > hi[i]) return false;
+            if (o[i] < lo[i] || o[i] > hi[i])
+                return false;
             continue;
         }
         float inv = 1.0f / d[i];
         float t1 = (lo[i] - o[i]) * inv;
         float t2 = (hi[i] - o[i]) * inv;
-        if (t1 > t2) { const float tmp = t1; t1 = t2; t2 = tmp; }
+        if (t1 > t2) {
+            const float tmp = t1;
+            t1 = t2;
+            t2 = tmp;
+        }
         tmin = maxf(tmin, t1);
         tmax = minf(tmax, t2);
-        if (tmin > tmax) return false;
+        if (tmin > tmax)
+            return false;
     }
     tOut = tmin;
     return true;
@@ -210,31 +288,49 @@ inline bool rayAabb(Vec2 origin, Vec2 dir, Vec2 mn, Vec2 mx, float maxT, float& 
 // ---------------------------------------------------------------------------
 struct Mat4 {
     float m[16] = {
-        1, 0, 0, 0,
-        0, 1, 0, 0,
-        0, 0, 1, 0,
-        0, 0, 0, 1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
     };
 
     static Mat4 identity() { return {}; }
 
     static Mat4 translation(Vec3 t) {
         Mat4 r;
-        r.m[12] = t.x; r.m[13] = t.y; r.m[14] = t.z;
+        r.m[12] = t.x;
+        r.m[13] = t.y;
+        r.m[14] = t.z;
         return r;
     }
 
     static Mat4 scale(Vec3 s) {
         Mat4 r;
-        r.m[0] = s.x; r.m[5] = s.y; r.m[10] = s.z;
+        r.m[0] = s.x;
+        r.m[5] = s.y;
+        r.m[10] = s.z;
         return r;
     }
 
     static Mat4 rotationY(float rad) {
         Mat4 r;
         const float c = cosf_(rad), s = sinf_(rad);
-        r.m[0] = c;  r.m[2] = -s;
-        r.m[8] = s;  r.m[10] = c;
+        r.m[0] = c;
+        r.m[2] = -s;
+        r.m[8] = s;
+        r.m[10] = c;
         return r;
     }
 
@@ -255,9 +351,15 @@ struct Mat4 {
         const Vec3 s = f.cross(up).normalized();
         const Vec3 u = s.cross(f);
         Mat4 r;
-        r.m[0] = s.x;  r.m[4] = s.y;  r.m[8]  = s.z;
-        r.m[1] = u.x;  r.m[5] = u.y;  r.m[9]  = u.z;
-        r.m[2] = -f.x; r.m[6] = -f.y; r.m[10] = -f.z;
+        r.m[0] = s.x;
+        r.m[4] = s.y;
+        r.m[8] = s.z;
+        r.m[1] = u.x;
+        r.m[5] = u.y;
+        r.m[9] = u.z;
+        r.m[2] = -f.x;
+        r.m[6] = -f.y;
+        r.m[10] = -f.z;
         r.m[12] = -s.dot(eye);
         r.m[13] = -u.dot(eye);
         r.m[14] = f.dot(eye);
@@ -280,16 +382,16 @@ struct Mat4 {
 
     Vec3 transformPoint(Vec3 p) const {
         return {
-            m[0] * p.x + m[4] * p.y + m[8]  * p.z + m[12],
-            m[1] * p.x + m[5] * p.y + m[9]  * p.z + m[13],
+            m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12],
+            m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13],
             m[2] * p.x + m[6] * p.y + m[10] * p.z + m[14],
         };
     }
 
     Vec3 transformDir(Vec3 p) const {
         return {
-            m[0] * p.x + m[4] * p.y + m[8]  * p.z,
-            m[1] * p.x + m[5] * p.y + m[9]  * p.z,
+            m[0] * p.x + m[4] * p.y + m[8] * p.z,
+            m[1] * p.x + m[5] * p.y + m[9] * p.z,
             m[2] * p.x + m[6] * p.y + m[10] * p.z,
         };
     }
@@ -301,8 +403,7 @@ struct Mat4 {
 struct Color {
     float r = 0.0f, g = 0.0f, b = 0.0f, a = 1.0f;
     constexpr Color() = default;
-    constexpr Color(float r_, float g_, float b_, float a_ = 1.0f)
-        : r(r_), g(g_), b(b_), a(a_) {}
+    constexpr Color(float r_, float g_, float b_, float a_ = 1.0f) : r(r_), g(g_), b(b_), a(a_) {}
 };
 
 inline Color lerp(Color a, Color b, float t) {
@@ -317,4 +418,4 @@ inline Color operator+(Color a, Color b) {
     return {a.r + b.r, a.g + b.g, a.b + b.b, a.a};
 }
 
-}  // namespace homti::math
+} // namespace homti::math

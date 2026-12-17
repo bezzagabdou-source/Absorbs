@@ -26,7 +26,7 @@ struct TempDir {
     }
 };
 
-}  // namespace
+} // namespace
 
 TEST_CASE("loading a file returns its bytes and counts it") {
     TempDir tmp("homti_assets_a");
@@ -56,7 +56,7 @@ TEST_CASE("second read of the same file comes from the cache") {
     REQUIRE(second.fromCache);
     REQUIRE(second.data == first.data);
     REQUIRE(loader.stats().cacheHits == 1);
-    REQUIRE(loader.stats().filesRead == 1);   // only one physical read
+    REQUIRE(loader.stats().filesRead == 1); // only one physical read
 }
 
 TEST_CASE("a missing file fails cleanly instead of crashing") {

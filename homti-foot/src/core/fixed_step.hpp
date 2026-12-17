@@ -30,15 +30,13 @@ struct FixedStepStats {
 
 class FixedStep {
 public:
-    explicit FixedStep(FixedStepConfig cfg = {}) : cfg_(cfg) {
-        tickDt_ = 1.0 / cfg_.tickHz;
-    }
+    explicit FixedStep(FixedStepConfig cfg = {}) : cfg_(cfg) { tickDt_ = 1.0 / cfg_.tickHz; }
 
     /// Feed a frame delta; `step()` is invoked 0..maxStepsPerFrame times.
     /// Returns the number of steps executed; `alpha()` is valid afterwards.
     template <typename StepFn>
     int advance(double frameDt, StepFn&& step) {
-        if (!(frameDt > 0.0) || frameDt != frameDt) {  // NaN/negative guard
+        if (!(frameDt > 0.0) || frameDt != frameDt) { // NaN/negative guard
             frameDt = 0.0;
         }
         if (frameDt > cfg_.maxFrameDt) {
@@ -57,20 +55,18 @@ public:
         if (accumulator_ >= tickDt_) {
             // Out of budget: drop the debt so the game never enters a death
             // spiral. The dropped time is reported, never silently repaid.
-            const auto dropped =
-                static_cast<std::uint64_t>(accumulator_ / tickDt_);
+            const auto dropped = static_cast<std::uint64_t>(accumulator_ / tickDt_);
             stats_.droppedTicks += dropped;
             accumulator_ -= static_cast<double>(dropped) * tickDt_;
-            if (accumulator_ >= tickDt_) accumulator_ = 0.0;
+            if (accumulator_ >= tickDt_)
+                accumulator_ = 0.0;
         }
         stats_.totalSteps += static_cast<std::uint64_t>(steps);
         return steps;
     }
 
     /// Interpolation factor in [0, 1) between previous and current tick.
-    float alpha() const {
-        return static_cast<float>(accumulator_ / tickDt_);
-    }
+    float alpha() const { return static_cast<float>(accumulator_ / tickDt_); }
 
     double tickDt() const { return tickDt_; }
     double tickHz() const { return cfg_.tickHz; }
@@ -89,4 +85,4 @@ private:
     FixedStepStats stats_{};
 };
 
-}  // namespace homti::core
+} // namespace homti::core

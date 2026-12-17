@@ -129,4 +129,4 @@ private:
     int meshCylinder_ = -1;
 };
 
-}  // namespace homti::game
+} // namespace homti::game

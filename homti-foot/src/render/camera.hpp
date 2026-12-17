@@ -14,13 +14,13 @@ struct CameraParams {
     float zNear = 0.08f;
     float zFar = 220.0f;
 
-    float followDistance = 9.5f;     // metres behind the focus
-    float followHeight = 3.6f;       // metres above the ground
-    float lateralOffset = 2.4f;      // metres to the side (behind-and-beside)
-    float minDistance = 2.5f;        // never closer than this to the focus
+    float followDistance = 9.5f; // metres behind the focus
+    float followHeight = 3.6f;   // metres above the ground
+    float lateralOffset = 2.4f;  // metres to the side (behind-and-beside)
+    float minDistance = 2.5f;    // never closer than this to the focus
 
-    float lookAhead = 1.4f;          // lead the focus by its velocity
-    float positionDamping = 6.0f;    // 1/s exponential smoothing
+    float lookAhead = 1.4f;       // lead the focus by its velocity
+    float positionDamping = 6.0f; // 1/s exponential smoothing
     float targetDamping = 9.0f;
 
     /// Narrow streets pull the camera in and widen slightly (brief §R).
@@ -39,8 +39,11 @@ public:
 
     /// Smoothly follow `focus` with look-ahead; `occluders` is the static
     /// collision world used to push the camera out of geometry.
-    void update(const math::Vec3& focus, const math::Vec3& velocity, float dt,
-                const physics::CollisionWorld* occluders, bool narrowStreet);
+    void update(const math::Vec3& focus,
+                const math::Vec3& velocity,
+                float dt,
+                const physics::CollisionWorld* occluders,
+                bool narrowStreet);
 
     const math::Vec3& position() const { return position_; }
     const math::Vec3& target() const { return target_; }
@@ -64,4 +67,4 @@ private:
     float lastPush_ = 0.0f;
 };
 
-}  // namespace homti::render
+} // namespace homti::render

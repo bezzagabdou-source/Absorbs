@@ -20,30 +20,38 @@ namespace {
 
 inline homti::render::Tier toTier(int tier) {
     switch (tier) {
-        case HOMTI_TIER_LOW:    return homti::render::Tier::Low;
-        case HOMTI_TIER_HIGH:   return homti::render::Tier::High;
+        case HOMTI_TIER_LOW:
+            return homti::render::Tier::Low;
+        case HOMTI_TIER_HIGH:
+            return homti::render::Tier::High;
         case HOMTI_TIER_MEDIUM:
-        default:                return homti::render::Tier::Medium;
+        default:
+            return homti::render::Tier::Medium;
     }
 }
 
 inline int fromTier(homti::render::Tier tier) {
     switch (tier) {
-        case homti::render::Tier::Low:     return HOMTI_TIER_LOW;
-        case homti::render::Tier::High:    return HOMTI_TIER_HIGH;
+        case homti::render::Tier::Low:
+            return HOMTI_TIER_LOW;
+        case homti::render::Tier::High:
+            return HOMTI_TIER_HIGH;
         case homti::render::Tier::Medium:
-        default:                           return HOMTI_TIER_MEDIUM;
+        default:
+            return HOMTI_TIER_MEDIUM;
     }
 }
 
-}  // namespace
+} // namespace
 
 extern "C" {
 
 homti_engine* engine_create(int width, int height, int tier) {
-    if (width <= 0 || height <= 0) return nullptr;
+    if (width <= 0 || height <= 0)
+        return nullptr;
     auto* e = new (std::nothrow) homti_engine();
-    if (e == nullptr) return nullptr;
+    if (e == nullptr)
+        return nullptr;
 
     homti::game::GameConfig cfg;
     cfg.width = width;
@@ -57,75 +65,89 @@ homti_engine* engine_create(int width, int height, int tier) {
 }
 
 void engine_destroy(homti_engine* e) {
-    if (e == nullptr) return;
+    if (e == nullptr)
+        return;
     e->game.shutdown();
     delete e;
 }
 
 void engine_resize(homti_engine* e, int width, int height) {
-    if (e == nullptr || width <= 0 || height <= 0) return;
+    if (e == nullptr || width <= 0 || height <= 0)
+        return;
     e->game.resize(width, height);
 }
 
 void engine_step(homti_engine* e, double frame_dt) {
-    if (e == nullptr) return;
+    if (e == nullptr)
+        return;
     e->game.update(frame_dt);
 }
 
 void engine_step_only(homti_engine* e, int ticks) {
-    if (e == nullptr || ticks <= 0) return;
+    if (e == nullptr || ticks <= 0)
+        return;
     e->game.stepOnly(ticks);
 }
 
 void engine_touch_down(homti_engine* e, int finger_id, float x, float y) {
-    if (e == nullptr) return;
+    if (e == nullptr)
+        return;
     e->game.touchDown(finger_id, x, y);
 }
 
 void engine_touch_move(homti_engine* e, int finger_id, float x, float y) {
-    if (e == nullptr) return;
+    if (e == nullptr)
+        return;
     e->game.touchMove(finger_id, x, y);
 }
 
 void engine_touch_up(homti_engine* e, int finger_id, float x, float y) {
-    if (e == nullptr) return;
+    if (e == nullptr)
+        return;
     e->game.touchUp(finger_id, x, y);
 }
 
 void engine_key_down(homti_engine* e, int keycode) {
-    if (e == nullptr) return;
+    if (e == nullptr)
+        return;
     e->game.keyDown(keycode);
 }
 
 void engine_key_up(homti_engine* e, int keycode) {
-    if (e == nullptr) return;
+    if (e == nullptr)
+        return;
     e->game.keyUp(keycode);
 }
 
 void engine_set_gamepad_move(homti_engine* e, float x, float y) {
-    if (e == nullptr) return;
+    if (e == nullptr)
+        return;
     e->game.setGamepadMove(x, y);
 }
 
 void engine_set_tier(homti_engine* e, int tier) {
-    if (e == nullptr) return;
+    if (e == nullptr)
+        return;
     e->game.setTier(toTier(tier));
 }
 
 int engine_tier(const homti_engine* e) {
-    if (e == nullptr) return HOMTI_TIER_MEDIUM;
+    if (e == nullptr)
+        return HOMTI_TIER_MEDIUM;
     // report_.tier is kept in step with the governor every frame and is
     // updated directly by setTier(), so the const path reads it.
     return fromTier(e->game.report().tier);
 }
 
 void engine_set_overlay(homti_engine* e, int enabled) {
-    if (e == nullptr) return;
+    if (e == nullptr)
+        return;
     e->game.setOverlayEnabled(enabled != 0);
 }
 
 void engine_reset(homti_engine* e) {
-    if (e == nullptr) return;
+    if (e == nullptr)
+        return;
     e->game.resetScene();
 }
 
@@ -134,7 +156,8 @@ const char* engine_version(void) {
 }
 
 int engine_frame_report(const homti_engine* e, homti_frame_report* out) {
-    if (e == nullptr || out == nullptr) return -1;
+    if (e == nullptr || out == nullptr)
+        return -1;
     const homti::game::FrameReport& r = e->game.report();
     out->fps = r.fps;
     out->frame_ms = r.frameMs;
@@ -154,7 +177,8 @@ int engine_frame_report(const homti_engine* e, homti_frame_report* out) {
 }
 
 int engine_screenshot(const homti_engine* e, const char* path) {
-    if (e == nullptr || path == nullptr) return 0;
+    if (e == nullptr || path == nullptr)
+        return 0;
     // screenshot() only reads the framebuffer it just rendered; the C API
     // still takes a const handle, so the const is dropped deliberately here.
     auto* mutableEngine = const_cast<homti_engine*>(e);
@@ -162,18 +186,21 @@ int engine_screenshot(const homti_engine* e, const char* path) {
 }
 
 int engine_alive_entities(const homti_engine* e) {
-    if (e == nullptr) return 0;
+    if (e == nullptr)
+        return 0;
     return e->game.report().aliveEntities;
 }
 
 uint64_t engine_state_hash(const homti_engine* e) {
-    if (e == nullptr) return 0u;
+    if (e == nullptr)
+        return 0u;
     return e->game.report().stateHash;
 }
 
 float engine_ball_speed(const homti_engine* e) {
-    if (e == nullptr) return 0.0f;
+    if (e == nullptr)
+        return 0.0f;
     return e->game.report().ballSpeed;
 }
 
-}  // extern "C"
+} // extern "C"

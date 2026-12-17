@@ -2,9 +2,9 @@
 
 #include "core/rng.hpp"
 
+using homti::rng::makeStream;
 using homti::rng::Rng;
 using homti::rng::Stream;
-using homti::rng::makeStream;
 
 TEST_CASE("same seed produces the same stream") {
     Rng a(1234u);
@@ -25,8 +25,10 @@ TEST_CASE("streams are independent: presentation draws do not perturb physics") 
     Rng presentation = makeStream(Stream::Presentation, 99u);
 
     Rng physics2 = makeStream(Stream::Physics, 99u);
-    for (int i = 0; i < 50; ++i) (void)presentation.nextU32();
-    for (int i = 0; i < 50; ++i) REQUIRE(physics.nextU32() == physics2.nextU32());
+    for (int i = 0; i < 50; ++i)
+        (void)presentation.nextU32();
+    for (int i = 0; i < 50; ++i)
+        REQUIRE(physics.nextU32() == physics2.nextU32());
 }
 
 TEST_CASE("floats stay in [0,1)") {
@@ -72,7 +74,8 @@ TEST_CASE("chance respects its probability") {
     int hits = 0;
     const int n = 20000;
     for (int i = 0; i < n; ++i) {
-        if (r.chance(0.25f)) ++hits;
+        if (r.chance(0.25f))
+            ++hits;
     }
     const double ratio = static_cast<double>(hits) / n;
     REQUIRE(ratio > 0.22);

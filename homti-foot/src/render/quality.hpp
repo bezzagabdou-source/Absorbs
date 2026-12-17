@@ -10,7 +10,7 @@ namespace homti::render {
 enum class Tier : std::uint8_t { Low = 0, Medium, High, Count };
 
 const char* tierName(Tier t);
-Tier tierFromName(const char* name);  // returns Low when unknown
+Tier tierFromName(const char* name); // returns Low when unknown
 
 /// Hard budgets per tier (docs/PERF.md §1) — asserted in debug builds.
 struct TierBudget {
@@ -48,10 +48,10 @@ class Governor {
 public:
     struct State {
         Tier tier = Tier::Low;
-        float resolutionScale = 1.0f;   // 0.6 .. 1.0
+        float resolutionScale = 1.0f; // 0.6 .. 1.0
         bool shadowsEnabled = false;
         bool postFxEnabled = false;
-        float particleDensity = 1.0f;   // 0.25 .. 1.0
+        float particleDensity = 1.0f; // 0.25 .. 1.0
         int stepDowns = 0;
         int stepUps = 0;
     };
@@ -70,11 +70,11 @@ private:
     float samples_[kWindow] = {};
     int cursor_ = 0;
     int count_ = 0;
-    float sinceChange_ = 0.0f;   // seconds since last step, avoids oscillation
+    float sinceChange_ = 0.0f; // seconds since last step, avoids oscillation
     State state_{};
 
     void stepDown();
     void stepUp();
 };
 
-}  // namespace homti::render
+} // namespace homti::render

@@ -8,25 +8,37 @@ namespace homti::physics {
 
 const char* surfaceName(Surface s) {
     switch (s) {
-        case Surface::Asphalt:  return "asphalt";
-        case Surface::Dirt:     return "dirt";
-        case Surface::Concrete: return "concrete";
-        case Surface::Grass:    return "grass";
-        case Surface::Puddle:   return "puddle";
-        case Surface::MetalCar: return "metal_car";
-        case Surface::Glass:    return "glass";
-        case Surface::Stone:    return "stone";
-        case Surface::Wood:     return "wood";
-        case Surface::Count:    break;
+        case Surface::Asphalt:
+            return "asphalt";
+        case Surface::Dirt:
+            return "dirt";
+        case Surface::Concrete:
+            return "concrete";
+        case Surface::Grass:
+            return "grass";
+        case Surface::Puddle:
+            return "puddle";
+        case Surface::MetalCar:
+            return "metal_car";
+        case Surface::Glass:
+            return "glass";
+        case Surface::Stone:
+            return "stone";
+        case Surface::Wood:
+            return "wood";
+        case Surface::Count:
+            break;
     }
     return "asphalt";
 }
 
 Surface surfaceFromName(const char* name) {
-    if (name == nullptr) return Surface::Asphalt;
+    if (name == nullptr)
+        return Surface::Asphalt;
     for (int i = 0; i < static_cast<int>(Surface::Count); ++i) {
         const auto s = static_cast<Surface>(i);
-        if (std::strcmp(surfaceName(s), name) == 0) return s;
+        if (std::strcmp(surfaceName(s), name) == 0)
+            return s;
     }
     return Surface::Asphalt;
 }
@@ -61,4 +73,4 @@ float restitutionBetween(Surface ballSide, Surface other) {
     return math::minf(propsFor(ballSide).restitution, propsFor(other).restitution);
 }
 
-}  // namespace homti::physics
+} // namespace homti::physics

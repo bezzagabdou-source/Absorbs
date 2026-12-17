@@ -26,8 +26,7 @@ public:
     std::uint32_t nextU32() {
         const std::uint64_t old = state_;
         state_ = old * 6364136223846793005ULL + inc_;
-        const std::uint32_t xorshifted =
-            static_cast<std::uint32_t>(((old >> 18u) ^ old) >> 27u);
+        const std::uint32_t xorshifted = static_cast<std::uint32_t>(((old >> 18u) ^ old) >> 27u);
         const std::uint32_t rot = static_cast<std::uint32_t>(old >> 59u);
         return (xorshifted >> rot) | (xorshifted << ((~rot + 1u) & 31u));
     }
@@ -43,7 +42,8 @@ public:
 
     /// Uniform integer in [lo, hi] inclusive.
     std::uint32_t rangeU32(std::uint32_t lo, std::uint32_t hi) {
-        if (hi <= lo) return lo;
+        if (hi <= lo)
+            return lo;
         const std::uint32_t span = hi - lo + 1u;
         return lo + (nextU32() % span);
     }
@@ -51,7 +51,8 @@ public:
     /// Standard normal via Box–Muller (one draw per call, no cached pair).
     float gaussian() {
         float u1 = nextFloat();
-        if (u1 < 1e-7f) u1 = 1e-7f;
+        if (u1 < 1e-7f)
+            u1 = 1e-7f;
         const float u2 = nextFloat();
         return std::sqrt(-2.0f * std::log(u1)) * std::cos(math::kTwoPi * u2);
     }
@@ -81,11 +82,11 @@ enum class Stream : std::uint64_t {
     Ai = 2,
     Character = 3,
     Match = 4,
-    Presentation = 5,  // never feeds back into simulation
+    Presentation = 5, // never feeds back into simulation
 };
 
 inline Rng makeStream(Stream s, std::uint64_t seed) {
     return Rng(seed, static_cast<std::uint64_t>(s));
 }
 
-}  // namespace homti::rng
+} // namespace homti::rng

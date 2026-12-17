@@ -1,0 +1,128 @@
+name: HOMTI FOOT CI
+
+# Native-only game build: C++ engine on Linux / Windows / macOS, style gate,
+# and an ASan+UBSan pass. Android (APK/AAB), iOS (Xcode) and the Java tools
+# get their own jobs in Phase 2 — see homti-foot/docs/TASKBOARD.md.
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "homti-foot/**"
+      - ".github/workflows/homti-ci.yml"
+  pull_request:
+    paths:
+      - "homti-foot/**"
+      - ".github/workflows/homti-ci.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: homti-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # --------------------------------------------------------------------------
+  # Style gate: clang-format must be clean. The version is pinned because
+  # formatting differs between clang-format releases.
+  # --------------------------------------------------------------------------
+  format:
+    name: clang-format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned clang-format
+        run: pip install --user clang-format==23.1.8
+      - name: Check formatting of engine sources
+        working-directory: homti-foot
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(find src tests -name '*.cpp' -o -name '*.hpp' \
+                                   -o -name '*.h' -o -name '*.c' | sort)
+          echo "checking ${#files[@]} files"
+          clang-format --dry-run -Werror "${files[@]}"
+
+  # --------------------------------------------------------------------------
+  # Build + full test suite on the three desktop toolchains.
+  # --------------------------------------------------------------------------
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-gcc
+            os: ubuntu-latest
+            cc: gcc
+            cxx: g++
+            presets: "-DHOMTI_WARNINGS_AS_ERRORS=ON"
+            ctest_flags: ""
+          - name: linux-clang
+            os: ubuntu-latest
+            cc: clang
+            cxx: clang++
+            presets: "-DHOMTI_WARNINGS_AS_ERRORS=ON"
+            ctest_flags: ""
+          - name: windows-msvc
+            os: windows-latest
+            cc: cl
+            cxx: cl
+            presets: "-DHOMTI_WARNINGS_AS_ERRORS=ON"
+            ctest_flags: "-C Release"
+          - name: macos-appleclang
+            os: macos-latest
+            cc: clang
+            cxx: clang++
+            presets: "-DHOMTI_WARNINGS_AS_ERRORS=ON"
+            ctest_flags: ""
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: >
+          cmake -S homti-foot -B build
+          -DCMAKE_BUILD_TYPE=Release
+          ${{ matrix.presets }}
+
+      - name: Build
+        run: cmake --build build --config Release --parallel 4
+
+      - name: Test
+        run: >
+          ctest --test-dir build
+          --build-config Release
+          --output-on-failure
+          ${{ matrix.ctest_flags }}
+
+      - name: Upload screenshot artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: homti-shot-${{ matrix.name }}
+          path: build/homti_shot.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # --------------------------------------------------------------------------
+  # ASan + UBSan on the unit suite (Linux, GCC).
+  # --------------------------------------------------------------------------
+  sanitizers:
+    name: asan-ubsan
+    runs-on: ubuntu-latest
+    env:
+      CC: gcc
+      CXX: g++
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: >
+          cmake -S homti-foot -B build
+          -DCMAKE_BUILD_TYPE=Debug
+          -DHOMTI_ENABLE_SANITIZERS=ON
+          -DHOMTI_WARNINGS_AS_ERRORS=ON
+      - name: Build
+        run: cmake --build build --parallel 4
+      - name: Unit tests under sanitizers
+        run: ctest --test-dir build -R "unit|c_smoke" --output-on-failure

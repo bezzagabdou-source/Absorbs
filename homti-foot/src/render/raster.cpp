@@ -57,11 +57,13 @@ std::uint32_t hash3(int x, int y, int z) {
     return h;
 }
 
-}  // namespace
+} // namespace
 
 void RasterBackend::resize(int width, int height) {
-    if (width < 1) width = 1;
-    if (height < 1) height = 1;
+    if (width < 1)
+        width = 1;
+    if (height < 1)
+        height = 1;
     width_ = width;
     height_ = height;
     color_.assign(static_cast<std::size_t>(width_) * height_ * 4, 0);
@@ -78,7 +80,8 @@ void RasterBackend::beginFrame(const Camera& camera, const Scene& scene) {
     camPos_ = camera.position();
     sky_ = scene.sky();
     key_ = scene.keyLight();
-    for (int i = 0; i < kMaxPointLights; ++i) points_[i] = scene.pointLight(i);
+    for (int i = 0; i < kMaxPointLights; ++i)
+        points_[i] = scene.pointLight(i);
 
     std::fill(depth_.begin(), depth_.end(), 1.0f);
     drawSky(camera);
@@ -93,12 +96,11 @@ void RasterBackend::drawSky(const Camera& camera) {
     const Vec3 sunDir = sky_.sunDirection.normalized();
 
     for (int y = 0; y < height_; ++y) {
-        const float ndcY = 1.0f - 2.0f * (static_cast<float>(y) + 0.5f) /
-                                      static_cast<float>(height_);
+        const float ndcY =
+            1.0f - 2.0f * (static_cast<float>(y) + 0.5f) / static_cast<float>(height_);
         for (int x = 0; x < width_; ++x) {
-            const float ndcX = 2.0f * (static_cast<float>(x) + 0.5f) /
-                                   static_cast<float>(width_) -
-                               1.0f;
+            const float ndcX =
+                2.0f * (static_cast<float>(x) + 0.5f) / static_cast<float>(width_) - 1.0f;
             Vec3 dir = fwd + right * (ndcX * tanHalf * aspect) + up * (ndcY * tanHalf);
             dir = dir.normalized();
 
@@ -126,8 +128,8 @@ void RasterBackend::drawSky(const Camera& camera) {
                 const int qz = static_cast<int>(dir.z * 420.0f);
                 const std::uint32_t h = hash3(qx, qy, qz);
                 if ((h & 0x3FFu) < static_cast<std::uint32_t>(2.0f * sky_.starAmount)) {
-                    const float bright = 0.55f + 0.45f * static_cast<float>((h >> 10u) & 0xFFu) /
-                                                        255.0f;
+                    const float bright =
+                        0.55f + 0.45f * static_cast<float>((h >> 10u) & 0xFFu) / 255.0f;
                     c.r = math::minf(1.0f, c.r + bright * 0.5f);
                     c.g = math::minf(1.0f, c.g + bright * 0.55f);
                     c.b = math::minf(1.0f, c.b + bright * 0.7f);
@@ -144,8 +146,10 @@ void RasterBackend::drawSky(const Camera& camera) {
     }
 }
 
-Color RasterBackend::shadeVertex(const Vec3& worldPos, const Vec3& normal,
-                                 const Color& albedo, const Material& mat,
+Color RasterBackend::shadeVertex(const Vec3& worldPos,
+                                 const Vec3& normal,
+                                 const Color& albedo,
+                                 const Material& mat,
                                  const Vec3& viewPos) const {
     const Vec3 n = normal.normalized();
     const Vec3 toCam = (camPos_ - worldPos).normalized();
@@ -173,8 +177,8 @@ Color RasterBackend::shadeVertex(const Vec3& worldPos, const Vec3& normal,
             // Blinn specular, tighter for smooth materials
             const Vec3 h = (l + toCam).normalized();
             const float shin = math::lerpf(8.0f, 96.0f, 1.0f - mat.roughness);
-            const float spec = std::pow(math::maxf(n.dot(h), 0.0f), shin) *
-                               (1.0f - mat.roughness) * (0.25f + mat.metalness);
+            const float spec = std::pow(math::maxf(n.dot(h), 0.0f), shin) * (1.0f - mat.roughness) *
+                               (0.25f + mat.metalness);
             result.r += key_.color.r * key_.intensity * spec;
             result.g += key_.color.g * key_.intensity * spec;
             result.b += key_.color.b * key_.intensity * spec;
@@ -183,10 +187,12 @@ Color RasterBackend::shadeVertex(const Vec3& worldPos, const Vec3& normal,
 
     // point lights (street lamps), max 2 real + fakes handled as emissive
     for (const PointLight& p : points_) {
-        if (!p.enabled) continue;
+        if (!p.enabled)
+            continue;
         const Vec3 toL = p.position - worldPos;
         const float d = toL.length();
-        if (d > p.radius || d < 1e-4f) continue;
+        if (d > p.radius || d < 1e-4f)
+            continue;
         const Vec3 l = toL / d;
         const float att = math::squaref(1.0f - math::clampf(d / p.radius, 0.0f, 1.0f));
         const float ndl = math::maxf(n.dot(l), 0.0f);
@@ -213,9 +219,9 @@ Color RasterBackend::shadeVertex(const Vec3& worldPos, const Vec3& normal,
     return {result.r, result.g, result.b, 1.0f};
 }
 
-void RasterBackend::draw(const Mesh& mesh, const math::Mat4& xform,
-                         const Material& material) {
-    if (mesh.empty()) return;
+void RasterBackend::draw(const Mesh& mesh, const math::Mat4& xform, const Material& material) {
+    if (mesh.empty())
+        return;
     ++stats_.drawCalls;
 
     const int vcount = static_cast<int>(mesh.vertices.size());
@@ -231,20 +237,22 @@ void RasterBackend::draw(const Mesh& mesh, const math::Mat4& xform,
         scratchWorld_[static_cast<std::size_t>(i)] = world;
         scratchView_[static_cast<std::size_t>(i)] = view;
 
-        const Color albedo{v.color.r * material.albedo.r, v.color.g * material.albedo.g,
-                           v.color.b * material.albedo.b, 1.0f};
+        const Color albedo{v.color.r * material.albedo.r,
+                           v.color.g * material.albedo.g,
+                           v.color.b * material.albedo.b,
+                           1.0f};
         const Color lit = shadeVertex(world, nrm, albedo, material, view);
 
         // project
-        const float cw = proj_.m[3] * view.x + proj_.m[7] * view.y +
-                         proj_.m[11] * view.z + proj_.m[15];
+        const float cw =
+            proj_.m[3] * view.x + proj_.m[7] * view.y + proj_.m[11] * view.z + proj_.m[15];
         const float invW = (cw != 0.0f) ? 1.0f / cw : 0.0f;
-        const float cx = proj_.m[0] * view.x + proj_.m[4] * view.y +
-                         proj_.m[8] * view.z + proj_.m[12];
-        const float cy = proj_.m[1] * view.x + proj_.m[5] * view.y +
-                         proj_.m[9] * view.z + proj_.m[13];
-        const float cz = proj_.m[2] * view.x + proj_.m[6] * view.y +
-                         proj_.m[10] * view.z + proj_.m[14];
+        const float cx =
+            proj_.m[0] * view.x + proj_.m[4] * view.y + proj_.m[8] * view.z + proj_.m[12];
+        const float cy =
+            proj_.m[1] * view.x + proj_.m[5] * view.y + proj_.m[9] * view.z + proj_.m[13];
+        const float cz =
+            proj_.m[2] * view.x + proj_.m[6] * view.y + proj_.m[10] * view.z + proj_.m[14];
 
         ShadedVertex sv;
         sv.x = (cx * invW * 0.5f + 0.5f) * static_cast<float>(width_);
@@ -261,8 +269,7 @@ void RasterBackend::draw(const Mesh& mesh, const math::Mat4& xform,
         const auto i0 = mesh.indices[i];
         const auto i1 = mesh.indices[i + 1];
         const auto i2 = mesh.indices[i + 2];
-        if (i0 >= static_cast<std::uint32_t>(vcount) ||
-            i1 >= static_cast<std::uint32_t>(vcount) ||
+        if (i0 >= static_cast<std::uint32_t>(vcount) || i1 >= static_cast<std::uint32_t>(vcount) ||
             i2 >= static_cast<std::uint32_t>(vcount)) {
             continue;
         }
@@ -291,14 +298,12 @@ void RasterBackend::draw(const Mesh& mesh, const math::Mat4& xform,
                 ++stats_.trianglesCulled;
                 continue;
             }
-            rasterTriangle(scratchShaded_[i0], scratchShaded_[i1], scratchShaded_[i2],
-                           additive);
+            rasterTriangle(scratchShaded_[i0], scratchShaded_[i1], scratchShaded_[i2], additive);
             ++stats_.triangles;
         } else {
             // clip the partially-visible triangle against the near plane
             const Vec3 pts[3] = {p0, p1, p2};
-            const ShadedVertex sv[3] = {scratchShaded_[i0], scratchShaded_[i1],
-                                        scratchShaded_[i2]};
+            const ShadedVertex sv[3] = {scratchShaded_[i0], scratchShaded_[i1], scratchShaded_[i2]};
             Vec3 cp[4];
             ShadedVertex cs[4];
             int n = 0;
@@ -346,20 +351,28 @@ void RasterBackend::draw(const Mesh& mesh, const math::Mat4& xform,
     }
 }
 
-void RasterBackend::rasterTriangle(const ShadedVertex& v0, const ShadedVertex& v1,
-                                   const ShadedVertex& v2, bool additive) {
+void RasterBackend::rasterTriangle(const ShadedVertex& v0,
+                                   const ShadedVertex& v1,
+                                   const ShadedVertex& v2,
+                                   bool additive) {
     const float area = (v1.x - v0.x) * (v2.y - v0.y) - (v2.x - v0.x) * (v1.y - v0.y);
-    if (math::absv(area) < 1e-6f) return;
+    if (math::absv(area) < 1e-6f)
+        return;
 
     int minX = static_cast<int>(math::minf(v0.x, math::minf(v1.x, v2.x)));
     int maxX = static_cast<int>(math::maxf(v0.x, math::maxf(v1.x, v2.x)));
     int minY = static_cast<int>(math::minf(v0.y, math::minf(v1.y, v2.y)));
     int maxY = static_cast<int>(math::maxf(v0.y, math::maxf(v1.y, v2.y)));
-    if (minX < 0) minX = 0;
-    if (minY < 0) minY = 0;
-    if (maxX >= width_) maxX = width_ - 1;
-    if (maxY >= height_) maxY = height_ - 1;
-    if (minX > maxX || minY > maxY) return;
+    if (minX < 0)
+        minX = 0;
+    if (minY < 0)
+        minY = 0;
+    if (maxX >= width_)
+        maxX = width_ - 1;
+    if (maxY >= height_)
+        maxY = height_ - 1;
+    if (minX > maxX || minY > maxY)
+        return;
 
     const float invArea = 1.0f / area;
     const float zBias = -1e-5f;
@@ -371,11 +384,13 @@ void RasterBackend::rasterTriangle(const ShadedVertex& v0, const ShadedVertex& v
             const float w0 = ((v1.x - px) * (v2.y - py) - (v2.x - px) * (v1.y - py)) * invArea;
             const float w1 = ((v2.x - px) * (v0.y - py) - (v0.x - px) * (v2.y - py)) * invArea;
             const float w2 = 1.0f - w0 - w1;
-            if (w0 < 0.0f || w1 < 0.0f || w2 < 0.0f) continue;
+            if (w0 < 0.0f || w1 < 0.0f || w2 < 0.0f)
+                continue;
 
             const float z = w0 * v0.z + w1 * v1.z + w2 * v2.z;
             const std::size_t di = static_cast<std::size_t>(y) * width_ + x;
-            if (z + zBias >= depth_[di]) continue;
+            if (z + zBias >= depth_[di])
+                continue;
 
             // perspective-correct attribute interpolation
             const float iw0 = w0 * v0.invW;
@@ -394,9 +409,9 @@ void RasterBackend::rasterTriangle(const ShadedVertex& v0, const ShadedVertex& v
     }
 }
 
-void RasterBackend::plot(int x, int y, float depth, const Color& c, float alpha,
-                         bool additive) {
-    if (x < 0 || y < 0 || x >= width_ || y >= height_) return;
+void RasterBackend::plot(int x, int y, float depth, const Color& c, float alpha, bool additive) {
+    if (x < 0 || y < 0 || x >= width_ || y >= height_)
+        return;
     const std::size_t di = static_cast<std::size_t>(y) * width_ + x;
     const std::size_t ci = di * 4;
     auto to8 = [](float v) {
@@ -409,66 +424,73 @@ void RasterBackend::plot(int x, int y, float depth, const Color& c, float alpha,
         color_[ci + 0] = to8(r);
         color_[ci + 1] = to8(g);
         color_[ci + 2] = to8(b);
-        return;  // additive glow never writes depth
+        return; // additive glow never writes depth
     }
     color_[ci + 0] = to8(math::lerpf(static_cast<float>(color_[ci + 0]) / 255.0f, c.r, alpha));
     color_[ci + 1] = to8(math::lerpf(static_cast<float>(color_[ci + 1]) / 255.0f, c.g, alpha));
     color_[ci + 2] = to8(math::lerpf(static_cast<float>(color_[ci + 2]) / 255.0f, c.b, alpha));
     color_[ci + 3] = 255;
-    if (depth < depth_[di]) depth_[di] = depth;
+    if (depth < depth_[di])
+        depth_[di] = depth;
 }
 
 void RasterBackend::drawBlobShadow(float x, float z, float radius, float strength) {
     // project the centre and a point on the rim to get a screen radius
     const Vec3 world{x, 0.02f, z};
     const Vec3 view = view_.transformPoint(world);
-    if (view.z > -camera_.params().zNear) return;
-    const float cw = proj_.m[3] * view.x + proj_.m[7] * view.y + proj_.m[11] * view.z +
-                     proj_.m[15];
-    if (cw <= 1e-6f) return;
+    if (view.z > -camera_.params().zNear)
+        return;
+    const float cw = proj_.m[3] * view.x + proj_.m[7] * view.y + proj_.m[11] * view.z + proj_.m[15];
+    if (cw <= 1e-6f)
+        return;
     const float iw = 1.0f / cw;
-    const float cx = (proj_.m[0] * view.x + proj_.m[4] * view.y + proj_.m[8] * view.z +
-                      proj_.m[12]) *
-                     iw;
-    const float cy = (proj_.m[1] * view.x + proj_.m[5] * view.y + proj_.m[9] * view.z +
-                      proj_.m[13]) *
-                     iw;
+    const float cx =
+        (proj_.m[0] * view.x + proj_.m[4] * view.y + proj_.m[8] * view.z + proj_.m[12]) * iw;
+    const float cy =
+        (proj_.m[1] * view.x + proj_.m[5] * view.y + proj_.m[9] * view.z + proj_.m[13]) * iw;
     const float sx = (cx * 0.5f + 0.5f) * static_cast<float>(width_);
     const float sy = (1.0f - (cy * 0.5f + 0.5f)) * static_cast<float>(height_);
 
     const Vec3 rimView = view_.transformPoint({x + radius, 0.02f, z});
     float radiusPx = 8.0f;
     if (rimView.z < -camera_.params().zNear) {
-        const float rcw = proj_.m[3] * rimView.x + proj_.m[7] * rimView.y +
-                          proj_.m[11] * rimView.z + proj_.m[15];
+        const float rcw =
+            proj_.m[3] * rimView.x + proj_.m[7] * rimView.y + proj_.m[11] * rimView.z + proj_.m[15];
         if (rcw > 1e-6f) {
             const float riw = 1.0f / rcw;
             const float rx = (proj_.m[0] * rimView.x + proj_.m[4] * rimView.y +
                               proj_.m[8] * rimView.z + proj_.m[12]) *
-                            riw;
+                             riw;
             radiusPx = math::absv((rx * 0.5f + 0.5f) * static_cast<float>(width_) - sx);
         }
     }
-    if (radiusPx < 2.0f) radiusPx = 2.0f;
+    if (radiusPx < 2.0f)
+        radiusPx = 2.0f;
 
     const int r = static_cast<int>(radiusPx + 1.0f);
     const int cxi = static_cast<int>(sx);
     const int cyi = static_cast<int>(sy);
-    const float depth = (proj_.m[2] * view.x + proj_.m[6] * view.y + proj_.m[10] * view.z +
-                         proj_.m[14]) *
-                        iw;
+    const float depth =
+        (proj_.m[2] * view.x + proj_.m[6] * view.y + proj_.m[10] * view.z + proj_.m[14]) * iw;
     for (int py = cyi - r; py <= cyi + r; ++py) {
         for (int px = cxi - r; px <= cxi + r; ++px) {
-            if (px < 0 || py < 0 || px >= width_ || py >= height_) continue;
+            if (px < 0 || py < 0 || px >= width_ || py >= height_)
+                continue;
             const float dx = (static_cast<float>(px) + 0.5f - sx) / radiusPx;
             const float dy = (static_cast<float>(py) + 0.5f - sy) / radiusPx;
             const float d2 = dx * dx + dy * dy;
-            if (d2 > 1.0f) continue;
+            if (d2 > 1.0f)
+                continue;
             const std::size_t di = static_cast<std::size_t>(py) * width_ + px;
-            if (depth >= depth_[di]) continue;
+            if (depth >= depth_[di])
+                continue;
             const float falloff = 1.0f - d2;
-            plot(px, py, depth, Color{0.0f, 0.0f, 0.0f, 1.0f},
-                 math::clampf(strength * falloff, 0.0f, 1.0f) * 0.55f, false);
+            plot(px,
+                 py,
+                 depth,
+                 Color{0.0f, 0.0f, 0.0f, 1.0f},
+                 math::clampf(strength * falloff, 0.0f, 1.0f) * 0.55f,
+                 false);
         }
     }
 }
@@ -497,10 +519,17 @@ void RasterBackend::drawLine(int x0, int y0, int x1, int y1, Color c) {
     int err = dx + dy;
     for (;;) {
         plot(x0, y0, -1.0f, c, c.a, false);
-        if (x0 == x1 && y0 == y1) break;
+        if (x0 == x1 && y0 == y1)
+            break;
         const int e2 = 2 * err;
-        if (e2 >= dy) { err += dy; x0 += sx; }
-        if (e2 <= dx) { err += dx; y0 += sy; }
+        if (e2 >= dy) {
+            err += dy;
+            x0 += sx;
+        }
+        if (e2 <= dx) {
+            err += dx;
+            y0 += sy;
+        }
     }
 }
 
@@ -510,7 +539,8 @@ void RasterBackend::drawCircle(int cx, int cy, int r, Color c, bool filled) {
         for (int x = -r; x <= r; ++x) {
             const int d2 = x * x + y * y;
             if (filled) {
-                if (d2 <= r2) plot(cx + x, cy + y, -1.0f, c, c.a, false);
+                if (d2 <= r2)
+                    plot(cx + x, cy + y, -1.0f, c, c.a, false);
             } else {
                 if (d2 <= r2 && d2 >= (r - 1) * (r - 1)) {
                     plot(cx + x, cy + y, -1.0f, c, c.a, false);
@@ -521,7 +551,8 @@ void RasterBackend::drawCircle(int cx, int cy, int r, Color c, bool filled) {
 }
 
 void RasterBackend::drawText(int x, int y, int scale, Color c, const char* text) {
-    if (text == nullptr || scale < 1) return;
+    if (text == nullptr || scale < 1)
+        return;
     int penX = x;
     const int penY = y;
     for (const char* p = text; *p != '\0'; ++p) {
@@ -531,7 +562,8 @@ void RasterBackend::drawText(int x, int y, int scale, Color c, const char* text)
             // caller spaces lines by passing y per call; keep single-line here
             continue;
         }
-        if (ch >= 128) continue;
+        if (ch >= 128)
+            continue;
         const unsigned char* glyph = reinterpret_cast<const unsigned char*>(font8x8_basic[ch]);
         for (int row = 0; row < 8; ++row) {
             const unsigned char bits = glyph[row];
@@ -539,8 +571,12 @@ void RasterBackend::drawText(int x, int y, int scale, Color c, const char* text)
                 if ((bits >> col) & 1u) {
                     for (int sy = 0; sy < scale; ++sy) {
                         for (int sx = 0; sx < scale; ++sx) {
-                            plot(penX + col * scale + sx, penY + row * scale + sy, -1.0f, c,
-                                 c.a, false);
+                            plot(penX + col * scale + sx,
+                                 penY + row * scale + sy,
+                                 -1.0f,
+                                 c,
+                                 c.a,
+                                 false);
                         }
                     }
                 }
@@ -551,9 +587,8 @@ void RasterBackend::drawText(int x, int y, int scale, Color c, const char* text)
 }
 
 bool RasterBackend::savePng(const std::string& path) {
-    const int ok = stbi_write_png(path.c_str(), width_, height_, 4, color_.data(),
-                                  width_ * 4);
+    const int ok = stbi_write_png(path.c_str(), width_, height_, 4, color_.data(), width_ * 4);
     return ok != 0;
 }
 
-}  // namespace homti::render
+} // namespace homti::render

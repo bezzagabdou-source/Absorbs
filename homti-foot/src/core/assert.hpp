@@ -10,24 +10,23 @@
 
 #include "core/log.hpp"
 
-#define HOMTI_ASSERT(cond, msg)                                              \
-    do {                                                                     \
-        if (!(cond)) {                                                       \
-            ::homti::log::fatal("assert", "%s:%d: assertion failed: %s (%s)", \
-                                __FILE__, __LINE__, #cond, msg);             \
-            std::abort();                                                    \
-        }                                                                    \
+#define HOMTI_ASSERT(cond, msg)                                                                \
+    do {                                                                                       \
+        if (!(cond)) {                                                                         \
+            ::homti::log::fatal(                                                               \
+                "assert", "%s:%d: assertion failed: %s (%s)", __FILE__, __LINE__, #cond, msg); \
+            std::abort();                                                                      \
+        }                                                                                      \
     } while (0)
 
-#define HOMTI_FAIL(msg)                                                  \
-    do {                                                                 \
+#define HOMTI_FAIL(msg)                                                             \
+    do {                                                                            \
         ::homti::log::fatal("assert", "%s:%d: fatal: %s", __FILE__, __LINE__, msg); \
-        std::abort();                                                    \
+        std::abort();                                                               \
     } while (0)
 
 /// Returns the condition itself so callers can branch on it.
-#define HOMTI_ENSURE(cond, msg)                                            \
-    (((cond)) ? (true)                                                     \
-              : (::homti::log::error("ensure", "%s:%d: %s (%s)", __FILE__, \
-                                     __LINE__, msg, #cond),                \
+#define HOMTI_ENSURE(cond, msg)                                                                   \
+    (((cond)) ? (true)                                                                            \
+              : (::homti::log::error("ensure", "%s:%d: %s (%s)", __FILE__, __LINE__, msg, #cond), \
                  false))

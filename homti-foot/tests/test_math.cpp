@@ -17,7 +17,7 @@ TEST_CASE("scalar helpers clamp and lerp correctly") {
 
 TEST_CASE("angleDelta wraps to [-pi, pi]") {
     REQUIRE(angleDelta(0.1f, -0.1f) == Approx(-0.2f));
-    const float d = angleDelta(3.0f, -3.0f);  // crosses the wrap point
+    const float d = angleDelta(3.0f, -3.0f); // crosses the wrap point
     REQUIRE(d > 0.0f);
     REQUIRE(d <= kPi);
     REQUIRE(angleDelta(0.0f, kPi * 0.5f) == Approx(kPi * 0.5f));

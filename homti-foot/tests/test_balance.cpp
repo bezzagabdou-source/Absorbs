@@ -53,7 +53,7 @@ TEST_CASE("a missing balance file falls back to defaults without crashing") {
     const data::Balance b = data::loadBalance("data/does_not_exist.json");
     REQUIRE_FALSE(b.loadedFromFile);
     REQUIRE_FALSE(b.warnings.empty());
-    REQUIRE(b.ball.massKg == Approx(0.43f));   // defaults still valid
+    REQUIRE(b.ball.massKg == Approx(0.43f)); // defaults still valid
 }
 
 TEST_CASE("every surface enum has a name and a round trip") {

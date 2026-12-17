@@ -57,7 +57,7 @@ struct Rig {
     }
 };
 
-}  // namespace
+} // namespace
 
 TEST_CASE("the raster backend renders geometry with a non-empty draw list") {
     Rig rig;
@@ -137,7 +137,8 @@ TEST_CASE("debug overlay primitives only touch their own region") {
     // record the untouched corner, then draw far away from it
     const std::uint8_t* before = backend.pixels();
     std::uint8_t cornerBefore[4];
-    for (int i = 0; i < 4; ++i) cornerBefore[i] = before[i];
+    for (int i = 0; i < 4; ++i)
+        cornerBefore[i] = before[i];
 
     backend.drawText(30, 30, 1, {1.0f, 1.0f, 1.0f, 1.0f}, "ok");
     backend.drawRect(20, 20, 8, 8, {1.0f, 0.0f, 0.0f, 1.0f});
@@ -151,7 +152,7 @@ TEST_CASE("debug overlay primitives only touch their own region") {
 TEST_CASE("primitive mesh builders produce closed, sane geometry") {
     const Mesh box = makeBox(1.0f, 2.0f, 3.0f);
     REQUIRE(box.triangleCount() == 12);
-    REQUIRE(box.vertices.size() == 24);   // 4 per face, hard normals
+    REQUIRE(box.vertices.size() == 24); // 4 per face, hard normals
 
     // every triangle must be non-degenerate
     for (std::size_t i = 0; i + 2 < box.indices.size(); i += 3) {
@@ -165,7 +166,8 @@ TEST_CASE("primitive mesh builders produce closed, sane geometry") {
     const Mesh plane = makePlane(10.0f, 6.0f);
     REQUIRE(plane.triangleCount() == 2);
     // normals point up
-    for (const Vertex& v : plane.vertices) REQUIRE(v.normal.y == Approx(1.0f));
+    for (const Vertex& v : plane.vertices)
+        REQUIRE(v.normal.y == Approx(1.0f));
 
     const Mesh sphere = makeSphere(0.5f, 8, 6);
     REQUIRE(sphere.triangleCount() == 8 * 6 * 2);
@@ -191,7 +193,7 @@ TEST_CASE("camera occlusion pulls the camera in front of a wall") {
     Camera cam;
     CameraParams params;
     params.followDistance = 12.0f;
-    params.positionDamping = 60.0f;   // converge within the test
+    params.positionDamping = 60.0f; // converge within the test
     cam.setParams(params);
 
     // focus in front of the wall, camera would land behind it

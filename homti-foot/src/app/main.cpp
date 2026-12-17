@@ -46,15 +46,17 @@ struct Options {
 };
 
 bool parseInt(const char* s, int& out) {
-    if (s == nullptr || *s == '\0') return false;
+    if (s == nullptr || *s == '\0')
+        return false;
     char* end = nullptr;
     const long v = std::strtol(s, &end, 10);
-    if (end == nullptr || *end != '\0') return false;
+    if (end == nullptr || *end != '\0')
+        return false;
     out = static_cast<int>(v);
     return true;
 }
 
-}  // namespace
+} // namespace
 
 int main(int argc, char** argv) {
     Options opt;
@@ -65,18 +67,23 @@ int main(int argc, char** argv) {
             opt.version = true;
         } else if (std::strcmp(a, "--smoke") == 0) {
             opt.smoke = true;
-            if (i + 1 < argc && argv[i + 1][0] != '-') parseInt(argv[++i], opt.ticks);
+            if (i + 1 < argc && argv[i + 1][0] != '-')
+                parseInt(argv[++i], opt.ticks);
         } else if (std::strcmp(a, "--bench") == 0) {
             opt.bench = true;
-            if (i + 1 < argc && argv[i + 1][0] != '-') parseInt(argv[++i], opt.frames);
+            if (i + 1 < argc && argv[i + 1][0] != '-')
+                parseInt(argv[++i], opt.frames);
         } else if (std::strcmp(a, "--soak") == 0) {
             opt.soak = true;
-            if (i + 1 < argc && argv[i + 1][0] != '-') parseInt(argv[++i], opt.soakMatches);
+            if (i + 1 < argc && argv[i + 1][0] != '-')
+                parseInt(argv[++i], opt.soakMatches);
         } else if (std::strcmp(a, "--shot") == 0) {
-            if (i + 1 >= argc) return usage();
+            if (i + 1 >= argc)
+                return usage();
             opt.shotPath = argv[++i];
         } else if (std::strcmp(a, "--size") == 0) {
-            if (i + 1 >= argc) return usage();
+            if (i + 1 >= argc)
+                return usage();
             int w = 0, h = 0;
             if (std::sscanf(argv[++i], "%dx%d", &w, &h) != 2 || w < 16 || h < 16) {
                 return usage();
@@ -84,7 +91,8 @@ int main(int argc, char** argv) {
             opt.width = w;
             opt.height = h;
         } else if (std::strcmp(a, "--tier") == 0) {
-            if (i + 1 >= argc) return usage();
+            if (i + 1 >= argc)
+                return usage();
             opt.tier = homti::render::tierFromName(argv[++i]);
         } else if (std::strcmp(a, "--no-overlay") == 0) {
             opt.overlay = false;
@@ -120,10 +128,10 @@ int main(int argc, char** argv) {
 
     if (opt.shotPath.empty() && (opt.smoke || opt.bench || opt.soak)) {
         // drive some input first so the screenshot shows a live scene
-        game.touchDown(1, static_cast<float>(opt.width) * 0.2f,
-                       static_cast<float>(opt.height) * 0.6f);
-        game.touchMove(1, static_cast<float>(opt.width) * 0.3f,
-                       static_cast<float>(opt.height) * 0.55f);
+        game.touchDown(
+            1, static_cast<float>(opt.width) * 0.2f, static_cast<float>(opt.height) * 0.6f);
+        game.touchMove(
+            1, static_cast<float>(opt.width) * 0.3f, static_cast<float>(opt.height) * 0.55f);
     }
 
     if (opt.smoke) {
@@ -133,7 +141,8 @@ int main(int argc, char** argv) {
             game.update(1.0 / 60.0);
             if (i == ticks / 2) {
                 // change direction halfway: exercises turn inertia + deceleration
-                game.touchMove(1, static_cast<float>(opt.width) * 0.12f,
+                game.touchMove(1,
+                               static_cast<float>(opt.width) * 0.12f,
                                static_cast<float>(opt.height) * 0.5f);
             }
         }
@@ -148,16 +157,25 @@ int main(int argc, char** argv) {
             "{\"mode\":\"smoke\",\"ticks\":%d,\"fps\":%.1f,\"frame_ms\":%.3f,"
             "\"sim_ms\":%.3f,\"render_ms\":%.3f,\"draws\":%d,\"tris\":%d,"
             "\"dropped\":%llu,\"ents\":%d,\"hash\":\"0x%016llx\",\"tier\":\"%s\"}\n",
-            ticks, static_cast<double>(r.fps), static_cast<double>(r.frameMs),
-            static_cast<double>(r.simMs), static_cast<double>(r.renderMs), r.drawCalls,
-            r.triangles, static_cast<unsigned long long>(r.droppedTicks),
-            r.aliveEntities, static_cast<unsigned long long>(r.stateHash),
+            ticks,
+            static_cast<double>(r.fps),
+            static_cast<double>(r.frameMs),
+            static_cast<double>(r.simMs),
+            static_cast<double>(r.renderMs),
+            r.drawCalls,
+            r.triangles,
+            static_cast<unsigned long long>(r.droppedTicks),
+            r.aliveEntities,
+            static_cast<unsigned long long>(r.stateHash),
             homti::render::tierName(r.tier));
 
         if (!finite || !noDrop || !drawsOk || !entsOk) {
             std::fprintf(stderr,
                          "SMOKE FAILED: finite=%d noDrop=%d drawsOk=%d entsOk=%d\n",
-                         finite ? 1 : 0, noDrop ? 1 : 0, drawsOk ? 1 : 0, entsOk ? 1 : 0);
+                         finite ? 1 : 0,
+                         noDrop ? 1 : 0,
+                         drawsOk ? 1 : 0,
+                         entsOk ? 1 : 0);
             rc = 1;
         }
     }
@@ -182,9 +200,16 @@ int main(int argc, char** argv) {
             "\"frame_ms_max\":%.3f,\"sim_ms_mean\":%.3f,\"render_ms_mean\":%.3f,"
             "\"draws\":%d,\"tris\":%d,\"dropped\":%llu,\"tier\":\"%s\","
             "\"resolution_scale\":%.2f,\"version\":\"%s\"}\n",
-            frames, sumFrame / frames, maxFrame, sumSim / frames, sumRender / frames,
-            r.drawCalls, r.triangles, static_cast<unsigned long long>(r.droppedTicks),
-            homti::render::tierName(r.tier), static_cast<double>(r.resolutionScale),
+            frames,
+            sumFrame / frames,
+            maxFrame,
+            sumSim / frames,
+            sumRender / frames,
+            r.drawCalls,
+            r.triangles,
+            static_cast<unsigned long long>(r.droppedTicks),
+            homti::render::tierName(r.tier),
+            static_cast<double>(r.resolutionScale),
             homti::core::version());
     }
 
@@ -192,7 +217,7 @@ int main(int argc, char** argv) {
         const int matches = opt.soakMatches > 0 ? opt.soakMatches : 4;
         for (int m = 0; m < matches; ++m) {
             game.resetScene();
-            for (int i = 0; i < 60 * 60; ++i) {  // 60 s of sim per "match"
+            for (int i = 0; i < 60 * 60; ++i) { // 60 s of sim per "match"
                 game.update(1.0 / 60.0);
             }
             const homti::game::FrameReport& r = game.report();
@@ -209,16 +234,20 @@ int main(int argc, char** argv) {
 
     if (!opt.shotPath.empty()) {
         // settle the scene first so the frame shows a composed shot
-        for (int i = 0; i < 180; ++i) game.update(1.0 / 60.0);
+        for (int i = 0; i < 180; ++i)
+            game.update(1.0 / 60.0);
         if (!game.screenshot(opt.shotPath)) {
             std::fprintf(stderr, "failed to write %s\n", opt.shotPath.c_str());
             rc = 1;
         } else {
             const homti::game::FrameReport& r = game.report();
-            std::printf("{\"mode\":\"shot\",\"path\":\"%s\",\"draws\":%d,\"tris\":%d,"
-                        "\"fps\":%.1f}\n",
-                        opt.shotPath.c_str(), r.drawCalls, r.triangles,
-                        static_cast<double>(r.fps));
+            std::printf(
+                "{\"mode\":\"shot\",\"path\":\"%s\",\"draws\":%d,\"tris\":%d,"
+                "\"fps\":%.1f}\n",
+                opt.shotPath.c_str(),
+                r.drawCalls,
+                r.triangles,
+                static_cast<double>(r.fps));
         }
     }
 

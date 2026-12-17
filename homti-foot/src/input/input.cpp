@@ -9,27 +9,42 @@ namespace {
 /// What a clean tap of `b` queues (used by press/release pairing).
 Action tapAction(Button b) {
     switch (b) {
-        case Button::Pass:    return Action::Pass;
-        case Button::Shoot:   return Action::Shoot;
-        case Button::Sprint:  return Action::Sprint;
-        case Button::Skill:   return Action::SkillFeint;
-        case Button::Tackle:  return Action::Tackle;
-        case Button::Switch:  return Action::SwitchPlayer;
-        case Button::Pause:   return Action::Pause;
-        case Button::Header:  return Action::Header;
-        case Button::Volley:  return Action::Volley;
-        case Button::Count:   break;
+        case Button::Pass:
+            return Action::Pass;
+        case Button::Shoot:
+            return Action::Shoot;
+        case Button::Sprint:
+            return Action::Sprint;
+        case Button::Skill:
+            return Action::SkillFeint;
+        case Button::Tackle:
+            return Action::Tackle;
+        case Button::Switch:
+            return Action::SwitchPlayer;
+        case Button::Pause:
+            return Action::Pause;
+        case Button::Header:
+            return Action::Header;
+        case Button::Volley:
+            return Action::Volley;
+        case Button::Count:
+            break;
     }
     return Action::SkillFeint;
 }
 
 Action doubleTapAction(Button b) {
     switch (b) {
-        case Button::Skill:  return Action::Roulette;
-        case Button::Tackle: return Action::SlideTackle;
-        case Button::Pass:   return Action::WallPass;
-        case Button::Shoot:  return Action::Shoot;
-        default:             return Action::SkillFeint;
+        case Button::Skill:
+            return Action::Roulette;
+        case Button::Tackle:
+            return Action::SlideTackle;
+        case Button::Pass:
+            return Action::WallPass;
+        case Button::Shoot:
+            return Action::Shoot;
+        default:
+            return Action::SkillFeint;
     }
 }
 
@@ -45,67 +60,110 @@ struct DesignButton {
 
 // Order matters: biggest/primary closest to the thumb corner.
 constexpr DesignButton kDesign[] = {
-    {118.0f,  92.0f, 52.0f, Button::Shoot},    // large, bottom right
-    { 36.0f, 168.0f, 44.0f, Button::Pass},     // left of shoot
-    {188.0f, 176.0f, 36.0f, Button::Sprint},   // above shoot
-    {104.0f, 248.0f, 36.0f, Button::Skill},    // above pass
-    {252.0f,  96.0f, 34.0f, Button::Tackle},   // outer edge
+    {118.0f, 92.0f, 52.0f, Button::Shoot},   // large, bottom right
+    {36.0f, 168.0f, 44.0f, Button::Pass},    // left of shoot
+    {188.0f, 176.0f, 36.0f, Button::Sprint}, // above shoot
+    {104.0f, 248.0f, 36.0f, Button::Skill},  // above pass
+    {252.0f, 96.0f, 34.0f, Button::Tackle},  // outer edge
     {258.0f, 244.0f, 30.0f, Button::Switch},
-    { 36.0f,  36.0f, 26.0f, Button::Pause},    // top-left of cluster → set below
-    {196.0f, 300.0f, 34.0f, Button::Header},   // contextual
-    { 44.0f, 320.0f, 34.0f, Button::Volley},   // contextual
+    {36.0f, 36.0f, 26.0f, Button::Pause},    // top-left of cluster → set below
+    {196.0f, 300.0f, 34.0f, Button::Header}, // contextual
+    {44.0f, 320.0f, 34.0f, Button::Volley},  // contextual
 };
 
 constexpr int kKeyTableSize = 512;
 
-}  // namespace
+} // namespace
 
 const char* buttonName(Button b) {
     switch (b) {
-        case Button::Pass:    return "pass";
-        case Button::Shoot:   return "shoot";
-        case Button::Sprint:  return "sprint";
-        case Button::Skill:   return "skill";
-        case Button::Tackle:  return "tackle";
-        case Button::Switch:  return "switch";
-        case Button::Pause:   return "pause";
-        case Button::Header:  return "header";
-        case Button::Volley:  return "volley";
-        case Button::Count:   break;
+        case Button::Pass:
+            return "pass";
+        case Button::Shoot:
+            return "shoot";
+        case Button::Sprint:
+            return "sprint";
+        case Button::Skill:
+            return "skill";
+        case Button::Tackle:
+            return "tackle";
+        case Button::Switch:
+            return "switch";
+        case Button::Pause:
+            return "pause";
+        case Button::Header:
+            return "header";
+        case Button::Volley:
+            return "volley";
+        case Button::Count:
+            break;
     }
     return "unknown";
 }
 
 const char* phaseName(ButtonPhase p) {
     switch (p) {
-        case ButtonPhase::Down:         return "down";
-        case ButtonPhase::Up:           return "up";
-        case ButtonPhase::Hold:         return "hold";
-        case ButtonPhase::DoubleTap:    return "double_tap";
-        case ButtonPhase::SwipeLeft:    return "swipe_left";
-        case ButtonPhase::SwipeRight:   return "swipe_right";
-        case ButtonPhase::SwipeBack:    return "swipe_back";
-        case ButtonPhase::SwipeForward: return "swipe_forward";
+        case ButtonPhase::Down:
+            return "down";
+        case ButtonPhase::Up:
+            return "up";
+        case ButtonPhase::Hold:
+            return "hold";
+        case ButtonPhase::DoubleTap:
+            return "double_tap";
+        case ButtonPhase::SwipeLeft:
+            return "swipe_left";
+        case ButtonPhase::SwipeRight:
+            return "swipe_right";
+        case ButtonPhase::SwipeBack:
+            return "swipe_back";
+        case ButtonPhase::SwipeForward:
+            return "swipe_forward";
     }
     return "unknown";
 }
 
 Action actionForKey(int keycode) {
     switch (keycode) {
-        case 'w': case 'W': return Action::Move;       // direction handled by keys
-        case 'a': case 'A': return Action::Move;
-        case 's': case 'S': return Action::Move;
-        case 'd': case 'D': return Action::Move;
-        case 'j': case 'J': return Action::Pass;
-        case 'k': case 'K': return Action::Shoot;
-        case ' ':           return Action::Shoot;
-        case 'l': case 'L': return Action::SkillFeint;
-        case 'i': case 'I': return Action::Header;
-        case 'e': case 'E': return Action::Sprint;
-        case 'q': case 'Q': return Action::SwitchPlayer;
-        case 'c': case 'C': return Action::Tackle;
-        case 27:            return Action::Pause;      // ESC
-        default:            return Action::Count;
+        case 'w':
+        case 'W':
+            return Action::Move; // direction handled by keys
+        case 'a':
+        case 'A':
+            return Action::Move;
+        case 's':
+        case 'S':
+            return Action::Move;
+        case 'd':
+        case 'D':
+            return Action::Move;
+        case 'j':
+        case 'J':
+            return Action::Pass;
+        case 'k':
+        case 'K':
+            return Action::Shoot;
+        case ' ':
+            return Action::Shoot;
+        case 'l':
+        case 'L':
+            return Action::SkillFeint;
+        case 'i':
+        case 'I':
+            return Action::Header;
+        case 'e':
+        case 'E':
+            return Action::Sprint;
+        case 'q':
+        case 'Q':
+            return Action::SwitchPlayer;
+        case 'c':
+        case 'C':
+            return Action::Tackle;
+        case 27:
+            return Action::Pause; // ESC
+        default:
+            return Action::Count;
     }
 }
 
@@ -117,7 +175,8 @@ InputSystem::InputSystem() {
         lastUpTime_[i] = -10.0f;
         doublePending_[i] = false;
     }
-    for (int i = 0; i < kKeyTableSize; ++i) keyAction_[i] = -1;
+    for (int i = 0; i < kKeyTableSize; ++i)
+        keyAction_[i] = -1;
     recomputeLayout();
 }
 
@@ -139,9 +198,9 @@ void InputSystem::recomputeLayout() {
             hits_[static_cast<int>(d.id)] = hit;
             continue;
         }
-        if (left) xFromRight = w - (w - xFromRight);  // mirror horizontally
-        const float cx = left ? (leftInset + d.dxFromRight * s)
-                              : (w - right - xFromRight);
+        if (left)
+            xFromRight = w - (w - xFromRight); // mirror horizontally
+        const float cx = left ? (leftInset + d.dxFromRight * s) : (w - right - xFromRight);
         const float cy = h - layout_.safe.bottom - d.dyFromBottom * s;
         hit.center = {cx, cy};
         hit.radius = d.radius * s;
@@ -165,7 +224,8 @@ void InputSystem::setViewport(float w, float h, SafeArea safe) {
     layout_.viewportH = h > 1.0f ? h : 1.0f;
     layout_.safe = safe;
     layout_.dpScale = math::minf(w / 1280.0f, h / 720.0f);
-    if (layout_.dpScale <= 0.0f) layout_.dpScale = 1.0f;
+    if (layout_.dpScale <= 0.0f)
+        layout_.dpScale = 1.0f;
     recomputeLayout();
 }
 
@@ -178,7 +238,8 @@ void InputSystem::beginFrame(float now) {
 
 int InputSystem::fingerIndex(int id) const {
     for (int i = 0; i < kMaxFingers; ++i) {
-        if (fingers_[i].down && fingers_[i].id == id) return i;
+        if (fingers_[i].down && fingers_[i].id == id)
+            return i;
     }
     return -1;
 }
@@ -205,7 +266,8 @@ bool InputSystem::buttonHeld(Button b) const {
 
 void InputSystem::pressButton(Button b, float now) {
     const int i = static_cast<int>(b);
-    if (held_[i]) return;
+    if (held_[i])
+        return;
     held_[i] = true;
     heldSince_[i] = now;
     if (doublePending_[i]) {
@@ -221,7 +283,8 @@ void InputSystem::pressButton(Button b, float now) {
 
 void InputSystem::releaseButton(Button b, float now, bool swiped, math::Vec2 delta) {
     const int i = static_cast<int>(b);
-    if (!held_[i]) return;
+    if (!held_[i])
+        return;
     const float heldFor = now - heldSince_[i];
     held_[i] = false;
     heldSince_[i] = -1.0f;
@@ -238,9 +301,9 @@ void InputSystem::releaseButton(Button b, float now, bool swiped, math::Vec2 del
         const float ay = math::absv(delta.y);
         if (b == Button::Pass) {
             // swipe up on pass = through ball (brief §P)
-            pushAction(delta.y < -layout_.swipeMinPx ? Action::ThroughBall
-                                                     : Action::PassLong,
-                       now, delta.y);
+            pushAction(delta.y < -layout_.swipeMinPx ? Action::ThroughBall : Action::PassLong,
+                       now,
+                       delta.y);
         } else if (ax >= ay) {
             pushAction(delta.x < 0.0f ? Action::StepOverL : Action::StepOverR, now, delta.x);
         } else {
@@ -264,7 +327,7 @@ void InputSystem::releaseButton(Button b, float now, bool swiped, math::Vec2 del
                 doublePending_[i] = false;
             } else {
                 doublePending_[i] = true;
-                pushAction(Action::Pass, now, 0.0f);  // fires immediately (≤80 ms)
+                pushAction(Action::Pass, now, 0.0f); // fires immediately (≤80 ms)
             }
         } else {
             pushAction(Action::PassLong, now, heldFor);
@@ -279,7 +342,8 @@ void InputSystem::releaseButton(Button b, float now, bool swiped, math::Vec2 del
 }
 
 void InputSystem::pushAction(Action a, float now, float aux) {
-    if (bufferCount_ >= static_cast<int>(sizeof(buffer_) / sizeof(buffer_[0]))) return;
+    if (bufferCount_ >= static_cast<int>(sizeof(buffer_) / sizeof(buffer_[0])))
+        return;
     const int idx = (bufferHead_ + bufferCount_) % 32;
     buffer_[idx].action = a;
     buffer_[idx].time = now;
@@ -306,8 +370,10 @@ int InputSystem::collectBuffered(float now, BufferedAction* out, int maxOut) con
     int n = 0;
     for (int i = 0; i < bufferCount_ && n < maxOut; ++i) {
         const BufferedAction& a = buffer_[(bufferHead_ + i) % 32];
-        if (!a.valid) continue;
-        if (now - a.time <= layout_.bufferSeconds) out[n++] = a;
+        if (!a.valid)
+            continue;
+        if (now - a.time <= layout_.bufferSeconds)
+            out[n++] = a;
     }
     return n;
 }
@@ -317,8 +383,10 @@ int InputSystem::collectBuffered(float now, BufferedAction* out, int maxOut) con
 // ---------------------------------------------------------------------------
 void InputSystem::touchDown(int fingerId, float x, float y, float now) {
     int idx = fingerIndex(fingerId);
-    if (idx < 0) idx = allocFinger(fingerId);
-    if (idx < 0) return;
+    if (idx < 0)
+        idx = allocFinger(fingerId);
+    if (idx < 0)
+        return;
     Finger& f = fingers_[idx];
     f.down = true;
     f.id = fingerId;
@@ -346,7 +414,8 @@ void InputSystem::touchDown(int fingerId, float x, float y, float now) {
         const float dx = x - hit.center.x;
         const float dy = y - hit.center.y;
         if (dx * dx + dy * dy <= hit.radius * hit.radius) {
-            if (hit.contextual) continue;  // only shown when legal (buildCommand)
+            if (hit.contextual)
+                continue; // only shown when legal (buildCommand)
             pressButton(static_cast<Button>(b), now);
             return;
         }
@@ -355,7 +424,8 @@ void InputSystem::touchDown(int fingerId, float x, float y, float now) {
 
 void InputSystem::touchMove(int fingerId, float x, float y, float /*now*/) {
     const int idx = fingerIndex(fingerId);
-    if (idx < 0) return;
+    if (idx < 0)
+        return;
     Finger& f = fingers_[idx];
     f.prev = f.pos;
     f.pos = {x, y};
@@ -364,7 +434,8 @@ void InputSystem::touchMove(int fingerId, float x, float y, float /*now*/) {
         math::Vec2 delta = f.pos - stickOrigin_;
         const float maxR = layout_.stickMaxRadiusPx * layout_.dpScale;
         const float len = delta.length();
-        if (len > layout_.swipeMinPx) f.swiped = true;
+        if (len > layout_.swipeMinPx)
+            f.swiped = true;
         if (len > maxR) {
             // drag the origin with the thumb so the stick never "hits a wall"
             stickOrigin_ = f.pos - delta.normalized() * maxR;
@@ -374,8 +445,8 @@ void InputSystem::touchMove(int fingerId, float x, float y, float /*now*/) {
         if (r <= maxR * layout_.stickDeadZone) {
             stickValue_ = {0.0f, 0.0f};
         } else {
-            const float t = (r - maxR * layout_.stickDeadZone) /
-                            (maxR * (1.0f - layout_.stickDeadZone));
+            const float t =
+                (r - maxR * layout_.stickDeadZone) / (maxR * (1.0f - layout_.stickDeadZone));
             const float curved = math::clampf(
                 layout_.stickCurve >= 1.0f ? std::pow(t, layout_.stickCurve) : t, 0.0f, 1.0f);
             stickValue_ = delta.normalized() * curved;
@@ -385,7 +456,8 @@ void InputSystem::touchMove(int fingerId, float x, float y, float /*now*/) {
 
 void InputSystem::touchUp(int fingerId, float x, float y, float now) {
     const int idx = fingerIndex(fingerId);
-    if (idx < 0) return;
+    if (idx < 0)
+        return;
     Finger& f = fingers_[idx];
     f.pos = {x, y};
     const math::Vec2 delta = f.pos - f.start;
@@ -408,7 +480,8 @@ void InputSystem::touchUp(int fingerId, float x, float y, float now) {
         }
     } else {
         for (int b = 0; b < static_cast<int>(Button::Count); ++b) {
-            if (!held_[b]) continue;
+            if (!held_[b])
+                continue;
             const ButtonHit& hit = hits_[b];
             const float dx = x - hit.center.x;
             const float dy = y - hit.center.y;
@@ -430,15 +503,19 @@ void InputSystem::touchUp(int fingerId, float x, float y, float now) {
 // keyboard / gamepad
 // ---------------------------------------------------------------------------
 void InputSystem::keyDown(int keycode, float now) {
-    if (keycode < 0 || keycode >= kKeyTableSize) return;
-    if (keyDown_[keycode]) return;  // debounce auto-repeat
+    if (keycode < 0 || keycode >= kKeyTableSize)
+        return;
+    if (keyDown_[keycode])
+        return; // debounce auto-repeat
     keyDown_[keycode] = true;
     const Action a = actionForKey(keycode);
-    if (a != Action::Count) pushAction(a, now, 0.0f);
+    if (a != Action::Count)
+        pushAction(a, now, 0.0f);
 }
 
 void InputSystem::keyUp(int keycode, float now) {
-    if (keycode < 0 || keycode >= kKeyTableSize) return;
+    if (keycode < 0 || keycode >= kKeyTableSize)
+        return;
     keyDown_[keycode] = false;
     (void)now;
 }
@@ -466,21 +543,26 @@ void InputSystem::gamepadButton(Button b, bool down, float now) {
 // ---------------------------------------------------------------------------
 // command assembly
 // ---------------------------------------------------------------------------
-PlayerCommand InputSystem::buildCommand(float now, bool ballNearHead,
-                                        bool ballNearFeet) const {
+PlayerCommand InputSystem::buildCommand(float now, bool ballNearHead, bool ballNearFeet) const {
     PlayerCommand cmd;
 
     // --- movement: touch stick, else keyboard WASD, else gamepad ------------
     math::Vec2 move = stickValue_;
     if (move.lengthSq() < 1e-6f) {
         math::Vec2 k{0.0f, 0.0f};
-        if (keyDown_['w'] || keyDown_['W']) k.y -= 1.0f;
-        if (keyDown_['s'] || keyDown_['S']) k.y += 1.0f;
-        if (keyDown_['a'] || keyDown_['A']) k.x -= 1.0f;
-        if (keyDown_['d'] || keyDown_['D']) k.x += 1.0f;
-        if (k.lengthSq() > 0.0f) move = k.normalized();
+        if (keyDown_['w'] || keyDown_['W'])
+            k.y -= 1.0f;
+        if (keyDown_['s'] || keyDown_['S'])
+            k.y += 1.0f;
+        if (keyDown_['a'] || keyDown_['A'])
+            k.x -= 1.0f;
+        if (keyDown_['d'] || keyDown_['D'])
+            k.x += 1.0f;
+        if (k.lengthSq() > 0.0f)
+            move = k.normalized();
     }
-    if (move.lengthSq() < 1e-6f) move = padMove_;
+    if (move.lengthSq() < 1e-6f)
+        move = padMove_;
     cmd.move = move;
 
     // --- sprint ------------------------------------------------------------
@@ -505,10 +587,9 @@ PlayerCommand InputSystem::buildCommand(float now, bool ballNearHead,
     cmd.contextualHeader = ballNearHead;
     cmd.contextualVolley = ballNearHead && !ballNearFeet;
 
-    cmd.bufferedCount = collectBuffered(now, cmd.buffered,
-                                        static_cast<int>(sizeof(cmd.buffered) /
-                                                          sizeof(cmd.buffered[0])));
+    cmd.bufferedCount = collectBuffered(
+        now, cmd.buffered, static_cast<int>(sizeof(cmd.buffered) / sizeof(cmd.buffered[0])));
     return cmd;
 }
 
-}  // namespace homti::input
+} // namespace homti::input

@@ -24,7 +24,7 @@ struct Instance {
 };
 
 struct DirectionalLight {
-    math::Vec3 direction{-0.4f, -0.8f, -0.4f};  // points FROM the light
+    math::Vec3 direction{-0.4f, -0.8f, -0.4f}; // points FROM the light
     math::Color color{1.0f, 0.95f, 0.85f, 1.0f};
     float intensity = 1.0f;
     bool enabled = true;
@@ -32,7 +32,7 @@ struct DirectionalLight {
 
 struct PointLight {
     math::Vec3 position{0.0f, 0.0f, 0.0f};
-    math::Color color{1.0f, 0.6f, 0.25f, 1.0f};  // sodium lamp orange
+    math::Color color{1.0f, 0.6f, 0.25f, 1.0f}; // sodium lamp orange
     float intensity = 1.0f;
     float radius = 8.0f;
     bool enabled = false;
@@ -43,14 +43,14 @@ struct PointLight {
 inline constexpr int kMaxPointLights = 4;
 
 struct SkyParams {
-    math::Color top{0.05f, 0.09f, 0.22f, 1.0f};         // deep dusk blue
-    math::Color horizon{0.85f, 0.35f, 0.18f, 1.0f};     // red-orange glow
+    math::Color top{0.05f, 0.09f, 0.22f, 1.0f};     // deep dusk blue
+    math::Color horizon{0.85f, 0.35f, 0.18f, 1.0f}; // red-orange glow
     math::Color ground{0.10f, 0.09f, 0.09f, 1.0f};
-    float starAmount = 0.6f;      // 0..1, dusk stars
-    float sunGlow = 0.35f;        // bloom-ish glow at the horizon
+    float starAmount = 0.6f; // 0..1, dusk stars
+    float sunGlow = 0.35f;   // bloom-ish glow at the horizon
     math::Vec3 sunDirection{-0.6f, 0.08f, -0.5f};
     math::Color sunColor{1.0f, 0.55f, 0.25f, 1.0f};
-    float fogDensity = 0.012f;    // exponential height/distance haze
+    float fogDensity = 0.012f; // exponential height/distance haze
     math::Color fogColor{0.55f, 0.33f, 0.26f, 1.0f};
 };
 
@@ -83,4 +83,4 @@ private:
     SkyParams sky_{};
 };
 
-}  // namespace homti::render
+} // namespace homti::render

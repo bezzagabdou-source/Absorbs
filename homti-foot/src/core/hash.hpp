@@ -13,7 +13,9 @@ namespace homti::hash {
 inline constexpr std::uint64_t kOffsetBasis = 14695981039346656037ULL;
 inline constexpr std::uint64_t kPrime = 1099511628211ULL;
 
-constexpr std::uint64_t fnv1a(const void* data, std::size_t len, std::uint64_t seed = kOffsetBasis) {
+constexpr std::uint64_t fnv1a(const void* data,
+                              std::size_t len,
+                              std::uint64_t seed = kOffsetBasis) {
     std::uint64_t h = seed;
     const auto* p = static_cast<const unsigned char*>(data);
     for (std::size_t i = 0; i < len; ++i) {
@@ -46,4 +48,4 @@ private:
     std::uint64_t h_ = kOffsetBasis;
 };
 
-}  // namespace homti::hash
+} // namespace homti::hash

@@ -44,7 +44,8 @@ public:
     LoadResult load(const std::string& path);
 
     /// Load with an explicit expected byte size used for progress reporting.
-    LoadResult loadWithProgress(const std::string& path, std::uint64_t expectedBytes,
+    LoadResult loadWithProgress(const std::string& path,
+                                std::uint64_t expectedBytes,
                                 std::uint64_t bytesBefore);
 
     /// Text convenience (returns empty string and sets ok=false on failure).
@@ -72,4 +73,4 @@ private:
 /// Global loader used by the engine (single instance, no per-frame allocation).
 Loader& globalLoader();
 
-}  // namespace homti::assets
+} // namespace homti::assets

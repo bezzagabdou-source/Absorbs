@@ -11,7 +11,7 @@
 namespace homti::profiler {
 
 inline constexpr int kMaxTimers = 64;
-inline constexpr int kMaxSamples = 600;  // 10 s at 60 Hz
+inline constexpr int kMaxSamples = 600; // 10 s at 60 Hz
 
 enum class Timer : std::uint8_t {
     Frame = 0,
@@ -58,7 +58,7 @@ void reset();
 /// Monotonic nanoseconds since an arbitrary epoch (steady clock).
 std::uint64_t nowNs();
 
-}  // namespace homti::profiler
+} // namespace homti::profiler
 
 #define HOMTI_SCOPE(t) ::homti::profiler::Scope HOMTI_UNIQUE_JOIN(homti_scope_, __LINE__)(t)
 #define HOMTI_UNIQUE_JOIN2(a, b) a##b

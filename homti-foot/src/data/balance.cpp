@@ -10,7 +10,8 @@ namespace {
 using nlohmann::json;
 
 void warn(Balance& b, const std::string& msg) {
-    if (!b.warnings.empty()) b.warnings += "; ";
+    if (!b.warnings.empty())
+        b.warnings += "; ";
     b.warnings += msg;
 }
 
@@ -27,7 +28,7 @@ float getf(const json& j, const char* key, float fallback, Balance& b) {
     return v.get<float>();
 }
 
-}  // namespace
+} // namespace
 
 Balance defaultBalance() {
     Balance b;
@@ -85,8 +86,7 @@ Balance loadBalance(const std::string& path) {
                     continue;
                 }
                 const json& e = js[name];
-                b.surfaces[i].restitution =
-                    getf(e, "restitution", b.surfaces[i].restitution, b);
+                b.surfaces[i].restitution = getf(e, "restitution", b.surfaces[i].restitution, b);
                 b.surfaces[i].friction = getf(e, "friction", b.surfaces[i].friction, b);
                 b.surfaces[i].rollingResistance =
                     getf(e, "rolling_resistance", b.surfaces[i].rollingResistance, b);
@@ -113,8 +113,7 @@ Balance loadBalance(const std::string& path) {
             b.inputBufferSeconds = getf(j, "input_buffer_s", b.inputBufferSeconds, b);
             b.deadZone = getf(j, "dead_zone", b.deadZone, b);
             b.holdThresholdSeconds = getf(j, "hold_threshold_s", b.holdThresholdSeconds, b);
-            b.doubleTapWindowSeconds =
-                getf(j, "double_tap_window_s", b.doubleTapWindowSeconds, b);
+            b.doubleTapWindowSeconds = getf(j, "double_tap_window_s", b.doubleTapWindowSeconds, b);
         }
 
         if (root.contains("camera")) {
@@ -135,7 +134,8 @@ Balance loadBalance(const std::string& path) {
             b.carPassMinSeconds = getf(j, "car_pass_min_s", b.carPassMinSeconds, b);
             b.carPassMaxSeconds = getf(j, "car_pass_max_s", b.carPassMaxSeconds, b);
             const float hz = getf(j, "tick_hz", static_cast<float>(b.fixedStep.tickHz), b);
-            if (hz >= 30.0f && hz <= 240.0f) b.fixedStep.tickHz = hz;
+            if (hz >= 30.0f && hz <= 240.0f)
+                b.fixedStep.tickHz = hz;
         }
 
         b.loadedFromFile = true;
@@ -150,4 +150,4 @@ Balance loadBalance(const std::string& path) {
     return b;
 }
 
-}  // namespace homti::data
+} // namespace homti::data

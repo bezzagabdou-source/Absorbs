@@ -8,17 +8,23 @@ namespace homti::render {
 
 const char* tierName(Tier t) {
     switch (t) {
-        case Tier::Low:    return "low";
-        case Tier::Medium: return "medium";
-        case Tier::High:   return "high";
-        case Tier::Count:  break;
+        case Tier::Low:
+            return "low";
+        case Tier::Medium:
+            return "medium";
+        case Tier::High:
+            return "high";
+        case Tier::Count:
+            break;
     }
     return "low";
 }
 
 Tier tierFromName(const char* name) {
-    if (name == nullptr) return Tier::Low;
-    if (std::strcmp(name, "high") == 0) return Tier::High;
+    if (name == nullptr)
+        return Tier::Low;
+    if (std::strcmp(name, "high") == 0)
+        return Tier::High;
     if (std::strcmp(name, "medium") == 0 || std::strcmp(name, "med") == 0) {
         return Tier::Medium;
     }
@@ -40,14 +46,18 @@ TierBudget budgetFor(Tier t) {
 
 Tier detectTier(const DeviceProbe& probe) {
     // Budget devices and weak GPUs are forced to Low regardless of fps.
-    if (probe.budgetDevice) return Tier::Low;
-    if (probe.ramMb > 0 && probe.ramMb < 3000) return Tier::Low;
-    if (probe.cpuCores > 0 && probe.cpuCores <= 2) return Tier::Low;
+    if (probe.budgetDevice)
+        return Tier::Low;
+    if (probe.ramMb > 0 && probe.ramMb < 3000)
+        return Tier::Low;
+    if (probe.cpuCores > 0 && probe.cpuCores <= 2)
+        return Tier::Low;
 
     if (probe.probeFps >= 55.0f && (probe.ramMb == 0 || probe.ramMb >= 6000)) {
         return Tier::High;
     }
-    if (probe.probeFps >= 30.0f) return Tier::Medium;
+    if (probe.probeFps >= 30.0f)
+        return Tier::Medium;
     return Tier::Low;
 }
 
@@ -59,27 +69,33 @@ void Governor::reset(Tier initial) {
     cursor_ = 0;
     count_ = 0;
     sinceChange_ = 0.0f;
-    for (float& s : samples_) s = 0.0f;
+    for (float& s : samples_)
+        s = 0.0f;
 }
 
 float Governor::averageFrameMs() const {
-    if (count_ == 0) return 0.0f;
+    if (count_ == 0)
+        return 0.0f;
     float sum = 0.0f;
-    for (int i = 0; i < count_; ++i) sum += samples_[i];
+    for (int i = 0; i < count_; ++i)
+        sum += samples_[i];
     return sum / static_cast<float>(count_);
 }
 
 bool Governor::update(float frameMs, float targetMs) {
-    if (!(frameMs > 0.0f)) return false;
+    if (!(frameMs > 0.0f))
+        return false;
     samples_[cursor_] = frameMs;
     cursor_ = (cursor_ + 1) % kWindow;
-    if (count_ < kWindow) ++count_;
+    if (count_ < kWindow)
+        ++count_;
     sinceChange_ += frameMs * 0.001f;
-    if (count_ < kWindow) return false;  // fill the window first
+    if (count_ < kWindow)
+        return false; // fill the window first
 
     const float avg = averageFrameMs();
-    const bool over = avg > targetMs * 1.08f;   // >8% over budget
-    const bool under = avg < targetMs * 0.70f;  // comfortably under budget
+    const bool over = avg > targetMs * 1.08f;  // >8% over budget
+    const bool under = avg < targetMs * 0.70f; // comfortably under budget
 
     // 2 s above budget → step down; 10 s below → step up (docs/PERF.md §4).
     if (over && sinceChange_ >= 2.0f) {
@@ -148,4 +164,4 @@ void Governor::stepUp() {
     }
 }
 
-}  // namespace homti::render
+} // namespace homti::render

@@ -24,15 +24,15 @@ enum class Button : std::uint8_t {
     Tackle,
     Switch,
     Pause,
-    Header,     // contextual
-    Volley,     // contextual
+    Header, // contextual
+    Volley, // contextual
     Count,
 };
 
 enum class ButtonPhase : std::uint8_t {
     Down = 0,
-    Up,           // clean tap (inside button, no swipe)
-    Hold,         // still held after holdThreshold
+    Up,   // clean tap (inside button, no swipe)
+    Hold, // still held after holdThreshold
     DoubleTap,
     SwipeLeft,
     SwipeRight,
@@ -69,17 +69,17 @@ enum class Action : std::uint8_t {
 /// A single commanded action with a timestamp, buffered for `bufferSeconds`.
 struct BufferedAction {
     Action action = Action::Move;
-    float time = -1.0f;       // sim/real time when pressed
-    float aux = 0.0f;         // power / swipe direction
+    float time = -1.0f; // sim/real time when pressed
+    float aux = 0.0f;   // power / swipe direction
     bool valid = false;
 };
 
 /// What the gameplay layer reads each frame.
 struct PlayerCommand {
-    math::Vec2 move{0.0f, 0.0f};   // normalised, length <= 1
+    math::Vec2 move{0.0f, 0.0f}; // normalised, length <= 1
     bool sprint = false;
     bool shootHeld = false;
-    float shootPower = 0.0f;       // 0..1, grows while held
+    float shootPower = 0.0f; // 0..1, grows while held
     bool contextualHeader = false;
     bool contextualVolley = false;
     /// Buffered taps (150 ms window) — used for first-time kicks.
@@ -100,19 +100,19 @@ enum class Handedness : std::uint8_t { Right = 0, Left };
 struct TouchLayout {
     float viewportW = 1280.0f;
     float viewportH = 720.0f;
-    float dpScale = 1.0f;          // 1.0 = design resolution
+    float dpScale = 1.0f; // 1.0 = design resolution
     Handedness handedness = Handedness::Right;
     SafeArea safe{};
 
     // joystick
-    float stickDeadZone = 0.08f;   // fraction of radius
+    float stickDeadZone = 0.08f; // fraction of radius
     float stickMaxRadiusPx = 70.0f;
-    float stickCurve = 1.4f;       // >1 = softer around centre
+    float stickCurve = 1.4f; // >1 = softer around centre
     bool stickEaseOut = true;
 
     // buttons (centre in logical px, recomputed on resize)
-    float buttonScale = 1.0f;      // user size slider 0.7..1.6
-    float buttonOpacity = 0.85f;   // user opacity slider 0.4..1.0
+    float buttonScale = 1.0f;    // user size slider 0.7..1.6
+    float buttonOpacity = 0.85f; // user opacity slider 0.4..1.0
 
     // timings
     float holdThreshold = 0.18f;   // seconds before Hold
@@ -136,7 +136,7 @@ struct Finger {
 struct ButtonHit {
     math::Vec2 center{0.0f, 0.0f};
     float radius = 40.0f;
-    bool contextual = false;   // only shown when the context allows
+    bool contextual = false; // only shown when the context allows
 };
 
 class InputSystem {
@@ -155,7 +155,7 @@ public:
 
     void keyDown(int keycode, float now);
     void keyUp(int keycode, float now);
-    void gamepadMove(float x, float y);   // normalised stick
+    void gamepadMove(float x, float y); // normalised stick
     void gamepadButton(Button b, bool down, float now);
 
     /// Clears per-frame edges; call once before feeding this frame's events.
@@ -211,7 +211,7 @@ private:
 
     // keyboard
     bool keyDown_[512] = {};
-    int keyAction_[512];           // Action index or -1
+    int keyAction_[512]; // Action index or -1
 
     // gamepad
     math::Vec2 padMove_{0.0f, 0.0f};
@@ -229,4 +229,4 @@ private:
 /// Returns the Action for a key code, or Action::Count when unmapped.
 Action actionForKey(int keycode);
 
-}  // namespace homti::input
+} // namespace homti::input

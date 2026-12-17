@@ -70,9 +70,9 @@ TEST_CASE("tier names round-trip") {
 TEST_CASE("governor steps resolution down after sustained over-budget frames") {
     Governor g;
     g.reset(Tier::Medium);
-    const float target = 16.666f;   // 60 fps budget
+    const float target = 16.666f; // 60 fps budget
 
-    REQUIRE_FALSE(g.update(16.0f, target));   // healthy
+    REQUIRE_FALSE(g.update(16.0f, target)); // healthy
     REQUIRE(g.state().resolutionScale == Approx(1.0f));
 
     // fill the window and stay over budget for > 2 s
@@ -91,13 +91,15 @@ TEST_CASE("governor recovers only after a long healthy period") {
     const float target = 33.333f;
 
     // get it to step down first
-    for (int i = 0; i < 400; ++i) g.update(50.0f, target);
+    for (int i = 0; i < 400; ++i)
+        g.update(50.0f, target);
     REQUIRE(g.state().stepDowns >= 1);
 
     // immediately fast frames must NOT step up (needs ~10 s below budget)
     bool steppedUp = false;
-    for (int i = 0; i < 120; ++i) {           // only 2 s of fast frames
-        if (g.update(10.0f, target)) steppedUp = true;
+    for (int i = 0; i < 120; ++i) { // only 2 s of fast frames
+        if (g.update(10.0f, target))
+            steppedUp = true;
     }
     REQUIRE_FALSE(steppedUp);
 }
@@ -126,7 +128,8 @@ TEST_CASE("reset restores the initial tier and counters") {
     REQUIRE(g.state().tier == Tier::High);
     REQUIRE(g.state().shadowsEnabled);
     REQUIRE(g.state().postFxEnabled);
-    for (int i = 0; i < 400; ++i) g.update(60.0f, 16.666f);
+    for (int i = 0; i < 400; ++i)
+        g.update(60.0f, 16.666f);
     REQUIRE(g.state().stepDowns > 0);
     g.reset(Tier::High);
     REQUIRE(g.state().stepDowns == 0);

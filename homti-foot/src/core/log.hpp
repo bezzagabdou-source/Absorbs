@@ -68,4 +68,4 @@ std::uint32_t ringCount();
 std::uint32_t ringRead(char* out, std::size_t outBytes, std::uint32_t maxLines);
 void ringClear();
 
-}  // namespace homti::log
+} // namespace homti::log

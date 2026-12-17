@@ -19,12 +19,18 @@ endif()
 # version stamp from git when available
 set(HOMTI_GIT_SHA "unknown")
 find_package(Git QUIET)
-if(GIT_FOUND AND EXISTS "${CMAKE_SOURCE_DIR}/.git")
+if(GIT_FOUND)
+  # git walks up to the repository root on its own, so this works whether
+  # homti-foot/ is the repo root or a sub-directory of a larger checkout.
   execute_process(COMMAND "${GIT_EXECUTABLE}" rev-parse --short HEAD
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     OUTPUT_VARIABLE HOMTI_GIT_SHA
     OUTPUT_STRIP_TRAILING_WHITESPACE
-    ERROR_QUIET)
+    ERROR_QUIET
+    RESULT_VARIABLE HOMTI_GIT_RESULT)
+  if(NOT HOMTI_GIT_RESULT EQUAL 0)
+    set(HOMTI_GIT_SHA "unknown")
+  endif()
 endif()
 
 # ---------------------------------------------------------------------------

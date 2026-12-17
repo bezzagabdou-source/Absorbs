@@ -24,7 +24,7 @@ struct RenderStats {
     int triangles = 0;
     int pixelsShaded = 0;
     int trianglesCulled = 0;
-    float gpuLikeMs = 0.0f;   // CPU backend cost for this frame
+    float gpuLikeMs = 0.0f; // CPU backend cost for this frame
 };
 
 /// Backend-agnostic interface. GPU backends (Vulkan/Metal/DX12) implement this
@@ -38,8 +38,7 @@ public:
     virtual int height() const = 0;
 
     virtual void beginFrame(const Camera& camera, const Scene& scene) = 0;
-    virtual void draw(const Mesh& mesh, const math::Mat4& xform,
-                      const Material& material) = 0;
+    virtual void draw(const Mesh& mesh, const math::Mat4& xform, const Material& material) = 0;
     /// Low-tier blob shadows (projected soft discs under players/cars).
     virtual void drawBlobShadow(float x, float z, float radius, float strength) = 0;
     virtual void endFrame() = 0;
@@ -86,24 +85,28 @@ public:
 
 private:
     struct ShadedVertex {
-        float x = 0.0f, y = 0.0f;   // screen
-        float z = 0.0f;             // NDC depth
+        float x = 0.0f, y = 0.0f; // screen
+        float z = 0.0f;           // NDC depth
         float invW = 0.0f;
-        math::Color c{0, 0, 0, 1};  // linear colour
+        math::Color c{0, 0, 0, 1}; // linear colour
     };
 
     void drawSky(const Camera& camera);
-    math::Color shadeVertex(const math::Vec3& worldPos, const math::Vec3& normal,
-                            const math::Color& albedo, const Material& mat,
+    math::Color shadeVertex(const math::Vec3& worldPos,
+                            const math::Vec3& normal,
+                            const math::Color& albedo,
+                            const Material& mat,
                             const math::Vec3& viewPos) const;
-    void rasterTriangle(const ShadedVertex& v0, const ShadedVertex& v1,
-                        const ShadedVertex& v2, bool additive);
+    void rasterTriangle(const ShadedVertex& v0,
+                        const ShadedVertex& v1,
+                        const ShadedVertex& v2,
+                        bool additive);
     void plot(int x, int y, float depth, const math::Color& c, float alpha, bool additive);
 
     int width_ = 0;
     int height_ = 0;
-    std::vector<std::uint8_t> color_;   // RGBA8
-    std::vector<float> depth_;          // NDC z in [-1,1], clear 1
+    std::vector<std::uint8_t> color_; // RGBA8
+    std::vector<float> depth_;        // NDC z in [-1,1], clear 1
 
     // scratch buffers: grown on demand, never shrunk, no per-frame allocation
     std::vector<math::Vec3> scratchWorld_;
@@ -123,4 +126,4 @@ private:
     std::uint64_t frameStartNs_ = 0;
 };
 
-}  // namespace homti::render
+} // namespace homti::render

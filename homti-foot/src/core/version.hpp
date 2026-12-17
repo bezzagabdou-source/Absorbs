@@ -13,8 +13,14 @@
 
 namespace homti::core {
 
-inline const char* version() { return HOMTI_VERSION; }
-inline const char* gitSha() { return HOMTI_GIT_SHA; }
-inline const char* versionString() { return HOMTI_VERSION_STRING; }
+inline const char* version() {
+    return HOMTI_VERSION;
+}
+inline const char* gitSha() {
+    return HOMTI_GIT_SHA;
+}
+inline const char* versionString() {
+    return HOMTI_VERSION_STRING;
+}
 
-}  // namespace homti::core
+} // namespace homti::core

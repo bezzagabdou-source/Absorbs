@@ -14,7 +14,7 @@ InputSystem makeSystem(float w = 1280.0f, float h = 720.0f) {
     return in;
 }
 
-}  // namespace
+} // namespace
 
 TEST_CASE("floating joystick starts inside the left 45% of the screen") {
     InputSystem in = makeSystem();
@@ -90,7 +90,8 @@ TEST_CASE("release after a hold queues a shoot action inside the buffer window")
     REQUIRE(n >= 1);
     bool foundShoot = false;
     for (int i = 0; i < n; ++i) {
-        if (out[i].action == Action::Shoot) foundShoot = true;
+        if (out[i].action == Action::Shoot)
+            foundShoot = true;
     }
     REQUIRE(foundShoot);
 
@@ -141,8 +142,8 @@ TEST_CASE("swipe up on pass is a through ball") {
 
 TEST_CASE("two fingers are tracked independently") {
     InputSystem in = makeSystem();
-    in.touchDown(1, 200.0f, 400.0f, 0.0f);   // joystick
-    in.touchDown(9, 1100.0f, 600.0f, 0.0f);  // a button
+    in.touchDown(1, 200.0f, 400.0f, 0.0f);  // joystick
+    in.touchDown(9, 1100.0f, 600.0f, 0.0f); // a button
     REQUIRE(in.stickActive());
     REQUIRE(in.fingers()[0].down);
     REQUIRE(in.fingers()[1].down);
@@ -151,7 +152,7 @@ TEST_CASE("two fingers are tracked independently") {
 
     in.touchUp(1, 200.0f, 400.0f, 0.1f);
     REQUIRE_FALSE(in.stickActive());
-    REQUIRE(in.fingers()[1].down);  // the other finger is unaffected
+    REQUIRE(in.fingers()[1].down); // the other finger is unaffected
 }
 
 TEST_CASE("keyboard movement and sprint reach the command") {
@@ -160,7 +161,7 @@ TEST_CASE("keyboard movement and sprint reach the command") {
     in.keyDown('w', 0.0f);
     in.keyDown('e', 0.0f);
     const PlayerCommand cmd = in.buildCommand(0.05f, false, false);
-    REQUIRE(cmd.move.y < -0.9f);   // W is "up" on screen = -Z in world terms
+    REQUIRE(cmd.move.y < -0.9f); // W is "up" on screen = -Z in world terms
     REQUIRE(cmd.sprint);
 }
 
@@ -179,9 +180,9 @@ TEST_CASE("left-handed layout mirrors the action cluster") {
     InputSystem left = makeSystem();
     left.setHandedness(Handedness::Left);
 
-    const float dx = left.buttonHit(Button::Shoot).center.x -
-                     right.buttonHit(Button::Shoot).center.x;
-    REQUIRE(std::abs(dx) > 100.0f);   // mirrored to the other side
+    const float dx =
+        left.buttonHit(Button::Shoot).center.x - right.buttonHit(Button::Shoot).center.x;
+    REQUIRE(std::abs(dx) > 100.0f); // mirrored to the other side
 
     // both keep the shoot button inside the screen
     REQUIRE(left.buttonHit(Button::Shoot).center.x > 0.0f);

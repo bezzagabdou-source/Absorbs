@@ -9,7 +9,8 @@ using math::Vec3;
 /// component (pattern: OpenPitchbox `_reflect`, tangential damping 0.96).
 Vec3 reflectWithRestitution(const Vec3& v, const Vec3& n, float e, float tangentialDamping) {
     const float vn = v.dot(n);
-    if (vn >= 0.0f) return v;
+    if (vn >= 0.0f)
+        return v;
     Vec3 out = v - n * (vn * (1.0f + e));
     // split into normal / tangential and damp the tangential part
     const Vec3 normalPart = n * out.dot(n);
@@ -17,7 +18,7 @@ Vec3 reflectWithRestitution(const Vec3& v, const Vec3& n, float e, float tangent
     return normalPart + tangentPart * tangentialDamping;
 }
 
-}  // namespace
+} // namespace
 
 void BallSolver::reset(BallState& s, Vec3 at) const {
     s.pos = at;
@@ -31,12 +32,13 @@ void BallSolver::teleport(BallState& s, Vec3 at) const {
     reset(s, at);
 }
 
-void BallSolver::kick(BallState& s, Vec3 direction, float power, float spinFromOffset,
-                      float backSpin) const {
+void BallSolver::kick(
+    BallState& s, Vec3 direction, float power, float spinFromOffset, float backSpin) const {
     Vec3 dir = direction;
-    dir.y = math::maxf(dir.y, -0.2f);  // never drive a ground ball straight down
+    dir.y = math::maxf(dir.y, -0.2f); // never drive a ground ball straight down
     const Vec3 d = dir.normalized();
-    if (d.lengthSq() < 0.5f) return;
+    if (d.lengthSq() < 0.5f)
+        return;
 
     const float speed = math::clampf(power, 0.0f, params_.maxSpeed);
     s.vel += d * speed;
@@ -55,11 +57,12 @@ void BallSolver::kick(BallState& s, Vec3 direction, float power, float spinFromO
     // clamp so a kick can never inject runaway spin energy
     const float spinLen = s.spin.length();
     const float maxSpin = params_.maxSpin;
-    if (spinLen > maxSpin) s.spin = s.spin.normalized() * maxSpin;
+    if (spinLen > maxSpin)
+        s.spin = s.spin.normalized() * maxSpin;
 }
 
-void BallSolver::step(BallState& s, float dt, const CollisionWorld& world,
-                      ImpactSink& impacts, rng::Rng& rng) {
+void BallSolver::step(
+    BallState& s, float dt, const CollisionWorld& world, ImpactSink& impacts, rng::Rng& rng) {
     impacts.clear();
 
     if (s.asleep) {
@@ -69,7 +72,8 @@ void BallSolver::step(BallState& s, float dt, const CollisionWorld& world,
 
     // spin clamp (no runaway Magnus energy)
     const float spinNow = s.spin.length();
-    if (spinNow > params_.maxSpin) s.spin = s.spin.normalized() * params_.maxSpin;
+    if (spinNow > params_.maxSpin)
+        s.spin = s.spin.normalized() * params_.maxSpin;
 
     // speed clamp (no runaway energy)
     const float speedNow = s.vel.length();
@@ -81,7 +85,8 @@ void BallSolver::step(BallState& s, float dt, const CollisionWorld& world,
     const float sp = s.vel.length();
     const float travel = sp * dt;
     int n = static_cast<int>(travel / params_.maxStepMeters) + 1;
-    if (n > 16) n = 16;
+    if (n > 16)
+        n = 16;
     const float h = dt / static_cast<float>(n);
 
     for (int i = 0; i < n; ++i) {
@@ -108,14 +113,14 @@ void BallSolver::step(BallState& s, float dt, const CollisionWorld& world,
 
     // lost over the roof line
     if (s.pos.y > world.lostHeight) {
-        impacts.push({BallImpact::Kind::Lost, s.groundSurface, s.vel.length(), s.pos,
-                      {0.0f, 1.0f, 0.0f}});
+        impacts.push(
+            {BallImpact::Kind::Lost, s.groundSurface, s.vel.length(), s.pos, {0.0f, 1.0f, 0.0f}});
         reset(s, {0.0f, params_.radius, 0.0f});
     }
 }
 
-void BallSolver::integrate(BallState& s, float dt, const CollisionWorld& world,
-                           ImpactSink& impacts, rng::Rng& rng) {
+void BallSolver::integrate(
+    BallState& s, float dt, const CollisionWorld& world, ImpactSink& impacts, rng::Rng& rng) {
     const float invMass = 1.0f / math::maxf(params_.massKg, 0.01f);
 
     // gravity
@@ -150,10 +155,10 @@ void BallSolver::integrate(BallState& s, float dt, const CollisionWorld& world,
     collideBounds(s, world, impacts);
 }
 
-void BallSolver::collideGround(BallState& s, float dt, ImpactSink& impacts,
-                               rng::Rng& /*rng*/) {
+void BallSolver::collideGround(BallState& s, float dt, ImpactSink& impacts, rng::Rng& /*rng*/) {
     const float r = params_.radius;
-    if (s.pos.y > r) return;
+    if (s.pos.y > r)
+        return;
 
     s.pos.y = r;
     const Surface surf = s.groundSurface;
@@ -191,7 +196,8 @@ void BallSolver::collideBoxes(BallState& s, const CollisionWorld& world, ImpactS
     const float r = params_.radius;
     for (int i = 0; i < world.boxCount; ++i) {
         const BoxCollider& b = world.boxes[i];
-        if (!b.solid) continue;
+        if (!b.solid)
+            continue;
 
         // closest point on the box to the ball centre
         const float cx = math::clampf(s.pos.x, b.min.x, b.max.x);
@@ -201,7 +207,8 @@ void BallSolver::collideBoxes(BallState& s, const CollisionWorld& world, ImpactS
         const float dy = s.pos.y - cy;
         const float dz = s.pos.z - cz;
         const float d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 > r * r) continue;
+        if (d2 > r * r)
+            continue;
 
         // inside the box (centre enclosed) — push out along the thinnest axis
         Vec3 n;
@@ -235,8 +242,7 @@ void BallSolver::collideBoxes(BallState& s, const CollisionWorld& world, ImpactS
     }
 }
 
-void BallSolver::collideBounds(BallState& s, const CollisionWorld& world,
-                               ImpactSink& impacts) {
+void BallSolver::collideBounds(BallState& s, const CollisionWorld& world, ImpactSink& impacts) {
     const float r = params_.radius;
     // street end walls / side walls
     struct Side {
@@ -252,17 +258,17 @@ void BallSolver::collideBounds(BallState& s, const CollisionWorld& world,
         {s.pos.z > world.maxZ - r, {0.0f, 0.0f, -1.0f}, &s.pos.z, world.maxZ - r},
     };
     for (const Side& side : sides) {
-        if (!side.hit) continue;
+        if (!side.hit)
+            continue;
         *side.coord = side.limit;
         const float vn = s.vel.dot(side.n);
         if (vn < 0.0f) {
             const SurfaceProps props = propsFor(Surface::Concrete);
             const float impact = -vn;
             s.vel = reflectWithRestitution(s.vel, side.n, props.restitution, props.friction);
-            impacts.push({BallImpact::Kind::HitBox, Surface::Concrete, impact, s.pos,
-                          side.n});
+            impacts.push({BallImpact::Kind::HitBox, Surface::Concrete, impact, s.pos, side.n});
         }
     }
 }
 
-}  // namespace homti::physics
+} // namespace homti::physics

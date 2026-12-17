@@ -128,7 +128,7 @@ HOMTI_API uint64_t engine_state_hash(const homti_engine* e);
 HOMTI_API float engine_ball_speed(const homti_engine* e);
 
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // HOMTI_BINDINGS_C_API_H
+#endif // HOMTI_BINDINGS_C_API_H

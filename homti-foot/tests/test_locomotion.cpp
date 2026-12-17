@@ -22,7 +22,7 @@ struct Fixture {
     }
 };
 
-}  // namespace
+} // namespace
 
 TEST_CASE("the capsule accelerates instead of teleporting to full speed") {
     Fixture f;
@@ -34,8 +34,8 @@ TEST_CASE("the capsule accelerates instead of teleporting to full speed") {
 
     const auto& v = f.world.velocity();
     REQUIRE(v.vx[f.e] > 0.0f);
-    REQUIRE(v.vx[f.e] <= f.params.acceleration * dt + 1e-4f);  // capped by accel
-    REQUIRE(v.vx[f.e] < f.params.jogSpeed);                    // far from top speed
+    REQUIRE(v.vx[f.e] <= f.params.acceleration * dt + 1e-4f); // capped by accel
+    REQUIRE(v.vx[f.e] < f.params.jogSpeed);                   // far from top speed
 }
 
 TEST_CASE("the capsule reaches and never exceeds its jog speed") {
@@ -63,17 +63,15 @@ TEST_CASE("sprinting is faster than jogging and drains stamina") {
     for (int i = 0; i < 300; ++i) {
         character::stepLocomotion(f.world, dt, f.params, jog, static_cast<int>(f.e));
     }
-    const float jogSpeed =
-        std::sqrt(f.world.velocity().vx[f.e] * f.world.velocity().vx[f.e] +
-                  f.world.velocity().vz[f.e] * f.world.velocity().vz[f.e]);
+    const float jogSpeed = std::sqrt(f.world.velocity().vx[f.e] * f.world.velocity().vx[f.e] +
+                                     f.world.velocity().vz[f.e] * f.world.velocity().vz[f.e]);
 
     f.world.stamina().value[f.e] = f.params.staminaMax;
     for (int i = 0; i < 300; ++i) {
         character::stepLocomotion(f.world, dt, f.params, sprint, static_cast<int>(f.e));
     }
-    const float sprintSpeed =
-        std::sqrt(f.world.velocity().vx[f.e] * f.world.velocity().vx[f.e] +
-                  f.world.velocity().vz[f.e] * f.world.velocity().vz[f.e]);
+    const float sprintSpeed = std::sqrt(f.world.velocity().vx[f.e] * f.world.velocity().vx[f.e] +
+                                        f.world.velocity().vz[f.e] * f.world.velocity().vz[f.e]);
 
     REQUIRE(sprintSpeed > jogSpeed);
     REQUIRE(f.world.stamina().value[f.e] < f.params.staminaMax);
@@ -81,8 +79,8 @@ TEST_CASE("sprinting is faster than jogging and drains stamina") {
 
 TEST_CASE("an exhausted player cannot sprint") {
     Fixture f;
-    f.world.stamina().value[f.e] = 1.0f;   // below staminaExhaustedAt
-    f.params.staminaRegen = 0.0f;          // hold the bar low for the whole test
+    f.world.stamina().value[f.e] = 1.0f; // below staminaExhaustedAt
+    f.params.staminaRegen = 0.0f;        // hold the bar low for the whole test
     MoveIntent intent;
     intent.move = {1.0f, 0.0f};
     intent.sprint = true;
@@ -91,16 +89,15 @@ TEST_CASE("an exhausted player cannot sprint") {
     for (int i = 0; i < 120; ++i) {
         character::stepLocomotion(f.world, dt, f.params, intent, static_cast<int>(f.e));
     }
-    const float speed =
-        std::sqrt(f.world.velocity().vx[f.e] * f.world.velocity().vx[f.e] +
-                  f.world.velocity().vz[f.e] * f.world.velocity().vz[f.e]);
+    const float speed = std::sqrt(f.world.velocity().vx[f.e] * f.world.velocity().vx[f.e] +
+                                  f.world.velocity().vz[f.e] * f.world.velocity().vz[f.e]);
     REQUIRE(speed <= f.params.jogSpeed + 1e-3f);
 }
 
 TEST_CASE("stamina regenerates when the sprint stops") {
     Fixture f;
     f.world.stamina().value[f.e] = 30.0f;
-    MoveIntent intent;   // no movement → regeneration only
+    MoveIntent intent; // no movement → regeneration only
     const float dt = 1.0f / 60.0f;
     for (int i = 0; i < 120; ++i) {
         character::stepLocomotion(f.world, dt, f.params, intent, static_cast<int>(f.e));
@@ -112,16 +109,16 @@ TEST_CASE("stamina regenerates when the sprint stops") {
 TEST_CASE("facing follows movement with limited turn rate (inertia)") {
     Fixture f;
     auto& t = f.world.transform();
-    t.yaw[f.e] = 0.0f;   // facing +X
+    t.yaw[f.e] = 0.0f; // facing +X
 
     MoveIntent intent;
-    intent.move = {0.0f, 1.0f};   // want to face +Z (90 degrees away)
+    intent.move = {0.0f, 1.0f}; // want to face +Z (90 degrees away)
     const float dt = 1.0f / 60.0f;
 
     character::stepLocomotion(f.world, dt, f.params, intent, static_cast<int>(f.e));
     const float firstStep = std::abs(math::angleDelta(0.0f, t.yaw[f.e]));
     REQUIRE(firstStep > 0.0f);
-    REQUIRE(firstStep <= f.params.turnRateIdle * dt + 1e-5f);  // never snaps
+    REQUIRE(firstStep <= f.params.turnRateIdle * dt + 1e-5f); // never snaps
 
     for (int i = 0; i < 300; ++i) {
         character::stepLocomotion(f.world, dt, f.params, intent, static_cast<int>(f.e));
@@ -158,7 +155,7 @@ TEST_CASE("overlapping capsules are pushed apart without launching") {
     a.world.body().radius[e2] = a.params.capsuleRadius;
     ta.px[a.e] = 0.0f;
     ta.pz[a.e] = 0.0f;
-    ta.px[e2] = 0.1f;   // heavily overlapping
+    ta.px[e2] = 0.1f; // heavily overlapping
     ta.pz[e2] = 0.0f;
 
     MoveIntent idle;
@@ -170,7 +167,7 @@ TEST_CASE("overlapping capsules are pushed apart without launching") {
     const float dx = ta.px[e2] - ta.px[a.e];
     const float dz = ta.pz[e2] - ta.pz[a.e];
     const float dist = std::sqrt(dx * dx + dz * dz);
-    REQUIRE(dist > 0.1f);   // they separated
+    REQUIRE(dist > 0.1f); // they separated
     // and nobody was flung across the street
     REQUIRE(std::abs(ta.px[a.e]) < 1.0f);
     REQUIRE(std::abs(ta.px[e2]) < 2.0f);

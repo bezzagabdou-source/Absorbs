@@ -1,7 +1,7 @@
 ---
 BasedOnStyle: Google
 Language: Cpp
-Standard: c++20
+Standard: Latest
 
 IndentWidth: 4
 TabWidth: 4
@@ -33,7 +33,6 @@ SortUsingDeclarations: true
 SpaceBeforeParens: ControlStatements
 SpaceAfterCStyleCast: false
 SpaceBeforeAssignmentOperators: true
-SpacesInParens: false
 SpacesBeforeTrailingComments: 1
 
 IndentCaseLabels: true

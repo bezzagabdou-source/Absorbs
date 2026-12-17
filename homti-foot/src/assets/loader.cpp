@@ -14,20 +14,24 @@ namespace fs = std::filesystem;
 std::uint64_t fileMtime(const fs::path& p) {
     std::error_code ec;
     const auto t = fs::last_write_time(p, ec);
-    if (ec) return 0;
-    return static_cast<std::uint64_t>(
-        t.time_since_epoch().count());
+    if (ec)
+        return 0;
+    return static_cast<std::uint64_t>(t.time_since_epoch().count());
 }
 
-}  // namespace
+} // namespace
 
 Loader::Loader(std::string root) : root_(std::move(root)) {}
 
 std::string Loader::resolve(const std::string& path) const {
-    if (path.empty()) return path;
-    if (path.front() == '/' || (path.size() > 1 && path[1] == ':')) return path;
-    if (root_.empty()) return path;
-    if (root_.back() == '/') return root_ + path;
+    if (path.empty())
+        return path;
+    if (path.front() == '/' || (path.size() > 1 && path[1] == ':'))
+        return path;
+    if (root_.empty())
+        return path;
+    if (root_.back() == '/')
+        return root_ + path;
     return root_ + "/" + path;
 }
 
@@ -35,7 +39,8 @@ LoadResult Loader::load(const std::string& path) {
     return loadWithProgress(path, 0, 0);
 }
 
-LoadResult Loader::loadWithProgress(const std::string& path, std::uint64_t expectedBytes,
+LoadResult Loader::loadWithProgress(const std::string& path,
+                                    std::uint64_t expectedBytes,
                                     std::uint64_t bytesBefore) {
     LoadResult result;
     const fs::path full = resolve(path);
@@ -85,7 +90,8 @@ LoadResult Loader::loadWithProgress(const std::string& path, std::uint64_t expec
                 return result;
             }
         }
-        if (attempt > retries_) break;
+        if (attempt > retries_)
+            break;
         ++stats_.retries;
         log::warn("assets", "retry %d for %s", attempt, full.string().c_str());
     }
@@ -98,16 +104,20 @@ LoadResult Loader::loadWithProgress(const std::string& path, std::uint64_t expec
 
 std::string Loader::loadText(const std::string& path, bool* ok) {
     LoadResult r = load(path);
-    if (ok != nullptr) *ok = r.ok;
-    if (!r.ok) return {};
+    if (ok != nullptr)
+        *ok = r.ok;
+    if (!r.ok)
+        return {};
     return std::string(r.data.begin(), r.data.end());
 }
 
-void Loader::clearCache() { cache_.clear(); }
+void Loader::clearCache() {
+    cache_.clear();
+}
 
 Loader& globalLoader() {
     static Loader loader;
     return loader;
 }
 
-}  // namespace homti::assets
+} // namespace homti::assets

@@ -11,12 +11,12 @@ namespace homti::physics {
 enum class Surface : std::uint8_t {
     Asphalt = 0,
     Dirt,
-    Concrete,     // walls / plaster
+    Concrete, // walls / plaster
     Grass,
     Puddle,
     MetalCar,
     Glass,
-    Stone,        // the goal stones
+    Stone, // the goal stones
     Wood,
     Count,
 };
@@ -25,11 +25,11 @@ const char* surfaceName(Surface s);
 Surface surfaceFromName(const char* name);
 
 struct SurfaceProps {
-    float restitution;        // bounce coefficient vs the ball
-    float friction;           // tangential damping on contact
-    float rollingResistance;  // m/s^2 lost while rolling
-    bool wet;                 // extra slip + splash particles
-    bool sparks;              // metal/stone impacts throw sparks
+    float restitution;       // bounce coefficient vs the ball
+    float friction;          // tangential damping on contact
+    float rollingResistance; // m/s^2 lost while rolling
+    bool wet;                // extra slip + splash particles
+    bool sparks;             // metal/stone impacts throw sparks
 };
 
 /// Defaults straight from the brief (appendix D); data/balance.json overrides.
@@ -40,4 +40,4 @@ SurfaceProps propsFor(Surface s);
 /// relative to either partner (docs/TESTPLAN.md energy-decay test).
 float restitutionBetween(Surface ballSide, Surface other);
 
-}  // namespace homti::physics
+} // namespace homti::physics

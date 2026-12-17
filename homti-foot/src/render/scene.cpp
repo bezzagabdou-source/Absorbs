@@ -8,7 +8,8 @@ int Scene::addMesh(Mesh mesh) {
 }
 
 const Mesh* Scene::mesh(int id) const {
-    if (id < 0 || id >= static_cast<int>(meshes_.size())) return nullptr;
+    if (id < 0 || id >= static_cast<int>(meshes_.size()))
+        return nullptr;
     return &meshes_[static_cast<std::size_t>(id)];
 }
 
@@ -20,9 +21,10 @@ Instance& Scene::addInstance(const Instance& inst) {
 void Scene::clear() {
     meshes_.clear();
     instances_.clear();
-    for (PointLight& p : points_) p = PointLight{};
+    for (PointLight& p : points_)
+        p = PointLight{};
     key_ = DirectionalLight{};
     sky_ = SkyParams{};
 }
 
-}  // namespace homti::render
+} // namespace homti::render

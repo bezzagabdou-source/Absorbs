@@ -33,11 +33,11 @@ render::Material matEmissive(math::Color emissive, float intensity) {
     return m;
 }
 
-}  // namespace
+} // namespace
 
 bool Game::init(const GameConfig& cfg) {
     cfg_ = cfg;
-    assets::globalLoader().setRoot(std::string());  // paths are relative to CWD
+    assets::globalLoader().setRoot(std::string()); // paths are relative to CWD
 
     balance_ = data::loadBalance(cfg.dataRoot + "/balance.json");
     fixedStep_ = core::FixedStep(balance_.fixedStep);
@@ -53,13 +53,19 @@ bool Game::init(const GameConfig& cfg) {
 
     resetScene();
 
-    log::info("game", "%s %s initialised (%dx%d, tier=%s)", kVersionBanner,
-              core::version(), cfg.width, cfg.height, render::tierName(tier_));
+    log::info("game",
+              "%s %s initialised (%dx%d, tier=%s)",
+              kVersionBanner,
+              core::version(),
+              cfg.width,
+              cfg.height,
+              render::tierName(tier_));
     return true;
 }
 
 void Game::shutdown() {
-    log::info("game", "shutting down after %llu ticks",
+    log::info("game",
+              "shutting down after %llu ticks",
               static_cast<unsigned long long>(fixedStep_.stats().totalTicks));
     world_.clear();
     scene_.clear();
@@ -92,20 +98,17 @@ void Game::resetScene() {
 
 void Game::buildScene() {
     // --- meshes ------------------------------------------------------------
-    meshGround_ = scene_.addMesh(render::makePlane(balance_.mapLengthM + 6.0f,
-                                                   balance_.mapWidthM + 6.0f,
-                                                   math::Color{1, 1, 1, 1}));
+    meshGround_ = scene_.addMesh(render::makePlane(
+        balance_.mapLengthM + 6.0f, balance_.mapWidthM + 6.0f, math::Color{1, 1, 1, 1}));
     meshBox_ = scene_.addMesh(render::makeBox(1.0f, 1.0f, 1.0f, math::Color{1, 1, 1, 1}));
     meshSphere_ = scene_.addMesh(render::makeSphere(1.0f, 16, 12, math::Color{1, 1, 1, 1}));
-    meshCapsule_ = scene_.addMesh(render::makeCapsule(0.32f, 0.55f, 12,
-                                                      math::Color{1, 1, 1, 1}));
-    meshCylinder_ = scene_.addMesh(render::makeCylinder(1.0f, 1.0f, 12,
-                                                        math::Color{1, 1, 1, 1}));
+    meshCapsule_ = scene_.addMesh(render::makeCapsule(0.32f, 0.55f, 12, math::Color{1, 1, 1, 1}));
+    meshCylinder_ = scene_.addMesh(render::makeCylinder(1.0f, 1.0f, 12, math::Color{1, 1, 1, 1}));
 
     // --- lighting: sunset key + two real lamps, rest fake -------------------
     auto& key = scene_.keyLight();
     key.direction = Vec3{-0.55f, -0.42f, -0.72f};
-    key.color = {1.0f, 0.62f, 0.34f, 1.0f};   // deep golden hour
+    key.color = {1.0f, 0.62f, 0.34f, 1.0f}; // deep golden hour
     key.intensity = 1.45f;
 
     auto& sky = scene_.sky();
@@ -136,8 +139,7 @@ void Game::buildScene() {
         const float z = (side == 0 ? -1.0f : 1.0f) * (halfWid + 1.6f);
         render::Instance inst;
         inst.meshId = meshBox_;
-        inst.xform = Mat4::translation({0.0f, 4.0f, z}) *
-                     Mat4::scale({halfLen + 2.0f, 4.0f, 1.6f});
+        inst.xform = Mat4::translation({0.0f, 4.0f, z}) * Mat4::scale({halfLen + 2.0f, 4.0f, 1.6f});
         inst.material = matSolid(math::Color{0.52f, 0.48f, 0.42f, 1.0f}, 0.95f);
         scene_.addInstance(inst);
 
@@ -153,8 +155,7 @@ void Game::buildScene() {
         const float z = (side == 0 ? -1.0f : 1.0f) * (halfWid + 0.15f);
         render::Instance inst;
         inst.meshId = meshBox_;
-        inst.xform = Mat4::translation({0.0f, 0.06f, z}) *
-                     Mat4::scale({halfLen, 0.06f, 0.3f});
+        inst.xform = Mat4::translation({0.0f, 0.06f, z}) * Mat4::scale({halfLen, 0.06f, 0.3f});
         inst.material = matSolid(math::Color{0.55f, 0.53f, 0.48f, 1.0f}, 0.95f);
         scene_.addInstance(inst);
     }
@@ -170,8 +171,8 @@ void Game::buildScene() {
     for (int i = 0; i < 3; ++i) {
         render::Instance inst;
         inst.meshId = meshBox_;
-        inst.xform = Mat4::translation({carX[i], 0.68f, carZ[i]}) *
-                     Mat4::scale({2.1f, 0.68f, 0.85f});
+        inst.xform =
+            Mat4::translation({carX[i], 0.68f, carZ[i]}) * Mat4::scale({2.1f, 0.68f, 0.85f});
         inst.material = matSolid(carColor[i], 0.35f);
         inst.blobShadowRadius = 2.2f;
         scene_.addInstance(inst);
@@ -179,8 +180,8 @@ void Game::buildScene() {
         // cabin
         render::Instance cab;
         cab.meshId = meshBox_;
-        cab.xform = Mat4::translation({carX[i] - 0.2f, 1.55f, carZ[i]}) *
-                    Mat4::scale({1.1f, 0.32f, 0.78f});
+        cab.xform =
+            Mat4::translation({carX[i] - 0.2f, 1.55f, carZ[i]}) * Mat4::scale({1.1f, 0.32f, 0.78f});
         cab.material = matSolid(math::Color{0.12f, 0.14f, 0.16f, 1.0f}, 0.15f);
         scene_.addInstance(cab);
 
@@ -315,8 +316,12 @@ void Game::touchUp(int fingerId, float x, float y) {
 void Game::keyDown(int keycode) {
     input_.keyDown(keycode, static_cast<float>(simTime_));
 }
-void Game::keyUp(int keycode) { input_.keyUp(keycode, static_cast<float>(simTime_)); }
-void Game::setGamepadMove(float x, float y) { input_.gamepadMove(x, y); }
+void Game::keyUp(int keycode) {
+    input_.keyUp(keycode, static_cast<float>(simTime_));
+}
+void Game::setGamepadMove(float x, float y) {
+    input_.gamepadMove(x, y);
+}
 
 void Game::simulate(double dt) {
     HOMTI_SCOPE(profiler::Timer::Sim);
@@ -338,8 +343,7 @@ void Game::simulate(double dt) {
     character::MoveIntent intent;
     intent.move = cmd.move;
     intent.sprint = cmd.sprint;
-    character::stepLocomotion(world_, static_cast<float>(dt), locoParams_, intent,
-                              playerEntity_);
+    character::stepLocomotion(world_, static_cast<float>(dt), locoParams_, intent, playerEntity_);
 
     // Phase 1 ball interaction: physical contact pushes the ball (Phase 3
     // replaces this with the full possession / first-touch model).
@@ -358,8 +362,8 @@ void Game::simulate(double dt) {
                 const Vec3 pushDir =
                     (delta.normalized() * 0.55f + Vec3{mv.x, 0.0f, mv.y}.normalized() * 0.45f)
                         .normalized();
-                ballSolver_.kick(ball_, pushDir, math::clampf(playerSpeed * 0.9f, 1.0f, 12.0f),
-                                 0.0f, 0.0f);
+                ballSolver_.kick(
+                    ball_, pushDir, math::clampf(playerSpeed * 0.9f, 1.0f, 12.0f), 0.0f, 0.0f);
                 ecs::Event ev;
                 ev.type = ecs::EventType::BallKick;
                 ev.a = playerEntity_;
@@ -383,11 +387,11 @@ void Game::simulate(double dt) {
         ballSolver_.step(ball_, static_cast<float>(dt), collision_, impacts, ballRng_);
         for (int i = 0; i < impacts.count(); ++i) {
             const physics::BallImpact& imp = impacts.at(i);
-            if (imp.kind == physics::BallImpact::Kind::Lost) continue;
+            if (imp.kind == physics::BallImpact::Kind::Lost)
+                continue;
             ecs::Event ev;
-            ev.type = imp.kind == physics::BallImpact::Kind::HitBox
-                          ? ecs::EventType::BallHitObject
-                          : ecs::EventType::BallBounce;
+            ev.type = imp.kind == physics::BallImpact::Kind::HitBox ? ecs::EventType::BallHitObject
+                                                                    : ecs::EventType::BallBounce;
             ev.surface = static_cast<std::uint8_t>(imp.surface);
             ev.power = imp.speed;
             ev.pos[0] = imp.point.x;
@@ -448,8 +452,7 @@ void Game::update(double frameDt) {
     report_.droppedTicks = fixedStep_.stats().droppedTicks;
 
     // quality governor
-    const float targetMs =
-        governor_.state().tier == render::Tier::Low ? 33.333f : 16.666f;
+    const float targetMs = governor_.state().tier == render::Tier::Low ? 33.333f : 16.666f;
     if (governor_.update(frameMs, targetMs)) {
         tier_ = governor_.state().tier;
     }
@@ -485,27 +488,29 @@ void Game::renderFrame(float /*alpha*/) {
     if (!instances.empty()) {
         // last two instances are the player capsule and the ball
         render::Instance& playerInst = instances[instances.size() - 2];
-        playerInst.xform =
-            Mat4::translation({px, py + 0.95f, pz}) * Mat4::rotationY(-yaw);
+        playerInst.xform = Mat4::translation({px, py + 0.95f, pz}) * Mat4::rotationY(-yaw);
         playerInst.visible = true;
 
         render::Instance& ballInst = instances[instances.size() - 1];
-        ballInst.xform = Mat4::translation({bpx, bpy, bpz}) *
-                         Mat4::scale({balance_.ball.radius, balance_.ball.radius,
-                                      balance_.ball.radius});
+        ballInst.xform =
+            Mat4::translation({bpx, bpy, bpz}) *
+            Mat4::scale({balance_.ball.radius, balance_.ball.radius, balance_.ball.radius});
         ballInst.visible = true;
     }
 
     for (const render::Instance& inst : scene_.instances()) {
-        if (!inst.visible || inst.meshId < 0) continue;
+        if (!inst.visible || inst.meshId < 0)
+            continue;
         const render::Mesh* mesh = scene_.mesh(inst.meshId);
-        if (mesh == nullptr) continue;
+        if (mesh == nullptr)
+            continue;
         backend_.draw(*mesh, inst.xform, inst.material);
     }
 
     // blob shadows (Low tier has no real shadows; they also read better here)
     for (const render::Instance& inst : scene_.instances()) {
-        if (inst.blobShadowRadius <= 0.0f) continue;
+        if (inst.blobShadowRadius <= 0.0f)
+            continue;
         // only draw under dynamic objects and cars: approximate by their origin
         const math::Vec3 origin = inst.xform.transformPoint({0.0f, 0.0f, 0.0f});
         backend_.drawBlobShadow(origin.x, origin.z, inst.blobShadowRadius, 1.0f);
@@ -513,7 +518,8 @@ void Game::renderFrame(float /*alpha*/) {
 
     backend_.endFrame();
 
-    if (cfg_.enableOverlay) drawOverlay();
+    if (cfg_.enableOverlay)
+        drawOverlay();
 
     const render::RenderStats& rs = backend_.stats();
     report_.drawCalls = rs.drawCalls;
@@ -533,9 +539,8 @@ void Game::refreshReport() {
     report_.playerSpeed = 0.0f;
     if (playerEntity_ >= 0) {
         const auto& vel = world_.velocity();
-        report_.playerSpeed =
-            std::sqrt(vel.vx[playerEntity_] * vel.vx[playerEntity_] +
-                      vel.vz[playerEntity_] * vel.vz[playerEntity_]);
+        report_.playerSpeed = std::sqrt(vel.vx[playerEntity_] * vel.vx[playerEntity_] +
+                                        vel.vz[playerEntity_] * vel.vz[playerEntity_]);
     }
     report_.stateHash = world_.stateHash();
 }
@@ -548,23 +553,37 @@ void Game::drawOverlay() {
 
     backend_.drawRect(8, 8, 470, 96, panel);
 
-    std::snprintf(line, sizeof(line), "%s %s  tier=%s  scale=%.2f", kVersionBanner,
-                  core::version(), render::tierName(report_.tier),
+    std::snprintf(line,
+                  sizeof(line),
+                  "%s %s  tier=%s  scale=%.2f",
+                  kVersionBanner,
+                  core::version(),
+                  render::tierName(report_.tier),
                   static_cast<double>(report_.resolutionScale));
     backend_.drawText(16, 14, 2, fg, line);
 
-    std::snprintf(line, sizeof(line), "fps %5.1f   frame %5.2f ms   sim %4.2f ms   render %5.2f ms",
-                  static_cast<double>(report_.fps), static_cast<double>(report_.frameMs),
-                  static_cast<double>(report_.simMs), static_cast<double>(report_.renderMs));
+    std::snprintf(line,
+                  sizeof(line),
+                  "fps %5.1f   frame %5.2f ms   sim %4.2f ms   render %5.2f ms",
+                  static_cast<double>(report_.fps),
+                  static_cast<double>(report_.frameMs),
+                  static_cast<double>(report_.simMs),
+                  static_cast<double>(report_.renderMs));
     backend_.drawText(16, 36, 2, dim, line);
 
-    std::snprintf(line, sizeof(line), "draws %3d   tris %6d   ents %2d   dropped %llu   steps %d",
-                  report_.drawCalls, report_.triangles, report_.aliveEntities,
+    std::snprintf(line,
+                  sizeof(line),
+                  "draws %3d   tris %6d   ents %2d   dropped %llu   steps %d",
+                  report_.drawCalls,
+                  report_.triangles,
+                  report_.aliveEntities,
                   static_cast<unsigned long long>(report_.droppedTicks),
                   report_.simSteps);
     backend_.drawText(16, 58, 2, dim, line);
 
-    std::snprintf(line, sizeof(line), "ball %5.2f m/s   player %5.2f m/s   hash 0x%016llx",
+    std::snprintf(line,
+                  sizeof(line),
+                  "ball %5.2f m/s   player %5.2f m/s   hash 0x%016llx",
                   static_cast<double>(report_.ballSpeed),
                   static_cast<double>(report_.playerSpeed),
                   static_cast<unsigned long long>(report_.stateHash));
@@ -578,8 +597,10 @@ void Game::drawOverlay() {
         const int cy = static_cast<int>(origin.y);
         backend_.drawCircle(cx, cy, 46, math::Color{1.0f, 1.0f, 1.0f, 0.25f}, false);
         backend_.drawCircle(cx + static_cast<int>(value.x * 34.0f),
-                            cy + static_cast<int>(value.y * 34.0f), 16,
-                            math::Color{1.0f, 0.85f, 0.3f, 0.7f}, true);
+                            cy + static_cast<int>(value.y * 34.0f),
+                            16,
+                            math::Color{1.0f, 0.85f, 0.3f, 0.7f},
+                            true);
     }
 }
 
@@ -587,4 +608,4 @@ bool Game::screenshot(const std::string& path) {
     return backend_.savePng(path);
 }
 
-}  // namespace homti::game
+} // namespace homti::game

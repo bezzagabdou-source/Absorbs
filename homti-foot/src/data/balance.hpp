@@ -46,4 +46,4 @@ Balance loadBalance(const std::string& path);
 /// the data pack is present).
 Balance defaultBalance();
 
-}  // namespace homti::data
+} // namespace homti::data

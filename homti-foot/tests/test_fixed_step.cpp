@@ -33,10 +33,10 @@ TEST_CASE("spiral of death: a huge frame delta is clamped and counted") {
     cfg.maxStepsPerFrame = 4;
     FixedStep fs(cfg);
     int ran = 0;
-    fs.advance(5.0, [&](double) { ++ran; });   // 5 s of frame time
+    fs.advance(5.0, [&](double) { ++ran; }); // 5 s of frame time
     REQUIRE(ran <= cfg.maxStepsPerFrame);
     REQUIRE(fs.stats().clampedFrames == 1);
-    REQUIRE(fs.stats().droppedTicks > 0);      // debt was dropped, not repaid
+    REQUIRE(fs.stats().droppedTicks > 0); // debt was dropped, not repaid
     REQUIRE(fs.alpha() < 1.0f);
 }
 
@@ -47,7 +47,7 @@ TEST_CASE("dropped ticks never accumulate into a permanent backlog") {
     int steps = 0;
     int ran = 0;
     for (int i = 0; i < 100; ++i) {
-        steps += fs.advance(0.1, [&](double) { ++ran; });  // 10 ticks/frame wanted
+        steps += fs.advance(0.1, [&](double) { ++ran; }); // 10 ticks/frame wanted
     }
     // 100 frames * 10 wanted = 1000; we only ever do 2 per frame
     REQUIRE(steps <= 2 * 100);
@@ -92,7 +92,8 @@ TEST_CASE("simulation driven by the fixed step is deterministic") {
 
 TEST_CASE("statistics expose totals for the bench report") {
     FixedStep fs;
-    for (int i = 0; i < 120; ++i) fs.advance(1.0 / 60.0, [](double) {});
+    for (int i = 0; i < 120; ++i)
+        fs.advance(1.0 / 60.0, [](double) {});
     REQUIRE(fs.stats().totalTicks == 120);
     REQUIRE(fs.stats().totalSteps == 120);
     REQUIRE(fs.stats().droppedTicks == 0);

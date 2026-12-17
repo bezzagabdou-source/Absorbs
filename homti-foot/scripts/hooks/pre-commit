@@ -1,0 +1,48 @@
+#!/bin/sh
+# ---------------------------------------------------------------------------
+# HOMTI FOOT pre-commit hook.
+#
+# Install once per clone:
+#     git config core.hooksPath homti-foot/scripts/hooks
+#
+# What it does (fast, < 2 s):
+#   1. clang-format check on every staged engine source
+#   2. blocks commit on a style violation and prints the fix command
+#
+# Set HOMTI_HOOK_FULL=1 to also run the unit suite before committing:
+#     HOMTI_HOOK_FULL=1 git commit -m "..."
+# ---------------------------------------------------------------------------
+set -eu
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+staged=$(git diff --cached --name-only --diff-filter=ACM |
+    grep -E '^homti-foot/(src|tests)/.*\.(c|cpp|h|hpp)$' || true)
+
+[ -z "$staged" ] && exit 0
+
+if ! command -v clang-format >/dev/null 2>&1; then
+    echo "pre-commit: clang-format not found — skipping style check." >&2
+    echo "            pip install clang-format==23.1.8" >&2
+else
+    echo "pre-commit: checking $(echo "$staged" | wc -l | tr -d ' ') file(s)"
+    if ! clang-format --dry-run -Werror $staged; then
+        echo "" >&2
+        echo "pre-commit: style violations found. Fix with:" >&2
+        echo "            clang-format -i $staged" >&2
+        exit 1
+    fi
+fi
+
+if [ "${HOMTI_HOOK_FULL:-0}" = "1" ]; then
+    echo "pre-commit: running the unit suite (HOMTI_HOOK_FULL=1)"
+    if command -v cmake >/dev/null 2>&1 && [ -d homti-foot/build ]; then
+        (cd homti-foot && ctest --test-dir build -R "unit|c_smoke" --output-on-failure)
+    else
+        echo "pre-commit: homti-foot/build missing — configure CMake first." >&2
+        exit 1
+    fi
+fi
+
+exit 0

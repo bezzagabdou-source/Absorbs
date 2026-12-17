@@ -18,12 +18,12 @@ GameConfig smallConfig() {
     return cfg;
 }
 
-}  // namespace
+} // namespace
 
 TEST_CASE("the engine initialises and reports a live frame report") {
     Game game;
     REQUIRE(game.init(smallConfig()));
-    REQUIRE(game.world().count() >= 2);   // player + scene entities
+    REQUIRE(game.world().count() >= 2); // player + scene entities
     REQUIRE(game.balance().loadedFromFile);
     game.shutdown();
 }
@@ -64,7 +64,8 @@ TEST_CASE("driving with the joystick moves the capsule") {
     game.touchDown(1, 60.0f, 140.0f);
     game.touchMove(1, 130.0f, 140.0f);
 
-    for (int i = 0; i < 120; ++i) game.update(1.0 / 60.0);
+    for (int i = 0; i < 120; ++i)
+        game.update(1.0 / 60.0);
 
     const float x1 = game.world().transform().px[0];
     const float z1 = game.world().transform().pz[0];
@@ -79,7 +80,8 @@ TEST_CASE("driving with the joystick moves the capsule") {
 TEST_CASE("a rendered frame has draw calls, triangles and a sane frame time") {
     Game game;
     REQUIRE(game.init(smallConfig()));
-    for (int i = 0; i < 30; ++i) game.update(1.0 / 60.0);
+    for (int i = 0; i < 30; ++i)
+        game.update(1.0 / 60.0);
 
     const FrameReport& r = game.report();
     REQUIRE(r.drawCalls >= 5);
@@ -99,7 +101,7 @@ TEST_CASE("the ball is affected by gravity and settles on the street") {
     game.ball().vel = {4.0f, 6.0f, 0.0f};
     game.ball().asleep = false;
 
-    game.stepOnly(60 * 6);   // 6 seconds
+    game.stepOnly(60 * 6); // 6 seconds
     REQUIRE(game.ball().pos.y <= game.balance().ball.radius + 0.05f);
     REQUIRE(game.ball().pos.finite());
     REQUIRE(game.ball().vel.finite());
@@ -113,7 +115,8 @@ TEST_CASE("a screenshot of the bootstrap scene is a valid PNG") {
 
     Game game;
     REQUIRE(game.init(smallConfig()));
-    for (int i = 0; i < 60; ++i) game.update(1.0 / 60.0);
+    for (int i = 0; i < 60; ++i)
+        game.update(1.0 / 60.0);
     REQUIRE(game.screenshot(out.string()));
     REQUIRE(fs::exists(out));
     REQUIRE(fs::file_size(out) > 500);
@@ -124,9 +127,11 @@ TEST_CASE("a screenshot of the bootstrap scene is a valid PNG") {
 TEST_CASE("resizing mid-run keeps the engine healthy") {
     Game game;
     REQUIRE(game.init(smallConfig()));
-    for (int i = 0; i < 10; ++i) game.update(1.0 / 60.0);
+    for (int i = 0; i < 10; ++i)
+        game.update(1.0 / 60.0);
     game.resize(320, 180);
-    for (int i = 0; i < 10; ++i) game.update(1.0 / 60.0);
+    for (int i = 0; i < 10; ++i)
+        game.update(1.0 / 60.0);
     REQUIRE(game.backend().width() == 320);
     REQUIRE(game.report().drawCalls > 0);
     game.shutdown();
@@ -148,8 +153,9 @@ TEST_CASE("keyboard input drives the player through the public API") {
     Game game;
     REQUIRE(game.init(smallConfig()));
     const float z0 = game.world().transform().pz[0];
-    game.keyDown('s');   // down on screen = +Z
-    for (int i = 0; i < 90; ++i) game.update(1.0 / 60.0);
+    game.keyDown('s'); // down on screen = +Z
+    for (int i = 0; i < 90; ++i)
+        game.update(1.0 / 60.0);
     game.keyUp('s');
     REQUIRE(game.world().transform().pz[0] > z0 + 0.5f);
     game.shutdown();
