@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DZAIR-SHIELD v14.0.0: Strict HTTPS-only network policy.
+     Blocks cleartext HTTP and blocks user-installed MITM proxy CA certificates
+     (Burp / mitmproxy / Charles / Fiddler) on Android 7.0+ (minSdk 24). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

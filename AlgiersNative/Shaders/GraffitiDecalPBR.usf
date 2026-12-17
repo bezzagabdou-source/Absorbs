@@ -1,0 +1,41 @@
+// El Bahdja — Custom 4K HLSL Shader: Algiers Plaster-Blended Spray-Paint Graffiti Decal
+// Blends crisp Arabic calligraphy murals realistically into peeling stucco & sun-bleached lime walls
+
+#pragma once
+
+struct FGraffitiOutput
+{
+    float3 Albedo;
+    float  Roughness;
+    float  Opacity;
+};
+
+FGraffitiOutput EvaluateAlgiersGraffitiDecal(
+    float3 MuralColor,
+    float  MuralAlpha,
+    float  WallPlasterHeight, // [0..1] underlying stucco heightfield
+    float  PeelAmount,        // [0..1] weathering / plaster chips revealing stone beneath
+    float  SunBleach,         // [0..1] Mediterranean UV fade
+    float  SaturationBoost)   // Vivid Algiers color punch (e.g. 1.25)
+{
+    FGraffitiOutput Out;
+
+    // Height-lerp erosion so peeling plaster flakes naturally chip off spray paint
+    float chipMask = smoothstep(PeelAmount * 0.72, PeelAmount * 0.72 + 0.14, WallPlasterHeight);
+    float paintEdge = smoothstep(0.08, 0.35, MuralAlpha) * chipMask;
+
+    // Slight spray-paint overspray grain in porous stucco pits
+    float porePenetration = lerp(0.86, 1.0, smoothstep(0.25, 0.75, WallPlasterHeight));
+    float3 col = MuralColor * porePenetration;
+
+    // Vivid high-contrast Mediterranean saturation with gentle UV highlight lift
+    float luma = dot(col, float3(0.2126, 0.7152, 0.0722));
+    col = lerp(luma.xxx, col, SaturationBoost);
+    col = lerp(col, col * 0.85 + float3(0.14, 0.13, 0.11), SunBleach * 0.35);
+
+    Out.Albedo    = saturate(col);
+    // Fresh acrylic spray paint has subtle satin sheen compared to raw matte lime plaster
+    Out.Roughness = lerp(0.88, 0.46, paintEdge * (1.0 - SunBleach * 0.5));
+    Out.Opacity   = saturate(paintEdge);
+    return Out;
+}

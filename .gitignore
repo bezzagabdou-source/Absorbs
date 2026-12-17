@@ -25,3 +25,8 @@ PRO-CODES-V*.txt
 .v11-build/
 .v13-build/
 .v14-build/
+
+# Host simulator binaries, toolchain and generated texture packs
+simulator/assets/*.bin
+AlgiersNative/.venv/
+AlgiersNative/build/
