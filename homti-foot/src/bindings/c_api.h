@@ -107,6 +107,8 @@ typedef struct homti_frame_report {
     float resolution_scale;
     int tier;
     uint64_t state_hash;
+    uint64_t memory_bytes;      /* resident set, 0 when unavailable */
+    uint64_t peak_memory_bytes; /* peak resident set */
 } homti_frame_report;
 
 /// Copy the last frame report into `out`. Returns 0 on success, -1 if `e` or

@@ -45,6 +45,8 @@ struct FrameReport {
     float resolutionScale = 1.0f;
     render::Tier tier = render::Tier::Medium;
     std::uint64_t stateHash = 0;
+    std::uint64_t memoryBytes = 0;     // resident set, 0 when unavailable
+    std::uint64_t peakMemoryBytes = 0; // peak resident set
 };
 
 class Game {

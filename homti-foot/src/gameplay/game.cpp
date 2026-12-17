@@ -5,6 +5,7 @@
 
 #include "assets/loader.hpp"
 #include "core/log.hpp"
+#include "core/memory.hpp"
 #include "core/profiler.hpp"
 #include "core/version.hpp"
 
@@ -543,6 +544,8 @@ void Game::refreshReport() {
                                         vel.vz[playerEntity_] * vel.vz[playerEntity_]);
     }
     report_.stateHash = world_.stateHash();
+    report_.memoryBytes = memory::currentRSSBytes();
+    report_.peakMemoryBytes = memory::peakRSSBytes();
 }
 
 void Game::drawOverlay() {
@@ -551,7 +554,10 @@ void Game::drawOverlay() {
     const math::Color dim{0.85f, 0.85f, 0.85f, 0.7f};
     const math::Color panel{0.0f, 0.0f, 0.0f, 0.45f};
 
-    backend_.drawRect(8, 8, 470, 96, panel);
+    // panel wide enough for the longest line (fps/timing row at scale 2),
+    // but never wider than the framebuffer itself
+    const int panelW = cfg_.width > 0 ? (cfg_.width - 16 < 910 ? cfg_.width - 16 : 910) : 910;
+    backend_.drawRect(8, 8, panelW, 120, panel);
 
     std::snprintf(line,
                   sizeof(line),
@@ -588,6 +594,13 @@ void Game::drawOverlay() {
                   static_cast<double>(report_.playerSpeed),
                   static_cast<unsigned long long>(report_.stateHash));
     backend_.drawText(16, 80, 2, dim, line);
+
+    char memNow[32];
+    char memPeak[32];
+    memory::formatBytes(report_.memoryBytes, memNow, sizeof(memNow));
+    memory::formatBytes(report_.peakMemoryBytes, memPeak, sizeof(memPeak));
+    std::snprintf(line, sizeof(line), "mem %s   peak %s", memNow, memPeak);
+    backend_.drawText(16, 102, 2, dim, line);
 
     // joystick visualisation (bottom-left), mirrors what the thumb feels
     const math::Vec2 origin = input_.stickOrigin();

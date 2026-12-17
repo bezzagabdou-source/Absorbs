@@ -173,6 +173,8 @@ int engine_frame_report(const homti_engine* e, homti_frame_report* out) {
     out->resolution_scale = r.resolutionScale;
     out->tier = fromTier(r.tier);
     out->state_hash = r.stateHash;
+    out->memory_bytes = r.memoryBytes;
+    out->peak_memory_bytes = r.peakMemoryBytes;
     return 0;
 }
 

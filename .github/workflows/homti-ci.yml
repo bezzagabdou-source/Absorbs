@@ -86,15 +86,33 @@ jobs:
           -DCMAKE_BUILD_TYPE=Release
           ${{ matrix.presets }}
 
+      # Build through tee so a failure can be surfaced as GitHub annotations
+      # (readable through the API) instead of only inside a log file.
       - name: Build
-        run: cmake --build build --config Release --parallel 4
+        shell: bash
+        run: |
+          set -o pipefail
+          cmake --build build --config Release --parallel 4 2>&1 | tee build.log || {
+            echo "::group::compiler errors"
+            grep -E "error:|error C[0-9]+|fatal error|FAILED:|warning C[0-9]+" build.log \
+              | head -80 | sed 's/^/::error::/'
+            echo "::endgroup::"
+            exit 1
+          }
 
       - name: Test
-        run: >
-          ctest --test-dir build
-          --build-config Release
-          --output-on-failure
-          ${{ matrix.ctest_flags }}
+        shell: bash
+        run: |
+          set -o pipefail
+          ctest --test-dir build \
+            --build-config Release \
+            --output-on-failure \
+            ${{ matrix.ctest_flags }} 2>&1 | tee test.log || {
+            echo "::group::test failures"
+            grep -E "FAILED|Failed|assertion" test.log | head -80 | sed 's/^/::error::/'
+            echo "::endgroup::"
+            exit 1
+          }
 
       - name: Upload screenshot artifact
         if: always()
@@ -123,6 +141,20 @@ jobs:
           -DHOMTI_ENABLE_SANITIZERS=ON
           -DHOMTI_WARNINGS_AS_ERRORS=ON
       - name: Build
-        run: cmake --build build --parallel 4
+        shell: bash
+        run: |
+          set -o pipefail
+          cmake --build build --parallel 4 2>&1 | tee build.log || {
+            grep -E "error:|error C[0-9]+|fatal error|FAILED:" build.log \
+              | head -80 | sed 's/^/::error::/'
+            exit 1
+          }
       - name: Unit tests under sanitizers
-        run: ctest --test-dir build -R "unit|c_smoke" --output-on-failure
+        shell: bash
+        run: |
+          set -o pipefail
+          ctest --test-dir build -R "unit|c_smoke" --output-on-failure 2>&1 | tee test.log || {
+            grep -E "FAILED|Failed|assertion|ERROR: (Address|Undefined)" test.log \
+              | head -80 | sed 's/^/::error::/'
+            exit 1
+          }

@@ -58,6 +58,7 @@ endif()
 set(HOMTI_SOURCES
   src/core/log.cpp
   src/core/profiler.cpp
+  src/core/memory.cpp
   src/ecs/world.cpp
   src/input/input.cpp
   src/physics/materials.cpp
@@ -87,6 +88,11 @@ target_compile_options(homti_engine PRIVATE ${HOMTI_WARN_FLAGS})
 
 if(HOMTI_ENABLE_SANITIZERS AND NOT MSVC)
   target_link_options(homti_engine PUBLIC -fsanitize=address,undefined)
+endif()
+
+if(WIN32)
+  # GetProcessMemoryInfo() for the overlay's memory line
+  target_link_libraries(homti_engine PUBLIC psapi)
 endif()
 
 # ---------------------------------------------------------------------------

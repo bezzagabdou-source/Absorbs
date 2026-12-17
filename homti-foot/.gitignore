@@ -18,7 +18,7 @@ compile_commands.json
 .homti-cache/
 
 # --- generated test artifacts ------------------------------------------------
-homti_shot.png
+*_shot.png
 *.ppm
 *.raw
 soak_report.json
