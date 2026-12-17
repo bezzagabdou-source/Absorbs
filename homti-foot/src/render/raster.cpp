@@ -15,9 +15,15 @@
 #pragma GCC diagnostic ignored "-Wdouble-promotion"
 #pragma GCC diagnostic ignored "-Woverflow"
 #endif
+#if defined(_MSC_VER)
+#pragma warning(push, 0)
+#endif
 #include "third_party/font8x8/font8x8_basic.h"
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "third_party/stb/stb_image_write.h"
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
 #if defined(__GNUC__) || defined(__clang__)
 #pragma GCC diagnostic pop
 #endif

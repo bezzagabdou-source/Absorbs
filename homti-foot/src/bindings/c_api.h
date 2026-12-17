@@ -118,6 +118,17 @@ HOMTI_API int engine_frame_report(const homti_engine* e, homti_frame_report* out
 /// Write a PNG screenshot. Returns 1 on success, 0 otherwise.
 HOMTI_API int engine_screenshot(const homti_engine* e, const char* path);
 
+/// Copy the current framebuffer — RGBA8, row-major, top-left origin — into
+/// `out`, which must hold at least `width * height * 4` bytes. Shells that
+/// present through a native canvas (Android Bitmap, iOS CGImage, Win32
+/// DIB) use this instead of a GPU swapchain while the CPU backend is in
+/// charge. Returns the number of bytes written, or 0 on failure.
+HOMTI_API int engine_read_pixels(const homti_engine* e, uint32_t* out, int capacityBytes);
+
+/// Framebuffer size in pixels; 0 when `e` is NULL.
+HOMTI_API int engine_width(const homti_engine* e);
+HOMTI_API int engine_height(const homti_engine* e);
+
 /// Debug -----------------------------------------------------------------
 
 /// Number of live ECS entities (0 when `e` is NULL).

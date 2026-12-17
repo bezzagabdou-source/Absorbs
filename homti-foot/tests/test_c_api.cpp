@@ -6,6 +6,7 @@
 
 #include <cstdio>
 #include <string>
+#include <vector>
 
 #include "bindings/c_api.h"
 
@@ -96,6 +97,36 @@ TEST_CASE("touch input through the ABI reaches the simulation") {
     REQUIRE(engine_frame_report(e, &r) == 0);
     REQUIRE(r.player_speed > 0.1f); // the capsule is actually moving
     REQUIRE(r.dropped_ticks == 0u);
+
+    engine_destroy(e);
+}
+
+TEST_CASE("the framebuffer can be read back through the ABI") {
+    homti_engine* e = engine_create(320, 180, HOMTI_TIER_LOW);
+    REQUIRE(e != nullptr);
+    engine_step(e, 1.0 / 60.0);
+
+    REQUIRE(engine_width(e) == 320);
+    REQUIRE(engine_height(e) == 180);
+
+    const int bytes = engine_width(e) * engine_height(e) * 4;
+    std::vector<std::uint32_t> pixels(static_cast<std::size_t>(engine_width(e) * engine_height(e)));
+
+    // too-small buffer must fail, not overflow
+    REQUIRE(engine_read_pixels(e, pixels.data(), 16) == 0);
+
+    REQUIRE(engine_read_pixels(e, pixels.data(), bytes) == bytes);
+
+    // the dusk sky is not a dead frame: at least some pixels are non-zero
+    std::uint64_t lit = 0;
+    for (std::uint32_t p : pixels) {
+        if (p != 0u)
+            ++lit;
+    }
+    REQUIRE(lit > pixels.size() / 2);
+
+    REQUIRE(engine_read_pixels(nullptr, pixels.data(), bytes) == 0);
+    REQUIRE(engine_read_pixels(e, nullptr, bytes) == 0);
 
     engine_destroy(e);
 }

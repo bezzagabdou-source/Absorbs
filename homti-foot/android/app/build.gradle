@@ -1,0 +1,70 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.homti.foot'
+    compileSdk 34
+    // Pinned so CI and local builds compile the same native code.
+    ndkVersion '26.3.11579264'
+
+    defaultConfig {
+        applicationId 'com.homti.foot'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '0.1.0'
+
+        externalNativeBuild {
+            cmake {
+                // The engine is embedded: no CLI, no test binaries on device.
+                arguments '-DANDROID_STL=c++_static',
+                          '-DHOMTI_BUILD_APPS=OFF',
+                          '-DHOMTI_BUILD_TESTS=OFF',
+                          '-DHOMTI_WARNINGS_AS_ERRORS=ON'
+                cppFlags '-std=c++20'
+            }
+        }
+        ndk {
+            // 64-bit first (Play requirement), 32-bit kept for old budget phones,
+            // x86_64 for the emulator.
+            abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64'
+        }
+    }
+
+    buildTypes {
+        debug {
+            debuggable true
+            jniDebuggable true
+        }
+        release {
+            // Signed with a debug key for CI artifacts; Play signing is wired
+            // up in the release phase (docs/TASKBOARD.md).
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),
+                          'proguard-rules.pro'
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path 'src/main/cpp/CMakeLists.txt'
+            version '3.22.1'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging false
+        }
+    }
+}
+
+dependencies {
+    // Intentionally empty: the shell talks to the engine only through JNI.
+}

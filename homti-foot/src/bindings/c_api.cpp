@@ -7,6 +7,7 @@
 #include "bindings/c_api.h"
 
 #include <cstdio>
+#include <cstring>
 #include <new>
 
 #include "core/version.hpp"
@@ -185,6 +186,37 @@ int engine_screenshot(const homti_engine* e, const char* path) {
     // still takes a const handle, so the const is dropped deliberately here.
     auto* mutableEngine = const_cast<homti_engine*>(e);
     return mutableEngine->game.screenshot(path) ? 1 : 0;
+}
+
+int engine_read_pixels(const homti_engine* e, std::uint32_t* out, int capacityBytes) {
+    if (e == nullptr || out == nullptr || capacityBytes <= 0)
+        return 0;
+    // framebuffer access is a read of state the renderer already produced;
+    // the C API keeps a const handle, so the const is dropped deliberately.
+    auto* mutableEngine = const_cast<homti_engine*>(e);
+    const homti::render::RasterBackend& backend = mutableEngine->game.backend();
+    const int w = backend.width();
+    const int h = backend.height();
+    const int needed = w * h * 4;
+    if (w <= 0 || h <= 0 || capacityBytes < needed)
+        return 0;
+    const std::uint8_t* src = backend.pixels();
+    if (src == nullptr)
+        return 0;
+    std::memcpy(out, src, static_cast<std::size_t>(needed));
+    return needed;
+}
+
+int engine_width(const homti_engine* e) {
+    if (e == nullptr)
+        return 0;
+    return const_cast<homti_engine*>(e)->game.backend().width();
+}
+
+int engine_height(const homti_engine* e) {
+    if (e == nullptr)
+        return 0;
+    return const_cast<homti_engine*>(e)->game.backend().height();
 }
 
 int engine_alive_entities(const homti_engine* e) {

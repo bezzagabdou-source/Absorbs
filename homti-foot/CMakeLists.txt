@@ -6,6 +6,7 @@ project(homti-foot VERSION 0.1.0 LANGUAGES C CXX)
 # ---------------------------------------------------------------------------
 option(HOMTI_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
 option(HOMTI_BUILD_TESTS "Build the unit test suite" ON)
+option(HOMTI_BUILD_APPS "Build the homti CLI executable" ON)
 option(HOMTI_ENABLE_SANITIZERS "Build with ASan+UBSan (test builds)" OFF)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -23,7 +24,7 @@ if(GIT_FOUND)
   # git walks up to the repository root on its own, so this works whether
   # homti-foot/ is the repo root or a sub-directory of a larger checkout.
   execute_process(COMMAND "${GIT_EXECUTABLE}" rev-parse --short HEAD
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     OUTPUT_VARIABLE HOMTI_GIT_SHA
     OUTPUT_STRIP_TRAILING_WHITESPACE
     ERROR_QUIET
@@ -77,8 +78,8 @@ set(HOMTI_SOURCES
 
 add_library(homti_engine STATIC ${HOMTI_SOURCES})
 target_include_directories(homti_engine PUBLIC
-  "${CMAKE_SOURCE_DIR}/src"
-  "${CMAKE_SOURCE_DIR}"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src"
+  "${CMAKE_CURRENT_SOURCE_DIR}"
 )
 target_compile_definitions(homti_engine PUBLIC
   HOMTI_VERSION="${PROJECT_VERSION}"
@@ -103,16 +104,18 @@ if(WIN32)
 endif()
 
 # ---------------------------------------------------------------------------
-# executable
+# executable (skipped when the engine is embedded, e.g. the Android shell)
 # ---------------------------------------------------------------------------
-add_executable(homti src/app/main.cpp)
-target_link_libraries(homti PRIVATE homti_engine)
-target_compile_options(homti PRIVATE ${HOMTI_WARN_FLAGS})
+if(HOMTI_BUILD_APPS)
+  add_executable(homti src/app/main.cpp)
+  target_link_libraries(homti PRIVATE homti_engine)
+  target_compile_options(homti PRIVATE ${HOMTI_WARN_FLAGS})
+endif()
 
 # ---------------------------------------------------------------------------
 # tests
 # ---------------------------------------------------------------------------
-if(HOMTI_BUILD_TESTS)
+if(HOMTI_BUILD_TESTS AND HOMTI_BUILD_APPS)
   enable_testing()
   add_executable(homti_tests
     tests/test_main.cpp
@@ -130,7 +133,7 @@ if(HOMTI_BUILD_TESTS)
     tests/test_game_smoke.cpp
     tests/test_c_api.cpp
   )
-  target_include_directories(homti_tests PRIVATE "${CMAKE_SOURCE_DIR}/third_party/catch2")
+  target_include_directories(homti_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/catch2")
   target_link_libraries(homti_tests PRIVATE homti_engine)
   target_compile_options(homti_tests PRIVATE ${HOMTI_WARN_FLAGS})
 
@@ -144,20 +147,22 @@ if(HOMTI_BUILD_TESTS)
   set_target_properties(homti_c_smoke PROPERTIES LINKER_LANGUAGE CXX)
   add_test(NAME c_smoke COMMAND homti_c_smoke)
   set_tests_properties(unit PROPERTIES
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     TIMEOUT 300)
 
   add_test(NAME smoke COMMAND homti --smoke 600)
   add_test(NAME bench COMMAND homti --bench 300)
   add_test(NAME shot COMMAND homti --shot "${CMAKE_BINARY_DIR}/homti_shot.png" --size 640x360)
-  set_tests_properties(smoke bench shot PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
+  set_tests_properties(smoke bench shot PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 endif()
 
 # ---------------------------------------------------------------------------
 # install / packaging
 # ---------------------------------------------------------------------------
-install(TARGETS homti RUNTIME DESTINATION bin)
-install(FILES "${CMAKE_SOURCE_DIR}/data/balance.json" DESTINATION share/homti-foot/data)
-install(DIRECTORY "${CMAKE_SOURCE_DIR}/docs" DESTINATION share/homti-foot)
+if(HOMTI_BUILD_APPS)
+  install(TARGETS homti RUNTIME DESTINATION bin)
+endif()
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/data/balance.json" DESTINATION share/homti-foot/data)
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/docs" DESTINATION share/homti-foot)
 
 message(STATUS "homti-foot ${PROJECT_VERSION} (${HOMTI_GIT_SHA}) build=${CMAKE_BUILD_TYPE}")

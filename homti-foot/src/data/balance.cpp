@@ -135,7 +135,7 @@ Balance loadBalance(const std::string& path) {
             b.carPassMaxSeconds = getf(j, "car_pass_max_s", b.carPassMaxSeconds, b);
             const float hz = getf(j, "tick_hz", static_cast<float>(b.fixedStep.tickHz), b);
             if (hz >= 30.0f && hz <= 240.0f)
-                b.fixedStep.tickHz = hz;
+                b.fixedStep.tickHz = static_cast<double>(hz);
         }
 
         b.loadedFromFile = true;

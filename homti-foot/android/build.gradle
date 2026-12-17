@@ -1,0 +1,6 @@
+// Root build file for the HOMTI FOOT Android shell.
+// The engine itself is native C++ built through the NDK (see app/src/main/cpp);
+// this module only owns the Java 17 activity/JNI layer and the packaging.
+plugins {
+    id 'com.android.application' version '8.5.2' apply false
+}

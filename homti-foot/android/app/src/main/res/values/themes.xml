@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dusk street palette: deep indigo action bar, warm sand window bg. -->
+    <style name="Theme.HomtiFoot" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#1B1030</item>
+        <item name="android:colorPrimary">#2B1B4A</item>
+        <item name="android:colorAccent">#F2A65A</item>
+        <item name="android:statusBarColor">#1B1030</item>
+        <item name="android:navigationBarColor">#1B1030</item>
+    </style>
+
+    <style name="Theme.HomtiFoot.Fullscreen" parent="Theme.HomtiFoot">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+    </style>
+</resources>
