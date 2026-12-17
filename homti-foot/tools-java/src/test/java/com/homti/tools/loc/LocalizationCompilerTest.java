@@ -86,7 +86,7 @@ class LocalizationCompilerTest {
     @Test
     void handlesQuotedFieldsWithCommasAndEscapedQuotes() {
         final String csv = "key,ar,fr,en\n"
-            + "line.quote,\"قال: \\\"مرحبا\\\"\",a,b\n"
+            + "line.quote,\"قال: \"\"مرحبا\"\"\",a,b\n"
             + "line.comma,\"واحد, اثنان\",c,d\n";
         final Compiled c = LocalizationCompiler.compile(csv, "strings.csv");
         assertEquals("قال: \"مرحبا\"", c.tables().get("ar").get("line.quote"));

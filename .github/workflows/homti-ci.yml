@@ -320,32 +320,34 @@ jobs:
         working-directory: homti-foot/tools-java
         shell: bash
         run: |
-          set -o pipefail
-          gradle test --stacktrace 2>&1 | tee gradle-test.log \
-            | grep -nE "error:|FAILURE:|What went wrong|Execution failed|Caused by:|A problem occurred" \
-            | grep -vE "^[0-9]+:> Task" || true
+          gradle test --stacktrace > gradle-test.log 2>&1 || true
           if grep -q "BUILD SUCCESSFUL" gradle-test.log; then
             echo "gradle test ok"
+            grep -E "PASSED|FAILED" gradle-test.log | tail -n 40
             exit 0
           fi
-          echo "::error::gradle test failed"
-          grep -nE "FAILED|expected|Exception" gradle-test.log | tail -n 40 >> "$GITHUB_STEP_SUMMARY" || true
+          echo "::error::gradle test failed - first errors follow"
+          grep -nE "error:|FAILED|expected:|Exception|What went wrong|Caused by:" gradle-test.log \
+            | head -n 60 | sed 's/^/::error::/' || true
+          echo "::group::gradle-test.log (tail)"
+          tail -n 120 gradle-test.log
+          echo "::endgroup::"
           exit 1
 
       - name: Audit asset licences (real docs/ASSETS.md)
         working-directory: homti-foot
         shell: bash
         run: |
-          set -o pipefail
-          gradle -p tools-java assetLicenseAuditor --args="docs/ASSETS.md assets" 2>&1 | tee gradle-audit.log \
-            | grep -nE "error:|FAILURE:|What went wrong|Execution failed|Caused by:|A problem occurred|VIOLATION" \
-            | grep -vE "^[0-9]+:> Task" || true
-          if grep -q "AssetLicenseAudit ok" gradle-audit.log; then
+          gradle -p tools-java assetLicenseAuditor --args="docs/ASSETS.md assets" > gradle-audit.log 2>&1 || true
+          if grep -q "AssetLicenseAuditor: OK" gradle-audit.log; then
             echo "asset licence audit ok"
+            grep "AssetLicenseAuditor" gradle-audit.log
             exit 0
           fi
           echo "::error::asset licence audit failed"
-          grep -nE "VIOLATION|violation" gradle-audit.log | tail -n 40 >> "$GITHUB_STEP_SUMMARY" || true
+          grep -E "line [0-9]+:|What went wrong|Caused by:|error:" gradle-audit.log \
+            | head -n 60 | sed 's/^/::error::/' || true
+          tail -n 80 gradle-audit.log
           exit 1
 
       - name: Upload logs on failure

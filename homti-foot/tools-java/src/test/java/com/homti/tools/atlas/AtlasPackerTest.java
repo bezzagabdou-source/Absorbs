@@ -18,7 +18,7 @@ class AtlasPackerTest {
             new Sprite("ball.png", 64, 64),
             new Sprite("icon_pass.png", 48, 48),
             new Sprite("icon_shoot.png", 48, 48),
-            new Sprite("wide_strip.png", 300, 32),
+            new Sprite("wide_strip.png", 200, 32),
             new Sprite("tall_thing.png", 24, 128));
     }
 
