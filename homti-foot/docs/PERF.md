@@ -64,7 +64,50 @@ below target for 10 s → step up one step. Never oscillates more than once per 
 
 ## 5. Current measured results
 
-Filled by the Phase 1 gate — see the "Phase 1 gate report" section of
-`CHANGELOG.md`. Rules for reporting:
+### Phase 1 gate — 2026-12-17
+
+Runner: GitHub-Actions-class Linux x86-64 container (shared CPU, no GPU).
+Build: `Release`, `-O3`, single thread, CPU raster backend (the reference
+backend — Phase 4 replaces it with Vulkan/Metal). Command:
+`homti --bench 300 --size WxH --tier T`.
+
+| Config | frame mean | frame max | **sim mean** | **sim p95** | render | FPS | draws | tris | dropped | tier (final) | scale | peak RSS |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1280×720 medium | 133.8 ms | 787.7 ms | 0.006 ms | 0.006 ms | 132.9 ms | 7.5 | 23 | 1 553 | **0** | low | 0.60 | 10.7 MB |
+| 640×360 low | 36.4 ms | 212.5 ms | 0.003 ms | 0.003 ms | 35.7 ms | 27.5 | 23 | 1 553 | **0** | low | 0.70 | 5.9 MB |
+| 480×270 low | 21.7 ms | 99.2 ms | 0.003 ms | 0.003 ms | 21.2 ms | 46.1 | 23 | 1 553 | **0** | low | 1.00 | 5.0 MB |
+
+Reading these numbers:
+
+- **The simulation is effectively free.** `sim_ms_p95 = 0.006 ms` against a
+  4 ms budget is ~650× headroom with the Phase 1 scene (one capsule + ball).
+  The budget will be re-measured in Phase 3 when 10 players, the utility AI
+  and the house-rules engine are in — that is the number that matters.
+- **All frame cost is the software rasteriser**, which is expected: it is a
+  correctness reference for the RHI, not the shipping renderer. Cost scales
+  almost exactly with shaded pixels (720p → 360p → 270p), which is why the
+  governor's first lever is dynamic resolution.
+- **Draw calls (23) and triangles (1 553)** are far inside the Low-tier
+  budgets of ≤150 and ≤150 k.
+- **0 dropped ticks** at every resolution — the fixed step never fell behind,
+  even at 787 ms worst-case frame time (that frame was clamped, not repaid).
+- **Peak RSS 5–11 MB**, against a 300 MB budget. The overlay reports the same
+  number live (`mem` / `peak` rows).
+
+### Budget status
+
+| Budget | Limit | Measured | Status |
+|---|---|---|---|
+| Simulation step (p95) | ≤ 4 ms | 0.006 ms | **pass** (Phase 1 scene) |
+| Draw calls (Low) | ≤ 150 | 23 | **pass** |
+| Triangles (Low) | ≤ 150 k | 1 553 | **pass** |
+| Dropped ticks | 0 | 0 | **pass** |
+| Peak RSS (Low) | ≤ 300 MB | 10.7 MB | **pass** |
+| Frame time @30 fps | ≤ 33.3 ms | 21.7 ms @480×270 | **pass** (CPU backend) |
+| Frame time @60 fps | ≤ 16.6 ms | not yet (GPU backend pending) | Phase 4 |
+
+### Reporting rules
+
 - Always state device/runner, tier, resolution scale, and build type (Debug/Release).
 - "0 dropped ticks" and "no NaN" are pass/fail, not percentages.
+- Re-run `homti --bench 300` at each phase gate and replace this table.

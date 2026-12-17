@@ -52,7 +52,10 @@ struct Rig {
 
     math::Color pixel(int x, int y) const {
         const std::uint8_t* p = backend.pixels();
-        const std::size_t i = (static_cast<std::size_t>(y) * backend.width() + x) * 4;
+        const std::size_t i =
+            (static_cast<std::size_t>(y) * static_cast<std::size_t>(backend.width()) +
+             static_cast<std::size_t>(x)) *
+            4u;
         return {p[i] / 255.0f, p[i + 1] / 255.0f, p[i + 2] / 255.0f, 1.0f};
     }
 };

@@ -10,12 +10,15 @@
 //   homti --soak [matches]       long-running stability run
 //
 // Exit codes: 0 ok · 1 health check failed · 2 bad usage.
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "core/log.hpp"
+#include "core/memory.hpp"
 #include "core/version.hpp"
 #include "gameplay/game.hpp"
 #include "render/quality.hpp"
@@ -184,32 +187,47 @@ int main(int argc, char** argv) {
         const int frames = opt.frames > 0 ? opt.frames : 600;
         double sumSim = 0.0, sumRender = 0.0, sumFrame = 0.0;
         double maxFrame = 0.0;
+        std::vector<double> simSamples;
+        simSamples.reserve(static_cast<std::size_t>(frames));
         for (int i = 0; i < frames; ++i) {
             game.update(1.0 / 60.0);
             const homti::game::FrameReport& r = game.report();
             sumSim += static_cast<double>(r.simMs);
             sumRender += static_cast<double>(r.renderMs);
             sumFrame += static_cast<double>(r.frameMs);
+            simSamples.push_back(static_cast<double>(r.simMs));
             if (static_cast<double>(r.frameMs) > maxFrame) {
                 maxFrame = static_cast<double>(r.frameMs);
             }
         }
+        // p95 of the simulation step, the number the CPU budget is written on
+        std::sort(simSamples.begin(), simSamples.end());
+        const std::size_t p95Index =
+            simSamples.empty()
+                ? 0u
+                : static_cast<std::size_t>(0.95 * static_cast<double>(simSamples.size() - 1));
+        const double simP95 = simSamples.empty() ? 0.0 : simSamples[p95Index];
+
         const homti::game::FrameReport& r = game.report();
         std::printf(
             "{\"mode\":\"bench\",\"frames\":%d,\"frame_ms_mean\":%.3f,"
-            "\"frame_ms_max\":%.3f,\"sim_ms_mean\":%.3f,\"render_ms_mean\":%.3f,"
+            "\"frame_ms_max\":%.3f,\"sim_ms_mean\":%.3f,\"sim_ms_p95\":%.3f,"
+            "\"render_ms_mean\":%.3f,"
             "\"draws\":%d,\"tris\":%d,\"dropped\":%llu,\"tier\":\"%s\","
-            "\"resolution_scale\":%.2f,\"version\":\"%s\"}\n",
+            "\"resolution_scale\":%.2f,\"peak_rss_kb\":%llu,"
+            "\"version\":\"%s\"}\n",
             frames,
             sumFrame / frames,
             maxFrame,
             sumSim / frames,
+            simP95,
             sumRender / frames,
             r.drawCalls,
             r.triangles,
             static_cast<unsigned long long>(r.droppedTicks),
             homti::render::tierName(r.tier),
             static_cast<double>(r.resolutionScale),
+            static_cast<unsigned long long>(homti::memory::peakRSSBytes() / 1024u),
             homti::core::version());
     }
 

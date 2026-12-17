@@ -4,6 +4,7 @@
 // into a fixed ring the presentation layer drains (brief §A and §BG).
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 #include "core/hash.hpp"

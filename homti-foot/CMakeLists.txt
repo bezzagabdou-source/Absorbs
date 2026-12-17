@@ -43,7 +43,7 @@ if(MSVC)
     list(APPEND HOMTI_WARN_FLAGS /WX)
   endif()
 else()
-  set(HOMTI_WARN_FLAGS -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wdouble-promotion)
+  set(HOMTI_WARN_FLAGS -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Wdouble-promotion)
   if(HOMTI_WARNINGS_AS_ERRORS)
     list(APPEND HOMTI_WARN_FLAGS -Werror)
   endif()
@@ -88,6 +88,13 @@ target_compile_options(homti_engine PRIVATE ${HOMTI_WARN_FLAGS})
 
 if(HOMTI_ENABLE_SANITIZERS AND NOT MSVC)
   target_link_options(homti_engine PUBLIC -fsanitize=address,undefined)
+endif()
+
+if(MSVC)
+  # MSVC's CRT deprecates fopen/strtol-style calls (C4996) and windows.h
+  # injects min/max macros; both are noise under /WX, so silence them once
+  # for the whole project rather than per call site.
+  target_compile_definitions(homti_engine PUBLIC _CRT_SECURE_NO_WARNINGS NOMINMAX)
 endif()
 
 if(WIN32)

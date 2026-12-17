@@ -9,9 +9,12 @@
 #elif defined(__APPLE__)
 #include <mach/mach.h>
 #elif defined(_WIN32)
+// clang-format off
+// psapi.h requires windows.h first; include sorting would flip these.
 #define WIN32_LEAN_AND_MEAN
-#include <psapi.h>
 #include <windows.h>
+#include <psapi.h>
+// clang-format on
 #endif
 
 namespace homti::memory {

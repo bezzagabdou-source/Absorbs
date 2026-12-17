@@ -66,8 +66,8 @@ void RasterBackend::resize(int width, int height) {
         height = 1;
     width_ = width;
     height_ = height;
-    color_.assign(static_cast<std::size_t>(width_) * height_ * 4, 0);
-    depth_.assign(static_cast<std::size_t>(width_) * height_, 1.0f);
+    color_.assign(static_cast<std::size_t>(width_) * static_cast<std::size_t>(height_) * 4u, 0);
+    depth_.assign(static_cast<std::size_t>(width_) * static_cast<std::size_t>(height_), 1.0f);
 }
 
 void RasterBackend::beginFrame(const Camera& camera, const Scene& scene) {
@@ -137,7 +137,10 @@ void RasterBackend::drawSky(const Camera& camera) {
             }
 
             const Color out = linearToSrgb(acesTonemap(c, exposure_));
-            const std::size_t idx = (static_cast<std::size_t>(y) * width_ + x) * 4;
+            const std::size_t idx =
+                (static_cast<std::size_t>(y) * static_cast<std::size_t>(width_) +
+                 static_cast<std::size_t>(x)) *
+                4;
             color_[idx + 0] = static_cast<std::uint8_t>(out.r * 255.0f + 0.5f);
             color_[idx + 1] = static_cast<std::uint8_t>(out.g * 255.0f + 0.5f);
             color_[idx + 2] = static_cast<std::uint8_t>(out.b * 255.0f + 0.5f);
@@ -388,7 +391,8 @@ void RasterBackend::rasterTriangle(const ShadedVertex& v0,
                 continue;
 
             const float z = w0 * v0.z + w1 * v1.z + w2 * v2.z;
-            const std::size_t di = static_cast<std::size_t>(y) * width_ + x;
+            const std::size_t di = static_cast<std::size_t>(y) * static_cast<std::size_t>(width_) +
+                                   static_cast<std::size_t>(x);
             if (z + zBias >= depth_[di])
                 continue;
 
@@ -412,7 +416,8 @@ void RasterBackend::rasterTriangle(const ShadedVertex& v0,
 void RasterBackend::plot(int x, int y, float depth, const Color& c, float alpha, bool additive) {
     if (x < 0 || y < 0 || x >= width_ || y >= height_)
         return;
-    const std::size_t di = static_cast<std::size_t>(y) * width_ + x;
+    const std::size_t di = static_cast<std::size_t>(y) * static_cast<std::size_t>(width_) +
+                           static_cast<std::size_t>(x);
     const std::size_t ci = di * 4;
     auto to8 = [](float v) {
         return static_cast<std::uint8_t>(math::clampf(v, 0.0f, 1.0f) * 255.0f + 0.5f);
@@ -481,7 +486,8 @@ void RasterBackend::drawBlobShadow(float x, float z, float radius, float strengt
             const float d2 = dx * dx + dy * dy;
             if (d2 > 1.0f)
                 continue;
-            const std::size_t di = static_cast<std::size_t>(py) * width_ + px;
+            const std::size_t di = static_cast<std::size_t>(py) * static_cast<std::size_t>(width_) +
+                                   static_cast<std::size_t>(px);
             if (depth >= depth_[di])
                 continue;
             const float falloff = 1.0f - d2;
