@@ -16,16 +16,16 @@ run identically on Windows, macOS, Linux and the CI runners.
 From `homti-foot/tools-java` (Gradle 8.x, any JDK ≥ 17):
 
 ```sh
-gradle test                                   # unit tests
-gradle atlasPacker        --args="../art src/map/out/256"
-gradle mapExporter        --args="../data/maps/source.json ../data/maps/out.json"
-gradle localizationCompiler --args="../localization/strings.csv ../data/loc"
-gradle assetLicenseAuditor --args="../docs/ASSETS.md ../assets"
+gradle test                                     # unit tests
+gradle atlasPacker          --args="art out/atlas.png out/atlas.json 1024"
+gradle mapExporter          --args="data/maps out/maps"
+gradle localizationCompiler --args="localization/strings.csv data/loc"
+gradle assetLicenseAuditor  --args="docs/ASSETS.md assets"
 ```
 
-Each task's working directory is the **game root** (`homti-foot/`), so the
-`../` prefixes above are only needed when you invoke the tools with paths
-relative to `tools-java/`. `gradle run --args="..."` is not used — every tool
+Every task's working directory is the **game root** (`homti-foot/`), so the
+arguments above are paths as they appear in the repository, no matter where
+you invoke gradle from. `gradle run --args="..."` is not used — each tool
 declares its own `JavaExec` task.
 
 ## Contracts
