@@ -1,0 +1,134 @@
+cmake_minimum_required(VERSION 3.20)
+project(homti-foot VERSION 0.1.0 LANGUAGES CXX)
+
+# ---------------------------------------------------------------------------
+# options
+# ---------------------------------------------------------------------------
+option(HOMTI_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
+option(HOMTI_BUILD_TESTS "Build the unit test suite" ON)
+option(HOMTI_ENABLE_SANITIZERS "Build with ASan+UBSan (test builds)" OFF)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
+# version stamp from git when available
+set(HOMTI_GIT_SHA "unknown")
+find_package(Git QUIET)
+if(GIT_FOUND AND EXISTS "${CMAKE_SOURCE_DIR}/.git")
+  execute_process(COMMAND "${GIT_EXECUTABLE}" rev-parse --short HEAD
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    OUTPUT_VARIABLE HOMTI_GIT_SHA
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET)
+endif()
+
+# ---------------------------------------------------------------------------
+# warnings
+# ---------------------------------------------------------------------------
+set(HOMTI_WARN_FLAGS "")
+if(MSVC)
+  set(HOMTI_WARN_FLAGS /W4 /permissive-)
+  if(HOMTI_WARNINGS_AS_ERRORS)
+    list(APPEND HOMTI_WARN_FLAGS /WX)
+  endif()
+else()
+  set(HOMTI_WARN_FLAGS -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wdouble-promotion)
+  if(HOMTI_WARNINGS_AS_ERRORS)
+    list(APPEND HOMTI_WARN_FLAGS -Werror)
+  endif()
+  if(HOMTI_ENABLE_SANITIZERS)
+    list(APPEND HOMTI_WARN_FLAGS -fsanitize=address,undefined -fno-omit-frame-pointer)
+  endif()
+endif()
+
+# ---------------------------------------------------------------------------
+# engine library
+# ---------------------------------------------------------------------------
+set(HOMTI_SOURCES
+  src/core/log.cpp
+  src/core/profiler.cpp
+  src/ecs/world.cpp
+  src/input/input.cpp
+  src/physics/materials.cpp
+  src/physics/ball.cpp
+  src/character/locomotion.cpp
+  src/render/scene.cpp
+  src/render/camera.cpp
+  src/render/mesh.cpp
+  src/render/quality.cpp
+  src/render/raster.cpp
+  src/assets/loader.cpp
+  src/data/balance.cpp
+  src/gameplay/game.cpp
+)
+
+add_library(homti_engine STATIC ${HOMTI_SOURCES})
+target_include_directories(homti_engine PUBLIC
+  "${CMAKE_SOURCE_DIR}/src"
+  "${CMAKE_SOURCE_DIR}"
+)
+target_compile_definitions(homti_engine PUBLIC
+  HOMTI_VERSION="${PROJECT_VERSION}"
+  HOMTI_GIT_SHA="${HOMTI_GIT_SHA}"
+)
+target_compile_options(homti_engine PRIVATE ${HOMTI_WARN_FLAGS})
+
+if(HOMTI_ENABLE_SANITIZERS AND NOT MSVC)
+  target_link_options(homti_engine PUBLIC -fsanitize=address,undefined)
+endif()
+
+# ---------------------------------------------------------------------------
+# executable
+# ---------------------------------------------------------------------------
+add_executable(homti src/app/main.cpp)
+target_link_libraries(homti PRIVATE homti_engine)
+target_compile_options(homti PRIVATE ${HOMTI_WARN_FLAGS})
+
+# ---------------------------------------------------------------------------
+# tests
+# ---------------------------------------------------------------------------
+if(HOMTI_BUILD_TESTS)
+  enable_testing()
+  add_executable(homti_tests
+    tests/test_main.cpp
+    tests/test_math.cpp
+    tests/test_fixed_step.cpp
+    tests/test_rng.cpp
+    tests/test_ecs.cpp
+    tests/test_input.cpp
+    tests/test_ball.cpp
+    tests/test_quality.cpp
+    tests/test_assets.cpp
+    tests/test_locomotion.cpp
+    tests/test_render.cpp
+    tests/test_balance.cpp
+    tests/test_game_smoke.cpp
+  )
+  target_include_directories(homti_tests PRIVATE "${CMAKE_SOURCE_DIR}/third_party/catch2")
+  target_link_libraries(homti_tests PRIVATE homti_engine)
+  target_compile_options(homti_tests PRIVATE ${HOMTI_WARN_FLAGS})
+
+  add_test(NAME unit COMMAND homti_tests)
+  set_tests_properties(unit PROPERTIES
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    TIMEOUT 300)
+
+  add_test(NAME smoke COMMAND homti --smoke 600)
+  add_test(NAME bench COMMAND homti --bench 300)
+  add_test(NAME shot COMMAND homti --shot "${CMAKE_BINARY_DIR}/homti_shot.png" --size 640x360)
+  set_tests_properties(smoke bench shot PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
+endif()
+
+# ---------------------------------------------------------------------------
+# install / packaging
+# ---------------------------------------------------------------------------
+install(TARGETS homti RUNTIME DESTINATION bin)
+install(FILES "${CMAKE_SOURCE_DIR}/data/balance.json" DESTINATION share/homti-foot/data)
+install(DIRECTORY "${CMAKE_SOURCE_DIR}/docs" DESTINATION share/homti-foot)
+
+message(STATUS "homti-foot ${PROJECT_VERSION} (${HOMTI_GIT_SHA}) build=${CMAKE_BUILD_TYPE}")
