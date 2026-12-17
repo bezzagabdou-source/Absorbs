@@ -32,6 +32,11 @@ Updated at every phase gate (see `CHANGELOG.md`).
 - [x] iOS Xcode project + macOS CI recipe (workflow)
 - [x] Windows/MSVC CI workflow
 - [x] Automated unit + smoke tests on the packaged build (CTest)
+- [x] Balance JSON schema (`docs/schemas/balance.schema.json`) + schema tests
+- [x] `tools-java/`: `Json`, AtlasPacker, MapExporter, LocalizationCompiler,
+  AssetLicenseAuditor with JUnit tests (CI job `java-tools`)
+- [~] All 7 CI jobs green — `format`, `build` x4, `sanitizers`, `jni-glue`,
+  `ios`, `java-tools` green; `android-apk` iterating (Maven 429 retry added)
 - [ ] Gauntlet-style soak on a physical Android device (needs device runner)
 
 ## Phase 2 — Hero street map

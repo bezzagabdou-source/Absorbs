@@ -7,11 +7,33 @@ it. This file is updated in the same change that introduces the behaviour.
 
 ## [Unreleased]
 
-### Phase 2 — native shells (not started)
+### Phase 2 — native shells (in progress)
 
-- Android (Java 17 + JNI), iOS (Objective-C++), Windows (Win32) shells
-- `tools-java/`: AtlasPacker, MapExporter, LocalizationCompiler,
-  AssetLicenseAuditor (Gradle + JUnit, Temurin 17 on CI)
+- **Android shell** (`android/`): Java 17 + JNI over `src/bindings/c_api.h`,
+  Gradle/AGP 8.5.2, minSdk 24 / compileSdk 34, NDK 26.3.11579264,
+  `GameView`/`GameActivity`/`KeyMap`, 14 `Java_com_homti_foot_EngineBridge_*`
+  natives, vector launcher icon, APK artifact from CI.
+- **iOS shell** (`ios/`): Objective-C++ over the same C ABI,
+  `HOMTI_TARGET_IOS` CMake bundle target (`HomtiFoot`), `Info.plist`
+  (landscape, offline, full-screen), `CADisplayLink` clock, `CGImage` →
+  `CALayer.contents` present, finger ids via `NSMapTable`.
+- **CI** grew to 7 jobs: `format`, `build` (linux-gcc, linux-clang,
+  windows-msvc, macos-appleclang), `sanitizers`, `jni-glue`, `android`,
+  `ios`, `java-tools`.
+- **`tools-java/`**: a dependency-free `Json` reader/writer plus
+  `AtlasPacker`, `MapExporter`, `LocalizationCompiler` and
+  `AssetLicenseAuditor` (Gradle + JUnit 5, Temurin 17 on CI). `gradle test`
+  is green and the licence auditor runs against the real `docs/ASSETS.md`.
+
+### Fixed
+
+- `src/input/input.cpp` — no char-literal array subscripts; NDK clang
+  rejects them (`-Wchar-subscripts`), now enabled project-wide.
+- `src/assets/loader.cpp` — explicit `streampos` → `streamsize` cast so the
+  32-bit `armeabi-v7a` build stays clean under `-Wshorten-64-to-32`.
+- CI failure greps now exclude Gradle `> Task` lines and print the real
+  error as GitHub annotations, and the Android job retries transient Maven
+  `429` dependency fetches.
 
 ## [0.1.0] — 2026-12-17
 
