@@ -1,0 +1,60 @@
+# --- build -------------------------------------------------------------------
+build/
+cmake-build-*/
+out/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.ninja
+build.ninja
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dylib
+*.dll
+*.exe
+compile_commands.json
+.homti-cache/
+
+# --- generated test artifacts ------------------------------------------------
+homti_shot.png
+*.ppm
+*.raw
+soak_report.json
+bench_report.json
+
+# --- java tools --------------------------------------------------------------
+tools-java/.gradle/
+tools-java/build/
+tools-java/out/
+tools-java/.gradle-wrapper/
+*.class
+*.jar
+!tools-java/gradle/wrapper/*.jar
+
+# --- android -----------------------------------------------------------------
+android/.gradle/
+android/local.properties
+android/app/build/
+android/build/
+android/.cxx/
+*.apk
+*.aab
+*.keystore
+
+# --- ios ---------------------------------------------------------------------
+ios/build/
+ios/DerivedData/
+ios/*.xcworkspace/xcuserdata/
+ios/*.xcodeproj/xcuserdata/
+*.ipa
+
+# --- editors / OS ------------------------------------------------------------
+.cache/
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db

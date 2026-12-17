@@ -1,0 +1,48 @@
+---
+BasedOnStyle: Google
+Language: Cpp
+Standard: c++20
+
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 100
+AccessModifierOffset: -4
+NamespaceIndentation: None
+DerivePointerAlignment: false
+PointerAlignment: Left
+ReferenceAlignment: Left
+
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortLambdasOnASingleLine: Inline
+BreakBeforeBraces: Attach
+BreakConstructorInitializers: BeforeColon
+BreakBeforeTernaryOperators: true
+BreakStringLiterals: true
+BinPackArguments: false
+BinPackParameters: false
+
+SortIncludes: true
+IncludeBlocks: Preserve
+SortUsingDeclarations: true
+
+SpaceBeforeParens: ControlStatements
+SpaceAfterCStyleCast: false
+SpaceBeforeAssignmentOperators: true
+SpacesInParens: false
+SpacesBeforeTrailingComments: 1
+
+IndentCaseLabels: true
+IndentPPDirectives: None
+FixNamespaceComments: true
+SeparateDefinitionBlocks: Leave
+EmptyLineAfterAccessModifier: Never
+
+# HOMTI FOOT house style notes:
+#  * 4-space indent, 100 columns, left-aligned pointers
+#  * one statement per line, braces attached
+#  * includes sorted, groups preserved
