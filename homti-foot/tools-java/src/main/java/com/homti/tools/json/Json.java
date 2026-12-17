@@ -17,8 +17,10 @@ import java.util.Map;
 public final class Json {
 
     /** A parsed JSON value: Map, List, String, Double, Boolean or null. */
-    public sealed interface Value permits ObjectValue, ArrayValue, StringValue,
-        NumberValue, BoolValue, NullValue {
+    // Not `sealed`: the permits clause sits outside the interface body, so it
+    // cannot see the nested records declared inside it. The six records below
+    // are the only implementations, which is what mattered.
+    public interface Value {
 
         record ObjectValue(Map<String, Value> fields) implements Value {}
 

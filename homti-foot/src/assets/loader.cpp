@@ -76,7 +76,10 @@ LoadResult Loader::loadWithProgress(const std::string& path,
             const auto size = in.tellg();
             in.seekg(0, std::ios::beg);
             std::vector<std::uint8_t> data(static_cast<std::size_t>(size));
-            if (size > 0 && in.read(reinterpret_cast<char*>(data.data()), size)) {
+            // streampos is 64-bit everywhere but streamsize is 32-bit on
+            // armeabi-v7a: cast explicitly so -Wshorten-64-to-32 stays quiet.
+            if (size > 0 &&
+                in.read(reinterpret_cast<char*>(data.data()), static_cast<std::streamsize>(size))) {
                 stats_.bytesRead += static_cast<std::uint64_t>(size);
                 ++stats_.filesRead;
                 cache_[path] = CacheEntry{data, mtime};
