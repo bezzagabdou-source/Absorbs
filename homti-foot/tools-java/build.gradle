@@ -1,0 +1,70 @@
+// HOMTI FOOT — Java build/asset tools (brief: AtlasPacker, MapExporter,
+// LocalizationCompiler, AssetLicenseAuditor — Java 17+, Gradle + JUnit).
+//
+// Pure JDK: no image or JSON libraries, so the tools run anywhere a JRE
+// exists and the dependency audit stays trivial.
+plugins {
+    id 'java'
+    id 'application'
+}
+
+group = 'com.homti'
+version = '0.1.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+// Translation files and the tools themselves are UTF-8 (AR/FR/EN).
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+tasks.withType(Test).configureEach {
+    systemProperty 'file.encoding', 'UTF-8'
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+    testLogging {
+        events 'passed', 'failed', 'skipped'
+        exceptionFormat 'full'
+    }
+}
+
+// One runnable entry point per tool: `gradle atlasPacker --args="..."`.
+def tools = [
+    'atlasPacker'          : 'com.homti.tools.atlas.AtlasPacker',
+    'mapExporter'          : 'com.homti.tools.map.MapExporter',
+    'localizationCompiler' : 'com.homti.tools.loc.LocalizationCompiler',
+    'assetLicenseAuditor'  : 'com.homti.tools.audit.AssetLicenseAuditor',
+]
+
+tools.each { name, main ->
+    tasks.register(name, JavaExec) {
+        group = 'homti tools'
+        description = "Runs ${main}"
+        classpath = sourceSets.main.runtimeClasspath
+        mainClass = main
+        // working directory is the game root by convention
+        workingDir = projectDir.parentFile
+    }
+}
+
+// `gradle runAllTools --args` style entry kept for CI smoke runs.
+tasks.named('jar') {
+    manifest {
+        attributes 'Main-Class': 'com.homti.tools.audit.AssetLicenseAuditor'
+    }
+}

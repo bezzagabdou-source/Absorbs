@@ -43,8 +43,8 @@ ctest --test-dir build --output-on-failure
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | sources, GDD, decisions, task board, CI skeleton | **done** |
-| 1 | engine skeleton: ECS, fixed step, ball solver, renderer, tests | **green** (113 cases / 49 608 assertions) |
-| 2 | native shells (Android / iOS / Windows) + `tools-java/` | not started |
+| 1 | engine skeleton: ECS, fixed step, ball solver, renderer, tests | **green** (121 cases / 49 752 assertions) |
+| 2 | native shells (Android / iOS / Windows) + `tools-java/` | **in progress** — Android JNI + iOS shells and their CI jobs are pushed; `tools-java/` half-written |
 | 3 | match rules, utility AI, 5 maps, house rules | not started |
 | 4 | real RHI (Vulkan / Metal), animation, audio | not started |
 | 5–9 | content, localisation AR/FR/EN+RTL, polish, ship | not started |
@@ -57,6 +57,7 @@ ctest --test-dir build --output-on-failure
 | [`homti-foot/docs/SOURCES.md`](./homti-foot/docs/SOURCES.md) | every reused source: what / file / how used |
 | [`homti-foot/docs/DECISIONS.md`](./homti-foot/docs/DECISIONS.md) | architecture decision records |
 | [`homti-foot/docs/ASSETS.md`](./homti-foot/docs/ASSETS.md) | asset provenance and licences |
+| [`homti-foot/docs/schemas/balance.schema.json`](./homti-foot/docs/schemas/balance.schema.json) | JSON schema for `data/balance.json` |
 | [`homti-foot/docs/TASKBOARD.md`](./homti-foot/docs/TASKBOARD.md) | live task board |
 | [`homti-foot/docs/PERF.md`](./homti-foot/docs/PERF.md) | budgets and measured FPS per tier |
 | [`homti-foot/docs/TESTPLAN.md`](./homti-foot/docs/TESTPLAN.md) | test matrix and gate checklist |

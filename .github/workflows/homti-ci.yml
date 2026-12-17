@@ -302,3 +302,59 @@ jobs:
           path: build-ios/**/HomtiFoot.app
           if-no-files-found: error
           retention-days: 7
+
+  java-tools:
+    name: java-tools
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Unit tests
+        working-directory: homti-foot/tools-java
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle test --stacktrace 2>&1 | tee gradle-test.log \
+            | grep -nE "error:|FAILURE:|What went wrong|Execution failed|Caused by:|A problem occurred" \
+            | grep -vE "^[0-9]+:> Task" || true
+          if grep -q "BUILD SUCCESSFUL" gradle-test.log; then
+            echo "gradle test ok"
+            exit 0
+          fi
+          echo "::error::gradle test failed"
+          grep -nE "FAILED|expected|Exception" gradle-test.log | tail -n 40 >> "$GITHUB_STEP_SUMMARY" || true
+          exit 1
+
+      - name: Audit asset licences (real docs/ASSETS.md)
+        working-directory: homti-foot
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle -p tools-java assetLicenseAuditor --args="docs/ASSETS.md assets" 2>&1 | tee gradle-audit.log \
+            | grep -nE "error:|FAILURE:|What went wrong|Execution failed|Caused by:|A problem occurred|VIOLATION" \
+            | grep -vE "^[0-9]+:> Task" || true
+          if grep -q "AssetLicenseAudit ok" gradle-audit.log; then
+            echo "asset licence audit ok"
+            exit 0
+          fi
+          echo "::error::asset licence audit failed"
+          grep -nE "VIOLATION|violation" gradle-audit.log | tail -n 40 >> "$GITHUB_STEP_SUMMARY" || true
+          exit 1
+
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: java-tool-logs
+          path: |
+            homti-foot/tools-java/gradle-*.log
+            homti-foot/tools-java/build/reports/tests/**
+          if-no-files-found: ignore
+          retention-days: 7
