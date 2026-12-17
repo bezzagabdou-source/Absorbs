@@ -268,7 +268,11 @@ bool parseGlb(const std::uint8_t* data, std::size_t size, GlbModel& out, std::st
                 std::size_t stride = static_cast<std::size_t>(bv.value("byteStride", 0));
                 if (stride == 0)
                     stride = packed;
-                if (base + packed > binLen) {
+                // whole range, not just the first element: interleaved
+                // bufferViews (byteStride > packed) would overrun otherwise
+                const std::size_t count = static_cast<std::size_t>(v.count);
+                const std::size_t span = count == 0 ? 0 : (count - 1) * stride + packed;
+                if (base + span > binLen) {
                     if (error != nullptr)
                         *error = "glb accessor points outside the buffer";
                     return false;
