@@ -9,6 +9,13 @@ option(HOMTI_BUILD_TESTS "Build the unit test suite" ON)
 option(HOMTI_BUILD_APPS "Build the homti CLI executable" ON)
 option(HOMTI_ENABLE_SANITIZERS "Build with ASan+UBSan (test builds)" OFF)
 
+# True when cross-compiling for iOS (cmake -DCMAKE_SYSTEM_NAME=iOS -G Xcode).
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+  set(HOMTI_TARGET_IOS TRUE)
+else()
+  set(HOMTI_TARGET_IOS FALSE)
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -106,16 +113,50 @@ endif()
 # ---------------------------------------------------------------------------
 # executable (skipped when the engine is embedded, e.g. the Android shell)
 # ---------------------------------------------------------------------------
-if(HOMTI_BUILD_APPS)
+if(HOMTI_BUILD_APPS AND NOT HOMTI_TARGET_IOS)
   add_executable(homti src/app/main.cpp)
   target_link_libraries(homti PRIVATE homti_engine)
   target_compile_options(homti PRIVATE ${HOMTI_WARN_FLAGS})
 endif()
 
 # ---------------------------------------------------------------------------
+# iOS application bundle (only in an iOS cross-build)
+# ---------------------------------------------------------------------------
+if(HOMTI_BUILD_APPS AND HOMTI_TARGET_IOS)
+  add_executable(HomtiFoot MACOSX_BUNDLE
+    ios/HomtiFoot/main.mm
+    ios/HomtiFoot/GameViewController.mm
+    ios/HomtiFoot/EngineBridge.mm
+  )
+  target_link_libraries(HomtiFoot PRIVATE homti_engine
+    "-framework Foundation"
+    "-framework UIKit"
+    "-framework QuartzCore"
+    "-framework CoreGraphics"
+  )
+  # The shell is Objective-C++; the engine keeps the full strict flag set.
+  target_compile_options(HomtiFoot PRIVATE -fobjc-arc -Wall -Wextra)
+  set_target_properties(HomtiFoot PROPERTIES
+    MACOSX_BUNDLE TRUE
+    MACOSX_BUNDLE_BUNDLE_NAME "HOMTI FOOT"
+    MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+    MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/ios/Info.plist"
+    MACOSX_BUNDLE_LONG_VERSION_STRING "${PROJECT_VERSION}"
+    MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+    XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "com.homti.foot"
+    XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
+    XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET "14.0"
+    XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED "NO"
+    XCODE_ATTRIBUTE_CODE_SIGNING_REQUIRED "NO"
+    XCODE_ATTRIBUTE_CLANG_ENABLE_OBJC_ARC "YES"
+    XCODE_ATTRIBUTE_CLANG_CXX_LANGUAGE_STANDARD "c++20"
+  )
+endif()
+
+# ---------------------------------------------------------------------------
 # tests
 # ---------------------------------------------------------------------------
-if(HOMTI_BUILD_TESTS AND HOMTI_BUILD_APPS)
+if(HOMTI_BUILD_TESTS AND HOMTI_BUILD_APPS AND NOT HOMTI_TARGET_IOS)
   enable_testing()
   add_executable(homti_tests
     tests/test_main.cpp
@@ -160,7 +201,7 @@ endif()
 # ---------------------------------------------------------------------------
 # install / packaging
 # ---------------------------------------------------------------------------
-if(HOMTI_BUILD_APPS)
+if(HOMTI_BUILD_APPS AND NOT HOMTI_TARGET_IOS)
   install(TARGETS homti RUNTIME DESTINATION bin)
 endif()
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/data/balance.json" DESTINATION share/homti-foot/data)

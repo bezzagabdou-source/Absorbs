@@ -109,7 +109,7 @@ jobs:
             --output-on-failure \
             ${{ matrix.ctest_flags }} 2>&1 | tee test.log || {
             echo "::group::test failures"
-            grep -E "FAILED|Failed|assertion" test.log | head -80 | sed 's/^/::error::/'
+            grep -E "FAILED|assertion|error" test.log | grep -vE "^[0-9]+:>" | head -80 | sed 's/^/::error::/'
             echo "::endgroup::"
             exit 1
           }
@@ -233,8 +233,8 @@ jobs:
           set -o pipefail
           gradle :app:assembleDebug --stacktrace 2>&1 | tee build.log || {
             echo "::group::android build errors"
-            grep -E "error:|error: |FAILURE:|What went wrong|> " build.log \
-              | head -80 | sed 's/^/::error::/'
+            grep -nE "error:|FAILURE:|What went wrong|Execution failed|Caused by:|A problem occurred" \
+              build.log | grep -vE "^[0-9]+:> Task" | head -60 | sed 's/^/::error::/'
             echo "::endgroup::"
             exit 1
           }
@@ -244,5 +244,61 @@ jobs:
         with:
           name: homti-foot-debug-apk
           path: homti-foot/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  # --------------------------------------------------------------------------
+  # iOS: CMake generates the Xcode project and builds the app bundle for the
+  # simulator SDK (Phase 1 gate: "iOS project compiles on macOS CI").
+  # --------------------------------------------------------------------------
+  ios:
+    name: ios-xcode
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure an Xcode project for the iOS simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S homti-foot -B build-ios -G Xcode \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_SYSROOT=iphonesimulator \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \
+            -DHOMTI_WARNINGS_AS_ERRORS=ON \
+            -DHOMTI_BUILD_TESTS=OFF
+
+      - name: Build the app bundle
+        shell: bash
+        run: |
+          set -o pipefail
+          cmake --build build-ios --config Release --target HomtiFoot \
+            2>&1 | tee build.log || {
+              echo "::group::ios build errors"
+              grep -E "error:|Error:|FAILED" build.log | head -80 | sed 's/^/::error::/'
+              echo "::endgroup::"
+              exit 1
+            }
+
+      - name: Verify the bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP=$(find build-ios -maxdepth 5 -name "HomtiFoot.app" -type d | head -1)
+          if [ -z "$APP" ]; then
+            echo "::error::HomtiFoot.app was not produced"
+            exit 1
+          fi
+          echo "bundle: $APP"
+          ls -la "$APP"
+          test -f "$APP/Info.plist" || { echo "::error::Info.plist missing"; exit 1; }
+          test -x "$APP/HomtiFoot" || { echo "::error::executable missing"; exit 1; }
+          file "$APP/HomtiFoot"
+
+      - name: Upload app bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: homti-foot-ios-simulator
+          path: build-ios/**/HomtiFoot.app
           if-no-files-found: error
           retention-days: 7
