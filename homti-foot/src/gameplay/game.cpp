@@ -216,12 +216,12 @@ void Game::buildScene() {
     CarProp props[2];
     {
         const char* modelPath[2] = {"assets/models/sedan.glb", "assets/models/suv.glb"};
-        const char* embedded[2] = {render::kSedanGlbBase64, render::kSuvGlbBase64};
+        const std::string* embedded[2] = {&render::sedanGlbBase64(), &render::suvGlbBase64()};
         for (int p = 0; p < 2; ++p) {
             render::GlbModel model;
             std::string err;
             if (!render::loadGlb(modelPath[p], model, &err) &&
-                !render::loadGlbBase64(embedded[p], model, &err)) {
+                !render::loadGlbBase64(*embedded[p], model, &err)) {
                 log::warn("scene", "car model unavailable (%s): %s", modelPath[p], err.c_str());
                 continue;
             }

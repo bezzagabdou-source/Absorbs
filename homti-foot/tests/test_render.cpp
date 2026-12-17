@@ -264,7 +264,7 @@ TEST_CASE("the embedded glb copy matches the vendored file") {
     GlbModel fromEmbedded;
     std::string err;
     REQUIRE(loadGlb("assets/models/sedan.glb", fromFile, &err));
-    REQUIRE(loadGlbBase64(kSedanGlbBase64, fromEmbedded, &err));
+    REQUIRE(loadGlbBase64(sedanGlbBase64(), fromEmbedded, &err));
     REQUIRE(fromEmbedded.mesh.vertices.size() == fromFile.mesh.vertices.size());
     REQUIRE(fromEmbedded.mesh.indices.size() == fromFile.mesh.indices.size());
     REQUIRE(fromEmbedded.size().z == Approx(fromFile.size().z));
