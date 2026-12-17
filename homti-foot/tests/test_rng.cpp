@@ -58,7 +58,7 @@ TEST_CASE("gaussian has roughly zero mean and unit-ish deviation") {
     double sumSq = 0.0;
     const int n = 20000;
     for (int i = 0; i < n; ++i) {
-        const double g = r.gaussian();
+        const double g = static_cast<double>(r.gaussian());
         sum += g;
         sumSq += g * g;
     }

@@ -104,6 +104,10 @@ Balance loadBalance(const std::string& path) {
             b.locomotion.staminaMax = getf(j, "stamina_max", b.locomotion.staminaMax, b);
             b.locomotion.staminaDrain = getf(j, "stamina_drain", b.locomotion.staminaDrain, b);
             b.locomotion.staminaRegen = getf(j, "stamina_regen", b.locomotion.staminaRegen, b);
+            b.locomotion.staminaExhaustedAt =
+                getf(j, "stamina_exhausted_at", b.locomotion.staminaExhaustedAt, b);
+            b.locomotion.staminaRecoveredAt =
+                getf(j, "stamina_recovered_at", b.locomotion.staminaRecoveredAt, b);
             b.locomotion.capsuleRadius = getf(j, "capsule_radius", b.locomotion.capsuleRadius, b);
         }
 

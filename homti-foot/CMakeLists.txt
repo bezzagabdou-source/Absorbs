@@ -132,6 +132,7 @@ if(HOMTI_BUILD_TESTS AND HOMTI_BUILD_APPS)
     tests/test_balance.cpp
     tests/test_game_smoke.cpp
     tests/test_c_api.cpp
+    tests/test_schema.cpp
   )
   target_include_directories(homti_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/catch2")
   target_link_libraries(homti_tests PRIVATE homti_engine)

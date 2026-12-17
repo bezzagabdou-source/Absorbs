@@ -1,5 +1,5 @@
 {
-  "$schema": "./schemas/balance.schema.json",
+  "$schema": "../docs/schemas/balance.schema.json",
   "_comment": "HOMTI FOOT balance — editable without recompiling. Sources: brief appendix D, open-soccer constants.ts, OpenPitchbox consts.gd (docs/SOURCES.md).",
   "physics": {
     "ball": {
@@ -37,6 +37,8 @@
     "stamina_max": 100.0,
     "stamina_drain": 14.0,
     "stamina_regen": 9.0,
+    "stamina_exhausted_at": 5.0,
+    "stamina_recovered_at": 15.0,
     "capsule_radius": 0.32
   },
   "controls": {

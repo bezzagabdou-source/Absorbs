@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homti.foot/schemas/balance.schema.json",
+  "title": "HOMTI FOOT balance",
+  "description": "Runtime tunables for the engine. Loaded by src/data/balance.cpp at boot; every key is optional and falls back to the compiled-in default, but a missing key is recorded as a warning. Sources: brief appendix D, open-soccer constants.ts, OpenPitchbox consts.gd (docs/SOURCES.md).",
+  "type": "object",
+  "required": ["physics", "player", "controls", "camera", "match"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "_comment": { "type": "string" },
+
+    "physics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ball": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mass_kg", "radius_m", "gravity_mps2"],
+          "properties": {
+            "mass_kg": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+            "radius_m": { "type": "number", "exclusiveMinimum": 0, "maximum": 0.5 },
+            "drag_coefficient": { "type": "number", "minimum": 0, "maximum": 2 },
+            "magnus_coefficient": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.5,
+              "description": "a = k * (omega x v), tuned to 0.012 (docs/PERF.md, playtest)"
+            },
+            "gravity_mps2": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 30,
+              "description": "16 m/s^2 — arcade feel, deliberately heavier than Earth"
+            },
+            "max_speed_mps": { "type": "number", "exclusiveMinimum": 0, "maximum": 80 },
+            "max_step_m": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+            "air_damping": { "type": "number", "minimum": 0, "maximum": 1 },
+            "spin_decay": { "type": "number", "minimum": 0, "maximum": 10 },
+            "max_spin_rad": { "type": "number", "minimum": 0, "maximum": 500 },
+            "sleep_speed": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "surfaces": {
+          "type": "object",
+          "description": "restitution, friction (Coulomb mu) and rolling resistance (mu_rr, deceleration = mu_rr * g)",
+          "additionalProperties": false,
+          "required": ["asphalt", "dirt"],
+          "patternProperties": {
+            "^[a-z_]+$": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["restitution", "friction", "rolling_resistance"],
+              "properties": {
+                "restitution": { "type": "number", "minimum": 0, "maximum": 1 },
+                "friction": { "type": "number", "minimum": 0, "maximum": 2 },
+                "rolling_resistance": { "type": "number", "minimum": 0, "maximum": 1 }
+              }
+            }
+          }
+        }
+      }
+    },
+
+    "player": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["walk_speed", "jog_speed", "sprint_speed"],
+      "properties": {
+        "walk_speed": { "type": "number", "exclusiveMinimum": 0, "maximum": 20 },
+        "jog_speed": { "type": "number", "exclusiveMinimum": 0, "maximum": 20 },
+        "sprint_speed": { "type": "number", "exclusiveMinimum": 0, "maximum": 30 },
+        "acceleration": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 },
+        "deceleration": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 },
+        "turn_rate_rad": { "type": "number", "exclusiveMinimum": 0, "maximum": 40 },
+        "stamina_max": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 },
+        "stamina_drain": { "type": "number", "minimum": 0, "maximum": 200 },
+        "stamina_regen": { "type": "number", "minimum": 0, "maximum": 200 },
+        "stamina_exhausted_at": {
+          "type": "number",
+          "minimum": 0,
+          "description": "sprint latches OFF at or below this"
+        },
+        "stamina_recovered_at": {
+          "type": "number",
+          "minimum": 0,
+          "description": "and only latches back ON at or above this (hysteresis)"
+        },
+        "capsule_radius": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+      }
+    },
+
+    "controls": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "charge_full_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 3 },
+        "input_buffer_s": { "type": "number", "minimum": 0, "maximum": 1 },
+        "dead_zone": { "type": "number", "minimum": 0, "maximum": 0.5 },
+        "hold_threshold_s": { "type": "number", "minimum": 0, "maximum": 1 },
+        "double_tap_window_s": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+
+    "camera": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fov_deg": { "type": "number", "minimum": 20, "maximum": 120 },
+        "follow_distance": { "type": "number", "exclusiveMinimum": 0, "maximum": 60 },
+        "follow_height": { "type": "number", "minimum": 0, "maximum": 40 },
+        "lateral_offset": { "type": "number", "minimum": -30, "maximum": 30 },
+        "look_ahead": { "type": "number", "minimum": 0, "maximum": 20 }
+      }
+    },
+
+    "match": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tick_hz": {
+          "type": "integer",
+          "minimum": 30,
+          "maximum": 240,
+          "description": "fixed simulation rate; 60 is the shipping value"
+        },
+        "goal_width_m": { "type": "number", "exclusiveMinimum": 0, "maximum": 40 },
+        "goal_height_m": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+        "map_length_m": { "type": "number", "exclusiveMinimum": 0, "maximum": 200 },
+        "map_width_m": { "type": "number", "exclusiveMinimum": 0, "maximum": 120 },
+        "car_pass_min_s": { "type": "number", "minimum": 0, "maximum": 600 },
+        "car_pass_max_s": { "type": "number", "minimum": 0, "maximum": 600 }
+      }
+    },
+
+    "ai": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Phase 3: utility AI at a 10 Hz decision tick (brief appendix F)",
+      "properties": {
+        "decision_hz": { "type": "integer", "minimum": 1, "maximum": 30 },
+        "utility_weights": { "type": "object" }
+      }
+    }
+  }
+}

@@ -212,9 +212,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "ndk;26.3.11579264" "cmake;3.22.1" \
-                     "platforms;android-34" "build-tools;34.0.0"
+          # sdkmanager is not always on PATH; resolve it explicitly.
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK_ROOT" || { echo "::error::ANDROID_HOME not set on runner"; exit 1; }
+          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | head -1 || true)
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER=$(command -v sdkmanager || true)
+          fi
+          test -n "$SDKMANAGER" || { echo "::error::sdkmanager not found under $SDK_ROOT"; exit 1; }
+          echo "using $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" --install \
+            "ndk;26.3.11579264" "cmake;3.22.1" \
+            "platforms;android-34" "build-tools;34.0.0"
 
       - name: Assemble debug APK
         working-directory: homti-foot/android

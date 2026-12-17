@@ -119,7 +119,7 @@ TEST_CASE("governor ignores non-positive frame times") {
     g.reset(Tier::Medium);
     REQUIRE_FALSE(g.update(0.0f, 16.666f));
     REQUIRE_FALSE(g.update(-5.0f, 16.666f));
-    REQUIRE_FALSE(g.update(std::nan(""), 16.666f));
+    REQUIRE_FALSE(g.update(static_cast<float>(std::nan("")), 16.666f));
 }
 
 TEST_CASE("reset restores the initial tier and counters") {
