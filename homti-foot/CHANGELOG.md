@@ -7,6 +7,27 @@ it. This file is updated in the same change that introduces the behaviour.
 
 ## [Unreleased]
 
+### Visual upgrade — textured street (Phase 1 scene)
+
+- **Procedural texture pipeline** (`src/render/textures.{hpp,cpp}`): seeded
+  256² generators for cracked asphalt, a windowed facade grid (lit and unlit),
+  concrete and dirt, each followed by a box-filtered mip chain. No image files
+  and no third-party pixels — every surface is generated at scene reset.
+- **RHI-level sampling**: `render::Texture` plus `Material::albedoMap` /
+  `uvTiling`, nearest sampling with a per-triangle mip level picked from the
+  UV/screen area ratio, perspective-correct UVs, and distance fog mixed per
+  pixel *after* the texture so the haze colour is never multiplied by the
+  albedo.
+- **Street dressing**: kerb widened into a raised 1.5 m sidewalk, roof and end
+  caps so the window tile never shows on top of the blocks, goal stones with
+  `BoxCollider`s (the GDD's goalposts), lamps and trees moved onto their own
+  pavements, ground plane trimmed to the street width (removes ~8 % of shaded
+  pixels).
+- **Measured cost** (same-machine A/B, `--bench`, 640×360 low): baseline
+  `e8f56e7` 50.9 ms → 66.9 ms, of which textures ≈3 ms; 33 draws / 1.4 k
+  triangles / 7.2 MB peak RSS stay far inside the Low-tier budgets. Full
+  breakdown in `docs/PERF.md` §5.
+
 ### Phase 2 — native shells (in progress)
 
 - **Android shell** (`android/`): Java 17 + JNI over `src/bindings/c_api.h`,

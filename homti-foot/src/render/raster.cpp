@@ -1,6 +1,7 @@
 #include "render/raster.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 #include "core/profiler.hpp"
@@ -53,6 +54,57 @@ Color linearToSrgb(Color c) {
     return {enc(c.r), enc(c.g), enc(c.b), c.a};
 }
 
+/// Nearest sample on the chosen mip level. Sizes are powers of two, so the
+/// repeat wrap is a single mask — this is the hot path of the renderer and
+/// must stay branch-light (one level is picked per triangle, not per pixel).
+Color sampleTexture(const Texture& t, float u, float v, int level) {
+    const std::uint8_t* data = t.rgba.data();
+    int size = t.width;
+    if (level > 0 && level <= static_cast<int>(t.mips.size())) {
+        const Texture::Mip& mip = t.mips[static_cast<std::size_t>(level - 1)];
+        data = mip.rgba.data();
+        size = mip.size;
+    }
+    if (size < 2 || data == nullptr)
+        return {1.0f, 1.0f, 1.0f, 1.0f};
+
+    const int mask = size - 1;
+    const int x = static_cast<int>(u * static_cast<float>(size)) & mask;
+    const int y = static_cast<int>(v * static_cast<float>(size)) & mask;
+    const std::size_t i = (static_cast<std::size_t>(y) * static_cast<std::size_t>(size) +
+                           static_cast<std::size_t>(x)) *
+                          4u;
+    return {data[i] / 255.0f, data[i + 1] / 255.0f, data[i + 2] / 255.0f, 1.0f};
+}
+
+/// Area-based mip selection: how many texels does one pixel cover on this
+/// triangle? Chosen once per triangle so the pixel loop stays cheap.
+} // namespace
+
+int RasterBackend::pickMipLevel(const Texture& t,
+                                const ShadedVertex& a,
+                                const ShadedVertex& b,
+                                const ShadedVertex& c) {
+    const float su1 = b.u - a.u;
+    const float sv1 = b.v - a.v;
+    const float su2 = c.u - a.u;
+    const float sv2 = c.v - a.v;
+    const float uvArea = math::absv(su1 * sv2 - su2 * sv1) * static_cast<float>(t.width) *
+                         static_cast<float>(t.height);
+    const float screenArea =
+        math::absv((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) * 0.5f;
+    const float texelsPerPixel = std::sqrt(uvArea / math::maxf(screenArea, 1.0f));
+    if (texelsPerPixel <= 1.0f)
+        return 0;
+    int level = static_cast<int>(std::log2(texelsPerPixel));
+    const int maxLevel = static_cast<int>(t.mips.size());
+    if (level > maxLevel)
+        level = maxLevel;
+    return level < 0 ? 0 : level;
+}
+
+namespace {
+
 std::uint32_t hash3(int x, int y, int z) {
     std::uint32_t h = static_cast<std::uint32_t>(x) * 73856093u ^
                       static_cast<std::uint32_t>(y) * 19349663u ^
@@ -84,6 +136,7 @@ void RasterBackend::beginFrame(const Camera& camera, const Scene& scene) {
     view_ = camera.view();
     proj_ = camera.projection(static_cast<float>(width_) / static_cast<float>(height_));
     camPos_ = camera.position();
+    scene_ = &scene;
     sky_ = scene.sky();
     key_ = scene.keyLight();
     for (int i = 0; i < kMaxPointLights; ++i)
@@ -159,7 +212,8 @@ Color RasterBackend::shadeVertex(const Vec3& worldPos,
                                  const Vec3& normal,
                                  const Color& albedo,
                                  const Material& mat,
-                                 const Vec3& viewPos) const {
+                                 const Vec3& viewPos,
+                                 float& outFog) const {
     const Vec3 n = normal.normalized();
     const Vec3 toCam = (camPos_ - worldPos).normalized();
 
@@ -218,12 +272,10 @@ Color RasterBackend::shadeVertex(const Vec3& worldPos,
         result.b += mat.emissive.b * mat.emissiveIntensity;
     }
 
-    // distance haze
+    // distance haze is mixed per pixel (after the texture sample) so a
+    // textured surface is not hazed twice
     const float dist = viewPos.length();
-    const float fog = 1.0f - std::exp(-sky_.fogDensity * dist);
-    result.r = math::lerpf(result.r, sky_.fogColor.r, fog);
-    result.g = math::lerpf(result.g, sky_.fogColor.g, fog);
-    result.b = math::lerpf(result.b, sky_.fogColor.b, fog);
+    outFog = 1.0f - std::exp(-sky_.fogDensity * dist);
 
     return {result.r, result.g, result.b, 1.0f};
 }
@@ -232,6 +284,10 @@ void RasterBackend::draw(const Mesh& mesh, const math::Mat4& xform, const Materi
     if (mesh.empty())
         return;
     ++stats_.drawCalls;
+
+    tex_ = nullptr;
+    if (material.albedoMap >= 0 && scene_ != nullptr)
+        tex_ = scene_->texture(material.albedoMap);
 
     const int vcount = static_cast<int>(mesh.vertices.size());
     scratchWorld_.resize(static_cast<std::size_t>(vcount));
@@ -250,7 +306,8 @@ void RasterBackend::draw(const Mesh& mesh, const math::Mat4& xform, const Materi
                            v.color.g * material.albedo.g,
                            v.color.b * material.albedo.b,
                            1.0f};
-        const Color lit = shadeVertex(world, nrm, albedo, material, view);
+        float fog = 0.0f;
+        const Color lit = shadeVertex(world, nrm, albedo, material, view, fog);
 
         // project
         const float cw =
@@ -269,6 +326,9 @@ void RasterBackend::draw(const Mesh& mesh, const math::Mat4& xform, const Materi
         sv.z = cz * invW;
         sv.invW = invW;
         sv.c = lit;
+        sv.u = v.u * material.uvTiling.x;
+        sv.v = v.v * material.uvTiling.y;
+        sv.fog = fog;
         scratchShaded_[static_cast<std::size_t>(i)] = sv;
     }
 
@@ -331,6 +391,9 @@ void RasterBackend::draw(const Mesh& mesh, const math::Mat4& xform, const Materi
                     cp[n] = pts[a] + (pts[b] - pts[a]) * t;
                     cs[n] = ShadedVertex{};
                     cs[n].c = math::lerp(sv[a].c, sv[b].c, t);
+                    cs[n].u = math::lerpf(sv[a].u, sv[b].u, t);
+                    cs[n].v = math::lerpf(sv[a].v, sv[b].v, t);
+                    cs[n].fog = math::lerpf(sv[a].fog, sv[b].fog, t);
                     // screen position re-projected from the clipped view point
                     const float cw = proj_.m[3] * cp[n].x + proj_.m[7] * cp[n].y +
                                      proj_.m[11] * cp[n].z + proj_.m[15];
@@ -385,6 +448,16 @@ void RasterBackend::rasterTriangle(const ShadedVertex& v0,
 
     const float invArea = 1.0f / area;
     const float zBias = -1e-5f;
+    // Hoisted out of the pixel loop: plot() writes bytes, and a byte store
+    // may alias any member under the strict-aliasing rules, which would force
+    // a reload of every member on every pixel.
+    const Texture* const tex = tex_;
+    const Color fogColor = sky_.fogColor;
+    const float exposure = exposure_;
+    // Counted in a local and folded into stats_ once: a per-pixel member
+    // increment would have to be reloaded after every plot() byte store.
+    int pixels = 0;
+    const int mipLevel = (tex != nullptr) ? pickMipLevel(*tex, v0, v1, v2) : 0;
 
     for (int y = minY; y <= maxY; ++y) {
         const float py = static_cast<float>(y) + 0.5f;
@@ -411,12 +484,27 @@ void RasterBackend::rasterTriangle(const ShadedVertex& v0,
             c.r = (v0.c.r * iw0 + v1.c.r * iw1 + v2.c.r * iw2) * invSum;
             c.g = (v0.c.g * iw0 + v1.c.g * iw1 + v2.c.g * iw2) * invSum;
             c.b = (v0.c.b * iw0 + v1.c.b * iw1 + v2.c.b * iw2) * invSum;
+            const float fog = (v0.fog * iw0 + v1.fog * iw1 + v2.fog * iw2) * invSum;
 
-            const Color out = linearToSrgb(acesTonemap(c, exposure_));
+            if (tex != nullptr) {
+                const float u = (v0.u * iw0 + v1.u * iw1 + v2.u * iw2) * invSum;
+                const float v = (v0.v * iw0 + v1.v * iw1 + v2.v * iw2) * invSum;
+                const Color texel = sampleTexture(*tex, u, v, mipLevel);
+                c.r *= texel.r;
+                c.g *= texel.g;
+                c.b *= texel.b;
+            }
+
+            c.r = math::lerpf(c.r, fogColor.r, fog);
+            c.g = math::lerpf(c.g, fogColor.g, fog);
+            c.b = math::lerpf(c.b, fogColor.b, fog);
+
+            const Color out = linearToSrgb(acesTonemap(c, exposure));
             plot(x, y, z, out, 1.0f, additive);
-            ++stats_.pixelsShaded;
+            ++pixels;
         }
     }
+    stats_.pixelsShaded += pixels;
 }
 
 void RasterBackend::plot(int x, int y, float depth, const Color& c, float alpha, bool additive) {

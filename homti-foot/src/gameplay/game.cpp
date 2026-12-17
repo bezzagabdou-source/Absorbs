@@ -8,6 +8,7 @@
 #include "core/memory.hpp"
 #include "core/profiler.hpp"
 #include "core/version.hpp"
+#include "render/textures.hpp"
 
 namespace homti::game {
 namespace {
@@ -21,6 +22,16 @@ constexpr const char* kVersionBanner = "HOMTI FOOT";
 render::Material matSolid(math::Color albedo, float roughness = 0.85f) {
     render::Material m;
     m.albedo = albedo;
+    m.roughness = roughness;
+    return m;
+}
+
+/// Textured surface: the texture IS the albedo, tint stays white.
+render::Material matTex(int textureId, math::Vec2 tiling, float roughness = 0.9f) {
+    render::Material m;
+    m.albedo = {1.0f, 1.0f, 1.0f, 1.0f};
+    m.albedoMap = textureId;
+    m.uvTiling = tiling;
     m.roughness = roughness;
     return m;
 }
@@ -99,8 +110,8 @@ void Game::resetScene() {
 
 void Game::buildScene() {
     // --- meshes ------------------------------------------------------------
-    meshGround_ = scene_.addMesh(render::makePlane(
-        balance_.mapLengthM + 6.0f, balance_.mapWidthM + 6.0f, math::Color{1, 1, 1, 1}));
+    meshGround_ = scene_.addMesh(
+        render::makePlane(balance_.mapLengthM + 6.0f, balance_.mapWidthM, math::Color{1, 1, 1, 1}));
     meshBox_ = scene_.addMesh(render::makeBox(1.0f, 1.0f, 1.0f, math::Color{1, 1, 1, 1}));
     meshSphere_ = scene_.addMesh(render::makeSphere(1.0f, 16, 12, math::Color{1, 1, 1, 1}));
     meshCapsule_ = scene_.addMesh(render::makeCapsule(0.32f, 0.55f, 12, math::Color{1, 1, 1, 1}));
@@ -125,24 +136,53 @@ void Game::buildScene() {
 
     const float halfLen = balance_.mapLengthM * 0.5f;
     const float halfWid = balance_.mapWidthM * 0.5f;
+    // Kerb + raised sidewalk: the wall now stands 1.5 m behind the street
+    // edge, so lamps, trees and the facade are visible instead of buried
+    // inside the block (docs/GDD.md: street width, kerb, sidewalk).
+    const float walkOuter = halfWid + 1.5f;
+
+    // --- procedural surface textures (generated once per scene reset) ------
+    const int texAsphalt = scene_.addTexture(render::makeAsphaltTexture());
+    const int texFacade = scene_.addTexture(render::makeFacadeTexture(256, false));
+    const int texFacadeLit = scene_.addTexture(render::makeFacadeTexture(256, true));
+    const int texConcrete = scene_.addTexture(render::makeConcreteTexture());
 
     // --- ground ------------------------------------------------------------
     {
         render::Instance inst;
         inst.meshId = meshGround_;
         inst.xform = Mat4::translation({0.0f, 0.0f, 0.0f});
-        inst.material = matSolid(math::Color{0.22f, 0.21f, 0.22f, 1.0f}, 0.92f);
+        inst.material = matTex(texAsphalt, {8.0f, 4.0f}, 0.92f);
         scene_.addInstance(inst);
     }
 
-    // --- side walls (the concrete blocks) ----------------------------------
+    // --- side walls (the residential blocks) -------------------------------
     for (int side = 0; side < 2; ++side) {
-        const float z = (side == 0 ? -1.0f : 1.0f) * (halfWid + 1.6f);
+        const float z = (side == 0 ? -1.0f : 1.0f) * (walkOuter + 1.6f);
         render::Instance inst;
         inst.meshId = meshBox_;
         inst.xform = Mat4::translation({0.0f, 4.0f, z}) * Mat4::scale({halfLen + 2.0f, 4.0f, 1.6f});
-        inst.material = matSolid(math::Color{0.52f, 0.48f, 0.42f, 1.0f}, 0.95f);
+        // the lamp side carries warm lit windows, the far side stays dusk-blue
+        inst.material = matTex(side == 0 ? texFacadeLit : texFacade, {13.0f, 3.0f}, 0.9f);
         scene_.addInstance(inst);
+
+        // roof + end caps: the window tile must not show on the top and on
+        // the short ends of the block (they face down the street)
+        render::Instance roof;
+        roof.meshId = meshBox_;
+        roof.xform =
+            Mat4::translation({0.0f, 8.2f, z}) * Mat4::scale({halfLen + 2.1f, 0.22f, 1.7f});
+        roof.material = matTex(texConcrete, {13.0f, 1.0f}, 0.95f);
+        scene_.addInstance(roof);
+
+        for (int end = 0; end < 2; ++end) {
+            const float ex = (end == 0 ? -1.0f : 1.0f) * (halfLen + 2.0f);
+            render::Instance cap;
+            cap.meshId = meshBox_;
+            cap.xform = Mat4::translation({ex, 4.1f, z}) * Mat4::scale({0.18f, 4.1f, 1.72f});
+            cap.material = matTex(texConcrete, {1.0f, 3.0f}, 0.95f);
+            scene_.addInstance(cap);
+        }
 
         physics::BoxCollider box;
         box.min = {-halfLen - 2.0f, 0.0f, z - 1.6f};
@@ -151,13 +191,13 @@ void Game::buildScene() {
         collision_.add(box);
     }
 
-    // --- kerbs -------------------------------------------------------------
+    // --- kerb + raised sidewalk --------------------------------------------
     for (int side = 0; side < 2; ++side) {
-        const float z = (side == 0 ? -1.0f : 1.0f) * (halfWid + 0.15f);
+        const float z = (side == 0 ? -1.0f : 1.0f) * (halfWid + 0.75f);
         render::Instance inst;
         inst.meshId = meshBox_;
-        inst.xform = Mat4::translation({0.0f, 0.06f, z}) * Mat4::scale({halfLen, 0.06f, 0.3f});
-        inst.material = matSolid(math::Color{0.55f, 0.53f, 0.48f, 1.0f}, 0.95f);
+        inst.xform = Mat4::translation({0.0f, 0.06f, z}) * Mat4::scale({halfLen, 0.06f, 0.75f});
+        inst.material = matTex(texConcrete, {16.0f, 1.0f}, 0.95f);
         scene_.addInstance(inst);
     }
 
@@ -196,7 +236,7 @@ void Game::buildScene() {
     // --- street lamps ------------------------------------------------------
     const float lampX[3] = {-10.0f, 0.5f, 10.5f};
     for (int i = 0; i < 3; ++i) {
-        const float z = -halfWid - 0.6f;
+        const float z = -(halfWid + 0.75f); // centre of the sidewalk
         render::Instance pole;
         pole.meshId = meshCylinder_;
         pole.xform = Mat4::translation({lampX[i], 2.6f, z}) * Mat4::scale({0.09f, 2.6f, 0.09f});
@@ -225,10 +265,10 @@ void Game::buildScene() {
         pl.fake = (i == 2);
     }
 
-    // --- trees at the far end ----------------------------------------------
+    // --- trees at the far end (opposite sidewalk, clear of the lamps) ------
     for (int i = 0; i < 2; ++i) {
         const float x = halfLen - 1.0f - static_cast<float>(i) * 3.0f;
-        const float z = -halfWid - 2.4f;
+        const float z = halfWid + 0.75f;
         render::Instance trunk;
         trunk.meshId = meshCylinder_;
         trunk.xform = Mat4::translation({x, 1.4f, z}) * Mat4::scale({0.18f, 1.4f, 0.18f});
@@ -294,6 +334,26 @@ void Game::buildScene() {
         inst.material = matSolid(math::Color{0.92f, 0.92f, 0.90f, 1.0f}, 0.55f);
         inst.blobShadowRadius = 0.25f;
         scene_.addInstance(inst);
+    }
+
+    // --- goal stones: two per end, the GDD's goalposts ---------------------
+    for (int end = 0; end < 2; ++end) {
+        const float x = (end == 0 ? -1.0f : 1.0f) * (halfLen - 0.4f);
+        for (int side = 0; side < 2; ++side) {
+            const float z = (side == 0 ? -1.0f : 1.0f) * (balance_.goalWidthM * 0.5f);
+            render::Instance inst;
+            inst.meshId = meshBox_;
+            inst.xform = Mat4::translation({x, 0.22f, z}) * Mat4::scale({0.26f, 0.22f, 0.34f});
+            inst.material = matTex(texConcrete, {1.0f, 1.0f}, 0.95f);
+            inst.blobShadowRadius = 0.5f;
+            scene_.addInstance(inst);
+
+            physics::BoxCollider box;
+            box.min = {x - 0.26f, 0.0f, z - 0.34f};
+            box.max = {x + 0.26f, 0.44f, z + 0.34f};
+            box.surface = physics::Surface::Concrete;
+            collision_.add(box);
+        }
     }
 
     // collision bounds of the street itself
@@ -525,6 +585,7 @@ void Game::renderFrame(float /*alpha*/) {
     const render::RenderStats& rs = backend_.stats();
     report_.drawCalls = rs.drawCalls;
     report_.triangles = rs.triangles;
+    report_.pixelsShaded = rs.pixelsShaded;
     report_.renderMs = rs.gpuLikeMs;
     refreshReport();
 }

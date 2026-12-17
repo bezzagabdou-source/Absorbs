@@ -37,6 +37,7 @@ struct FrameReport {
     float renderMs = 0.0f;
     int drawCalls = 0;
     int triangles = 0;
+    int pixelsShaded = 0;
     int simSteps = 0;
     std::uint64_t droppedTicks = 0;
     int aliveEntities = 0;

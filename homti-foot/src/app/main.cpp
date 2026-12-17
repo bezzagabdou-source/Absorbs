@@ -213,7 +213,7 @@ int main(int argc, char** argv) {
             "{\"mode\":\"bench\",\"frames\":%d,\"frame_ms_mean\":%.3f,"
             "\"frame_ms_max\":%.3f,\"sim_ms_mean\":%.3f,\"sim_ms_p95\":%.3f,"
             "\"render_ms_mean\":%.3f,"
-            "\"draws\":%d,\"tris\":%d,\"dropped\":%llu,\"tier\":\"%s\","
+            "\"draws\":%d,\"tris\":%d,\"pixels\":%d,\"dropped\":%llu,\"tier\":\"%s\","
             "\"resolution_scale\":%.2f,\"peak_rss_kb\":%llu,"
             "\"version\":\"%s\"}\n",
             frames,
@@ -224,6 +224,7 @@ int main(int argc, char** argv) {
             sumRender / frames,
             r.drawCalls,
             r.triangles,
+            r.pixelsShaded,
             static_cast<unsigned long long>(r.droppedTicks),
             homti::render::tierName(r.tier),
             static_cast<double>(r.resolutionScale),

@@ -94,6 +94,42 @@ Reading these numbers:
 - **Peak RSS 5–11 MB**, against a 300 MB budget. The overlay reports the same
   number live (`mem` / `peak` rows).
 
+### Textured scene A/B — 2026-12-17
+
+Same-machine A/B on the dev sandbox: the baseline is a `git worktree` of
+`e8f56e7` (pre-texture scene), the candidate is the working tree. The sandbox
+CPU is roughly 40 % slower than the CI-class runner above, so only the
+*ratios* transfer — the absolute numbers do not.
+
+| Build | 640×360 low | 480×270 low | draws |
+|---|---|---|---|
+| baseline `e8f56e7` | 50.9 ms | 29.5 ms | 23 |
+| renderer + baseline scene | 56.3 ms | 32.0 ms | 23 |
+| textured scene (shipped) | **66.9 ms** | **37.7 ms** | 33 |
+
+Where the ~16 ms at 640×360 goes:
+
+- **Textures ≈3 ms** — measured by forcing `Material::albedoMap = -1` and
+  re-running the bench (sampling, mip pick and UV interpolation).
+- **Renderer changes ≈5 ms** — per-pixel distance fog, the UV-ready shaded
+  vertex (44 B vs 32 B) and the texture branch in the pixel loop.
+- **Street geometry ≈8 ms** — 10 extra draws and ~14 % more shaded pixels;
+  trimming the ground plane to the street width removed ~8 % of that, so the
+  shipped scene is now ~+5 % pixels over baseline.
+
+Draw calls (33 ≤ 150), triangles (1.4 k ≤ 150 k) and peak RSS (7.2 MB ≤
+300 MB) are unchanged in status: **pass**. The frame budget is the only thing
+that moves, and it is absorbed by image quality, which is the trade the
+texture upgrade was made for.
+
+**Known gap:** `QualityGovernor::state().resolutionScale` (0.60…1.00) is
+reported by the overlay and the bench JSON but is *not applied* to the
+framebuffer — `RasterBackend::resize()` is only ever called with the window
+size, and nothing multiplies it by the scale. Until the upscale path lands,
+a device that misses the frame target can only recover by dropping tier
+features, not by rendering fewer pixels. Tracked in `docs/TASKBOARD.md`
+(Phase 1).
+
 ### Budget status
 
 | Budget | Limit | Measured | Status |

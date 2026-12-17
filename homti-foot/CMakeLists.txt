@@ -77,6 +77,7 @@ set(HOMTI_SOURCES
   src/render/mesh.cpp
   src/render/quality.cpp
   src/render/raster.cpp
+  src/render/textures.cpp
   src/assets/loader.cpp
   src/data/balance.cpp
   src/gameplay/game.cpp

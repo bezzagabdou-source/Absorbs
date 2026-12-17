@@ -61,6 +61,11 @@ public:
     const Mesh* mesh(int id) const;
     int meshCount() const { return static_cast<int>(meshes_.size()); }
 
+    /// Textures outlive every instance that references them (Scene owns them).
+    int addTexture(Texture tex);
+    const Texture* texture(int id) const;
+    int textureCount() const { return static_cast<int>(textures_.size()); }
+
     Instance& addInstance(const Instance& inst);
     std::vector<Instance>& instances() { return instances_; }
     const std::vector<Instance>& instances() const { return instances_; }
@@ -77,6 +82,7 @@ public:
 
 private:
     std::vector<Mesh> meshes_;
+    std::vector<Texture> textures_;
     std::vector<Instance> instances_;
     DirectionalLight key_{};
     PointLight points_[kMaxPointLights] = {};

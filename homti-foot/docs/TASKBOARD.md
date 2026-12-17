@@ -38,6 +38,9 @@ Updated at every phase gate (see `CHANGELOG.md`).
 - [~] All 6 CI jobs green — `format`, `build` x4, `sanitizers`, `jni-glue`,
   `android`, `java-tools`; the APK is published to the `apk-latest` release
 - [~] iOS bundle build switched off on request (shell kept in `ios/`)
+- [ ] Wire `QualityGovernor::state().resolutionScale` into the framebuffer
+  (resize + upscale path); it is reported today but never applied —
+  `docs/PERF.md` §5 "Known gap"
 - [ ] Gauntlet-style soak on a physical Android device (needs device runner)
 
 ## Phase 2 — Hero street map

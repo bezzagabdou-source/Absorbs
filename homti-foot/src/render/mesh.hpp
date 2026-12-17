@@ -34,6 +34,32 @@ struct Material {
     float emissiveIntensity = 0.0f;
     /// 0 = opaque, 1 = fully additive glow (lamps, light cones)
     float additive = 0.0f;
+
+    /// Index into Scene::textures(); -1 keeps the flat albedo above.
+    int albedoMap = -1;
+    /// Texture repeats across one UV unit (asphalt tiles every few metres,
+    /// a facade repeats once per window bay). Non-uniform on purpose: a
+    /// building face is 44 m wide but only 8 m tall.
+    math::Vec2 uvTiling{1.0f, 1.0f};
+};
+
+/// RGBA8 texture, row-major, top-down. Procedural at boot today; the asset
+/// layer drops PNG-decoded bytes into the same struct later, and GPU
+/// backends upload exactly these bytes.
+struct Texture {
+    /// One downsampled level of the mip chain (level 1 = size/2, ...).
+    /// Sizes are powers of two so a sample is a mask, not a divide.
+    struct Mip {
+        int size = 0;
+        std::vector<std::uint8_t> rgba;
+    };
+
+    int width = 0;
+    int height = 0;
+    std::vector<std::uint8_t> rgba; // level 0
+    std::vector<Mip> mips;          // level 1 .. mips.size()
+
+    bool empty() const { return width <= 0 || height <= 0 || rgba.empty(); }
 };
 
 /// Axis-aligned box centred at origin with half extents (hx, hy, hz).

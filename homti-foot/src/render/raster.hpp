@@ -88,19 +88,29 @@ private:
         float x = 0.0f, y = 0.0f; // screen
         float z = 0.0f;           // NDC depth
         float invW = 0.0f;
-        math::Color c{0, 0, 0, 1}; // linear colour
+        math::Color c{0, 0, 0, 1}; // linear colour (light x albedo, no fog)
+        float u = 0.0f, v = 0.0f;  // texture coordinates x uvTiling
+        float fog = 0.0f;          // 0..1 haze mix, applied per pixel
     };
 
     void drawSky(const Camera& camera);
+    /// Per-vertex lighting. `outFog` receives the distance haze mix that the
+    /// rasteriser applies per pixel (so a texture is not fogged twice).
     math::Color shadeVertex(const math::Vec3& worldPos,
                             const math::Vec3& normal,
                             const math::Color& albedo,
                             const Material& mat,
-                            const math::Vec3& viewPos) const;
+                            const math::Vec3& viewPos,
+                            float& outFog) const;
     void rasterTriangle(const ShadedVertex& v0,
                         const ShadedVertex& v1,
                         const ShadedVertex& v2,
                         bool additive);
+    /// Mip level for one triangle (area-based, one choice per triangle).
+    static int pickMipLevel(const Texture& t,
+                            const ShadedVertex& a,
+                            const ShadedVertex& b,
+                            const ShadedVertex& c);
     void plot(int x, int y, float depth, const math::Color& c, float alpha, bool additive);
 
     int width_ = 0;
@@ -118,6 +128,8 @@ private:
     math::Mat4 proj_{};
     math::Vec3 camPos_{0, 0, 0};
     SkyParams sky_{};
+    const Scene* scene_ = nullptr; // valid between beginFrame/endFrame
+    const Texture* tex_ = nullptr; // albedo map of the current draw (or null)
     DirectionalLight key_{};
     PointLight points_[kMaxPointLights] = {};
     float exposure_ = 1.0f;

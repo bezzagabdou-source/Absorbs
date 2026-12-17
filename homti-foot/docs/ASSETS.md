@@ -76,6 +76,10 @@ All material definitions are data files (`data/materials/*.json`) with a Low
 | skin tones 01–12 (fake SSS), hair black/brown/curly/fade | Procedural | GENERATED | PLANNED |
 | Skies: afternoon, golden hour, sunset, dusk (hero) + HDRI | Procedural gradient sky + Poly Haven HDRI | CC0 | PLANNED |
 | Colour-grading LUTs per map/time | Generated from the lighting table (`docs/TECH.md` §Lighting recipes) | GENERATED | PLANNED |
+| Street asphalt (cracks, patches, tyre shine), 256² + mips | `src/render/textures.cpp` → `makeAsphaltTexture()` | GENERATED (ours) | GENERATED |
+| Facade window grid, lit and unlit variants, 256² + mips | `src/render/textures.cpp` → `makeFacadeTexture()` | GENERATED (ours) | GENERATED |
+| Concrete (kerb, sidewalk, roof cap, goal stones), 256² + mips | `src/render/textures.cpp` → `makeConcreteTexture()` | GENERATED (ours) | GENERATED |
+| Dirt / off-street ground, 256² + mips | `src/render/textures.cpp` → `makeDirtTexture()` | GENERATED (ours) | GENERATED |
 
 ---
 
