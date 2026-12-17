@@ -44,7 +44,7 @@ ctest --test-dir build --output-on-failure
 |---|---|---|
 | 0 | sources, GDD, decisions, task board, CI skeleton | **done** |
 | 1 | engine skeleton: ECS, fixed step, ball solver, renderer, tests | **green** (121 cases / 49 752 assertions) |
-| 2 | native shells (Android / iOS / Windows) + `tools-java/` | **in progress** — Android JNI + iOS shells and their CI jobs are pushed; `tools-java/` half-written |
+| 2 | native shells (Android / iOS / Windows) + `tools-java/` | **in progress** — Android APK green in CI and published to the `apk-latest` release; `tools-java/` complete and green; iOS build switched off on request (shell kept) |
 | 3 | match rules, utility AI, 5 maps, house rules | not started |
 | 4 | real RHI (Vulkan / Metal), animation, audio | not started |
 | 5–9 | content, localisation AR/FR/EN+RTL, polish, ship | not started |

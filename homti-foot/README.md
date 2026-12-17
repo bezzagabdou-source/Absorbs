@@ -90,9 +90,16 @@ Checks clang-format on staged engine sources (< 2 s). Add
 | `macos-appleclang` | AppleClang build + full `ctest` (iOS toolchain stand-in) |
 | `asan-ubsan` | unit + C-ABI suite under AddressSanitizer/UBSan |
 | `jni-glue` | the JNI glue compiles against the C ABI |
-| `android` | NDK build of `homti_jni` + `gradle :app:assembleDebug` (APK artifact) |
-| `ios` | CMake `-G Xcode` iOS simulator build of the `HomtiFoot` bundle |
+| `android` | NDK build of `homti_jni` + `gradle :app:assembleDebug` |
 | `java-tools` | `tools-java` JUnit suite + the asset-licence audit on `docs/ASSETS.md` |
+
+The Android job also publishes the freshly built debug APK as the `apk-latest`
+release asset, so there is always a one-click download:
+
+<https://github.com/bezzagabdou-source/Absorbs/releases/download/apk-latest/app-debug.apk>
+
+The iOS bundle build is switched off for now (the Objective-C++ shell in
+`ios/` is kept; re-enable the `ios` job in the workflow when it is wanted).
 
 The build-time tools live in `tools-java/` — see its README for
 `atlasPacker`, `mapExporter`, `localizationCompiler` and

@@ -196,6 +196,9 @@ jobs:
   android:
     name: android-apk
     runs-on: ubuntu-latest
+    # publish the APK as a release asset (stable download link for the user)
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -262,61 +265,31 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # --------------------------------------------------------------------------
-  # iOS: CMake generates the Xcode project and builds the app bundle for the
-  # simulator SDK (Phase 1 gate: "iOS project compiles on macOS CI").
-  # --------------------------------------------------------------------------
-  ios:
-    name: ios-xcode
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Configure an Xcode project for the iOS simulator
+      # Stable, one-click download: the same debug APK, replaced in place.
+      - name: Publish APK release (stable download link)
+        continue-on-error: true
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cmake -S homti-foot -B build-ios -G Xcode \
-            -DCMAKE_SYSTEM_NAME=iOS \
-            -DCMAKE_OSX_SYSROOT=iphonesimulator \
-            -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \
-            -DHOMTI_WARNINGS_AS_ERRORS=ON \
-            -DHOMTI_BUILD_TESTS=OFF
+          APK=$(ls homti-foot/android/app/build/outputs/apk/debug/*.apk | head -1)
+          test -n "$APK"
+          gh release view apk-latest --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
+            gh release create apk-latest --repo "$GITHUB_REPOSITORY" \
+              --title "HOMTI FOOT - debug APK" \
+              --prerelease \
+              --notes "Automated debug build of the Android shell (branch ${GITHUB_REF_NAME}). The asset is rebuilt and replaced on every green push."
+          gh release upload apk-latest "$APK" --repo "$GITHUB_REPOSITORY" --clobber
+          echo "https://github.com/$GITHUB_REPOSITORY/releases/download/apk-latest/$(basename "$APK")"
 
-      - name: Build the app bundle
-        shell: bash
-        run: |
-          set -o pipefail
-          cmake --build build-ios --config Release --target HomtiFoot \
-            2>&1 | tee build.log || {
-              echo "::group::ios build errors"
-              grep -E "error:|Error:|FAILED" build.log | head -80 | sed 's/^/::error::/'
-              echo "::endgroup::"
-              exit 1
-            }
-
-      - name: Verify the bundle
-        shell: bash
-        run: |
-          set -euo pipefail
-          APP=$(find build-ios -maxdepth 5 -name "HomtiFoot.app" -type d | head -1)
-          if [ -z "$APP" ]; then
-            echo "::error::HomtiFoot.app was not produced"
-            exit 1
-          fi
-          echo "bundle: $APP"
-          ls -la "$APP"
-          test -f "$APP/Info.plist" || { echo "::error::Info.plist missing"; exit 1; }
-          test -x "$APP/HomtiFoot" || { echo "::error::executable missing"; exit 1; }
-          file "$APP/HomtiFoot"
-
-      - name: Upload app bundle
-        uses: actions/upload-artifact@v4
-        with:
-          name: homti-foot-ios-simulator
-          path: build-ios/**/HomtiFoot.app
-          if-no-files-found: error
-          retention-days: 7
+  # iOS builds were switched off on request ("give me only the APK, do not
+  # build the iOS package"). The Objective-C++ shell in homti-foot/ios/ is
+  # kept; re-add the job below when an iOS build is wanted again.
+  #
+  # ios:
+  #   runs-on: macos-latest
+  #   steps: ...
 
   java-tools:
     name: java-tools

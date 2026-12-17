@@ -17,9 +17,11 @@ it. This file is updated in the same change that introduces the behaviour.
   `HOMTI_TARGET_IOS` CMake bundle target (`HomtiFoot`), `Info.plist`
   (landscape, offline, full-screen), `CADisplayLink` clock, `CGImage` →
   `CALayer.contents` present, finger ids via `NSMapTable`.
-- **CI** grew to 7 jobs: `format`, `build` (linux-gcc, linux-clang,
+- **CI** runs 6 jobs: `format`, `build` (linux-gcc, linux-clang,
   windows-msvc, macos-appleclang), `sanitizers`, `jni-glue`, `android`,
-  `ios`, `java-tools`.
+  `java-tools`. The Android job publishes the debug APK to the `apk-latest`
+  release for a stable download link; the iOS bundle build was switched off
+  on request (the shell sources stay in `ios/`).
 - **`tools-java/`**: a dependency-free `Json` reader/writer plus
   `AtlasPacker`, `MapExporter`, `LocalizationCompiler` and
   `AssetLicenseAuditor` (Gradle + JUnit 5, Temurin 17 on CI). `gradle test`

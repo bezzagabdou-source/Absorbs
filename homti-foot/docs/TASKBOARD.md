@@ -35,8 +35,9 @@ Updated at every phase gate (see `CHANGELOG.md`).
 - [x] Balance JSON schema (`docs/schemas/balance.schema.json`) + schema tests
 - [x] `tools-java/`: `Json`, AtlasPacker, MapExporter, LocalizationCompiler,
   AssetLicenseAuditor with JUnit tests (CI job `java-tools`)
-- [~] All 7 CI jobs green — `format`, `build` x4, `sanitizers`, `jni-glue`,
-  `ios`, `java-tools` green; `android-apk` iterating (Maven 429 retry added)
+- [~] All 6 CI jobs green — `format`, `build` x4, `sanitizers`, `jni-glue`,
+  `android`, `java-tools`; the APK is published to the `apk-latest` release
+- [~] iOS bundle build switched off on request (shell kept in `ios/`)
 - [ ] Gauntlet-style soak on a physical Android device (needs device runner)
 
 ## Phase 2 — Hero street map
