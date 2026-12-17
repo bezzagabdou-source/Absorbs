@@ -25,6 +25,7 @@ Status legend: `PLANNED` (sourced, not yet downloaded) · `VENDORED` (in repo) �
 | Ultimate Animated Animal Pack | https://quaternius.com/packs/ultimateanimatedanimals.html | Quaternius | CC0 | PLANNED | Cat, pigeons, stray dog. |
 | Vehicles (closest free cars) | Kenney "Vehicle Kit" https://kenney.nl/assets/vehicle-kit · Sketchfab CC0 searches for Renault 4 / Fiat 500 / Dacia Logan | Kenney / see per-file row | CC0 / CC-BY-4.0 | PLANNED | If no exact model: kitbash + recolour; **generic silhouettes only, no brand badges**. |
 | Kenney UI Pack / UI Audio | https://kenney.nl/assets/ui-pack · `ui-audio` | Kenney | CC0 | PLANNED | Fallback icons & UI clicks. |
+| Car meshes: sedan + suv (GLB) | https://github.com/shorepine/kenney (mirror of Kenney's car kit) · https://kenney.nl/assets/car-kit | Kenney | CC0-1.0 | VENDORED | `assets/models/sedan.glb`, `assets/models/suv.glb`, `assets/models/LICENSE-Kenney.txt`; also base64-embedded as `src/render/models_data.cpp` so the APK loads them with no filesystem. |
 | Poly Haven textures + HDRI | https://polyhaven.com/a/ambientcg textures | Poly Haven | CC0 | PLANNED | Asphalt/concrete/brick PBR sets, dusk HDRI. |
 | ambientCG PBR materials | https://ambientcg.com | ambientCG | CC0-1.0 | PLANNED | Kerb, plaster, metal, cobble. |
 

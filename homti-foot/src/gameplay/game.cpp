@@ -8,6 +8,8 @@
 #include "core/memory.hpp"
 #include "core/profiler.hpp"
 #include "core/version.hpp"
+#include "render/gltf.hpp"
+#include "render/models_data.hpp"
 #include "render/textures.hpp"
 
 namespace homti::game {
@@ -202,6 +204,41 @@ void Game::buildScene() {
     }
 
     // --- parked cars (obstacles) ------------------------------------------
+    // Real CC0 meshes (Kenney's car kit, docs/ASSETS.md §1): read from the
+    // vendored .glb when a filesystem exists, from the embedded base64 copy
+    // otherwise (the APK has no asset root). The block-out boxes below stay
+    // as the fallback so a stripped build still renders a street.
+    struct CarProp {
+        int meshId = -1;
+        float lengthZ = 1.0f; // model extent along its own length axis
+        math::Vec3 centre{};
+    };
+    CarProp props[2];
+    {
+        const char* modelPath[2] = {"assets/models/sedan.glb", "assets/models/suv.glb"};
+        const char* embedded[2] = {render::kSedanGlbBase64, render::kSuvGlbBase64};
+        for (int p = 0; p < 2; ++p) {
+            render::GlbModel model;
+            std::string err;
+            if (!render::loadGlb(modelPath[p], model, &err) &&
+                !render::loadGlbBase64(embedded[p], model, &err)) {
+                log::warn("scene", "car model unavailable (%s): %s", modelPath[p], err.c_str());
+                continue;
+            }
+            log::info("scene",
+                      "car prop %d: %d tris, size (%.2f %.2f %.2f) from %s",
+                      p,
+                      model.mesh.triangleCount(),
+                      static_cast<double>(model.size().x),
+                      static_cast<double>(model.size().y),
+                      static_cast<double>(model.size().z),
+                      modelPath[p]);
+            props[p].lengthZ = math::maxf(model.size().z, 0.1f);
+            props[p].centre = model.center();
+            props[p].meshId = scene_.addMesh(std::move(model.mesh));
+        }
+    }
+
     const float carX[3] = {-8.0f, -1.5f, 7.5f};
     const float carZ[3] = {halfWid - 1.3f, halfWid - 1.25f, halfWid - 1.35f};
     const math::Color carColor[3] = {
@@ -210,25 +247,46 @@ void Game::buildScene() {
         {0.86f, 0.86f, 0.84f, 1.0f},
     };
     for (int i = 0; i < 3; ++i) {
+        const CarProp& prop = props[i == 1 ? 1 : 0];
+        const bool useMesh = prop.meshId >= 0;
+
         render::Instance inst;
-        inst.meshId = meshBox_;
-        inst.xform =
-            Mat4::translation({carX[i], 0.68f, carZ[i]}) * Mat4::scale({2.1f, 0.68f, 0.85f});
+        if (useMesh) {
+            // Fit the model's length (local +Z) into a 3.2 m parking box and
+            // turn it so the length lies along the street (local +Z -> +X).
+            const float s = 3.2f / prop.lengthZ;
+            inst.meshId = prop.meshId;
+            inst.xform = Mat4::translation({carX[i], 0.0f, carZ[i]}) *
+                         Mat4::rotationY(math::kPi * 0.5f) * Mat4::scale({s, s, s}) *
+                         Mat4::translation({-prop.centre.x, 0.0f, -prop.centre.z});
+        } else {
+            inst.meshId = meshBox_;
+            inst.xform =
+                Mat4::translation({carX[i], 0.68f, carZ[i]}) * Mat4::scale({2.1f, 0.68f, 0.85f});
+        }
         inst.material = matSolid(carColor[i], 0.35f);
         inst.blobShadowRadius = 2.2f;
         scene_.addInstance(inst);
 
-        // cabin
-        render::Instance cab;
-        cab.meshId = meshBox_;
-        cab.xform =
-            Mat4::translation({carX[i] - 0.2f, 1.55f, carZ[i]}) * Mat4::scale({1.1f, 0.32f, 0.78f});
-        cab.material = matSolid(math::Color{0.12f, 0.14f, 0.16f, 1.0f}, 0.15f);
-        scene_.addInstance(cab);
+        if (!useMesh) {
+            // cabin, block-out fallback only
+            render::Instance cab;
+            cab.meshId = meshBox_;
+            cab.xform = Mat4::translation({carX[i] - 0.2f, 1.55f, carZ[i]}) *
+                        Mat4::scale({1.1f, 0.32f, 0.78f});
+            cab.material = matSolid(math::Color{0.12f, 0.14f, 0.16f, 1.0f}, 0.15f);
+            scene_.addInstance(cab);
+        }
 
         physics::BoxCollider box;
-        box.min = {carX[i] - 2.1f, 0.0f, carZ[i] - 0.9f};
-        box.max = {carX[i] + 2.1f, 1.9f, carZ[i] + 0.9f};
+        if (useMesh) {
+            // matches the imported mesh: 3.2 x 1.9 x 1.7 m
+            box.min = {carX[i] - 1.6f, 0.0f, carZ[i] - 0.95f};
+            box.max = {carX[i] + 1.6f, 1.7f, carZ[i] + 0.95f};
+        } else {
+            box.min = {carX[i] - 2.1f, 0.0f, carZ[i] - 0.9f};
+            box.max = {carX[i] + 2.1f, 1.9f, carZ[i] + 0.9f};
+        }
         box.surface = physics::Surface::MetalCar;
         collision_.add(box);
     }

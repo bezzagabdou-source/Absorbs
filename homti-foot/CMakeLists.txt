@@ -78,6 +78,8 @@ set(HOMTI_SOURCES
   src/render/quality.cpp
   src/render/raster.cpp
   src/render/textures.cpp
+  src/render/gltf.cpp
+  src/render/models_data.cpp
   src/assets/loader.cpp
   src/data/balance.cpp
   src/gameplay/game.cpp

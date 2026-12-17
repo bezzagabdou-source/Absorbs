@@ -43,7 +43,7 @@ ctest --test-dir build --output-on-failure
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | sources, GDD, decisions, task board, CI skeleton | **done** |
-| 1 | engine skeleton: ECS, fixed step, ball solver, renderer, tests | **green** (121 cases / 49 752 assertions) |
+| 1 | engine skeleton: ECS, fixed step, ball solver, renderer, tests | **green** (121 cases / 49 752 assertions); textured street scene shipped (procedural 256² asphalt/facade/concrete/dirt + mips, raised sidewalk, goal stones) plus imported Kenney CC0 car meshes via a new glTF loader — CI green, APK updated |
 | 2 | native shells (Android / iOS / Windows) + `tools-java/` | **in progress** — Android APK green in CI and published to the `apk-latest` release; `tools-java/` complete and green; iOS build switched off on request (shell kept) |
 | 3 | match rules, utility AI, 5 maps, house rules | not started |
 | 4 | real RHI (Vulkan / Metal), animation, audio | not started |

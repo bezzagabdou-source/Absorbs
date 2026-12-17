@@ -4,7 +4,9 @@
 #include <filesystem>
 
 #include "render/camera.hpp"
+#include "render/gltf.hpp"
 #include "render/mesh.hpp"
+#include "render/models_data.hpp"
 #include "render/raster.hpp"
 #include "render/scene.hpp"
 
@@ -230,4 +232,50 @@ TEST_CASE("narrow streets widen the FOV and stay finite") {
     }
     REQUIRE(cam.fovYDeg() > cam.params().fovYDeg - 0.5f);
     REQUIRE(cam.position().finite());
+}
+
+// --- glTF import ----------------------------------------------------------
+
+TEST_CASE("vendored Kenney car glb imports into a renderable mesh") {
+    GlbModel model;
+    std::string err;
+    REQUIRE(loadGlb("assets/models/sedan.glb", model, &err));
+    REQUIRE(err.empty());
+    REQUIRE(model.mesh.vertices.size() > 1000);
+    REQUIRE(model.mesh.indices.size() % 3 == 0);
+    REQUIRE(model.mesh.triangleCount() > 1500);
+
+    const math::Vec3 size = model.size();
+    REQUIRE(size.x > 1.0f);             // ~1.5 m wide
+    REQUIRE(size.y > 0.8f);             // ~1.3 m tall
+    REQUIRE(size.z > 2.0f);             // ~2.55 m long
+    REQUIRE(model.boundsMin.y < 0.05f); // the model sits on the ground plane
+
+    int badNormals = 0;
+    for (const Vertex& v : model.mesh.vertices) {
+        if (v.normal.length() < 0.5f)
+            ++badNormals;
+    }
+    REQUIRE(badNormals == 0);
+}
+
+TEST_CASE("the embedded glb copy matches the vendored file") {
+    GlbModel fromFile;
+    GlbModel fromEmbedded;
+    std::string err;
+    REQUIRE(loadGlb("assets/models/sedan.glb", fromFile, &err));
+    REQUIRE(loadGlbBase64(kSedanGlbBase64, fromEmbedded, &err));
+    REQUIRE(fromEmbedded.mesh.vertices.size() == fromFile.mesh.vertices.size());
+    REQUIRE(fromEmbedded.mesh.indices.size() == fromFile.mesh.indices.size());
+    REQUIRE(fromEmbedded.size().z == Approx(fromFile.size().z));
+}
+
+TEST_CASE("a broken glb fails cleanly instead of crashing") {
+    GlbModel model;
+    std::string err;
+    REQUIRE_FALSE(loadGlbBase64("bm90IGEgZ2xi", model, &err)); // "not a glb"
+    REQUIRE_FALSE(err.empty());
+    REQUIRE_FALSE(loadGlb("assets/models/does_not_exist.glb", model, &err));
+    REQUIRE_FALSE(err.empty());
+    REQUIRE(model.mesh.empty());
 }

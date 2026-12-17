@@ -23,6 +23,14 @@ it. This file is updated in the same change that introduces the behaviour.
   `BoxCollider`s (the GDD's goalposts), lamps and trees moved onto their own
   pavements, ground plane trimmed to the street width (removes ~8 % of shaded
   pixels).
+- **Imported 3D props**: a minimal glTF 2.0 binary loader
+  (`src/render/gltf.{hpp,cpp}`) puts Kenney's CC0 **sedan and suv** meshes on
+  the street — vendored in `assets/models/` and base64-embedded in
+  `src/render/models_data.cpp` (regenerate with
+  `python3 scripts/embed_models.py`) so the APK reads them without a
+  filesystem. The block-out boxes stay as the fallback, the car colliders now
+  match the imported footprint (3.2 × 1.9 × 1.7 m), and three unit cases cover
+  the file path, the embedded copy and the failure path.
 - **Measured cost** (same-machine A/B, `--bench`, 640×360 low): baseline
   `e8f56e7` 50.9 ms → 66.9 ms, of which textures ≈3 ms; 33 draws / 1.4 k
   triangles / 7.2 MB peak RSS stay far inside the Low-tier budgets. Full
