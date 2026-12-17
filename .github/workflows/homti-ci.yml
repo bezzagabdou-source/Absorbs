@@ -231,13 +231,28 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          gradle :app:assembleDebug --stacktrace 2>&1 | tee build.log || {
-            echo "::group::android build errors"
-            grep -nE "error:|FAILURE:|What went wrong|Execution failed|Caused by:|A problem occurred" \
-              build.log | grep -vE "^[0-9]+:> Task" | head -60 | sed 's/^/::error::/'
-            echo "::endgroup::"
-            exit 1
-          }
+          attempt=0
+          while true; do
+            if gradle :app:assembleDebug --stacktrace > build.log 2>&1; then
+              echo "gradle assembleDebug ok"
+              grep -E "BUILD SUCCESSFUL" build.log || true
+              break
+            fi
+            attempt=$((attempt + 1))
+            # Maven Central answers 429 under load; that is worth a retry,
+            # a compile error is not.
+            if [ "$attempt" -ge 3 ] || \
+               ! grep -qE "429|Too Many Requests|Could not GET|ResourceException|HttpErrorStatusCodeException" build.log; then
+              echo "::error::Assemble debug APK failed"
+              echo "::group::android build errors"
+              grep -nE "error:|FAILURE:|What went wrong|Execution failed|Caused by:|A problem occurred" \
+                build.log | grep -vE "^[0-9]+:> Task" | head -60 | sed 's/^/::error::/'
+              echo "::endgroup::"
+              exit 1
+            fi
+            echo "transient dependency fetch failure (attempt $attempt) - retrying in 45s"
+            sleep 45
+          done
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
