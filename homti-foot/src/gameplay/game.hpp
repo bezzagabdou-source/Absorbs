@@ -83,6 +83,13 @@ public:
     /// Reset the scene to the bootstrap state (used by tests and restarts).
     void resetScene();
 
+    /// Force a quality tier now; the frame governor may override it again on
+    /// the next frame if the budget is missed (docs/GDD.md §10).
+    void setTier(render::Tier tier);
+
+    /// Show or hide the debug overlay (FPS / frame ms / draws / tris).
+    void setOverlayEnabled(bool enabled) { cfg_.enableOverlay = enabled; }
+
 private:
     void buildScene();
     void simulate(double dt);

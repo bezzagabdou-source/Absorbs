@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(homti-foot VERSION 0.1.0 LANGUAGES CXX)
+project(homti-foot VERSION 0.1.0 LANGUAGES C CXX)
 
 # ---------------------------------------------------------------------------
 # options
@@ -65,6 +65,7 @@ set(HOMTI_SOURCES
   src/assets/loader.cpp
   src/data/balance.cpp
   src/gameplay/game.cpp
+  src/bindings/c_api.cpp
 )
 
 add_library(homti_engine STATIC ${HOMTI_SOURCES})
@@ -108,12 +109,21 @@ if(HOMTI_BUILD_TESTS)
     tests/test_render.cpp
     tests/test_balance.cpp
     tests/test_game_smoke.cpp
+    tests/test_c_api.cpp
   )
   target_include_directories(homti_tests PRIVATE "${CMAKE_SOURCE_DIR}/third_party/catch2")
   target_link_libraries(homti_tests PRIVATE homti_engine)
   target_compile_options(homti_tests PRIVATE ${HOMTI_WARN_FLAGS})
 
   add_test(NAME unit COMMAND homti_tests)
+
+  # Pure-C consumer of the ABI: proves c_api.h is valid C and that the
+  # engine's symbols link unmangled from a C translation unit.
+  add_executable(homti_c_smoke tests/c_api_smoke.c)
+  target_include_directories(homti_c_smoke PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+  target_link_libraries(homti_c_smoke PRIVATE homti_engine)
+  set_target_properties(homti_c_smoke PROPERTIES LINKER_LANGUAGE CXX)
+  add_test(NAME c_smoke COMMAND homti_c_smoke)
   set_tests_properties(unit PROPERTIES
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     TIMEOUT 300)

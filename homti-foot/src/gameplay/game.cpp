@@ -65,6 +65,12 @@ void Game::shutdown() {
     scene_.clear();
 }
 
+void Game::setTier(render::Tier tier) {
+    tier_ = tier;
+    governor_.reset(tier);
+    report_.tier = tier;
+}
+
 void Game::resize(int width, int height) {
     cfg_.width = width;
     cfg_.height = height;
@@ -447,8 +453,6 @@ void Game::update(double frameDt) {
     if (governor_.update(frameMs, targetMs)) {
         tier_ = governor_.state().tier;
     }
-    report_.tier = governor_.state().tier;
-    report_.resolutionScale = governor_.state().resolutionScale;
 
     renderClock_ += frameDt;
 }
@@ -522,6 +526,8 @@ void Game::renderFrame(float /*alpha*/) {
 /// every rendered frame so `stepOnly()` reports honest numbers.
 void Game::refreshReport() {
     report_.simMs = static_cast<float>(profiler::snapshot(profiler::Timer::Sim).meanMs);
+    report_.tier = governor_.state().tier;
+    report_.resolutionScale = governor_.state().resolutionScale;
     report_.aliveEntities = world_.count();
     report_.ballSpeed = ball_.vel.length();
     report_.playerSpeed = 0.0f;
