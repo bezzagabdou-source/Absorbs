@@ -1,0 +1,6 @@
+// Camera Strike — root build script.
+// Plugin versions are declared once here and applied inside each module.
+
+plugins {
+    id 'com.android.application' version '8.13.2' apply false
+}

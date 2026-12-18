@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/ink_black"
+    android:keepScreenOn="true">
+
+    <!-- Live camera feed — the real world behind the game. -->
+    <androidx.camera.view.PreviewView
+        android:id="@+id/preview_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:scaleType="fillCenter" />
+
+    <!-- Neon crosshair, FPS/engine readouts (drawn by the engine overlay). -->
+    <com.camerastrike.game.ui.HudView
+        android:id="@+id/hud_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Permission / error panel, shown only when the camera is unavailable. -->
+    <LinearLayout
+        android:id="@+id/permission_panel"
+        android:layout_width="300dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:background="@drawable/bg_panel"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:padding="24dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/permission_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="@string/permission_title"
+            android:textColor="@color/neon_cyan"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/permission_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
+            android:text="@string/permission_rationale"
+            android:textColor="@color/text_primary"
+            android:textSize="14sp" />
+
+        <!-- Plain TextView instead of Button: AppCompatButton applies a
+             backgroundTint that would wash out the neon gradient. -->
+        <TextView
+            android:id="@+id/btn_grant_camera"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="20dp"
+            android:background="@drawable/btn_neon"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:letterSpacing="0.05"
+            android:text="@string/permission_grant"
+            android:textColor="@color/ink_black"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</FrameLayout>

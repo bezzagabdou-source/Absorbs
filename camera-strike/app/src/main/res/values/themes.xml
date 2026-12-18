@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fullscreen dark game theme: no action bar, translucent system bars,
+         neon accent for widgets. AppCompat's dark base + no-action-bar
+         variant is named Theme.AppCompat.NoActionBar. -->
+    <style name="Theme.CameraStrike" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/ink_black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="colorAccent">@color/neon_cyan</item>
+        <item name="android:colorAccent">@color/neon_cyan</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive-icon foreground: neon crosshair emblem on the 108dp canvas.
+     Content stays inside the 66dp safe zone so no OEM mask crops it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Outer ring -->
+    <path
+        android:pathData="M30,54 A24,24 0 0,1 78,54 A24,24 0 0,1 30,54 Z"
+        android:strokeColor="@color/neon_cyan"
+        android:strokeWidth="5"
+        android:fillColor="@android:color/transparent" />
+
+    <!-- Aiming ticks (top, bottom, left, right) -->
+    <path
+        android:pathData="M54,20 L54,32 M54,76 L54,88 M20,54 L32,54 M76,54 L88,54"
+        android:strokeColor="@color/neon_magenta"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:fillColor="@android:color/transparent" />
+
+    <!-- Center dot -->
+    <path
+        android:pathData="M50,54 A4,4 0 0,1 58,54 A4,4 0 0,1 50,54 Z"
+        android:fillColor="@color/neon_cyan" />
+</vector>
