@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Default locale = Arabic (project requirement). English and French live
+     in values-en/ and values-fr/. Keep every key in sync across the three. -->
+<resources>
+    <string name="app_name">كاميرا سترايك</string>
+
+    <!-- First-launch safety notice -->
+    <string name="safety_title">تنبيه السلامة قبل اللعب</string>
+    <string name="safety_message">العب فقط مع الأصدقاء الذين انضموا إلى غرفتك. لا توجّه السلاح تجاه الغرباء أبداً.</string>
+    <string name="safety_details">كل ما تراه الكاميرا يبقى داخل هاتفك: لا يُرفع إلى الإنترنت ولا يُسجَّل. الإصابة تظهر كطاقة ضوئية وشريط صحة فقط — بدون دماء.</string>
+    <string name="safety_age_note">مناسب لجميع الأعمار • تجنّب اللعب في الشوارع أو قرب الطرق</string>
+    <string name="safety_accept">فهمت، ابدأ اللعب</string>
+
+    <!-- Camera permission flow -->
+    <string name="permission_title">نحتاج إذن الكاميرا</string>
+    <string name="permission_rationale">الكاميرا هي ميدان اللعب. الصور تُحلَّل داخل الجهاز فقط ولا تغادر هاتفك أبداً.</string>
+    <string name="permission_grant">منح إذن الكاميرا</string>
+    <string name="permission_denied">لم يُمنح إذن الكاميرا. افتح إعدادات التطبيق وفعّل الكاميرا ثم عد.</string>
+
+    <!-- In-match HUD -->
+    <string name="hud_fps">إطار/ث: %1$s</string>
+    <string name="hud_luma">الإضاءة: %1$s%%</string>
+    <string name="hud_engine">المحرك: %1$s</string>
+    <string name="hud_tag">M1</string>
+
+    <!-- Errors -->
+    <string name="error_camera_unavailable">تعذّر تشغيل الكاميرا على هذا الجهاز.</string>
+</resources>

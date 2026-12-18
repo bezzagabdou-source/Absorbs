@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Camera Strike</string>
+
+    <!-- First-launch safety notice -->
+    <string name="safety_title">Safety notice before you play</string>
+    <string name="safety_message">Play only with friends who joined your room. Never aim at strangers.</string>
+    <string name="safety_details">Everything the camera sees stays on your phone: nothing is uploaded and nothing is recorded. Hits appear as an energy flash and a health bar — no blood.</string>
+    <string name="safety_age_note">Family friendly • Avoid playing in streets or near roads</string>
+    <string name="safety_accept">Got it, let\'s play</string>
+
+    <!-- Camera permission flow -->
+    <string name="permission_title">Camera permission needed</string>
+    <string name="permission_rationale">The camera is your playfield. Frames are analyzed on-device only and never leave your phone.</string>
+    <string name="permission_grant">Grant camera permission</string>
+    <string name="permission_denied">Camera permission was denied. Enable it in app settings, then come back.</string>
+
+    <!-- In-match HUD -->
+    <string name="hud_fps">FPS: %1$s</string>
+    <string name="hud_luma">LIGHT: %1$s%%</string>
+    <string name="hud_engine">ENGINE: %1$s</string>
+    <string name="hud_tag">M1</string>
+
+    <!-- Errors -->
+    <string name="error_camera_unavailable">The camera could not be started on this device.</string>
+</resources>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Camera Strike</string>
+
+    <!-- First-launch safety notice -->
+    <string name="safety_title">Consigne de sécurité avant de jouer</string>
+    <string name="safety_message">Joue uniquement avec les amis qui ont rejoint ta salle. Ne vise jamais les inconnus.</string>
+    <string name="safety_details">Tout ce que voit la caméra reste sur ton téléphone : rien n\'est envoyé, rien n\'est enregistré. Les impacts apparaissent en énergie et avec une barre de vie — sans sang.</string>
+    <string name="safety_age_note">Tout public • Évite de jouer dans la rue ou près des routes</string>
+    <string name="safety_accept">Compris, on joue</string>
+
+    <!-- Camera permission flow -->
+    <string name="permission_title">Autorisation de la caméra requise</string>
+    <string name="permission_rationale">La caméra est ton terrain de jeu. Les images sont analysées sur l\'appareil et ne quittent jamais ton téléphone.</string>
+    <string name="permission_grant">Autoriser la caméra</string>
+    <string name="permission_denied">L\'autorisation a été refusée. Active la caméra dans les paramètres de l\'app, puis reviens.</string>
+
+    <!-- In-match HUD -->
+    <string name="hud_fps">IPS : %1$s</string>
+    <string name="hud_luma">LUMIÈRE : %1$s%%</string>
+    <string name="hud_engine">MOTEUR : %1$s</string>
+    <string name="hud_tag">M1</string>
+
+    <!-- Errors -->
+    <string name="error_camera_unavailable">Impossible de démarrer la caméra sur cet appareil.</string>
+</resources>
