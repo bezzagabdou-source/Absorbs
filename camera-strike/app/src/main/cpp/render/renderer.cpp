@@ -24,6 +24,7 @@
 #include <gltfio/FilamentAsset.h>
 #include <gltfio/MaterialProvider.h>
 #include <gltfio/ResourceLoader.h>
+#include <gltfio/materials/uberarchive.h>
 
 #include <math/mat4.h>
 
@@ -152,9 +153,14 @@ bool Renderer::init() {
             im->engine->getTransformManager().getInstance(im->weaponRoot),
             im->engine->getTransformManager().getInstance(im->cameraEntity));
 
-    // JIT materials compile GLB materials on device (no prebuilt archive
-    // needed — our models are tiny).
-    im->materials = gltfio::createJitShaderProvider(im->engine);
+    // Ubershader provider with the prebuilt archive embedded in
+    // libuberarchive.a. The JIT provider (createJitShaderProvider) lives in
+    // the "full" gltfio target which Filament only builds when
+    // NOT ANDROID (libs/gltfio/CMakeLists.txt) — referencing it from an
+    // android-native link is an undefined symbol. This is also the path
+    // Filament's own gltfio-android AAR uses.
+    im->materials = gltfio::createUbershaderProvider(im->engine,
+            UBERARCHIVE_DEFAULT_DATA, UBERARCHIVE_DEFAULT_SIZE);
     gltfio::AssetConfiguration cfg;
     cfg.engine = im->engine;
     cfg.materials = im->materials;
