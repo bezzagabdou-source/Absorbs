@@ -51,7 +51,7 @@ func update(delta: float) -> void:
 	scores.guard += light_count * .07
 	scores.dodge += heavy_count * .09
 	# Pick the highest utility with a small deterministic personality jitter.
-	var best := "chase"
+	var best: String = "chase"
 	var best_score := -1.0
 	for key in scores:
 		var score: float = scores[key] + rng.randf_range(-.08, .08)

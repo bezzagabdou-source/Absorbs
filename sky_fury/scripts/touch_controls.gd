@@ -188,8 +188,9 @@ func _reposition() -> void:
 		var button: Button = buttons[action]
 		button.size = Vector2.ONE * button_size
 		# Offsets are reference pixels; saved positions override the responsive default.
-		var default_position := viewport_size - (offsets[action] * scale_value + Vector2(button_size,button_size))
-		var saved := positions.get(action,default_position) as Vector2
+		var offset: Vector2 = offsets[action]
+		var default_position: Vector2 = viewport_size - (offset * scale_value + Vector2(button_size,button_size))
+		var saved: Vector2 = positions.get(action,default_position)
 		button.position = Vector2(clampf(saved.x,0.0,viewport_size.x-button.size.x),clampf(saved.y,0.0,viewport_size.y-button.size.y))
 		_style_button(button)
 

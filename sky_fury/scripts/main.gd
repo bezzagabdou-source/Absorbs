@@ -237,7 +237,7 @@ func _update_camera(_delta: float) -> void:
 	var target: Vector3 = player.global_position + Vector3.UP * 1.25
 	var distance := camera_distance
 	if enemy and is_instance_valid(enemy) and not enemy.defeated_flag:
-		var midpoint := (player.global_position + enemy.global_position) * .5 + Vector3.UP * 1.2
+		var midpoint: Vector3 = (player.global_position + enemy.global_position) * .5 + Vector3.UP * 1.2
 		target = target.lerp(midpoint,.55)
 		distance = clampf(player.global_position.distance_to(enemy.global_position) * .72 + 4.0,6.0,15.0)
 	var offset := Vector3(sin(camera_yaw) * distance,4.8 + camera_pitch * 8.0,cos(camera_yaw) * distance)

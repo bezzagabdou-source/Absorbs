@@ -96,12 +96,12 @@ func _physics_process(delta: float) -> void:
 		if hit_cooldown <= 0.0 and is_instance_valid(target_fighter):
 			var beam_end := global_position - global_transform.basis.z * 22.0
 			if core.segment_sphere_hit(global_position, beam_end, target_fighter.global_position + Vector3.UP, 1.0 + radius):
-				var to_target := target_fighter.global_position - global_position
+				var to_target: Vector3 = target_fighter.global_position - global_position
 				target_fighter.receive_hit(damage * .16, -to_target.normalized() * 2.0, "beam", owner_fighter)
 				hit_cooldown = .14
 		return
 	var old_position := global_position
-	var step := core.integrate_projectile(global_position, velocity, delta, 2.5 if kind == "sphere" else .4)
+	var step: Dictionary = core.integrate_projectile(global_position, velocity, delta, 2.5 if kind == "sphere" else .4)
 	global_position = step.position
 	velocity = step.velocity
 	if kind == "sphere":

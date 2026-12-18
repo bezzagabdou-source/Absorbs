@@ -22,7 +22,7 @@ var body_parts: Dictionary = {}
 var materials: Dictionary = {}
 var aura_particles: GPUParticles3D
 var aura_process: ParticleProcessMaterial
-var aura_light: PointLight3D
+var aura_light: OmniLight3D
 var name_label: Label3D
 var animation_data: Dictionary = {}
 var current_clip := "stance"
@@ -268,7 +268,7 @@ func _build_rig() -> void:
 	aura_particles.draw_pass_1 = aura_mesh
 	aura_particles.emitting = false
 	add_child(aura_particles)
-	aura_light = PointLight3D.new()
+	aura_light = OmniLight3D.new()
 	aura_light.light_color = pm.color
 	aura_light.light_energy = 0.0
 	aura_light.omni_range = 5.0
@@ -450,7 +450,9 @@ func _start_dodge() -> void:
 	action_timer = .32
 	action_duration = .32
 	hit_done = true
-	var direction := external_move.normalized() if external_move.length() > .1 else Vector3.FORWARD
+	var direction: Vector3 = Vector3.FORWARD
+	if external_move.length() > .1:
+		direction = Vector3(external_move.x, 0.0, external_move.y).rotated(Vector3.UP, camera_yaw).normalized()
 	velocity += direction * 15.0 + Vector3.UP * 2.0
 	effect_requested.emit("dodge", global_position, 1.0)
 
@@ -497,7 +499,7 @@ func _fire_ki(kind: String) -> void:
 	if ki < cost or not is_instance_valid(opponent):
 		return
 	ki -= cost
-	var direction := (opponent.global_position + Vector3.UP - global_position - Vector3.UP).normalized()
+	var direction: Vector3 = (opponent.global_position - global_position).normalized()
 	if direction.length_squared() < .1:
 		direction = -global_transform.basis.z
 	var projectile = PROJECTILE.new()
@@ -523,7 +525,7 @@ func _update_action(delta: float) -> void:
 	if action_name == "ultimate":
 		ultimate_ticks += 1
 		if action_timer <= .95 and ultimate_ticks % 5 == 0 and is_instance_valid(opponent):
-			var direction := (opponent.global_position - global_position).normalized()
+			var direction: Vector3 = (opponent.global_position - global_position).normalized()
 			global_position = opponent.global_position - direction * 1.8
 			opponent.receive_hit(22.0, direction * 8.0, "ultimate", self)
 			effect_requested.emit("ultimate_hit", opponent.global_position, 2.0)
@@ -695,7 +697,7 @@ func _update_movement(delta: float) -> void:
 		last_safe_position = global_position
 	# Face the opponent while fighting, otherwise face travel direction.
 	if is_instance_valid(opponent) and not defeated_flag:
-		var look := opponent.global_position - global_position
+		var look: Vector3 = opponent.global_position - global_position
 		look.y = 0
 		if look.length() > .1:
 			global_transform.basis = Basis.looking_at(look.normalized(), Vector3.UP)
@@ -797,19 +799,19 @@ func _solve_look_at() -> void:
 	if not bone_indices.has("head"):
 		return
 	var head_pose := skeleton.get_bone_global_pose(bone_indices["head"])
-	var direction := (opponent.global_position + Vector3.UP * 1.5 - head_pose.origin).normalized()
-	var local := skeleton.global_transform.basis.inverse() * direction
+	var direction: Vector3 = (opponent.global_position + Vector3.UP * 1.5 - head_pose.origin).normalized()
+	var local: Vector3 = skeleton.global_transform.basis.inverse() * direction
 	if local.length_squared() > .01:
-		var target_basis := Basis.looking_at(local.normalized(), Vector3.UP)
-		var q := target_basis.get_rotation_quaternion()
+		var target_basis: Basis = Basis.looking_at(local.normalized(), Vector3.UP)
+		var q: Quaternion = target_basis.get_rotation_quaternion()
 		skeleton.set_bone_pose_rotation(bone_indices["head"], q.slerp(Quaternion.IDENTITY, .72))
 
 
 func _solve_hand_ik() -> void:
 	# Bring both hands toward a guard target in front of the chest.
 	for side in ["L", "R"]:
-		var upper := "upper_arm." + side
-		var fore := "forearm." + side
+		var upper: String = "upper_arm." + str(side)
+		var fore: String = "forearm." + str(side)
 		if bone_indices.has(upper):
 			_rot(upper, -1.1, 0, -.25 if side == "L" else .25)
 		if bone_indices.has(fore):
