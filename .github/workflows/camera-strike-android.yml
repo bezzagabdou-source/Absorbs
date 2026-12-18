@@ -84,8 +84,12 @@ jobs:
       - name: Build debug APK
         run: |
           set -o pipefail
-          ./gradlew assembleDebug --stacktrace 2>&1 | tee /tmp/gradle-debug.log || {
-            echo "::error title=Debug APK build failed::$(tail -c 2500 /tmp/gradle-debug.log | tr '\n' ' ')"
+          ./gradlew assembleDebug --console=plain --stacktrace 2>&1 | tee /tmp/gradle-debug.log || {
+            msg="$(grep -A 60 'What went wrong' /tmp/gradle-debug.log | head -c 3800 | tr '\n' ' ')"
+            [ -n "$msg" ] || msg="$(tail -c 2000 /tmp/gradle-debug.log | tr '\n' ' ')"
+            echo "::error title=Debug APK build failed::$msg"
+            causes="$(grep -m 6 'Caused by' /tmp/gradle-debug.log | tr '\n' ' ' | head -c 1500)"
+            [ -n "$causes" ] && echo "::error title=Root causes::$causes"
             exit 1
           }
 
@@ -98,8 +102,10 @@ jobs:
           CS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -o pipefail
-          ./gradlew assembleRelease bundleRelease --stacktrace 2>&1 | tee /tmp/gradle-release.log || {
-            echo "::error title=Release build failed::$(tail -c 2500 /tmp/gradle-release.log | tr '\n' ' ')"
+          ./gradlew assembleRelease bundleRelease --console=plain --stacktrace 2>&1 | tee /tmp/gradle-release.log || {
+            msg="$(grep -A 60 'What went wrong' /tmp/gradle-release.log | head -c 3800 | tr '\n' ' ')"
+            [ -n "$msg" ] || msg="$(tail -c 2000 /tmp/gradle-release.log | tr '\n' ' ')"
+            echo "::error title=Release build failed::$msg"
             exit 1
           }
 
