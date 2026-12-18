@@ -25,6 +25,8 @@ jobs:
     name: Test WebGL and build debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,6 +57,22 @@ jobs:
       - name: Assemble debug APK
         working-directory: homti
         run: ./gradlew assembleDebug --console=plain --stacktrace
+      - name: Publish raw APK release (one-click download)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK=$(ls homti/app/build/outputs/apk/debug/*.apk | head -1)
+          test -n "$APK"
+          gh release view homti-web-apk-latest --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
+            gh release create homti-web-apk-latest --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "HOMTI Web — debug APK" \
+              --prerelease \
+              --notes "Automated debug build from ${GITHUB_REF_NAME} at ${GITHUB_SHA}. For test devices; the asset is replaced after each green build."
+          gh release upload homti-web-apk-latest "$APK" --repo "$GITHUB_REPOSITORY" --clobber
+          echo "APK_DOWNLOAD=https://github.com/$GITHUB_REPOSITORY/releases/download/homti-web-apk-latest/$(basename "$APK")"
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
