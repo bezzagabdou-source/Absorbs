@@ -2,6 +2,9 @@
 # Builds a debug APK on every change under camera-strike/, plus a signed
 # release APK/AAB automatically when the keystore secrets are configured.
 # The owner (no PC) downloads the result straight from the Actions page.
+#
+# Note: failing steps emit ::error:: annotations so the cause is readable
+# from the API even when raw log storage is unreachable.
 
 name: Camera Strike Android
 
@@ -35,28 +38,34 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
       - name: Install SDK packages (platform, build-tools, NDK, CMake)
         run: |
-          sdkmanager --install \
-            "platforms;android-36" \
-            "build-tools;36.0.0" \
-            "ndk;27.2.12479018" \
-            "cmake;3.22.1"
-          yes | sdkmanager --licenses > /dev/null || true
+          set -o pipefail
+          {
+            sdkmanager --install \
+              "platforms;android-36" \
+              "build-tools;36.0.0" \
+              "ndk;27.2.12479018" \
+              "cmake;3.22.1"
+            yes | sdkmanager --licenses > /dev/null || true
+          } 2>&1 | tee /tmp/sdk-install.log || {
+            echo "::error title=SDK install failed::$(tail -c 1200 /tmp/sdk-install.log | tr '\n' ' ')"
+            exit 1
+          }
 
       - name: Set up Gradle (wrapper-based, cached)
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Prepare release keystore (optional)
         id: keystore
@@ -73,7 +82,12 @@ jobs:
           fi
 
       - name: Build debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --stacktrace 2>&1 | tee /tmp/gradle-debug.log || {
+            echo "::error title=Debug APK build failed::$(tail -c 2500 /tmp/gradle-debug.log | tr '\n' ' ')"
+            exit 1
+          }
 
       - name: Build signed release APK + AAB
         if: steps.keystore.outputs.available == 'true'
@@ -82,10 +96,15 @@ jobs:
           CS_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           CS_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           CS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease bundleRelease --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew assembleRelease bundleRelease --stacktrace 2>&1 | tee /tmp/gradle-release.log || {
+            echo "::error title=Release build failed::$(tail -c 2500 /tmp/gradle-release.log | tr '\n' ' ')"
+            exit 1
+          }
 
       - name: Upload debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: CameraStrike-debug-APK
           path: camera-strike/app/build/outputs/apk/debug/*.apk
@@ -94,7 +113,7 @@ jobs:
 
       - name: Upload signed release APK + AAB
         if: steps.keystore.outputs.available == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: CameraStrike-release
           path: |
