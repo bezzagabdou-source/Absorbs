@@ -154,8 +154,24 @@ jobs:
           SKIP_NATIVE: 1
           SKIP_ANDROID_PLUGIN: 1
         run: |
+          set -o pipefail
           export ANDROID_NDK="$ANDROID_HOME/ndk/29.0.14206865"
-          bash sky_fury/build.sh
+          bash sky_fury/build.sh 2>&1 | tee /tmp/sky-fury-android-export.log
+      - name: Report Android export diagnostics
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path('/tmp/sky-fury-android-export.log')
+          lines = path.read_text(errors='replace').splitlines() if path.exists() else []
+          selected = [line for line in lines if re.search(r'error|fail|exception|export|gradle|apk|sign|align|template|missing|not found', line, re.I)]
+          if not selected:
+              selected = lines[-60:]
+          message = ' | '.join(selected[-50:])[-3500:] or 'See the Android export log for details.'
+          message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          print('::error::' + message)
+          PY
       - name: Verify APK contents
         run: |
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
