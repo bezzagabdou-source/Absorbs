@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Secondary control (ADS / reload): glass disc with a cyan hairline. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@color/panel_glass" />
+    <stroke
+        android:width="2dp"
+        android:color="@color/neon_cyan" />
+    <size
+        android:width="64dp"
+        android:height="64dp" />
+</shape>

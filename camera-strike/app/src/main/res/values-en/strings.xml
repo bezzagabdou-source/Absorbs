@@ -19,7 +19,33 @@
     <string name="hud_fps">FPS: %1$s</string>
     <string name="hud_luma">LIGHT: %1$s%%</string>
     <string name="hud_engine">ENGINE: %1$s</string>
-    <string name="hud_tag">M1</string>
+    <string name="hud_tag">M2</string>
+    <string name="hud_score">SCORE: %1$d</string>
+    <string name="hud_kills">HITS: %1$d</string>
+    <string name="hud_streak">STREAK ×%1$d</string>
+    <string name="hud_ammo_reserve">RESERVE: %1$d</string>
+    <string name="hud_reload">RELOAD!</string>
+    <string name="hud_kill_announce">TARGET DOWN</string>
+
+    <!-- Controls -->
+    <string name="btn_fire">FIRE</string>
+    <string name="btn_ads">ADS</string>
+    <string name="btn_reload">RELOAD</string>
+
+    <!-- Armory -->
+    <string name="armory_stats">DMG %1$d • RPM %2$d • MAG %3$s</string>
+    <string name="weapon_pulse_pistol">Pulse Pistol</string>
+    <string name="weapon_twin_smg">Twin SMG</string>
+    <string name="weapon_assault_rifle">Assault Rifle</string>
+    <string name="weapon_burst_rifle">Burst Rifle</string>
+    <string name="weapon_shotgun_blaster">Shotgun Blaster</string>
+    <string name="weapon_sniper">Sniper</string>
+    <string name="weapon_plasma_launcher">Plasma Launcher</string>
+    <string name="weapon_minigun">Minigun</string>
+    <string name="weapon_railgun">Railgun</string>
+    <string name="weapon_energy_sword">Energy Sword</string>
+    <string name="weapon_grenade_launcher">Grenade Launcher</string>
+    <string name="weapon_legendary">The Legend</string>
 
     <!-- Errors -->
     <string name="error_camera_unavailable">The camera could not be started on this device.</string>

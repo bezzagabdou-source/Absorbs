@@ -13,11 +13,85 @@
         android:layout_height="match_parent"
         app:scaleType="fillCenter" />
 
-    <!-- Neon crosshair, FPS/engine readouts (drawn by the engine overlay). -->
+    <!-- Filament overlay: the 3D weapon + training dummies, transparent so
+         the camera feed shows through. -->
+    <com.camerastrike.game.ui.EngineTextureView
+        android:id="@+id/engine_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Neon crosshair, beam, ammo/score, hit markers (drawn by HudView). -->
     <com.camerastrike.game.ui.HudView
         android:id="@+id/hud_view"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
+
+    <!-- Armory strip: 12 weapon chips, scrollable, above the controls. -->
+    <com.camerastrike.game.ui.ArmoryView
+        android:id="@+id/armory_view"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:layout_marginBottom="118dp"
+        android:background="@drawable/bg_armory"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp"
+        android:scrollbars="none" />
+
+    <!-- Fire / ADS / reload controls (thumb zone, end-aligned → flips
+         automatically for RTL locales). -->
+    <LinearLayout
+        android:id="@+id/controls"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:gravity="bottom|end"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="16dp">
+
+        <TextView
+            android:id="@+id/btn_reload"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:layout_marginEnd="10dp"
+            android:background="@drawable/btn_control"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="@string/btn_reload"
+            android:textColor="@color/text_primary"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btn_ads"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:layout_marginEnd="14dp"
+            android:background="@drawable/btn_control"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="@string/btn_ads"
+            android:textColor="@color/text_primary"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btn_fire"
+            android:layout_width="84dp"
+            android:layout_height="84dp"
+            android:background="@drawable/btn_fire"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="@string/btn_fire"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 
     <!-- Permission / error panel, shown only when the camera is unavailable. -->
     <LinearLayout

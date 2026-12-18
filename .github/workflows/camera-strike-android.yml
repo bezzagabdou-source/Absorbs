@@ -25,7 +25,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write   # release asset upload (softprops/action-gh-release)
 
 defaults:
   run:
@@ -56,13 +56,50 @@ jobs:
             sdkmanager --install \
               "platforms;android-36" \
               "build-tools;36.0.0" \
-              "ndk;27.2.12479018" \
+              "ndk;30.0.16248370" \
               "cmake;3.22.1"
             yes | sdkmanager --licenses > /dev/null || true
           } 2>&1 | tee /tmp/sdk-install.log || {
             echo "::error title=SDK install failed::$(tail -c 1200 /tmp/sdk-install.log | tr '\n' ' ')"
             exit 1
           }
+
+      # The 99 MB Filament android-native tarball is downloaded once by CMake
+      # into camera-strike/.filament-sdk (gitignored) — cache it across runs.
+      - name: Cache Filament SDK
+        uses: actions/cache@v4
+        with:
+          path: camera-strike/.filament-sdk
+          key: filament-1.82.0-android-native-${{ hashFiles('camera-strike/app/src/main/cpp/CMakeLists.txt') }}
+          restore-keys: |
+            filament-1.82.0-android-native-
+
+      # Prefetch with curl (resumable, retried) — CMake's file(DOWNLOAD)
+      # timed out on the 99 MB release asset; local Android Studio builds
+      # still fall back to CMake's own retrying downloader.
+      - name: Prefetch Filament SDK tarball
+        run: |
+          set -euo pipefail
+          MARKER=".filament-sdk/.ok"
+          if [ -f "$MARKER" ]; then
+            echo "Filament SDK restored from cache — skipping download."
+            exit 0
+          fi
+          mkdir -p .filament-sdk
+          rm -f .filament-sdk/filament.tgz
+          URL="https://github.com/google/filament/releases/download/v1.82.0/filament-v1.82.0-android-native.tgz"
+          curl -fL --retry 5 --retry-delay 4 --retry-all-errors \
+               --connect-timeout 30 --max-time 900 \
+               -o .filament-sdk/filament.tgz "$URL" || {
+            echo "::error title=Filament download failed::could not fetch $URL"
+            exit 1
+          }
+          SIZE=$(stat -c %s .filament-sdk/filament.tgz)
+          echo "Downloaded $(numfmt --to=iec "$SIZE")"
+          if [ "$SIZE" -lt 90000000 ]; then
+            echo "::error title=Filament tarball truncated::$SIZE bytes"
+            exit 1
+          fi
 
       - name: Set up Gradle (wrapper-based, cached)
         uses: gradle/actions/setup-gradle@v6
@@ -85,7 +122,13 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew assembleDebug --console=plain --stacktrace 2>&1 | tee /tmp/gradle-debug.log || {
-            msg="$(grep -A 60 'What went wrong' /tmp/gradle-debug.log | head -c 3800 | tr '\n' ' ')"
+            # Surface the REAL compiler/linker line first — Gradle's own
+            # "What went wrong" summary truncates ninja output mid-message.
+            grep -E -A 6 'FAILED:|fatal error:|error:|undefined reference|CMake Error' \
+                /tmp/gradle-debug.log | head -c 4000 | tr '\n' ' ' | \
+                sed 's/^/::error title=Native build detail::/'
+            echo ""
+            msg="$(grep -A 60 'What went wrong' /tmp/gradle-debug.log | head -c 3000 | tr '\n' ' ')"
             [ -n "$msg" ] || msg="$(tail -c 2000 /tmp/gradle-debug.log | tr '\n' ' ')"
             echo "::error title=Debug APK build failed::$msg"
             causes="$(grep -m 6 'Caused by' /tmp/gradle-debug.log | tr '\n' ' ' | head -c 1500)"
@@ -127,3 +170,44 @@ jobs:
             camera-strike/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
           retention-days: 30
+
+      # One-tap download: publishes CameraStrike.apk on the tagged release
+      # (signed release when the keystore exists, debug-signed otherwise) so
+      # the owner never has to dig through Actions artifacts + log in.
+      # Stage the APK under the owner-facing name so the release asset is
+      # always exactly "CameraStrike.apk" (signed release when the keystore
+      # exists, debug-signed otherwise).
+      - name: Stage CameraStrike.apk for the direct download link
+        if: github.event_name == 'push'
+        id: apkpick
+        run: |
+          mkdir -p dist
+          if compgen -G "app/build/outputs/apk/release/*.apk" > /dev/null; then
+            cp app/build/outputs/apk/release/*.apk dist/CameraStrike.apk
+            echo "kind=signed release" >> "$GITHUB_OUTPUT"
+          else
+            cp app/build/outputs/apk/debug/*.apk dist/CameraStrike.apk
+            echo "kind=debug-signed (set up the keystore workflow for a signed build)" >> "$GITHUB_OUTPUT"
+          fi
+          ls -la dist/
+
+      - name: Publish direct APK to GitHub Release
+        if: github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: camera-strike-v0.1.0
+          name: Camera Strike v0.1.0
+          prerelease: true
+          body: |
+            **CAMERA STRIKE — direct APK download** (M2 playable build)
+
+            👉 Download **CameraStrike.apk** below and install it on your phone
+            (allow "install from unknown sources" when asked).
+
+            Build: ${{ steps.apkpick.outputs.kind }} · run ${{ github.run_id }}
+
+            Tip: for a properly signed release, run the **Camera Strike
+            keystore generator** workflow once (Actions → Run workflow) and
+            add the four keystore secrets — the next build replaces this APK
+            with the signed one automatically.
+          files: camera-strike/dist/CameraStrike.apk

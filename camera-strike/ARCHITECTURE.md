@@ -31,12 +31,13 @@ a short Arabic summary sits at the end.
 
 | Layer | Language | Responsibility |
 |-------|----------|----------------|
-| `app/.../ui` | Java | HUD, menus (M5), design-system widgets |
-| `app/.../camera` | Java | CameraX preview + analysis; **no frame ever leaves memory** |
-| `app/.../game` | Java | GameLoop thread, lifecycle glue |
-| `app/.../jni` | Java | The only Java→C++ surface (`NativeBridge`) |
-| `app/.../cpp/core` | C++ | Fixed-timestep engine, session state, stats |
-| `app/.../cpp/render` | C++ | Filament renderer + glTF view-model (M2) |
+| `app/.../ui` | Java | HudView (crosshair/beam/markers/ammo), ArmoryView, EngineTextureView, design-system widgets |
+| `app/.../camera` | Java | CameraX preview + analysis, SensorAimController (rotation-vector aim); **no frame ever leaves memory** |
+| `app/.../game` | Java | GameLoop thread (surface/asset queues, per-frame HUD delivery), lifecycle glue |
+| `app/.../jni` | Java | The only Java→C++ surface (`NativeBridge`, 21 natives) |
+| `app/.../cpp/core` | C++ | Engine: gyro aim smoothing, recoil spring, hitscan/pierce/splash, FX state, HUD/FX composition |
+| `app/.../cpp/game` | C++ | `weapons.h` balance table, `weapon_system` (ammo/reload/burst/charge/spin-up/ADS/pose), `training_range` (AABB raycast, scoring) |
+| `app/.../cpp/render` | C++ | Filament renderer behind a pimpl: transparent swapchain over the camera feed, gltfio models, luma-driven lights |
 | `app/.../cpp/audio` | C++ | Oboe mixer, 3D positional SFX (M3) |
 | `app/.../cpp/net` | C++ | Game protocol client (M4) |
 | `server/` | C++ | Authoritative simulation + rooms (M4) |
@@ -58,18 +59,34 @@ throttling). Rendering interpolates with `alpha()`.
 
 ## 4. JNI contract
 
-`NativeBridge` is intentionally tiny and handle-based:
+`NativeBridge` is handle-based; the M2 surface:
 
 ```java
-long  nativeCreate(int w, int h)     // allocates cs::Engine, returns pointer
-void  nativeResize(long h, int w, int h)
-float nativeTick(long h, float dt)   // smoothed FPS back for the HUD
-String nativeState(long h)           // "RUNNING | 12.3s sim | 740 ticks | …"
-void  nativeDestroy(long h)
+// lifecycle / frame (game thread)
+long   nativeCreate(int w, int h)          float nativeTick(long, float dt)
+void   nativeDestroy(long)                 String nativeState(long)
+void   nativeResize(long, int w, int h)
+// surface (UI thread; queued until the game thread picks it up)
+void   nativeSurfaceCreated(long, Surface) void nativeSurfaceChanged(long, Surface, int, int)
+void   nativeSurfaceDestroyed(long)
+// input (UI / sensor threads → atomics)
+void   nativeSetSensor(long, float yaw, float pitch)
+void   nativeSetTrigger(long, boolean)     void nativeSetAds(long, boolean)
+void   nativeReload(long)                  void nativeSelectWeapon(long, int)
+void   nativeSetAmbient(long, float luma01)
+// assets (any thread → byte queue → renderer on the game thread)
+void   nativeQueueWeapon(long, int index, byte[] glb)
+void   nativeQueueTarget(long, byte[] glb)
+// snapshots (game thread composes, UI reads copies)
+int    nativeConsumeHud(long, int[12])     int nativeConsumeFx(long, float[12])
+// armory stats (static)
+int nativeWeaponCount()  String nativeWeaponId(int)  float[] nativeWeaponStats(int)
 ```
 
-Rules: all calls happen on the game thread; every method tolerates handle 0;
-no C++ exceptions cross the boundary (caught + logged in `jni_bridge.cpp`).
+Rules: create/tick/destroy only on the game thread; every method tolerates
+handle 0; no C++ exceptions cross the boundary (caught + logged in
+`jni_bridge.cpp`). Surface and asset calls arriving before `nativeCreate`
+finishes are buffered inside `GameLoop` and replayed.
 
 ## 5. Privacy & safety architecture
 
@@ -97,10 +114,10 @@ cooldown/ammo/timestamps and only then applies damage.
 | Android Gradle Plugin | 8.13.2 | last AGP 8.x line |
 | compileSdk / targetSdk | 36 (Android 16) | latest stable at build time |
 | minSdk | 26 (Android 8.0) | see MediaPipe note below |
-| NDK | 27.2.12479018 (r27c) | pinned in `app/build.gradle` |
+| NDK | 30.0.16248370 (r30) | pinned in `app/build.gradle`; matches the Filament android-native archives |
 | CMake | 3.22.1 | SDK package, pinned |
 | CameraX | 1.7.0 | stable, Nov 2026 |
-| Filament / gltfio | 1.82.0 | from M2 |
+| Filament / gltfio | 1.82.0 | static C++ link — `android-native` tarball fetched by CMake into `.filament-sdk/` (CI-cached); **no** filament/gltfio Java AAR (two Engine singletons would clash); materials via `createUbershaderProvider` + embedded `uberarchive` because Filament does not build the JIT provider target on Android |
 | MediaPipe tasks-vision | latest.release | from M3 |
 | Oboe | 1.11.2 | from M3 |
 

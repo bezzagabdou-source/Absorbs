@@ -1,18 +1,14 @@
 package com.camerastrike.game.jni;
 
+import android.view.Surface;
+
 /**
- * Thin, explicit JNI surface between the Java app layer and the C++ core
- * (renderer, fixed-timestep game logic, networking client, audio live in
- * native code from M2 onwards).
+ * JNI surface for the C++ core (see {@code cpp/jni_bridge.cpp}).
  *
- * <p>Design rules:
- * <ul>
- *   <li>The native side is owned by a single game thread ({@link com.camerastrike.game.game.GameLoop});
- *       create/tick/destroy all happen there, so no cross-thread native access.</li>
- *   <li>The engine is a pointer stored as {@code long}; Java never dereferences it.</li>
- *   <li>Every method is null/zero-handle safe: after {@code nativeDestroy} further
- *       calls are no-ops instead of crashes.</li>
- * </ul>
+ * <p>Threading: {@code nativeCreate/nativeTick/nativeDestroy} run only on the
+ * game thread. Surface, sensor and input calls may arrive from the UI or
+ * sensor threads — the engine queues them for the next tick. All methods are
+ * safe with {@code handle == 0} (before create / after destroy).</p>
  */
 public final class NativeBridge {
 
@@ -23,23 +19,63 @@ public final class NativeBridge {
     private NativeBridge() {
     }
 
-    /** Creates the native engine. Returns an opaque handle (0 on failure). */
+    // ------------------------------------------------------------ lifecycle
     public static native long nativeCreate(int width, int height);
 
-    /** Notifies the engine of a new surface size (called from the game thread). */
-    public static native void nativeResize(long handle, int width, int height);
+    public static native void nativeDestroy(long handle);
 
-    /**
-     * Advances the engine by {@code dtSeconds} of real time; the engine runs its
-     * fixed 60 Hz logic internally and interpolates rendering state.
-     *
-     * @return smoothed frames-per-second estimate, or 0 when the handle is dead
-     */
+    /** Advances one frame; returns smoothed FPS for the stats line. */
     public static native float nativeTick(long handle, float dtSeconds);
 
-    /** Returns a short human-readable state line for the HUD (e.g. "RUNNING | 12.3s | ..."). */
     public static native String nativeState(long handle);
 
-    /** Destroys the engine and frees all native memory. Safe to call with 0. */
-    public static native void nativeDestroy(long handle);
+    // --------------------------------------------------------------- surface
+    public static native void nativeSurfaceCreated(long handle, Surface surface);
+
+    public static native void nativeSurfaceChanged(long handle, Surface surface,
+                                                   int width, int height);
+
+    public static native void nativeSurfaceDestroyed(long handle);
+
+    public static native void nativeResize(long handle, int width, int height);
+
+    // ---------------------------------------------------------------- input
+    /** Yaw/pitch in radians; pitch is 0 when the phone is held upright. */
+    public static native void nativeSetSensor(long handle, float azimuth, float pitch);
+
+    public static native void nativeSetTrigger(long handle, boolean down);
+
+    public static native void nativeSetAds(long handle, boolean down);
+
+    public static native void nativeReload(long handle);
+
+    public static native void nativeSelectWeapon(long handle, int index);
+
+    /** Ambient light in [0, 1] from the camera analyzer (drives lighting). */
+    public static native void nativeSetAmbient(long handle, float luma);
+
+    // --------------------------------------------------------------- assets
+    /** Queues a GLB weapon model (consumed on the next game tick). */
+    public static native void nativeQueueWeapon(long handle, int index, byte[] glb);
+
+    /** Queues the training-dummy GLB (one instance renders per target). */
+    public static native void nativeQueueTarget(long handle, byte[] glb);
+
+    // ------------------------------------------------------------ snapshots
+    /** hud: [ammo, mag, reserve, score, weapon, events, streak, kills, health,
+     *  flags, charge%, spin%] — events clear after a read. */
+    public static native int nativeConsumeHud(long handle, int[] out);
+
+    /** fx: [beamX1, beamY1, beamX2, beamY2, beamA, muzzleA, hitA, hitGold,
+     *  ads, spreadPx, killA, streakA]. */
+    public static native int nativeConsumeFx(long handle, float[] out);
+
+    // ---------------------------------------------------------- weapon data
+    public static native int nativeWeaponCount();
+
+    /** Stable weapon id, e.g. "pulse_pistol" — used to key string resources. */
+    public static native String nativeWeaponId(int index);
+
+    /** {damage, rpm, magSize (-1 = melee), spreadDeg}. */
+    public static native float[] nativeWeaponStats(int index);
 }

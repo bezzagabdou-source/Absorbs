@@ -14,9 +14,24 @@ Every push that changes `camera-strike/**` triggers the workflow
 2. `./gradlew assembleDebug` always runs → installable debug APK.
 3. If the release-keystore secrets exist, `assembleRelease` and
    `bundleRelease` also run → signed APK + AAB.
-4. Artifacts are uploaded and kept for 30 days.
+4. Artifacts are uploaded and kept for 30 days, **and** the APK is
+   published on the `camera-strike-v0.1.0` Release as `CameraStrike.apk`
+   (one-tap install, no ZIP, no login dance).
 
 ### Download the APK on a phone
+
+**Way 1 — one tap (preferred):** every green run on `main`/feature branches
+publishes the APK on the project's GitHub **Release** page:
+
+1. Open
+   `https://github.com/bezzagabdou-source/Absorbs/releases/download/camera-strike-v0.1.0/CameraStrike.apk`
+   (bookmarked as **Camera Strike v0.1.0** under the repository's Releases).
+2. Android asks to allow installs from this source → allow → **Install**.
+3. Launch **Camera Strike** (icon: neon crosshair).
+4. Re-download the link after each new build — it always points at the
+   newest APK (same file name, replaced in place).
+
+**Way 2 — Actions artifacts (fallback):**
 
 1. Open the repository on GitHub (app or browser) → **Actions** tab.
 2. Tap the newest green run of **Camera Strike Android**.
@@ -24,7 +39,6 @@ Every push that changes `camera-strike/**` triggers the workflow
 4. GitHub saves a ZIP — open it (Files app / browser downloads), tap the
    `.apk` inside.
 5. Android asks to allow installs from this source → allow → **Install**.
-6. Launch **Camera Strike** (icon: neon crosshair).
 
 > AAB (`.aab`) is only for Google Play upload — phones cannot install it
 > directly. Use the APK for sideloading.
@@ -55,6 +69,13 @@ of your app.
 ---
 
 ## 3. Local build (optional, needs a PC or cloud IDE)
+
+> **Native dependencies are automatic:** the first Gradle build downloads
+> the Filament 1.82.0 `android-native` SDK (≈99 MB) into
+> `camera-strike/.filament-sdk/` (gitignored; CI caches it), then links the
+> static libraries per ABI. NDK **30.0.16248370** and CMake 3.22.1 are
+> pinned in `app/build.gradle` — install them via SDK Manager if Gradle
+> asks.
 
 Requirements: JDK 17, Android SDK 36, NDK 27.2.12479018, CMake 3.22.1
 (Android Studio installs all of these for you).
@@ -103,14 +124,18 @@ ship with the `server/` module in M4.
 
 ## 6. دليل مبسّط بالعربية (خطوة بخطوة)
 
-### أ) تحميل اللعبة (APK) من الهاتف
+### أ) تحميل اللعبة (APK) من الهاتف — طريقة سهلة بنقرة واحدة
 
-1. افتح مستودع المشروع على GitHub ← اضغط تبويب **Actions**.
-2. اختر آخر عمل ناجح من **Camera Strike Android** (يجب أن يكون أخضر ✓).
-3. انزل إلى قسم **Artifacts** واضغط `CameraStrike-debug-APK`.
-4. حمّل ملف ZIP ثم افتحه واضغط على ملف `.apk` بداخله.
-5. وافق على «تثبيت من مصادر غير معروفة» ثم اضغط **تثبيت**.
-6. اللعبة باسم **Camera Strike** بأيقونة تصويب نيونية.
+1. افتح هذا الرابط مباشرة في متصفح الهاتف:
+   `https://github.com/bezzagabdou-source/Absorbs/releases/download/camera-strike-v0.1.0/CameraStrike.apk`
+   (أو افتح المستودع على GitHub ← تبويب **Releases** ← اضغط على
+   **CameraStrike.apk**).
+2. وافق على «تثبيت من مصادر غير معروفة» ثم اضغط **تثبيت**.
+3. اللعبة باسم **Camera Strike** بأيقونة تصويب نيونية.
+4. كل بناء جديد يستبدل الملف في نفس الرابط — أعد تحميله لتحصل على أحدث نسخة.
+
+(طريقة بديلة: تبويب **Actions** ← آخر عمل أخضر ← قسم **Artifacts** ←
+`CameraStrike-debug-APK` ← افتح ZIP واضغط على `.apk` بداخله.)
 
 ### ب) توليد مفتاح التوقيع (مرة واحدة)
 

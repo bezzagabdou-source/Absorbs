@@ -21,7 +21,33 @@
     <string name="hud_fps">إطار/ث: %1$s</string>
     <string name="hud_luma">الإضاءة: %1$s%%</string>
     <string name="hud_engine">المحرك: %1$s</string>
-    <string name="hud_tag">M1</string>
+    <string name="hud_tag">M2</string>
+    <string name="hud_score">النقاط: %1$d</string>
+    <string name="hud_kills">الإصابات: %1$d</string>
+    <string name="hud_streak">سلسلة ×%1$d</string>
+    <string name="hud_ammo_reserve">احتياطي: %1$d</string>
+    <string name="hud_reload">أعد التعبئة!</string>
+    <string name="hud_kill_announce">إصابة مؤكدة</string>
+
+    <!-- Controls -->
+    <string name="btn_fire"> إطلاق</string>
+    <string name="btn_ads">تصويب</string>
+    <string name="btn_reload">تعبئة</string>
+
+    <!-- Armory -->
+    <string name="armory_stats">ضرر %1$d • سرعة %2$d • مخزن %3$s</string>
+    <string name="weapon_pulse_pistol">مسدس نبضي</string>
+    <string name="weapon_twin_smg">رشاشان مزدوجان</string>
+    <string name="weapon_assault_rifle">بندقية هجومية</string>
+    <string name="weapon_burst_rifle">بندقية ثلاثية</string>
+    <string name="weapon_shotgun_blaster">بندقية خرطوش</string>
+    <string name="weapon_sniper">قناصة</string>
+    <string name="weapon_plasma_launcher">قاذفة بلازما</string>
+    <string name="weapon_minigun">رشاش ميني</string>
+    <string name="weapon_railgun">سلاح السكة</string>
+    <string name="weapon_energy_sword">سيف طاقة</string>
+    <string name="weapon_grenade_launcher">قاذفة قنابل</string>
+    <string name="weapon_legendary">الأسطورة</string>
 
     <!-- Errors -->
     <string name="error_camera_unavailable">تعذّر تشغيل الكاميرا على هذا الجهاز.</string>

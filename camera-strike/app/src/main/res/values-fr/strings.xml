@@ -19,7 +19,33 @@
     <string name="hud_fps">IPS : %1$s</string>
     <string name="hud_luma">LUMIÈRE : %1$s%%</string>
     <string name="hud_engine">MOTEUR : %1$s</string>
-    <string name="hud_tag">M1</string>
+    <string name="hud_tag">M2</string>
+    <string name="hud_score">SCORE : %1$d</string>
+    <string name="hud_kills">TOUCHES : %1$d</string>
+    <string name="hud_streak">SÉRIE ×%1$d</string>
+    <string name="hud_ammo_reserve">RÉSERVE : %1$d</string>
+    <string name="hud_reload">RECHARGER !</string>
+    <string name="hud_kill_announce">CIBLE TOUCHÉE</string>
+
+    <!-- Controls -->
+    <string name="btn_fire">TIR</string>
+    <string name="btn_ads">VISE</string>
+    <string name="btn_reload">RECHARGER</string>
+
+    <!-- Armory -->
+    <string name="armory_stats">DMG %1$d • CAD %2$d • MAG %3$s</string>
+    <string name="weapon_pulse_pistol">Pistolet à impulsions</string>
+    <string name="weapon_twin_smg">SMG jumelé</string>
+    <string name="weapon_assault_rifle">Fusil d\'assaut</string>
+    <string name="weapon_burst_rifle">Fusil rafale</string>
+    <string name="weapon_shotgun_blaster">Fusil lanceur</string>
+    <string name="weapon_sniper">Sniper</string>
+    <string name="weapon_plasma_launcher">Lance-plasma</string>
+    <string name="weapon_minigun">Minigun</string>
+    <string name="weapon_railgun">Canon à rails</string>
+    <string name="weapon_energy_sword">Épée d\'énergie</string>
+    <string name="weapon_grenade_launcher">Lance-grenades</string>
+    <string name="weapon_legendary">La Légende</string>
 
     <!-- Errors -->
     <string name="error_camera_unavailable">Impossible de démarrer la caméra sur cet appareil.</string>
