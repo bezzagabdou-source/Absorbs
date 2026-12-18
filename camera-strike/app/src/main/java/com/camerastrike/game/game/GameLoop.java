@@ -1,23 +1,44 @@
 package com.camerastrike.game.game;
 
 import android.os.Process;
+import android.view.Surface;
 
 import com.camerastrike.game.jni.NativeBridge;
+
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * The single owner of the native engine: a dedicated thread that pumps
  * {@link NativeBridge#nativeTick} at display rate while the C++ core runs
- * fixed 60 Hz logic internally.
+ * the simulation and draws the Filament frame.
  *
- * <p>Threading contract: everything native (create / resize / tick / destroy)
- * happens on this thread. The UI thread only flips volatile flags, so there is
- * no locking on the hot path.</p>
+ * <p>Threading contract: create / tick / destroy / asset ingestion happen on
+ * this thread. The UI and sensor threads only set volatile fields or call
+ * through to thread-safe natives (surface, input, aim) — no locks on the
+ * hot path. Surfaces that arrive before the native handle exists are held
+ * in {@link #pendingSurface} and replayed right after create.</p>
  */
 public final class GameLoop extends Thread {
 
     /** Stats pushed back to the UI at a throttled rate (4 Hz). */
     public interface Listener {
         void onStats(float fps, String engineState);
+
+        /** Per-frame HUD/FX snapshots (arrays are copies — safe to post). */
+        void onFrame(int[] hud, float[] fx);
+    }
+
+    /** One queued GLB awaiting the native handle. */
+    private static final class PendingGlb {
+        final boolean target;
+        final int index;
+        final byte[] bytes;
+
+        PendingGlb(boolean target, int index, byte[] bytes) {
+            this.target = target;
+            this.index = index;
+            this.bytes = bytes;
+        }
     }
 
     /** Target frame budget for the pacing sleep: 60 Hz. */
@@ -26,11 +47,25 @@ public final class GameLoop extends Thread {
     private static final float STATS_INTERVAL_SECONDS = 0.25f;
 
     private final Listener listener;
+    private final ConcurrentLinkedQueue<PendingGlb> pendingGlbs = new ConcurrentLinkedQueue<>();
 
     private volatile boolean running = true;
     private volatile int width;
     private volatile int height;
     private volatile boolean resizePending = false;
+
+    private volatile long handle = 0;
+
+    // Surface handoff for the window between thread start and nativeCreate.
+    private final Object surfaceLock = new Object();
+    private Surface pendingSurface;
+    private int pendingSurfaceW;
+    private int pendingSurfaceH;
+    private boolean pendingSurfaceChanged;
+    private boolean pendingSurfaceReleased;
+
+    private final int[] hudSnapshot = new int[12];
+    private final float[] fxSnapshot = new float[12];
 
     public GameLoop(int width, int height, Listener listener) {
         super("CameraStrike-GameLoop");
@@ -38,6 +73,8 @@ public final class GameLoop extends Thread {
         this.height = Math.max(1, height);
         this.listener = listener;
     }
+
+    // ------------------------------------------------------------ UI thread
 
     /** Thread-safe: queues a surface resize for the next frame. */
     public void requestResize(int newWidth, int newHeight) {
@@ -47,6 +84,101 @@ public final class GameLoop extends Thread {
         width = newWidth;
         height = newHeight;
         resizePending = true;
+    }
+
+    public void surfaceCreated(Surface surface) {
+        long h = handle;
+        if (h != 0) {
+            NativeBridge.nativeSurfaceCreated(h, surface);
+            return;
+        }
+        synchronized (surfaceLock) {
+            pendingSurface = surface;
+            pendingSurfaceChanged = false;
+            pendingSurfaceReleased = false;
+        }
+    }
+
+    public void surfaceChanged(Surface surface, int w, int h) {
+        long hnd = handle;
+        if (hnd != 0) {
+            NativeBridge.nativeSurfaceChanged(hnd, surface, w, h);
+            return;
+        }
+        synchronized (surfaceLock) {
+            pendingSurface = surface;
+            pendingSurfaceW = w;
+            pendingSurfaceH = h;
+            pendingSurfaceChanged = true;
+            pendingSurfaceReleased = false;
+        }
+    }
+
+    public void surfaceDestroyed() {
+        long h = handle;
+        if (h != 0) {
+            NativeBridge.nativeSurfaceDestroyed(h);
+            return;
+        }
+        synchronized (surfaceLock) {
+            pendingSurfaceReleased = true;
+            pendingSurface = null;
+        }
+    }
+
+    // -------------------------------------------------------- sensor thread
+
+    public void setSensor(float yaw, float pitch) {
+        long h = handle;
+        if (h != 0) {
+            NativeBridge.nativeSetSensor(h, yaw, pitch);
+        }
+    }
+
+    // -------------------------------------------------------------- UI input
+
+    public void setTrigger(boolean down) {
+        long h = handle;
+        if (h != 0) {
+            NativeBridge.nativeSetTrigger(h, down);
+        }
+    }
+
+    public void setAds(boolean down) {
+        long h = handle;
+        if (h != 0) {
+            NativeBridge.nativeSetAds(h, down);
+        }
+    }
+
+    public void reload() {
+        long h = handle;
+        if (h != 0) {
+            NativeBridge.nativeReload(h);
+        }
+    }
+
+    public void selectWeapon(int index) {
+        long h = handle;
+        if (h != 0) {
+            NativeBridge.nativeSelectWeapon(h, index);
+        }
+    }
+
+    public void setAmbient(float luma) {
+        long h = handle;
+        if (h != 0) {
+            NativeBridge.nativeSetAmbient(h, luma);
+        }
+    }
+
+    /** Queues a GLB; delivered as soon as the native handle exists. */
+    public void queueWeapon(int index, byte[] glb) {
+        pendingGlbs.add(new PendingGlb(false, index, glb));
+    }
+
+    public void queueTarget(byte[] glb) {
+        pendingGlbs.add(new PendingGlb(true, -1, glb));
     }
 
     /** Stops the loop and waits briefly for the thread to finish. */
@@ -60,6 +192,8 @@ public final class GameLoop extends Thread {
         }
     }
 
+    // ------------------------------------------------------------ game thread
+
     @Override
     public void run() {
         // Boost priority: the game loop must not be starved by UI work.
@@ -69,9 +203,27 @@ public final class GameLoop extends Thread {
             // Non-fatal: some devices restrict priority changes.
         }
 
-        long handle = NativeBridge.nativeCreate(width, height);
-        if (handle == 0) {
+        long h = NativeBridge.nativeCreate(width, height);
+        if (h == 0) {
             return;
+        }
+        handle = h;
+
+        // Replay any surface that arrived while we were starting up.
+        synchronized (surfaceLock) {
+            if (pendingSurfaceReleased) {
+                NativeBridge.nativeSurfaceDestroyed(h);
+            } else if (pendingSurface != null) {
+                if (pendingSurfaceChanged) {
+                    NativeBridge.nativeSurfaceChanged(h, pendingSurface,
+                            pendingSurfaceW, pendingSurfaceH);
+                } else {
+                    NativeBridge.nativeSurfaceCreated(h, pendingSurface);
+                }
+            }
+            pendingSurface = null;
+            pendingSurfaceChanged = false;
+            pendingSurfaceReleased = false;
         }
 
         float statsAccumulator = 0f;
@@ -91,17 +243,38 @@ public final class GameLoop extends Thread {
 
                 if (resizePending) {
                     resizePending = false;
-                    NativeBridge.nativeResize(handle, width, height);
+                    NativeBridge.nativeResize(h, width, height);
                 }
 
-                float fps = NativeBridge.nativeTick(handle, dt);
+                // Deliver queued model bytes (cheap poll when empty).
+                PendingGlb glb;
+                while ((glb = pendingGlbs.poll()) != null) {
+                    if (glb.target) {
+                        NativeBridge.nativeQueueTarget(h, glb.bytes);
+                    } else {
+                        NativeBridge.nativeQueueWeapon(h, glb.index, glb.bytes);
+                    }
+                }
+
+                float fps = NativeBridge.nativeTick(h, dt);
+
+                // Per-frame HUD/FX for the overlay (fresh copies for the UI).
+                if (NativeBridge.nativeConsumeHud(h, hudSnapshot) != 0) {
+                    NativeBridge.nativeConsumeFx(h, fxSnapshot);
+                    Listener l = listener;
+                    if (l != null) {
+                        int[] hud = hudSnapshot.clone();
+                        float[] fx = fxSnapshot.clone();
+                        l.onFrame(hud, fx);
+                    }
+                }
 
                 statsAccumulator += dt;
                 if (statsAccumulator >= STATS_INTERVAL_SECONDS) {
                     statsAccumulator = 0f;
                     Listener l = listener;
                     if (l != null) {
-                        l.onStats(fps, NativeBridge.nativeState(handle));
+                        l.onStats(fps, NativeBridge.nativeState(h));
                     }
                 }
 
@@ -119,7 +292,8 @@ public final class GameLoop extends Thread {
                 }
             }
         } finally {
-            NativeBridge.nativeDestroy(handle);
+            handle = 0;
+            NativeBridge.nativeDestroy(h);
         }
     }
 }

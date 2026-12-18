@@ -23,7 +23,10 @@ android {
     compileSdk 36
 
     // Pinned so CI installs the exact NDK/CMake versions the build expects.
-    ndkVersion '27.2.12479018'
+    // NDK r30 matches the toolchain the Filament 1.82.0 android-native
+    // archives were built with (BUILDING.md: NDK 29+; CharonCore pairs the
+    // same two and warns that mismatches break linking).
+    ndkVersion '30.0.16248370'
 
     defaultConfig {
         applicationId 'com.camerastrike.game'
