@@ -1,0 +1,72 @@
+name: HOMTI Web + Android
+
+on:
+  push:
+    branches: [main, 'arena/**']
+    paths:
+      - 'homti/**'
+      - 'public/homti/**'
+      - 'scripts/build-homti.mjs'
+      - 'scripts/serve-homti.mjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/homti-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: homti-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-apk:
+    name: Test WebGL and build debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android platform
+        run: |
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+          yes | sdkmanager --licenses > /dev/null || true
+      - name: Install locked Node dependencies
+        run: npm ci
+      - name: Verify bundled asset manifest
+        run: npm run homti:verify-assets
+      - name: Unit and asset-license tests
+        run: npm run homti:test
+      - name: Build offline Web/PWA and Android assets
+        run: npm run homti:build
+      - name: Install Chromium for real WebGL smoke test
+        run: npx playwright install --with-deps chromium
+      - name: Play match in Chromium
+        run: npm run homti:smoke
+      - name: Assemble debug APK
+        working-directory: homti
+        run: ./gradlew assembleDebug --console=plain --stacktrace
+      - name: Upload installable debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: HOMTI-debug-APK
+          path: homti/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HOMTI-web-screenshots
+          path: homti/test-results/*.png
+          if-no-files-found: ignore
+          retention-days: 14

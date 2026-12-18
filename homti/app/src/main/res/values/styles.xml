@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Homti" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/homti_background</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:colorAccent">@color/homti_gold</item>
+        <item name="android:navigationBarColor">@color/homti_background</item>
+        <item name="android:statusBarColor">@color/homti_background</item>
+    </style>
+</resources>

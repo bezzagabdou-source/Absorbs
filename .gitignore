@@ -25,3 +25,13 @@ PRO-CODES-V*.txt
 .v11-build/
 .v13-build/
 .v14-build/
+
+# HOMTI generated Android web assets and local APK outputs.
+# The web/PWA build in public/homti is intentionally kept for direct hosting.
+homti/app/src/main/assets/www/
+homti/dist/
+homti/.gradle/
+homti/build/
+homti/app/build/
+homti/test-results/
+*.apk

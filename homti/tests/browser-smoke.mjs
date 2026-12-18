@@ -1,0 +1,219 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import chromiumPack from '@sparticuz/chromium';
+import { chromium as playwright } from '@playwright/test';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const output = path.join(root, 'homti', 'test-results');
+await mkdir(output, { recursive: true });
+const suppliedUrl = process.env.HOMTI_URL;
+let server;
+if (!suppliedUrl) {
+  server = spawn(process.execPath, [path.join(root, 'scripts', 'serve-homti.mjs')], {
+    cwd: root,
+    env: { ...process.env, PORT: process.env.HOMTI_TEST_PORT || '4173' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('HOMTI test server did not start')), 10000);
+    server.stdout.on('data', (data) => {
+      if (String(data).includes('playable')) { clearTimeout(timer); resolve(); }
+    });
+    server.stderr.on('data', (data) => process.stderr.write(data));
+    server.once('error', reject);
+    server.once('exit', (code) => { clearTimeout(timer); reject(new Error(`Test server exited: ${code}`)); });
+  });
+}
+const baseURL = suppliedUrl || `http://127.0.0.1:${process.env.HOMTI_TEST_PORT || '4173'}`;
+let browser;
+const report = { baseURL, checks: [], consoleErrors: [], pageErrors: [], failedRequests: [], diagnostics: null };
+const check = (name, condition, details) => {
+  assert.ok(condition, `${name}${details ? `: ${JSON.stringify(details)}` : ''}`);
+  report.checks.push({ name, passed: true, details });
+  console.log(`PASS ${name}${details ? ` — ${JSON.stringify(details)}` : ''}`);
+};
+
+try {
+  // Sparticuz supplies a local Chromium binary through npm. Keep normal web
+  // security enabled; its serverless defaults include flags unsuitable for QA.
+  chromiumPack.setGraphicsMode = true;
+  // Debian sandbox lacks NSS/NSPR. Use the Chromium package's own bundled
+  // compatibility libraries; no apt download and no disabled web security.
+  const { inflate } = await import(pathToFileURL(path.join(root, 'node_modules', '@sparticuz', 'chromium', 'build', 'lambdafs.js')).href);
+  const compatibility = await inflate(path.join(root, 'node_modules', '@sparticuz', 'chromium', 'bin', 'al2023.tar.br'));
+  process.env.LD_LIBRARY_PATH = [path.join(compatibility, 'lib'), process.env.LD_LIBRARY_PATH].filter(Boolean).join(':');
+  process.env.FONTCONFIG_PATH ||= '/tmp/fonts';
+  const args = chromiumPack.args.filter((arg) => ![
+    '--disable-web-security', '--allow-running-insecure-content', '--disable-site-isolation-trials',
+  ].includes(arg));
+  browser = await playwright.launch({
+    executablePath: await chromiumPack.executablePath(),
+    args,
+    headless: true,
+    timeout: 120000,
+  });
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 720 },
+    deviceScaleFactor: 1,
+    hasTouch: true,
+    isMobile: true,
+    locale: 'ar-DZ',
+  });
+  const page = await context.newPage();
+  page.on('console', (message) => {
+    if (message.type() === 'error') report.consoleErrors.push(message.text());
+  });
+  page.on('pageerror', (error) => report.pageErrors.push(error.message));
+  page.on('requestfailed', (request) => report.failedRequests.push({ url: request.url(), error: request.failure()?.errorText }));
+  page.on('response', (response) => {
+    if (response.status() >= 400) report.failedRequests.push({ url: response.url(), status: response.status() });
+  });
+  const testURL = new URL(baseURL);
+  testURL.searchParams.set('test', '1');
+  await page.goto(testURL.href, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.waitForFunction(() => window.__HOMTI_READY__ === true || window.__HOMTI_ERROR__, null, { timeout: 120000 });
+  const bootError = await page.evaluate(() => window.__HOMTI_ERROR__);
+  check('application boots without asset or module error', !bootError, bootError);
+  await page.waitForTimeout(1500);
+  let diagnostics = await page.evaluate(() => window.__HOMTI_DIAGNOSTICS__());
+  report.diagnostics = diagnostics;
+  check('menu opens with live 3D demo', diagnostics.ready && diagnostics.mode === 'demo');
+  check('exactly 5v5 players exist', diagnostics.players === 10 && diagnostics.teamCounts.every((count) => count === 5), diagnostics.teamCounts);
+  check('fixed simulation is 120 Hz', diagnostics.fixedHz === 120);
+  check('real skinned FBX character is loaded', diagnostics.skinnedMeshes > 0 && diagnostics.bones > 0, { bones: diagnostics.bones, skinnedMeshes: diagnostics.skinnedMeshes });
+  check('real idle/run/jump clips are loaded', diagnostics.clips.length === 3 && diagnostics.clips.every((clip) => clip.tracks > 0 && clip.duration > 0), diagnostics.clips);
+  check('all licensed environment GLBs are loaded', diagnostics.assets.props === 21, diagnostics.assets.props);
+  check('renderer draws real scene geometry', diagnostics.render.calls > 20 && diagnostics.render.triangles > 1000, diagnostics.render);
+  check('real GLB props are instanced for mobile', diagnostics.batching.batches > 0 && diagnostics.batching.visibleInstances > 50, diagnostics.batching);
+  const webgl = await page.evaluate(() => {
+    const gl = document.querySelector('canvas').getContext('webgl2');
+    const extension = gl.getExtension('WEBGL_debug_renderer_info');
+    return { version: gl.getParameter(gl.VERSION), renderer: extension ? gl.getParameter(extension.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) };
+  });
+  report.webgl = webgl;
+  check('WebGL 2 context is active', webgl.version.includes('WebGL 2'), webgl);
+  const iconsResolve = await page.evaluate(() => [...document.querySelectorAll('use')].every((use) => {
+    const href = use.getAttribute('href') || '';
+    return href.startsWith('#i-') && !!document.querySelector(href);
+  }));
+  check('every inline SVG icon resolves locally', iconsResolve);
+  if (await page.locator('#tutorial').evaluate((element) => element.classList.contains('active'))) {
+    await page.locator('#tutorial [data-action="skip-tutorial"]').click();
+    await page.waitForTimeout(400);
+  }
+  await page.screenshot({ path: path.join(output, '01-menu.png') });
+
+  await page.locator('#menu [data-action="store"]').click();
+  await page.waitForTimeout(350);
+  check('store renders all fifteen celebration products', await page.locator('#info-content .info-card').count() === 15);
+  check('dynamic celebration icons resolve', await page.evaluate(() => [...document.querySelectorAll('#info-content use')].every((use) => !!document.querySelector(use.getAttribute('href')))));
+  await page.locator('#info-content [data-action="buy"][data-id="corner"]').click();
+  check('shop purchase unlocks and persists a celebration', await page.evaluate(() => window.__HOMTI_GAME__.settings.unlocked.includes('corner') && window.__HOMTI_GAME__.settings.coins === 20));
+  await page.locator('#info [data-action="close-info"]').click();
+
+  // Exercise the actual UI buttons and match loop, not only test internals.
+  await page.locator('#menu [data-action="quick"]').click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(output, '02-setup.png') });
+  check('team setup screen opens', await page.locator('#setup').evaluate((element) => element.classList.contains('active')));
+  await page.locator('#setup [data-action="duration"][data-minutes="3"]').click();
+  await page.locator('#setup [data-action="start-match"]').click();
+  await page.waitForTimeout(1200);
+  diagnostics = await page.evaluate(() => window.__HOMTI_DIAGNOSTICS__());
+  check('start button enters live match', ['countdown', 'playing'].includes(diagnostics.state) && diagnostics.mode === 'match', diagnostics.state);
+  await page.evaluate(() => window.__HOMTI_TEST__.skipCountdown());
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: path.join(output, '03-match.png') });
+
+  // Pointer/touch joystick moves the controlled player through real DOM events.
+  const beforeMove = await page.evaluate(() => window.__HOMTI_TEST__.snapshot());
+  const controlledBefore = beforeMove.players.find((player) => player.id === beforeMove.controlledId);
+  const stick = await page.locator('#joystick').boundingBox();
+  await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(stick.x + stick.width / 2, stick.y + 5, { steps: 5 });
+  await page.waitForTimeout(650);
+  await page.mouse.up();
+  const afterMove = await page.evaluate(() => window.__HOMTI_TEST__.snapshot());
+  const controlledAfter = afterMove.players.find((player) => player.id === afterMove.controlledId);
+  const moved = Math.hypot(controlledAfter.x - controlledBefore.x, controlledAfter.z - controlledBefore.z);
+  check('touch joystick moves the controlled footballer', moved > 0.05, { moved });
+
+  // Force a legal goal-line crossing through the same BallPhysics event path.
+  const goal = await page.evaluate(() => window.__HOMTI_TEST__.goal(0));
+  await page.waitForTimeout(250);
+  diagnostics = await page.evaluate(() => window.__HOMTI_DIAGNOSTICS__());
+  check('goal-line crossing updates score and opens celebration', goal && diagnostics.score[0] >= 1 && diagnostics.state === 'goal', { goal, score: diagnostics.score, state: diagnostics.state });
+  check('celebration selector has real choices', await page.locator('#celebration-options button').count() >= 5);
+  // Click before taking a slow software-rendered screenshot: the selector is
+  // intentionally limited to five real-time seconds.
+  await page.locator('#celebration-options button').nth(1).click();
+  check('celebration can be selected during five-second window', await page.locator('#goal-overlay').evaluate((element) => element.classList.contains('active')));
+  check('selected celebration reaches the simulation', (await page.evaluate(() => window.__HOMTI_DIAGNOSTICS__())).celebration.selected === 'slide');
+  await page.screenshot({ path: path.join(output, '04-goal.png') });
+
+  // Goal state is intentionally not pausable; wait for automatic restart.
+  await page.waitForFunction(() => window.__HOMTI_DIAGNOSTICS__().state !== 'goal', null, { timeout: 12000 });
+  await page.locator('#hud-pause').click();
+  await page.waitForTimeout(350);
+  diagnostics = await page.evaluate(() => window.__HOMTI_DIAGNOSTICS__());
+  check('pause screen freezes match', diagnostics.paused && await page.locator('#pause').evaluate((element) => element.classList.contains('active')));
+  await page.screenshot({ path: path.join(output, '05-pause.png') });
+  await page.locator('#pause [data-action="settings"]').click();
+  await page.locator('#setting-language').selectOption('fr');
+  await page.locator('#setting-quality').selectOption('low');
+  await page.locator('#settings [data-action="close-settings"]').first().click();
+  await page.waitForTimeout(400);
+  check('language switching updates document to French LTR', await page.locator('html').getAttribute('lang') === 'fr' && await page.locator('html').getAttribute('dir') === 'ltr');
+  check('low quality persists and renderer remains alive', (await page.evaluate(() => window.__HOMTI_DIAGNOSTICS__())).quality === 'low');
+  await page.locator('#pause [data-action="resume"]').click();
+  await page.waitForTimeout(250);
+  check('resume returns to play', !(await page.evaluate(() => window.__HOMTI_DIAGNOSTICS__())).paused);
+
+  await page.evaluate(() => window.__HOMTI_TEST__.endMatch());
+  await page.waitForTimeout(350);
+  check('fulltime opens results and statistics', (await page.evaluate(() => window.__HOMTI_DIAGNOSTICS__())).state === 'fulltime' && await page.locator('#fulltime').evaluate((element) => element.classList.contains('active')));
+  check('results contain five statistical rows', await page.locator('#match-stats .stat-row').count() === 5);
+  check('match goals are recorded exactly once', await page.evaluate(() => window.__HOMTI_GAME__.profile.goals === 1 && window.__HOMTI_GAME__.profile.matches === 1));
+  await page.screenshot({ path: path.join(output, '06-fulltime.png') });
+  await page.locator('#fulltime [data-action="rematch"]').click();
+  await page.waitForTimeout(300);
+  diagnostics = await page.evaluate(() => window.__HOMTI_DIAGNOSTICS__());
+  check('rematch resets score and starts a new countdown', diagnostics.mode === 'match' && diagnostics.score.every((score) => score === 0) && ['countdown', 'playing'].includes(diagnostics.state));
+  await page.evaluate(() => window.__HOMTI_TEST__.skipCountdown());
+  await page.locator('#hud-pause').click();
+  await page.locator('#pause [data-action="quit"]').click();
+  await page.waitForTimeout(400);
+  check('quit returns to live menu', (await page.evaluate(() => window.__HOMTI_DIAGNOSTICS__())).mode === 'demo');
+
+  // Mobile viewport verifies responsive layout and minimum control hit boxes.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(output, '07-mobile-menu.png') });
+  const canvasSize = await page.locator('#game-canvas').boundingBox();
+  check('landscape mobile canvas fills viewport', Math.abs(canvasSize.width - 844) < 2 && Math.abs(canvasSize.height - 390) < 2, canvasSize);
+  const smallTargets = await page.evaluate(() => [...document.querySelectorAll('#menu button')].filter((button) => {
+    const rect = button.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0 && (rect.width < 44 || rect.height < 44);
+  }).map((button) => ({ action: button.dataset.action, width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height })));
+  check('visible menu touch targets are at least 44px', smallTargets.length === 0, smallTargets);
+
+  const relevantErrors = report.consoleErrors.filter((message) => !message.includes('speechSynthesis') && !message.includes('AudioContext'));
+  check('no browser runtime errors', report.pageErrors.length === 0, report.pageErrors);
+  check('no failed local asset requests', report.failedRequests.length === 0, report.failedRequests);
+  check('no WebGL/shader/loader console errors', relevantErrors.length === 0, relevantErrors);
+  report.passed = true;
+} catch (error) {
+  report.passed = false;
+  report.error = error.stack || error.message;
+  console.error(error);
+  process.exitCode = 1;
+} finally {
+  await writeFile(path.join(output, 'browser-report.json'), JSON.stringify(report, null, 2));
+  if (browser) await browser.close();
+  if (server) server.kill('SIGTERM');
+  console.log(`Browser report: ${path.relative(root, path.join(output, 'browser-report.json'))}`);
+}

@@ -1,0 +1,96 @@
+# HOMTI — Street Football
+
+Offline-oriented 5v5 Algerian street-football prototype with a real Three.js
+WebGL scene, Kenney FBX/GLB assets, touch controls, keyboard controls, Arabic
+RTL and French/English LTR UI, celebrations, a local profile/store and an
+Android WebView shell.
+
+## Run locally
+
+```sh
+npm ci
+npm run homti:build
+npm run homti:dev
+```
+
+The preview server binds to `0.0.0.0`; use the Arena live preview or the URL
+printed by `scripts/serve-homti.mjs`. The deployable web build is written to
+`public/homti/`; Android web assets are generated under
+`homti/app/src/main/assets/www/` (ignored by Git).
+
+## Controls
+
+- **Move:** WASD / arrow keys or the touch joystick.
+- **Sprint:** Shift or the sprint button.
+- **Shoot:** hold and release Space or the shoot button; hold longer for power.
+- **Pass:** E or the pass button.
+- **Chip:** L or the chip button.
+- **Tackle:** Q or the tackle button.
+- **Switch player:** C or the switch button. Open-play possession does not
+  repeatedly steal the selected player from the user.
+- **Pause:** Escape / P or the pause button. Android back opens pause during a
+  match and navigates back through menus.
+
+## Simulation and rendering
+
+- `Match.js` owns the authoritative 120 Hz simulation; rendering samples it.
+- `AI.js` provides carrier decisions, support/marking, autonomous pressing and
+  tackle starts. `Shooting.js` owns kick contact; `Match.js` resolves tackle
+  capsule contact once, including clean tackle/foul and delayed free kicks.
+- `BallPhysics.js` includes drag, gravity, spin/Magnus force, goal-frame
+  collision, goal-line crossings and restarts.
+- `Goalkeeper.js` predicts incoming balls, uses bounded dives and rolls one save
+  attempt per threat. Fast incoming balls cannot be captured by generic
+  possession logic.
+- `Street.js` instances the real environment GLBs. `AssetLoader.js`,
+  `Skeleton.js` and `PlayerView.js` load and animate the real FBX character.
+
+## Validation
+
+```sh
+npm run homti:verify-assets   # local SHA-256 manifest
+npm run homti:test            # Node simulation/asset/UI/profile tests
+npm run homti:build           # web/PWA + Android assets + adaptive icons
+npm run homti:smoke           # real Chromium WebGL/browser flow
+npm run homti:verify-mirrors  # optional public-mirror byte comparison; needs gh
+```
+
+The full-match regressions in `tests/match-flow.test.js` run both an idle-user
+set of quick matches and genuine AI-vs-AI matches; they are not forced-goal
+smoke tests. Browser screenshots and `browser-report.json` are written to the
+ignored `homti/test-results/` directory.
+
+## Android
+
+`homti/` contains the Gradle wrapper and an offline landscape WebView shell
+(AGP/SDK configuration is in the Gradle files). `MainActivity.java` serves the
+bundled files through `WebViewAssetLoader` at
+`https://appassets.androidplatform.net/assets/www/index.html`. Service-worker
+registration is deliberately disabled on that origin; the APK already contains
+its assets offline. Adaptive launcher resources are generated for API 26+ and
+legacy mipmap densities remain available.
+
+Build on a machine with Java 17 and Android SDK 36:
+
+```sh
+npm run homti:android
+```
+
+Or use the existing `.github/workflows/homti-android.yml` workflow, which runs
+Node tests, build, Chromium smoke and `assembleDebug`, then uploads the debug
+APK and screenshots. An APK is not claimed until that workflow (or a local
+Android build) actually succeeds.
+
+## Honest prototype limits
+
+- Browser validation uses SwiftShader in the test environment; it is not a
+  physical Android device performance or battery benchmark.
+- The fifteen celebrations have selection/root-motion tests, but every
+  celebration has not been visually reviewed on a device.
+- Rig/clip loading is tested; universal shared-rig/mocap compliance is not
+  independently certified.
+- Audio uses synthesized effects and optional device speech. A prerecorded
+  25-voice/300-lines-per-event commentary package, repeat/latency specification
+  and three-reviewer listening QA are not complete.
+- See `CREDITS.md` and `ASSETS_REPORT.md` for licences, exact mirror provenance
+  and the limits of the official-ZIP comparison.

@@ -1,0 +1,21 @@
+KENNEY ENVIRONMENT PACKS BUNDLED WITH HOMTI
+
+Created/distributed by Kenney (https://kenney.nl).
+
+The following packs are used by the street scene:
+- Retro Urban Kit — https://kenney.nl/assets/retro-urban-kit
+- Car Kit — https://kenney.nl/assets/car-kit
+- City Kit Roads — https://kenney.nl/assets/city-kit-roads
+- Minigolf Kit — https://kenney.nl/assets/minigolf-kit
+- Modular Buildings — https://kenney.nl/assets/modular-buildings
+- Space Kit — https://kenney.nl/assets/space-kit
+
+License: Creative Commons Zero (CC0 1.0)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Kenney's official pack pages identify these assets as CC0 and permit personal,
+educational and commercial use. Attribution is appreciated but not required.
+
+The exact bundled bytes and their mirror verification are documented in
+ASSETS_REPORT.md and ASSET_SHA256SUMS.txt. The shorepine/kenney mirror is a
+redistribution source, not the author; Kenney remains the asset creator.

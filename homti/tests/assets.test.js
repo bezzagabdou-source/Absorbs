@@ -1,0 +1,89 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, readdir, stat } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const assets = path.join(root, 'assets');
+
+async function filesBelow(directory) {
+  const output = [];
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const file = path.join(directory, entry.name);
+    if (entry.isDirectory()) output.push(...await filesBelow(file));
+    else output.push(file);
+  }
+  return output;
+}
+
+test('original Kenney CC0 license and third-party licenses are bundled', async () => {
+  const kenney = await readFile(path.join(root, 'LICENSES', 'Kenney-Animated-Characters-CC0.txt'), 'utf8');
+  assert.match(kenney, /Creative Commons Zero, CC0/i);
+  assert.match(kenney, /commercial purposes/i);
+  assert.match(await readFile(path.join(root, 'LICENSES', 'Three-MIT.txt'), 'utf8'), /MIT License/i);
+  assert.match(await readFile(path.join(root, 'LICENSES', 'Cairo-OFL.txt'), 'utf8'), /SIL OPEN FONT LICENSE/i);
+});
+
+test('asset provenance manifest and runtime/tool licence notices are bundled', async () => {
+  const manifest = await readFile(path.join(root, 'ASSET_SHA256SUMS.txt'), 'utf8');
+  assert.equal(manifest.trim().split(String.fromCharCode(10)).length, 56);
+  assert.ok(manifest.includes('models/characters/characterMedium.fbx'));
+  const environment = await readFile(path.join(root, 'LICENSES', 'Kenney-Environment-CC0.txt'), 'utf8');
+  assert.match(environment, /Retro Urban Kit/);
+  assert.match(environment, /CC0 1.0/);
+  for (const notice of ['esbuild-MIT.txt', 'Playwright-Apache-2.0.txt', 'Chromium-MIT.txt']) {
+    assert.ok((await readFile(path.join(root, 'LICENSES', notice), 'utf8')).length > 500);
+  }
+  assert.ok((await readFile(path.join(root, 'ASSETS_REPORT.md'), 'utf8')).includes('56/56 matched'));
+});
+
+test('real FBX character and animations are present with actual humanoid bone names', async () => {
+  const model = await readFile(path.join(assets, 'models', 'characters', 'characterMedium.fbx'));
+  assert.ok(model.length > 100000 && model.length < 2000000);
+  assert.equal(model.subarray(0, 18).toString(), 'Kaydara FBX Binary');
+  for (const bone of ['Hips', 'Spine', 'Head', 'LeftArm', 'RightArm', 'LeftUpLeg', 'RightUpLeg', 'LeftFoot', 'RightFoot']) {
+    assert.ok(model.includes(Buffer.from(bone)), `Missing bone ${bone}`);
+  }
+  for (const name of ['idle', 'run', 'jump']) {
+    const animation = await readFile(path.join(assets, 'animations', 'kenney', `${name}.fbx`));
+    assert.ok(animation.length > 100000);
+    assert.ok(animation.includes(Buffer.from('Hips')));
+  }
+});
+
+test('every GLB is valid glTF 2 and every external image URI resolves locally', async () => {
+  const models = (await filesBelow(path.join(assets, 'models', 'props'))).filter((file) => file.endsWith('.glb'));
+  assert.ok(models.length >= 15);
+  for (const model of models) {
+    const data = await readFile(model);
+    assert.equal(data.subarray(0, 4).toString(), 'glTF', model);
+    assert.equal(data.readUInt32LE(4), 2, model);
+    const jsonLength = data.readUInt32LE(12);
+    const document = JSON.parse(data.subarray(20, 20 + jsonLength).toString());
+    for (const image of document.images || []) {
+      if (!image.uri) continue;
+      assert.ok(!/^https?:/.test(image.uri), `Remote dependency in ${model}: ${image.uri}`);
+      const texture = path.resolve(path.dirname(model), image.uri);
+      assert.ok(texture.startsWith(assets), `Texture escapes assets: ${image.uri}`);
+      assert.ok((await stat(texture)).size > 0, `Missing texture ${texture}`);
+    }
+  }
+});
+
+test('asset pack stays within the mobile prototype budget', async () => {
+  const files = await filesBelow(assets);
+  let total = 0;
+  for (const file of files) {
+    const info = await stat(file);
+    total += info.size;
+    assert.ok(info.size < 2_000_000, `Unexpectedly large asset: ${file}`);
+  }
+  assert.ok(total < 5_000_000, `Asset total too large: ${total}`);
+});
+
+test('no executable or unknown binary payloads were downloaded', async () => {
+  const files = await filesBelow(assets);
+  const allowed = new Set(['.fbx', '.glb', '.png', '.txt', '.md']);
+  for (const file of files) assert.ok(allowed.has(path.extname(file)), `Unexpected asset type: ${file}`);
+});

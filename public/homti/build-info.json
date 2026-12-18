@@ -1,0 +1,10 @@
+{
+  "name": "HOMTI Street Football",
+  "version": "0.1.0",
+  "fixedHz": 120,
+  "engine": "Three.js r187 + original fixed-step game modules",
+  "characterLicense": "Kenney Animated Characters Protagonists 1.1 — CC0 1.0",
+  "offline": true,
+  "files": 84,
+  "bytes": 3711246
+}

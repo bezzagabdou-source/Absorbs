@@ -1,0 +1,71 @@
+# HOMTI asset provenance report
+
+Review date: **2026-12-18**.
+
+## What is bundled
+
+| Category | Local source | Upstream/mirror used during development | Licence evidence |
+| --- | --- | --- | --- |
+| Character model | `assets/models/characters/characterMedium.fbx` | `Harik35/Harik35.github.io`, `public/world-assets/kenney/Model/characterMedium.fbx` | Bundled Kenney Animated Characters Protagonists 1.1 notice; CC0 1.0 |
+| Character animation | `assets/animations/kenney/{idle,run,jump}.fbx` | Same mirror, `public/world-assets/kenney/Animations/` | Same protagonist notice |
+| Character textures | `assets/textures/characters/` | Same mirror, `public/world-assets/kenney/Skins/` | Same protagonist notice |
+| Environment GLBs/textures | `assets/models/props/` | `shorepine/kenney`, `3d/` | Official Kenney pack pages identify the packs as CC0; see below |
+
+Mirror URLs:
+- https://github.com/Harik35/Harik35.github.io/tree/main/public/world-assets/kenney
+- https://github.com/shorepine/kenney/tree/main/3d
+
+Official Kenney pack/licence pages checked during the review:
+- https://kenney.nl/assets/animated-characters-protagonists
+- https://kenney.nl/assets/retro-urban-kit
+- https://kenney.nl/assets/car-kit
+- https://kenney.nl/assets/city-kit-roads
+- https://kenney.nl/assets/minigolf-kit
+- https://kenney.nl/assets/modular-buildings
+- https://kenney.nl/assets/space-kit
+- https://kenney.nl/support
+
+The official pages can describe a newer pack release than the mirrored files.
+This report does **not** claim a byte-for-byte comparison with Kenney's official
+ZIP downloads. It records exactly which public mirrors supplied the bytes and
+which official pages supplied the licence evidence.
+
+## Reproducible integrity check
+
+`ASSET_SHA256SUMS.txt` contains a SHA-256 for every one of the 56 source files
+under `assets/`, including the licence and preview files. Run:
+
+```sh
+npm run homti:verify-assets
+```
+
+To repeat the public-mirror comparison (requires the configured `gh` login and
+network access):
+
+```sh
+npm run homti:verify-mirrors
+```
+
+On 2026-12-18 the mirror check compared local Git blob SHA-1 and byte length
+with the current `main` trees of both mirrors: **56/56 matched; zero missing;
+zero mismatches**. This verifies the mirror-to-workspace bytes, not the
+unperformed official-ZIP comparison. If a mirror changes, the check can fail;
+the SHA-256 manifest remains the stable record of the reviewed local bytes.
+
+After an intentional asset change, regenerate the manifest with:
+
+```sh
+npm run homti:verify-assets -- --write
+```
+
+## Runtime packaging notes
+
+- Every GLB is glTF 2.0. External image URIs are relative and resolve to local
+  files; there are no runtime HTTP asset dependencies.
+- The build excludes preview images and unused character texture variants;
+  `skaterMaleA.png` is the character texture copied into the web/APK bundle.
+- The source manifest covers all source assets, while the build manifest in
+  `public/homti/build-info.json` covers the filtered deployable bundle.
+- The FBX rig/animation names and browser skinning are tested, but a universal
+  24–30-bone shared-rig requirement and the visual quality of every celebration
+  are not claimed as independently certified.

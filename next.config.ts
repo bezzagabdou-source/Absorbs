@@ -27,6 +27,8 @@ const nextConfig: NextConfig = {
       { source: `/game-builder`, destination: "/app/tools/game-builder", permanent: false },
       { source: `/arcade`, destination: "/app/arcade", permanent: false },
       { source: `/battle-royale`, destination: "/battle-royale/index.html", permanent: false },
+      { source: `/homti`, destination: "/homti/index.html", permanent: false },
+      { source: `/street-football`, destination: "/homti/index.html", permanent: false },
       { source: `/studio`, destination: "/app/studio", permanent: false },
       { source: `/upgrade`, destination: "/app/upgrade", permanent: false },
     ];

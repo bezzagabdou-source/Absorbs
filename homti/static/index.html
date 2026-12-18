@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#07130f">
+  <meta name="description" content="HOMTI — لعبة كرة قدم جزائرية ثلاثية الأبعاد في الشارع، 5 ضد 5، تعمل بلا إنترنت.">
+  <title>حومتي — HOMTI Street Football</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./game.js" defer></script>
+</head>
+<body class="quality-medium">
+  <main id="game" aria-label="HOMTI 3D game">
+    <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h7m4 0h5M4 17h3m4 0h9"/><circle cx="13" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+        <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none"/></symbol>
+        <symbol id="i-training" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></symbol>
+        <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6l4 6-4 6-4-6z"/></symbol>
+        <symbol id="i-store" viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 10l2-6h14l2 6"/><path d="M3 10c0 3 4 3 4 0 0 3 5 3 5 0 0 3 5 3 5 0 0 3 4 3 4 0M9 20v-6h6v6"/></symbol>
+        <symbol id="i-missions" viewBox="0 0 24 24"><path d="M9 5H6v16h12V5h-3M9 3h6v4H9z"/><path d="M8 13l3 3 5-6"/></symbol>
+        <symbol id="i-leaders" viewBox="0 0 24 24"><path d="M4 20V10h5v10M10 20V4h5v16M16 20v-7h5v7M2 20h20"/></symbol>
+        <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 015 1c0 2-2.5 2-2.5 4M12 17h.01"/></symbol>
+        <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+        <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6l6 6-6 6"/></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l4 4L19 6"/></symbol>
+        <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM14 5h4v14h-4z" fill="currentColor" stroke="none"/></symbol>
+        <symbol id="i-shoot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 5h-5L8 10zM12 3v4M4 9l4 1m12-1l-4 1M6 19l3.5-4m8.5 4l-3.5-4"/></symbol>
+        <symbol id="i-pass" viewBox="0 0 24 24"><path d="M3 18c6 0 7-11 15-11M14 3l4 4-4 4"/></symbol>
+        <symbol id="i-chip" viewBox="0 0 24 24"><path d="M3 18C6 4 18 4 21 18M17 5l4 1-1 4M3 18h18"/></symbol>
+        <symbol id="i-sprint" viewBox="0 0 24 24"><path d="M4 5l7 7-7 7M12 5l7 7-7 7"/></symbol>
+        <symbol id="i-tackle" viewBox="0 0 24 24"><path d="M13 2L5 14h6l-1 8 9-13h-6z"/></symbol>
+        <symbol id="i-switch" viewBox="0 0 24 24"><path d="M4 8h14m-4-4l4 4-4 4M20 16H6m4-4l-4 4 4 4"/></symbol>
+        <symbol id="i-spin" viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2 6M20 4v7h-7"/></symbol>
+        <symbol id="i-slide" viewBox="0 0 24 24"><path d="M3 8c4-4 6 4 10 0s5 3 8 0M3 15c4-4 6 4 10 0s5 3 8 0"/></symbol>
+        <symbol id="i-plane" viewBox="0 0 24 24"><path d="M2 16L22 5l-8 15-3-7zM11 13l11-8"/></symbol>
+        <symbol id="i-silent" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 9h.01M16 9h.01M8 16h8M12 12v7"/></symbol>
+        <symbol id="i-sky" viewBox="0 0 24 24"><path d="M12 21V5M6 11l6-6 6 6M5 21h14"/></symbol>
+        <symbol id="i-dance" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13M9 8l11-2"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
+        <symbol id="i-shirt" viewBox="0 0 24 24"><path d="M8 4L3 7l2 5 3-1v9h8v-9l3 1 2-5-5-3c-1 3-7 3-8 0z"/></symbol>
+        <symbol id="i-anger" viewBox="0 0 24 24"><path d="M13 2c1 5-4 5-2 9 1-3 4-3 5-6 4 4 5 8 3 12-2 5-12 5-14 0-2-5 2-9 5-12-1 4 0 5 1 6-1-4 4-5 2-9z"/></symbol>
+        <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></symbol>
+        <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M12 2L9 5m3-3l3 3M12 22l-3-3m3 3l3-3M2 12l3-3m-3 3l3 3M22 12l-3-3m3 3l-3 3"/></symbol>
+        <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 112 7M4 4v7h7"/></symbol>
+        <symbol id="i-rotate" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M3 8a8 8 0 00-1 7M2 4v4h4"/></symbol>
+        <symbol id="i-corner" viewBox="0 0 24 24"><path d="M6 21V3M6 4h11l-3 4 3 4H6M3 21h7"/></symbol>
+        <symbol id="i-cradle" viewBox="0 0 24 24"><path d="M3 11c3-5 6 5 9 0s6 5 9 0M5 16c2 4 12 4 14 0M4 20h16"/></symbol>
+        <symbol id="i-message" viewBox="0 0 24 24"><path d="M8 4L3 7l2 5 3-1v9h8v-9l3 1 2-5-5-3c-1 3-7 3-8 0zM9 12h6m-6 3h4"/></symbol>
+        <symbol id="i-sujood" viewBox="0 0 24 24"><circle cx="16" cy="4" r="2"/><path d="M15 7l-4 6-5 1m5-1l4 5h5M3 20h18M8 14l-3 5"/></symbol>
+        <symbol id="i-crowd" viewBox="0 0 24 24"><circle cx="6" cy="8" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="18" cy="8" r="2"/><path d="M2 15c1-4 7-4 8 0m4 0c1-4 7-4 8 0M12 10v5m-3-3l3-3 3 3M3 20h18"/></symbol>
+        <symbol id="i-lens" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/><path d="M18 10h.01"/></symbol>
+        <symbol id="i-windmill" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M12 10V2m2 10h8M12 14v8m-2-10H2M9 7L4 2m11 15l5 5M4 17l5-5m6-5l5-5M4 7l5 5m6 5l5 5"/></symbol>
+        <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10l2 2M19 5l-2 2M7 17l-2 2"/></symbol>
+        <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1120 0z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+      </defs>
+    </svg>
+    <div id="color-grade" aria-hidden="true"></div>
+
+    <section id="loading" class="screen active loading-screen" aria-live="polite">
+      <div class="loading-card">
+        <div class="brand-mark large" aria-hidden="true"><span class="brand-ball">●</span><span class="brand-street"></span></div>
+        <p class="eyebrow">ALGERIAN STREET FOOTBALL</p>
+        <h1 class="game-title">حومتي<span>HOMTI</span></h1>
+        <p class="muted" data-i18n="loading">كنجهّزو الحومة…</p>
+        <div class="progress-track"><div id="loading-progress" class="progress-fill"></div></div>
+        <div class="loading-meta"><span id="loading-percent">0%</span><span id="loading-asset">Kenney CC0</span></div>
+        <p class="tip" data-i18n="tip"></p>
+      </div>
+    </section>
+
+    <section id="menu" class="screen menu-screen" aria-label="Main menu">
+      <div class="menu-topbar">
+        <div class="mini-brand"><span class="mini-ball">●</span><strong data-i18n="game">حومتي</strong></div>
+        <div class="top-actions">
+          <span class="offline-pill"><i></i><span data-i18n="online">تشتغل بلا إنترنت</span></span>
+          <span class="coin-pill"><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-coin"></use></svg> <b data-coins>100</b></span>
+          <button class="icon-button" data-action="settings" aria-label="Settings"><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"></use></svg></button>
+        </div>
+      </div>
+      <div class="menu-panel glass">
+        <p class="eyebrow stagger" style="--i:0">DZ · 5V5 · 3D</p>
+        <h1 class="menu-title stagger" style="--i:1"><span data-i18n="game">حومتي</span><small>HOMTI</small></h1>
+        <p class="tagline stagger" style="--i:2" data-i18n="tagline"></p>
+        <div class="street-meta stagger" style="--i:3"><span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sun"></use></svg><span data-i18n="weather"></span></span><span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pin"></use></svg><span data-i18n="street"></span></span></div>
+        <div class="menu-buttons">
+          <button class="game-button primary stagger" style="--i:4" data-action="quick"><span class="button-icon"><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"></use></svg></span><span data-i18n="quick"></span><small>5 v 5</small></button>
+          <button class="game-button secondary stagger" style="--i:5" data-action="training"><span class="button-icon"><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-training"></use></svg></span><span data-i18n="training"></span><small>∞</small></button>
+          <div class="button-grid stagger" style="--i:6">
+            <button class="game-button compact" data-action="how"><span><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-help"></use></svg></span><span data-i18n="how"></span></button>
+            <button class="game-button compact" data-action="settings"><span><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"></use></svg></span><span data-i18n="settings"></span></button>
+          </div>
+        </div>
+        <nav class="menu-nav stagger" style="--i:7" aria-label="Profile">
+          <button data-action="store"><span><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-store"></use></svg></span><span data-i18n="store"></span></button>
+          <button data-action="missions"><span><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-missions"></use></svg></span><span data-i18n="missions"></span></button>
+          <button data-action="leaders"><span><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-leaders"></use></svg></span><span data-i18n="leaders"></span></button>
+        </nav>
+      </div>
+      <div class="live-caption glass"><span class="live-dot"></span><span data-i18n="demo"></span></div>
+      <div class="version">HOMTI 0.1.0 · STREET EDITION</div>
+    </section>
+
+    <section id="setup" class="screen centered-screen" aria-label="Match setup">
+      <div class="panel glass setup-panel">
+        <button class="back-button" data-action="menu"><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"></use></svg> <span data-i18n="back"></span></button>
+        <p class="eyebrow" data-i18n="vs"></p>
+        <h2 data-i18n="setup"></h2>
+        <h3 data-i18n="yourTeam"></h3>
+        <div class="team-grid">
+          <button class="team-card selected" data-action="select-team" data-team="0" style="--team:#00a651;--accent:#f4c542">
+            <span class="team-shirt">10</span><strong>نسور الحومة</strong><small>HOM · GREEN & GOLD</small><i><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"></use></svg></i>
+          </button>
+          <button class="team-card" data-action="select-team" data-team="1" style="--team:#d71920;--accent:#ffffff">
+            <span class="team-shirt">9</span><strong>صقور الباب</strong><small>DZD · RED & WHITE</small><i><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"></use></svg></i>
+          </button>
+        </div>
+        <div class="versus-line"><span></span><b>VS</b><span></span></div>
+        <h3 data-i18n="duration"></h3>
+        <div class="segmented" id="duration-options">
+          <button data-action="duration" data-minutes="2">2 <span data-i18n="minutes"></span></button>
+          <button class="selected" data-action="duration" data-minutes="3">3 <span data-i18n="minutes"></span></button>
+          <button data-action="duration" data-minutes="5">5 <span data-i18n="minutes"></span></button>
+        </div>
+        <button class="game-button primary kickoff-button" data-action="start-match"><span data-i18n="start"></span><span><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"></use></svg></span></button>
+        <p class="micro muted">Kenney CC0 · Original street art · Offline save</p>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Match HUD">
+      <div class="scorebug glass">
+        <div class="score-team home"><span id="hud-home-short">HOM</span><i id="hud-home-color"></i></div>
+        <strong id="hud-home-score">0</strong>
+        <div class="match-clock"><b id="hud-clock">00:00</b><small id="hud-mode">5V5</small></div>
+        <strong id="hud-away-score">0</strong>
+        <div class="score-team away"><span id="hud-away-short">DZD</span><i id="hud-away-color"></i></div>
+      </div>
+      <button id="hud-pause" class="icon-button hud-pause" data-action="pause" aria-label="Pause"><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pause"></use></svg></button>
+      <div class="minimap-wrap glass"><canvas id="minimap" width="180" height="112"></canvas><span class="map-label">LIVE</span></div>
+      <div class="player-status glass">
+        <div class="status-line"><span id="hud-player-name">أمين 10</span><span data-i18n="stamina"></span></div>
+        <div class="meter stamina"><div id="stamina-fill"></div></div>
+        <div class="meter power"><div id="power-fill"></div></div>
+      </div>
+      <div id="countdown" class="countdown" aria-live="assertive"></div>
+      <div id="commentary-caption" class="commentary-caption glass" aria-live="polite"></div>
+    </section>
+
+    <section id="touch-controls" class="touch-controls" aria-label="Touch controls">
+      <div id="joystick" class="joystick control-item" data-layout="joystick" aria-label="Movement joystick">
+        <div class="joystick-arrows">⌃</div><div id="joystick-knob" class="joystick-knob"><span></span></div>
+      </div>
+      <button class="control-button shoot control-item" data-control="shoot" data-layout="shoot" style="--button:#f4c542"><span class="control-inner"><b data-i18n="shoot"></b><small><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shoot"></use></svg></small></span></button>
+      <button class="control-button pass control-item" data-control="pass" data-layout="pass" style="--button:#00a651"><span class="control-inner"><b data-i18n="pass"></b><small><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pass"></use></svg></small></span></button>
+      <button class="control-button chip control-item" data-control="chip" data-layout="chip" style="--button:#e8e0c8"><span class="control-inner"><b data-i18n="chip"></b><small><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chip"></use></svg></small></span></button>
+      <button class="control-button sprint control-item" data-control="sprint" data-layout="sprint" style="--button:#4fc3f7"><span class="control-inner"><b data-i18n="sprint"></b><small><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sprint"></use></svg></small></span></button>
+      <button class="control-button tackle control-item" data-control="tackle" data-layout="tackle" style="--button:#d71920"><span class="control-inner"><b data-i18n="tackle"></b><small><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tackle"></use></svg></small></span></button>
+      <button class="control-button switch control-item" data-control="switch" data-layout="switch" style="--button:#e8e0c8"><span class="control-inner"><b><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-switch"></use></svg></b><small>1</small></span></button>
+    </section>
+
+    <section id="goal-overlay" class="goal-overlay" aria-live="assertive">
+      <div class="goal-flare"></div>
+      <div class="goal-score glass"><span>GOOOL!</span><div><b id="goal-home">0</b><i>—</i><b id="goal-away">0</b></div><small id="goal-scorer"></small></div>
+      <div class="celebration-panel glass">
+        <div class="celebration-heading"><strong data-i18n="chooseCelebration"></strong><span id="celebration-timer">5.0</span></div>
+        <div id="celebration-options" class="celebration-options"></div>
+      </div>
+    </section>
+
+    <section id="pause" class="screen centered-screen blur-screen" aria-label="Pause menu">
+      <div class="panel glass small-panel">
+        <p class="eyebrow">HOMTI · PAUSED</p><h2 data-i18n="pauseTitle"></h2>
+        <button class="game-button primary" data-action="resume"><span data-i18n="resume"></span><span><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"></use></svg></span></button>
+        <button class="game-button secondary" data-action="settings"><span><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"></use></svg></span><span data-i18n="settings"></span></button>
+        <button class="game-button danger" data-action="quit"><span><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"></use></svg></span><span data-i18n="quit"></span></button>
+      </div>
+    </section>
+
+    <section id="fulltime" class="screen centered-screen fulltime-screen" aria-label="Full time">
+      <div class="panel glass fulltime-panel">
+        <p class="eyebrow">FULL TIME · HOMTI</p><h2 data-i18n="fulltime"></h2>
+        <div class="final-score"><div><span id="final-home-name"></span><b id="final-home-score">0</b></div><i>—</i><div><b id="final-away-score">0</b><span id="final-away-name"></span></div></div>
+        <h3 data-i18n="stats"></h3>
+        <div id="match-stats" class="stats-list"></div>
+        <div class="motm glass"><span><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-star"></use></svg></span><div><small data-i18n="playerMatch"></small><strong id="motm-name"></strong></div><b id="motm-rating">8.7</b></div>
+        <div class="reward-line"><span data-i18n="reward"></span><strong>+<b id="reward-coins">0</b> <svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-coin"></use></svg></strong></div>
+        <div class="button-grid"><button class="game-button secondary" data-action="menu" data-i18n="menu"></button><button class="game-button primary" data-action="rematch" data-i18n="rematch"></button></div>
+      </div>
+    </section>
+
+    <section id="settings" class="screen centered-screen blur-screen modal-screen" aria-label="Settings">
+      <div class="panel glass settings-panel">
+        <div class="panel-heading"><h2 data-i18n="settings"></h2><button class="icon-button" data-action="close-settings"><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
+        <div class="settings-scroll">
+          <label class="setting-row"><span data-i18n="language"></span><select id="setting-language"><option value="ar">العربية / الدارجة</option><option value="fr">Français</option><option value="en">English</option></select></label>
+          <label class="setting-row"><span data-i18n="quality"></span><select id="setting-quality"><option value="low" data-i18n="low"></option><option value="medium" data-i18n="medium"></option><option value="high" data-i18n="high"></option></select></label>
+          <label class="setting-row"><span data-i18n="camera"></span><select id="setting-camera"><option value="broadcast" data-i18n="broadcast"></option><option value="close" data-i18n="close"></option></select></label>
+          <label class="setting-row range"><span data-i18n="sound"></span><input id="setting-sound" type="range" min="0" max="1" step="0.05"><b id="sound-value"></b></label>
+          <label class="setting-row range"><span data-i18n="crowd"></span><input id="setting-crowd" type="range" min="0" max="1" step="0.05"><b id="crowd-value"></b></label>
+          <label class="setting-row"><span data-i18n="commentary"></span><input id="setting-commentary" type="checkbox" class="switch-input"></label>
+          <label class="setting-row"><span>Commentary language / لغة التعليق</span><select id="setting-commentary-language"><option value="dz">الدارجة الجزائرية</option><option value="ar">العربية الفصحى</option><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option></select></label>
+          <label class="setting-row"><span data-i18n="haptics"></span><input id="setting-haptics" type="checkbox" class="switch-input"></label>
+          <div class="settings-subhead" data-i18n="editControls"></div>
+          <label class="setting-row range"><span data-i18n="controlScale"></span><input id="setting-control-scale" type="range" min="0.75" max="1.35" step="0.05"><b id="scale-value"></b></label>
+          <label class="setting-row range"><span data-i18n="opacity"></span><input id="setting-opacity" type="range" min="0.35" max="1" step="0.05"><b id="opacity-value"></b></label>
+          <button class="game-button secondary" data-action="edit-controls"><span><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-edit"></use></svg></span><span data-i18n="editControls"></span></button>
+          <p class="micro muted">Audio commentary uses your device's installed voices. It is not a recorded human commentary pack.</p>
+        </div>
+        <div class="panel-footer"><button class="game-button compact" data-action="reset-settings"><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-reset"></use></svg> Reset</button><button class="game-button primary" data-action="close-settings" data-i18n="save"></button></div>
+      </div>
+    </section>
+
+    <section id="info" class="screen centered-screen blur-screen modal-screen" aria-label="Information">
+      <div class="panel glass info-panel"><div class="panel-heading"><h2 id="info-title"></h2><button class="icon-button" data-action="close-info"><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"></use></svg></button></div><div id="info-content" class="info-content"></div></div>
+    </section>
+
+    <section id="tutorial" class="screen centered-screen tutorial-screen" aria-label="Tutorial">
+      <div class="panel glass tutorial-panel"><div class="tutorial-icon"><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shoot"></use></svg></div><p class="eyebrow">FIRST TIME · 30 SEC</p><h2 data-i18n="tutorial"></h2><p data-i18n="tutorialBody"></p><div class="tutorial-keys"><span>WASD<small>MOVE</small></span><span>ESPACE<small>SHOOT</small></span><span>E<small>PASS</small></span><span>SHIFT<small>RUN</small></span></div><div class="button-grid"><button class="game-button compact" data-action="skip-tutorial" data-i18n="skip"></button><button class="game-button primary" data-action="next-tutorial" data-i18n="next"></button></div></div>
+    </section>
+
+    <div id="control-edit-bar" class="control-edit-bar glass"><span><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-edit"></use></svg> Drag controls · changes save automatically</span><button data-action="reset-controls">Reset</button><button class="game-button primary" data-action="done-controls">Done</button></div>
+    <section id="rotate-notice" class="rotate-notice glass"><span><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-rotate"></use></svg></span><p data-i18n="rotate"></p><button class="game-button compact" data-action="dismiss-rotate" data-i18n="continue"></button></section>
+    <div id="toast" class="toast glass" role="status"></div>
+  </main>
+</body>
+</html>
