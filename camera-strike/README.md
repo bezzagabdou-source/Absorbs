@@ -16,7 +16,7 @@ health on *their* phone, in real time.
 | # | Milestone | Status |
 |---|-----------|--------|
 | M1 | Project skeleton, Gradle + CMake, CI APK, camera preview, JNI bridge | ✅ delivered |
-| M2 | Filament renderer, glTF weapon over camera, sway + recoil | ⬜ planned |
+| M2 | Filament renderer, 12 glTF weapons over camera, training dummies, fire/ADS/reload + armory, gyro aim, direct APK release link | ✅ delivered |
 | M3 | On-device person detection, hit-testing, effects + sound | ⬜ planned |
 | M4 | Authoritative server, rooms, validated hits, two-phone play | ⬜ planned |
 | M5 | Full UI, intro, HUD, settings, localization, tutorial | ⬜ planned |
@@ -29,7 +29,7 @@ health on *their* phone, in real time.
 camera-strike/
 ├── app/                        # Android app (Java) + native core (C++17)
 │   ├── src/main/java/…         # UI, camera, permission flow, JNI bridge
-│   ├── src/main/cpp/           # engine, fixed timestep, (M2: renderer)
+│   ├── src/main/cpp/           # engine, weapon system, training range, Filament renderer
 │   └── src/main/res/           # Arabic-default strings (ar/en/fr), neon theme
 ├── server/                     # M4: authoritative game server (C++/asio)
 ├── docs/                       # M5+: extra docs

@@ -174,17 +174,22 @@ jobs:
       # One-tap download: publishes CameraStrike.apk on the tagged release
       # (signed release when the keystore exists, debug-signed otherwise) so
       # the owner never has to dig through Actions artifacts + log in.
-      - name: Pick APK for the direct download link
+      # Stage the APK under the owner-facing name so the release asset is
+      # always exactly "CameraStrike.apk" (signed release when the keystore
+      # exists, debug-signed otherwise).
+      - name: Stage CameraStrike.apk for the direct download link
         if: github.event_name == 'push'
         id: apkpick
         run: |
+          mkdir -p dist
           if compgen -G "app/build/outputs/apk/release/*.apk" > /dev/null; then
-            echo "file=camera-strike/app/build/outputs/apk/release/*.apk" >> "$GITHUB_OUTPUT"
+            cp app/build/outputs/apk/release/*.apk dist/CameraStrike.apk
             echo "kind=signed release" >> "$GITHUB_OUTPUT"
           else
-            echo "file=camera-strike/app/build/outputs/apk/debug/*.apk" >> "$GITHUB_OUTPUT"
+            cp app/build/outputs/apk/debug/*.apk dist/CameraStrike.apk
             echo "kind=debug-signed (set up the keystore workflow for a signed build)" >> "$GITHUB_OUTPUT"
           fi
+          ls -la dist/
 
       - name: Publish direct APK to GitHub Release
         if: github.event_name == 'push'
@@ -205,4 +210,4 @@ jobs:
             keystore generator** workflow once (Actions → Run workflow) and
             add the four keystore secrets — the next build replaces this APK
             with the signed one automatically.
-          files: ${{ steps.apkpick.outputs.file }}
+          files: camera-strike/dist/CameraStrike.apk
