@@ -1,0 +1,25 @@
+cmake_minimum_required(VERSION 3.16)
+project(sky_fury_core LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(GODOT_CPP_PATH "" CACHE PATH "Path to godot-cpp source")
+set(GODOTCPP_API_VERSION "4.8" CACHE STRING "GDExtension API version")
+set(GODOTCPP_TARGET "template_debug" CACHE STRING "godot-cpp target")
+set(GODOTCPP_BUILD_PROFILE "${CMAKE_CURRENT_SOURCE_DIR}/build_profile.json" CACHE FILEPATH "Minimal binding profile")
+if(NOT GODOT_CPP_PATH)
+    message(FATAL_ERROR "Set GODOT_CPP_PATH to a godot-cpp checkout")
+endif()
+add_subdirectory("${GODOT_CPP_PATH}" "${CMAKE_BINARY_DIR}/godot-cpp")
+add_library(sky_fury_core SHARED
+    sky_fury_core.cpp
+    register_types.cpp
+)
+target_include_directories(sky_fury_core PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(sky_fury_core PRIVATE godot::cpp)
+set_target_properties(sky_fury_core PROPERTIES PREFIX "lib" OUTPUT_NAME "sky_fury_core")
+if(MSVC)
+    target_compile_options(sky_fury_core PRIVATE /W4)
+else()
+    target_compile_options(sky_fury_core PRIVATE -Wall -Wextra)
+endif()

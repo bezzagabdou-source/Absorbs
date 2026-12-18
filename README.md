@@ -1,3 +1,9 @@
+# Sky Fury native Android game
+
+The current Arena branch also contains **Sky Fury**, an original native Godot 4 fighting/flying game in [`sky_fury/`](sky_fury/). It is not a web game. See [the Sky Fury README](sky_fury/README.md), [build instructions](docs/BUILD.md), [architecture](docs/ARCHITECTURE.md), and [honest status](docs/STATUS.md).
+
+---
+
 # Nexus AI v11.0 — LEGEND
 
 مساعد للسوق الجزائري والعربي: محادثة بالدارجة والعربية والفرنسية، 10 أدوات جاهزة، نظام نقاط يومي، وترقية Pro بالدينار (v8: أدوات الكود، صانع الألعاب، رفع الملفات، أحدث النماذج).

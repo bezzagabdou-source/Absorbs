@@ -1,0 +1,4 @@
+[config]
+name="SkyFuryAndroid"
+binary_type="local"
+binary="SkyFuryAndroid.aar"

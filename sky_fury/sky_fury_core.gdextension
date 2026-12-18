@@ -1,0 +1,9 @@
+[configuration]
+entry_symbol="sky_fury_init"
+compatibility_minimum=4.8
+
+[libraries]
+linux.editor.x86_64="res://src/bin/linux/libsky_fury_core.linux.editor.x86_64.so"
+linux.debug.x86_64="res://src/bin/linux/libsky_fury_core.linux.template_debug.x86_64.so"
+android.arm64="res://src/bin/android/arm64/libsky_fury_core.so"
+android.x86_64="res://src/bin/android/x86_64/libsky_fury_core.so"

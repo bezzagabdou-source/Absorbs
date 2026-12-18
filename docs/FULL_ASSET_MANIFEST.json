@@ -1,0 +1,22 @@
+{
+  "generator": "Sky Fury original procedural generator",
+  "seed": 1900980842,
+  "quick": false,
+  "bytes": 493536603,
+  "files": 161,
+  "fighters": [
+    "ren",
+    "kaia",
+    "bront",
+    "sera",
+    "tor",
+    "nyx"
+  ],
+  "forms": [
+    "Base",
+    "Power-up",
+    "Ultimate",
+    "Final"
+  ],
+  "content": "Original PBR, terrain, rig curves and synthesized audio; no third-party franchise assets."
+}

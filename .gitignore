@@ -19,6 +19,8 @@ next-env.d.ts
 *.log
 *.tsbuildinfo
 .vercel
+.tools/
+.venv/
 
 # never publish the activation codes list
 PRO-CODES-V*.txt

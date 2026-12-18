@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.library'
+    id 'org.jetbrains.kotlin.android'
+}
+
+base {
+    archivesName = 'android_plugin'
+}
+
+android {
+    namespace 'com.skyfury'
+    compileSdk 36
+
+    defaultConfig {
+        minSdk 26
+        targetSdk 36
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+}
+
+dependencies {
+    // Godot supplies this AAR during the Android export; no engine binary is duplicated here.
+    def godotLib = System.getenv('GODOT_ANDROID_LIB')
+    if (godotLib) {
+        compileOnly files(godotLib)
+    } else if (file('libs/godot-lib.aar').isFile()) {
+        compileOnly files('libs/godot-lib.aar')
+    } else {
+        throw new GradleException('Set GODOT_ANDROID_LIB to godot-lib.*.template_release.aar')
+    }
+    compileOnly 'androidx.fragment:fragment:1.8.6'
+    compileOnly 'androidx.documentfile:documentfile:1.1.0'
+    implementation 'androidx.annotation:annotation:1.9.1'
+    implementation 'androidx.core:core:1.15.0'
+}

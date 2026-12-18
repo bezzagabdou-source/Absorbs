@@ -1,0 +1,17 @@
+.build/
+build/
+assets/generated/
+android/build/
+android/.gradle/
+android/local.properties
+*.apk
+*.aab
+*.aar
+*.jks
+*.keystore
+.deps/
+.godot/
+src/bin/
+*.so
+__pycache__/
+*.py[cod]

@@ -1,0 +1,141 @@
+name: Sky Fury Android
+
+on:
+  push:
+    paths:
+      - 'sky_fury/**'
+      - 'docs/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: 4.8-stable
+  GODOT_TEMPLATE_VERSION: 4.8.stable
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      RELEASE_SIGNING_CONFIGURED: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: sky_fury/tools/requirements.txt
+      - run: python -m pip install --upgrade pip && pip install -r sky_fury/tools/requirements.txt zstandard cmake ninja
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          android-sdk: 36
+          cmdline-tools: latest
+          ndk: 29.0.14206865
+      - name: Install Gradle
+        run: |
+          curl -L --fail -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.14.5-bin.zip
+          unzip -q /tmp/gradle.zip -d /opt
+          echo /opt/gradle-8.14.5/bin >> "$GITHUB_PATH"
+      - name: Install Godot editor
+        run: |
+          mkdir -p "$RUNNER_TEMP/godot"
+          curl -L --fail -o /tmp/godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d "$RUNNER_TEMP/godot"
+          ln -sf "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}_linux.x86_64" "$RUNNER_TEMP/godot/godot"
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+      - name: Install Android export templates
+        run: |
+          mkdir -p "$HOME/.local/share/godot/export_templates/$GODOT_TEMPLATE_VERSION"
+          curl -L --fail -o /tmp/godot-templates.tpz "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          unzip -q /tmp/godot-templates.tpz -d "$RUNNER_TEMP/templates" '*android*'
+          find "$RUNNER_TEMP/templates" -type f -name 'android*' -exec cp {} "$HOME/.local/share/godot/export_templates/$GODOT_TEMPLATE_VERSION/" \;
+          curl -L --fail -o /tmp/godot-lib.aar "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/godot-lib.4.8.stable.template_release.aar"
+          echo "GODOT_ANDROID_LIB=/tmp/godot-lib.aar" >> "$GITHUB_ENV"
+      - name: Prepare signing key
+        run: |
+          mkdir -p "$RUNNER_TEMP/signing"
+          if [[ -n "${ANDROID_KEYSTORE_BASE64:-}" ]]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/signing/sky_fury.jks"
+            export SKY_FURY_KEYSTORE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
+            export SKY_FURY_KEY_ALIAS="${ANDROID_KEY_ALIAS:-skyfury}"
+          else
+            echo 'No signing secret supplied; generating an ephemeral CI key (use secrets for stable updates).'
+            export SKY_FURY_KEYSTORE_PASSWORD='ci-only-sky-fury-password'
+            export SKY_FURY_KEY_ALIAS='skyfury'
+            keytool -genkeypair -keystore "$RUNNER_TEMP/signing/sky_fury.jks" \
+              -storepass "$SKY_FURY_KEYSTORE_PASSWORD" -keypass "$SKY_FURY_KEYSTORE_PASSWORD" \
+              -alias "$SKY_FURY_KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname 'CN=Sky Fury CI, OU=Original, O=Sky Fury, C=DZ'
+          fi
+          echo "SKY_FURY_KEYSTORE=$RUNNER_TEMP/signing/sky_fury.jks" >> "$GITHUB_ENV"
+          echo "SKY_FURY_KEYSTORE_PASSWORD=$SKY_FURY_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "SKY_FURY_KEY_ALIAS=$SKY_FURY_KEY_ALIAS" >> "$GITHUB_ENV"
+      - name: Build native combat libraries
+        run: |
+          mkdir -p sky_fury/.deps
+          git clone https://github.com/godotengine/godot-cpp.git sky_fury/.deps/godot-cpp
+          git -C sky_fury/.deps/godot-cpp checkout 7d69bf214ce5f4bd2a75ce9047f606bdd536e679
+          export ANDROID_NDK="$ANDROID_HOME/ndk/29.0.14206865"
+          export BUILD_ANDROID_NATIVE=1
+          bash sky_fury/tools/build_native.sh
+      - name: Generate original full content
+        run: |
+          python3 sky_fury/tools/generate_assets.py --output sky_fury/assets/generated
+          python3 sky_fury/tools/validate_assets.py --assets sky_fury/assets/generated --require-full
+          cp docs/ASSET_LICENSES.csv sky_fury/assets/credits.csv
+          cp docs/THIRD_PARTY_NOTICES.md sky_fury/assets/THIRD_PARTY_NOTICES.txt
+      - name: Build Kotlin Android plugin
+        run: |
+          cd sky_fury/android_plugin
+          GODOT_ANDROID_LIB="$GODOT_ANDROID_LIB" gradle assembleRelease
+          cp build/outputs/aar/android_plugin-release.aar ../android/plugins/SkyFuryAndroid.aar
+          test -s ../android/plugins/SkyFuryAndroid.aar
+      - name: Import and headless gameplay QA
+        run: |
+          export GODOT_BIN=godot
+          godot --headless --path sky_fury --editor --quit
+          godot --headless --path sky_fury --script res://tests/test_runner.gd
+          godot --headless --path sky_fury -- --selftest
+      - name: Export, align and sign APK
+        env:
+          GODOT_BIN: godot
+          SKIP_ASSETS: 1
+          SKIP_NATIVE: 1
+          SKIP_ANDROID_PLUGIN: 1
+        run: |
+          export ANDROID_NDK="$ANDROID_HOME/ndk/29.0.14206865"
+          bash sky_fury/build.sh
+      - name: Verify APK contents
+        run: |
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs sky_fury/build/Sky-Fury.apk
+          unzip -l sky_fury/build/Sky-Fury.apk | grep -E 'lib/arm64-v8a|assets/.*pck|classes.*dex' | head -30
+          unzip -l sky_fury/build/Sky-Fury.apk | grep 'lib/arm64-v8a/libsky_fury_core.so'
+          unzip -l sky_fury/build/Sky-Fury.apk | grep 'lib/x86_64/libsky_fury_core.so'
+          ls -lh sky_fury/build/Sky-Fury.apk
+      - name: Publish stable release when signing secrets are configured
+        if: env.RELEASE_SIGNING_CONFIGURED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view sky-fury-latest >/dev/null 2>&1; then
+            gh release upload sky-fury-latest sky_fury/build/Sky-Fury.apk --clobber
+          else
+            gh release create sky-fury-latest sky_fury/build/Sky-Fury.apk \
+              --title 'Sky Fury — native Android' \
+              --notes 'Signed native Godot Android build. See docs/STATUS.md for verified scope and limitations.'
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sky-fury-android-ci-${{ github.run_id }}
+          path: |
+            sky_fury/build/Sky-Fury.apk
+            sky_fury/assets/generated/manifest.json
+          if-no-files-found: error
