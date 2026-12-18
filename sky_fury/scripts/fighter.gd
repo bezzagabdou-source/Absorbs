@@ -115,7 +115,8 @@ func _build_collision() -> void:
 	add_child(collision)
 	floor_snap_length = .25
 	floor_max_angle = deg_to_rad(60)
-	last_safe_position = global_position
+	# setup() runs before add_child(); use the spawn transform until then.
+	last_safe_position = global_position if is_inside_tree() else position
 
 
 func _as_color(value, fallback: Color) -> Color:
@@ -655,6 +656,9 @@ func _update_movement(delta: float) -> void:
 		var vertical := 0.0
 		if jump_held or ai_fly_request:
 			vertical = 11.0
+		elif ai and is_instance_valid(opponent):
+			# Follow the opponent's altitude instead of hovering above a grounded target.
+			vertical = clampf((opponent.global_position.y - global_position.y) * 2.0, -6.0, 11.0)
 		elif input.y < -.1:
 			vertical = 5.0
 		elif input.y > .1:

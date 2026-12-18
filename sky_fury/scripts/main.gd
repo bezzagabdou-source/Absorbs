@@ -44,8 +44,8 @@ var last_xp := 0
 var destruction_count := 0
 var game_over_handled := false
 var boss_phase_triggered := false
-var hitstop_until := 0
-var slowmo_until := 0
+var hitstop_remaining := 0.0
+var slowmo_remaining := 0.0
 var performance_timer := 0.0
 var measured_fps := 0.0
 var daily_seed := 0
@@ -94,6 +94,8 @@ func _reset_scene() -> void:
 
 func _build_menu_world() -> void:
 	get_tree().paused = false
+	hitstop_remaining = 0.0
+	slowmo_remaining = 0.0
 	Engine.time_scale = 1.0
 	_reset_scene()
 	state = "menu"
@@ -107,6 +109,7 @@ func _build_menu_world() -> void:
 	camera.position = Vector3(115,72,165)
 	add_child(camera)
 	camera.current = true
+	arena.configure_camera(camera)
 	camera.look_at(Vector3(0,8,0))
 	ui = UI.new()
 	add_child(ui)
@@ -115,6 +118,8 @@ func _build_menu_world() -> void:
 
 func start_run(fighter_index: int, mode_id: String, quality_level: int = -1) -> void:
 	get_tree().paused = false
+	hitstop_remaining = 0.0
+	slowmo_remaining = 0.0
 	Engine.time_scale = 1.0
 	selected_fighter = clampi(fighter_index,0,fighter_data.size() - 1)
 	selected_mode = mode_id
@@ -173,6 +178,7 @@ func start_run(fighter_index: int, mode_id: String, quality_level: int = -1) -> 
 	camera.far = 1600.0
 	add_child(camera)
 	camera.current = true
+	arena.configure_camera(camera)
 	camera.position = player.global_position + Vector3(0,5,9)
 	camera.look_at(player.global_position + Vector3.UP * 1.2)
 	ui = UI.new()
@@ -200,12 +206,16 @@ func _make_fighter(index: int, controlled: bool, spawn: Vector3):
 
 
 func _process(delta: float) -> void:
-	if hitstop_until > 0 and Time.get_ticks_msec() >= hitstop_until:
-		hitstop_until = 0
-		Engine.time_scale = 1.0
-	if slowmo_until > 0 and Time.get_ticks_msec() >= slowmo_until:
-		slowmo_until = 0
-		Engine.time_scale = 1.0
+	if hitstop_remaining > 0.0 or slowmo_remaining > 0.0:
+		var unscaled_delta := delta / maxf(Engine.time_scale, .001)
+		hitstop_remaining = maxf(0.0, hitstop_remaining - unscaled_delta)
+		slowmo_remaining = maxf(0.0, slowmo_remaining - unscaled_delta)
+		if hitstop_remaining > 0.0:
+			Engine.time_scale = .06
+		elif slowmo_remaining > 0.0:
+			Engine.time_scale = .28
+		else:
+			Engine.time_scale = 1.0
 	if state == "menu":
 		if camera:
 			var t := Time.get_ticks_msec() * .00008
@@ -344,7 +354,7 @@ func on_transformation_started(fighter) -> void:
 
 func on_finisher_started(_fighter) -> void:
 	camera_finisher = 1.0
-	slowmo_until = Time.get_ticks_msec() + 900
+	slowmo_remaining = .9
 	Engine.time_scale = .28
 	status_message = "CINEMATIC ULTIMATE!"
 
@@ -451,7 +461,7 @@ func return_to_menu() -> void:
 
 
 func hit_stop(duration: float) -> void:
-	hitstop_until = Time.get_ticks_msec() + int(duration * 1000.0)
+	hitstop_remaining = maxf(hitstop_remaining, duration)
 	Engine.time_scale = .06
 
 
@@ -546,7 +556,8 @@ func _measure_performance() -> void:
 
 
 func _run_selftest() -> void:
-	# Actual AI-vs-AI fight, accelerated only by the engine clock; no damage cheats.
+	# Run the real AI-vs-AI fight on a deterministic clock; no damage cheats.
+	# CI supplies --fixed-fps 60, so 300 simulated seconds do not depend on wall time.
 	start_run(0,"free",0)
 	await get_tree().process_frame
 	player.is_player = false
@@ -554,9 +565,12 @@ func _run_selftest() -> void:
 	player.ai.setup(player,enemy,0,1,42)
 	enemy.ai.setup(enemy,player,1,1,43)
 	var start_msec := Time.get_ticks_msec()
-	while state == "playing" and Time.get_ticks_msec() - start_msec < 45000:
-		await get_tree().process_frame
-	var report := {"passed":state == "results","state":state,"elapsed_ms":Time.get_ticks_msec() - start_msec,"player_health":player.health if player else -1,"enemy_health":enemy.health if enemy else -1,"combo":max_combo,"destruction":destruction_count}
+	var start_frame := Engine.get_physics_frames()
+	var physics_hz := Engine.get_physics_ticks_per_second()
+	while state == "playing" and float(Engine.get_physics_frames() - start_frame) / physics_hz < 300.0:
+		await get_tree().physics_frame
+	Engine.time_scale = 1.0
+	var report := {"passed":state == "results","state":state,"elapsed_ms":Time.get_ticks_msec() - start_msec,"simulation_seconds":float(Engine.get_physics_frames() - start_frame) / physics_hz,"player_health":player.health if player else -1,"enemy_health":enemy.health if enemy else -1,"combo":max_combo,"destruction":destruction_count}
 	var file := FileAccess.open("user://selftest.json",FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(report))

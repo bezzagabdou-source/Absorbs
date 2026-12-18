@@ -122,7 +122,7 @@ jobs:
       - name: Run AI fight selftest
         run: |
           set -o pipefail
-          timeout 150 godot --headless --path sky_fury -- --selftest 2>&1 | tee /tmp/sky-fury-godot-selftest.log
+          timeout 150 godot --headless --fixed-fps 60 --path sky_fury -- --selftest 2>&1 | tee /tmp/sky-fury-godot-selftest.log
       - name: Report Godot diagnostics
         if: failure()
         run: |

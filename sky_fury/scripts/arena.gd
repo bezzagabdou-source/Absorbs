@@ -13,6 +13,9 @@ const WORLD_SIZE := 1200.0
 var quality := 1
 var height_image: Image
 var height_size := 256
+var terrain_segments := 48
+var height_grid := PackedFloat32Array()
+var height_grid_ready := false
 var terrain_mesh: MeshInstance3D
 var terrain_material: ShaderMaterial
 var grass_material: ShaderMaterial
@@ -38,8 +41,10 @@ var lightning_timer := 5.0
 
 func build(level: int = 1) -> void:
 	quality = clampi(level, 0, 2)
+	terrain_segments = 48 if quality == 0 else (72 if quality == 1 else 96)
 	rng.seed = 0x51F0F1
 	_load_heightmap()
+	_prepare_height_grid()
 	_build_terrain()
 	_build_environment()
 	_build_water()
@@ -86,7 +91,7 @@ func _load_heightmap() -> void:
 	height_size = height_image.get_width()
 
 
-func get_height(x: float, z: float) -> float:
+func _sample_height(x: float, z: float) -> float:
 	if height_image == null:
 		return 0.0
 	var u := clampf((x + WORLD_SIZE * .5) / WORLD_SIZE, 0.0, .9999)
@@ -97,8 +102,41 @@ func get_height(x: float, z: float) -> float:
 	return (h - .5) * 70.0
 
 
+func _prepare_height_grid() -> void:
+	height_grid_ready = false
+	height_grid.resize((terrain_segments + 1) * (terrain_segments + 1))
+	var step := WORLD_SIZE / terrain_segments
+	for z_index in range(terrain_segments + 1):
+		for x_index in range(terrain_segments + 1):
+			var x := -WORLD_SIZE * .5 + x_index * step
+			var z := -WORLD_SIZE * .5 + z_index * step
+			height_grid[z_index * (terrain_segments + 1) + x_index] = _sample_height(x, z)
+	height_grid_ready = true
+
+
+func get_height(x: float, z: float) -> float:
+	if not height_grid_ready or height_grid.is_empty():
+		return _sample_height(x, z)
+	# Interpolate the same triangles used by the render mesh and collision shape.
+	var step := WORLD_SIZE / terrain_segments
+	var gx := clampf((x + WORLD_SIZE * .5) / step, 0.0, terrain_segments)
+	var gz := clampf((z + WORLD_SIZE * .5) / step, 0.0, terrain_segments)
+	var ix := mini(int(floor(gx)), terrain_segments - 1)
+	var iz := mini(int(floor(gz)), terrain_segments - 1)
+	var tx := gx - ix
+	var tz := gz - iz
+	var stride := terrain_segments + 1
+	var a := height_grid[iz * stride + ix]
+	var b := height_grid[iz * stride + ix + 1]
+	var c := height_grid[(iz + 1) * stride + ix]
+	var d := height_grid[(iz + 1) * stride + ix + 1]
+	if tx + tz <= 1.0:
+		return a + tx * (b - a) + tz * (c - a)
+	return b * (1.0 - tz) + d * (tx + tz - 1.0) + c * (1.0 - tx)
+
+
 func _build_terrain() -> void:
-	var segments := 48 if quality == 0 else (72 if quality == 1 else 96)
+	var segments := terrain_segments
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
@@ -123,7 +161,8 @@ func _build_terrain() -> void:
 			var b := a + 1
 			var c := a + segments + 1
 			var d := c + 1
-			indices.append_array(PackedInt32Array([a,c,b,b,c,d]))
+			# Godot uses clockwise front faces; keep mesh and collision normals upward.
+			indices.append_array(PackedInt32Array([a,b,c,b,d,c]))
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -194,8 +233,6 @@ func _build_environment() -> void:
 	environment.fog_density = .0018
 	environment.ssao_enabled = quality >= 2
 	environment.ssao_radius = 1.4
-	environment.dof_blur_far_enabled = quality >= 2
-	environment.dof_blur_far_distance = 45.0
 	environment.adjustment_enabled = true
 	environment.adjustment_saturation = 1.08
 	environment.adjustment_contrast = 1.06
@@ -210,6 +247,14 @@ func _build_environment() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_max_distance = 180.0
 	add_child(sun)
+
+
+func configure_camera(camera: Camera3D) -> void:
+	# Godot 4.8 stores depth of field on camera attributes, not Environment.
+	var attributes := CameraAttributesPractical.new()
+	attributes.dof_blur_far_enabled = quality >= 2
+	attributes.dof_blur_far_distance = 45.0
+	camera.attributes = attributes
 
 
 func _build_water() -> void:
