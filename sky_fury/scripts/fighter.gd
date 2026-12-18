@@ -226,7 +226,6 @@ func _build_rig() -> void:
 	_part("hair.02", _cone(.055, .28, 7), Vector3(0, .12, .02), materials.hair, Vector3.ONE, Vector3(-.55, 0, 0))
 	# Arms and hands.
 	for side in ["L", "R"]:
-		var sign_value := -1.0 if side == "L" else 1.0
 		_part("upper_arm." + side, _capsule(.105 * build, .36), Vector3(0, -.16, 0), materials.skin)
 		_part("forearm." + side, _capsule(.09 * build, .32), Vector3(0, -.15, 0), materials.skin)
 		_part("hand." + side, _sphere(.105, 12, 8), Vector3(0, -.06, 0), materials.skin, Vector3(.85, 1.1, .75))
@@ -288,7 +287,7 @@ func _build_rig() -> void:
 func _capsule(radius: float, height: float) -> CapsuleMesh:
 	var mesh := CapsuleMesh.new()
 	mesh.radius = radius
-	mesh.height = height
+	mesh.height = maxf(height,radius * 2.0 + .001)
 	mesh.radial_segments = 12
 	mesh.rings = 5
 	return mesh
