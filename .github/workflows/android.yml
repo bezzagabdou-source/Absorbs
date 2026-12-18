@@ -99,9 +99,18 @@ jobs:
       - name: Report Kotlin compiler diagnostics
         if: failure()
         run: |
-          if [[ -f /tmp/sky-fury-plugin-build.log ]]; then
-            tail -160 /tmp/sky-fury-plugin-build.log | while IFS= read -r line; do echo "::error::$line"; done
-          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path('/tmp/sky-fury-plugin-build.log')
+          if path.exists():
+              lines = path.read_text(errors='replace').splitlines()
+              selected = [line for line in lines if re.search(r'error|e: |exception|failed|what went wrong|caused by|could not|unresolved|compilation', line, re.I)]
+              selected = [line for line in selected if not line.lstrip().startswith('at ')]
+              message = ' | '.join(selected[-35:])[-3500:] or 'See the Gradle log for details.'
+              message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print('::error::' + message)
+          PY
       - name: Import and headless gameplay QA
         run: |
           export GODOT_BIN=godot
