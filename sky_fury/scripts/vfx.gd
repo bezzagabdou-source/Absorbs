@@ -162,7 +162,7 @@ func spawn_debris(center: Vector3, size_value: Vector3, count: int, material_nam
 		body.position = chunk.position
 		body.linear_velocity = chunk.velocity + impulse
 		body.angular_velocity = chunk.angular
-		body.continuous_cd = RigidBody3D.CCD_MODE_CAST_RAY
+		body.continuous_cd = true
 		var mesh_instance := MeshInstance3D.new()
 		var mesh := BoxMesh.new()
 		mesh.size = chunk.size

@@ -13,7 +13,7 @@ func setup(color_value: Color) -> void:
 	collision_mask = 1 | 2 | 4
 	mass = 850.0
 	gravity_scale = 1.0
-	continuous_cd = RigidBody3D.CCD_MODE_CAST_SHAPE
+	continuous_cd = true
 	var body := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(2.0,.65,4.1)
