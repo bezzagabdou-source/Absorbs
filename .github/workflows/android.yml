@@ -111,12 +111,34 @@ jobs:
               message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
               print('::error::' + message)
           PY
-      - name: Import and headless gameplay QA
+      - name: Import Godot project
         run: |
-          export GODOT_BIN=godot
-          godot --headless --path sky_fury --editor --quit
-          godot --headless --path sky_fury --script res://tests/test_runner.gd
-          godot --headless --path sky_fury -- --selftest
+          set -o pipefail
+          timeout 300 godot --headless --path sky_fury --editor --quit 2>&1 | tee /tmp/sky-fury-godot-import.log
+      - name: Run headless combat tests
+        run: |
+          set -o pipefail
+          timeout 120 godot --headless --path sky_fury --script res://tests/test_runner.gd 2>&1 | tee /tmp/sky-fury-godot-tests.log
+      - name: Run AI fight selftest
+        run: |
+          set -o pipefail
+          timeout 150 godot --headless --path sky_fury -- --selftest 2>&1 | tee /tmp/sky-fury-godot-selftest.log
+      - name: Report Godot diagnostics
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          selected = []
+          for name in ('import', 'tests', 'selftest'):
+              path = Path(f'/tmp/sky-fury-godot-{name}.log')
+              if path.exists():
+                  selected.extend(path.read_text(errors='replace').splitlines())
+          selected = [line for line in selected if re.search(r'error|failed|parse|invalid|exception', line, re.I)]
+          message = ' | '.join(selected[-30:])[-3500:] or 'See the Godot logs for details.'
+          message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          print('::error::' + message)
+          PY
       - name: Export, align and sign APK
         env:
           GODOT_BIN: godot
