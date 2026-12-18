@@ -24,6 +24,7 @@ renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
 textures/default_filters/use_nearest_mipmap_filter=false
 textures/canvas_textures/default_texture_filter=2
+textures/vram_compression/import_etc2_astc=true
 environment/defaults/default_clear_color=Color(0.035, 0.055, 0.12, 1)
 anti_aliasing/quality/msaa_3d=1
 anti_aliasing/quality/screen_space_aa=1
