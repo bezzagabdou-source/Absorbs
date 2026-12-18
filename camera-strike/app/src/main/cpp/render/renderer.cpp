@@ -16,6 +16,7 @@
 #include <filament/Renderer.h>
 #include <filament/Scene.h>
 #include <filament/SwapChain.h>
+#include <filament/TransformManager.h>
 #include <filament/View.h>
 #include <filament/Viewport.h>
 
@@ -35,12 +36,16 @@
 #include <mutex>
 #include <vector>
 
+// Filament v1.82 nests both math and gltfio inside namespace filament.
+namespace gltfio = filament::gltfio;
+namespace fmath = filament::math;
+
 namespace cs {
 
 namespace {
 
-using math::double3;
-using math::mat4;
+using fmath::double3;
+using fmath::mat4;
 
 constexpr int kMaxWeapons = 16;
 constexpr float kMinScale = 0.0001f;
@@ -111,11 +116,12 @@ bool Renderer::init() {
 
     im->view->setScene(im->scene);
     im->view->setCamera(im->camera);
-    im->view->setViewport({0, 0, im->width, im->height});
+    im->view->setViewport({0, 0, static_cast<uint32_t>(im->width),
+                           static_cast<uint32_t>(im->height)});
 
     // Transparent clear so the camera preview shows through.
     filament::Renderer::ClearOptions clear;
-    clear.clearColor = {0.0, 0.0, 0.0, 0.0};
+    clear.clearColor = fmath::double4{0.0, 0.0, 0.0, 0.0};
     clear.discard = true;
     im->renderer->setClearOptions(clear);
 
@@ -127,7 +133,7 @@ bool Renderer::init() {
             .color({1.0f, 0.97f, 0.92f})
             .intensity(90000.0f)
             .castShadows(false)
-            .build(im->keyLight);
+            .build(*im->engine, im->keyLight);
     im->scene->addEntity(im->keyLight);
 
     im->fillLight = utils::EntityManager::get().create();
@@ -136,7 +142,7 @@ bool Renderer::init() {
             .color({0.55f, 0.65f, 1.0f})
             .intensity(35000.0f)
             .castShadows(false)
-            .build(im->fillLight);
+            .build(*im->engine, im->fillLight);
     im->scene->addEntity(im->fillLight);
 
     // View-model root rides the camera entity: children inherit yaw/pitch.
@@ -342,7 +348,8 @@ void Renderer::renderFrame(float camYaw, float camPitch, float fovDeg,
     if (doResize && rw > 0 && rh > 0) {
         im->width = rw;
         im->height = rh;
-        im->view->setViewport({0, 0, rw, rh});
+        im->view->setViewport({0, 0, static_cast<uint32_t>(rw),
+                           static_cast<uint32_t>(rh)});
     }
     if (!im->swapChain) {
         return;  // surface not ready yet — skip frame
@@ -361,7 +368,7 @@ void Renderer::renderFrame(float camYaw, float camPitch, float fovDeg,
             mat4::rotation(pose.rotZ, double3{0.0, 0.0, 1.0}) *
             mat4::rotation(pose.rotY, double3{0.0, 1.0, 0.0}) *
             mat4::rotation(pose.rotX, double3{1.0, 0.0, 0.0}) *
-            mat4::scale(double3{pose.scale, pose.scale, pose.scale});
+            mat4::scaling(double3{pose.scale, pose.scale, pose.scale});
     tm.setTransform(tm.getInstance(im->weaponRoot), weaponLocal);
 
     // 4) Training dummies.
@@ -369,7 +376,7 @@ void Renderer::renderFrame(float camYaw, float camPitch, float fovDeg,
         const TargetState& t = targets[i];
         const float s = t.scale > kMinScale ? t.scale : kMinScale;
         const mat4 local = mat4::translation(double3{t.x, t.y, t.z}) *
-                           mat4::scale(double3{s, s, s});
+                           mat4::scaling(double3{s, s, s});
         tm.setTransform(tm.getInstance(im->targetRoots[i]), local);
     }
 
