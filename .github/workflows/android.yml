@@ -92,9 +92,16 @@ jobs:
       - name: Build Kotlin Android plugin
         run: |
           cd sky_fury/android_plugin
-          GODOT_ANDROID_LIB="$GODOT_ANDROID_LIB" gradle assembleRelease
+          set -o pipefail
+          GODOT_ANDROID_LIB="$GODOT_ANDROID_LIB" gradle assembleRelease --stacktrace 2>&1 | tee /tmp/sky-fury-plugin-build.log
           cp build/outputs/aar/android_plugin-release.aar ../android/plugins/SkyFuryAndroid.aar
           test -s ../android/plugins/SkyFuryAndroid.aar
+      - name: Report Kotlin compiler diagnostics
+        if: failure()
+        run: |
+          if [[ -f /tmp/sky-fury-plugin-build.log ]]; then
+            tail -160 /tmp/sky-fury-plugin-build.log | while IFS= read -r line; do echo "::error::$line"; done
+          fi
       - name: Import and headless gameplay QA
         run: |
           export GODOT_BIN=godot
