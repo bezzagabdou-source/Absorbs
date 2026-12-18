@@ -7,9 +7,16 @@ plugins {
 // CI decodes the base64 keystore secret into $CS_KEYSTORE_PATH before Gradle
 // runs. When the secret is absent (forks, first-time setup) the release build
 // falls back to the debug key so the produced APK is still installable.
+// NOTE: AGP's SigningConfig has no isConfigured() callable from Groovy, so we
+// evaluate readiness ourselves and pick the config in buildTypes below.
 // ---------------------------------------------------------------------------
 def releaseKeystorePath = System.getenv('CS_KEYSTORE_PATH')
 def releaseKeystoreFile = (releaseKeystorePath != null) ? file(releaseKeystorePath) : null
+def releaseStorePassword = System.getenv('CS_KEYSTORE_PASSWORD')
+def releaseKeyAlias = System.getenv('CS_KEY_ALIAS')
+def releaseKeyPassword = System.getenv('CS_KEY_PASSWORD')
+def releaseSigningReady = releaseKeystoreFile != null && releaseKeystoreFile.exists() &&
+        releaseStorePassword != null && releaseKeyAlias != null && releaseKeyPassword != null
 
 android {
     namespace 'com.camerastrike.game'
@@ -40,11 +47,11 @@ android {
 
     signingConfigs {
         release {
-            if (releaseKeystoreFile != null && releaseKeystoreFile.exists()) {
+            if (releaseSigningReady) {
                 storeFile releaseKeystoreFile
-                storePassword System.getenv('CS_KEYSTORE_PASSWORD')
-                keyAlias System.getenv('CS_KEY_ALIAS')
-                keyPassword System.getenv('CS_KEY_PASSWORD')
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
             }
         }
     }
@@ -60,9 +67,7 @@ android {
             minifyEnabled false
             shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.release.isConfigured()
-                    ? signingConfigs.release
-                    : signingConfigs.debug
+            signingConfig releaseSigningReady ? signingConfigs.release : signingConfigs.debug
         }
     }
 
