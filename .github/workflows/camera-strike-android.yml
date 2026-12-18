@@ -122,7 +122,13 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew assembleDebug --console=plain --stacktrace 2>&1 | tee /tmp/gradle-debug.log || {
-            msg="$(grep -A 60 'What went wrong' /tmp/gradle-debug.log | head -c 3800 | tr '\n' ' ')"
+            # Surface the REAL compiler/linker line first — Gradle's own
+            # "What went wrong" summary truncates ninja output mid-message.
+            grep -E -A 6 'FAILED:|fatal error:|error:|undefined reference|CMake Error' \
+                /tmp/gradle-debug.log | head -c 4000 | tr '\n' ' ' | \
+                sed 's/^/::error title=Native build detail::/'
+            echo ""
+            msg="$(grep -A 60 'What went wrong' /tmp/gradle-debug.log | head -c 3000 | tr '\n' ' ')"
             [ -n "$msg" ] || msg="$(tail -c 2000 /tmp/gradle-debug.log | tr '\n' ' ')"
             echo "::error title=Debug APK build failed::$msg"
             causes="$(grep -m 6 'Caused by' /tmp/gradle-debug.log | tr '\n' ' ' | head -c 1500)"
