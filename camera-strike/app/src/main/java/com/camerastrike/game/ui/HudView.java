@@ -118,11 +118,11 @@ public final class HudView extends View {
         ammoPaint.setColor(textPrimary);
         ammoPaint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         ammoPaint.setTextSize(sp(30));
-        ammoPaint.setTextAlign(Paint.Align.END);
+        ammoPaint.setTextAlign(Paint.Align.RIGHT);   // per-draw override for RTL
 
         ammoDimPaint.setColor(textSecondary);
         ammoDimPaint.setTextSize(sp(14));
-        ammoDimPaint.setTextAlign(Paint.Align.END);
+        ammoDimPaint.setTextAlign(Paint.Align.RIGHT); // per-draw override for RTL
 
         scopePaint.setColor(Color.BLACK);
         scopePaint.setStyle(Paint.Style.FILL);
@@ -322,13 +322,10 @@ public final class HudView extends View {
                 ammoPaint.setColor(ammo == 0
                         ? ContextCompat.getColor(getContext(), R.color.damage_red)
                         : ContextCompat.getColor(getContext(), R.color.text_primary));
-                canvas.drawText(String.format(Locale.US, "%d", ammo),
+                // Single right/left-aligned run keeps "24 / 30" glued together
+                // in both LTR and RTL without manual measuring.
+                canvas.drawText(String.format(Locale.US, "%d / %d", ammo, mag),
                         ammoX, baseY, ammoPaint);
-                ammoDimPaint.setTextAlign(rtl ? Paint.Align.RIGHT : Paint.Align.LEFT);
-                float ammoWidth = ammoPaint.measureText(String.format(Locale.US, "%d", ammo));
-                float slashX = rtl ? ammoX - ammoWidth - dp(6) : ammoX + ammoWidth + dp(6);
-                canvas.drawText(String.format(Locale.US, "/ %d", mag),
-                        slashX, baseY, ammoDimPaint);
             }
             if (localHud[2] > 0 && mag >= 0) {
                 ammoDimPaint.setTextAlign(ammoAlign);

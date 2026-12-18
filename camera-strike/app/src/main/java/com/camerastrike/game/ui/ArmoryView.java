@@ -122,8 +122,9 @@ public final class ArmoryView extends HorizontalScrollView {
             chip.setTextColor(ContextCompat.getColor(getContext(),
                     on ? R.color.neon_cyan : R.color.text_primary));
             if (on) {
-                post(() -> smoothScrollTo(Math.max(0,
-                        chip.getLeft() - getWidth() / 2 + chip.getWidth() / 2)));
+                final int target = Math.max(0,
+                        chip.getLeft() + chip.getWidth() / 2 - getWidth() / 2);
+                post(() -> smoothScrollTo(target, 0));
             }
         }
     }
