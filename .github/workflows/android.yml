@@ -133,9 +133,17 @@ jobs:
           for name in ('import', 'tests', 'selftest'):
               path = Path(f'/tmp/sky-fury-godot-{name}.log')
               if path.exists():
-                  selected.extend(path.read_text(errors='replace').splitlines())
-          selected = [line for line in selected if re.search(r'error|failed|parse|invalid|exception', line, re.I)]
-          message = ' | '.join(selected[-30:])[-3500:] or 'See the Godot logs for details.'
+                  lines = path.read_text(errors='replace').splitlines()
+                  for index, line in enumerate(lines):
+                      if re.search(r'error|fail|parse|invalid|exception|TEST |SELFTEST|PROJECTILE', line, re.I):
+                          selected.extend(lines[max(0, index - 1):min(len(lines), index + 2)])
+          if not selected:
+              for name in ('import', 'tests', 'selftest'):
+                  path = Path(f'/tmp/sky-fury-godot-{name}.log')
+                  if path.exists():
+                      selected.extend(path.read_text(errors='replace').splitlines()[-20:])
+          selected = list(dict.fromkeys(selected))
+          message = ' | '.join(selected[-45:])[-3500:] or 'See the Godot logs for details.'
           message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
           print('::error::' + message)
           PY
