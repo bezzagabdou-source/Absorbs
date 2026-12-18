@@ -28,38 +28,73 @@ if(NOT EXISTS "${FILAMENT_MARKER}")
     message(STATUS "Fetching Filament ${FILAMENT_VERSION} android-native SDK…")
     file(MAKE_DIRECTORY "${FILAMENT_DIR}")
     set(_tgz "${FILAMENT_DIR}/filament.tgz")
-    file(DOWNLOAD "${FILAMENT_URL}" "${_tgz}"
-         SHOW_PROGRESS
-         STATUS _dl_status
-         INACTIVITY_TIMEOUT 60)
-    list(GET _dl_status 0 _dl_code)
-    list(GET _dl_status 1 _dl_msg)
-    if(NOT _dl_code EQUAL 0)
-        file(REMOVE "${_tgz}")
-        message(FATAL_ERROR
-            "Filament download failed (${_dl_code}): ${_dl_msg}\n"
-            "URL: ${FILAMENT_URL}")
+
+    # AGP may configure several ABIs in parallel — one fetcher at a time.
+    file(LOCK "${FILAMENT_DIR}/fetch.lock" GUARD FILE TIMEOUT 900
+         RESULT_VARIABLE _lock_result)
+    if(NOT _lock_result STREQUAL "0")
+        message(FATAL_ERROR "Could not lock ${FILAMENT_DIR}: ${_lock_result}")
     endif()
-    set(_extract "${FILAMENT_DIR}/_extract")
-    file(REMOVE_RECURSE "${_extract}")
-    file(ARCHIVE_EXTRACT INPUT "${_tgz}" DESTINATION "${_extract}")
-    # Flatten the single top-level directory the release tarball ships with.
-    file(GLOB _children RELATIVE "${_extract}" "${_extract}/*")
-    list(LENGTH _children _cn)
-    if(_cn EQUAL 1)
-        list(GET _children 0 _only)
-        if(IS_DIRECTORY "${_extract}/${_only}")
-            file(COPY "${_extract}/${_only}/" DESTINATION "${FILAMENT_DIR}")
+
+    # Re-check: another ABI's configure may have finished the job while we
+    # waited on the lock (the CI workflow also prefetches the tarball).
+    if(NOT EXISTS "${FILAMENT_MARKER}")
+        if(EXISTS "${_tgz}")
+            file(SIZE "${_tgz}" _tgz_size)
         else()
-            file(COPY "${_extract}/${_only}" DESTINATION "${FILAMENT_DIR}")
+            set(_tgz_size 0)
         endif()
-    else()
-        file(COPY "${_extract}/" DESTINATION "${FILAMENT_DIR}")
+        # The release tarball is ~99 MB; anything smaller is a truncated
+        # leftover from an interrupted run — start over.
+        if(_tgz_size LESS 90000000)
+            file(REMOVE "${_tgz}")
+            set(_downloaded FALSE)
+            foreach(_attempt RANGE 1 3)
+                message(STATUS "Downloading Filament (attempt ${_attempt}/3)…")
+                file(DOWNLOAD "${FILAMENT_URL}" "${_tgz}"
+                     STATUS _dl_status
+                     TIMEOUT 900
+                     INACTIVITY_TIMEOUT 120)
+                list(GET _dl_status 0 _dl_code)
+                list(GET _dl_status 1 _dl_msg)
+                if(_dl_code EQUAL 0)
+                    set(_downloaded TRUE)
+                    break()
+                endif()
+                file(REMOVE "${_tgz}")
+                message(WARNING "Filament download failed (${_dl_code}): ${_dl_msg}")
+            endforeach()
+            if(NOT _downloaded)
+                file(LOCK "${FILAMENT_DIR}/fetch.lock" RELEASE)
+                message(FATAL_ERROR
+                    "Filament download failed after 3 attempts.\n"
+                    "URL: ${FILAMENT_URL}\n"
+                    "Prefetch it manually into ${_tgz} (≈99 MB) and re-run.")
+            endif()
+        endif()
+
+        set(_extract "${FILAMENT_DIR}/_extract")
+        file(REMOVE_RECURSE "${_extract}")
+        file(ARCHIVE_EXTRACT INPUT "${_tgz}" DESTINATION "${_extract}")
+        # Flatten the single top-level directory the release tarball ships with.
+        file(GLOB _children RELATIVE "${_extract}" "${_extract}/*")
+        list(LENGTH _children _cn)
+        if(_cn EQUAL 1)
+            list(GET _children 0 _only)
+            if(IS_DIRECTORY "${_extract}/${_only}")
+                file(COPY "${_extract}/${_only}/" DESTINATION "${FILAMENT_DIR}")
+            else()
+                file(COPY "${_extract}/${_only}" DESTINATION "${FILAMENT_DIR}")
+            endif()
+        else()
+            file(COPY "${_extract}/" DESTINATION "${FILAMENT_DIR}")
+        endif()
+        file(REMOVE_RECURSE "${_extract}")
+        file(REMOVE "${_tgz}")
+        file(TOUCH "${FILAMENT_MARKER}")
+        message(STATUS "Filament SDK ready at ${FILAMENT_DIR}")
     endif()
-    file(REMOVE_RECURSE "${_extract}")
-    file(REMOVE "${_tgz}")
-    file(TOUCH "${FILAMENT_MARKER}")
-    message(STATUS "Filament SDK ready at ${FILAMENT_DIR}")
+    file(LOCK "${FILAMENT_DIR}/fetch.lock" RELEASE)
 endif()
 
 # Probe the SDK layout (release root, or a nested filament/ folder).

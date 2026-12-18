@@ -74,6 +74,33 @@ jobs:
           restore-keys: |
             filament-1.82.0-android-native-
 
+      # Prefetch with curl (resumable, retried) — CMake's file(DOWNLOAD)
+      # timed out on the 99 MB release asset; local Android Studio builds
+      # still fall back to CMake's own retrying downloader.
+      - name: Prefetch Filament SDK tarball
+        run: |
+          set -euo pipefail
+          MARKER=".filament-sdk/.ok"
+          if [ -f "$MARKER" ]; then
+            echo "Filament SDK restored from cache — skipping download."
+            exit 0
+          fi
+          mkdir -p .filament-sdk
+          rm -f .filament-sdk/filament.tgz
+          URL="https://github.com/google/filament/releases/download/v1.82.0/filament-v1.82.0-android-native.tgz"
+          curl -fL --retry 5 --retry-delay 4 --retry-all-errors \
+               --connect-timeout 30 --max-time 900 \
+               -o .filament-sdk/filament.tgz "$URL" || {
+            echo "::error title=Filament download failed::could not fetch $URL"
+            exit 1
+          }
+          SIZE=$(stat -c %s .filament-sdk/filament.tgz)
+          echo "Downloaded $(numfmt --to=iec "$SIZE")"
+          if [ "$SIZE" -lt 90000000 ]; then
+            echo "::error title=Filament tarball truncated::$SIZE bytes"
+            exit 1
+          fi
+
       - name: Set up Gradle (wrapper-based, cached)
         uses: gradle/actions/setup-gradle@v6
 
