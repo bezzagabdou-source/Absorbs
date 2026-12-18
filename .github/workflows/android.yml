@@ -180,6 +180,18 @@ jobs:
           unzip -l sky_fury/build/Sky-Fury.apk | grep 'lib/arm64-v8a/libsky_fury_core.so'
           unzip -l sky_fury/build/Sky-Fury.apk | grep 'lib/x86_64/libsky_fury_core.so'
           ls -lh sky_fury/build/Sky-Fury.apk
+      - name: Publish direct CI APK download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view sky-fury-ci >/dev/null 2>&1; then
+            gh release upload sky-fury-ci sky_fury/build/Sky-Fury.apk --clobber
+          else
+            gh release create sky-fury-ci sky_fury/build/Sky-Fury.apk \
+              --title 'Sky Fury — CI Android APK' \
+              --notes 'CI-signed APK for direct download. Not an emulator-tested stable release.' \
+              --prerelease
+          fi
       - name: Publish stable release when signing secrets are configured
         if: env.RELEASE_SIGNING_CONFIGURED == 'true'
         env:
