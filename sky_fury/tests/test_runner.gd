@@ -25,7 +25,8 @@ func _run() -> void:
 	var dodged: Dictionary = fallback.resolve_hit(100.0, false, false, true, 0)
 	_check(is_zero_approx(float(dodged.damage)), "dodge resolution")
 	var step: Dictionary = fallback.integrate_projectile(Vector3.ZERO, Vector3(10, 0, 0), .5, 2.0)
-	_check(step.position.is_equal_approx(Vector3(4.75, -.25, 0)), "projectile integration")
+	# Semi-implicit Euler: update velocity first, then integrate position with it.
+	_check(step.position.is_equal_approx(Vector3(5, -.5, 0)), "projectile integration")
 	_check(fallback.fracture_chunks(Vector3.ZERO, Vector3.ONE * 4, 7, 42).size() == 7, "fracture count")
 	_check(fallback.ai_steering(Vector3.ZERO, Vector3(4, 0, 0), 1, 1).length() > 0.0, "AI steering")
 	_check(fallback.flight_step(Vector3.ZERO, Vector2(1, 0), .1, false).x > 0.0, "flight step")
