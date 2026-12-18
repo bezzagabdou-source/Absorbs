@@ -137,7 +137,7 @@ public final class CameraXController implements Closeable {
         }
 
         @Override
-        public void onAnalyzeImage(ImageProxy image) {
+        public void analyze(ImageProxy image) {
             try {
                 long now = android.os.SystemClock.uptimeMillis();
                 long last = lastAnalysisMs.get();
