@@ -1,0 +1,86 @@
+name: HOMTI Fixed Android
+
+on:
+  push:
+    branches: ['arena/3ea141f3-absorbs']
+    paths:
+      - 'HOMTI-fixed.zip'
+      - '.github/workflows/homti-fixed-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: homti-fixed-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    name: Build HOMTI Fixed debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+      - name: Install Android platform
+        run: |
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+          yes | sdkmanager --licenses > /dev/null || true
+      - name: Extract the uploaded game archive
+        run: |
+          rm -rf homti-fixed
+          mkdir -p homti-fixed
+          unzip -q HOMTI-fixed.zip -d homti-fixed
+          test -f homti-fixed/HOMTI/homti/gradlew
+          test -f homti-fixed/HOMTI/package-lock.json
+      - name: Install locked game dependencies
+        working-directory: homti-fixed/HOMTI
+        run: npm ci --no-audit --no-fund
+      - name: Verify game assets
+        working-directory: homti-fixed/HOMTI
+        run: npm run homti:verify-assets
+      - name: Test the new control and replay features
+        working-directory: homti-fixed/HOMTI
+        run: node --test homti/tests/pro-control.test.js homti/tests/replay.test.js homti/tests/ai.test.js
+      - name: Rebuild web and offline Android assets from the uploaded source
+        working-directory: homti-fixed/HOMTI
+        run: npm run homti:build
+      - name: Assemble debug APK
+        working-directory: homti-fixed/HOMTI/homti
+        run: ./gradlew assembleDebug --console=plain
+      - name: Upload installable debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: HOMTI-fixed-debug-APK
+          path: homti-fixed/HOMTI/homti/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish direct APK download
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK=$(ls homti-fixed/HOMTI/homti/app/build/outputs/apk/debug/*.apk | head -1)
+          test -n "$APK"
+          NOTES="Automated debug build of the uploaded HOMTI-fixed.zip from ${GITHUB_REF_NAME} at ${GITHUB_SHA}. Source ZIP SHA-256: 46ef47f281b3790606963915c61d8f07121957310cc9c588ac3541a7fb13a804. CI: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. For test devices; this rolling asset is replaced after each green build."
+          gh release view homti-fixed-apk-latest --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
+            gh release create homti-fixed-apk-latest --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "HOMTI Fixed — debug APK" \
+              --prerelease \
+              --notes "$NOTES"
+          gh release edit homti-fixed-apk-latest --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --notes "$NOTES"
+          gh release upload homti-fixed-apk-latest "$APK" --repo "$GITHUB_REPOSITORY" --clobber
+          echo "APK_DOWNLOAD=https://github.com/$GITHUB_REPOSITORY/releases/download/homti-fixed-apk-latest/$(basename "$APK")"
