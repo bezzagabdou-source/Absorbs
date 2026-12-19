@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { DRIBBLING, FIELD, PHYSICS, SHOOTING } from './config.js';
-import { angleDelta, clamp, distance2D } from './utils.js';
+import { angleDelta, clamp, distance2D, screenDirectionToWorld } from './utils.js';
 
 const ATTACK = [1, -1];
 const _direction = new THREE.Vector3();
@@ -76,11 +76,15 @@ export class ShootingSystem {
     player.charge = null;
     const power = clamp(0.2 + held / 0.95, 0.2, 1);
     const type = forcedType || (input.chip ? 'chip' : input.finesse ? 'finesse' : input.power ? 'power' : input.low ? 'low' : 'shot');
+    const aim = screenDirectionToWorld(input.moveX, input.moveZ, player.team);
     return this.start(player, type, {
       power,
-      aimX: input.moveX || 0,
-      aimZ: input.moveZ || 0,
-      curve: clamp((input.moveX || 0) * 0.85 + (1 - player.skill) * (player.id % 2 === 0 ? 0.08 : -0.08), -1, 1),
+      aimX: aim.x,
+      aimZ: aim.z,
+      // Positive BallPhysics curve bends toward screen-left for a forward
+      // shot. Negate only the user's stick component; skill error and AI
+      // options already use world-space spin and must not be transformed again.
+      curve: clamp(-(input.moveX || 0) * 0.85 + (1 - player.skill) * (player.id % 2 === 0 ? 0.08 : -0.08), -1, 1),
     });
   }
 
@@ -166,10 +170,13 @@ export class ShootingSystem {
 
     const attack = ATTACK[player.team] || 1;
     const currentInput = match.controlledId === player.id && !action.lockAim ? match.input : null;
-    const liveAimX = currentInput && Math.abs(currentInput.moveX || 0) + Math.abs(currentInput.moveZ || 0) > 0.08
-      ? currentInput.moveX : action.aimX;
-    const liveAimZ = currentInput && Math.abs(currentInput.moveX || 0) + Math.abs(currentInput.moveZ || 0) > 0.08
-      ? currentInput.moveZ : action.aimZ;
+    const inputDirection = currentInput
+      ? screenDirectionToWorld(currentInput.moveX, currentInput.moveZ, player.team)
+      : null;
+    const hasInputAim = currentInput
+      && Math.abs(currentInput.moveX || 0) + Math.abs(currentInput.moveZ || 0) > 0.08;
+    const liveAimX = hasInputAim ? inputDirection.x : action.aimX;
+    const liveAimZ = hasInputAim ? inputDirection.z : action.aimZ;
     if (action.target) _direction.set(action.target.x - player.position.x, 0, action.target.z - player.position.z);
     else if (Math.abs(liveAimX) + Math.abs(liveAimZ) > 0.08) _direction.set(liveAimX, 0, liveAimZ);
     else _direction.copy(_forward);
@@ -177,7 +184,7 @@ export class ShootingSystem {
     _direction.normalize();
     // Limited aim assist only blends an explicit target; it never chooses a
     // target or switches the controlled player for the user.
-    if (action.target && currentInput && (Math.abs(liveAimX) + Math.abs(liveAimZ) > 0.08)) {
+    if (action.target && hasInputAim) {
       _forward.set(liveAimX, 0, liveAimZ).normalize();
       _direction.lerp(_forward, SHOOTING.aimAssist).normalize();
     }
@@ -206,7 +213,7 @@ export class ShootingSystem {
       * (1 - fatigue * SHOOTING.staminaPower)
       * (1 - Math.min(0.30, pressure * SHOOTING.pressurePower)), 0.08, 1);
     const power = action.contactPower;
-    const liveCurve = currentInput ? currentInput.moveX || 0 : 0;
+    const liveCurve = currentInput ? -(currentInput.moveX || 0) : 0;
     let force = SHOOTING.shotForce;
     let loft = 0.3 + power * 2.1;
     let backspin = 0;

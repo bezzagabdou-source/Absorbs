@@ -104,7 +104,7 @@ test('manual selection cancels stale AI actions and gives immediate movement con
   assert.equal(selected.action, null);
   match.handleInput({ moveX: 1, moveZ: 0 });
   match.fixedUpdate(dt);
-  assert.ok(selected.desired.x > 0, 'the newly selected player responds on the very next simulation step');
+  assert.ok(selected.desired.x < 0, 'screen-right responds immediately on the newly selected player');
 });
 
 test('a switch press consumes the input frame instead of also passing or shooting with the old player', () => {

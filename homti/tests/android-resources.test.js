@@ -9,10 +9,10 @@ const res = path.join(root, 'app', 'src', 'main', 'res');
 
 test('the manual-control APK has a new installable Android version identity', async () => {
   const gradle = await readFile(path.join(root, 'app', 'build.gradle'), 'utf8');
-  assert.match(gradle, /versionCode\s+2\b/);
-  assert.match(gradle, /versionName\s+'0\.2\.0'/);
+  assert.match(gradle, /versionCode\s+3\b/);
+  assert.match(gradle, /versionName\s+'0\.2\.1'/);
   assert.match(gradle, /applicationIdSuffix\s+'\.debug'/, 'keep the prior package identity for updates');
-  assert.doesNotMatch(gradle, /versionNameSuffix/, 'the installed version must be exactly 0.2.0, not 0.2.0-debug');
+  assert.doesNotMatch(gradle, /versionNameSuffix/, 'the installed version must be exactly 0.2.1, not 0.2.1-debug');
 });
 
 test('Android adaptive launcher resources are present for API 26+ and legacy densities', async () => {

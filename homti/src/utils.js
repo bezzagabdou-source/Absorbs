@@ -10,6 +10,17 @@ export const smoothstep = (min, max, value) => {
 export const distance2D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const flatDistance = (a, b) => distance2D(a, b);
 
+/**
+ * Convert stick/screen directions to the deterministic world grid.
+ * The playable camera sits at -side Z and looks toward +side Z, so screen
+ * right is -side X while screen up is +side Z. Keeping this in one function
+ * prevents movement and kick aiming from developing opposite sign conventions.
+ */
+export function screenDirectionToWorld(x, z, team) {
+  const side = team === 0 ? 1 : -1;
+  return { x: -(x || 0) * side, z: (z || 0) * side };
+}
+
 export function shouldRegisterServiceWorker(locationLike, secureContext) {
   if (!secureContext || !/^https?:$/.test(locationLike?.protocol || '')) return false;
   // WebViewAssetLoader already provides an offline https origin. Registering a

@@ -1,6 +1,6 @@
 {
   "name": "homti-street-football",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "Offline 5v5 Algerian street football with licensed Kenney assets and original fixed-step game code."

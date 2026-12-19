@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { AI, FIELD, FORMATION, FORMATIONS, MOVEMENT, PLAYER_NAMES, PRO } from './config.js';
-import { clamp, distance2D } from './utils.js';
+import { clamp, distance2D, screenDirectionToWorld } from './utils.js';
 
 const _target = new THREE.Vector3();
 const _direction = new THREE.Vector3();
@@ -292,8 +292,8 @@ export class FootballAI {
 
   _controlled(player, match) {
     const input = match.input;
-    const side = player.team === 0 ? 1 : -1;
-    player.desired.set((input.moveX || 0) * side, 0, (input.moveZ || 0) * side);
+    const direction = screenDirectionToWorld(input.moveX, input.moveZ, player.team);
+    player.desired.set(direction.x, 0, direction.z);
     if (player.desired.lengthSq() > 1) player.desired.normalize();
     const sprint = input.sprint && player.stamina > 0.04 && !player.action;
     const strength = Math.min(1, player.desired.length());

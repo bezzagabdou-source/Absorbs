@@ -20,9 +20,9 @@ printed by `scripts/serve-homti.mjs`. The deployable web build is written to
 
 ## Controls
 
-- **Move:** WASD / arrow keys or the touch joystick.
+- **Move:** WASD / arrow keys or the touch joystick. Directions are screen-relative for either user team in close and broadcast cameras; normal and jockey movement share the same conversion.
 - **Sprint:** Shift or the sprint button.
-- **Shoot:** hold and release Space or the shoot button; hold longer for power.
+- **Shoot:** hold and release Space or the shoot button; hold longer for power. Stick aim and curve follow the same screen directions as movement.
 - **Pass:** E or the pass button. Direction is latched when the button is pressed. A pass never changes the selected player; choose the receiver yourself from the squad bar or with SWITCH.
 - **Chip:** L or the chip button.
 - **Feint:** F (keyboard); it produces a bounded sidestep and a short close-control grace window.
@@ -80,6 +80,10 @@ The full-match regressions in `tests/match-flow.test.js` run both an idle-user
 set of quick matches and genuine AI-vs-AI matches; they are not forced-goal
 smoke tests. The manual-control suite also plays live-AI matches for both user
 teams and rejects any selection change through open play, goals and restarts.
+`tests/direction-control.test.js` checks both teams against real camera bases,
+all four stick directions, jockey movement, bounded 180° reversals, pass/shot
+aim and charged-shot curve. Chromium also measures real joystick displacement
+against the live camera and records model-root yaw during reversals.
 `npm run homti:stress` additionally runs the isolated 1.5 m
 close-control fixture, both-team manual-control matrix (real input/update/pass
 possession path and fixed-order/direct selection), 100 reception/shot/save
@@ -106,15 +110,16 @@ Build on a machine with Java 17 and Android SDK 36:
 npm run homti:android
 ```
 
-Current release identity is **versionName 0.2.0 / versionCode 2**. Use the
+Current release identity is **versionName 0.2.1 / versionCode 3**. Use the
 existing `.github/workflows/homti-fixed-android.yml` workflow, which runs native
 compilation, Node tests, build, Chromium smoke (including real CDP multi-touch,
-pass/no-switch and direct-selection checks), offline reload/play and
-`assembleDebug`, then uploads the debug APK and screenshots. It publishes the
-separate tag `homti-0-2-0-manual-control` and asset
-`homti-0.2.0-manual-control.apk`, so the corrected version is not confused with
-the older `versionCode 1` rolling build. An APK is not claimed until that workflow
-(or a local Android build) actually succeeds.
+screen-direction, pass/no-switch and direct-selection checks), offline
+reload/play and `assembleDebug`, then uploads the debug APK and screenshots. It
+publishes the separate tag `homti-0-2-1-direction-fix` and asset
+`homti-0.2.1-direction-fix.apk`, so the direction correction is not confused
+with the older `versionCode 2` manual-control build or `versionCode 1` rolling
+build. An APK is not claimed until that workflow (or a local Android build)
+actually succeeds.
 
 ## Honest prototype limits
 

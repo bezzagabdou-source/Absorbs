@@ -6,7 +6,7 @@ import { GoalkeeperSystem } from './Goalkeeper.js';
 import { RagdollSystem } from './Ragdoll.js';
 import { ShootingSystem } from './Shooting.js';
 import { CONTROL, DRIBBLING, FIELD, MOVEMENT, PHYSICS, PRO } from './config.js';
-import { angleDelta, clamp, dampAngle, distance2D } from './utils.js';
+import { angleDelta, clamp, dampAngle, distance2D, screenDirectionToWorld } from './utils.js';
 
 const _velocityDelta = new THREE.Vector3();
 const _target = new THREE.Vector3();
@@ -227,9 +227,9 @@ export class Match {
   /** Dribble skill move: stick back = drag-back, sideways = sidestep cut, forward/neutral = knock-on. */
   _skillMove(player, input) {
     if (this.ballOwner !== player || player.action || player.fall > 0 || (player.skillCooldown || 0) > 0) return;
-    const side = player.team === 0 ? 1 : -1;
-    const sx = (input.moveX || 0) * side;
-    const sz = (input.moveZ || 0) * side;
+    const direction = screenDirectionToWorld(input.moveX, input.moveZ, player.team);
+    const sx = direction.x;
+    const sz = direction.z;
     const f = { x: Math.sin(player.facing), z: Math.cos(player.facing) };
     const r = { x: Math.cos(player.facing), z: -Math.sin(player.facing) };
     const mag = Math.hypot(sx, sz);
@@ -342,9 +342,13 @@ export class Match {
 
   /** Pass target: teammate inside a cone around the stick (or facing) direction. */
   _pickPassTarget(player, input) {
-    const side = this.userTeam === 0 ? 1 : -1;
-    const sx = (input.passAimX ?? input.moveX ?? 0) * side;
-    const sz = (input.passAimZ ?? input.moveZ ?? 0) * side;
+    const direction = screenDirectionToWorld(
+      input.passAimX ?? input.moveX ?? 0,
+      input.passAimZ ?? input.moveZ ?? 0,
+      player.team,
+    );
+    const sx = direction.x;
+    const sz = direction.z;
     const aim = Math.hypot(sx, sz) > 0.3 ? Math.atan2(sx, sz) : player.facing;
     let best = null;
     let bestScore = -Infinity;
@@ -385,6 +389,12 @@ export class Match {
     if (this.state !== 'playing' || this.pendingRestart) return;
     const player = this.controlledPlayer;
     if (!player) return;
+    const moveDirection = screenDirectionToWorld(input.moveX, input.moveZ, player.team);
+    const passDirection = screenDirectionToWorld(
+      input.passAimX ?? input.moveX ?? 0,
+      input.passAimZ ?? input.moveZ ?? 0,
+      player.team,
+    );
     const canKick = this.ballOwner === player
       || distance2D(player.position, this.ball.position) <= DRIBBLING.captureRadius;
     const needBall = () => {
@@ -395,7 +405,7 @@ export class Match {
     if (input.passPressed && canKick && !player.action && player.fall <= 0) {
       const passType = input.through ? 'through' : input.cross ? 'cross' : input.chip ? 'chip' : 'pass';
       const mate = this._pickPassTarget(player, input);
-      const opts = { power: 0.58, aimX: input.passAimX ?? input.moveX, aimZ: input.passAimZ ?? input.moveZ, lockAim: true };
+      const opts = { power: 0.58, aimX: passDirection.x, aimZ: passDirection.z, lockAim: true };
       if (mate) {
         const dist = distance2D(player.position, mate.position);
         const lead = passType === 'through' ? 0.55 : 0.28;
@@ -405,17 +415,17 @@ export class Match {
       this.shooting.start(player, passType, opts);
     } else if (input.passPressed) needBall();
     if (input.chipPressed && canKick && !player.action && player.fall <= 0) {
-      this.shooting.start(player, 'chip', { power: 0.65, aimX: input.moveX, aimZ: input.moveZ });
+      this.shooting.start(player, 'chip', { power: 0.65, aimX: moveDirection.x, aimZ: moveDirection.z });
     } else if (input.chipPressed) needBall();
     if (input.feintPressed && !player.action && player.fall <= 0 && player.recovering <= 0) {
-      this.shooting.start(player, 'feint', { aimX: input.moveX, aimZ: input.moveZ, power: 0.4 });
+      this.shooting.start(player, 'feint', { aimX: moveDirection.x, aimZ: moveDirection.z, power: 0.4 });
     }
     if (input.skillPressed) this._skillMove(player, input);
     if (input.shootPressed && canKick) this.shooting.beginCharge(player);
     else if (input.shootPressed) needBall();
     if (input.shootReleased) this.shooting.releaseCharge(player, this.input);
     if (input.tacklePressed && this.freeKickTimer <= 0 && !player.action && player.fall <= 0) {
-      this.shooting.start(player, 'tackle', { power: 0.8, aimX: input.moveX, aimZ: input.moveZ });
+      this.shooting.start(player, 'tackle', { power: 0.8, aimX: moveDirection.x, aimZ: moveDirection.z });
       this.stats[player.team].tackles += 1;
     }
   }

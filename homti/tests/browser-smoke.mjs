@@ -434,6 +434,144 @@ try {
   await page.locator('#rotate-notice [data-action="dismiss-rotate"]').click();
   check('rotate notice dismiss button works through UI delegation', await page.evaluate(() => document.body.classList.contains('rotate-dismissed')) && !(await page.locator('#rotate-notice').isVisible()));
   await page.setViewportSize({ width: 844, height: 390 });
+
+  // Real pointer input must agree with the rendered camera, not merely move
+  // some distance in an arbitrary world direction. Isolate only AI decisions;
+  // the selected player still goes through InputController and Match.fixedUpdate.
+  for (const team of [0, 1]) {
+    await page.evaluate((userTeam) => {
+      window.__HOMTI_TEST__.start('training', userTeam);
+      window.__HOMTI_TEST__.skipCountdown();
+      const game = window.__HOMTI_GAME__;
+      const match = game.match;
+      match.ai._decide = () => {};
+      match.goalkeeper.update = () => {};
+      game.cameraDirector.mode = 'close';
+      for (const player of match.players) {
+        if (player.id === match.controlledId) continue;
+        player.position.set(20, 0, 20); player.velocity.set(0, 0, 0); player.desired.set(0, 0, 0);
+        player.fall = 1; player.recovering = Infinity; player.action = null;
+      }
+    }, team);
+    for (const direction of [-1, 1]) {
+      await page.evaluate(() => {
+        const game = window.__HOMTI_GAME__;
+        const match = game.match;
+        const player = match.controlledPlayer;
+        player.position.set(0, 0, 0); player.velocity.set(0, 0, 0); player.desired.set(0, 0, 0);
+        player.action = null; player.charge = null; player.fall = 0; player.recovering = 0;
+        match.ball.reset(10, 10); match.ballOwner = null; match.possessionTeam = null;
+        game.input.clear(); game.cameraDirector.prepareForMatch();
+      });
+      await page.waitForTimeout(180);
+      await page.evaluate(() => {
+        const game = window.__HOMTI_GAME__;
+        const player = game.match.controlledPlayer;
+        game.camera.updateMatrixWorld();
+        const elements = game.camera.matrixWorld.elements;
+        const length = Math.hypot(elements[0], elements[2]) || 1;
+        window.__HOMTI_DIRECTION_FROM__ = {
+          id: player.id, x: player.position.x, z: player.position.z,
+          rightX: elements[0] / length, rightZ: elements[2] / length,
+        };
+      });
+      const directionStick = await page.locator('#joystick').boundingBox();
+      const centerX = directionStick.x + directionStick.width / 2;
+      const centerY = directionStick.y + directionStick.height / 2;
+      await page.mouse.move(centerX, centerY);
+      await page.mouse.down();
+      await page.mouse.move(centerX + direction * directionStick.width * 0.3, centerY, { steps: 4 });
+      await page.waitForTimeout(450);
+      const directionResult = await page.evaluate(() => {
+        const game = window.__HOMTI_GAME__;
+        const from = window.__HOMTI_DIRECTION_FROM__;
+        const player = game.match.players.find((entry) => entry.id === from.id);
+        const dx = player.position.x - from.x;
+        const dz = player.position.z - from.z;
+        return {
+          selectedId: from.id,
+          controlledId: game.match.controlledId,
+          inputX: game.match.input.moveX,
+          desired: player.desired.x * from.rightX + player.desired.z * from.rightZ,
+          displacement: dx * from.rightX + dz * from.rightZ,
+        };
+      });
+      await page.mouse.up();
+      const name = direction < 0 ? 'left' : 'right';
+      check(`real joystick screen-${name} is correct for team ${team}`, directionResult.controlledId === directionResult.selectedId
+        && directionResult.inputX * direction > 0.2 && directionResult.desired * direction > 0
+        && directionResult.displacement * direction > 0.03, { team, direction: name, ...directionResult });
+    }
+  }
+
+  // Verify the rendered model as well as authoritative facing. A reversal may
+  // turn through 180 degrees once, but must never accumulate continuous spin.
+  for (const team of [0, 1]) {
+    await page.evaluate((userTeam) => {
+      window.__HOMTI_TEST__.start('training', userTeam);
+      window.__HOMTI_TEST__.skipCountdown();
+      const game = window.__HOMTI_GAME__;
+      const match = game.match;
+      const player = match.controlledPlayer;
+      match.ai._decide = () => {};
+      match.goalkeeper.update = () => {};
+      for (const other of match.players) {
+        if (other === player) continue;
+        other.position.set(20, 0, 20); other.velocity.set(0, 0, 0); other.desired.set(0, 0, 0);
+        other.fall = 1; other.recovering = Infinity; other.action = null;
+      }
+      player.position.set(0, 0, 0); player.velocity.set(0, 0, 0); player.desired.set(0, 0, 0);
+      player.facing = userTeam === 0 ? 0 : Math.PI; player.action = null; player.charge = null;
+      player.fall = 0; player.recovering = 0;
+      const forwardZ = userTeam === 0 ? 0.45 : -0.45;
+      match.ball.reset(0, forwardZ); match.ballOwner = player; match.possessionTeam = userTeam;
+      game.input.clear(); game.renderInterpolator.sync(match); game.cameraDirector.prepareForMatch();
+      window.__HOMTI_REVERSAL__ = { id: player.id, target: userTeam === 0 ? Math.PI : 0 };
+    }, team);
+    const reversalStick = await page.locator('#joystick').boundingBox();
+    const reversalX = reversalStick.x + reversalStick.width / 2;
+    const reversalCenterY = reversalStick.y + reversalStick.height / 2;
+    await page.mouse.move(reversalX, reversalCenterY);
+    await page.mouse.down();
+    await page.mouse.move(reversalX, reversalStick.y + 5, { steps: 4 });
+    await page.waitForTimeout(450);
+    await page.evaluate(() => {
+      const game = window.__HOMTI_GAME__;
+      const match = game.match;
+      const from = window.__HOMTI_REVERSAL__;
+      const player = match.players.find((entry) => entry.id === from.id);
+      const view = game.views[match.players.indexOf(player)];
+      const probe = { rootTravel: 0, visualTravel: 0, lastRoot: view.root.rotation.y, lastVisual: view.visual.rotation.y, timer: null };
+      const delta = (fromAngle, toAngle) => Math.atan2(Math.sin(toAngle - fromAngle), Math.cos(toAngle - fromAngle));
+      probe.timer = setInterval(() => {
+        const root = view.root.rotation.y;
+        const visual = view.visual.rotation.y;
+        probe.rootTravel += Math.abs(delta(probe.lastRoot, root));
+        probe.visualTravel += Math.abs(delta(probe.lastVisual, visual));
+        probe.lastRoot = root; probe.lastVisual = visual;
+      }, 8);
+      window.__HOMTI_YAW_PROBE__ = probe;
+    });
+    await page.mouse.move(reversalX, reversalStick.y + reversalStick.height - 5, { steps: 4 });
+    await page.waitForFunction(() => {
+      const game = window.__HOMTI_GAME__;
+      const from = window.__HOMTI_REVERSAL__;
+      const player = game.match.players.find((entry) => entry.id === from.id);
+      return Math.abs(Math.atan2(Math.sin(player.facing - from.target), Math.cos(player.facing - from.target))) < 0.06;
+    }, null, { timeout: 8000 });
+    await page.waitForTimeout(100);
+    const yaw = await page.evaluate(() => {
+      const probe = window.__HOMTI_YAW_PROBE__;
+      clearInterval(probe.timer);
+      const game = window.__HOMTI_GAME__;
+      return { rootTravel: probe.rootTravel, visualTravel: probe.visualTravel, controlledId: game.match.controlledId, selectedId: window.__HOMTI_REVERSAL__.id };
+    });
+    await page.mouse.up();
+    check(`rendered model makes one bounded 180-degree reversal for team ${team}`, yaw.controlledId === yaw.selectedId
+      && yaw.rootTravel >= Math.PI - 0.25 && yaw.rootTravel <= Math.PI + 0.20 && yaw.visualTravel < 0.02,
+    { team, ...yaw, rootDegrees: yaw.rootTravel * 180 / Math.PI, visualDegrees: yaw.visualTravel * 180 / Math.PI });
+  }
+
   await page.evaluate(() => window.__HOMTI_GAME__.quitToMenu());
   await page.waitForTimeout(300);
 

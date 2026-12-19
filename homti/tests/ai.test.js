@@ -39,14 +39,21 @@ test('only the nearest defender presses while others mark or hold formation', ()
   assert.notEqual(defenders[1].aiState, 'PRESS');
 });
 
-test('user input is mirrored for team 1 so screen-up attacks the correct goal', () => {
+test('user input uses the camera basis for both teams, including horizontal directions', () => {
   const match = playing();
-  match.userTeam = 1;
-  const player = match.players.find((p) => p.team === 1 && p.role === 'FWD');
-  match.controlledId = player.id;
-  match.input = { moveX: 0, moveZ: 1, sprint: false };
-  match.ai.update(match, PHYSICS.fixedDt, player.id);
-  assert.ok(player.desired.z < 0);
+  for (const team of [0, 1]) {
+    match.userTeam = team;
+    const player = match.players.find((p) => p.team === team && p.role === 'FWD');
+    match.controlledId = player.id;
+    const side = team === 0 ? 1 : -1;
+    for (const [moveX, moveZ] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) {
+      match.input = { moveX, moveZ, sprint: false };
+      match.ai.update(match, PHYSICS.fixedDt, player.id);
+      const desired = player.desired.clone().normalize();
+      assert.ok(Math.abs(desired.x + moveX * side) < 1e-9, `team ${team} horizontal sign`);
+      assert.ok(Math.abs(desired.z - moveZ * side) < 1e-9, `team ${team} forward sign`);
+    }
+  }
 });
 
 test('selected player is never taken over by the AI when the stick is released', () => {
