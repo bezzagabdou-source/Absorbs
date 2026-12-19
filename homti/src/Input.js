@@ -14,7 +14,7 @@ export class InputController {
   }
 
   _bindKeyboard() {
-    const controlled = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyQ', 'KeyC', 'KeyL', 'KeyF', 'Escape', 'KeyP', 'ShiftLeft', 'ShiftRight']);
+    const controlled = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyQ', 'KeyC', 'KeyL', 'KeyF', 'KeyR', 'KeyT', 'KeyB', 'KeyG', 'KeyH', 'F3', 'Backquote', 'Escape', 'KeyP', 'ShiftLeft', 'ShiftRight']);
     window.addEventListener('keydown', (event) => {
       if (controlled.has(event.code)) event.preventDefault();
       if (event.repeat) return;
@@ -22,6 +22,10 @@ export class InputController {
       const map = { Space: 'shoot', KeyE: 'pass', KeyQ: 'tackle', KeyC: 'switch', KeyL: 'chip', KeyF: 'feint' };
       if (map[event.code]) this.presses.add(map[event.code]);
       if (event.code === 'Escape' || event.code === 'KeyP') this.onAction('pause');
+      if (event.code === 'F3' || event.code === 'Backquote') this.onAction('debug');
+      // R/T are optional finesse/power shot modifiers while Space is held.
+      if (event.code === 'KeyR') this.presses.add('finesse');
+      if (event.code === 'KeyT') this.presses.add('power');
     });
     window.addEventListener('keyup', (event) => {
       this.keys.delete(event.code);
@@ -92,6 +96,8 @@ export class InputController {
       moveZ: (up ? 1 : 0) - (down ? 1 : 0) + this.touch.moveZ,
       sprint: this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.touch.sprint,
       chip: this.touch.chip,
+      finesse: this.keys.has('KeyR'), power: this.keys.has('KeyT'), low: this.keys.has('KeyB'),
+      through: this.keys.has('KeyG'), cross: this.keys.has('KeyH'),
       shootPressed: this.presses.has('shoot'), shootReleased: this.releases.has('shoot'),
       passPressed: this.presses.has('pass'), tacklePressed: this.presses.has('tackle'),
       switchPressed: this.presses.has('switch'), chipPressed: this.presses.has('chip'),

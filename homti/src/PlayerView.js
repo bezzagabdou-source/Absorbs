@@ -83,15 +83,18 @@ export class PlayerView {
     this.root.add(this.contactShadow);
     scene.add(this.root);
     this.frame = 0;
+    this.animationDt = 0;
     this.spinAngle = 0;
   }
 
-  update(dt, ball, controlled, quality, ragdollPose) {
+  update(dt, ball, controlled, quality, ragdollPose, renderState = null, renderIndex = 0) {
     this.frame += 1;
     const p = this.player;
+    const renderPlayer = renderState?.players?.[renderIndex];
+    const renderPosition = renderPlayer?.position || p.position;
     const groundOffset = (p.diveHeight || 0) + ragdollPose.lift;
-    this.root.position.set(p.position.x, groundOffset, p.position.z);
-    this.root.rotation.y = p.facing;
+    this.root.position.set(renderPosition.x, (renderPlayer ? renderPosition.y : 0) + groundOffset, renderPosition.z);
+    this.root.rotation.y = renderPlayer ? renderPlayer.facing : p.facing;
     this.visual.rotation.z = ragdollPose.tilt;
     this.visual.rotation.x = 0;
     this.visual.position.y = p.role === 'GK' && !p.action ? -Math.min(0.10, (p.readyCrouch || 0) * 0.16) : 0;
@@ -106,7 +109,7 @@ export class PlayerView {
       const phase = clamp(action.time / action.duration, 0, 1);
       this.visual.rotation.z += action.bodyRoll ?? Math.sin(phase * Math.PI) * 1.12 * (action.direction || 1);
     }
-    if (['shot', 'chip', 'cross', 'clearance'].includes(action?.type)) {
+    if (['shot', 'finesse', 'power', 'low', 'chip', 'cross', 'clearance'].includes(action?.type)) {
       const contact = Math.max(0, 1 - Math.abs(action.time - action.contactAt) / 0.07);
       const follow = clamp((action.time - action.contactAt) / Math.max(0.01, action.duration - action.contactAt), 0, 1);
       this.visual.rotation.x = -(action.bodyLean || 0.12) * contact + Math.sin(follow * Math.PI) * 0.08;
@@ -152,8 +155,14 @@ export class PlayerView {
     this.visual.rotation.y = this.spinAngle;
 
     const stride = quality.animationStride || 1;
-    if (this.frame % stride === 0 || controlled) {
-      this.locomotion.update(dt * stride, p, ball, controlled || stride === 1);
+    this.animationDt = Math.min(0.12, this.animationDt + dt);
+    const contact = p.animationContact || p.contactPulse > 0;
+    if (this.frame % stride === 0 || controlled || contact) {
+      // Never throw away elapsed time on a contact frame: physics and the
+      // visual striking foot then share the same contact window.
+      const step = contact ? this.animationDt : (this.frame % stride === 0 || controlled ? dt * stride : 0);
+      if (step > 0) this.locomotion.update(step, p, ball, controlled || stride === 1 || contact);
+      this.animationDt = 0;
     }
     this.ring.visible = controlled;
     if (controlled) {

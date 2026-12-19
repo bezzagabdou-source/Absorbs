@@ -13,6 +13,7 @@
     "homti:native": "node scripts/build-homti-native.mjs",
     "homti:dev": "npm run homti:build && node scripts/serve-homti.mjs",
     "homti:test": "node --test homti/tests/*.test.js",
+    "homti:stress": "node scripts/homti-stress.mjs",
     "homti:verify-assets": "node scripts/verify-homti-assets.mjs",
     "homti:verify-mirrors": "node scripts/verify-homti-assets.mjs --mirrors",
     "homti:smoke": "node homti/tests/browser-smoke.mjs",

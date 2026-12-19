@@ -8,10 +8,10 @@
   "physics": {
     "backend": "C++17 / WebAssembly",
     "version": 20261218,
-    "bytes": 10345,
-    "sha256": "5057bb968a3d56b1523dffb1610e8c80da941864e0b1cc7d6c0cb47f29a5859f",
-    "sourceSha256": "7c63c02a61cba208a4c75960695481d98f531a9e3a283599bf60442398f2f3e3"
+    "bytes": 10639,
+    "sha256": "6bb37972043fbb38ea22e018c294115d4785efc80313d9148b2317011d984938",
+    "sourceSha256": "574b2bbb6afea77f1d265c2fc52e37ff56ecabb25a09680a44ed4bdb4385fdaa"
   },
-  "files": 88,
-  "bytes": 4096912
+  "files": 89,
+  "bytes": 4141001
 }

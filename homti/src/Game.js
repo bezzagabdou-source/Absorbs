@@ -3,11 +3,13 @@ import { AssetLibrary } from './AssetLoader.js';
 import { AudioManager } from './AudioManager.js';
 import { CameraDirector } from './CameraDirector.js';
 import { CelebrationSystem } from './Celebrations.js';
+import { DebugRenderer } from './DebugRenderer.js';
 import { CELEBRATIONS, DEFAULT_SETTINGS, FIELD, PHYSICS, QUALITY, RENDER, TEAMS } from './config.js';
 import { InputController } from './Input.js';
 import { Match } from './Match.js';
 import { loadProfile, recordFulltime } from './Profile.js';
 import { PlayerView } from './PlayerView.js';
+import { RenderInterpolator } from './RenderInterpolator.js';
 import { Street } from './Street.js';
 import { UI } from './UI.js';
 import { clamp, damp, loadSettings, saveSettings, shouldRegisterServiceWorker } from './utils.js';
@@ -25,8 +27,12 @@ export class HomtiGame {
     this.fps = 60;
     this.frame = 0;
     this.lastFrameDt = 0;
+    this.renderAlpha = 1;
+    this.droppedSteps = false;
     this.lastTouchSound = 0;
-    this.match = new Match({ seed: (Date.now() ^ 0x48D17) >>> 0 });
+    // Fixed seed and deterministic attributes make identical inputs replayable.
+    this.match = new Match({ seed: 0x48D17, formation: this.settings.formation });
+    this.renderInterpolator = new RenderInterpolator(this.match);
     this.celebration = new CelebrationSystem();
     this.views = [];
     this.ui = new UI({ settings: this.settings, profile: this.profile, actions: (action, data) => this.handleAction(action, data) });
@@ -34,6 +40,7 @@ export class HomtiGame {
     this.input = new InputController(root, (action) => {
       this.audio.unlock();
       if (action === 'pause') this.togglePause();
+      else if (action === 'debug') this.toggleDebug();
       else this.audio.play('click');
     });
     this.cameraDirector = null;
@@ -70,7 +77,10 @@ export class HomtiGame {
     this.applyRenderSettings();
     this.ui.setLoading(0.9, 'Retargeting 5v5 players…');
     this.views = this.match.players.map((player) => new PlayerView(player, this.library, this.scene));
+    this.debugRenderer = new DebugRenderer(this.scene, this.match);
+    this.debugRenderer.setVisible(this.settings.debug);
     this.match.startDemo();
+    this.renderInterpolator.sync(this.match);
     this.applyQuality();
     this.ui.setLoading(1, 'Ready · Ready');
     this.ui.applySettings(this.settings);
@@ -126,8 +136,17 @@ export class HomtiGame {
       case 'control-layout': this.updateSettings({ controlLayout: data }); break;
       case 'reset-controls': this.ui.resetControlLayout(); break;
       case 'dismiss-rotate': document.body.classList.add('rotate-dismissed'); break;
+      case 'debug': this.toggleDebug(); break;
       default: break;
     }
+  }
+
+  toggleDebug() {
+    this.settings.debug = !(this.settings.debug ?? false);
+    this.debugRenderer?.setVisible(this.settings.debug);
+    saveSettings(this.settings);
+    this.ui.applySettings(this.settings);
+    return this.settings.debug;
   }
 
   updateSettings(partial) {
@@ -137,6 +156,7 @@ export class HomtiGame {
     saveSettings(this.settings);
     this.audio.setSettings(this.settings);
     if (this.cameraDirector) this.cameraDirector.mode = this.settings.camera;
+    this.debugRenderer?.setVisible(this.settings.debug);
     this.ui.applySettings(this.settings);
     if (this.renderer && (previousQuality !== this.settings.quality || previousResolutionScale !== this.settings.resolutionScale)) this.applyQuality();
     else if (this.renderer) { this.applyRenderSettings(); this.resize(); }
@@ -182,11 +202,22 @@ export class HomtiGame {
     this.audio.haptic([25, 35, 25]);
   }
 
+  _syncViews() {
+    if (!this.library || !this.scene) return;
+    const players = this.match.players;
+    if (this.views.length === players.length && this.views.every((view, index) => view.player === players[index])) return;
+    for (const view of this.views) view.dispose(this.scene);
+    this.views = players.map((player) => new PlayerView(player, this.library, this.scene));
+    this.applyQuality();
+  }
+
   startMatch(mode = 'match') {
     const userTeam = this.ui.selectedTeam ?? this.settings.userTeam ?? 0;
     this.settings.userTeam = userTeam;
     saveSettings(this.settings);
-    this.match.start({ mode, userTeam, minutes: this.settings.matchMinutes });
+    this.match.start({ mode, userTeam, minutes: this.settings.matchMinutes, formation: this.settings.formation });
+    this._syncViews();
+    this.renderInterpolator.sync(this.match);
     this.cameraDirector?.prepareForMatch();
     this.celebration.active = false;
     this.paused = false;
@@ -206,6 +237,7 @@ export class HomtiGame {
     this.input.clear();
     this.celebration.active = false;
     this.match.startDemo();
+    this.renderInterpolator.sync(this.match);
     this.cameraDirector?.prepareForMatch();
     this.ui.showMenu();
     this.ui.applySettings(this.settings);
@@ -242,6 +274,8 @@ export class HomtiGame {
       const input = this.input.snapshot();
       if (this.match.state === 'playing') this.match.handleInput(input);
       let simulationDt = realDt;
+      let renderAlpha = 1;
+      let droppedSteps = false;
       if (this.match.state === 'goal' && this.celebration.active) {
         if (this.slowMoRemaining > 0) {
           this.slowMoRemaining = Math.max(0, this.slowMoRemaining - wallDt);
@@ -250,6 +284,7 @@ export class HomtiGame {
         const result = this.celebration.update(wallDt, this.match);
         this.ui.updateCelebration(this.celebration);
         if (result?.type === 'ended') {
+          this.renderInterpolator.sync(this.match);
           this.ui.hideGoal();
           this.ui.setHudVisible(true);
         }
@@ -257,21 +292,29 @@ export class HomtiGame {
         this.accumulator = Math.min(0.12, this.accumulator + Math.min(frameDt, 0.12));
         let steps = 0;
         while (this.accumulator >= PHYSICS.fixedDt && steps < PHYSICS.maxStepsPerFrame) {
+          this.renderInterpolator.beforeStep(this.match);
           this.match.fixedUpdate(PHYSICS.fixedDt);
           this.accumulator -= PHYSICS.fixedDt;
           steps += 1;
           if (['goal', 'fulltime'].includes(this.match.state)) break;
         }
-        if (steps >= PHYSICS.maxStepsPerFrame) this.accumulator = 0;
+        droppedSteps = steps >= PHYSICS.maxStepsPerFrame;
+        if (droppedSteps) this.accumulator = 0;
+        renderAlpha = droppedSteps ? 1 : clamp(this.accumulator / PHYSICS.fixedDt, 0, 1);
       }
+      this.renderAlpha = renderAlpha;
+      this.droppedSteps = droppedSteps;
       this.processEvents();
+      const renderState = this.renderInterpolator.sample(this.match, renderAlpha);
       const quality = QUALITY[this.settings.quality];
-      for (const view of this.views) {
+      for (let index = 0; index < this.views.length; index += 1) {
+        const view = this.views[index];
         const player = view.player;
-        view.update(simulationDt, this.match.ball, player.id === this.match.controlledId && this.match.state !== 'demo', quality, this.match.ragdoll.pose(player));
+        view.update(simulationDt, this.match.ball, player.id === this.match.controlledId && this.match.state !== 'demo', quality, this.match.ragdoll.pose(player), renderState, index);
       }
-      this.street.update(simulationDt, this.match.ball);
-      this.cameraDirector.update(realDt, this.match, this.celebration.active ? this.celebration : null);
+      this.street.update(simulationDt, this.match.ball, renderState.ballPosition);
+      this.cameraDirector.update(realDt, this.match, this.celebration.active ? this.celebration : null, renderState);
+      this.debugRenderer?.update(this.match, realDt);
       this.hudTimer += wallDt;
       if (this.hudTimer > 0.08 && this.match.mode !== 'demo' && this.match.state !== 'fulltime') {
         this.ui.updateHUD(this.match.snapshot(), this.match.userTeam);
@@ -355,12 +398,24 @@ export class HomtiGame {
       ball: this.match.ball.position.toArray(),
       fixedHz: Math.round(1 / PHYSICS.fixedDt),
       physics: this.match.ball.diagnostics(),
+      debug: this.debugRenderer?.diagnostics() || null,
+      simulation: {
+        updateOrder: [...this.match.lastUpdateOrder], fixedSteps: this.match.fixedStepCount,
+        aiDecisions: this.match.ai.decisionCount, ballOwnerId: this.match.ballOwner?.id ?? null,
+        formation: this.match.formation,
+      },
       bones: rig?.boneCount || this.library?.report.bones || 0,
       skinnedMeshes: this.library?.report.skinnedMeshes || 0,
       clips: this.library?.report.clips || [],
       assets: this.library?.report || {},
       render: this.renderer ? { calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles, fps: Math.round(this.fps), frame: this.frame, lastFrameDt: this.lastFrameDt, exposure: this.renderer.toneMappingExposure, pixelRatio: this.renderer.getPixelRatio() } : null,
       camera: this.cameraDirector?.diagnostics() || null,
+      interpolation: {
+        alpha: this.renderAlpha,
+        accumulatorSeconds: this.accumulator,
+        droppedSteps: this.droppedSteps,
+        maxStepsPerFrame: PHYSICS.maxStepsPerFrame,
+      },
       atmosphere: { dustParticles: this.street?.dust?.geometry?.attributes?.position?.count || 0, activeParticles: this.street?.particleLife?.reduce((sum, life) => sum + (life > 0 ? 1 : 0), 0) || 0 },
       celebration: { active: this.celebration.active, elapsed: this.celebration.elapsed, selectionTime: this.celebration.selectionTime, selected: this.celebration.selected },
       batching: {

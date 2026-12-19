@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { FIELD, SHOOTING } from './config.js';
-import { clamp, distance2D, seededRandom, smoothstep } from './utils.js';
+import { DRIBBLING, FIELD, PHYSICS, SHOOTING } from './config.js';
+import { angleDelta, clamp, distance2D } from './utils.js';
 
 const ATTACK = [1, -1];
 const _direction = new THREE.Vector3();
@@ -8,6 +8,8 @@ const _axis = new THREE.Vector3(0, 1, 0);
 const _boot = new THREE.Vector3();
 const _forward = new THREE.Vector3();
 const _right = new THREE.Vector3();
+const _segment = new THREE.Vector3();
+const _toOpponent = new THREE.Vector3();
 
 function phaseAt(action) {
   if (action.time < action.plantAt) return 'preparation';
@@ -26,11 +28,18 @@ function pressureOn(player, match) {
   return clamp(pressure, 0, 1.5);
 }
 
-/** Charge, explicit kick phases, contact-time aiming, passing and feints. */
+function pointSegmentDistance(point, a, b) {
+  _segment.copy(b).sub(a).setY(0);
+  const lengthSq = _segment.lengthSq();
+  if (lengthSq < 0.00001) return distance2D(point, a);
+  _toOpponent.copy(point).sub(a).setY(0);
+  const t = clamp(_toOpponent.dot(_segment) / lengthSq, 0, 1);
+  return Math.hypot(point.x - (a.x + _segment.x * t), point.z - (a.z + _segment.z * t));
+}
+
+/** Charge, explicit kick phases, deterministic contact-time aiming and passing. */
 export class ShootingSystem {
-  constructor(random = Math.random) {
-    this.random = random;
-  }
+  constructor(_legacyRandom = null) {}
 
   beginCharge(player) {
     if (!player || player.role === 'GK' || player.fall > 0 || player.recovering > 0) return;
@@ -46,14 +55,12 @@ export class ShootingSystem {
     const held = player.charge.time;
     player.charge = null;
     const power = clamp(0.2 + held / 0.95, 0.2, 1);
-    const type = forcedType || (input.chip ? 'chip' : 'shot');
-    // These are intentions only. _contact() re-reads the current input and
-    // physical state at the actual boot/ball contact, not at button release.
+    const type = forcedType || (input.chip ? 'chip' : input.finesse ? 'finesse' : input.power ? 'power' : input.low ? 'low' : 'shot');
     return this.start(player, type, {
       power,
       aimX: input.moveX || 0,
       aimZ: input.moveZ || 0,
-      curve: clamp((input.moveX || 0) * 0.85 + (this.random() - 0.5) * (1.1 - player.skill) * 0.32, -1, 1),
+      curve: clamp((input.moveX || 0) * 0.85 + (1 - player.skill) * (player.id % 2 === 0 ? 0.08 : -0.08), -1, 1),
     });
   }
 
@@ -77,9 +84,11 @@ export class ShootingSystem {
       curve: options.curve || 0,
       target: options.target ? new THREE.Vector3(options.target.x, 0, options.target.z) : null,
       player,
+      playerId: player.id,
+      foot: options.foot || player.preferredFoot || (player.id % 2 === 0 ? 'Right' : 'Left'),
       lungeApplied: false,
       feintEmitted: false,
-      feintSide: options.feintSide || (this.random() > 0.5 ? 1 : -1),
+      feintSide: options.feintSide ?? (player.id % 2 === 0 ? 1 : -1),
     };
     player.action = action;
     player.charge = null;
@@ -94,10 +103,9 @@ export class ShootingSystem {
       action.time += dt;
       const previousPhase = action.phase;
       action.phase = phaseAt(action);
-      if (action.phase !== previousPhase && ['shot', 'chip', 'cross'].includes(action.type)) {
+      if (action.phase !== previousPhase && ['shot', 'finesse', 'power', 'low', 'chip', 'cross'].includes(action.type)) {
         match.emit({ type: 'shotPhase', phase: action.phase, player, action: action.type, time: action.time });
       }
-
       if (action.type === 'feint') {
         if (!action.feintEmitted && action.time >= action.contactAt) {
           action.feintEmitted = true;
@@ -105,6 +113,8 @@ export class ShootingSystem {
           match.emit({ type: 'feint', player, direction: action.feintSide, position: player.position.clone() });
         }
       } else if (!action.contacted && action.time >= action.contactAt) {
+        // This is the only kick-commit point. Match calls update after player
+        // integration and before ball.step, never before movement.
         action.contacted = true;
         action.phase = phaseAt(action);
         this._contact(action, match);
@@ -120,21 +130,16 @@ export class ShootingSystem {
   _contact(action, match) {
     const player = action.player;
     const ball = match.ball;
-    if (action.type === 'tackle') {
-      // Tackles are resolved only by Match capsule contact, never by a second
-      // generic ball kick here. This keeps foul/clean-tackle decisions atomic.
-      return;
-    }
-
-    // The striking boot and plant foot are derived from body orientation. The
-    // ball must be inside the boot's contact capsule at contact time or it whiffs.
+    if (action.type === 'tackle') return; // Match owns atomic tackle contact.
     _forward.set(Math.sin(player.facing), 0, Math.cos(player.facing));
     _right.set(Math.cos(player.facing), 0, -Math.sin(player.facing));
-    _boot.copy(player.position).addScaledVector(_forward, 0.43).addScaledVector(_right, 0.16);
+    const footSide = action.foot === 'Left' ? -1 : 1;
+    _boot.copy(player.position).addScaledVector(_forward, 0.43).addScaledVector(_right, footSide * 0.16);
     const horizontalMiss = Math.hypot(ball.position.x - _boot.x, ball.position.z - _boot.z);
     const reach = SHOOTING.contactReach * (action.type === 'pass' ? 0.82 : 1);
-    if (horizontalMiss > reach || ball.position.y > 1.65 || distance2D(player.position, ball.position) > 1.72) {
-      match.emit({ type: 'whiff', player, reason: 'contact-capsule', distance: horizontalMiss });
+    const maxHeight = ['chip', 'cross', 'clearance'].includes(action.type) ? 1.65 : DRIBBLING.captureHeight;
+    if (horizontalMiss > reach || ball.position.y > maxHeight || distance2D(player.position, ball.position) > 1.35) {
+      match.emit({ type: 'whiff', player, reason: 'contact-capsule', distance: horizontalMiss, foot: action.foot });
       return;
     }
 
@@ -149,88 +154,115 @@ export class ShootingSystem {
     else _direction.copy(_forward);
     if (_direction.lengthSq() < 0.001) _direction.set(0, 0, attack);
     _direction.normalize();
+    // Limited aim assist only blends an explicit target; it never chooses a
+    // target or switches the controlled player for the user.
+    if (action.target && currentInput && (Math.abs(liveAimX) + Math.abs(liveAimZ) > 0.08)) {
+      _forward.set(liveAimX, 0, liveAimZ).normalize();
+      _direction.lerp(_forward, SHOOTING.aimAssist).normalize();
+    }
 
     const speed = Math.hypot(player.velocity.x, player.velocity.z);
     const pressure = pressureOn(player, match);
     const fatigue = 1 - clamp(player.stamina, 0, 1);
-    const distance = distance2D(player.position, ball.position);
-    const contactQuality = clamp(1 - Math.abs(distance - SHOOTING.idealContactDistance) * 0.55, 0.55, 1);
+    // Quality is measured from the actual striking boot, not from the player's
+    // root. A root-near ball can still be a foot-level whiff.
+    const contactQuality = clamp(1 - Math.abs(horizontalMiss - SHOOTING.idealBootDistance) * 0.55, 0.35, 1);
+    const contactPoint = clamp(1 - Math.abs(horizontalMiss - SHOOTING.idealBootDistance) / (reach * SHOOTING.contactEfficiencyRange), 0.25, 1);
+    const bootOffset = _right.dot(_offset(ball.position, _boot));
+    const bodyAngle = angleDelta(player.facing, Math.atan2(_direction.x, _direction.z));
     const error = SHOOTING.skillError * (1 - player.skill)
       + SHOOTING.speedError * speed + SHOOTING.pressureError * pressure
       + SHOOTING.fatigueError * fatigue + (1 - contactQuality) * 0.08;
-    const angle = (this.random() - 0.5) * 2 * error;
+    const errorSide = Math.sign(bootOffset) || (player.id % 2 === 0 ? 1 : -1);
+    // Signed deterministic accuracy error: body angle and contact geometry
+    // determine direction, while stats/pressure determine magnitude.
+    const angle = clamp(Math.sin(bodyAngle) * error + errorSide * error * (0.35 + pressure * 0.2), -error, error);
     _direction.applyAxisAngle(_axis, angle);
 
     action.contactQuality = contactQuality;
+    action.contactDistance = horizontalMiss;
     action.contactPower = clamp(action.power * contactQuality
       * (1 - fatigue * SHOOTING.staminaPower)
       * (1 - Math.min(0.30, pressure * SHOOTING.pressurePower)), 0.08, 1);
     const power = action.contactPower;
     const liveCurve = currentInput ? currentInput.moveX || 0 : 0;
-    let shotSpeed = 9 + power * 8;
-    let loft = 0.4 + power * 0.8;
-    let curve = clamp(action.curve + liveCurve * SHOOTING.curveAtContact
-      + (this.random() - 0.5) * error * (1 + pressure + fatigue), -1, 1);
+    let force = SHOOTING.shotForce;
+    let loft = 0.3 + power * 2.1;
     let backspin = 0;
-    if (action.type === 'shot') {
-      shotSpeed = SHOOTING.shotSpeedMin + power * (SHOOTING.shotSpeedMax - SHOOTING.shotSpeedMin);
-      loft = 0.3 + power * 2.1;
+    if (action.type === 'pass' || action.type === 'through') force = SHOOTING.passForce;
+    if (action.type === 'chip') { force = SHOOTING.chipForce; loft = 4.6 + power * 2.2; backspin = 7 + power * 2; }
+    if (action.type === 'cross' || action.type === 'clearance') { force = SHOOTING.passForce * 1.15; loft = action.type === 'cross' ? 5.2 : 1.4; }
+    if (action.type === 'finesse') { force = SHOOTING.finesseForce; loft = 0.65; }
+    if (action.type === 'power') { force = SHOOTING.shotForce * 1.15; loft = 1.1; }
+    if (action.type === 'low') { force = SHOOTING.drivenForce; loft = 0.22; backspin = -1.5; }
+    if (action.type === 'through') loft = 0.3;
+    if (action.type === 'pass') loft = 0.15;
+    const impulse = force * SHOOTING.footMass * SHOOTING.contactTime * contactPoint
+      * power * (0.88 + player.skill * 0.12);
+    let shotSpeed = clamp(impulse / ball.mass, 0, PHYSICS.maxBallSpeed);
+    if (action.type === 'pass') shotSpeed = clamp(shotSpeed, SHOOTING.passSpeedMin, SHOOTING.passSpeedMax);
+    if (action.type === 'shot' || action.type === 'finesse' || action.type === 'power' || action.type === 'low') {
+      shotSpeed = clamp(shotSpeed, SHOOTING.shotSpeedMin, SHOOTING.shotSpeedMax * (action.type === 'power' ? 1.08 : 1));
     }
-    if (action.type === 'chip') { shotSpeed = 7 + power * 7; loft = 4.6 + power * 2.2; backspin = 7; }
-    if (action.type === 'pass') {
-      shotSpeed = SHOOTING.passSpeedMin + power * (SHOOTING.passSpeedMax - SHOOTING.passSpeedMin);
-      loft = 0.15; curve *= 0.2;
-    }
-    if (action.type === 'through') { shotSpeed = 12 + power * 7; loft = 0.3; }
-    if (action.type === 'cross') { shotSpeed = 12 + power * 7; loft = 5.2; }
-    if (action.type === 'clearance') { shotSpeed = 10 + power * 6; loft = 1.4; curve *= 0.2; }
+    const curve = clamp(action.curve + liveCurve * SHOOTING.curveAtContact
+      + bootOffset * SHOOTING.contactPointSpin + Math.sin(bodyAngle) * error, -1, 1);
+    if (action.type === 'pass' || action.type === 'clearance') backspin *= 0.2;
 
-    // Direction, power and spin are committed only here, at actual contact.
-    ball.kick({
-      direction: _direction,
-      speed: shotSpeed * (0.88 + player.skill * 0.12),
-      loft,
-      curve,
-      backspin,
-      player,
-      team: player.team,
-    });
-    ball.position.addScaledVector(_direction, 0.16);
-    ball.position.y = Math.max(ball.position.y, ball.radius);
-    action.bodyLean = (action.type === 'shot' ? 0.20 : 0.10) * contactQuality;
+    // Direction, power and spin are committed only at actual boot contact.
+    ball.kick({ direction: _direction, speed: shotSpeed, loft, curve, backspin, player, team: player.team });
+    action.bodyLean = (['shot', 'power', 'finesse', 'low'].includes(action.type) ? 0.20 : 0.10) * contactQuality;
+    action.impulse = impulse;
+    action.force = force;
+    action.contactPoint = contactPoint;
     match.ballOwner = null;
     match.possessionTeam = null;
-    if (action.type === 'pass' || action.type === 'through' || action.type === 'cross') match.stats[player.team].passes += 1;
-    if (action.type === 'shot' || action.type === 'chip') match.stats[player.team].shots += 1;
+    if (['pass', 'through', 'cross'].includes(action.type)) match.stats[player.team].passes += 1;
+    if (['shot', 'chip', 'finesse', 'power', 'low'].includes(action.type)) match.stats[player.team].shots += 1;
     match.emit({
-      type: action.type === 'shot' || action.type === 'chip' ? 'shot' : 'kick',
+      type: ['shot', 'chip', 'finesse', 'power', 'low'].includes(action.type) ? 'shot' : 'kick',
       player, action: action.type, power, contactQuality, pressure, fatigue,
-      curve, speed: shotSpeed, position: ball.position.clone(),
+      curve, speed: shotSpeed, impulse, force, foot: action.foot, contactPoint,
+      contactDistance: horizontalMiss, position: ball.position.clone(),
     });
   }
 
-  bestPass(player, match) {
+  passOptions(player, match) {
     const attack = ATTACK[player.team];
     const goalZ = attack * FIELD.halfLength;
-    let best = null;
-    let bestScore = -Infinity;
+    const options = [];
     for (const mate of match.players) {
       if (mate === player || mate.team !== player.team || mate.role === 'GK') continue;
       const distance = distance2D(player.position, mate.position);
-      if (distance < 3 || distance > 24) continue;
+      if (distance < 2.2 || distance > 26) continue;
       const forward = (mate.position.z - player.position.z) * attack;
       const goalDistance = Math.abs(goalZ - mate.position.z);
       let pressure = 0;
+      let lane = Infinity;
       for (const opponent of match.players) {
-        if (opponent.team !== player.team && distance2D(opponent.position, mate.position) < 2.4) pressure += 1;
+        if (opponent.team === player.team) continue;
+        pressure += Math.max(0, 1 - distance2D(opponent.position, mate.position) / 2.4);
+        lane = Math.min(lane, pointSegmentDistance(opponent.position, player.position, mate.position));
       }
-      const score = forward * 0.35 - goalDistance * 0.12 - pressure * 4 - Math.abs(distance - 10) * 0.08 + this.random() * 0.4;
-      if (score > bestScore) { bestScore = score; best = mate; }
+      const laneClear = clamp((lane - 0.35) / 2.2, 0, 1);
+      const score = forward * 0.35 - goalDistance * 0.12 - pressure * 2.2
+        - Math.abs(distance - 10) * 0.08 + laneClear * 2.4 + mate.skill * 0.25;
+      options.push({ player: mate, score, distance, laneClear, pressure, forward });
     }
-    return best;
+    options.sort((a, b) => b.score - a.score || a.player.id - b.player.id);
+    return options;
+  }
+
+  bestPass(player, match) {
+    return this.passOptions(player, match)[0]?.player || null;
   }
 }
 
-export function createDeterministicShooting(seed = 42) {
-  return new ShootingSystem(seededRandom(seed));
+function _offset(a, b) {
+  return _toOpponent.copy(a).sub(b).setY(0);
+}
+
+// Backwards-compatible factory name; it now returns a genuinely deterministic
+// system and does not create or consume a random generator.
+export function createDeterministicShooting() {
+  return new ShootingSystem();
 }

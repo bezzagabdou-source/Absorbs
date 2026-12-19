@@ -48,6 +48,11 @@ export class UI {
       if (event.target.id === 'setting-control-scale') this.root.style.setProperty('--control-scale', event.target.value);
       if (event.target.id === 'setting-opacity') this.root.style.setProperty('--control-opacity', event.target.value);
     });
+    const formation = this.root.querySelector('#setup-formation');
+    formation?.addEventListener('change', () => {
+      this.settings.formation = formation.value;
+      this.actions('settings-changed', { formation: formation.value });
+    });
     this.root.querySelector('#minimap').width = 180;
     this.root.querySelector('#minimap').height = 112;
     this._bindControlEditor();
@@ -244,6 +249,7 @@ export class UI {
     const s = this.settings;
     const values = {
       '#setting-language': s.language, '#setting-quality': s.quality, '#setting-camera': s.camera,
+      '#setup-formation': s.formation || '5v5',
       '#setting-exposure': s.exposure, '#setting-saturation': s.saturation, '#setting-contrast': s.contrast,
       '#setting-fog': s.fogDensity, '#setting-resolution': s.resolutionScale,
       '#setting-sound': s.sound, '#setting-crowd': s.crowd, '#setting-commentary-language': s.commentaryLanguage,
@@ -255,6 +261,7 @@ export class UI {
     }
     this.root.querySelector('#setting-commentary').checked = s.commentary;
     this.root.querySelector('#setting-haptics').checked = s.haptics;
+    this.root.querySelector('#setting-debug').checked = Boolean(s.debug);
     this._updateRangeLabels();
   }
 
@@ -263,6 +270,7 @@ export class UI {
       language: this.root.querySelector('#setting-language').value,
       quality: this.root.querySelector('#setting-quality').value,
       camera: this.root.querySelector('#setting-camera').value,
+      formation: this.root.querySelector('#setup-formation')?.value || this.settings.formation || '5v5',
       exposure: Number(this.root.querySelector('#setting-exposure').value),
       saturation: Number(this.root.querySelector('#setting-saturation').value),
       contrast: Number(this.root.querySelector('#setting-contrast').value),
@@ -273,6 +281,7 @@ export class UI {
       commentary: this.root.querySelector('#setting-commentary').checked,
       commentaryLanguage: this.root.querySelector('#setting-commentary-language').value,
       haptics: this.root.querySelector('#setting-haptics').checked,
+      debug: this.root.querySelector('#setting-debug').checked,
       controlScale: Number(this.root.querySelector('#setting-control-scale').value),
       controlOpacity: Number(this.root.querySelector('#setting-opacity').value),
     };
@@ -372,7 +381,7 @@ export class UI {
     if (Number(homeScore.textContent) !== snapshot.score[userTeam]) { homeScore.textContent = snapshot.score[userTeam]; homeScore.classList.remove('bump'); void homeScore.offsetWidth; homeScore.classList.add('bump'); }
     if (Number(awayScore.textContent) !== snapshot.score[other]) { awayScore.textContent = snapshot.score[other]; awayScore.classList.remove('bump'); void awayScore.offsetWidth; awayScore.classList.add('bump'); }
     this.root.querySelector('#hud-clock').textContent = snapshot.mode === 'training' ? this._realClock(snapshot.time) : formatClock(snapshot.time, snapshot.duration);
-    this.root.querySelector('#hud-mode').textContent = snapshot.mode === 'training' ? 'TRAINING ∞' : '5V5';
+    this.root.querySelector('#hud-mode').textContent = snapshot.mode === 'training' ? 'TRAINING ∞' : (snapshot.formation || '5v5').toUpperCase();
     const controlled = snapshot.players.find((player) => player.id === snapshot.controlledId);
     if (controlled) {
       this.root.querySelector('#hud-player-name').textContent = `${controlled.name} · ${controlled.number}`;

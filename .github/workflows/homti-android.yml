@@ -8,6 +8,7 @@ on:
       - 'public/homti/**'
       - 'scripts/build-homti.mjs'
       - 'scripts/build-homti-native.mjs'
+      - 'scripts/homti-stress.mjs'
       - 'scripts/serve-homti.mjs'
       - 'package.json'
       - 'package-lock.json'
@@ -47,10 +48,12 @@ jobs:
         run: npm ci
       - name: Verify bundled asset manifest
         run: npm run homti:verify-assets
-      - name: Unit and asset-license tests
-        run: npm run homti:test
       - name: Compile original C++17 physics core
         run: npm run homti:native
+      - name: Unit and asset-license tests
+        run: npm run homti:test
+      - name: Deterministic gameplay stress and replay gate
+        run: npm run homti:stress -- --out homti/test-results/stress.json
       - name: Build offline Web/PWA and Android assets
         run: npm run homti:build
       - name: Install Chromium for real WebGL smoke test

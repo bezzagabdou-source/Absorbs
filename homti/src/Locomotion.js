@@ -4,14 +4,15 @@ import { clamp, smoothstep } from './utils.js';
 
 /** Selects and blends the real Idle/Run clips from continuous velocity. */
 export class MotionMatcher {
-  match(speed, actionType = null) {
+  match(speed, actionType = null, turn = 0) {
     if (actionType === 'dive' || actionType === 'celebration') return { idle: 0.25, run: 0, timeScale: 0.7, clip: 'Idle' };
     const run = smoothstep(0.22, 1.65, speed);
     return {
       idle: 1 - run,
       run,
-      timeScale: clamp(speed / 4.1, 0.62, 1.62),
+      timeScale: clamp(speed / 4.1, 0.62, 1.62) * (1 + Math.min(0.8, turn) * 0.12),
       clip: run > 0.5 ? 'Run' : 'Idle',
+      turn: clamp(turn, 0, 1),
     };
   }
 }
@@ -42,7 +43,7 @@ export class Locomotion {
     this.rig.restoreAnimatedPose();
     const speed = Math.hypot(player.velocity.x, player.velocity.z);
     const actionType = player.action?.type;
-    const match = this.matcher.match(speed, actionType);
+    const match = this.matcher.match(speed, actionType, player.turnAmount || 0);
     this.currentClip = match.clip;
     if (this.actions.Idle) {
       this.actions.Idle.setEffectiveWeight(match.idle);
@@ -58,6 +59,12 @@ export class Locomotion {
 
     if (player.action) this._actionPose(player.action, player, dt);
     else if (player.role === 'GK') this._readyPose(player);
+    if (!player.action && player.contactPulse > 0) this._dribbleContactPose(player);
+    if (match.turn > 0.02 && !player.action) {
+      const direction = player.turnDirection || 1;
+      this.rig.additive('Spine', 0, direction * match.turn * 0.16, direction * match.turn * 0.08);
+      this.rig.additive('Hips', 0, direction * match.turn * 0.10, 0);
+    }
     if (!['celebration', 'dive'].includes(actionType)) this.rig.lookAtBall(ball.position, player.position, player.facing, 0.8);
 
     const moving = speed > 0.22 || !!player.action;
@@ -73,6 +80,16 @@ export class Locomotion {
       this.rig.solveLegIK('Right', this.footTargets.Right, pole);
     } else if (moving) this.footTargets = null;
     this.wasMoving = moving;
+  }
+
+  _dribbleContactPose(player) {
+    const side = player.contactSide === 'Left' ? 'Left' : 'Right';
+    const pulse = clamp(player.contactPulse || 0, 0, 1);
+    const wave = Math.sin(pulse * Math.PI);
+    this.rig.additive(`${side}UpLeg`, -0.42 * wave, 0, side === 'Left' ? 0.08 : -0.08);
+    this.rig.additive(`${side}Leg`, 0.34 * wave, 0, 0);
+    this.rig.additive(`${side}Foot`, -0.20 * wave, 0, 0);
+    this.rig.additive('Spine', 0.04 * wave, 0, 0);
   }
 
   _readyPose(player) {
@@ -96,6 +113,9 @@ export class Locomotion {
     const wave = Math.sin(phase * Math.PI);
     switch (action.type) {
       case 'shot':
+      case 'finesse':
+      case 'power':
+      case 'low':
       case 'chip':
       case 'cross':
       case 'clearance': {
@@ -106,13 +126,14 @@ export class Locomotion {
         const contact = Math.max(0, 1 - Math.abs(action.time - action.contactAt) / 0.07);
         const follow = smoothstep(action.contactAt, action.duration, action.time);
         const followWave = Math.sin(follow * Math.PI);
-        const scale = action.type === 'shot' ? 1 : 0.72;
-        this.rig.additive('RightUpLeg', -(0.35 * preparation + 1.15 * contact + 0.55 * followWave) * scale, 0, -0.12 * wave);
-        this.rig.additive('RightLeg', (0.25 * preparation + 0.55 * contact + 0.85 * followWave) * scale, 0, 0);
-        this.rig.additive('RightFoot', -0.42 * contact - 0.18 * followWave, 0, 0);
-        // The left foot is planted before the striking-foot contact pulse.
-        this.rig.additive('LeftUpLeg', 0.28 * plant, 0, 0.08 * plant);
-        this.rig.additive('LeftLeg', 0.38 * plant, 0, 0);
+        const scale = ['shot', 'power', 'finesse', 'low'].includes(action.type) ? 1 : 0.72;
+        const striking = action.foot === 'Left' ? 'Left' : 'Right';
+        const planted = striking === 'Left' ? 'Right' : 'Left';
+        this.rig.additive(`${striking}UpLeg`, -(0.35 * preparation + 1.15 * contact + 0.55 * followWave) * scale, 0, striking === 'Left' ? 0.12 * wave : -0.12 * wave);
+        this.rig.additive(`${striking}Leg`, (0.25 * preparation + 0.55 * contact + 0.85 * followWave) * scale, 0, 0);
+        this.rig.additive(`${striking}Foot`, -0.42 * contact - 0.18 * followWave, 0, 0);
+        this.rig.additive(`${planted}UpLeg`, 0.28 * plant, 0, planted === 'Left' ? 0.08 * plant : -0.08 * plant);
+        this.rig.additive(`${planted}Leg`, 0.38 * plant, 0, 0);
         this.rig.additive('LeftArm', 0.65 * wave, 0, -0.42 * wave);
         this.rig.additive('RightArm', -0.48 * wave, 0, 0.5 * wave);
         this.rig.additive('Spine', (action.bodyLean || 0.12) * contact + 0.12 * followWave, -0.18 * wave, 0);
@@ -120,16 +141,19 @@ export class Locomotion {
       }
       case 'pass':
       case 'through': {
-        this.rig.additive('RightUpLeg', -0.72 * wave, 0, -0.08 * wave);
-        this.rig.additive('RightLeg', 0.65 * (1 - phase) * wave, 0, 0);
+        const striking = action.foot === 'Left' ? 'Left' : 'Right';
+        this.rig.additive(`${striking}UpLeg`, -0.72 * wave, 0, striking === 'Left' ? 0.08 * wave : -0.08 * wave);
+        this.rig.additive(`${striking}Leg`, 0.65 * (1 - phase) * wave, 0, 0);
         this.rig.additive('LeftArm', 0.35 * wave, 0, -0.25 * wave);
         this.rig.additive('RightArm', -0.28 * wave, 0, 0.25 * wave);
         break;
       }
       case 'tackle': {
-        this.rig.additive('RightUpLeg', -1.32 * wave, 0, 0);
-        this.rig.additive('LeftUpLeg', -0.72 * wave, 0, 0);
-        this.rig.additive('RightLeg', 0.85 * wave, 0, 0);
+        const striking = action.foot === 'Left' ? 'Left' : 'Right';
+        const other = striking === 'Left' ? 'Right' : 'Left';
+        this.rig.additive(`${striking}UpLeg`, -1.32 * wave, 0, 0);
+        this.rig.additive(`${other}UpLeg`, -0.72 * wave, 0, 0);
+        this.rig.additive(`${striking}Leg`, 0.85 * wave, 0, 0);
         this.rig.additive('LeftArm', 0.8 * wave, 0, -0.65 * wave);
         this.rig.additive('RightArm', 0.65 * wave, 0, 0.65 * wave);
         break;

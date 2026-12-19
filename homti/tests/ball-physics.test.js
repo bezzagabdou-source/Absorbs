@@ -142,3 +142,54 @@ test('goal prediction never reports a below-ground crossing', () => {
   assert.ok(intersection.position.y >= FIELD.ballRadius);
   assert.ok(ball.predict(1).y >= FIELD.ballRadius);
 });
+
+test('native and compatibility predictors share trajectories and goal intersections', () => {
+  const scenarios = [
+    { position: [0, FIELD.ballRadius, -8], velocity: [1, 5, 14], spin: [8, 3, -2], goalZ: FIELD.halfLength },
+    { position: [2, 0.8, 4], velocity: [-3, 2, -11], spin: [-4, 12, 3], goalZ: -FIELD.halfLength },
+    { position: [0, FIELD.ballRadius, 0], velocity: [4, 0, 7], spin: [0, 0, 0], goalZ: FIELD.halfLength },
+  ];
+  for (const scenario of scenarios) {
+    const native = new BallPhysics();
+    const fallback = new BallPhysics({ native: false });
+    for (const ball of [native, fallback]) {
+      ball.reset(scenario.position[0], scenario.position[2]);
+      ball.position.fromArray(scenario.position);
+      ball.previousPosition.fromArray(scenario.position);
+      ball.velocity.fromArray(scenario.velocity);
+      ball.spin.fromArray(scenario.spin);
+    }
+    const before = native.position.toArray();
+    for (const time of [0, 0.25, 0.5, 1, 2]) {
+      const expected = native.predict(time);
+      const actual = fallback.predict(time);
+      assert.ok(expected.distanceTo(actual) < 1e-8, `prediction delta at ${time}s: ${expected.distanceTo(actual)}`);
+      assert.ok(Number.isFinite(actual.x + actual.y + actual.z));
+    }
+    assert.deepEqual(native.position.toArray(), before, 'prediction must not mutate the live ball');
+    const expectedGoal = native.predictGoal(scenario.goalZ, 2.5);
+    const actualGoal = fallback.predictGoal(scenario.goalZ, 2.5);
+    assert.equal(Boolean(expectedGoal), Boolean(actualGoal));
+    if (expectedGoal) {
+      assert.ok(Math.abs(expectedGoal.time - actualGoal.time) < 1e-8);
+      assert.ok(expectedGoal.position.distanceTo(actualGoal.position) < 1e-8);
+    }
+  }
+  const pooledNative = new BallPhysics();
+  const pooledFallback = new BallPhysics({ native: false });
+  for (const ball of [pooledNative, pooledFallback]) {
+    ball.reset(0, -8);
+    ball.velocity.set(1, 5, 14);
+    ball.spin.set(8, 3, -2);
+    const target = new THREE.Vector3();
+    assert.equal(ball.predict(0.5, target), target, 'debug prediction can reuse its output vector');
+    assert.ok(Number.isFinite(target.x + target.y + target.z));
+  }
+  const fallback = new BallPhysics({ native: false });
+  fallback.reset(0, -8);
+  fallback.velocity.set(1, 5, 14);
+  assert.ok(fallback.predict(1).z > -8, 'long-range fallback prediction must not freeze horizontal motion');
+  assert.equal(fallback.diagnostics().nativeEnvironmentCCD, false);
+  assert.equal(fallback.diagnostics().playerCapsuleCCD, true);
+  assert.equal(fallback.diagnostics().continuousCollision, false, 'aggregate CCD is true only when environment and player coverage are both active');
+});

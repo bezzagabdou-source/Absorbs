@@ -8,7 +8,7 @@
 namespace {
 
 constexpr int STATE_COUNT = 16;
-constexpr int CONFIG_COUNT = 22;
+constexpr int CONFIG_COUNT = 28;
 constexpr int EVENT_STRIDE = 8;
 constexpr int MAX_EVENTS = 16;
 constexpr int FLAG_GOAL = 1;
@@ -38,6 +38,12 @@ constexpr int C_NET_RESTITUTION = 18;
 constexpr int C_NET_DAMPING = 19;
 constexpr int C_MOISTURE = 20;
 constexpr int C_PREDICTION_DT = 21;
+constexpr int C_LOW_SPEED_RESTITUTION = 22;
+constexpr int C_SLEEP_SPEED = 23;
+constexpr int C_SLEEP_SPIN = 24;
+constexpr int C_SLEEP_TIME = 25;
+constexpr int C_MAX_SUBSTEP_DISTANCE = 26;
+constexpr int C_SPIN_DRAG = 27;
 
 // State indices (doubles): p[0..2], previous[3..5], v[6..8], spin[9..11],
 // radius[12], mass[13], flags[14], surface[15].
@@ -161,6 +167,11 @@ Vec acceleration(Vec v, Vec omega, const double *state, const double *config) {
     * area / mass * config[C_DRAG_CALIBRATION];
   Vec result = v * (-dragK * length(v));
   result += cross(omega, v) * config[C_MAGNUS_SCALE];
+  // Backspin/topspin also changes the boundary layer and therefore drag. This
+  // bounded term is deterministic and uses the signed spin around the X axis.
+  const double spinDrag = config[C_SPIN_DRAG] * __builtin_fabs(omega.x);
+  result.x -= v.x * spinDrag;
+  result.z -= v.z * spinDrag;
   result.y -= config[C_GRAVITY];
   return result;
 }
@@ -284,7 +295,7 @@ void applyRollingFriction(double *state, const double *config, double dt) {
     const double scale = horizontal > 0.00001 ? reduced / horizontal : 0;
     v.x *= scale; v.z *= scale;
   }
-  if (__builtin_sqrt(v.x * v.x + v.z * v.z) < 0.025) { v.x = 0; v.z = 0; }
+  if (__builtin_sqrt(v.x * v.x + v.z * v.z) < config[C_SLEEP_SPEED]) { v.x = 0; v.z = 0; }
   setVelocity(state, v);
   Vec omega = spin(state);
   omega.y *= 1 / (1 + 1.8 * dt);
@@ -300,7 +311,9 @@ void predictionGround(double *state, const double *config, double dt) {
     p.y = radius;
     if (v.y < 0) {
       const double impact = -v.y;
-      v.y = impact > 0.72 ? impact * config[C_GROUND_RESTITUTION] : 0;
+      const double restitution = config[C_GROUND_RESTITUTION]
+        * (config[C_LOW_SPEED_RESTITUTION] + (1 - config[C_LOW_SPEED_RESTITUTION]) * clamp(impact / 4.0, 0.0, 1.0));
+      v.y = impact > 0.72 ? impact * restitution : 0;
     }
     setPosition(state, p);
     setVelocity(state, v);
@@ -337,7 +350,11 @@ void sweep(double *state, const double *config, double dt, Events &events) {
     const double impact = -dot(v, best.normal);
     if (best.type == E_BOUNCE) {
       p.y = state[S_RADIUS];
-      if (v.y < 0) v.y = -v.y * config[C_GROUND_RESTITUTION];
+      if (v.y < 0) {
+        const double restitution = config[C_GROUND_RESTITUTION]
+          * (config[C_LOW_SPEED_RESTITUTION] + (1 - config[C_LOW_SPEED_RESTITUTION]) * clamp(impact / 4.0, 0.0, 1.0));
+        v.y = -v.y * restitution;
+      }
       if (v.y < 0.72) v.y = 0;
       if (impact > 2.2) emit(events, E_BOUNCE, 0, 0, p, impact);
     } else if (best.type == E_NET) {
@@ -392,6 +409,7 @@ EXPORT void homti_reset(double *state, double x, double z) {
   state[S_PX] = x; state[S_PY] = radius; state[S_PZ] = z;
   state[3] = x; state[4] = radius; state[5] = z;
   state[S_RADIUS] = radius; state[S_MASS] = mass;
+  state[S_SURFACE] = 1; // reset spots are on the playing surface; JS refines outside turf
 }
 
 EXPORT void homti_kick(double *state, double dx, double dz, double speed,
@@ -412,7 +430,7 @@ EXPORT int homti_step(double *state, const double *config, double dt, double *ev
   state[3] = p.x; state[4] = p.y; state[5] = p.z;
   const double radius = state[S_RADIUS];
   const double distance = length(velocity(state)) * dt;
-  int substeps = static_cast<int>(__builtin_ceil(distance / maximum(0.01, radius * 0.45)));
+  int substeps = static_cast<int>(__builtin_ceil(distance / maximum(0.01, config[C_MAX_SUBSTEP_DISTANCE])));
   const int timeSubsteps = static_cast<int>(__builtin_ceil(dt * 240));
   if (substeps < timeSubsteps) substeps = timeSubsteps;
   substeps = clamp(substeps, 1, 64);
@@ -429,6 +447,16 @@ EXPORT int homti_step(double *state, const double *config, double dt, double *ev
     if (position(state).y < radius) {
       Vec corrected = position(state); corrected.y = radius; setPosition(state, corrected);
     }
+  }
+  // Remove the tiny gravity residual left by the final substep at rest. Without
+  // this clamp a sleeping ball can show a visible 120 Hz vertical jitter.
+  Vec restingPosition = position(state);
+  Vec restingVelocity = velocity(state);
+  if (restingPosition.y <= radius + 0.001 && __builtin_fabs(restingVelocity.y) < 0.72) {
+    restingPosition.y = radius;
+    restingVelocity.y = 0;
+    setPosition(state, restingPosition);
+    setVelocity(state, restingVelocity);
   }
   checkOut(state, config, events);
   return events.count;

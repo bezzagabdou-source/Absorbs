@@ -89,7 +89,7 @@ try {
   check('renderer draws real scene geometry', diagnostics.render.calls > 20 && diagnostics.render.triangles > 1000, diagnostics.render);
   check('real GLB props are instanced for mobile', diagnostics.batching.batches > 0 && diagnostics.batching.visibleInstances > 50, diagnostics.batching);
   const webgl = await page.evaluate(() => {
-    const gl = document.querySelector('canvas').getContext('webgl2');
+    const gl = document.querySelector('#game-canvas').getContext('webgl2');
     const extension = gl.getExtension('WEBGL_debug_renderer_info');
     return { version: gl.getParameter(gl.VERSION), renderer: extension ? gl.getParameter(extension.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) };
   });
@@ -127,6 +127,13 @@ try {
   await page.evaluate(() => window.__HOMTI_TEST__.skipCountdown());
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(output, '03-match.png') });
+
+  await page.locator('#hud-debug').click();
+  await page.waitForFunction(() => window.__HOMTI_DIAGNOSTICS__().debug?.vertices > 0, null, { timeout: 8000 });
+  diagnostics = await page.evaluate(() => window.__HOMTI_DIAGNOSTICS__());
+  check('tactical debug overlay exposes live control and reachability geometry', diagnostics.debug?.enabled && diagnostics.debug.vertices > 0 && diagnostics.debug.keepers?.length === 2, diagnostics.debug);
+  check('render interpolation stays inside the fixed-step remainder', Number.isFinite(diagnostics.interpolation?.alpha) && diagnostics.interpolation.alpha >= 0 && diagnostics.interpolation.alpha <= 1 && diagnostics.interpolation.maxStepsPerFrame === 10, diagnostics.interpolation);
+  await page.locator('#hud-debug').click();
 
   // Pointer/touch joystick moves the controlled player through real DOM events.
   const beforeMove = await page.evaluate(() => window.__HOMTI_TEST__.snapshot());
@@ -188,6 +195,16 @@ try {
   await page.locator('#pause [data-action="quit"]').click();
   await page.waitForTimeout(400);
   check('quit returns to live menu', (await page.evaluate(() => window.__HOMTI_DIAGNOSTICS__())).mode === 'demo');
+
+  await page.evaluate(() => { window.__HOMTI_OLD_VIEWS__ = window.__HOMTI_GAME__.views; });
+  await page.locator('#menu [data-action="quick"]').click();
+  await page.locator('#setup-formation').selectOption('4-3-3');
+  await page.locator('#setup [data-action="start-match"]').click();
+  await page.waitForFunction(() => window.__HOMTI_DIAGNOSTICS__().players === 22, null, { timeout: 8000 });
+  diagnostics = await page.evaluate(() => window.__HOMTI_DIAGNOSTICS__());
+  check('formation selector rebuilds real mirrored 11-a-side views', diagnostics.players === 22 && diagnostics.teamCounts.every((count) => count === 11) && diagnostics.simulation.formation === '4-3-3' && await page.evaluate(() => window.__HOMTI_GAME__.views.length === 22 && window.__HOMTI_OLD_VIEWS__.every((view) => view.root.parent === null) && window.__HOMTI_GAME__.views.every((view) => !window.__HOMTI_OLD_VIEWS__.includes(view))), { players: diagnostics.players, teamCounts: diagnostics.teamCounts, formation: diagnostics.simulation.formation });
+  await page.evaluate(() => { window.__HOMTI_GAME__.updateSettings({ formation: '5v5' }); window.__HOMTI_GAME__.quitToMenu(); });
+  await page.waitForTimeout(300);
 
   // Mobile viewport verifies responsive layout and minimum control hit boxes.
   await page.setViewportSize({ width: 844, height: 390 });

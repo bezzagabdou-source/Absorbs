@@ -31,10 +31,18 @@ printed by `scripts/serve-homti.mjs`. The deployable web build is written to
   repeatedly steal the selected player from the user.
 - **Pause:** Escape / P or the pause button. Android back opens pause during a
   match and navigates back through menus.
+- **Tactical debug:** F3 / Backquote or the HUD debug button. It shows control
+  circles, foot–ball distance, possession, zones, passing lanes, predicted ball
+  path, and both goalkeepers' reachability.
+
+See [TUNING.md](./TUNING.md) for the configuration map, native/fallback CCD
+semantics, deterministic measurement protocol, and evidence limits.
 
 ## Simulation and rendering
 
-- `Match.js` owns the authoritative 120 Hz simulation; rendering samples it.
+- `Match.js` owns the authoritative 120 Hz simulation; `RenderInterpolator.js`
+  samples pooled previous/current transforms for display without writing match
+  state. The frame accumulator is bounded at ten fixed steps.
 - `AI.js` provides carrier decisions, support/marking, autonomous pressing and
   tackle starts. `Shooting.js` owns kick contact; `Match.js` resolves tackle
   capsule contact once, including clean tackle/foul and delayed free kicks.
@@ -54,6 +62,7 @@ printed by `scripts/serve-homti.mjs`. The deployable web build is written to
 ```sh
 npm run homti:verify-assets   # local SHA-256 manifest
 npm run homti:test            # Node simulation/asset/UI/profile tests
+npm run homti:stress          # control/reception/shot/save/full-match/replay JSON gate
 npm run homti:native          # reproducible C++17 -> Wasm (after native edits)
 npm run homti:build           # web/PWA + Android assets + adaptive icons
 npm run homti:smoke           # real Chromium WebGL/browser flow
@@ -63,10 +72,13 @@ npm run homti:verify-mirrors  # optional public-mirror byte comparison; needs gh
 
 The full-match regressions in `tests/match-flow.test.js` run both an idle-user
 set of quick matches and genuine AI-vs-AI matches; they are not forced-goal
-smoke tests. Browser screenshots and `browser-report.json` are written to the
-ignored `homti/test-results/` directory. The offline browser test disables the
-network, reloads the complete game from its service-worker cache, and starts a
-real match; its report is `offline-report.json`.
+smoke tests. `npm run homti:stress` additionally runs the isolated 1.5 m
+close-control fixture, 100 reception/shot/save scenarios, eight formation
+matches, and a repeated-seed replay pair; see `TUNING.md` for metric definitions.
+Browser screenshots and `browser-report.json` are written to the ignored
+`homti/test-results/` directory. The offline browser test disables the network,
+reloads the complete game from its service-worker cache, and starts a real match;
+its report is `offline-report.json`.
 
 ## Android
 

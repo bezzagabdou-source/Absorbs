@@ -27,7 +27,7 @@ async function copyAssets(destination) {
     },
   });
   if (await exists(path.join(source, 'LICENSES'))) await cp(path.join(source, 'LICENSES'), path.join(to, 'licenses'), { recursive: true });
-  for (const document of ['CREDITS.md', 'ASSETS_REPORT.md', 'ASSET_SHA256SUMS.txt', 'README.md']) {
+  for (const document of ['CREDITS.md', 'ASSETS_REPORT.md', 'ASSET_SHA256SUMS.txt', 'README.md', 'TUNING.md']) {
     const file = path.join(source, document);
     if (await exists(file)) await cp(file, path.join(to, document));
   }

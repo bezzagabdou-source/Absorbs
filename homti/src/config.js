@@ -32,6 +32,13 @@ export const PHYSICS = Object.freeze({
   netDamping: 0.68,
   moisture: 0.18,         // 0..1; increases turf rolling damping by up to 25%
   maxBallSpeed: 32,
+  lowSpeedRestitution: 0.22, // fraction of groundRestitution at very low impact
+  sleepSpeed: 0.035,         // m/s; linear sleep threshold
+  sleepSpin: 0.12,           // rad/s; angular sleep threshold
+  sleepTime: 0.30,           // continuous seconds below both thresholds
+  maxSubstepDistance: 0.045, // metres; native CCD travel per substep
+  spinDrag: 0.0012,          // extra horizontal drag from backspin
+  playerRestitution: 0.38,   // loose-ball/leg contact, within the requested 0.3..0.5
 });
 
 export const MOVEMENT = Object.freeze({
@@ -53,6 +60,9 @@ export const MOVEMENT = Object.freeze({
 export const SHOOTING = Object.freeze({
   phases: Object.freeze({
     shot: Object.freeze({ duration: 0.82, plantAt: 0.14, contactAt: 0.27 }),
+    finesse: Object.freeze({ duration: 0.82, plantAt: 0.14, contactAt: 0.27 }),
+    power: Object.freeze({ duration: 0.88, plantAt: 0.15, contactAt: 0.29 }),
+    low: Object.freeze({ duration: 0.76, plantAt: 0.13, contactAt: 0.25 }),
     pass: Object.freeze({ duration: 0.58, plantAt: 0.12, contactAt: 0.18 }),
     through: Object.freeze({ duration: 0.62, plantAt: 0.13, contactAt: 0.20 }),
     chip: Object.freeze({ duration: 0.78, plantAt: 0.14, contactAt: 0.25 }),
@@ -66,7 +76,9 @@ export const SHOOTING = Object.freeze({
   passSpeedMin: 8,
   passSpeedMax: 14,
   contactReach: 1.18,
-  idealContactDistance: 0.48,
+  contactEfficiencyRange: 2.0, // falloff denominator multiplier from boot contact
+  idealContactDistance: 0.48, // player-to-ball reference for tuning/diagnostics
+  idealBootDistance: 0.12,   // anatomical boot-to-ball contact reference
   skillError: 0.07,
   speedError: 0.008,
   pressureError: 0.035,
@@ -74,29 +86,99 @@ export const SHOOTING = Object.freeze({
   staminaPower: 0.18,
   pressurePower: 0.08,
   curveAtContact: 0.35,
+  footMass: 1.10,          // kg; effective striking-foot mass
+  contactTime: 0.12,       // seconds; impulse = force × mass × contact factor
+  shotForce: 80,
+  passForce: 42,
+  chipForce: 38,
+  contactPointSpin: 0.32,
+  aimAssist: 0.22,         // bounded correction toward the intended target
+  finesseForce: 54,
+  drivenForce: 72,
 });
 
 export const DRIBBLING = Object.freeze({
-  touchAhead: 0.34,
-  speedTouchAhead: 0.045,
-  maxTouchAhead: 0.60,
-  spring: 85,
-  skillSpring: 25,
-  damping: 12,
-  maxAcceleration: 26,
-  baseTouchInterval: 0.30,
-  speedTouchInterval: 0.018,
-  minTouchInterval: 0.12,
-  skillError: 0.12,
-  speedError: 0.018,
-  pressureError: 0.12,
-  fatigueError: 0.22,
-  heavyTouchPressure: 0.08,
-  heavyTouchFatigue: 0.12,
-  heavyTouchDistance: 0.35,
+  // Soft spring: it never pins the ball to a moving transform.
+  spring: 12,
+  skillSpring: 3,
+  damping: 5.5,
+  maxAcceleration: 9,
+  maxForce: 9,
+  controlRadius: 1.2,
+  innerControlRadius: 0.4,
+  touchAhead: 0.48,
+  speedTouchAhead: 0.06,
+  touchSide: 0.14,
+  maxTouchAhead: 0.85,
+  touchImpulse: 0.9,       // bounded additional impulse (N*s), not per frame
+  baseTouchInterval: 0.32,
+  speedTouchInterval: 0.012,
+  minTouchInterval: 0.25,
+  maxTouchInterval: 0.40,
+  captureRadius: 0.90,
+  captureHeight: 1.10,
+  maxCaptureSpeed: 11,
+  firstTouchAbsorb: 0.70,  // remove 70%; retain 30% of incoming speed
+  releaseDistance: 1.8,
+  releaseSeconds: 0.3,
+  ballSpeedRatio: 1.15,
+  contactRadius: 0.16,
+  contactHeight: 0.65,
+  turnDeceleration: 5.5,
+  skillError: 0.055,       // deterministic formula coefficients, not dice rolls
+  speedError: 0.008,
+  pressureError: 0.045,
+  fatigueError: 0.08,
+  heavyTouchPressure: 0.05,
+  heavyTouchFatigue: 0.06,
+  heavyTouchDistance: 0.18,
   firstTouchTime: 0.16,
   feintGrace: 0.35,
   feintErrorReduction: 0.55,
+});
+
+export const AI = Object.freeze({
+  decisionInterval: 0.1, // authoritative team decisions at exactly 10 Hz
+  decisionJitterSkill: 0, // reserved for deterministic per-player phase, never RNG
+  switchHysteresis: 0.12,
+  maxPressers: 2,
+  width: 10.5,
+  depth: 6.5,
+  lineCompactness: 0.72,
+  defensiveLineZ: 9,
+  offsideMargin: 0.35,
+  separationRadius: 1.15,
+  steeringDamping: 7,
+  shotWeight: 1.0,
+  passWeight: 0.92,
+  dribbleWeight: 0.82,
+});
+
+export const FORMATIONS = Object.freeze({
+  '5v5': Object.freeze([
+    { role: 'GK', line: 0, lane: 0 },
+    { role: 'DEF', line: 1, lane: -0.65 }, { role: 'DEF', line: 1, lane: 0.65 },
+    { role: 'MID', line: 2, lane: 0 }, { role: 'FWD', line: 3, lane: 0 },
+  ]),
+  // Full eleven-player reference formations for the tactical solver/debug view.
+  '4-3-3': Object.freeze([
+    { role: 'GK', line: 0, lane: 0 },
+    ...[-0.75, -0.25, 0.25, 0.75].map((lane) => ({ role: 'DEF', line: 1, lane })),
+    ...[-0.55, 0, 0.55].map((lane) => ({ role: 'MID', line: 2, lane })),
+    ...[-0.65, 0, 0.65].map((lane) => ({ role: 'FWD', line: 3, lane })),
+  ]),
+  '4-4-2': Object.freeze([
+    { role: 'GK', line: 0, lane: 0 },
+    ...[-0.75, -0.25, 0.25, 0.75].map((lane) => ({ role: 'DEF', line: 1, lane })),
+    ...[-0.75, -0.25, 0.25, 0.75].map((lane) => ({ role: 'MID', line: 2, lane })),
+    ...[-0.3, 0.3].map((lane) => ({ role: 'FWD', line: 3, lane })),
+  ]),
+  '3-5-2': Object.freeze([
+    { role: 'GK', line: 0, lane: 0 },
+    ...[-0.6, 0, 0.6].map((lane) => ({ role: 'DEF', line: 1, lane })),
+    ...[-0.85, -0.45, 0, 0.45, 0.85].map((lane) => ({ role: 'MID', line: 2, lane })),
+    ...[-0.3, 0.3].map((lane) => ({ role: 'FWD', line: 3, lane })),
+  ]),
 });
 
 export const CAMERA = Object.freeze({
@@ -126,9 +208,9 @@ export const CAMERA = Object.freeze({
 });
 
 export const GOALKEEPER = Object.freeze({
-  reactionMin: 0.16,
-  reactionMax: 0.28,
-  reactionError: 0.38,
+  reactionMin: 0.15,
+  reactionMax: 0.35,
+  reactionError: 0.38,       // deterministic prediction-bias coefficient
   speedError: 0.008,
   maxPredictionError: 0.65,
   shuffleSpeed: 4.6,
@@ -144,10 +226,15 @@ export const GOALKEEPER = Object.freeze({
   shoulderWidth: 0.40,
   diveSpeed: 7.2,
   diveRecovery: 0.48,
+  predictiveDiveReach: 0.28, // metres of anticipated dive reach per (m/s · s)
+  maxPredictiveDiveBonus: 1.25,
+  predictiveVerticalReach: 0.55,
+  predictiveSpeedReach: 0.025,
+  predictiveGoalDistanceReach: 0.008,
   catchSpeed: 5.8,
   catchDirectSpeed: 2.2,
   catchSpin: 8,
-  catchBaseChance: 0.55,
+  catchBaseChance: 0.55,     // kept as reachability coefficients, not probabilities
   catchSkillChance: 0.35,
   parryStrength: 0.42,
   parryBaseSpeed: 2.8,
@@ -205,7 +292,11 @@ export const TEAMS = Object.freeze([
 
 export const PLAYER_NAMES = Object.freeze([
   'أمين', 'ياسين', 'رضا', 'مهدي', 'أيوب',
-  'بلال', 'أنس', ' وليد', 'إلياس', 'نبيل',
+  'بلال', 'أنس', 'وليد', 'إلياس', 'نبيل',
+  'كريم', 'سامي', 'آدم', 'مروان', 'إيهاب',
+  'ضياء', 'مراد', 'سفيان', 'أنيس', 'هشام',
+  'رياض', 'جلال', 'نسيم', 'وسيم', 'فارس',
+  'إسلام', 'يوسف',
 ]);
 
 // x/z positions for team 0. Team 1 is mirrored. One goalkeeper + four outfield.
@@ -245,6 +336,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   commentaryLanguage: 'ar',
   haptics: true,
   camera: 'close',
+  debug: false,
+  formation: '5v5',
   resolutionScale: 1,
   saturation: RENDER.saturation,
   contrast: RENDER.contrast,

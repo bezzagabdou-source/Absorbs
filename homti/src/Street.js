@@ -635,9 +635,9 @@ export class Street {
     }
   }
 
-  update(dt, ball) {
+  update(dt, ball, renderPosition = null) {
     this.time += dt;
-    this.ballMesh.position.copy(ball.position);
+    this.ballMesh.position.copy(renderPosition || ball.position);
     const speed = Math.hypot(ball.velocity.x, ball.velocity.z);
     if (speed > 0.02) {
       _axis.set(ball.velocity.z, 0, -ball.velocity.x).normalize();

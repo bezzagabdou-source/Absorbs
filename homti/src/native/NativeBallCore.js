@@ -6,12 +6,27 @@ import {
 } from './physics-binary.js';
 
 const STATE_DOUBLES = 16;
-const CONFIG_DOUBLES = 22;
+const CONFIG_DOUBLES = 28;
 const EVENT_STRIDE = 8;
 const MAX_EVENTS = 16;
 const FLAG_GOAL = 1;
 const FLAG_OUT = 2;
 const FLAG_NET = 4;
+
+export const NATIVE_ABI = Object.freeze({
+  stateDoubles: STATE_DOUBLES,
+  configDoubles: CONFIG_DOUBLES,
+  eventStride: EVENT_STRIDE,
+  maxEvents: MAX_EVENTS,
+  configNames: Object.freeze([
+    'gravity', 'airDensity', 'dragCoefficient', 'dragScale', 'magnusScale',
+    'groundRestitution', 'postRestitution', 'grassFriction', 'asphaltFriction',
+    'rollingResistance', 'spinDamping', 'maxBallSpeed', 'halfWidth', 'halfLength',
+    'goalWidth', 'goalHeight', 'postRadius', 'netDepth', 'netRestitution', 'netDamping',
+    'moisture', 'fixedDt', 'lowSpeedRestitution', 'sleepSpeed', 'sleepSpin', 'sleepTime',
+    'maxSubstepDistance', 'spinDrag',
+  ]),
+});
 
 function decodeBase64(base64) {
   const binary = atob(base64);
@@ -25,7 +40,8 @@ function align8(value) {
 }
 
 /**
- * Synchronous, allocation-free ABI around the original C++17 football core.
+ * Synchronous ABI around the original C++17 football core; the module and
+ * scratch buffers are reused rather than recompiling or fetching per step.
  * The small Wasm binary is bundled locally, so Android WebView needs no network,
  * compiler, WASI shim, or asynchronous fetch before a match can start.
  */
@@ -70,6 +86,8 @@ export class NativeBallCore {
       field.halfWidth, field.halfLength, field.goalWidth, field.goalHeight,
       field.postRadius, p.netDepth, p.netRestitution, p.netDamping,
       p.moisture, p.fixedDt,
+      p.lowSpeedRestitution, p.sleepSpeed, p.sleepSpin, p.sleepTime,
+      p.maxSubstepDistance, p.spinDrag,
     ];
     if (values.length !== CONFIG_DOUBLES || values.some((value) => !Number.isFinite(value))) {
       throw new Error('Invalid native physics configuration');
@@ -87,7 +105,8 @@ export class NativeBallCore {
     this.state[14] = (snapshot.goalPending ? FLAG_GOAL : 0)
       | (snapshot.outPending ? FLAG_OUT : 0)
       | (snapshot.inNet ? FLAG_NET : 0);
-    this.state[15] = snapshot.surface || 0;
+    this.state[15] = snapshot.surface === 1 || snapshot.surface === 'grass' ? 1
+      : snapshot.surface === 2 || snapshot.surface === 'asphalt' ? 2 : 0;
   }
 
   readState() {
@@ -141,10 +160,10 @@ export class NativeBallCore {
     return { state, events };
   }
 
-  predict(snapshot, time) {
+  predict(snapshot, time, target = null) {
     this.writeState(snapshot);
     this.exports.homti_predict(this.statePointer, this.configPointer, Math.max(0, time), this.predictPointer);
-    return Array.from(this.out);
+    return target ? target.fromArray(this.out) : Array.from(this.out);
   }
 
   goalIntersection(snapshot, goalZ, maxTime = 2.5) {
@@ -156,12 +175,18 @@ export class NativeBallCore {
   }
 }
 
-export function createNativeBallCore(field, physics) {
-  if (typeof WebAssembly !== 'object' || typeof atob !== 'function') return null;
+export function createNativeBallCore(field, physics, onFallback = null) {
+  const unavailable = (reason) => {
+    if (onFallback) onFallback(reason);
+    return null;
+  };
+  if (typeof WebAssembly !== 'object') return unavailable('WebAssembly is unavailable in this runtime');
+  if (typeof atob !== 'function') return unavailable('Base64 decoding is unavailable in this runtime');
   try {
     return new NativeBallCore(field, physics);
   } catch (error) {
-    console.warn('HOMTI native physics unavailable; using the JavaScript compatibility fallback.', error);
-    return null;
+    const reason = error instanceof Error ? error.message : String(error);
+    console.warn(`HOMTI native physics unavailable (${reason}); using the labelled JavaScript compatibility fallback.`);
+    return unavailable(reason);
   }
 }

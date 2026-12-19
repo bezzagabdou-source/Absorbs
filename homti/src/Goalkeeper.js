@@ -45,9 +45,9 @@ function segmentContact(previous, current, shoulder, glove, radius) {
 
 /** Reaction-delayed prediction, anatomical reach, dives, catches and parries. */
 export class GoalkeeperSystem {
-  constructor(random = Math.random) {
-    this.random = random;
+  constructor() {
     this.lastReach = null;
+    this.lastDecision = null;
   }
 
   update(player, match, dt) {
@@ -70,6 +70,9 @@ export class GoalkeeperSystem {
       state.threatId = (state.threatId || 0) + 1;
       state.saveThreatId = null;
       state.perceived = null;
+      state.lastDecision = null;
+      state.reachability = null;
+      state.reachabilityEmittedFor = null;
       state.reactionRemaining = GOALKEEPER.reactionMax
         - (GOALKEEPER.reactionMax - GOALKEEPER.reactionMin) * clamp(player.skill, 0, 1);
       state.threatSpeed = ball.velocity.length();
@@ -88,9 +91,13 @@ export class GoalkeeperSystem {
           GOALKEEPER.maxPredictionError,
           GOALKEEPER.reactionError * (1 - player.skill) + GOALKEEPER.speedError * speed,
         );
+        // Prediction bias is a signed function of skill, speed and the
+        // goalkeeper's body/contact side, never a random perception roll.
+        const biasSide = player.id % 2 === 0 ? 1 : -1;
+        const contactBias = clamp((ball.position.x - player.position.x) * 0.08, -0.35, 0.35);
         state.perceived = {
-          x: intersection.position.x + (this.random() - 0.5) * 2 * errorMagnitude,
-          y: intersection.position.y + (this.random() - 0.5) * errorMagnitude,
+          x: intersection.position.x + biasSide * errorMagnitude * (0.55 + contactBias),
+          y: intersection.position.y + errorMagnitude * (0.25 - clamp(player.skill, 0, 1) * 0.35),
           error: errorMagnitude,
         };
       }
@@ -99,6 +106,17 @@ export class GoalkeeperSystem {
     const perceived = state.perceived;
     const predictedX = perceived?.x ?? ball.position.x * 0.72;
     const predictedY = perceived?.y ?? ball.position.y;
+    if (approaching && intersection) {
+      const reachability = this._evaluateReachability(player, match, intersection, perceived);
+      state.reachability = reachability;
+      this.lastPrediction = reachability;
+      if (reachability.reactionRemaining <= 0 && state.reachabilityEmittedFor !== state.threatId) {
+        state.reachabilityEmittedFor = state.threatId;
+        match.emit({ type: 'keeperReach', player, ...reachability });
+      }
+    } else if (!approaching) {
+      state.reachability = null;
+    }
     const halfGoal = FIELD.goalWidth / 2;
     const targetX = clamp(predictedX, -halfGoal + 0.20, halfGoal - 0.20);
     const widthAngle = clamp(Math.abs(ball.position.x) / (halfGoal + 2.5), 0, 1);
@@ -145,20 +163,22 @@ export class GoalkeeperSystem {
         && predictedY < FIELD.goalHeight + 0.35 && predictedY > -0.1;
       const lateral = Math.abs((perceived?.x ?? predictedX) - player.position.x);
       const centralHigh = lateral < 0.38 && predictedY > 1.35;
+      const predictiveReach = state.reachability;
+      const stretch = predictiveReach && !predictiveReach.reachable;
       if (approaching && state.reactionRemaining <= 0 && perceived && timeToGoal < 0.84
         && timeToGoal > 0 && predictedInside && state.decision <= 0 && (lateral > 0.34 || centralHigh)) {
-        const direction = Math.sign((perceived?.x ?? predictedX) - player.position.x) || (this.random() > 0.5 ? 1 : -1);
+        const direction = Math.sign((perceived?.x ?? predictedX) - player.position.x) || (player.id % 2 === 0 ? 1 : -1);
         const high = predictedY > 1.18;
         const reflex = timeToGoal < 0.30;
         const diveX = clamp(perceived.x, -halfGoal - 0.25, halfGoal + 0.25);
         const duration = clamp(0.38 + lateral * 0.075 + (high ? 0.08 : 0), 0.40, 0.74);
         player.action = {
           type: 'dive', time: 0, duration, direction, targetX: diveX, targetY: predictedY,
-          high, reflex, contacted: false, impact: 0, bodyRoll: 0,
-          diveKind: `${reflex ? 'reflex-' : ''}${high ? 'high' : 'low'}-${centralHigh ? 'center' : direction < 0 ? 'left' : 'right'}`,
+          high, reflex, contacted: false, impact: 0, bodyRoll: 0, reachability: predictiveReach,
+          diveKind: `${stretch ? 'stretch-' : ''}${reflex ? 'reflex-' : ''}${high ? 'high' : 'low'}-${centralHigh ? 'center' : direction < 0 ? 'left' : 'right'}`,
         };
         state.decision = duration + GOALKEEPER.diveRecovery;
-        match.emit({ type: 'keeperDive', player, direction, kind: player.action.diveKind, predicted: intersection.position.clone() });
+        match.emit({ type: 'keeperDive', player, direction, kind: player.action.diveKind, predicted: intersection.position.clone(), reachability: predictiveReach });
       }
     }
 
@@ -171,6 +191,33 @@ export class GoalkeeperSystem {
       }
     }
     return player.desired;
+  }
+
+  _evaluateReachability(player, match, intersection, perceived) {
+    const ball = match.ball;
+    const scale = player.height / 1.75;
+    const ownGoalZ = player.team === 0 ? -FIELD.halfLength : FIELD.halfLength;
+    const predictedX = perceived?.x ?? intersection.position.x;
+    const predictedY = perceived?.y ?? intersection.position.y;
+    const timeToGoal = Math.max(0, intersection.time);
+    const reactionRemaining = Math.max(0, player.keeperState?.reactionRemaining || 0);
+    const lateral = Math.abs(predictedX - player.position.x);
+    const vertical = Math.max(0, predictedY - (player.position.y + 1.30 * scale));
+    const speed = ball.velocity.length();
+    const goalDistance = Math.abs(ball.position.z - ownGoalZ);
+    const diveBonus = reactionRemaining <= 0
+      ? Math.min(GOALKEEPER.maxPredictiveDiveBonus, GOALKEEPER.predictiveDiveReach * GOALKEEPER.diveSpeed * timeToGoal)
+      : 0;
+    const availableReach = GOALKEEPER.armLength * scale + GOALKEEPER.gloveRadius
+      + player.skill * 0.24 + diveBonus;
+    const requiredReach = lateral + vertical * GOALKEEPER.predictiveVerticalReach
+      + speed * GOALKEEPER.predictiveSpeedReach + goalDistance * GOALKEEPER.predictiveGoalDistanceReach;
+    const speedLimit = 14 + player.skill * 10 + (timeToGoal < 0.30 ? 5 : 0);
+    return {
+      source: 'prediction', reachable: reactionRemaining <= 0 && speed <= speedLimit && requiredReach <= availableReach,
+      requiredReach, availableReach, speedLimit, lateral, vertical, timeToGoal, reactionRemaining,
+      predictedX, predictedY, speed,
+    };
   }
 
   _armSegments(player, ball) {
@@ -259,22 +306,32 @@ export class GoalkeeperSystem {
     const diving = player.action?.type === 'dive';
     const reacting = (state?.reactionRemaining || 0) > 0;
     const contactQuality = clamp(1 - best.contact.distance / (ball.radius + GOALKEEPER.gloveRadius + 0.025), 0, 1);
-    let saveChance = clamp(0.98 - speed * 0.022 + player.skill * 0.18 - (diving ? 0.06 : 0) + contactQuality * 0.08, 0.30, 0.97);
-    if (reacting) saveChance *= 0.55;
-    // One roll per contact threat, including a failed attempt, prevents 120 Hz rerolls.
+    const scale = player.height / 1.75;
+    const goalDistance = Math.abs(ball.position.z - ownGoalZ);
+    const diveAngle = Math.abs(Math.atan2(ball.position.x - player.position.x, Math.max(0.1, goalDistance)));
+    const availableReach = GOALKEEPER.armLength * scale + GOALKEEPER.gloveRadius
+      + player.skill * 0.24 + (diving ? 0.30 : 0);
+    const requiredReach = best.contact.distance + speed * 0.025 + goalDistance * 0.008
+      + diveAngle * 0.12 + (1 - contactQuality) * 0.18 + (diving ? 0.08 : 0);
+    const speedLimit = 14 + player.skill * 10 + (diving ? 5 : 0);
+    const reachable = !reacting && speed <= speedLimit && requiredReach <= availableReach;
+    // Latch the complete incoming threat, including a deterministic miss;
+    // there are no per-frame save rolls or probability rerolls.
     if (state) { state.lastSave = match.time; state.saveThreatId = threatId; }
-    if (this.random() > saveChance) {
-      match.emit({ type: 'keeperMiss', player, strength: speed, contact: best.contact.ballPoint.clone() });
+    this.lastDecision = { reachable, requiredReach, availableReach, speedLimit, contactQuality, diveAngle, reacting };
+    if (state) state.lastDecision = this.lastDecision;
+    if (!reachable) {
+      match.emit({ type: 'keeperMiss', player, strength: speed, contact: best.contact.ballPoint.clone(), reason: reacting ? 'reaction' : 'reach', ...this.lastDecision });
       return null;
     }
 
     const direct = Math.abs(ball.velocity.x) < GOALKEEPER.catchDirectSpeed
       && Math.abs(ball.spin.y) < GOALKEEPER.catchSpin
       && best.contact.ballPoint.y > 0.30 && best.contact.ballPoint.y < 1.65;
-    const catchChance = speed < GOALKEEPER.catchSpeed && direct
-      ? GOALKEEPER.catchBaseChance + player.skill * GOALKEEPER.catchSkillChance
-      : speed < 3.8 ? 0.20 : 0;
-    const caught = this.random() < catchChance;
+    // Low, central, low-spin balls are caught when the deterministic contact
+    // quality and skill threshold allow it; all other saves become parries.
+    const caught = speed < GOALKEEPER.catchSpeed && direct && contactQuality > 0.30
+      && player.skill >= GOALKEEPER.catchBaseChance - GOALKEEPER.catchSkillChance;
     const contactPosition = best.contact.ballPoint.clone();
     ball.position.copy(contactPosition);
     if (diving) player.action.impact = Math.max(player.action.impact || 0, speed);
@@ -292,8 +349,9 @@ export class GoalkeeperSystem {
       const toward = ball.velocity.dot(_contactNormal);
       if (toward < 0) ball.velocity.addScaledVector(_contactNormal, -(1 + GOALKEEPER.parryStrength) * toward);
       const reflectedSpeed = ball.velocity.length();
+      const reboundSide = Math.sign(_contactNormal.x) || (player.id % 2 === 0 ? 1 : -1);
       _saveDirection.set(
-        ball.velocity.x * 0.65 + _contactNormal.x * 0.20 + (this.random() - 0.5) * 0.32,
+        ball.velocity.x * 0.65 + _contactNormal.x * 0.20 + reboundSide * 0.12,
         0,
         outward * Math.max(0.72, Math.abs(ball.velocity.z) * 0.45),
       ).normalize();
@@ -305,7 +363,7 @@ export class GoalkeeperSystem {
       ball.kick({
         direction: _saveDirection,
         speed: parrySpeed,
-        loft: GOALKEEPER.parryLift + this.random() * 1.4 + (diving ? 0.4 : 0),
+        loft: GOALKEEPER.parryLift + clamp(speed * 0.025, 0, 0.8) + (diving ? 0.4 : 0),
         curve: clamp(ball.spin.y * 0.018, -0.35, 0.35),
         player,
         team: player.team,
@@ -318,6 +376,7 @@ export class GoalkeeperSystem {
       type: 'save', player, caught, strength: speed, position: contactPosition,
       contactTime: best.contact.ballT, arm: best.side, diveKind: player.action?.diveKind || 'ready',
       reboundSpeed: caught ? 0 : ball.velocity.length(), anatomicalReach: this.lastReach,
+      reachability: this.lastDecision,
     };
     match.emit(event);
     return event;

@@ -36,7 +36,7 @@ export class CameraDirector {
     return userTeam === 0 ? 1 : -1;
   }
 
-  update(dt, match, celebration = null) {
+  update(dt, match, celebration = null, renderState = null) {
     const step = clamp(dt, 0, 0.05);
     this.menuAngle += step * 0.045;
     this.controlSide = this.sideFor(match.userTeam);
@@ -66,19 +66,21 @@ export class CameraDirector {
       this.shake = Math.max(this.shake, 0.035);
       positionLambda = 3.2;
     } else {
-      const ball = match.ball.position;
+      const ball = renderState?.ballPosition || match.ball.position;
       const controlled = match.controlledPlayer;
+      const renderControlled = controlled ? renderState?.players?.[match.players.indexOf(controlled)] : null;
+      const controlledPosition = renderControlled?.position || controlled?.position;
       const ballSpeed = match.ball.velocity.length();
       if (this.mode === 'close' && controlled) {
         const dribbling = match.ballOwner === controlled;
-        const ballDistance = Math.hypot(ball.x - controlled.position.x, ball.z - controlled.position.z);
+        const ballDistance = Math.hypot(ball.x - controlledPosition.x, ball.z - controlledPosition.z);
         const shooting = ['shot', 'chip', 'cross'].includes(controlled.action?.type)
           || (ballSpeed > 11 && ballDistance < 9);
         const fastAttack = ballSpeed > 8.5 && match.ball.velocity.z * side > 3;
         const highBall = ball.y > 2.1;
         const focus = dribbling ? 0.62 : 0.34;
-        const baseX = controlled.position.x * (1 - focus) + ball.x * focus;
-        const baseZ = controlled.position.z * (1 - focus) + ball.z * focus;
+        const baseX = controlledPosition.x * (1 - focus) + ball.x * focus;
+        const baseZ = controlledPosition.z * (1 - focus) + ball.z * focus;
         let distance = dribbling ? CAMERA.closeDistance * 0.93 : CAMERA.closeDistance;
         let height = dribbling ? CAMERA.closeHeight * 0.92 : CAMERA.closeHeight;
         let fov = CAMERA.closeFov;

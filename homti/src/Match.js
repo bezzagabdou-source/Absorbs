@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { BallPhysics } from './BallPhysics.js';
 import { DribblingSystem } from './Dribbling.js';
-import { FootballAI, createPlayers } from './AI.js';
+import { FootballAI, createPlayers, formationSlots } from './AI.js';
 import { GoalkeeperSystem } from './Goalkeeper.js';
 import { RagdollSystem } from './Ragdoll.js';
 import { ShootingSystem } from './Shooting.js';
-import { DRIBBLING, FIELD, FORMATION, MOVEMENT, PHYSICS } from './config.js';
-import { clamp, dampAngle, distance2D, seededRandom } from './utils.js';
+import { DRIBBLING, FIELD, MOVEMENT, PHYSICS } from './config.js';
+import { angleDelta, clamp, dampAngle, distance2D } from './utils.js';
 
 const _velocityDelta = new THREE.Vector3();
 const _target = new THREE.Vector3();
@@ -21,14 +21,16 @@ const freshStats = () => ([0, 1].map(() => ({ possession: 0, shots: 0, passes: 0
 /** Authoritative match simulation. Render frames only sample this fixed-step world. */
 export class Match {
   constructor(options = {}) {
-    this.random = options.random || seededRandom(options.seed ?? 0x40D17);
-    this.ball = new BallPhysics();
-    this.players = createPlayers(this.random);
-    this.shooting = options.shooting || new ShootingSystem(this.random);
-    this.dribbling = new DribblingSystem(this.random);
-    this.goalkeeper = new GoalkeeperSystem(options.goalkeeperRandom || (options.random
-      ? this.random
-      : seededRandom(((options.seed ?? 0x40D17) ^ 0x4B454550) >>> 0)));
+    this.seed = (options.seed ?? 0x48D17) >>> 0;
+    this.formation = options.formation || '5v5';
+    this.ball = new BallPhysics({ native: options.native !== false });
+    this.players = createPlayers({ seed: this.seed, formation: this.formation });
+    this.shooting = options.shooting || new ShootingSystem();
+    this.dribbling = new DribblingSystem();
+    this.goalkeeper = new GoalkeeperSystem();
+    this.teamShape = [{}, {}];
+    this.fixedStepCount = 0;
+    this.lastUpdateOrder = [];
     this.ragdoll = new RagdollSystem();
     this.ai = new FootballAI();
     this.userTeam = 0;
@@ -62,14 +64,29 @@ export class Match {
     return this.events.splice(0, this.events.length);
   }
 
-  start({ mode = 'match', userTeam = 0, minutes = 3 } = {}) {
+  start({ mode = 'match', userTeam = 0, minutes = 3, formation = this.formation } = {}) {
+    const slots = formationSlots(formation);
+    if (this.formation !== formation || this.players.length !== slots.length * 2
+      || this.players.some((player) => player.role !== slots[player.index]?.role)) {
+      this.players = createPlayers({ seed: this.seed, formation });
+      this.controlledId = null;
+    }
     this.mode = mode;
+    this.formation = formation;
     this.userTeam = userTeam;
     this.duration = mode === 'training' ? Infinity : Math.max(0.25, minutes * 60);
     this.time = 0;
     this.elapsed = 0;
+    this.fixedStepCount = 0;
+    this.lastUpdateOrder = [];
+    this.teamShape = [{}, {}];
+    this.ai.reset();
+    this.goalkeeper.lastReach = null;
+    this.goalkeeper.lastDecision = null;
+    this.goalkeeper.lastPrediction = null;
     this.score = [0, 0];
     this.stats = freshStats();
+    this.events = [];
     this.goalPayload = null;
     this.freeKickTimer = 0;
     this.pendingRestart = null;
@@ -88,6 +105,15 @@ export class Match {
       player.heavyTouch = 0;
       player.feintGrace = 0;
       player.readyCrouch = 0;
+      player.releaseTimer = 0;
+      player.tackleCooldown = 0;
+      player.animationContact = false;
+      player.contactCooldown = player.id * 0.017;
+      player.gaitPhase = (player.id * 0.137) % 1;
+      player.turnAmount = 0;
+      player.turnDirection = 1;
+      player.contactPulse = 0;
+      player.contactSide = 'Right';
       player.keeperState = { decision: 0, distribute: 0, lastSave: -10, reactionRemaining: 0, threatActive: false };
     }
     this.resetPositions(userTeam);
@@ -102,18 +128,29 @@ export class Match {
     this.duration = Infinity;
     this.time = 0;
     this.elapsed = 0;
+    this.fixedStepCount = 0;
+    this.lastUpdateOrder = [];
+    this.teamShape = [{}, {}];
+    this.ai.reset();
+    this.goalkeeper.lastReach = null;
+    this.goalkeeper.lastDecision = null;
+    this.goalkeeper.lastPrediction = null;
     this.score = [0, 0];
     this.stats = freshStats();
+    this.events = [];
+    this.goalPayload = null;
+    this.freeKickTimer = 0;
     this.pendingRestart = null;
-    this.resetPositions(this.random() > 0.5 ? 0 : 1);
+    this.resetPositions(0);
     this.controlledId = null;
   }
 
   resetPositions(kickoffTeam = 0) {
     this.pendingRestart = null;
     this.freeKickTimer = 0;
+    const slots = formationSlots(this.formation);
     for (const player of this.players) {
-      const slot = FORMATION[player.index];
+      const slot = slots[player.index] || slots[0];
       const side = player.team === 0 ? 1 : -1;
       player.position.set(slot.x * side, 0, slot.z * side);
       player.velocity.set(0, 0, 0);
@@ -130,6 +167,15 @@ export class Match {
       player.heavyTouch = 0;
       player.feintGrace = 0;
       player.readyCrouch = 0;
+      player.releaseTimer = 0;
+      player.tackleCooldown = 0;
+      player.animationContact = false;
+      player.contactCooldown = player.id * 0.017;
+      player.gaitPhase = (player.id * 0.137) % 1;
+      player.turnAmount = 0;
+      player.turnDirection = 1;
+      player.contactPulse = 0;
+      player.contactSide = 'Right';
       player.keeperState = { decision: 0, distribute: 0, lastSave: -10, reactionRemaining: 0, threatActive: false };
     }
     // Give the kickoff team a little central advantage without overlapping players.
@@ -177,7 +223,7 @@ export class Match {
     if (!player) return;
     if (input.switchPressed) this.switchControlled();
     if (input.passPressed && !player.action && player.fall <= 0) {
-      this.shooting.start(player, input.chip ? 'chip' : 'pass', { power: 0.58, aimX: input.moveX, aimZ: input.moveZ });
+      this.shooting.start(player, input.through ? 'through' : input.cross ? 'cross' : input.chip ? 'chip' : 'pass', { power: 0.58, aimX: input.moveX, aimZ: input.moveZ });
     }
     if (input.chipPressed && !player.action && player.fall <= 0) {
       this.shooting.start(player, 'chip', { power: 0.65, aimX: input.moveX, aimZ: input.moveZ });
@@ -187,7 +233,7 @@ export class Match {
     }
     if (input.shootPressed) this.shooting.beginCharge(player);
     if (input.shootReleased) this.shooting.releaseCharge(player, this.input);
-    if (input.tacklePressed && !player.action && player.fall <= 0) {
+    if (input.tacklePressed && this.freeKickTimer <= 0 && !player.action && player.fall <= 0) {
       this.shooting.start(player, 'tackle', { power: 0.8, aimX: input.moveX, aimZ: input.moveZ });
       this.stats[player.team].tackles += 1;
     }
@@ -196,6 +242,7 @@ export class Match {
   fixedUpdate(dt) {
     if (dt <= 0) return;
     this.time += dt;
+    this.fixedStepCount += 1;
     if (this.state === 'countdown') {
       this.countdown -= dt;
       if (this.countdown <= 0) {
@@ -214,19 +261,26 @@ export class Match {
       this._updatePendingRestart(dt);
       return;
     }
+
+    // Authoritative order: decision -> movement -> contact -> ball -> render.
+    // There is exactly one possession/touch update and it precedes ball.step.
+    this.lastUpdateOrder = ['decision', 'movement', 'contact', 'ball'];
     this.ai.update(this, dt, this.state === 'playing' ? this.controlledId : null);
-    this.shooting.update(dt, this);
     for (const player of this.players) {
       this.ragdoll.update(player, dt);
       player.recovering = Math.max(0, player.recovering - dt);
-      player.touchCooldown -= dt;
+      player.touchCooldown = Math.max(0, player.touchCooldown - dt);
+      player.tackleCooldown = Math.max(0, (player.tackleCooldown || 0) - dt);
       player.feintGrace = Math.max(0, (player.feintGrace || 0) - dt);
       player.balance = Math.min(1, (player.balance ?? 1) + dt * 0.55);
     }
     this._integratePlayers(dt);
+    this.shooting.update(dt, this);
+    this._resolveTackleContacts();
     this._updatePossession(dt);
-    this.ball.step(dt, (event) => this._ballEvent(event));
-    this._updatePossession(dt);
+    this.ball.controlOwner = this.ballOwner;
+    this.ball.step(dt, (event) => this._ballEvent(event), this.players);
+    this.ball.controlOwner = null;
 
     if (this.state === 'playing') {
       const team = this.possessionTeam;
@@ -241,6 +295,7 @@ export class Match {
       const actionSlow = action && !['dive', 'celebration', 'tackle'].includes(action.type)
         ? (action.type === 'feint' ? 0.88 : 0.58)
         : 1;
+      _target.copy(player.desired);
       if (player.fall > 0 || player.recovering > 0) player.desired.set(0, 0, 0);
       else {
         // Short-range steering separates bodies before hard capsule contact.
@@ -252,7 +307,7 @@ export class Match {
           _push.copy(player.position).sub(other.position).setY(0).normalize();
           _separation.addScaledVector(_push, (1 - distance / MOVEMENT.separationRadius) * MOVEMENT.separationStrength);
         }
-        player.desired.add(_separation);
+        _target.add(_separation);
       }
 
       if (action?.type === 'tackle' && !action.lungeApplied && action.time >= action.plantAt) {
@@ -261,7 +316,15 @@ export class Match {
         player.velocity.addScaledVector(_forward, MOVEMENT.lungeImpulse * (0.75 + action.power * 0.25));
       }
 
-      _velocityDelta.copy(player.desired).multiplyScalar(actionSlow).sub(player.velocity);
+      // Sharp direction changes bleed speed smoothly; the dribbler's target
+      // follows the same facing, so the ball is brought through the turn.
+      if (this.ballOwner === player && player.desired.lengthSq() > 0.01 && player.velocity.lengthSq() > 0.04) {
+        const desiredAngle = Math.atan2(player.desired.x, player.desired.z);
+        const velocityAngle = Math.atan2(player.velocity.x, player.velocity.z);
+        const turn = Math.abs(angleDelta(velocityAngle, desiredAngle));
+        if (turn > 0.35) _target.multiplyScalar(clamp(1 - turn * DRIBBLING.turnDeceleration * dt, 0.35, 1));
+      }
+      _velocityDelta.copy(_target).multiplyScalar(actionSlow).sub(player.velocity);
       const accelerating = player.desired.lengthSq() > 0.01 && player.velocity.dot(player.desired) > 0;
       const baseRate = accelerating
         ? (player.desired.length() > MOVEMENT.runSpeed * 1.08 ? MOVEMENT.sprintAcceleration : MOVEMENT.acceleration)
@@ -285,7 +348,11 @@ export class Match {
       const speed = Math.hypot(player.velocity.x, player.velocity.z);
       if (speed > 0.18 && player.role !== 'GK') {
         const targetAngle = Math.atan2(player.velocity.x, player.velocity.z);
+        const previousFacing = player.facing;
         player.facing = dampAngle(player.facing, targetAngle, MOVEMENT.turnRate, dt);
+        const delta = angleDelta(previousFacing, player.facing);
+        player.turnAmount = clamp(Math.abs(angleDelta(previousFacing, targetAngle)) / Math.PI, 0, 1);
+        player.turnDirection = Math.sign(delta) || player.turnDirection || 1;
       } else if (distance2D(player.position, this.ball.position) < 4) {
         player.facing = dampAngle(player.facing, Math.atan2(this.ball.position.x - player.position.x, this.ball.position.z - player.position.z), 4, dt);
       }
@@ -309,6 +376,8 @@ export class Match {
       this.ragdoll.update(player, dt);
       player.recovering = Math.max(0, player.recovering - dt);
       player.touchCooldown = Math.max(0, player.touchCooldown - dt);
+      player.tackleCooldown = Math.max(0, (player.tackleCooldown || 0) - dt);
+      player.feintGrace = Math.max(0, (player.feintGrace || 0) - dt);
     }
     if (restart.time > 0) return;
 
@@ -318,6 +387,9 @@ export class Match {
     const { team, position, reason } = restart;
     this.pendingRestart = null;
     this.resetPositions(team);
+    // Protection starts after the delayed whistle, not during the pending
+    // restart (resetPositions intentionally clears the old timer).
+    this.freeKickTimer = 1.0;
     const x = clamp(position.x, -FIELD.halfWidth + 0.8, FIELD.halfWidth - 0.8);
     const z = clamp(position.z, -FIELD.halfLength + 0.8, FIELD.halfLength - 0.8);
     this.ball.reset(x, z);
@@ -340,10 +412,6 @@ export class Match {
         const b = this.players[j];
         const distance = distance2D(a.position, b.position);
         const minimum = (a.radius || FIELD.playerRadius) + (b.radius || FIELD.playerRadius);
-        if (distance < 1.05) {
-          this._tackleContact(a, b);
-          this._tackleContact(b, a);
-        }
         if (distance >= minimum || distance < 0.0001) continue;
         _push.copy(a.position).sub(b.position).setY(0).normalize();
         const overlap = minimum - distance;
@@ -365,9 +433,19 @@ export class Match {
     }
   }
 
+  _resolveTackleContacts() {
+    for (const tackler of this.players) {
+      if (tackler.action?.type !== 'tackle' || tackler.action.tackleResolved) continue;
+      for (const victim of this.players) {
+        if (victim.team !== tackler.team) this._tackleContact(tackler, victim);
+      }
+    }
+  }
+
   _tackleContact(tackler, victim) {
     const action = tackler.action;
     if (action?.type !== 'tackle' || action.tackleResolved || tackler.team === victim.team) return;
+    if (this.freeKickTimer > 0) return;
     if (action.time < action.contactAt || action.time > action.contactAt + 0.2) return;
     if (distance2D(tackler.position, victim.position) > 1.05) return;
     const ownsBall = this.ballOwner === victim || distance2D(victim.position, this.ball.position) < 0.85;
@@ -377,12 +455,15 @@ export class Match {
     const victimForward = new THREE.Vector3(Math.sin(victim.facing), 0, Math.cos(victim.facing));
     const tackleDirection = new THREE.Vector3(Math.sin(tackler.facing), 0, Math.cos(tackler.facing));
     const fromBehind = victimForward.dot(tackleDirection) > 0.45;
-    const foulChance = clamp(0.10 + speed * 0.045 + (fromBehind ? 0.24 : 0) + (1 - tackler.skill) * 0.15, 0.05, 0.72);
+    const foulScore = clamp(0.10 + speed * 0.045 + (fromBehind ? 0.24 : 0) + (1 - tackler.skill) * 0.15, 0.05, 0.82);
+    // Rear/high-speed contact crosses an explicit foul threshold. Clean front
+    // tackles stay clean; no random foul or knockdown branch is consulted.
+    const foul = foulScore >= 0.60 || (fromBehind && speed > 5.0);
     this.ballOwner = null;
-    if (this.random() < foulChance) {
+    if (foul) {
       this.stats[tackler.team].fouls += 1;
       this.ragdoll.knock(victim, speed * 0.32, fromBehind ? 1 : -1);
-      if (speed > 5.4 && this.random() < 0.35) this.ragdoll.knock(tackler, 0.8, -1, 0.7);
+      if (speed > 5.4 && foulScore > 0.68) this.ragdoll.knock(tackler, 0.8, -1, 0.7);
       this.ball.velocity.set(0, 0, 0);
       this.possessionTeam = victim.team;
       this.freeKickTimer = 1.1;
@@ -402,54 +483,82 @@ export class Match {
   _updatePossession(dt) {
     if (this.state !== 'playing' && this.state !== 'demo') return;
     const ball = this.ball;
+    // One animation-clock advance and one possession evaluation per fixed step.
+    this.dribbling.beginStep(this, dt);
     let nearest = null;
     let nearestDistance = Infinity;
     for (const player of this.players) {
       if (player.fall > 0 || player.recovering > 0) continue;
       const d = distance2D(player.position, ball.position);
-      if (d < nearestDistance) { nearest = player; nearestDistance = d; }
+      if (d < nearestDistance || (d === nearestDistance && player.id < nearest?.id)) {
+        nearest = player;
+        nearestDistance = d;
+      }
     }
 
     if (this.ballOwner) {
       const owner = this.ballOwner;
       const distance = distance2D(owner.position, ball.position);
-      const preparingKick = owner.action && !owner.action.contacted
-        && ['shot', 'pass', 'through', 'chip', 'cross', 'clearance'].includes(owner.action.type);
-      // Preparation and plant are part of the same possession. Releasing the
-      // owner merely because the wind-up moved the ball outside the generic
-      // capture radius caused otherwise valid shots and passes to whiff.
-      if (owner.fall > 0 || (!preparingKick && (distance > 1.55 || ball.position.y > 1.4 || ball.velocity.length() > 10))) {
+      const kickTypes = ['shot', 'finesse', 'power', 'low', 'pass', 'through', 'chip', 'cross', 'clearance'];
+      const preparingKick = owner.action && !owner.action.contacted && kickTypes.includes(owner.action.type);
+      const completedWhiff = owner.action?.contacted && kickTypes.includes(owner.action.type) && !owner.action.impulse;
+      const deterministicError = completedWhiff || owner.fall > 0 || (ball.position.y > 1.4 && !preparingKick);
+      if (distance > DRIBBLING.releaseDistance && !deterministicError) {
+        owner.releaseTimer = (owner.releaseTimer || 0) + dt;
+      } else owner.releaseTimer = 0;
+      const timedEscape = (owner.releaseTimer || 0) >= DRIBBLING.releaseSeconds;
+      if (deterministicError || timedEscape) {
+        this.emit({ type: 'possessionLost', player: owner, reason: deterministicError ? 'controlError' : 'distanceHysteresis', distance, time: owner.releaseTimer || 0 });
         this.ballOwner = null;
+        this.possessionTeam = null;
+        owner.releaseTimer = 0;
       } else {
+        // Wind-up/plant remains the same possession inside the hysteresis
+        // region; it never bypasses the 1.8 m / 0.3 s escape rule.
         this.dribbling.updateOwner(this, owner, dt);
         return;
       }
     }
 
     const ballSpeed = ball.velocity.length();
-    const capturePressure = nearest ? this.dribbling.pressureOn(nearest, this) : 0;
-    const captureFatigue = nearest ? 1 - clamp(nearest.stamina, 0, 1) : 0;
-    const controlRadius = (0.66 + (nearest?.skill || 0.5) * 0.20)
-      * (1 - Math.min(0.28, ballSpeed * 0.012 + capturePressure * 0.08 + captureFatigue * 0.10));
-    const keeperOwnGoalZ = nearest?.team === 0 ? -FIELD.halfLength : FIELD.halfLength;
-    const keeperBlocked = nearest?.role === 'GK'
-      && (ballSpeed >= 6.8 || ball.velocity.z * keeperOwnGoalZ > 0.15);
-    if (nearest && nearestDistance < controlRadius && ball.position.y < 1.25 && !keeperBlocked && (ballSpeed < 8.5 || this.random() < nearest.skill * 0.22)) {
-      this.ballOwner = nearest;
-      this.possessionTeam = nearest.team;
-      nearest.firstTouch = DRIBBLING.firstTouchTime;
-      nearest.heavyTouch = 0;
-      nearest.touchCooldown = 0;
-      ball.lastTouch = nearest;
-      ball.lastTouchTeam = nearest.team;
-      this.emit({ type: 'possession', player: nearest, team: nearest.team });
-      // Keep the user's selected player stable during open play. Auto-switching
-      // on every touch made an idle user freeze the whole team; the explicit
-      // switch input remains available when the user wants the ball carrier.
-      if (this.state === 'playing' && this.controlledId === null && nearest.team === this.userTeam && nearest.role !== 'GK') this.controlledId = nearest.id;
-    } else if (!this.ballOwner && nearestDistance > 1.4) {
-      this.possessionTeam = null;
+    // Capture is evaluated only on a real gait/contact event. Sorting by
+    // distance then id makes simultaneous contacts deterministic.
+    const candidates = this.players.filter((player) => player.animationContact && player.fall <= 0 && player.recovering <= 0)
+      .map((player) => ({ player, distance: distance2D(player.position, ball.position) }))
+      .sort((a, b) => a.distance - b.distance || a.player.id - b.player.id);
+    for (const { player, distance } of candidates) {
+      if (this.freeKickTimer > 0 && player.team !== this.possessionTeam) continue;
+      const kickAction = player.action && ['shot', 'finesse', 'power', 'low', 'pass', 'through', 'chip', 'cross', 'clearance', 'tackle'].includes(player.action.type);
+      if (kickAction || distance > DRIBBLING.captureRadius || ball.position.y > DRIBBLING.captureHeight) continue;
+      const metrics = this.dribbling.metrics(player, ball);
+      if (metrics.forward < 0.02 && distance > 0.42) continue;
+      const pressure = this.dribbling.pressureOn(player, this);
+      const fatigue = 1 - clamp(player.stamina, 0, 1);
+      const speedLimit = DRIBBLING.maxCaptureSpeed * (0.72 + player.skill * 0.48) * (1 - fatigue * 0.15);
+      const keeperOwnGoalZ = player.team === 0 ? -FIELD.halfLength : FIELD.halfLength;
+      const keeperBlocked = player.role === 'GK'
+        && (ballSpeed >= 6.8 || ball.velocity.z * keeperOwnGoalZ > 0.15);
+      if (keeperBlocked || ballSpeed > speedLimit) continue;
+      const balance = clamp(player.balance ?? 1, 0, 1);
+      const absorption = clamp(DRIBBLING.firstTouchAbsorb + (1 - player.skill) * 0.08
+        + pressure * 0.025 - balance * 0.02, 0.60, 0.80);
+      ball.velocity.multiplyScalar(1 - absorption);
+      this.ballOwner = player;
+      this.possessionTeam = player.team;
+      player.firstTouch = DRIBBLING.firstTouchTime;
+      player.heavyTouch = 0;
+      player.touchCooldown = 0;
+      player.releaseTimer = 0;
+      ball.lastTouch = player;
+      ball.lastTouchTeam = player.team;
+      this.emit({
+        type: 'possession', player, team: player.team, distance, absorption,
+        incomingSpeed: ballSpeed, contactSide: player.contactSide, position: ball.position.clone(),
+      });
+      // Explicit user switching only: possession never changes controlledId.
+      return;
     }
+    if (!this.ballOwner && nearestDistance > 1.4) this.possessionTeam = null;
   }
 
   _ballEvent(event) {
@@ -528,7 +637,7 @@ export class Match {
 
   snapshot() {
     return {
-      state: this.state, mode: this.mode, time: this.elapsed, duration: this.duration,
+      state: this.state, mode: this.mode, formation: this.formation, time: this.elapsed, duration: this.duration,
       countdown: this.countdown, score: [...this.score], controlledId: this.controlledId,
       ball: { x: this.ball.position.x, y: this.ball.position.y, z: this.ball.position.z },
       players: this.players.map((p) => ({

@@ -1,24 +1,72 @@
 import * as THREE from 'three';
-import { FIELD, FORMATION, MOVEMENT, PLAYER_NAMES } from './config.js';
+import { AI, FIELD, FORMATION, FORMATIONS, MOVEMENT, PLAYER_NAMES } from './config.js';
 import { clamp, distance2D } from './utils.js';
 
 const _target = new THREE.Vector3();
 const _direction = new THREE.Vector3();
+const _away = new THREE.Vector3();
+const _home = new THREE.Vector3();
+const _separation = new THREE.Vector3();
 
-export function createPlayers(random = Math.random) {
+function hash32(value) {
+  let x = value >>> 0;
+  x ^= x >>> 16; x = Math.imul(x, 0x7feb352d);
+  x ^= x >>> 15; x = Math.imul(x, 0x846ca68b);
+  return (x ^ (x >>> 16)) >>> 0;
+}
+
+function seededUnit(seed, id, salt) {
+  return hash32((seed >>> 0) ^ Math.imul(id + 1, 0x9e3779b1) ^ salt) / 4294967296;
+}
+
+const FORMATION_CACHE = new Map();
+
+/** Normalize every formation to real world-x/z slots for creation and resets. */
+export function formationSlots(name = '5v5') {
+  if (FORMATION_CACHE.has(name)) return FORMATION_CACHE.get(name);
+  let slots;
+  if (name === '5v5' || !FORMATIONS[name]) {
+    slots = FORMATION.map((slot, index) => ({
+      ...slot,
+      line: slot.line ?? (slot.role === 'GK' ? 0 : slot.role === 'DEF' ? 1 : slot.role === 'MID' ? 2 : 3),
+      lane: slot.lane ?? (slot.x / AI.width),
+      index,
+    }));
+  } else {
+    slots = FORMATIONS[name].map((slot, index) => ({
+      ...slot,
+      x: slot.lane * AI.width,
+      z: -FIELD.halfLength + 2.2 + slot.line * AI.depth,
+      index,
+    }));
+  }
+  const frozen = Object.freeze(slots.map((slot) => Object.freeze(slot)));
+  FORMATION_CACHE.set(name, frozen);
+  return frozen;
+}
+
+/** Deterministic attributes: a seed changes attributes, never frame-by-frame dice. */
+export function createPlayers(options = null) {
+  const settings = options && typeof options === 'object' ? options : {};
+  const formation = typeof options === 'string' ? options : settings.formation || '5v5';
+  const seed = (typeof options === 'number' ? options : settings.seed ?? 0x48D17) >>> 0;
+  const slots = formationSlots(formation);
+  const teamSize = slots.length;
   const players = [];
   for (let team = 0; team < 2; team += 1) {
-    FORMATION.forEach((slot, index) => {
-      const id = team * 5 + index;
-      const height = 1.64 + random() * 0.23;
-      const bulk = 0.90 + random() * 0.18;
+    slots.forEach((slot, index) => {
+      const id = team * teamSize + index;
+      const height = 1.64 + seededUnit(seed, id, 0x13579bdf) * 0.23;
+      const bulk = 0.90 + seededUnit(seed, id, 0x2468ace1) * 0.18;
+      const skill = clamp(0.58 + seededUnit(seed, id, 0x51ed270b) * 0.34 + (slot.role === 'FWD' ? 0.05 : 0), 0.45, 0.96);
       players.push({
         id, team, index, role: slot.role,
-        name: PLAYER_NAMES[id].trim(),
-        number: index === 0 ? 1 : [4, 5, 8, 10][index - 1],
-        skill: clamp(0.58 + random() * 0.34 + (slot.role === 'FWD' ? 0.05 : 0), 0.45, 0.96),
+        name: (PLAYER_NAMES[id % PLAYER_NAMES.length] || `Player ${id + 1}`).trim(),
+        number: formation === '5v5' ? (index === 0 ? 1 : [4, 5, 8, 10][index - 1]) : index + 1,
+        skill,
         height,
         bulk,
+        preferredFoot: seededUnit(seed, id, 0x68e31da4) > 0.5 ? 'Right' : 'Left',
         radius: FIELD.playerRadius * (0.90 + bulk * 0.10),
         position: new THREE.Vector3(slot.x * (team ? -1 : 1), 0, slot.z * (team ? -1 : 1)),
         velocity: new THREE.Vector3(),
@@ -32,27 +80,54 @@ export function createPlayers(random = Math.random) {
         balance: 1,
         diveHeight: 0,
         aiState: 'FORMATION',
-        aiTimer: random() * 0.35,
-        touchCooldown: random() * 0.2,
+        aiTimer: (id % 5) * 0.04,
+        touchCooldown: 0,
+        tackleCooldown: 0,
+        contactCooldown: id * 0.017,
+        gaitPhase: (id * 0.137 + seededUnit(seed, id, 0x9e3779b9) * 0.08) % 1,
         idleTime: 0,
         lastKickTeam: null,
+        lastDecisionAt: -Infinity,
+        utilityChoice: null,
+        utilityScore: 0,
+        matchGoals: 0,
       });
     });
   }
   return players;
 }
 
+/** Return a real template when an 11-a-side tactical simulation requests it. */
+export function formationTemplate(name = '5v5', teamSize = 5) {
+  const slots = formationSlots(name);
+  return slots.length === teamSize ? slots : null;
+}
+
+function slotFor(player, match) {
+  return formationSlots(match.formation)[player.index] || FORMATION[0];
+}
+
 function formationTarget(player, match, out) {
-  const slot = FORMATION[player.index];
+  const slot = slotFor(player, match);
   const side = player.team === 0 ? 1 : -1;
-  // World-Z is shared by both teams: positive advance shifts team 0 forward
-  // and team 1 backward only through its mirrored home slot, not a second flip.
   const ballAdvance = clamp(match.ball.position.z * side / FIELD.halfLength, -1, 1);
-  out.set(
-    slot.x * side + match.ball.position.x * 0.18,
-    0,
-    slot.z * side + ballAdvance * side * (slot.role === 'DEF' ? 3.5 : 5.5),
-  );
+  const shape = match.teamShape?.[player.team] || {};
+  const compact = shape.compactness ?? AI.lineCompactness;
+  const width = shape.width ?? AI.width;
+  const depth = shape.depth ?? AI.depth;
+  const roleDepth = slot.role === 'DEF' ? 3.5 : slot.role === 'MID' ? 4.5 : 5.5;
+  let x = (slot.x ?? slot.lane * width) * side + match.ball.position.x * 0.18 * compact;
+  let z = (slot.z ?? (-FIELD.halfLength + 2.2 + (slot.line || 0) * depth)) * side
+    + ballAdvance * side * roleDepth * compact;
+  // A deterministic defensive line and offside trap: the line steps up only
+  // when the opponent carrier is in front of it, never on a random timer.
+  if (slot.role === 'DEF' && match.ballOwner && match.ballOwner.team !== player.team) {
+    const line = shape.defensiveLine ?? AI.defensiveLineZ;
+    const trapZ = (match.ball.position.z - side * (line + AI.offsideMargin)) * side;
+    if (Math.abs(match.ball.position.z) < FIELD.halfLength * 0.72) z = clamp(trapZ * side, -FIELD.halfLength + 2, FIELD.halfLength - 2);
+  }
+  out.set(clamp(x, -FIELD.halfWidth + 0.8, FIELD.halfWidth - 0.8), 0,
+    clamp(z, -FIELD.halfLength + 1.2, FIELD.halfLength - 1.2));
   return out;
 }
 
@@ -62,25 +137,45 @@ function nearestOpponent(player, match) {
   for (const other of match.players) {
     if (other.team === player.team) continue;
     const d = distance2D(player.position, other.position);
-    if (d < distance) { distance = d; nearest = other; }
+    if (d < distance || (d === distance && other.id < nearest?.id)) { distance = d; nearest = other; }
   }
   return { player: nearest, distance };
 }
 
-function setDesired(player, target, speed) {
-  player.desired.copy(target).sub(player.position);
-  player.desired.y = 0;
-  const distance = player.desired.length();
-  if (distance < 0.12) player.desired.set(0, 0, 0);
-  else player.desired.multiplyScalar(Math.min(speed, distance * 3.2) / distance);
+function setDesired(player, target, speed, match, dt = 1 / 120) {
+  _direction.copy(target).sub(player.position).setY(0);
+  const distance = _direction.length();
+  if (distance < 0.12) _direction.set(0, 0, 0);
+  else _direction.multiplyScalar(Math.min(speed, distance * 3.2) / distance);
+  // Seek/arrive plus local separation. The authoritative integrator supplies
+  // acceleration limiting, so this cannot teleport or create a steering spike.
+  _separation.set(0, 0, 0);
+  for (const other of match.players) {
+    if (other === player) continue;
+    const d = distance2D(player.position, other.position);
+    if (d <= 0.0001 || d >= AI.separationRadius) continue;
+    _away.copy(player.position).sub(other.position).setY(0).normalize();
+    _separation.addScaledVector(_away, (1 - d / AI.separationRadius) * MOVEMENT.separationStrength);
+  }
+  _direction.add(_separation);
+  // The authoritative movement integrator provides the smoothing/acceleration
+  // limit every 120 Hz step; decisions themselves remain at 10 Hz.
+  player.desired.copy(_direction);
 }
 
-/** Finite-state team AI: ATTACK, SUPPORT, PRESS, MARK and FORMATION. */
+/** Explicit FSM + deterministic utility AI with 10 Hz team decisions. */
 export class FootballAI {
+  constructor() {
+    this.reset();
+  }
+
+  reset() {
+    this.clock = 0;
+    this.lastMatchTime = -1;
+    this.decisionCount = 0;
+  }
+
   update(match, dt, controlledId = null) {
-    // An idle human keeps the same controlled player, but that player may use
-    // the team AI after a short grace period. This is assistance, not the old
-    // automatic possession/restart switching that took control away from users.
     let assistedControlId = controlledId;
     if (controlledId !== null && match.state === 'playing') {
       const controlled = match.players.find((player) => player.id === controlledId);
@@ -101,16 +196,18 @@ export class FootballAI {
       }
       return;
     }
-    const pressers = [null, null];
-    const pressDistances = [Infinity, Infinity];
-    for (const player of match.players) {
-      if (player.role === 'GK' || (player.id === assistedControlId && match.state === 'playing')) continue;
-      const d = distance2D(player.position, match.ball.position);
-      if (d < pressDistances[player.team]) { pressDistances[player.team] = d; pressers[player.team] = player; }
-    }
 
+    this.clock += dt;
+    // Direct deterministic test/step calls at the same match timestamp are an
+    // explicit decision tick. Live frames advance time and are limited to 10 Hz.
+    const repeatedTimestamp = match.time === this.lastMatchTime;
+    const teamDecision = this.clock + 1e-9 >= AI.decisionInterval || repeatedTimestamp || this.decisionCount === 0;
+    this.lastMatchTime = match.time;
+    if (teamDecision) { this.clock = 0; this.decisionCount += 1; }
+
+    const pressers = this._pressers(match, assistedControlId);
     for (const player of match.players) {
-      player.aiTimer -= dt;
+      player.aiTimer = Math.max(0, (player.aiTimer || 0) - dt);
       if (player.id === assistedControlId && match.state === 'playing') {
         this._controlled(player, match);
         continue;
@@ -124,43 +221,75 @@ export class FootballAI {
         player.desired.set(0, 0, 0);
         continue;
       }
+      if (!teamDecision) continue; // steering persists between 10 Hz decisions
+      this._decide(player, match, pressers, dt);
+    }
+    this._updateTeamShape(match);
+  }
 
-      const owner = match.ballOwner;
-      const weHaveBall = owner?.team === player.team;
-      const theyHaveBall = owner && owner.team !== player.team;
-
-      if (owner === player) {
-        player.aiState = 'ATTACK';
-        this._carrier(player, match);
-      } else if (theyHaveBall) {
-        if (pressers[player.team] === player) {
-          player.aiState = 'PRESS';
-          _target.copy(owner?.position || match.ball.position);
-          setDesired(player, _target, MOVEMENT.sprintSpeed * 0.92);
-          const tackleDistance = owner ? distance2D(player.position, owner.position) : Infinity;
-          if (owner && tackleDistance < 1.42 && tackleDistance > 0.55 && !player.action && player.touchCooldown <= 0 && owner.fall <= 0) {
-            const aimX = owner.position.x - player.position.x;
-            const aimZ = owner.position.z - player.position.z;
-            match.shooting.start(player, 'tackle', { power: 0.76, aimX, aimZ });
-            match.stats[player.team].tackles += 1;
-            player.touchCooldown = 0.85 + thisRandom(match) * 0.55;
-          }
-        } else {
-          player.aiState = 'MARK';
-          this._mark(player, match);
-        }
-      } else if (weHaveBall) {
-        player.aiState = player.role === 'FWD' ? 'RUN' : 'SUPPORT';
-        this._support(player, match);
-      } else if (pressers[player.team] === player || (player.role === 'FWD' && pressDistances[player.team] < 7)) {
-        player.aiState = 'CHASE';
-        _target.copy(match.ball.position);
-        setDesired(player, _target, MOVEMENT.runSpeed * 1.08);
-      } else {
-        player.aiState = 'FORMATION';
-        formationTarget(player, match, _target);
-        setDesired(player, _target, MOVEMENT.runSpeed * 0.72);
+  _pressers(match, controlledId) {
+    const result = [ [], [] ];
+    for (let team = 0; team < 2; team += 1) {
+      const candidates = match.players.filter((player) => player.team === team && player.role !== 'GK'
+        && player.id !== controlledId && player.fall <= 0 && player.recovering <= 0)
+        .map((player) => ({ player, distance: distance2D(player.position, match.ball.position) }))
+        .sort((a, b) => a.distance - b.distance || a.player.id - b.player.id);
+      for (const candidate of candidates) {
+        if (result[team].length >= AI.maxPressers) break;
+        // One nearest presser always; a second only when actually close enough
+        // to cover the ball, avoiding a whole-team swarm.
+        if (result[team].length === 1 && candidate.distance > 3.8) break;
+        result[team].push(candidate.player);
       }
+    }
+    return result;
+  }
+
+  _decide(player, match, pressers, dt) {
+    const owner = match.ballOwner;
+    const weHaveBall = owner?.team === player.team;
+    const theyHaveBall = owner && owner.team !== player.team;
+    if (owner === player) {
+      player.aiState = 'ATTACK';
+      this._carrier(player, match, dt);
+    } else if (theyHaveBall) {
+      const pressIndex = pressers[player.team].indexOf(player);
+      if (pressIndex === 0) {
+        player.aiState = 'PRESS';
+        _target.copy(owner?.position || match.ball.position);
+        setDesired(player, _target, MOVEMENT.sprintSpeed * 0.92, match, dt);
+        const tackleDistance = owner ? distance2D(player.position, owner.position) : Infinity;
+        const tackleScore = (1.42 - tackleDistance) + player.skill * 0.22
+          + Math.hypot(player.velocity.x, player.velocity.z) * 0.025;
+        if (owner && tackleDistance < 1.42 && tackleDistance > 0.55 && !player.action
+          && player.touchCooldown <= 0 && player.tackleCooldown <= 0 && match.freeKickTimer <= 0
+          && owner.fall <= 0 && tackleScore > 0.18) {
+          const aimX = owner.position.x - player.position.x;
+          const aimZ = owner.position.z - player.position.z;
+          match.shooting.start(player, 'tackle', { power: 0.76, aimX, aimZ });
+          match.stats[player.team].tackles += 1;
+          player.touchCooldown = 0.85 + player.skill * 0.25;
+          player.tackleCooldown = 2.2 + player.skill * 0.8;
+          player.lastDecision = { type: 'tackle', score: tackleScore, time: match.time };
+        }
+      } else if (pressIndex === 1) {
+        player.aiState = 'COVER';
+        this._cover(player, match, dt);
+      } else {
+        player.aiState = 'MARK';
+        this._mark(player, match, dt);
+      }
+    } else if (weHaveBall) {
+      player.aiState = player.role === 'FWD' ? 'RUN' : 'SUPPORT';
+      this._support(player, match, dt);
+    } else if (pressers[player.team].includes(player)) {
+      player.aiState = 'CHASE';
+      _target.copy(match.ball.position);
+      setDesired(player, _target, MOVEMENT.runSpeed * 1.08, match, dt);
+    } else {
+      player.aiState = 'FORMATION';
+      formationTarget(player, match, _target);
+      setDesired(player, _target, MOVEMENT.runSpeed * 0.72, match, dt);
     }
   }
 
@@ -176,75 +305,126 @@ export class FootballAI {
       speed = MOVEMENT.walkSpeed + (MOVEMENT.runSpeed - MOVEMENT.walkSpeed) * (strength / 0.55);
       player.desired.multiplyScalar(strength / 0.55);
     }
-    // Fatigue reduces top speed as well as acceleration; analog input remains stable.
     player.desired.multiplyScalar(speed * (0.82 + 0.18 * clamp(player.stamina, 0, 1)));
     player.aiState = sprint ? 'SPRINT' : 'USER';
   }
 
-  _carrier(player, match) {
+  _carrier(player, match, dt) {
     const attack = player.team === 0 ? 1 : -1;
-    const goal = new THREE.Vector3(0, 0, attack * FIELD.halfLength);
+    const goal = _target.set(0, 0, attack * FIELD.halfLength);
     const goalDistance = distance2D(player.position, goal);
     const pressure = nearestOpponent(player, match);
-
     if (player.aiTimer <= 0 && !player.action) {
-      if (goalDistance < 19 && Math.abs(player.position.x) < 13 && thisRandom(match) < 0.62 + player.skill * 0.30) {
-        const shotTarget = goal.clone();
-        const corner = FIELD.goalWidth / 2 - 0.35 - thisRandom(match) * 0.55;
-        shotTarget.x = (thisRandom(match) < 0.5 ? -1 : 1) * corner;
-        match.shooting.start(player, 'shot', { target: shotTarget, power: clamp(goalDistance / 15, 0.35, 0.95), curve: (thisRandom(match) - 0.5) * 0.7 });
-        player.aiTimer = 0.8;
-      } else if (pressure.distance < 1.65 || thisRandom(match) < 0.08) {
-        const mate = match.shooting.bestPass(player, match);
-        if (mate) {
-          const lead = mate.velocity.clone().multiplyScalar(0.28);
-          match.shooting.start(player, pressure.distance < 1.5 ? 'through' : 'pass', { target: mate.position.clone().add(lead), power: 0.62 });
-          player.aiTimer = 0.65;
-        }
-      } else player.aiTimer = 0.12 + thisRandom(match) * 0.16;
+      const options = this._utilityOptions(player, match, goalDistance, pressure.distance);
+      const choice = options.sort((a, b) => b.score - a.score || a.type.localeCompare(b.type))[0];
+      player.utilityScores = options;
+      player.lastDecision = { type: choice?.type || 'dribble', scores: options, time: match.time };
+      if (choice?.type === 'shot') {
+        const shotTarget = new THREE.Vector3((player.id % 2 === 0 ? 1 : -1) * (FIELD.goalWidth / 2 - 0.42), 0, attack * FIELD.halfLength);
+        match.shooting.start(player, choice.shotType || 'shot', {
+          target: shotTarget, power: clamp(goalDistance / 15, 0.35, 0.98),
+          curve: clamp((player.id % 2 === 0 ? 1 : -1) * (1 - player.skill) * 0.16, -0.3, 0.3),
+        });
+      } else if (choice?.type === 'pass' && choice.mate) {
+        const lead = choice.mate.velocity.clone().multiplyScalar(0.28);
+        match.shooting.start(player, choice.passType || 'pass', {
+          target: choice.mate.position.clone().add(lead), power: choice.power || 0.62,
+        });
+      }
+      player.utilityChoice = choice?.type || 'dribble';
+      player.utilityScore = choice?.score || 0;
+      player.aiTimer = clamp(0.46 - player.skill * 0.20 + (1.65 - Math.min(1.65, pressure.distance)) * 0.04, 0.2, 0.5);
+      player.lastDecisionAt = match.time;
     }
 
-    _direction.copy(goal).sub(player.position).setY(0).normalize();
+    _direction.set(0, 0, attack * FIELD.halfLength).sub(player.position).setY(0).normalize();
     if (pressure.distance < 2.2 && pressure.player) {
-      const away = player.position.clone().sub(pressure.player.position).setY(0).normalize();
-      _direction.addScaledVector(away, 0.85).normalize();
+      _away.copy(player.position).sub(pressure.player.position).setY(0).normalize();
+      _direction.addScaledVector(_away, 0.85).normalize();
     }
     const speed = player.action ? MOVEMENT.runSpeed * 0.32 : MOVEMENT.runSpeed * (0.82 + player.skill * 0.18);
-    player.desired.copy(_direction).multiplyScalar(speed);
+    player.desired.copy(_direction.multiplyScalar(speed));
   }
 
-  _support(player, match) {
+  _utilityOptions(player, match, goalDistance, pressureDistance) {
+    const attack = player.team === 0 ? 1 : -1;
+    const pressure = clamp(1 - pressureDistance / 3, 0, 1);
+    const shotScore = AI.shotWeight * (1.35 - goalDistance / 24 + player.skill * 0.42 - pressure * 0.52
+      - Math.abs(player.position.x) / FIELD.halfWidth * 0.18);
+    const passes = match.shooting.passOptions(player, match);
+    const bestPass = passes[0];
+    const passScore = bestPass ? AI.passWeight * (0.65 + bestPass.score * 0.12 + bestPass.laneClear * 1.10 - pressure * 0.25) : -Infinity;
+    const space = clamp((FIELD.halfLength - Math.abs(player.position.z)) / FIELD.halfLength, 0, 1);
+    const dribbleScore = AI.dribbleWeight * (0.40 + space * 0.42 + player.skill * 0.20 - pressure * 0.72);
+    const options = [
+      { type: 'shot', score: goalDistance < 20 ? shotScore : -Infinity, shotType: goalDistance < 8 && player.id % 3 === 0 ? 'finesse' : 'shot' },
+      { type: 'pass', score: passScore, mate: bestPass?.player, passType: bestPass && Math.abs(bestPass.player.position.x) > FIELD.halfWidth * 0.62 ? 'cross' : pressureDistance < 1.5 ? 'through' : 'pass', power: clamp((bestPass?.distance || 8) / 18, 0.35, 0.9) },
+      { type: 'dribble', score: dribbleScore },
+    ];
+    // Hysteresis favors the previous utility only by a small explicit margin.
+    for (const option of options) if (option.type === player.utilityChoice) option.score += AI.switchHysteresis;
+    return options;
+  }
+
+  _support(player, match, dt) {
     formationTarget(player, match, _target);
     const attack = player.team === 0 ? 1 : -1;
     if (player.role === 'FWD') {
-      _target.z += attack * 4.5;
-      _target.x += Math.sin(match.time * 0.7 + player.id) * 3.2;
-    } else if (player.role === 'MID') {
+      // Off-ball run is triggered by a clear forward lane, not a random timer.
+      const laneClear = match.players.filter((p) => p.team !== player.team)
+        .every((p) => distance2D(p.position, _target) > 1.4);
+      _target.z += attack * (laneClear ? 4.5 : 1.4);
+      _target.x += clamp(match.ball.position.x - player.position.x, -2.5, 2.5) * 0.35;
+    } else if (player.role === 'MID' && match.ballOwner) {
       _target.lerp(match.ballOwner.position, 0.28);
     }
     _target.x = clamp(_target.x, -FIELD.halfWidth + 1, FIELD.halfWidth - 1);
     _target.z = clamp(_target.z, -FIELD.halfLength + 1.5, FIELD.halfLength - 1.5);
-    setDesired(player, _target, MOVEMENT.runSpeed * 0.88);
+    setDesired(player, _target, MOVEMENT.runSpeed * 0.88, match, dt);
   }
 
-  _mark(player, match) {
+  _mark(player, match, dt) {
     let mark = null;
     let best = Infinity;
-    const home = formationTarget(player, match, new THREE.Vector3());
+    const home = formationTarget(player, match, _home);
     for (const opponent of match.players) {
       if (opponent.team === player.team || opponent.role === 'GK') continue;
       const d = distance2D(home, opponent.position);
-      if (d < best) { best = d; mark = opponent; }
+      if (d < best || (d === best && opponent.id < mark?.id)) { best = d; mark = opponent; }
     }
     if (mark && best < 8) {
       _target.copy(mark.position).lerp(match.ball.position, 0.18);
-      // Stay goalside of the marked attacker.
-      _target.z += (player.team === 0 ? -0.8 : 0.8);
+      _target.z += player.team === 0 ? -0.8 : 0.8; // goalside
     } else formationTarget(player, match, _target);
-    setDesired(player, _target, MOVEMENT.runSpeed * 0.86);
+    setDesired(player, _target, MOVEMENT.runSpeed * 0.86, match, dt);
   }
-}
 
-function thisRandom(match) {
-  return match.random();
+  _cover(player, match, dt) {
+    const owner = match.ballOwner;
+    if (!owner) { formationTarget(player, match, _target); }
+    else {
+      // Cover the most dangerous passing lane while staying goalside.
+      const mate = match.shooting.bestPass(owner, match);
+      _target.copy(mate?.position || owner.position).lerp(match.ball.position, 0.42);
+      _target.z += player.team === 0 ? -0.65 : 0.65;
+    }
+    setDesired(player, _target, MOVEMENT.runSpeed * 0.92, match, dt);
+  }
+
+  _updateTeamShape(match) {
+    match.teamShape ||= [ {}, {} ];
+    for (let team = 0; team < 2; team += 1) {
+      const side = team === 0 ? 1 : -1;
+      const advance = clamp(match.ball.position.z * side / FIELD.halfLength, -1, 1);
+      const owner = match.ballOwner;
+      const defending = owner && owner.team !== team;
+      match.teamShape[team] = {
+        width: AI.width * (defending ? 0.82 : 1),
+        depth: AI.depth * (defending ? 0.78 : 1),
+        compactness: clamp(AI.lineCompactness + (defending ? 0.16 : -0.08) + Math.abs(advance) * 0.08, 0.55, 1),
+        defensiveLine: clamp(AI.defensiveLineZ + advance * 2.5, 4, 14),
+        pressers: this._pressers(match, null)[team].map((player) => player.id),
+      };
+    }
+  }
 }

@@ -125,6 +125,7 @@
           <button class="selected" data-action="duration" data-minutes="3">3 <span data-i18n="minutes"></span></button>
           <button data-action="duration" data-minutes="5">5 <span data-i18n="minutes"></span></button>
         </div>
+        <label class="setup-formation"><span>Formation / التشكيلة</span><select id="setup-formation"><option value="5v5">5v5</option><option value="4-3-3">4-3-3</option><option value="4-4-2">4-4-2</option><option value="3-5-2">3-5-2</option></select></label>
         <button class="game-button primary kickoff-button" data-action="start-match"><span data-i18n="start"></span><span><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"></use></svg></span></button>
         <p class="micro muted">Kenney CC0 · Original street art · Offline save</p>
       </div>
@@ -139,6 +140,7 @@
         <div class="score-team away"><span id="hud-away-short">DZD</span><i id="hud-away-color"></i></div>
       </div>
       <button id="hud-pause" class="icon-button hud-pause" data-action="pause" aria-label="Pause"><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pause"></use></svg></button>
+      <button id="hud-debug" class="icon-button hud-debug" data-action="debug" aria-label="Toggle tactical debug" title="Tactical debug (F3)"><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"></use></svg></button>
       <div class="minimap-wrap glass"><canvas id="minimap" width="180" height="112"></canvas><span class="map-label">LIVE</span></div>
       <div class="player-status glass">
         <div class="status-line"><span id="hud-player-name">أمين 10</span><span data-i18n="stamina"></span></div>
@@ -209,6 +211,7 @@
           <label class="setting-row"><span data-i18n="commentary"></span><input id="setting-commentary" type="checkbox" class="switch-input"></label>
           <label class="setting-row"><span>Commentary language / لغة التعليق</span><select id="setting-commentary-language"><option value="dz">الدارجة الجزائرية</option><option value="ar">العربية الفصحى</option><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option></select></label>
           <label class="setting-row"><span data-i18n="haptics"></span><input id="setting-haptics" type="checkbox" class="switch-input"></label>
+          <label class="setting-row"><span>Tactical debug / تتبع تكتيكي</span><input id="setting-debug" type="checkbox" class="switch-input"></label>
           <div class="settings-subhead" data-i18n="editControls"></div>
           <label class="setting-row range"><span data-i18n="controlScale"></span><input id="setting-control-scale" type="range" min="0.75" max="1.35" step="0.05"><b id="scale-value"></b></label>
           <label class="setting-row range"><span data-i18n="opacity"></span><input id="setting-opacity" type="range" min="0.35" max="1" step="0.05"><b id="opacity-value"></b></label>
