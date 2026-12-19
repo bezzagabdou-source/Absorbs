@@ -99,7 +99,7 @@ jobs:
               --prerelease \
               --notes "$NOTES"
           gh release edit homti-fixed-apk-latest --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --prerelease --notes "$NOTES"
+            --target "$GITHUB_SHA" --title "HOMTI Fixed — corrected gameplay debug APK" --prerelease --notes "$NOTES"
           gh release upload homti-fixed-apk-latest "$APK" --repo "$GITHUB_REPOSITORY" --clobber
           echo "APK_DOWNLOAD=https://github.com/$GITHUB_REPOSITORY/releases/download/homti-fixed-apk-latest/$(basename "$APK")"
           echo "APK_SHA256=${APK_SHA}"

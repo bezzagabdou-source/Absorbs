@@ -2,7 +2,8 @@ name: HOMTI Web + Android
 
 on:
   push:
-    branches: [main, 'arena/**']
+    # The dedicated fixed workflow owns this branch; do not race two Chromium/APK jobs.
+    branches: [main, 'arena/**', '!arena/3ea141f3-absorbs']
     paths:
       - 'homti/**'
       - 'public/homti/**'
