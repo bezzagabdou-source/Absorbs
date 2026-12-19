@@ -1,0 +1,15 @@
+POLY HAVEN — LEATHER WHITE (FOOTBALL TEXTURE SOURCE)
+
+Source: https://polyhaven.com/a/leather_white
+Author credited by upstream: Rob Tuytel
+License: Creative Commons Zero 1.0 Universal (CC0 1.0)
+License text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+The HOMTI football GLB is the original soccer-ball-hd.glb from zotoio/zoto-viz.
+Its upstream ASSETS.md identifies the leather grain normal and roughness maps
+as Poly Haven Leather White, CC0, and documents the procedural panel/seam work.
+The unmodified upstream asset notice is bundled at:
+assets/docs/Zoto-Viz-Rocket-Car-Soccer-ASSETS.md
+
+CC0 permits use, modification and redistribution, including commercially.
+This notice records provenance; attribution is not a condition of CC0.

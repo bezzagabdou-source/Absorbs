@@ -1,7 +1,7 @@
 # HOMTI — Street Football
 
 Offline-oriented 5v5 Algerian street-football prototype with a real Three.js
-WebGL scene, Kenney FBX/GLB assets, touch controls, keyboard controls, Arabic
+WebGL scene, Kenney FBX/GLB assets and a licensed PBR football, touch controls, keyboard controls, Arabic
 RTL and French/English LTR UI, celebrations, a local profile/store and an
 Android WebView shell.
 
@@ -50,7 +50,7 @@ semantics, deterministic measurement protocol, and evidence limits.
   contact; `Match.js` resolves tackle capsule contact once, including clean
   tackle/foul and delayed free kicks.
 - `BallPhysics.js` includes drag, gravity, spin/Magnus force, swept goal-frame
-  collision and whole-ball boundary crossings. The 36 × 56 m pitch has distinct
+  collision and whole-ball boundary crossings. The 50 × 80 m pitch has distinct
   throw-in, corner and goal-kick restarts that preserve the live tactical shape. Its production path is the
   original C++17 core in `native/ball_physics.cpp`, compiled to WebAssembly and
   embedded locally; the JavaScript path is an explicitly labelled compatibility
@@ -58,9 +58,13 @@ semantics, deterministic measurement protocol, and evidence limits.
 - `Goalkeeper.js` predicts incoming balls, uses bounded dives and rolls one save
   attempt per threat. Fast incoming balls cannot be captured by generic
   possession logic.
-- `Street.js` instances the real environment GLBs and adds instanced shutters,
-  roof water tanks, Arabic/French shop signs, awnings, laundry, wires, corner
-  flags and an enlarged Algerian neighbourhood street. `AssetLoader.js`,
+- `Street.js` instances the real environment GLBs and the reviewed 32-panel PBR
+  football, with embedded leather maps and a bundled Meshopt decoder. Its visual
+  diameter is 1.18× the unchanged 0.22 m physics diameter for phone readability.
+  Turf, markings, goals and street dressing derive from the same field bounds;
+  road-tile footprints are excluded from the pitch. The scene also adds instanced
+  shutters, roof water tanks, Arabic/French shop signs, awnings, laundry, wires,
+  corner flags and an enlarged Algerian neighbourhood street. `AssetLoader.js`,
   `Skeleton.js` and `PlayerView.js` load and animate the real FBX character.
 
 ## Validation
@@ -110,16 +114,17 @@ Build on a machine with Java 17 and Android SDK 36:
 npm run homti:android
 ```
 
-Current release identity is **versionName 0.2.1 / versionCode 3**. Use the
+Current release identity is **versionName 0.3.0 / versionCode 4**. Use the
 existing `.github/workflows/homti-fixed-android.yml` workflow, which runs native
 compilation, Node tests, build, Chromium smoke (including real CDP multi-touch,
-screen-direction, pass/no-switch and direct-selection checks), offline
-reload/play and `assembleDebug`, then uploads the debug APK and screenshots. It
-publishes the separate tag `homti-0-2-1-direction-fix` and asset
-`homti-0.2.1-direction-fix.apk`, so the direction correction is not confused
-with the older `versionCode 2` manual-control build or `versionCode 1` rolling
+screen-direction, pass/no-switch, direct-selection, football-material and
+pitch-clearance checks), offline reload/play and `assembleDebug`, then uploads
+the debug APK and screenshots. It publishes the separate tag
+`homti-0-3-0-close-control` and asset `homti-0.3.0-close-control.apk`, so this
+close-control/pitch release is not confused with the older `versionCode 3`
+direction fix, `versionCode 2` manual-control build or `versionCode 1` rolling
 build. An APK is not claimed until that workflow (or a local Android build)
-actually succeeds.
+actually succeeds and its actual aapt2 identity and packaged bytes are checked.
 
 ## Honest prototype limits
 

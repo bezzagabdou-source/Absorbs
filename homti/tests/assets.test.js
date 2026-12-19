@@ -27,15 +27,38 @@ test('original Kenney CC0 license and third-party licenses are bundled', async (
 
 test('asset provenance manifest and runtime/tool licence notices are bundled', async () => {
   const manifest = await readFile(path.join(root, 'ASSET_SHA256SUMS.txt'), 'utf8');
-  assert.equal(manifest.trim().split(String.fromCharCode(10)).length, 56);
+  const entries = manifest.trim().split(String.fromCharCode(10));
+  assert.equal(entries.length, 59);
+  assert.equal(new Set(entries.map((entry) => entry.slice(66))).size, entries.length);
   assert.ok(manifest.includes('models/characters/characterMedium.fbx'));
+  assert.match(manifest, /ea48c597851c4d8efd1c029ad9e1697365b019fcb8636ca629c3e6ba03e9cc9f {2}models\/props\/football\/soccer-ball\.glb/);
   const environment = await readFile(path.join(root, 'LICENSES', 'Kenney-Environment-CC0.txt'), 'utf8');
   assert.match(environment, /Retro Urban Kit/);
   assert.match(environment, /CC0 1.0/);
   for (const notice of ['esbuild-MIT.txt', 'Playwright-Apache-2.0.txt', 'Chromium-MIT.txt']) {
     assert.ok((await readFile(path.join(root, 'LICENSES', notice), 'utf8')).length > 500);
   }
-  assert.ok((await readFile(path.join(root, 'ASSETS_REPORT.md'), 'utf8')).includes('56/56 matched'));
+  assert.ok((await readFile(path.join(root, 'ASSETS_REPORT.md'), 'utf8')).includes('58/58 mirrored files matched'));
+  assert.match(await readFile(path.join(root, 'LICENSES', 'Zoto-Viz-MIT.txt'), 'utf8'), /MIT License/i);
+  assert.match(await readFile(path.join(root, 'LICENSES', 'Poly-Haven-Leather-White-CC0.txt'), 'utf8'), /CC0/i);
+  assert.match(await readFile(path.join(root, 'LICENSES', 'Meshopt-MIT.txt'), 'utf8'), /MIT License/i);
+});
+
+test('the licensed football is the reviewed Meshopt GLB with embedded PBR textures', async () => {
+  const model = await readFile(path.join(assets, 'models', 'props', 'football', 'soccer-ball.glb'));
+  assert.equal(model.length, 76124);
+  assert.equal(model.subarray(0, 4).toString(), 'glTF');
+  const jsonLength = model.readUInt32LE(12);
+  const document = JSON.parse(model.subarray(20, 20 + jsonLength).toString());
+  assert.ok(document.extensionsRequired.includes('EXT_meshopt_compression'));
+  assert.equal(document.meshes.flatMap((mesh) => mesh.primitives).length, 2,
+    'one authored mesh has two material primitives; GLTFLoader splits them into two runtime meshes');
+  assert.ok(document.materials.length >= 2);
+  assert.ok(document.images.length >= 2);
+  assert.ok(document.images.every((image) => Number.isInteger(image.bufferView) && !image.uri));
+  const provenance = await readFile(path.join(assets, 'docs', 'Football-Source.txt'), 'utf8');
+  assert.match(provenance, /cca3418db74edfde04de99a808eaf5dd1b52443d/);
+  assert.match(provenance, /9b56a69692cade168810a9fcd0d957d4f5212d48/);
 });
 
 test('real FBX character and animations are present with actual humanoid bone names', async () => {

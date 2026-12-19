@@ -120,6 +120,9 @@ export class Match {
       player.feintGrace = 0;
       player.readyCrouch = 0;
       player.releaseTimer = 0;
+      player.controlCooldown = 0;
+      player.controlTarget = null;
+      player.possessionStartedAt = null;
       player.tackleCooldown = 0;
       player.animationContact = false;
       player.contactCooldown = player.id * 0.017;
@@ -188,6 +191,9 @@ export class Match {
       player.feintGrace = 0;
       player.readyCrouch = 0;
       player.releaseTimer = 0;
+      player.controlCooldown = 0;
+      player.controlTarget = null;
+      player.possessionStartedAt = null;
       player.tackleCooldown = 0;
       player.animationContact = false;
       player.contactCooldown = player.id * 0.017;
@@ -463,6 +469,7 @@ export class Match {
       player.recovering = Math.max(0, player.recovering - dt);
       player.touchCooldown = Math.max(0, player.touchCooldown - dt);
       player.tackleCooldown = Math.max(0, (player.tackleCooldown || 0) - dt);
+      player.controlCooldown = Math.max(0, (player.controlCooldown || 0) - dt);
       player.feintGrace = Math.max(0, (player.feintGrace || 0) - dt);
       player.skillCooldown = Math.max(0, (player.skillCooldown || 0) - dt);
       player.skillTimer = Math.max(0, (player.skillTimer || 0) - dt);
@@ -575,6 +582,7 @@ export class Match {
       player.recovering = Math.max(0, player.recovering - dt);
       player.touchCooldown = Math.max(0, player.touchCooldown - dt);
       player.tackleCooldown = Math.max(0, (player.tackleCooldown || 0) - dt);
+      player.controlCooldown = Math.max(0, (player.controlCooldown || 0) - dt);
       player.feintGrace = Math.max(0, (player.feintGrace || 0) - dt);
     }
     if (restart.time > 0) return;
@@ -612,6 +620,9 @@ export class Match {
         taker.position.x = clamp(taker.position.x, -FIELD.halfWidth + 0.30, FIELD.halfWidth - 0.30);
         taker.position.z = clamp(taker.position.z, -FIELD.halfLength + 0.30, FIELD.halfLength - 0.30);
         this.ballOwner = taker;
+        taker.controlTarget = null;
+        taker.possessionStartedAt = this.time;
+        taker.controlCooldown = 0;
       }
       this.possessionTeam = team;
       this.freeKickTimer = 0.8;
@@ -639,6 +650,9 @@ export class Match {
       taker.fall = 0;
       taker.recovering = 0;
       this.ballOwner = taker;
+      taker.controlTarget = null;
+      taker.possessionStartedAt = this.time;
+      taker.controlCooldown = 0;
     }
     this.possessionTeam = team;
     this.emit({ type: 'restart', reason, team, player: taker, position: this.ball.position.clone() });
@@ -721,7 +735,13 @@ export class Match {
       };
       this.emit({ type: 'foul', player: tackler, victim, team: victim.team, position: this.ball.position.clone(), severity: speed });
     } else {
-      this.ball.kick({ direction: tackleDirection, speed: 4.5 + speed * 0.4, loft: 1.1, player: tackler, team: tackler.team });
+      // A clean tackle wins the ball, but does not launch it into the next
+      // street. The victim gets a short capture lockout so the same contact
+      // cannot instantly magnetise it back before the deflection is visible.
+      victim.controlCooldown = Math.max(victim.controlCooldown || 0, 0.42);
+      victim.controlTarget = null;
+      victim.possessionStartedAt = null;
+      this.ball.kick({ direction: tackleDirection, speed: 3.0 + speed * 0.25, loft: 0.65, player: tackler, team: tackler.team });
       this.emit({ type: 'tackle', player: tackler, victim, clean: true, position: this.ball.position.clone() });
     }
   }
@@ -750,16 +770,29 @@ export class Match {
       const completedWhiff = owner.action?.contacted && kickTypes.includes(owner.action.type) && !owner.action.impulse;
       const deterministicError = completedWhiff || owner.fall > 0 || (ball.position.y > 1.4 && !preparingKick);
       const skillInFlight = (owner.skillTimer || 0) > 0;
-      if (distance > DRIBBLING.releaseDistance && !deterministicError && !skillInFlight) {
+      const horizontalSpeed = Math.hypot(ball.velocity.x, ball.velocity.z);
+      const activeRecovery = !preparingKick && !skillInFlight && this.dribbling.recoveryActive(owner, ball);
+      const beyondRecovery = distance > DRIBBLING.releaseDistance + DRIBBLING.recoveryMargin
+        || horizontalSpeed > DRIBBLING.maxRecoverySpeed;
+      // A moving carrier gets a bounded chance to bring a slow ball back during
+      // a cut. A stationary stale owner, a fast loose ball, or a ball beyond the
+      // recovery margin still follows the original distance/time release rule.
+      if (distance > DRIBBLING.releaseDistance && !deterministicError && !skillInFlight
+        && (!activeRecovery || beyondRecovery)) {
         owner.releaseTimer = (owner.releaseTimer || 0) + dt;
-      } else owner.releaseTimer = 0;
-      const timedEscape = (owner.releaseTimer || 0) >= DRIBBLING.releaseSeconds;
+      } else owner.releaseTimer = Math.max(0, (owner.releaseTimer || 0) - dt * 2);
+      const timedEscape = (owner.releaseTimer || 0) >= DRIBBLING.releaseSeconds
+        && (!activeRecovery || beyondRecovery);
       if (deterministicError || timedEscape) {
         this.emit({ type: 'possessionLost', player: owner, reason: deterministicError ? 'controlError' : 'distanceHysteresis', distance, time: owner.releaseTimer || 0 });
         this.ballOwner = null;
         this.possessionTeam = null;
         owner.releaseTimer = 0;
+        owner.controlTarget = null;
+        owner.possessionStartedAt = null;
+        owner.controlCooldown = Math.max(owner.controlCooldown || 0, 0.22);
       } else {
+        if (owner.possessionStartedAt == null) owner.possessionStartedAt = this.time;
         // Wind-up/plant remains the same possession inside the hysteresis
         // region; it never bypasses the configured distance/time escape rule.
         this.dribbling.updateOwner(this, owner, dt);
@@ -767,18 +800,39 @@ export class Match {
       }
     }
 
-    const ballSpeed = ball.velocity.length();
-    // Capture is evaluated only on a real gait/contact event. Sorting by
-    // distance then id makes simultaneous contacts deterministic.
-    const candidates = this.players.filter((player) => player.animationContact && player.fall <= 0 && player.recovering <= 0)
-      .map((player) => ({ player, distance: distance2D(player.position, ball.position) }))
+    const ballSpeed = Math.hypot(ball.velocity.x, ball.velocity.z);
+    const captureReach = DRIBBLING.captureRadius + Math.min(0.16, ballSpeed * dt);
+    // First touch is evaluated at 120 Hz, not only when the animation happens
+    // to wrap. Otherwise a pass can cross the foot region between two gait
+    // events and appear to be uncontrollable. The radial check below prevents
+    // this window from capturing a ball that is already leaving the player.
+    const candidates = this.players.filter((player) => {
+      // A kick commits before ball.step. No nearby player may recapture it in
+      // that same contact step; the short ignore window also prevents a pass
+      // from being cancelled by the continuous first-touch improvement.
+      if (ball.ignoreTime > 0) return false;
+      if (player.fall > 0 || player.recovering > 0 || (player.controlCooldown || 0) > 0) return false;
+      const distance = distance2D(player.position, ball.position);
+      if (distance > captureReach || ball.position.y > DRIBBLING.captureHeight) return false;
+      const previousDistance = distance2D(player.position, ball.previousPosition);
+      const entering = previousDistance > DRIBBLING.captureRadius;
+      const closeControl = distance <= DRIBBLING.captureRadius * 0.72;
+      return player.animationContact || entering || closeControl;
+    }).map((player) => ({ player, distance: distance2D(player.position, ball.position) }))
       .sort((a, b) => a.distance - b.distance || a.player.id - b.player.id);
     for (const { player, distance } of candidates) {
       if (this.freeKickTimer > 0 && player.team !== this.possessionTeam) continue;
       const kickAction = player.action && ['shot', 'finesse', 'power', 'low', 'pass', 'through', 'chip', 'cross', 'clearance', 'tackle'].includes(player.action.type);
-      if (kickAction || distance > DRIBBLING.captureRadius || ball.position.y > DRIBBLING.captureHeight) continue;
+      if (kickAction || distance > captureReach || ball.position.y > DRIBBLING.captureHeight) continue;
       const metrics = this.dribbling.metrics(player, ball);
-      if (metrics.forward < 0.02 && distance > 0.42) continue;
+      if (metrics.forward < -0.15 && distance > 0.65 && !player.animationContact) continue;
+      if (!player.animationContact && distance > 0.0001) {
+        const radialX = (ball.position.x - player.position.x) / distance;
+        const radialZ = (ball.position.z - player.position.z) / distance;
+        const relativeRadialSpeed = (ball.velocity.x - player.velocity.x) * radialX
+          + (ball.velocity.z - player.velocity.z) * radialZ;
+        if (relativeRadialSpeed > 2.2 && distance > DRIBBLING.captureRadius * 0.72) continue;
+      }
       const pressure = this.dribbling.pressureOn(player, this);
       const fatigue = 1 - clamp(player.stamina, 0, 1);
       const speedLimit = DRIBBLING.maxCaptureSpeed * (0.72 + player.skill * 0.48) * (1 - fatigue * 0.15);
@@ -787,12 +841,15 @@ export class Match {
         && (ballSpeed >= 6.8 || ball.velocity.z * keeperOwnGoalZ > 0.15);
       if (keeperBlocked || ballSpeed > speedLimit) continue;
       const balance = clamp(player.balance ?? 1, 0, 1);
-      const absorption = clamp(DRIBBLING.firstTouchAbsorb + (1 - player.skill) * 0.08
-        + pressure * 0.025 - balance * 0.02, 0.60, 0.80);
+      const absorption = clamp(DRIBBLING.firstTouchAbsorb + (1 - player.skill) * 0.06
+        + pressure * 0.02 - balance * 0.02 + clamp(ballSpeed / 30, 0, 1) * 0.02, 0.60, 0.82);
       ball.velocity.multiplyScalar(1 - absorption);
       this.ballOwner = player;
       this.possessionTeam = player.team;
       player.firstTouch = DRIBBLING.firstTouchTime;
+      player.controlTarget = null;
+      player.possessionStartedAt = this.time;
+      player.controlCooldown = 0;
       player.heavyTouch = 0;
       player.touchCooldown = 0;
       player.releaseTimer = 0;
@@ -801,6 +858,7 @@ export class Match {
       this.emit({
         type: 'possession', player, team: player.team, distance, absorption,
         incomingSpeed: ballSpeed, contactSide: player.contactSide, position: ball.position.clone(),
+        captureMode: player.animationContact ? 'gait-contact' : 'continuous-foot-window',
       });
       // Explicit user switching only: possession never changes controlledId.
       return;
@@ -809,6 +867,18 @@ export class Match {
   }
 
   _ballEvent(event) {
+    if (event.type === 'playerContact' && this.ballOwner && event.player !== this.ballOwner
+      && event.strength > 1.8) {
+      // A genuine player deflection ends close control; the recovery spring
+      // must not erase the contact response on the following fixed step.
+      const owner = this.ballOwner;
+      this.ballOwner = null;
+      this.possessionTeam = null;
+      owner.controlTarget = null;
+      owner.possessionStartedAt = null;
+      owner.controlCooldown = Math.max(owner.controlCooldown || 0, 0.30);
+      this.emit({ type: 'possessionLost', player: owner, reason: 'deflection', distance: distance2D(owner.position, this.ball.position), time: 0 });
+    }
     if (event.type === 'goal') {
       if (this.state === 'demo') {
         this.emit({ type: 'demoGoal', position: event.position });

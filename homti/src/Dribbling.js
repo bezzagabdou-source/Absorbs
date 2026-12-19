@@ -11,8 +11,10 @@ const _steer = new THREE.Vector3();
 const _velDir = new THREE.Vector3();
 
 /**
- * Deterministic close control. The spring is a force, never a parent/attachment;
- * impulses are emitted only by the same gait-contact clock used by the view.
+ * Deterministic foot-based close control. The spring is a force, never a
+ * parent/attachment; impulses are emitted by the same gait-contact clock used
+ * by the view. A bounded recovery force exists only while the carrier is
+ * actively moving and the ball is still slow enough to be played.
  */
 export class DribblingSystem {
   // Kept as an ignored legacy argument so old integrations do not break.
@@ -64,6 +66,18 @@ export class DribblingSystem {
     return { distance, forward, lateral, inside };
   }
 
+  /** True only for a short, active recovery—not a permanent ownership magnet. */
+  recoveryActive(owner, ball) {
+    const distance = distance2D(owner.position, ball.position);
+    const playerSpeed = Math.hypot(owner.velocity.x, owner.velocity.z);
+    const ballSpeed = Math.hypot(ball.velocity.x, ball.velocity.z);
+    return distance <= DRIBBLING.releaseDistance + DRIBBLING.recoveryMargin
+      && ball.position.y <= DRIBBLING.captureHeight
+      && ballSpeed <= DRIBBLING.maxRecoverySpeed
+      && (playerSpeed > 0.25 || owner.desired.lengthSq() > 0.04)
+      && (owner.controlCooldown || 0) <= 0;
+  }
+
   updateOwner(match, owner, dt) {
     const ball = match.ball;
     const speed = Math.hypot(owner.velocity.x, owner.velocity.z);
@@ -74,11 +88,15 @@ export class DribblingSystem {
     owner.heavyTouch = Math.max(0, (owner.heavyTouch || 0) - dt);
     const firstTouch = owner.firstTouch > 0;
     const metrics = this.metrics(owner, ball);
+    const recovering = metrics.distance > DRIBBLING.controlRadius && this.recoveryActive(owner, ball);
     owner.controlDistance = metrics.distance;
     owner.controlForward = metrics.forward;
     owner.controlLateral = metrics.lateral;
-    owner.footBallDistance = Math.max(0, metrics.distance - 0.24);
-    owner.controlState = metrics.inside ? 'CONTROL' : metrics.distance > DRIBBLING.releaseDistance ? 'LOOSE' : 'RECOVER';
+    const actualFootSide = owner.contactSide === 'Left' ? -1 : owner.contactSide === 'Right' ? 1 : 0;
+    const footX = owner.position.x + Math.sin(owner.facing) * 0.43 + Math.cos(owner.facing) * actualFootSide * 0.16;
+    const footZ = owner.position.z + Math.cos(owner.facing) * 0.43 - Math.sin(owner.facing) * actualFootSide * 0.16;
+    owner.footBallDistance = Math.hypot(footX - ball.position.x, footZ - ball.position.z);
+    owner.controlState = metrics.inside ? 'CONTROL' : recovering ? 'RECOVER' : metrics.distance > DRIBBLING.releaseDistance ? 'LOOSE' : 'RECOVER';
 
     _forward.set(Math.sin(owner.facing), 0, Math.cos(owner.facing));
     // Steering heading: where the user is pushing the stick (blended with the
@@ -93,7 +111,7 @@ export class DribblingSystem {
     }
     _right.set(_forward.z, 0, -_forward.x);
     let touchAhead = clamp(
-      DRIBBLING.touchAhead + speed * DRIBBLING.speedTouchAhead + owner.skill * 0.06,
+      DRIBBLING.touchAhead + speed * DRIBBLING.speedTouchAhead + owner.skill * 0.04,
       DRIBBLING.innerControlRadius,
       DRIBBLING.maxTouchAhead,
     );
@@ -106,6 +124,11 @@ export class DribblingSystem {
     if (heavy) owner.heavyTouch = Math.max(owner.heavyTouch, 0.28);
     if (owner.heavyTouch > 0) touchAhead = Math.min(1.0, touchAhead + DRIBBLING.heavyTouchDistance);
     _target.copy(owner.position).addScaledVector(_forward, touchAhead);
+    // Alternate the target between the two boots instead of pulling toward an
+    // invisible point at the player's centre. The target itself is damped so a
+    // foot switch or a sharp stick change cannot snap the ball sideways.
+    const footSide = owner.contactSide === 'Left' ? -1 : owner.contactSide === 'Right' ? 1 : 0;
+    _target.addScaledVector(_right, footSide * DRIBBLING.footOffset);
     if (owner.shielding) {
       // Keep the ball tight and on the far side from the nearest opponent.
       let near = null; let nd = PRO.shieldRadius;
@@ -121,35 +144,43 @@ export class DribblingSystem {
       }
     }
     _target.y = ball.radius;
+    if (!owner.controlTarget || owner.controlTarget.distanceToSquared(_target) > 9) owner.controlTarget = _target.clone();
+    else owner.controlTarget.lerp(_target, 1 - Math.exp(-DRIBBLING.targetDamping * dt));
+    _target.copy(owner.controlTarget);
 
-    // Only the actual foot/control region receives the soft spring and speed
-    // cap. The larger release hysteresis must never become a 1.35 m magnet.
-    const controlRegion = metrics.distance <= DRIBBLING.controlRadius
+    // The normal spring acts in the foot region. The wider recovery region is
+    // available only during active movement and never applies to a fast loose
+    // ball, a tackle, a shot, or a stationary stale ownership record.
+    const controlRegion = (metrics.distance <= DRIBBLING.controlRadius || recovering)
       && ball.position.y <= DRIBBLING.captureHeight;
     if (controlRegion) {
-      const spring = DRIBBLING.spring + owner.skill * DRIBBLING.skillSpring;
+      const spring = recovering
+        ? DRIBBLING.recoverySpring + owner.skill * 4
+        : DRIBBLING.spring + owner.skill * DRIBBLING.skillSpring;
+      const damping = recovering ? DRIBBLING.recoveryDamping : DRIBBLING.damping;
       _acceleration.set(
-        (_target.x - ball.position.x) * spring - (ball.velocity.x - owner.velocity.x) * DRIBBLING.damping,
+        (_target.x - ball.position.x) * spring - (ball.velocity.x - owner.velocity.x) * damping,
         0,
-        (_target.z - ball.position.z) * spring - (ball.velocity.z - owner.velocity.z) * DRIBBLING.damping,
+        (_target.z - ball.position.z) * spring - (ball.velocity.z - owner.velocity.z) * damping,
       );
       if (steered && speed > 0.8) {
         // Quick direction change: the ball is dragged around with the foot.
         const bvx = ball.velocity.x - owner.velocity.x;
         const bvz = ball.velocity.z - owner.velocity.z;
         const mismatch = clamp(Math.hypot(bvx, bvz) / Math.max(1, speed), 0, 1.5);
-        _acceleration.x -= bvx * DRIBBLING.cutAssist * mismatch * 0.25;
-        _acceleration.z -= bvz * DRIBBLING.cutAssist * mismatch * 0.25;
+        const cutScale = recovering ? 0.16 : 0.25;
+        _acceleration.x -= bvx * DRIBBLING.cutAssist * mismatch * cutScale;
+        _acceleration.z -= bvz * DRIBBLING.cutAssist * mismatch * cutScale;
       }
       if (_acceleration.length() > DRIBBLING.maxAcceleration) _acceleration.setLength(DRIBBLING.maxAcceleration);
       ball.velocity.addScaledVector(_acceleration, dt);
     }
 
-    // The horizontal cap is relative to the player's current speed, rather
-    // than the old speed + 3.2 m/s impulse that caused possession escapes.
+    // Cap ordinary dribbling relative to the player's speed. Recovery uses the
+    // spring/damper instead of instantly deleting a deflection's momentum.
     const horizontalSpeed = Math.hypot(ball.velocity.x, ball.velocity.z);
-    const maximum = Math.max(0.05, speed * DRIBBLING.ballSpeedRatio);
-    if (controlRegion && horizontalSpeed > maximum && horizontalSpeed > 0) {
+    const maximum = Math.max(0.28, speed * DRIBBLING.ballSpeedRatio);
+    if (controlRegion && !recovering && horizontalSpeed > maximum && horizontalSpeed > 0) {
       const scale = maximum / horizontalSpeed;
       ball.velocity.x *= scale;
       ball.velocity.z *= scale;
@@ -159,20 +190,20 @@ export class DribblingSystem {
       && ['shot', 'finesse', 'power', 'low', 'pass', 'through', 'chip', 'cross', 'clearance'].includes(owner.action.type);
     // Plant/wind-up may use the soft control spring, but cannot emit a second
     // dribble impulse before the shooting contact capsule commits the kick.
-    if (!owner.animationContact || !metrics.inside || preparingKick) return;
+    if (!owner.animationContact || !metrics.inside || preparingKick || recovering) return;
 
     // Contact-point error is geometric: boot offset, body angle, pressure,
     // balance and speed all contribute; there is no dice roll or random walk.
-    const contactOffset = metrics.lateral - DRIBBLING.touchSide;
+    const contactOffset = metrics.lateral - DRIBBLING.touchSide * footSide;
     const balance = clamp(owner.balance ?? 1, 0, 1);
-    const error = Math.min(0.16,
+    const error = Math.min(0.14,
       DRIBBLING.skillError * (1 - owner.skill)
       + DRIBBLING.speedError * speed + DRIBBLING.pressureError * pressure
       + DRIBBLING.fatigueError * fatigue + (1 - balance) * 0.08
-      + Math.abs(contactOffset) * 0.08 + (firstTouch ? 0.025 : 0));
+      + Math.abs(contactOffset) * 0.08 + (firstTouch ? 0.018 : 0));
     const errorDirection = Math.sign(contactOffset) || (owner.id % 2 === 0 ? 1 : -1);
     const lateral = errorDirection * error * (owner.feintGrace > 0 ? DRIBBLING.feintErrorReduction : 1);
-    const touchForce = Math.min(DRIBBLING.touchImpulse, 0.16 + speed * 0.12 + owner.skill * 0.08);
+    const touchForce = Math.min(DRIBBLING.touchImpulse, 0.12 + speed * 0.10 + owner.skill * 0.07);
     ball.velocity.addScaledVector(_forward, touchForce * (heavy ? 1.2 : 1));
     ball.velocity.addScaledVector(_right, lateral);
     const capped = Math.hypot(ball.velocity.x, ball.velocity.z);

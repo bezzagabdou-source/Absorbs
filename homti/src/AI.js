@@ -115,7 +115,7 @@ function formationTarget(player, match, out) {
   const compact = shape.compactness ?? AI.lineCompactness;
   const width = shape.width ?? AI.width;
   const depth = shape.depth ?? AI.depth;
-  const roleDepth = slot.role === 'DEF' ? 4.5 : slot.role === 'MID' ? 6 : 7.5;
+  const roleDepth = slot.role === 'DEF' ? 6 : slot.role === 'MID' ? 8 : 10;
   let x = (slot.x ?? slot.lane * width) * side + match.ball.position.x * 0.18 * compact;
   let z = (slot.z ?? (-FIELD.halfLength + 2.2 + (slot.line || 0) * depth)) * side
     + ballAdvance * side * roleDepth * compact;
@@ -249,19 +249,23 @@ export class FootballAI {
       if (pressIndex === 0) {
         player.aiState = 'PRESS';
         _target.copy(owner?.position || match.ball.position);
-        setDesired(player, _target, MOVEMENT.sprintSpeed * 0.92, match, dt);
+        setDesired(player, _target, MOVEMENT.sprintSpeed * AI.pressSpeedRatio, match, dt);
         const tackleDistance = owner ? distance2D(player.position, owner.position) : Infinity;
         const tackleScore = (1.42 - tackleDistance) + player.skill * 0.22
           + Math.hypot(player.velocity.x, player.velocity.z) * 0.025;
-        if (owner && tackleDistance < 1.42 && tackleDistance > 0.55 && !player.action
+        // The short reception grace protects the human carrier from an
+        // unavoidable instant tackle. AI-vs-AI carriers still contest normally.
+        const possessionGrace = owner?.id === match.controlledId && owner.possessionStartedAt != null
+          && match.time - owner.possessionStartedAt < AI.tackleGrace;
+        if (owner && !possessionGrace && tackleDistance < AI.tackleRange && tackleDistance > AI.tackleMinDistance && !player.action
           && player.touchCooldown <= 0 && player.tackleCooldown <= 0 && match.freeKickTimer <= 0
           && owner.fall <= 0 && tackleScore > 0.18) {
           const aimX = owner.position.x - player.position.x;
           const aimZ = owner.position.z - player.position.z;
-          match.shooting.start(player, 'tackle', { power: 0.76, aimX, aimZ });
+          match.shooting.start(player, 'tackle', { power: 0.62, aimX, aimZ });
           match.stats[player.team].tackles += 1;
-          player.touchCooldown = 0.85 + player.skill * 0.25;
-          player.tackleCooldown = 2.2 + player.skill * 0.8;
+          player.touchCooldown = 0.95 + player.skill * 0.25;
+          player.tackleCooldown = 2.6 + player.skill * 0.8;
           player.lastDecision = { type: 'tackle', score: tackleScore, time: match.time };
         }
       } else if (pressIndex === 1) {
@@ -374,22 +378,25 @@ export class FootballAI {
     const pressure = clamp(1 - pressureDistance / 3, 0, 1);
     const roleShot = player.role === 'FWD' ? 0.20 : player.role === 'DEF' ? -0.42 : 0;
     const rolePass = player.role === 'DEF' ? 0.30 : player.role === 'MID' ? 0.18 : 0;
-    const shotRange = FIELD.halfLength * 0.76;
-    const shotScore = AI.shotWeight * (1.22 - goalDistance / (FIELD.halfLength * 1.10) + player.skill * 0.38
+    const shotRange = Math.min(AI.shotRange, FIELD.halfLength * 0.68);
+    const shotScore = AI.shotWeight * (1.22 - goalDistance / Math.max(18, shotRange * 1.10) + player.skill * 0.38
       + roleShot - pressure * 0.62 - Math.abs(player.position.x) / FIELD.halfWidth * 0.22);
     const passes = match.shooting.passOptions(player, match);
     const bestPass = passes[0];
     // Judge the actual lane and receiver, rather than letting a long shot or a
     // double-counted goal-distance penalty suppress every pass.
-    const passScore = bestPass ? AI.passWeight * (0.82 + rolePass + bestPass.laneClear * 1.32
+    const passScore = bestPass ? AI.passWeight * (0.68 + rolePass + bestPass.laneClear * 1.15
       + clamp(bestPass.forward / 14, -0.25, 0.45) * 0.30 - pressure * 0.18
+      + clamp(bestPass.score * 0.08, -0.55, 0.35)
       - Math.max(0, bestPass.distance - 18) * 0.025) : -Infinity;
     const space = clamp((FIELD.halfLength - Math.abs(player.position.z)) / FIELD.halfLength, 0, 1);
     const dribbleScore = AI.dribbleWeight * (0.34 + space * 0.38 + player.skill * 0.18 - pressure * 0.90);
     const options = [
       { type: 'shot', score: goalDistance < shotRange ? shotScore : -Infinity,
-        shotType: goalDistance < 9 && player.role === 'FWD' && player.skill > 0.72 ? 'finesse' : goalDistance > 14 ? 'low' : 'shot' },
-      { type: 'pass', score: passScore, mate: bestPass?.player, passType: bestPass && Math.abs(bestPass.player.position.x) > FIELD.halfWidth * 0.68 ? 'cross' : pressureDistance < 1.5 && bestPass?.forward > 2 ? 'through' : 'pass', power: clamp((bestPass?.distance || 8) / 20, 0.35, 0.9) },
+        shotType: goalDistance < 9 && player.role === 'FWD' && player.skill > 0.72
+          ? 'finesse'
+          : goalDistance > shotRange * 0.58 ? 'low' : 'shot' },
+      { type: 'pass', score: passScore, mate: bestPass?.player, passType: bestPass && Math.abs(bestPass.player.position.x) > FIELD.halfWidth * 0.68 ? 'cross' : pressureDistance < 1.5 && bestPass?.forward > 2 ? 'through' : 'pass', power: clamp((bestPass?.distance || 8) / 30, 0.35, 0.9) },
       { type: 'dribble', score: dribbleScore },
     ];
     // Hysteresis favors the previous utility only by a small explicit margin.

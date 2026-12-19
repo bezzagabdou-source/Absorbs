@@ -48,6 +48,8 @@ export function runReceptionStress(count = 100) {
   let receptions = 0;
   let maxRemainingRatio = 0;
   let totalAbsorption = 0;
+  let minAbsorption = Infinity;
+  let maxAbsorption = 0;
   for (let index = 0; index < count; index += 1) {
     const match = isolatedMatch(100 + index);
     const team = index % 2;
@@ -84,6 +86,8 @@ export function runReceptionStress(count = 100) {
       receptions += 1;
       contactSides.add(reception.contactSide);
       totalAbsorption += reception.absorption;
+      minAbsorption = Math.min(minAbsorption, reception.absorption);
+      maxAbsorption = Math.max(maxAbsorption, reception.absorption);
       maxRemainingRatio = Math.max(maxRemainingRatio, absorptionRatio);
     }
     if (!reception || match.ballOwner !== player || !(absorptionRatio < 0.55)
@@ -105,6 +109,8 @@ export function runReceptionStress(count = 100) {
     failures,
     contactSides: [...contactSides].sort(),
     averageAbsorption: count ? totalAbsorption / count : 0,
+    minAbsorption,
+    maxAbsorption,
     maxRemainingRatio,
   };
 }

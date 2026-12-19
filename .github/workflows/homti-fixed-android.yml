@@ -61,7 +61,7 @@ jobs:
         run: npm run homti:smoke
       - name: Verify settings persistence and offline play
         run: npm run homti:offline
-      - name: Assemble Android versionCode 3 direction-fix APK
+      - name: Assemble Android versionCode 4 close-control APK
         working-directory: homti
         run: ./gradlew assembleDebug --console=plain --stacktrace
       - name: Verify actual APK package and version with aapt2
@@ -73,7 +73,7 @@ jobs:
           test -n "$APK"
           BADGING=$("$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$APK")
           printf '%s\n' "$BADGING" > test-results/apk-badging.txt
-          IDENTITY=$(printf '%s\n' "$BADGING" | grep -F "package: name='dz.homti.game.debug' versionCode='3' versionName='0.2.1'")
+          IDENTITY=$(printf '%s\n' "$BADGING" | grep -F "package: name='dz.homti.game.debug' versionCode='4' versionName='0.3.0'")
           printf '%s\n' "$IDENTITY" | tee test-results/apk-identity.txt
           printf '%s\n' "$IDENTITY" >> "$GITHUB_STEP_SUMMARY"
       - name: Verify packaged assets byte-match the tested build
@@ -90,17 +90,24 @@ jobs:
             cmp "$VERIFY_DIR/$FILE" "../public/homti/$FILE"
             echo "byte-match: $FILE"
           done
-          grep -F '"version": "0.2.1"' "$VERIFY_DIR/build-info.json"
+          unzip -p "$APK" "assets/www/assets/models/props/football/soccer-ball.glb" > "$VERIFY_DIR/soccer-ball.glb"
+          cmp "$VERIFY_DIR/soccer-ball.glb" "../public/homti/assets/models/props/football/soccer-ball.glb"
+          echo "byte-match: licensed football GLB"
+          grep -F '"version": "0.3.0"' "$VERIFY_DIR/build-info.json"
           grep -q 'selectControlledByIndex' "$VERIFY_DIR/game.js"
           grep -q 'manual-only' "$VERIFY_DIR/game.js"
+          grep -q 'continuous-foot-window' "$VERIFY_DIR/game.js"
+          grep -q 'licensed-32-panel-football' "$VERIFY_DIR/game.js"
           grep -F '"directionModel": "screen-relative-v1"' "$VERIFY_DIR/build-info.json"
+          grep -F '"width": 50' "$VERIFY_DIR/build-info.json"
+          grep -F '"length": 80' "$VERIFY_DIR/build-info.json"
           if grep -q 'pendingReceiver' "$VERIFY_DIR/game.js"; then
             echo 'Obsolete automatic follow-pass control is still packaged' >&2
             exit 1
           fi
           {
             echo 'Packaged game.js/index.html/styles.css/build-info.json/manifest.webmanifest byte-match the tested public build.'
-            echo 'Manual selection and screen-relative direction marker are present; obsolete pendingReceiver follow-pass code is absent.'
+            echo 'Manual selection, screen-relative direction, continuous reception and the licensed football are present; obsolete pendingReceiver follow-pass code is absent.'
             sha256sum "$APK"
           } | tee test-results/apk-verification.txt
           cat test-results/apk-verification.txt >> "$GITHUB_STEP_SUMMARY"
@@ -131,21 +138,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          RELEASE_TAG="homti-0-2-1-direction-fix"
-          APK_NAME="homti-0.2.1-direction-fix.apk"
+          RELEASE_TAG="homti-0-3-0-close-control"
+          APK_NAME="homti-0.3.0-close-control.apk"
           APK=$(ls homti/app/build/outputs/apk/debug/*.apk | head -1)
           test -n "$APK"
           cp "$APK" "$APK_NAME"
           APK_SHA=$(sha256sum "$APK_NAME" | cut -d' ' -f1)
-          NOTES="HOMTI 0.2.1 — Android versionCode 3 — source ${GITHUB_SHA}. DIRECTION FIX: left/right now follow the playable camera for both teams; movement, passing and shooting share one screen-to-world conversion. Normal and jockey movement, bounded 180-degree turns, close/broadcast cameras and real touch direction have regression coverage. MANUAL-ONLY CONTROL IS PRESERVED: passing, possession, proximity, AI and restarts never change the selected player. Direct squad buttons, fixed-order SWITCH including GK and keyboard 1–5 remain explicit. Actual APK aapt2 identity (dz.homti.game.debug, versionCode 3, versionName 0.2.1) and packaged-asset byte comparisons passed. APK SHA-256: ${APK_SHA}. CI: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. Browser/CI validation is not physical-device certification; please test the update on your phone."
+          NOTES="HOMTI 0.3.0 — Android versionCode 4 — source ${GITHUB_SHA}. CLOSE CONTROL: 50 × 80 m pitch; licensed 32-panel PBR football with embedded leather maps and bundled Meshopt decoding; continuous first-touch reception with 0.60–0.82 absorption; bounded active recovery and a short kick-recapture lockout; range-aware autonomous passing/shooting; road-tile footprints excluded from turf. MANUAL-ONLY CONTROL IS PRESERVED: passing, possession, proximity, AI and restarts never change the selected player. Direct squad buttons, fixed-order SWITCH including GK and keyboard 1–5 remain explicit. Actual APK aapt2 identity (dz.homti.game.debug, versionCode 4, versionName 0.3.0) and packaged-asset byte comparisons, including the football GLB, passed. APK SHA-256: ${APK_SHA}. CI: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. Browser/CI validation is not physical-device certification; please test the update on your phone."
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
             gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
-              --title "HOMTI 0.2.1 — Direction Fix" \
+              --title "HOMTI 0.3.0 — Close Control" \
               --prerelease \
               --notes "$NOTES"
           gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --title "HOMTI 0.2.1 — Direction Fix" --prerelease --notes "$NOTES"
+            --target "$GITHUB_SHA" --title "HOMTI 0.3.0 — Close Control" --prerelease --notes "$NOTES"
           gh release upload "$RELEASE_TAG" "$APK_NAME" --repo "$GITHUB_REPOSITORY" --clobber
           echo "APK_DOWNLOAD=https://github.com/$GITHUB_REPOSITORY/releases/download/${RELEASE_TAG}/${APK_NAME}"
           echo "APK_SHA256=${APK_SHA}"

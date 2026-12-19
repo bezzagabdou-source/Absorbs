@@ -9,6 +9,7 @@
 - **Cairo font** — SIL Open Font License 1.1; see `LICENSES/Cairo-OFL.txt` and the font files' bundled `OFL.txt`.
 - **Kenney Animated Characters Protagonists (bundled licence: 1.1)** — CC0 1.0. The real FBX character, Idle/Run/Jump FBX clips and character textures are not procedural or generated stand-ins. See `LICENSES/Kenney-Animated-Characters-CC0.txt` and `assets/docs/Kenney-Animated-Characters-License.txt`.
 - **Kenney environment packs** — Retro Urban Kit, Car Kit, City Kit Roads, Minigolf Kit, Modular Buildings and Space Kit; CC0 1.0. See `LICENSES/Kenney-Environment-CC0.txt`.
+- **32-panel PBR football** — unchanged `soccer-ball-hd.glb` bytes from `zotoio/zoto-viz` commit `cca3418db74edfde04de99a808eaf5dd1b52443d`, renamed locally to `assets/models/props/football/soccer-ball.glb`. See `assets/docs/Football-Source.txt`, `LICENSES/Zoto-Viz-MIT.txt`, the upstream asset notice and `LICENSES/Poly-Haven-Leather-White-CC0.txt` for the original-model and Leather White provenance. The bundled Meshopt decoder is MIT; see `LICENSES/Meshopt-MIT.txt`.
 
 Kenney's official pack pages are listed in `ASSETS_REPORT.md`. CC0 legal text:
 https://creativecommons.org/publicdomain/zero/1.0/ . Attribution is appreciated;

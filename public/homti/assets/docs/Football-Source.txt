@@ -1,0 +1,28 @@
+HOMTI FOOTBALL — EXACT SOURCE AND INTEGRITY RECORD
+
+Runtime file: models/props/football/soccer-ball.glb
+Upstream file: plugins/src/rocket-car-soccer/assets/soccer-ball-hd.glb
+Upstream repository: https://github.com/zotoio/zoto-viz
+Source commit: cca3418db74edfde04de99a808eaf5dd1b52443d
+Exact source URL: https://github.com/zotoio/zoto-viz/blob/cca3418db74edfde04de99a808eaf5dd1b52443d/plugins/src/rocket-car-soccer/assets/soccer-ball-hd.glb
+Upstream Git blob SHA-1: 9b56a69692cade168810a9fcd0d957d4f5212d48
+Bytes: 76124
+SHA-256: ea48c597851c4d8efd1c029ad9e1697365b019fcb8636ca629c3e6ba03e9cc9f
+
+The bytes are unchanged; only the local filename and directory changed.
+The model is an original 32-panel stitched leather football (12 black
+pentagons and 20 white hexagons), with two PBR materials, embedded normal
+and ORM textures, clearcoat, and EXT_meshopt_compression. It has no brand,
+team, league, FIFA or eFootball logos. HOMTI normalizes its rendered bounds
+to the regulation physics diameter and applies a documented readability
+scale; it does not replace the authored materials with a procedural texture.
+
+License evidence:
+- Repository MIT notice: ../../LICENSES/Zoto-Viz-MIT.txt
+- Upstream asset/provenance notice: Zoto-Viz-Rocket-Car-Soccer-ASSETS.md
+- Poly Haven Leather White CC0 notice: ../../LICENSES/Poly-Haven-Leather-White-CC0.txt
+- Meshopt decoder MIT notice: ../../LICENSES/Meshopt-MIT.txt
+
+The decoder is imported from the already bundled Three.js r187 addons and
+is included in game.js by the offline build. No remote model, texture, decoder,
+FIFA/eFootball code, or proprietary asset is used at runtime.

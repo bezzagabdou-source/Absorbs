@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Match } from '../src/Match.js';
-import { FIELD, GOALKEEPER, PHYSICS } from '../src/config.js';
+import { AI, FIELD, GOALKEEPER, PHYSICS } from '../src/config.js';
 
 function playing(seed = 17) {
   const match = new Match({ seed });
@@ -14,7 +14,7 @@ function playing(seed = 17) {
 test('AI carrier shoots when close to goal', () => {
   const match = playing();
   const striker = match.players.find((p) => p.team === 0 && p.role === 'FWD');
-  striker.position.set(0, 0, 18);
+  striker.position.set(0, 0, FIELD.halfLength - 12);
   striker.aiTimer = 0;
   striker.action = null;
   match.ballOwner = striker;
@@ -23,6 +23,75 @@ test('AI carrier shoots when close to goal', () => {
   match.ai.update(match, PHYSICS.fixedDt, null);
   assert.equal(striker.aiState, 'ATTACK');
   assert.equal(striker.action?.type, 'shot');
+});
+
+test('autonomous shot utility has a real low-shot band and a hard range limit', () => {
+  const match = playing();
+  const striker = match.players.find((player) => player.team === 0 && player.role === 'FWD');
+  striker.skill = 0.9;
+  striker.utilityChoice = null;
+  const shotRange = Math.min(AI.shotRange, FIELD.halfLength * 0.68);
+  const shotAt = (goalDistance) => {
+    striker.position.set(0, 0, FIELD.halfLength - goalDistance);
+    return match.ai._utilityOptions(striker, match, goalDistance, 99)
+      .find((option) => option.type === 'shot');
+  };
+  assert.equal(shotAt(8).shotType, 'finesse');
+  assert.equal(shotAt(12).shotType, 'shot');
+  const low = shotAt(shotRange * 0.8);
+  assert.equal(low.shotType, 'low');
+  assert.ok(Number.isFinite(low.score));
+  assert.equal(shotAt(shotRange + 0.01).score, -Infinity);
+});
+
+test('the selected pass utility incorporates the pass option score', () => {
+  const match = playing();
+  const striker = match.players.find((player) => player.team === 0 && player.role === 'FWD');
+  const mate = match.players.find((player) => player.team === 0 && player.role === 'MID');
+  striker.utilityChoice = null;
+  const original = match.shooting.passOptions;
+  try {
+    const passScore = (score) => {
+      match.shooting.passOptions = () => [{ player: mate, laneClear: 0.5, forward: 4, distance: 10, score }];
+      return match.ai._utilityOptions(striker, match, 20, 99)
+        .find((option) => option.type === 'pass').score;
+    };
+    const poor = passScore(-20);
+    const good = passScore(20);
+    assert.ok(good > poor + 0.5, JSON.stringify({ poor, good }));
+  } finally {
+    match.shooting.passOptions = original;
+  }
+});
+
+test('reception grace protects only the explicit human carrier for a bounded time', () => {
+  const match = playing();
+  const owner = match.players.find((player) => player.team === 0 && player.role === 'MID');
+  const defender = match.players.find((player) => player.team === 1 && player.role === 'DEF');
+  owner.position.set(0, 0, 0);
+  owner.fall = 0;
+  owner.possessionStartedAt = match.time;
+  defender.position.set(1.2, 0, 0);
+  defender.action = null;
+  defender.touchCooldown = 0;
+  defender.tackleCooldown = 0;
+  match.ballOwner = owner;
+  match.ball.position.copy(owner.position);
+  match.freeKickTimer = 0;
+  match.controlledId = owner.id;
+  const pressers = [[], [defender]];
+  match.ai._decide(defender, match, pressers, PHYSICS.fixedDt);
+  assert.equal(defender.action, null, 'no unavoidable instant tackle on human reception');
+  match.time += AI.tackleGrace;
+  match.ai._decide(defender, match, pressers, PHYSICS.fixedDt);
+  assert.equal(defender.action?.type, 'tackle', 'grace expires');
+  defender.action = null;
+  defender.touchCooldown = 0;
+  defender.tackleCooldown = 0;
+  match.controlledId = null;
+  owner.possessionStartedAt = match.time;
+  match.ai._decide(defender, match, pressers, PHYSICS.fixedDt);
+  assert.equal(defender.action?.type, 'tackle', 'AI-vs-AI reception has no human-only grace');
 });
 
 test('only the nearest defender presses while others mark or hold formation', () => {

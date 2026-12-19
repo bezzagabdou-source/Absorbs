@@ -12,7 +12,7 @@ export class CameraDirector {
   constructor(camera) {
     this.camera = camera;
     this.camera.near = 0.08;
-    this.camera.far = 180;
+    this.camera.far = Math.max(220, FIELD.halfLength * 5);
     this.camera.updateProjectionMatrix();
     this.mode = 'close';
     this.zoom = 1;
@@ -57,11 +57,11 @@ export class CameraDirector {
     this.targetFov = CAMERA.closeFov;
 
     if (match.state === 'demo' || match.state === 'menu') {
-      const radius = 38;
-      _desired.set(Math.sin(this.menuAngle) * radius, 16.5, Math.cos(this.menuAngle) * radius);
+      const radius = FIELD.halfLength + 10;
+      _desired.set(Math.sin(this.menuAngle) * radius, 22, Math.cos(this.menuAngle) * radius);
       _look.set(0, 1.0, 0);
       this.targetDistance = radius;
-      this.targetHeight = 16.5;
+      this.targetHeight = 22;
       this.targetFov = CAMERA.broadcastFov;
       positionLambda = 1.8;
       lookLambda = 2.2;
@@ -178,7 +178,7 @@ export class CameraDirector {
     let lambda = 5;
     if (wide) {
       const sideX = replay.focus && replay.focus.x > 0 ? -1 : 1;
-      _desired.set(sideX * 24, 8.2, clamp(ball.z * 0.92, -24, 24));
+      _desired.set(sideX * (FIELD.halfWidth + 8), 10.5, clamp(ball.z * 0.92, -FIELD.halfLength + 4, FIELD.halfLength - 4));
       _look.set(ball.x * 0.7, 0.8, ball.z);
       this.targetFov = 44;
     } else if (replay.kind === 'goal') {

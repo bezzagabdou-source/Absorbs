@@ -9,6 +9,8 @@ const assets = path.join(root, 'homti', 'assets');
 const manifest = path.join(root, 'homti', 'ASSET_SHA256SUMS.txt');
 const write = process.argv.includes('--write');
 const mirrors = process.argv.includes('--mirrors');
+const FOOTBALL_COMMIT = 'cca3418db74edfde04de99a808eaf5dd1b52443d';
+const LOCAL_PROVENANCE_FILES = new Set(['docs/Football-Source.txt']);
 
 async function filesBelow(directory, base = directory) {
   const output = [];
@@ -29,6 +31,8 @@ function gitBlobSha(data) {
 }
 
 function mirrorPath(relative) {
+  if (relative === 'models/props/football/soccer-ball.glb') return 'plugins/src/rocket-car-soccer/assets/soccer-ball-hd.glb';
+  if (relative === 'docs/Zoto-Viz-Rocket-Car-Soccer-ASSETS.md') return 'plugins/src/rocket-car-soccer/ASSETS.md';
   if (relative.startsWith('models/props/')) return `3d/${relative.slice('models/props/'.length)}`;
   if (relative === 'models/characters/characterMedium.fbx') return 'public/world-assets/kenney/Model/characterMedium.fbx';
   if (relative.startsWith('animations/kenney/')) return `public/world-assets/kenney/Animations/${path.posix.basename(relative)}`;
@@ -38,8 +42,8 @@ function mirrorPath(relative) {
   return null;
 }
 
-function mirrorTree(repository) {
-  const raw = execFileSync('gh', ['api', `repos/${repository}/git/trees/main?recursive=1`], {
+function mirrorTree(repository, ref = 'main') {
+  const raw = execFileSync('gh', ['api', `repos/${repository}/git/trees/${ref}?recursive=1`], {
     encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
   });
   return JSON.parse(raw).tree.filter((entry) => entry.type === 'blob');
@@ -60,17 +64,31 @@ else {
 
 let mirrorResult = 'not requested (local SHA-256 manifest verified)';
 if (mirrors) {
-  const trees = [...mirrorTree('Harik35/Harik35.github.io'), ...mirrorTree('shorepine/kenney')];
+  const trees = [
+    ...mirrorTree('Harik35/Harik35.github.io'),
+    ...mirrorTree('shorepine/kenney'),
+    ...mirrorTree('zotoio/zoto-viz', FOOTBALL_COMMIT),
+  ];
   const byPath = new Map(trees.map((entry) => [entry.path, entry]));
   const problems = [];
+  let mirrored = 0;
+  let matched = 0;
+  let localOnly = 0;
   for (const row of rows) {
     const remote = mirrorPath(row.relative);
-    const entry = remote ? byPath.get(remote) : null;
+    if (!remote) {
+      if (LOCAL_PROVENANCE_FILES.has(row.relative)) localOnly += 1;
+      else problems.push(`${row.relative}: no verified mirror mapping`);
+      continue;
+    }
+    mirrored += 1;
+    const entry = byPath.get(remote);
     if (!entry) problems.push(`${row.relative}: missing ${remote}`);
     else if (entry.size !== row.data.length || entry.sha !== gitBlobSha(row.data)) problems.push(`${row.relative}: differs from ${remote}`);
+    else matched += 1;
   }
   if (problems.length) throw new Error(`Mirror verification failed:\n${problems.join('\n')}`);
-  mirrorResult = `${rows.length}/${rows.length} files match Harik35/Harik35.github.io and shorepine/kenney Git blobs`;
+  mirrorResult = `${matched}/${mirrored} mirrored files match Harik35/Harik35.github.io, shorepine/kenney and zotoio/zoto-viz@${FOOTBALL_COMMIT.slice(0, 7)}; ${localOnly} explicit local provenance record`;
 }
 console.log(`HOMTI assets: ${rows.length} files; SHA-256 manifest ${write ? 'written' : 'verified'}.`);
 console.log(`Mirror check: ${mirrorResult}.`);

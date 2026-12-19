@@ -14,6 +14,8 @@ physical-device acceptance.
   previous/current transforms for display; it never writes match state.
 - The fixed order is **decision → movement → shooting/tackle contact → possession
   → ball step**. There is one gait/possession evaluation per authoritative step.
+  A committed kick sets a short `ball.ignoreTime` lockout so the same contact
+  step cannot recapture and cancel it; normal reception resumes after the window.
 - `FootballAI` makes team decisions every `AI.decisionInterval = 0.1` seconds
   (10 Hz), with `decisionJitterSkill = 0`. Steering persists between decisions.
 - Rosters, attributes, formations, and utility choices use seeded integer hashes,
@@ -34,15 +36,15 @@ velocities m/s, angles radians, and time seconds.
 | Air/spin | `airDensity 1.225`, `dragCoefficient 0.47`, `dragScale 0.55`, `magnusScale 0.0018`, `spinDamping 0.32`, `spinDrag 0.0012` | Quadratic drag, Magnus acceleration, spin decay and backspin drag. |
 | Ground | `groundRestitution 0.56`, `lowSpeedRestitution 0.22`, `grassFriction 0.62`, `asphaltFriction 1.10`, `rollingResistance 0.32`, `moisture 0.18` | Turf/street response and low-speed settling. |
 | Sleep/CCD | `sleepSpeed 0.035`, `sleepSpin 0.12`, `sleepTime 0.30`, `maxSubstepDistance 0.045` | Rest hysteresis and maximum native travel per environment substep. |
-| Pitch | `halfWidth 18`, `halfLength 28` | A 36 × 56 m playing area; formations, markings, goals, AI shape, restarts and cameras derive from these dimensions. |
-| Close control | `controlRadius 1.05`, `innerControlRadius 0.32`, `releaseDistance 1.35`, `releaseSeconds 0.42`, `captureRadius 0.82` | Only the foot region receives the spring/cap; the larger loss hysteresis is not a magnet or parent attachment. |
-| First touch | `firstTouchAbsorb 0.76`, `maxCaptureSpeed 11`, `captureHeight 1.10` | Deterministic absorption is clamped to 0.60–0.80; fast/high balls are not magnetically captured. |
-| Touch clock | `baseTouchInterval 0.32`, `minTouchInterval 0.25`, `maxTouchInterval 0.40`, `touchImpulse 0.9` | Impulses occur on anatomical gait-contact events, not every render frame. |
+| Pitch | `halfWidth 25`, `halfLength 40` | A 50 × 80 m playing area; formations, markings, goals, AI shape, restarts, street dressing and cameras derive from these dimensions. |
+| Close control | `controlRadius 1.12`, `innerControlRadius 0.26`, `releaseDistance 1.50`, `releaseSeconds 0.60`, `captureRadius 0.98` | Only the foot region receives the normal spring/cap; bounded active recovery and loss hysteresis are not a parent attachment or permanent magnet. |
+| First touch | `firstTouchAbsorb 0.76`, `maxCaptureSpeed 13.5`, `captureHeight 0.90` | Deterministic absorption is clamped to 0.60–0.82; fast/high balls are not magnetically captured. Continuous foot-window reception complements gait-contact events. |
+| Touch clock | `baseTouchInterval 0.30`, `minTouchInterval 0.22`, `maxTouchInterval 0.38`, `touchImpulse 0.72` | Impulses occur on anatomical gait-contact events, not every render frame. |
 | Shooting | `contactReach 1.18`, `idealBootDistance 0.12`, `contactTime 0.12`, `shotSpeedMin 10`, `shotSpeedMax 25` | A shot commits only in its boot-contact window; power is charge/contact/skill dependent and capped by ball physics. |
-| AI | `decisionInterval 0.1`, `maxPressers 2`, `shotWeight 1.0`, `passWeight 0.92`, `dribbleWeight 0.82` | Deterministic utility choices and bounded pressing. Avoid blind weight changes; inspect utility/event traces first. |
+| AI | `decisionInterval 0.1`, `maxPressers 2`, `shotRange 26`, `tackleGrace 0.55`, `shotWeight 1.0`, `passWeight 0.92`, `dribbleWeight 0.82` | Deterministic utility choices and bounded pressing. Pass-option score contributes to pass utility; low shots occupy a valid sub-band of shot range. Reception grace applies only to the explicitly controlled human carrier. |
 | Goalkeeper | `reactionMin 0.15`, `reactionMax 0.35`, `armLength 0.58`, `diveSpeed 7.2`, `maxPredictiveDiveBonus 1.25` | Predicted reachability and anatomical arm/glove contact; one save attempt is latched per threat. |
-| Camera | `closeDistance 7.4`, `closeHeight 4.0`, `cameraZoom 0.78–1.55` | Stable playable distance through countdown/restarts; zoom changes distance/height without random switching or FOV punches. |
-| Rendering | `QUALITY.low/medium/high`, `resolutionScale`, `animationStride` | Presentation quality only. Do not change the 120 Hz authority to improve FPS. |
+| Camera | `closeDistance 7.8`, `closeHeight 4.35`, `cameraZoom 0.78–1.55` | Stable playable distance through countdown/restarts; zoom changes distance/height without random switching or FOV punches. |
+| Rendering | `QUALITY.low/medium/high`, `resolutionScale`, `animationStride`, `ballVisualScale 1.18` | Presentation quality only. The football's rendered diameter is 0.2596 m while physics stays at 0.22 m. Do not change the 120 Hz authority or physics boundary to improve FPS/readability. |
 
 The source of truth for values is `src/config.js`; the table is a guide, not a
 second configuration file.

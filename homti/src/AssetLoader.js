@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+export const FOOTBALL_PROP = 'football/soccer-ball.glb';
 
 const PROP_FILES = [
   'retro-urban/road-dirt-straight.glb', 'retro-urban/road-dirt-damaged.glb', 'retro-urban/road-dirt-pavement.glb',
@@ -11,7 +14,7 @@ const PROP_FILES = [
   'retro-urban/wall-broken-type-a.glb', 'retro-urban/wall-broken-type-b.glb',
   'retro-urban/tree-large.glb', 'retro-urban/truck-grey.glb',
   'car/sedan.glb', 'car/cone.glb', 'city-roads/light-square.glb',
-  'minigolf/ball-red.glb', 'space/satelliteDish.glb', 'modular-buildings/building-window-balcony.glb',
+  FOOTBALL_PROP, 'space/satelliteDish.glb', 'modular-buildings/building-window-balcony.glb',
 ];
 
 function longestClip(fbx, name) {
@@ -99,6 +102,10 @@ export class AssetLibrary {
   async load(onProgress = () => {}) {
     const fbx = new FBXLoader();
     const gltf = new GLTFLoader();
+    // The licensed football uses EXT_meshopt_compression. The decoder is
+    // bundled by esbuild, so this never becomes a runtime network dependency.
+    gltf.setMeshoptDecoder(MeshoptDecoder);
+    await MeshoptDecoder.ready;
     const textures = new THREE.TextureLoader();
     const jobs = [
       ['character', () => fbx.loadAsync(`${this.basePath}models/characters/characterMedium.fbx`)],
@@ -163,7 +170,9 @@ export class AssetLibrary {
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         for (const material of materials) {
           if (material.map) material.map.colorSpace = THREE.SRGBColorSpace;
-          material.roughness = Math.max(0.72, material.roughness ?? 0.8);
+          // Keep the football's authored leather normal/ORM and clearcoat.
+          // The old environment-prop roughness floor made its panels look flat.
+          if (path !== FOOTBALL_PROP) material.roughness = Math.max(0.72, material.roughness ?? 0.8);
         }
       });
       this.props.set(path, scene);

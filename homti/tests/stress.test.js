@@ -59,8 +59,9 @@ test('100 deterministic receptions use contact gating, absorption and both feet'
   assert.equal(report.attempts, 100);
   assert.equal(report.receptions, 100);
   assert.deepEqual(report.contactSides, ['Left', 'Right']);
-  assert.ok(report.averageAbsorption >= 0.60 && report.averageAbsorption <= 0.80);
-  assert.ok(report.maxRemainingRatio < 0.55, `remaining speed ratio ${report.maxRemainingRatio}`);
+  assert.ok(report.averageAbsorption >= 0.60 && report.averageAbsorption <= 0.82);
+  assert.ok(report.minAbsorption >= 0.60 && report.maxAbsorption <= 0.82, JSON.stringify(report));
+  assert.ok(report.maxRemainingRatio < 0.45, `remaining speed ratio ${report.maxRemainingRatio}`);
 });
 
 test('100 deterministic shots commit at boot contact with finite bounded impulses', () => {

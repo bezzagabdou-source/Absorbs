@@ -2,16 +2,22 @@
 // Distances are metres, velocities m/s, angles radians and time seconds.
 
 export const FIELD = Object.freeze({
-  // A 36 × 56 m street pitch: enough room for real passing lanes and role-based
-  // shape while retaining the enclosed neighbourhood-football feel.
-  halfWidth: 18,
-  halfLength: 28,
+  // A 50 × 80 m neighbourhood pitch: almost twice the old playing area,
+  // while remaining compact enough for readable 5v5 football on a phone.
+  halfWidth: 25,
+  halfLength: 40,
   goalWidth: 5.4,
   goalHeight: 2.25,
   postRadius: 0.065,
-  ballRadius: 0.11, // FIFA size 5: approximately 22 cm diameter.
+  ballRadius: 0.11, // Regulation size-5 physics diameter: 22 cm.
   ballMass: 0.43,  // kilograms.
   playerRadius: 0.34,
+  centerCircleRadius: 4.5,
+  penaltyBoxWidth: 20,
+  penaltyBoxDepth: 10,
+  goalAreaWidth: 10,
+  goalAreaDepth: 3.5,
+  penaltySpotDistance: 7.2,
 });
 
 export const PHYSICS = Object.freeze({
@@ -100,46 +106,52 @@ export const SHOOTING = Object.freeze({
 });
 
 export const DRIBBLING = Object.freeze({
-  // Soft spring: it never pins the ball to a moving transform.
-  spring: 26,
-  skillSpring: 6,
-  damping: 9.5,
-  maxAcceleration: 34,
-  maxForce: 34,
-  controlRadius: 1.05,
-  innerControlRadius: 0.32,
-  touchAhead: 0.42,
-  speedTouchAhead: 0.035,
+  // Force-based close control: the ball is never parented to the player.
+  spring: 30,
+  skillSpring: 7,
+  damping: 10.5,
+  maxAcceleration: 38,
+  maxForce: 38,
+  controlRadius: 1.12,
+  innerControlRadius: 0.26,
+  touchAhead: 0.36,
+  speedTouchAhead: 0.026,
   touchSide: 0.10,
-  maxTouchAhead: 0.68,
-  touchImpulse: 0.9,       // bounded additional impulse (N*s), not per frame
-  baseTouchInterval: 0.32,
-  speedTouchInterval: 0.012,
-  minTouchInterval: 0.25,
-  maxTouchInterval: 0.40,
-  captureRadius: 0.82,
-  captureHeight: 1.10,
-  maxCaptureSpeed: 11,
-  firstTouchAbsorb: 0.76,  // remove 76%; retain 24% of incoming speed
-  releaseDistance: 1.35,
-  releaseSeconds: 0.42,
-  ballSpeedRatio: 1.08,
+  footOffset: 0.12,
+  targetDamping: 18,
+  maxTouchAhead: 0.60,
+  touchImpulse: 0.72,      // bounded foot-contact impulse, not per frame
+  baseTouchInterval: 0.30,
+  speedTouchInterval: 0.010,
+  minTouchInterval: 0.22,
+  maxTouchInterval: 0.38,
+  captureRadius: 0.98,
+  captureHeight: 0.90,
+  maxCaptureSpeed: 13.5,
+  firstTouchAbsorb: 0.76,  // remove 76%; retain about 24% before skill/pressure tuning
+  releaseDistance: 1.50,
+  releaseSeconds: 0.60,
+  recoveryMargin: 0.25,
+  recoverySpring: 42,
+  recoveryDamping: 13,
+  maxRecoverySpeed: 7.5,
+  ballSpeedRatio: 1.04,
   // Heading used for the touch target: blend of stick direction and current
   // velocity, so the ball is pushed where the user is steering (not where the
   // body was facing a few frames ago).
-  steerBlend: 0.72,
-  cutAssist: 22,           // extra lateral pull (m/s²) while the heading changes quickly
+  steerBlend: 0.78,
+  cutAssist: 30,           // extra lateral pull (m/s²) while the heading changes quickly
   contactRadius: 0.16,
   contactHeight: 0.65,
-  turnDeceleration: 5.5,
-  skillError: 0.055,       // deterministic formula coefficients, not dice rolls
-  speedError: 0.008,
-  pressureError: 0.045,
-  fatigueError: 0.08,
-  heavyTouchPressure: 0.05,
-  heavyTouchFatigue: 0.06,
-  heavyTouchDistance: 0.10,
-  firstTouchTime: 0.16,
+  turnDeceleration: 7.0,
+  skillError: 0.045,       // deterministic formula coefficients, not dice rolls
+  speedError: 0.006,
+  pressureError: 0.035,
+  fatigueError: 0.065,
+  heavyTouchPressure: 0.04,
+  heavyTouchFatigue: 0.05,
+  heavyTouchDistance: 0.08,
+  firstTouchTime: 0.22,
   feintGrace: 0.35,
   feintErrorReduction: 0.55,
 });
@@ -149,16 +161,21 @@ export const AI = Object.freeze({
   decisionJitterSkill: 0, // reserved for deterministic per-player phase, never RNG
   switchHysteresis: 0.12,
   maxPressers: 2,
-  width: 13.5,
-  depth: 8.5,
+  width: 18,
+  depth: 11,
   lineCompactness: 0.72,
-  defensiveLineZ: 12,
+  defensiveLineZ: 18,
   offsideMargin: 0.35,
   separationRadius: 1.15,
   steeringDamping: 7,
   shotWeight: 1.0,
   passWeight: 0.92,
   dribbleWeight: 0.82,
+  shotRange: 26,
+  tackleGrace: 0.55,
+  tackleRange: 1.32,
+  tackleMinDistance: 0.60,
+  pressSpeedRatio: 0.84,
 });
 
 // Deterministic user-control rules (no randomness anywhere in switching).
@@ -172,7 +189,7 @@ export const CONTROL = Object.freeze({
   switchCooldown: 0.75,   // retained for save-game/config compatibility
   manualHold: 1.6,        // diagnostic settle timer; never enables auto-switch
   passCone: 0.95,         // rad (~54 deg) around stick/facing for pass target selection
-  passMaxDistance: 24,
+  passMaxDistance: 36,
   switchCone: 1.1,        // retained for save-game/config compatibility
 });
 
@@ -221,10 +238,10 @@ export const FORMATIONS = Object.freeze({
 });
 
 export const CAMERA = Object.freeze({
-  closeDistance: 7.4,
-  closeHeight: 4.0,
-  broadcastDistance: 24,
-  broadcastHeight: 15,
+  closeDistance: 7.8,
+  closeHeight: 4.35,
+  broadcastDistance: 34,
+  broadcastHeight: 22,
   shotDistance: 7.4,
   shotHeight: 4.0,
   attackDistance: 7.4,
@@ -242,8 +259,8 @@ export const CAMERA = Object.freeze({
   velocityLookAhead: 0.12,
   maxVelocityLookAhead: 2.0,
   minHeight: 2.4,
-  maxX: 16,
-  maxZ: 38,
+  maxX: 23,
+  maxZ: 52,
   minZoom: 0.78,
   maxZoom: 1.55,
 });
@@ -299,6 +316,10 @@ export const RENDER = Object.freeze({
   bloomRadius: 0.35,
   bloomThreshold: 0.92,
   aoIntensity: 0.82,
+  // Slightly enlarged only in the renderer for phone readability. Physics,
+  // contacts and the regulation 0.11 m radius remain unchanged.
+  ballVisualScale: 1.18,
+  ballMarkerDistance: 5.5,
 });
 
 export const DUST = Object.freeze({
@@ -342,11 +363,11 @@ export const PLAYER_NAMES = Object.freeze([
 
 // x/z positions for team 0. Team 1 is mirrored. One goalkeeper + four outfield.
 export const FORMATION = Object.freeze([
-  { role: 'GK', x: 0, z: -26.0 },
-  { role: 'DEF', x: -7.4, z: -14.0 },
-  { role: 'DEF', x: 7.4, z: -14.0 },
-  { role: 'MID', x: 0, z: -3.0 },
-  { role: 'FWD', x: 0, z: 10.5 },
+  { role: 'GK', x: 0, z: -38.2 },
+  { role: 'DEF', x: -11.7, z: -19.2 },
+  { role: 'DEF', x: 11.7, z: -19.2 },
+  { role: 'MID', x: 0, z: -3.2 },
+  { role: 'FWD', x: 0, z: 15.2 },
 ]);
 
 export const CELEBRATIONS = Object.freeze([

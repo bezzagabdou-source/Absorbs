@@ -441,7 +441,9 @@ export class BallPhysics {
     for (const player of players) {
       if (!player?.position) continue;
       if (player === this.ignorePlayer) continue;
-      if (player === this.controlOwner && Math.hypot(start.x - player.position.x, start.z - player.position.z) < DRIBBLING.controlRadius + 0.25) continue;
+      // The dribbling force already handles the owner's foot. Do not let the
+      // owner's own body capsule knock the ball away at the edge of that region.
+      if (player === this.controlOwner && Math.hypot(start.x - player.position.x, start.z - player.position.z) < DRIBBLING.releaseDistance + this.radius) continue;
       const capsules = player.role === 'GK'
         ? [[0.10, Math.min(1.55, (player.height || 1.75) * 0.88), (player.radius || FIELD.playerRadius) * 0.72]]
         : [[0.08, 0.64, (player.radius || FIELD.playerRadius) * 0.52 + 0.02], [0.52, Math.min(1.42, (player.height || 1.75) * 0.82), (player.radius || FIELD.playerRadius) * 0.82]];

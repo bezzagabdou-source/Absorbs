@@ -10,13 +10,13 @@ android {
         applicationId 'dz.homti.game'
         minSdk 23
         targetSdk 36
-        versionCode 3
-        versionName '0.2.1'
+        versionCode 4
+        versionName '0.3.0'
     }
 
     buildTypes {
         debug {
-            // Keep the existing package identity so versionCode 3 updates the
+            // Keep the existing package identity so versionCode 4 updates the
             // prior installed debug app; do not suffix the user-visible version.
             applicationIdSuffix '.debug'
         }

@@ -1,8 +1,16 @@
 import * as THREE from 'three';
 import { DUST, FIELD, QUALITY, RENDER } from './config.js';
 import { clamp, seededRandom } from './utils.js';
+import { FOOTBALL_PROP } from './AssetLoader.js';
 
 const PROP = (name) => `retro-urban/${name}.glb`;
+const STREET_SEGMENT_COUNT = Math.max(11, Math.ceil((FIELD.halfLength * 2 + 4) / 5.5));
+const STREET_FIRST_Z = -(STREET_SEGMENT_COUNT - 1) * 2.75;
+const streetZ = (segment) => STREET_FIRST_Z + segment * 5.5;
+const STREET_SIDE_X = FIELD.halfWidth + 6.7;
+const GROUND_Y = -0.035;
+const PITCH_SURFACE_Y = -0.018;
+const ROAD_TOP_Y = -0.024;
 const _axis = new THREE.Vector3();
 
 function canvasTexture(canvas, repeat = false, color = false) {
@@ -105,36 +113,26 @@ function makeGroundMaps(size = 512) {
   };
 }
 
-function makeBallTexture() {
+function makeTurfTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 512;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#f4f1e8'; ctx.fillRect(0, 0, 512, 512);
-  const patch = (x, y, radius, rotation = 0) => {
-    ctx.save(); ctx.translate(x, y); ctx.rotate(rotation);
-    ctx.fillStyle = '#20211f'; ctx.beginPath();
-    for (let i = 0; i < 5; i += 1) {
-      const angle = -Math.PI / 2 + i * Math.PI * 2 / 5;
-      const px = Math.cos(angle) * radius, py = Math.sin(angle) * radius;
-      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-    }
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#8d8b82'; ctx.lineWidth = 3;
-    for (let i = 0; i < 5; i += 1) {
-      const angle = -Math.PI / 2 + i * Math.PI * 2 / 5;
-      ctx.beginPath(); ctx.moveTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
-      ctx.lineTo(Math.cos(angle) * radius * 1.8, Math.sin(angle) * radius * 1.8); ctx.stroke();
-    }
-    ctx.restore();
-  };
-  [[128, 128, 48], [384, 128, 48], [256, 256, 55], [80, 384, 45], [432, 384, 45], [256, 500, 42]].forEach((p, i) => patch(...p, i * 0.3));
-  // Small scuffs make the street ball used, not a clean stadium render.
-  const random = seededRandom(99);
-  for (let i = 0; i < 170; i += 1) {
-    ctx.fillStyle = `rgba(75,65,50,${random() * 0.12})`;
-    ctx.fillRect(random() * 512, random() * 512, 1 + random() * 4, 1 + random() * 3);
+  const random = seededRandom(0x51A7);
+  // Mowing bands and fine deterministic grass variation are generated locally;
+  // the licensed football remains a separate, unmodified PBR asset.
+  for (let y = 0; y < 512; y += 64) {
+    ctx.fillStyle = (y / 64) % 2 ? '#2f7848' : '#358351';
+    ctx.fillRect(0, y, 512, 64);
   }
-  return canvasTexture(canvas, false, true);
+  for (let i = 0; i < 24000; i += 1) {
+    const light = random() > 0.48;
+    ctx.fillStyle = light ? `rgba(150,190,115,${0.025 + random() * 0.07})` : `rgba(5,45,25,${0.025 + random() * 0.08})`;
+    const x = random() * 512; const y = random() * 512;
+    ctx.fillRect(x, y, 0.6 + random() * 1.4, 1 + random() * 3);
+  }
+  const texture = canvasTexture(canvas, true, true);
+  texture.repeat.set(5, 8);
+  return texture;
 }
 
 function makeGraffiti(text, color) {
@@ -227,10 +225,16 @@ function placeFlatProp(library, path, options = {}) {
   const sx = (options.width || 4) / Math.max(0.001, size.x);
   const sz = (options.depth || options.width || 4) / Math.max(0.001, size.z);
   object.scale.set(sx, 1, sz);
-  object.position.set(-center.x * sx, -box.min.y + 0.002, -center.z * sz);
+  const baseOffset = -box.min.y + 0.002;
+  object.position.set(-center.x * sx, baseOffset, -center.z * sz);
   const wrapper = new THREE.Group();
   wrapper.add(object);
-  wrapper.position.set(options.x || 0, options.y ?? 0.006, options.z || 0);
+  // Authored road tiles have real thickness. Position by their actual top,
+  // rather than assuming a zero-height plane and letting them pierce turf.
+  const wrapperY = options.topY == null
+    ? (options.y ?? 0.006)
+    : options.topY - (box.max.y + baseOffset);
+  wrapper.position.set(options.x || 0, wrapperY, options.z || 0);
   wrapper.rotation.y = options.rotationY || 0;
   return wrapper;
 }
@@ -254,8 +258,10 @@ export class Street {
     this.time = 0;
     this.dustEmission = 0;
     this.renderSettings = null;
+    this.roadTileBounds = [];
     this._buildLighting();
     this._buildGround();
+    this._buildPitchSurface();
     this._buildMarkings();
     this._buildGoals();
     this._buildBuildings();
@@ -269,19 +275,19 @@ export class Street {
 
   _buildLighting() {
     this.scene.background = new THREE.Color(0x83a9bd);
-    this.scene.fog = new THREE.Fog(0xb7ad97, 55, 135);
+    this.scene.fog = new THREE.Fog(0xb7ad97, FIELD.halfLength + 20, FIELD.halfLength * 4 + 20);
     const hemi = new THREE.HemisphereLight(0xffe2b5, 0x4b4438, RENDER.hemisphereIntensity);
     this.hemi = hemi;
     this.scene.add(hemi);
     this.sun = new THREE.DirectionalLight(0xffd09a, RENDER.sunIntensity);
     this.sun.position.set(-32, 42, -24);
     this.sun.castShadow = true;
-    this.sun.shadow.camera.left = -44;
-    this.sun.shadow.camera.right = 44;
-    this.sun.shadow.camera.top = 44;
-    this.sun.shadow.camera.bottom = -44;
+    this.sun.shadow.camera.left = -(FIELD.halfWidth + 18);
+    this.sun.shadow.camera.right = FIELD.halfWidth + 18;
+    this.sun.shadow.camera.top = FIELD.halfLength + 14;
+    this.sun.shadow.camera.bottom = -(FIELD.halfLength + 14);
     this.sun.shadow.camera.near = 1;
-    this.sun.shadow.camera.far = 110;
+    this.sun.shadow.camera.far = FIELD.halfLength * 3 + 50;
     this.sun.shadow.bias = -0.00035;
     this.sun.shadow.normalBias = 0.035;
     this.scene.add(this.sun);
@@ -294,7 +300,7 @@ export class Street {
   _buildGround() {
     const size = this.qualityName === 'high' ? 1024 : 512;
     const maps = makeGroundMaps(size);
-    const geometry = new THREE.PlaneGeometry(74, 102, 28, 38);
+    const geometry = new THREE.PlaneGeometry(FIELD.halfWidth * 2 + 38, FIELD.halfLength * 2 + 46, 36, 48);
     geometry.rotateX(-Math.PI / 2);
     geometry.setAttribute('uv1', geometry.attributes.uv.clone());
     const material = new THREE.MeshStandardMaterial({
@@ -302,7 +308,7 @@ export class Street {
       bumpScale: 0.11, aoMapIntensity: RENDER.aoIntensity,
     });
     this.ground = new THREE.Mesh(geometry, material);
-    this.ground.position.y = -0.035;
+    this.ground.position.y = GROUND_Y;
     this.ground.receiveShadow = true;
     this.root.add(this.ground);
 
@@ -310,43 +316,81 @@ export class Street {
     const count = this.qualityName === 'low' ? 12 : 30;
     for (let i = 0; i < count; i += 1) {
       const path = i % 4 === 0 ? PROP('road-dirt-damaged') : PROP('road-dirt-straight');
+      const width = 3.5 + this.random() * 3.5;
+      const depth = 3.5 + this.random() * 4;
+      const quarterTurn = this.random() > 0.5;
+      const extentX = (quarterTurn ? depth : width) / 2;
+      const extentZ = (quarterTurn ? width : depth) / 2;
+      let x = (this.random() - 0.5) * (FIELD.halfWidth * 2 + 7);
+      let z = (this.random() - 0.5) * (FIELD.halfLength * 2 + 19);
+      const intersectsPitch = Math.abs(x) - extentX < FIELD.halfWidth + 0.35
+        && Math.abs(z) - extentZ < FIELD.halfLength + 0.35;
+      if (intersectsPitch) {
+        // Road dressing belongs to the surrounding street, never the playable
+        // turf. Move the whole footprint (including rotation) beyond an edge.
+        if (this.random() > 0.5) x = (x < 0 ? -1 : 1) * (FIELD.halfWidth + extentX + 0.45 + this.random() * 2.5);
+        else z = (z < 0 ? -1 : 1) * (FIELD.halfLength + extentZ + 0.45 + this.random() * 2.5);
+      }
       const tile = placeFlatProp(this.library, path, {
-        x: (this.random() - 0.5) * 43, z: (this.random() - 0.5) * 75,
-        width: 3.5 + this.random() * 3.5, depth: 3.5 + this.random() * 4,
-        rotationY: this.random() > 0.5 ? Math.PI / 2 : 0,
-        y: -0.012 + i * 0.0003,
+        x, z, width, depth,
+        rotationY: quarterTurn ? Math.PI / 2 : 0,
+        topY: ROAD_TOP_Y + i * 0.00002,
       });
+      const bounds = boundsOf(tile).box;
+      this.roadTileBounds.push({ min: bounds.min.clone(), max: bounds.max.clone() });
       this.roadTiles.add(tile);
     }
     this.root.add(this.roadTiles);
   }
 
+  _buildPitchSurface() {
+    const geometry = new THREE.PlaneGeometry(FIELD.halfWidth * 2, FIELD.halfLength * 2);
+    geometry.rotateX(-Math.PI / 2);
+    const material = new THREE.MeshStandardMaterial({
+      map: makeTurfTexture(), color: 0xffffff, roughness: 0.94, metalness: 0,
+    });
+    this.pitchSurface = new THREE.Mesh(geometry, material);
+    this.pitchSurface.name = 'regulation-turf-pitch';
+    this.pitchSurface.position.y = PITCH_SURFACE_Y;
+    this.pitchSurface.receiveShadow = true;
+    this.root.add(this.pitchSurface);
+  }
+
   _buildMarkings() {
     const group = new THREE.Group();
-    const material = new THREE.MeshStandardMaterial({ color: 0xe7e0c9, roughness: 1, transparent: true, opacity: 0.38, depthWrite: false });
+    group.name = 'pitch-markings';
+    const material = new THREE.MeshStandardMaterial({ color: 0xf4f0df, roughness: 1, transparent: true, opacity: 0.72, depthWrite: false });
     const line = (width, depth, x, z) => {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), material);
       mesh.rotation.x = -Math.PI / 2;
       mesh.position.set(x, 0.026, z);
       group.add(mesh);
     };
-    line(FIELD.halfWidth * 2, 0.07, 0, -FIELD.halfLength);
-    line(FIELD.halfWidth * 2, 0.07, 0, FIELD.halfLength);
-    line(0.07, FIELD.halfLength * 2, -FIELD.halfWidth, 0);
-    line(0.07, FIELD.halfLength * 2, FIELD.halfWidth, 0);
-    line(FIELD.halfWidth * 2, 0.055, 0, 0);
-    const circle = new THREE.Mesh(new THREE.RingGeometry(3.15, 3.23, 64), material);
-    circle.rotation.x = -Math.PI / 2; circle.position.y = 0.027; group.add(circle);
+    const ring = (radius, thickness, x, z) => {
+      const mesh = new THREE.Mesh(new THREE.RingGeometry(radius - thickness / 2, radius + thickness / 2, 64), material);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set(x, 0.027, z);
+      group.add(mesh);
+    };
+    line(FIELD.halfWidth * 2, 0.08, 0, -FIELD.halfLength);
+    line(FIELD.halfWidth * 2, 0.08, 0, FIELD.halfLength);
+    line(0.08, FIELD.halfLength * 2, -FIELD.halfWidth, 0);
+    line(0.08, FIELD.halfLength * 2, FIELD.halfWidth, 0);
+    line(FIELD.halfWidth * 2, 0.065, 0, 0);
+    ring(FIELD.centerCircleRadius, 0.08, 0, 0);
+    ring(0.13, 0.08, 0, 0);
     for (const side of [-1, 1]) {
-      const boxWidth = Math.min(14, FIELD.halfWidth * 1.5);
-      const boxDepth = 6;
-      line(boxWidth, 0.06, 0, side * (FIELD.halfLength - boxDepth));
-      line(0.06, boxDepth, -boxWidth / 2, side * (FIELD.halfLength - boxDepth / 2));
-      line(0.06, boxDepth, boxWidth / 2, side * (FIELD.halfLength - boxDepth / 2));
-      const spot = new THREE.Mesh(new THREE.RingGeometry(0.10, 0.16, 20), material);
-      spot.rotation.x = -Math.PI / 2;
-      spot.position.set(0, 0.028, side * (FIELD.halfLength - 4.8));
-      group.add(spot);
+      const boxWidth = Math.min(FIELD.penaltyBoxWidth, FIELD.halfWidth * 1.5);
+      const boxDepth = FIELD.penaltyBoxDepth;
+      line(boxWidth, 0.07, 0, side * (FIELD.halfLength - boxDepth));
+      line(0.07, boxDepth, -boxWidth / 2, side * (FIELD.halfLength - boxDepth / 2));
+      line(0.07, boxDepth, boxWidth / 2, side * (FIELD.halfLength - boxDepth / 2));
+      const areaWidth = Math.min(FIELD.goalAreaWidth, boxWidth * 0.65);
+      const areaDepth = FIELD.goalAreaDepth;
+      line(areaWidth, 0.065, 0, side * (FIELD.halfLength - areaDepth));
+      line(0.065, areaDepth, -areaWidth / 2, side * (FIELD.halfLength - areaDepth / 2));
+      line(0.065, areaDepth, areaWidth / 2, side * (FIELD.halfLength - areaDepth / 2));
+      ring(0.13, 0.08, 0, side * (FIELD.halfLength - FIELD.penaltySpotDistance));
     }
     // Four real corner flags make the enlarged boundaries and corner restarts
     // readable instead of ending in an anonymous strip of asphalt.
@@ -428,15 +472,15 @@ export class Street {
     const wallTypes = [PROP('wall-a'), PROP('wall-a-window'), PROP('wall-a-window'), PROP('building-placeholder')];
     wallTypes[3] = PROP('wall-a');
     for (const side of [-1, 1]) {
-      for (let segment = 0; segment < 11; segment += 1) {
-        const z = -27.5 + segment * 5.5;
+      for (let segment = 0; segment < STREET_SEGMENT_COUNT; segment += 1) {
+        const z = streetZ(segment);
         for (let floor = 0; floor < 4; floor += 1) {
           let path = wallTypes[(segment + floor * 2 + (side > 0 ? 1 : 0)) % wallTypes.length];
           if (floor === 0 && segment % 3 === 0) path = PROP(segment % 2 ? 'wall-a-door' : 'wall-a-flat-garage');
           if (floor === 3) path = PROP('wall-a-roof');
           const rotationY = side < 0 ? Math.PI / 2 : -Math.PI / 2;
           const wall = placeProp(this.library, path, {
-            x: side * 24.7, y: floor * 3.15, z,
+            x: side * STREET_SIDE_X, y: floor * 3.15, z,
             width: 5.52, height: 3.16, rotationY,
             tint: tints[(segment + floor + (side > 0 ? 2 : 0)) % tints.length],
           });
@@ -446,7 +490,7 @@ export class Street {
           if (floor > 0 && (segment + floor) % 3 === 0) {
             const balconyPath = (segment + floor) % 2 ? 'modular-buildings/building-window-balcony.glb' : PROP('balcony-type-a');
             const balcony = placeProp(this.library, balconyPath, {
-              x: side * 24.15, y: floor * 3.15 + 0.25, z: z + (this.random() - 0.5) * 2,
+              x: side * (STREET_SIDE_X - 0.55), y: floor * 3.15 + 0.25, z: z + (this.random() - 0.5) * 2,
               width: 2.1, height: 1.25, rotationY, tint: 0xb7b0a1,
             });
             balcony.userData.floor = floor;
@@ -455,7 +499,7 @@ export class Street {
         }
         if (segment % 2 === 0) {
           const dish = placeProp(this.library, 'space/satelliteDish.glb', {
-            x: side * 23.95, y: 7.2 + (segment % 3) * 1.1, z: z + 1.2,
+            x: side * (STREET_SIDE_X - 0.75), y: 7.2 + (segment % 3) * 1.1, z: z + 1.2,
             height: 0.85, rotationY: side < 0 ? Math.PI / 2 : -Math.PI / 2,
             tint: 0xb8b7ae,
           });
@@ -467,14 +511,14 @@ export class Street {
 
     // Sagging wires between the real street-light poles.
     const wireMaterial = new THREE.LineBasicMaterial({ color: 0x272825, transparent: true, opacity: 0.82 });
-    for (const z of [-18, 4, 20]) {
+    for (const z of [-FIELD.halfLength * 0.64, FIELD.halfLength * 0.14, FIELD.halfLength * 0.72]) {
       for (const offset of [0, 0.28]) {
         const curve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(-23.8, 7.4 + offset, z),
-          new THREE.Vector3(-10, 6.65 + offset, z + 0.3),
+          new THREE.Vector3(-(STREET_SIDE_X - 0.9), 7.4 + offset, z),
+          new THREE.Vector3(-FIELD.halfWidth * 0.55, 6.65 + offset, z + 0.3),
           new THREE.Vector3(0, 6.35 + offset, z),
-          new THREE.Vector3(11, 6.7 + offset, z - 0.25),
-          new THREE.Vector3(23.8, 7.5 + offset, z),
+          new THREE.Vector3(FIELD.halfWidth * 0.55, 6.7 + offset, z - 0.25),
+          new THREE.Vector3(STREET_SIDE_X - 0.9, 7.5 + offset, z),
         ]);
         this.root.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(32)), wireMaterial));
       }
@@ -483,7 +527,7 @@ export class Street {
     for (const side of [-1, 1]) {
       const material = new THREE.MeshBasicMaterial({ map: makeGraffiti(side < 0 ? 'الحومة' : 'DZ  Street', side < 0 ? '#e7b83f' : '#b83232'), transparent: true, side: THREE.DoubleSide, depthWrite: false });
       const graffiti = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 2.4), material);
-      graffiti.position.set(side * 24.12, 1.65, side < 0 ? 1.5 : -2.5);
+      graffiti.position.set(side * (STREET_SIDE_X - 0.58), 1.65, side < 0 ? 1.5 : -2.5);
       graffiti.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
       this.root.add(graffiti);
     }
@@ -499,18 +543,18 @@ export class Street {
     // details of an Algiers neighbourhood; all are deterministic and instanced.
     const shutterGeometry = new THREE.BoxGeometry(0.10, 1.15, 0.38);
     const shutterMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88 });
-    const shutterCount = 2 * 11 * 3 * 2 * 2;
+    const shutterCount = 2 * STREET_SEGMENT_COUNT * 3 * 2 * 2;
     const shutters = new THREE.InstancedMesh(shutterGeometry, shutterMaterial, shutterCount);
     const matrix = new THREE.Matrix4();
     const shutterColors = [0x3f7f7b, 0x527d92, 0x76936d, 0x8a6a4f].map((color) => new THREE.Color(color));
     let shutterIndex = 0;
     for (const side of [-1, 1]) {
-      for (let segment = 0; segment < 11; segment += 1) {
-        const z = -27.5 + segment * 5.5;
+      for (let segment = 0; segment < STREET_SEGMENT_COUNT; segment += 1) {
+        const z = streetZ(segment);
         for (let floor = 1; floor < 4; floor += 1) {
           for (const windowOffset of [-1.25, 1.25]) {
             for (const leaf of [-1, 1]) {
-              matrix.makeTranslation(side * 24.20, floor * 3.15 + 1.55, z + windowOffset + leaf * 0.43);
+              matrix.makeTranslation(side * (STREET_SIDE_X - 0.50), floor * 3.15 + 1.55, z + windowOffset + leaf * 0.43);
               shutters.setMatrixAt(shutterIndex, matrix);
               shutters.setColorAt(shutterIndex, shutterColors[(segment + floor + (leaf > 0 ? 1 : 0)) % shutterColors.length]);
               shutterIndex += 1;
@@ -526,10 +570,10 @@ export class Street {
 
     const tankGeometry = new THREE.CylinderGeometry(0.42, 0.42, 0.78, 12);
     const tankMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72 });
-    const tanks = new THREE.InstancedMesh(tankGeometry, tankMaterial, 22);
+    const tanks = new THREE.InstancedMesh(tankGeometry, tankMaterial, 2 * STREET_SEGMENT_COUNT);
     let tankIndex = 0;
-    for (const side of [-1, 1]) for (let segment = 0; segment < 11; segment += 1) {
-      matrix.makeTranslation(side * 24.65, 13.02, -27.5 + segment * 5.5 + 1.45);
+    for (const side of [-1, 1]) for (let segment = 0; segment < STREET_SEGMENT_COUNT; segment += 1) {
+      matrix.makeTranslation(side * (STREET_SIDE_X - 0.05), 13.02, streetZ(segment) + 1.45);
       tanks.setMatrixAt(tankIndex, matrix);
       tanks.setColorAt(tankIndex, new THREE.Color(segment % 3 === 0 ? 0x252a29 : 0xe5e2d7));
       tankIndex += 1;
@@ -548,15 +592,15 @@ export class Street {
       ['رياض الشارع', 'RIADH EL RUE', '#d71920'],
     ];
     let signIndex = 0;
-    for (const side of [-1, 1]) for (const z of [-20, -2, 16]) {
+    for (const side of [-1, 1]) for (const z of [-FIELD.halfLength * 0.75, 0, FIELD.halfLength * 0.60]) {
       const [arabic, french, accent] = signs[signIndex++ % signs.length];
       const material = new THREE.MeshStandardMaterial({ map: makeShopSign(arabic, french, accent), roughness: 0.82, side: THREE.DoubleSide });
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.05), material);
-      sign.position.set(side * 24.08, 2.30, z);
+      sign.position.set(side * (STREET_SIDE_X - 0.62), 2.30, z);
       sign.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
       group.add(sign);
       const awning = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.12, 4.5), new THREE.MeshStandardMaterial({ color: accent, roughness: 0.9 }));
-      awning.position.set(side * 23.82, 2.98, z);
+      awning.position.set(side * (STREET_SIDE_X - 0.88), 2.98, z);
       awning.castShadow = true;
       group.add(awning);
     }
@@ -568,14 +612,14 @@ export class Street {
     const cloths = new THREE.InstancedMesh(clothGeometry, clothMaterial, 10);
     const clothColors = [0xf1eee4, 0x00a651, 0xd71920, 0x5c88a4].map((color) => new THREE.Color(color));
     let clothIndex = 0;
-    for (const z of [-9, 13]) {
+    for (const z of [-FIELD.halfLength * 0.32, FIELD.halfLength * 0.46]) {
       const points = [];
       for (let index = 0; index <= 24; index += 1) {
-        const x = -23.8 + index / 24 * 47.6;
-        points.push(new THREE.Vector3(x, 6.35 - Math.cos(x / 23.8 * Math.PI / 2) * 0.42, z));
+        const x = -(STREET_SIDE_X - 0.9) + index / 24 * ((STREET_SIDE_X - 0.9) * 2);
+        points.push(new THREE.Vector3(x, 6.35 - Math.cos(x / (STREET_SIDE_X - 0.9) * Math.PI / 2) * 0.42, z));
       }
       group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), laundryLineMaterial));
-      for (const x of [-14, -8, -1, 7, 14]) {
+      for (const x of [-0.56, -0.32, -0.04, 0.28, 0.56].map((lane) => lane * FIELD.halfWidth)) {
         matrix.makeTranslation(x, 5.55, z);
         cloths.setMatrixAt(clothIndex, matrix);
         cloths.setColorAt(clothIndex, clothColors[clothIndex % clothColors.length]);
@@ -593,19 +637,19 @@ export class Street {
       this.propInstances.push({ object, detailed });
       return object;
     };
-    add(placeProp(this.library, 'car/sedan.glb', { x: -22.4, z: -18, height: 1.35, rotationY: 0.08, tint: 0xb8b2a4 }));
-    add(placeProp(this.library, 'car/sedan.glb', { x: 22.4, z: 19.5, height: 1.4, rotationY: Math.PI - 0.06, tint: 0x8f9da0 }));
-    add(placeProp(this.library, PROP('truck-grey'), { x: -22.5, z: 15, height: 2.15, rotationY: 0.03, tint: 0xb7a98d }));
+    add(placeProp(this.library, 'car/sedan.glb', { x: -(FIELD.halfWidth + 4.4), z: -FIELD.halfLength * 0.45, height: 1.35, rotationY: 0.08, tint: 0xb8b2a4 }));
+    add(placeProp(this.library, 'car/sedan.glb', { x: FIELD.halfWidth + 4.4, z: FIELD.halfLength * 0.49, height: 1.4, rotationY: Math.PI - 0.06, tint: 0x8f9da0 }));
+    add(placeProp(this.library, PROP('truck-grey'), { x: -(FIELD.halfWidth + 4.5), z: FIELD.halfLength * 0.38, height: 2.15, rotationY: 0.03, tint: 0xb7a98d }));
     for (const side of [-1, 1]) {
-      for (const z of [-24, 23]) {
-        add(placeProp(this.library, 'city-roads/light-square.glb', { x: side * 23.3, z, height: 7.2, rotationY: side < 0 ? Math.PI / 2 : -Math.PI / 2, tint: 0x8d9189 }));
+      for (const z of [-FIELD.halfLength + 4, FIELD.halfLength - 5]) {
+        add(placeProp(this.library, 'city-roads/light-square.glb', { x: side * (FIELD.halfWidth + 5.3), z, height: 7.2, rotationY: side < 0 ? Math.PI / 2 : -Math.PI / 2, tint: 0x8d9189 }));
       }
       for (const end of [-1, 1]) {
-        for (const x of [3.8, 5.1]) add(placeProp(this.library, 'car/cone.glb', { x: side * x, z: end * 26.5, height: 0.52, tint: 0xd98245 }), false);
+        for (const x of [3.8, 5.1]) add(placeProp(this.library, 'car/cone.glb', { x: side * x, z: end * (FIELD.halfLength - 1.5), height: 0.52, tint: 0xd98245 }), false);
       }
-      add(placeProp(this.library, PROP('detail-bench'), { x: side * 21.2, z: 0, height: 0.85, rotationY: side < 0 ? Math.PI / 2 : -Math.PI / 2, tint: 0x9b8264 }), false);
-      add(placeProp(this.library, PROP('tree-large'), { x: side * 21.8, z: side * 9, height: 4.8, tint: 0x8c9b72 }), false);
-      add(placeProp(this.library, PROP(side < 0 ? 'wall-broken-type-a' : 'wall-broken-type-b'), { x: side * 20.5, z: side * -26.5, width: 2.4, height: 1.1, rotationY: side * 0.4, tint: 0xb77b60 }), false);
+      add(placeProp(this.library, PROP('detail-bench'), { x: side * (FIELD.halfWidth + 3.2), z: 0, height: 0.85, rotationY: side < 0 ? Math.PI / 2 : -Math.PI / 2, tint: 0x9b8264 }), false);
+      add(placeProp(this.library, PROP('tree-large'), { x: side * (FIELD.halfWidth + 3.8), z: side * FIELD.halfLength * 0.32, height: 4.8, tint: 0x8c9b72 }), false);
+      add(placeProp(this.library, PROP(side < 0 ? 'wall-broken-type-a' : 'wall-broken-type-b'), { x: side * (FIELD.halfWidth + 2.5), z: side * -(FIELD.halfLength - 1.5), width: 2.4, height: 1.1, rotationY: side * 0.4, tint: 0xb77b60 }), false);
     }
   }
 
@@ -691,25 +735,62 @@ export class Street {
   }
 
   _buildBall() {
-    const model = this.library.instantiate('minigolf/ball-red.glb');
+    const model = this.library.instantiate(FOOTBALL_PROP);
     const { size, center } = boundsOf(model);
-    const scale = (FIELD.ballRadius * 2) / Math.max(size.x, size.y, size.z);
+    const visualRadius = FIELD.ballRadius * RENDER.ballVisualScale;
+    const scale = (visualRadius * 2) / Math.max(size.x, size.y, size.z);
     model.scale.setScalar(scale);
     model.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
-    const material = new THREE.MeshStandardMaterial({ map: makeBallTexture(), roughness: 0.46, metalness: 0.02 });
-    model.traverse((object) => { if (object.isMesh) { object.material = material; object.castShadow = true; } });
+    model.updateMatrixWorld(true);
+    // Measure before the render root starts rolling. A world-axis AABB of a
+    // rotating quantized mesh overestimates its diameter and is not a valid
+    // asset-size check.
+    this.ballNormalizedDiameter = Math.max(...boundsOf(model).size.toArray());
+    model.name = 'licensed-32-panel-football';
+    model.userData.asset = FOOTBALL_PROP;
+    model.userData.sha256 = 'ea48c597851c4d8efd1c029ad9e1697365b019fcb8636ca629c3e6ba03e9cc9f';
+    model.traverse((object) => {
+      if (!object.isMesh) return;
+      object.castShadow = true;
+      object.receiveShadow = true;
+      // The normalized dynamic ball is tiny; avoiding a stale source bounds
+      // cull is safer on mobile when it spins near the screen edge.
+      object.frustumCulled = false;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) {
+        // Preserve the authored leather normal/ORM, panel colours and coat.
+        material.envMapIntensity = 1.15;
+        material.needsUpdate = true;
+      }
+    });
+    this.ballModel = model;
     this.ballMesh = new THREE.Group();
+    this.ballMesh.name = 'football-render-root';
     this.ballMesh.add(model);
     this.root.add(this.ballMesh);
+
+    // A soft contact shadow and a speed/height marker improve readability
+    // without changing the regulation physics sphere or drawing a giant arrow.
+    const shadowMaterial = new THREE.MeshBasicMaterial({ color: 0x101812, transparent: true, opacity: 0.24, depthWrite: false });
+    this.ballShadow = new THREE.Mesh(new THREE.CircleGeometry(visualRadius * 1.22, 24), shadowMaterial);
+    this.ballShadow.rotation.x = -Math.PI / 2;
+    this.ballShadow.position.y = 0.012;
+    this.root.add(this.ballShadow);
+    const markerMaterial = new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+    this.ballMarker = new THREE.Mesh(new THREE.RingGeometry(visualRadius * 1.42, visualRadius * 1.55, 32), markerMaterial);
+    this.ballMarker.rotation.x = -Math.PI / 2;
+    this.ballMarker.position.y = 0.034;
+    this.ballMarker.visible = false;
+    this.root.add(this.ballMarker);
   }
 
   _buildAtmosphere() {
     const count = Math.max(1, Math.floor(DUST.maxParticles * DUST.density));
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i += 1) {
-      positions[i * 3] = (this.random() - 0.5) * 70;
+      positions[i * 3] = (this.random() - 0.5) * (FIELD.halfWidth * 2 + 34);
       positions[i * 3 + 1] = 0.3 + this.random() * 10;
-      positions[i * 3 + 2] = (this.random() - 0.5) * 94;
+      positions[i * 3 + 2] = (this.random() - 0.5) * (FIELD.halfLength * 2 + 38);
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -771,12 +852,20 @@ export class Street {
 
   update(dt, ball, renderPosition = null) {
     this.time += dt;
-    this.ballMesh.position.copy(renderPosition || ball.position);
+    const renderBall = renderPosition || ball.position;
+    this.ballMesh.position.copy(renderBall);
     const speed = Math.hypot(ball.velocity.x, ball.velocity.z);
     if (speed > 0.02) {
       _axis.set(ball.velocity.z, 0, -ball.velocity.x).normalize();
-      this.ballMesh.rotateOnWorldAxis(_axis, speed * dt / FIELD.ballRadius);
+      this.ballMesh.rotateOnWorldAxis(_axis, speed * dt / (FIELD.ballRadius * RENDER.ballVisualScale));
     }
+    const height = Math.max(0, renderBall.y - FIELD.ballRadius);
+    this.ballShadow.position.set(renderBall.x, 0.012, renderBall.z);
+    this.ballShadow.scale.setScalar(clamp(1 + height * 0.18, 1, 1.8));
+    this.ballShadow.material.opacity = 0.24 * clamp(1 - height * 0.22, 0.25, 1);
+    this.ballMarker.position.set(renderBall.x, 0.034, renderBall.z);
+    this.ballMarker.visible = speed > RENDER.ballMarkerDistance || height > 0.35;
+    this.ballMarker.material.opacity = this.ballMarker.visible ? 0.42 : 0;
     for (const net of this.nets) {
       const array = net.geometry.attributes.position.array;
       for (let i = 0; i < array.length; i += 3) {
@@ -812,6 +901,48 @@ export class Street {
     this.particles.geometry.attributes.position.needsUpdate = true;
   }
 
+  diagnostics() {
+    const intersectingRoadTiles = this.roadTileBounds.filter((bounds) => (
+      bounds.max.x > -FIELD.halfWidth && bounds.min.x < FIELD.halfWidth
+      && bounds.max.z > -FIELD.halfLength && bounds.min.z < FIELD.halfLength
+    )).length;
+    const highestRoadTileY = this.roadTileBounds.length
+      ? Math.max(...this.roadTileBounds.map((bounds) => bounds.max.y))
+      : null;
+    let meshes = 0;
+    let triangles = 0;
+    const materials = new Set();
+    this.ballModel?.traverse((object) => {
+      if (!object.isMesh) return;
+      meshes += 1;
+      const geometry = object.geometry;
+      triangles += (geometry.index ? geometry.index.count : geometry.attributes.position.count) / 3;
+      for (const material of Array.isArray(object.material) ? object.material : [object.material]) materials.add(material);
+    });
+    return {
+      pitch: {
+        width: FIELD.halfWidth * 2,
+        length: FIELD.halfLength * 2,
+        turf: Boolean(this.pitchSurface),
+        surfaceY: this.pitchSurface?.position.y ?? null,
+        roadTiles: {
+          count: this.roadTileBounds.length,
+          intersectingPitch: intersectingRoadTiles,
+          highestTopY: highestRoadTileY,
+        },
+      },
+      ball: {
+        asset: FOOTBALL_PROP,
+        sha256: this.ballModel?.userData.sha256 || null,
+        meshes, triangles,
+        materials: [...materials].map((material) => ({ name: material.name, roughness: material.roughness, hasNormalMap: Boolean(material.normalMap), hasRoughnessMap: Boolean(material.roughnessMap), clearcoat: material.clearcoat || 0 })),
+        visualDiameter: this.ballNormalizedDiameter || 0,
+        physicsDiameter: FIELD.ballRadius * 2,
+        visualScale: RENDER.ballVisualScale,
+      },
+    };
+  }
+
   applyRenderSettings(settings = {}) {
     this.renderSettings = { ...settings };
     const fogDensity = clamp(Number(settings.fogDensity ?? RENDER.fogDensity), 0, 0.04);
@@ -819,8 +950,8 @@ export class Street {
       // Map the exposed density control onto the existing linear fog. This
       // keeps distant street geometry readable on small mobile screens.
       const amount = fogDensity / 0.04;
-      this.scene.fog.near = 70 - amount * 52;
-      this.scene.fog.far = 160 - amount * 90;
+      this.scene.fog.near = FIELD.halfLength + 30 - amount * (FIELD.halfLength + 2);
+      this.scene.fog.far = FIELD.halfLength * 4 + 20 - amount * (FIELD.halfLength * 2 + 10);
     }
     this.sun.intensity = RENDER.sunIntensity;
     this.hemi.intensity = RENDER.hemisphereIntensity;

@@ -265,7 +265,7 @@ export class ShootingSystem {
     for (const mate of match.players) {
       if (mate === player || mate.team !== player.team || mate.role === 'GK') continue;
       const distance = distance2D(player.position, mate.position);
-      if (distance < 2.2 || distance > 26) continue;
+      if (distance < 2.2 || distance > 36) continue;
       const forward = (mate.position.z - player.position.z) * attack;
       const goalDistance = Math.abs(goalZ - mate.position.z);
       let pressure = 0;

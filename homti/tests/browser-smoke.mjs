@@ -86,6 +86,19 @@ try {
   check('real skinned FBX character is loaded', diagnostics.skinnedMeshes > 0 && diagnostics.bones > 0, { bones: diagnostics.bones, skinnedMeshes: diagnostics.skinnedMeshes });
   check('real idle/run/jump clips are loaded', diagnostics.clips.length === 3 && diagnostics.clips.every((clip) => clip.tracks > 0 && clip.duration > 0), diagnostics.clips);
   check('all licensed environment GLBs are loaded', diagnostics.assets.props === 21, diagnostics.assets.props);
+  const pitch = diagnostics.street?.pitch;
+  check('the rendered pitch matches the 50 × 80 m physics boundaries', pitch?.width === 50 && pitch?.length === 80 && pitch?.turf, pitch);
+  check('no road-tile footprint or top surface intrudes into the turf', pitch?.roadTiles?.count > 0
+    && pitch.roadTiles.intersectingPitch === 0 && pitch.roadTiles.highestTopY < pitch.surfaceY, pitch?.roadTiles);
+  const football = diagnostics.street?.ball;
+  check('the licensed PBR football is loaded at its reviewed normalized size', football?.asset === 'football/soccer-ball.glb'
+    && football?.sha256 === 'ea48c597851c4d8efd1c029ad9e1697365b019fcb8636ca629c3e6ba03e9cc9f'
+    && football?.meshes === 2 && football?.triangles === 7920
+    && Math.abs(football?.visualDiameter - football?.physicsDiameter * football?.visualScale) < 0.00001,
+  football);
+  check('football leather normal/roughness maps and clearcoat survive instantiation', football?.materials?.length === 2
+    && football.materials.every((material) => material.hasNormalMap && material.hasRoughnessMap && material.clearcoat > 0.3),
+  football?.materials);
   check('renderer draws real scene geometry', diagnostics.render.calls > 20 && diagnostics.render.triangles > 1000, diagnostics.render);
   check('real GLB props are instanced for mobile', diagnostics.batching.batches > 0 && diagnostics.batching.visibleInstances > 50, diagnostics.batching);
   const webgl = await page.evaluate(() => {

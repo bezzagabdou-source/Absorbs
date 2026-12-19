@@ -7,12 +7,17 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const res = path.join(root, 'app', 'src', 'main', 'res');
 
-test('the manual-control APK has a new installable Android version identity', async () => {
+test('the close-control APK has a new installable Android version identity', async () => {
   const gradle = await readFile(path.join(root, 'app', 'build.gradle'), 'utf8');
-  assert.match(gradle, /versionCode\s+3\b/);
-  assert.match(gradle, /versionName\s+'0\.2\.1'/);
+  assert.match(gradle, /versionCode\s+4\b/);
+  assert.match(gradle, /versionName\s+'0\.3\.0'/);
   assert.match(gradle, /applicationIdSuffix\s+'\.debug'/, 'keep the prior package identity for updates');
-  assert.doesNotMatch(gradle, /versionNameSuffix/, 'the installed version must be exactly 0.2.1, not 0.2.1-debug');
+  assert.doesNotMatch(gradle, /versionNameSuffix/, 'the installed version must be exactly 0.3.0, not 0.3.0-debug');
+  const packageJson = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
+  assert.equal(packageJson.version, '0.3.0');
+  assert.match(await readFile(path.join(root, 'static', 'index.html'), 'utf8'), /HOMTI 0\.3\.0 · CLOSE CONTROL/);
+  const buildScript = await readFile(path.join(root, '..', 'scripts', 'build-homti.mjs'), 'utf8');
+  assert.match(buildScript, /version: '0\.3\.0'/);
 });
 
 test('Android adaptive launcher resources are present for API 26+ and legacy densities', async () => {

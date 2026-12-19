@@ -491,6 +491,7 @@ export class HomtiGame {
         maxStepsPerFrame: PHYSICS.maxStepsPerFrame,
       },
       atmosphere: { dustParticles: this.street?.dust?.geometry?.attributes?.position?.count || 0, activeParticles: this.street?.particleLife?.reduce((sum, life) => sum + (life > 0 ? 1 : 0), 0) || 0 },
+      street: this.street?.diagnostics() || null,
       celebration: { active: this.celebration.active, elapsed: this.celebration.elapsed, selectionTime: this.celebration.selectionTime, selected: this.celebration.selected },
       batching: {
         batches: this.street?.staticBatches.length || 0,
