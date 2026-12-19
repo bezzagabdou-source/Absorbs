@@ -163,14 +163,17 @@ export const AI = Object.freeze({
 
 // Deterministic user-control rules (no randomness anywhere in switching).
 export const CONTROL = Object.freeze({
-  autoSwitch: false,      // manual selection is never replaced by proximity AI
+  // Manual-only invariant: no pass, touch, proximity or AI score may change
+  // controlledId. The only transitions are direct selection and fixed-order
+  // cycle requests made explicitly by the user.
+  autoSwitch: false,
+  followPass: false,
   switchMargin: 1.6,      // retained for save-game/config compatibility
   switchCooldown: 0.75,   // retained for save-game/config compatibility
-  manualHold: 1.6,        // short input-settling window after a manual switch
-  followPass: true,       // the one intentional automatic transfer: pass receiver
+  manualHold: 1.6,        // diagnostic settle timer; never enables auto-switch
   passCone: 0.95,         // rad (~54 deg) around stick/facing for pass target selection
   passMaxDistance: 24,
-  switchCone: 1.1,        // rad: stick-direction manual switch
+  switchCone: 1.1,        // retained for save-game/config compatibility
 });
 
 // Pro-control extras (all deterministic).
@@ -405,7 +408,9 @@ export const I18N = Object.freeze({
     fulltime: 'صافرة النهاية', stats: 'إحصائيات الماتش', possession: 'الاستحواذ', shots: 'التسديدات', passes: 'التمريرات', fouls: 'الأخطاء',
     reward: 'مكافأة الحومة', playerMatch: 'راجل الماتش', pass: 'باس', replay: 'إعادة', replaySkip: 'المس الشاشة للتخطي', skill: 'مهارة', jockey: 'ثبات', shield: 'حماية', shoot: 'تسديد', sprint: 'جري', tackle: 'تدخل', chip: 'لوب',
     stamina: 'الطاقة', loading: 'كنجهّزو الحومة…', tip: 'نصيحة: اضغط مطوّل على التسديد باش تزيد القوة، وحرّك العصا باش توجّه الكورة.',
-    tutorial: 'أهلا بيك في حومتي', tutorialBody: 'حرّك بالعصا، مرّر بـ BAS، واضغط مطوّل على التسديد. على الكمبيوتر: WASD + Espace + E.',
+    tutorial: 'أهلا بيك في حومتي', tutorialBody: 'حرّك بالعصا، مرّر بـ BAS، واضغط مطوّل على التسديد. اختار أي لاعب من شريط أرقام الفريق، أو استعمل زر التبديل للانتقال بالترتيب. التحكم ما يتبدلش وحدو. كمبيوتر: WASD + Espace + E والأرقام 1–5.',
+    squad: 'لعيبتك — اختار بيدك', needBall: 'الكورة ماشي عند اللاعب هذا — اختار اللاعب اللي عندو الكورة من شريط الفريق.',
+    manualHelp: '<b>التحكم اليدوي فقط:</b> الباس والاستحواذ والذكاء الاصطناعي ما يبدلوش اللاعب المختار. اختار من شريط الفريق أو استعمل زر التبديل.',
     next: 'فهمت، يلا', skip: 'تخطى', rotate: 'دوّر الهاتف أفقًا لأحلى تجربة', continue: 'كمّل على كل',
     locked: 'محتاج عملات', buy: 'افتح', purchased: 'مفتوح', coins: 'عملة', back: 'رجوع', online: 'تشتغل بلا إنترنت',
     demo: 'لعيبة الحومة يتمرنوا', vs: 'مواجهة الحومة', weather: 'عصر جزائري', street: 'شارع باب الواد — تخيّل منّا',
@@ -422,7 +427,9 @@ export const I18N = Object.freeze({
     fulltime: 'Coup de sifflet final', stats: 'Statistiques', possession: 'Possession', shots: 'Tirs', passes: 'Passes', fouls: 'Fautes',
     reward: 'Récompense', playerMatch: 'Homme du match', pass: 'Passe', replay: 'Ralenti', replaySkip: 'Touchez pour passer', skill: 'Dribble', jockey: 'Contenir', shield: 'Protéger', shoot: 'Tir', sprint: 'Sprint', tackle: 'Tacle', chip: 'Loftée',
     stamina: 'Énergie', loading: 'Le quartier arrive…', tip: 'Maintiens le tir pour la puissance et dirige avec le joystick.',
-    tutorial: 'Bienvenue dans HOMTI', tutorialBody: 'Joystick pour courir, PASSE pour passer, maintien du TIR pour frapper. Clavier : WASD + Espace + E.',
+    tutorial: 'Bienvenue dans HOMTI', tutorialBody: 'Joystick pour courir, PASSE pour passer, maintien du TIR pour frapper. Choisis un joueur dans la barre du squad ou utilise SWITCH dans l’ordre. Aucun changement automatique. Clavier : WASD + Espace + E et touches 1–5.',
+    squad: 'Ton squad — choix manuel', needBall: 'Le ballon n’est pas à ce joueur — sélectionne le porteur dans la barre du squad.',
+    manualHelp: '<b>Contrôle manuel uniquement :</b> les passes, la possession et l’IA ne changent jamais le joueur sélectionné. Choisis dans la barre du squad ou utilise SWITCH.',
     next: 'Compris', skip: 'Passer', rotate: 'Tourne ton téléphone en paysage', continue: 'Continuer quand même',
     locked: 'Pièces requises', buy: 'Débloquer', purchased: 'Débloqué', coins: 'pièces', back: 'Retour', online: 'Fonctionne hors ligne',
     demo: 'Les joueurs du quartier', vs: 'Match du quartier', weather: 'Fin d’après-midi', street: 'Rue imaginaire inspirée d’Alger',
@@ -439,7 +446,9 @@ export const I18N = Object.freeze({
     fulltime: 'Full time', stats: 'Match stats', possession: 'Possession', shots: 'Shots', passes: 'Passes', fouls: 'Fouls',
     reward: 'Street reward', playerMatch: 'Player of the match', pass: 'PASS', replay: 'REPLAY', replaySkip: 'Tap to skip', skill: 'SKILL', jockey: 'JOCKEY', shield: 'SHIELD', shoot: 'SHOOT', sprint: 'RUN', tackle: 'TACKLE', chip: 'CHIP',
     stamina: 'Stamina', loading: 'Building the neighbourhood…', tip: 'Hold shoot for power and use the stick to aim your shot.',
-    tutorial: 'Welcome to HOMTI', tutorialBody: 'Move with the stick, pass with PASS and hold SHOOT. Keyboard: WASD + Space + E.',
+    tutorial: 'Welcome to HOMTI', tutorialBody: 'Move with the stick, pass with PASS and hold SHOOT. Pick any player from the squad bar or use SWITCH to cycle in order. Control never switches automatically. Keyboard: WASD + Space + E and number keys 1–5.',
+    squad: 'Your squad — manual select', needBall: 'This player does not have the ball — select the carrier from the squad bar.',
+    manualHelp: '<b>Manual-only control:</b> passing, possession and AI never change your selected player. Use the squad bar or SWITCH yourself.',
     next: 'Got it', skip: 'Skip', rotate: 'Rotate your phone for the best experience', continue: 'Continue anyway',
     locked: 'Coins required', buy: 'Unlock', purchased: 'Unlocked', coins: 'coins', back: 'Back', online: 'Works offline',
     demo: 'Neighbourhood players training', vs: 'Street matchup', weather: 'Algerian late afternoon', street: 'Imaginary street inspired by Algiers',

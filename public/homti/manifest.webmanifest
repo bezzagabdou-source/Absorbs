@@ -1,7 +1,7 @@
 {
   "name": "حومتي — HOMTI Street Football",
   "short_name": "حومتي",
-  "description": "5v5 Algerian street football in 3D. Offline, touch and keyboard.",
+  "description": "5v5 Algerian street football in 3D. Manual-only player control, offline, touch and keyboard.",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./index.html",

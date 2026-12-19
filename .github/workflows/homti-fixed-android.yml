@@ -1,4 +1,4 @@
-name: HOMTI Fixed Android
+name: HOMTI Manual Control Android
 
 on:
   push:
@@ -18,12 +18,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: homti-fixed-${{ github.ref }}
+  group: homti-manual-control-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build-apk:
-    name: Test corrected gameplay and build debug APK
+    name: Test manual-only controls and build debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -53,21 +53,21 @@ jobs:
         run: npm run homti:test
       - name: Run deterministic gameplay stress and replay gate
         run: npm run homti:stress -- --out homti/test-results/stress.json
-      - name: Build offline Web/PWA and repaired Android assets
+      - name: Build offline Web/PWA and manual-control Android assets
         run: npm run homti:build
       - name: Install Chromium for real WebGL smoke test
         run: npx playwright install --with-deps chromium
-      - name: Play corrected controls and camera in Chromium
+      - name: Play manual-only controls and multi-touch in Chromium
         run: npm run homti:smoke
       - name: Verify settings persistence and offline play
         run: npm run homti:offline
-      - name: Assemble debug APK from the repaired pro-control/Replay source
+      - name: Assemble Android versionCode 2 manual-control APK
         working-directory: homti
         run: ./gradlew assembleDebug --console=plain --stacktrace
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: HOMTI-fixed-debug-APK
+          name: HOMTI-manual-control-debug-APK
           path: homti/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
@@ -75,31 +75,34 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: HOMTI-fixed-validation
+          name: HOMTI-manual-control-validation
           path: |
             homti/test-results/*.png
             homti/test-results/*report.json
             homti/test-results/stress.json
           if-no-files-found: ignore
           retention-days: 14
-      - name: Publish direct corrected APK download
+      - name: Publish versioned manual-control APK download
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          RELEASE_TAG="homti-0-2-0-manual-control"
+          APK_NAME="homti-0.2.0-manual-control.apk"
           APK=$(ls homti/app/build/outputs/apk/debug/*.apk | head -1)
           test -n "$APK"
-          APK_SHA=$(sha256sum "$APK" | cut -d' ' -f1)
-          NOTES="Corrected gameplay build from the repaired pro-control/Replay source at ${GITHUB_SHA}. Original upload SHA-256: 46ef47f281b3790606963915c61d8f07121957310cc9c588ac3541a7fb13a804. APK SHA-256: ${APK_SHA}. CI: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. Includes deterministic manual control, pass-receiver transfer, close dribbling, distinct restarts, stable zoomable cameras, role AI and the enlarged Algerian street. Browser/CI validation is not physical-device certification."
-          gh release view homti-fixed-apk-latest --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
-            gh release create homti-fixed-apk-latest --repo "$GITHUB_REPOSITORY" \
+          cp "$APK" "$APK_NAME"
+          APK_SHA=$(sha256sum "$APK_NAME" | cut -d' ' -f1)
+          NOTES="HOMTI 0.2.0 — Android versionCode 2 — source ${GITHUB_SHA}. MANUAL-ONLY CONTROL: passing, possession, proximity, AI and restarts never change the selected player. Direct squad buttons select any of the five players; SWITCH cycles in fixed order including GK; number keys 1–5 work on keyboard. Real multi-touch and no-auto-switch regression gates included. APK SHA-256: ${APK_SHA}. CI: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. Browser/CI validation is not physical-device certification."
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
-              --title "HOMTI Fixed — corrected gameplay debug APK" \
+              --title "HOMTI 0.2.0 — Manual Control" \
               --prerelease \
               --notes "$NOTES"
-          gh release edit homti-fixed-apk-latest --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --title "HOMTI Fixed — corrected gameplay debug APK" --prerelease --notes "$NOTES"
-          gh release upload homti-fixed-apk-latest "$APK" --repo "$GITHUB_REPOSITORY" --clobber
-          echo "APK_DOWNLOAD=https://github.com/$GITHUB_REPOSITORY/releases/download/homti-fixed-apk-latest/$(basename "$APK")"
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "HOMTI 0.2.0 — Manual Control" --prerelease --notes "$NOTES"
+          gh release upload "$RELEASE_TAG" "$APK_NAME" --repo "$GITHUB_REPOSITORY" --clobber
+          echo "APK_DOWNLOAD=https://github.com/$GITHUB_REPOSITORY/releases/download/${RELEASE_TAG}/${APK_NAME}"
           echo "APK_SHA256=${APK_SHA}"

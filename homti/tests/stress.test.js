@@ -9,7 +9,7 @@ import { NATIVE_ABI } from '../src/native/NativeBallCore.js';
 import { NATIVE_PHYSICS_SHA256 as GENERATED_SHA256 } from '../src/native/physics-binary.js';
 import { FIELD, PHYSICS, SHOOTING } from '../src/config.js';
 import {
-  CONTROL_LIMIT, DT, hashMatch, isolatedMatch, runControlStress, runFullMatch, runReceptionStress,
+  CONTROL_LIMIT, DT, hashMatch, isolatedMatch, runControlStress, runFullMatch, runManualControlStress, runReceptionStress,
   runSaveStress, runShotStress, summarizeFullMatch,
 } from './stress-fixtures.js';
 
@@ -25,6 +25,15 @@ test('isolated close control stays within 1.5 m through bounded straight, curve 
     assert.equal(run.possessionLosses, 0, run.pattern);
     assert.ok(Number.isFinite(run.maxFootDistance), run.pattern);
   }
+});
+
+test('manual-control stress rejects every unrequested switch for both teams', () => {
+  const report = runManualControlStress(6);
+  assert.deepEqual(report.failures, [], JSON.stringify(report.failures));
+  assert.equal(report.attempts, 6);
+  assert.equal(report.stableSteps, 6 * 180);
+  assert.equal(report.passes, 6);
+  assert.ok(report.explicitSwitches >= 6 * 6);
 });
 
 test('close-control spring does not magnetize a ball outside the release region', () => {

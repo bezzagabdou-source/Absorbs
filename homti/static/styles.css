@@ -79,3 +79,18 @@ button{min-height:44px}.back-button{min-width:44px;min-height:44px}.menu-nav but
 
 .replay-layer{position:fixed;inset:0;z-index:18;pointer-events:none}.replay-layer[hidden]{display:none}.rbar{position:absolute;left:0;right:0;height:11%;background:#000;animation:rbar .45s ease-out both}.rbar.top{top:0}.rbar.bottom{bottom:0;--from:100%}@keyframes rbar{from{transform:translateY(var(--from,-100%))}to{transform:none}}.replay-badge{position:absolute;top:calc(13% + var(--safe-top,0px));inset-inline-start:5%;display:flex;align-items:center;gap:8px;padding:6px 14px;border-radius:6px;background:#000a;color:#fff;font-size:15px;letter-spacing:.18em;text-transform:uppercase;border-inline-start:4px solid #e5252a}.replay-badge .rec{width:10px;height:10px;border-radius:50%;background:#e5252a;animation:rrec 1s infinite}@keyframes rrec{50%{opacity:.25}}.replay-skip{position:absolute;bottom:calc(13% + var(--safe-bottom,0px));inset-inline-end:5%;color:#fffc;font-size:11px;text-shadow:0 1px 3px #000}.replay-on .control-item,.replay-on .joystick{opacity:0!important;pointer-events:none!important}
 .replay-on #countdown{display:none!important}
+
+/* Manual squad selection: every user player is visible and directly tappable. */
+.squad-selector{position:absolute;top:calc(76px + var(--safe-top));left:50%;translate:-50% 0;max-width:min(40vw,430px);padding:6px 8px;border-radius:14px;pointer-events:auto;z-index:2}
+.squad-label{display:block;margin:0 0 4px;color:var(--gold);font-size:8px;font-weight:700;white-space:nowrap}
+.squad-buttons{display:flex;gap:4px;max-width:100%;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none;pointer-events:auto;touch-action:pan-x}
+.squad-buttons::-webkit-scrollbar{display:none}
+.squad-player{position:relative;flex:0 0 44px;width:44px;height:44px;min-height:44px;padding:2px;border:1px solid #ffffff2b;border-radius:10px;background:rgba(4,18,13,.82);color:#fff;touch-action:none;transition:transform .12s,border-color .12s,background .12s}
+.squad-player b{display:block;font-size:15px;line-height:19px;font-variant-numeric:tabular-nums}
+.squad-player small{display:block;color:var(--muted);font-size:6px;line-height:9px;letter-spacing:.03em}
+.squad-player.selected{border-color:var(--gold);background:rgba(244,197,66,.22);box-shadow:0 0 0 2px #f4c54238,0 0 14px #f4c54235;transform:translateY(-2px)}
+.squad-player.selected small{color:var(--gold-light)}
+.squad-player.has-ball:after{content:'';position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--green-bright);box-shadow:0 0 7px var(--green-bright)}
+.squad-player.unavailable{opacity:.46}
+@media(max-height:500px){.squad-selector{top:calc(59px + var(--safe-top));left:50%;padding:4px 6px}.squad-label{display:none}.squad-buttons{gap:3px}}
+@media(max-width:700px){.squad-selector{max-width:40vw}.squad-label{font-size:7px}}

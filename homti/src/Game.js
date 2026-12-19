@@ -41,9 +41,12 @@ export class HomtiGame {
     this.views = [];
     this.ui = new UI({ settings: this.settings, profile: this.profile, actions: (action, data) => this.handleAction(action, data) });
     this.audio = new AudioManager(this.settings, (caption) => this.ui.caption(caption));
-    this.input = new InputController(root, (action) => {
+    this.input = new InputController(root, (action, data = {}) => {
       this.audio.unlock();
-      if (action === 'pause') this.togglePause();
+      if (action === 'select-player') {
+        if (!this.paused) this.match.selectControlledByIndex(Number(data.playerIndex), 'keyboard');
+        this.audio.play('click');
+      } else if (action === 'pause') this.togglePause();
       else if (action === 'debug') this.toggleDebug();
       else this.audio.play('click');
     });
@@ -139,6 +142,9 @@ export class HomtiGame {
       case 'edit-controls': this.input.enabled = false; this.ui.setControlEditor(true); break;
       case 'done-controls': this.input.enabled = true; this.ui.setControlEditor(false); break;
       case 'control-layout': this.updateSettings({ controlLayout: data }); break;
+      case 'select-player':
+        if (!this.paused) this.match.selectControlledByIndex(Number(data.playerIndex), 'direct');
+        break;
       case 'reset-controls': this.ui.resetControlLayout(); break;
       case 'dismiss-rotate': document.body.classList.add('rotate-dismissed'); break;
       case 'debug': this.toggleDebug(); break;
@@ -284,7 +290,7 @@ export class HomtiGame {
     if (this.ready && !this.paused) {
       const input = this.input.snapshot();
       const replaying = this.replay.active;
-      if (this.match.state === 'playing' && !replaying) this.match.handleInput(input);
+      if (['playing', 'countdown'].includes(this.match.state) && !replaying) this.match.handleInput(input);
       let simulationDt = realDt;
       let renderAlpha = 1;
       let droppedSteps = false;
@@ -377,6 +383,9 @@ export class HomtiGame {
         case 'fulltime': this.onFulltime(event); break;
         case 'restart': this.audio.play('click'); break;
         case 'switch': this.audio.play('click'); break;
+        case 'controlHint':
+          if (event.reason === 'need-ball') this.ui.toast(this.ui.t('needBall'), 1500);
+          break;
         case 'demoGoal': this.street.burst(event.position, 'confetti', 24); break;
         default: break;
       }
@@ -459,6 +468,15 @@ export class HomtiGame {
         updateOrder: [...this.match.lastUpdateOrder], fixedSteps: this.match.fixedStepCount,
         aiDecisions: this.match.ai.decisionCount, ballOwnerId: this.match.ballOwner?.id ?? null,
         formation: this.match.formation,
+      },
+      control: {
+        mode: 'manual-only', controlledId: this.match.controlledId, userTeam: this.match.userTeam,
+        revision: this.match.controlRevision,
+        history: this.match.controlHistory.map((change) => ({ ...change })),
+        input: {
+          moveX: this.match.input.moveX || 0, moveZ: this.match.input.moveZ || 0,
+          sprint: Boolean(this.match.input.sprint),
+        },
       },
       bones: rig?.boneCount || this.library?.report.bones || 0,
       skinnedMeshes: this.library?.report.skinnedMeshes || 0,

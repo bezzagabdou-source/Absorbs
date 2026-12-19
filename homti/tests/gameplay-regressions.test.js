@@ -31,8 +31,7 @@ test('manual selection is stable and is never replaced by possession or proximit
   mate.position.set(0, 0, 5);
   match.ball.reset(0, 5.45);
   match.ballOwner = mate;
-  match.handleInput({ switchPressed: true, moveX: 0, moveZ: 0, switchAimX: 0, switchAimZ: 1 });
-  assert.equal(match.controlledId, mate.id, 'the direction latched at button-down selects the teammate');
+  assert.equal(match.selectControlled(mate.id), true, 'a direct user choice selects the teammate');
 
   match.ballOwner = current;
   match.ball.reset(0, 0.45);
@@ -40,14 +39,18 @@ test('manual selection is stable and is never replaced by possession or proximit
   assert.equal(match.controlledId, mate.id, 'the old player and the ball never steal manual control');
 
   const other = match.players.find((player) => player.team === 0 && player.role === 'DEF');
-  match.pendingReceiver = { id: other.id, ttl: 1.4 };
-  current.position.set(0, 0, 5);
-  other.position.set(0, 0, 10);
-  match.handleInput({ switchPressed: true, moveX: 0, moveZ: 1 });
-  assert.equal(match.pendingReceiver, null, 'a newer manual choice cancels an older follow-pass request');
+  match.ballOwner = other;
+  match.ball.reset(other.position.x, other.position.z + 0.4);
+  for (let index = 0; index < 180; index += 1) {
+    match._autoSwitch(dt);
+    match._updatePossession(dt);
+  }
+  assert.equal(match.controlledId, mate.id, 'another player receiving possession cannot steal control');
+  assert.equal(match.selectControlled(other.id), true, 'only a new explicit choice moves control');
+  assert.equal(match.controlledId, other.id);
 });
 
-test('a completed user pass transfers control at boot contact before the receiver captures', () => {
+test('a completed user pass keeps control on the passer until an explicit selection', () => {
   const match = playingMatch();
   match.ai.update = () => {};
   const passer = match.players.find((player) => player.team === 0 && player.role === 'MID');
@@ -73,13 +76,17 @@ test('a completed user pass transfers control at boot contact before the receive
   match.ballOwner = passer;
   match.possessionTeam = 0;
   match.handleInput({ passPressed: true, moveX: 0, moveZ: 0, passAimX: 0, passAimZ: 1 });
-  assert.equal(match.pendingReceiver?.id, receiver.id);
-
-  for (let index = 0; index < 60 && match.controlledId === passer.id; index += 1) match.fixedUpdate(dt);
-  assert.equal(match.controlledId, receiver.id, 'control follows the intended receiver on the kick');
+  const switches = [];
+  for (let index = 0; index < 60; index += 1) {
+    match.fixedUpdate(dt);
+    switches.push(...match.drainEvents().filter((event) => event.type === 'switch'));
+  }
+  assert.equal(match.controlledId, passer.id, 'boot contact never follows the pass with an automatic switch');
   assert.equal(match.ballOwner, null, 'the receiver does not need to magnetically capture first');
   assert.ok(match.ball.velocity.length() > 1, 'the pass is genuinely travelling');
-  assert.equal(match.pendingReceiver, null);
+  assert.equal(switches.length, 0);
+  assert.equal(match.selectControlled(receiver.id), true, 'the user can explicitly take the receiver');
+  assert.equal(match.controlledId, receiver.id);
 });
 
 test('release hysteresis is not a close-control magnet outside the foot region', () => {

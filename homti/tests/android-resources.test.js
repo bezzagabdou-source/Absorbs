@@ -7,6 +7,12 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const res = path.join(root, 'app', 'src', 'main', 'res');
 
+test('the manual-control APK has a new installable Android version identity', async () => {
+  const gradle = await readFile(path.join(root, 'app', 'build.gradle'), 'utf8');
+  assert.match(gradle, /versionCode\s+2\b/);
+  assert.match(gradle, /versionName\s+'0\.2\.0'/);
+});
+
 test('Android adaptive launcher resources are present for API 26+ and legacy densities', async () => {
   for (const name of ['ic_launcher.xml', 'ic_launcher_round.xml']) {
     const xml = await readFile(path.join(res, 'mipmap-anydpi-v26', name), 'utf8');

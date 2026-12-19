@@ -98,8 +98,9 @@ async function filesBelow(directory, base = directory) {
 
 async function generateOfflineBundle() {
   const info = {
-    name: 'HOMTI Street Football', version: '0.1.0', fixedHz: 120,
+    name: 'HOMTI Street Football', version: '0.2.0', fixedHz: 120,
     engine: 'Three.js r187 + original fixed-step game modules',
+    controlModel: 'manual-only · direct squad selection · fixed-order cycling · no follow-pass switching',
     characterLicense: 'Kenney Animated Characters Protagonists 1.1 — CC0 1.0',
     offline: true,
   };

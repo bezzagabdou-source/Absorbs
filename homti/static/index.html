@@ -101,7 +101,7 @@
         </nav>
       </div>
       <div class="live-caption glass"><span class="live-dot"></span><span data-i18n="demo"></span></div>
-      <div class="version">HOMTI 0.1.0 · STREET EDITION</div>
+      <div class="version">HOMTI 0.2.0 · MANUAL CONTROL</div>
     </section>
 
     <section id="setup" class="screen centered-screen" aria-label="Match setup">
@@ -147,6 +147,10 @@
         <div class="meter stamina"><div id="stamina-fill"></div></div>
         <div class="meter power"><div id="power-fill"></div></div>
       </div>
+      <div id="squad-selector" class="squad-selector glass" aria-label="Manual player selection">
+        <span class="squad-label" data-i18n="squad">لعيبتك — اختار بيدك</span>
+        <div id="squad-buttons" class="squad-buttons"></div>
+      </div>
       <div id="countdown" class="countdown" aria-live="assertive"></div>
       <div id="commentary-caption" class="commentary-caption glass" aria-live="polite"></div>
     </section>
@@ -160,7 +164,7 @@
       <button class="control-button chip control-item" data-control="chip" data-layout="chip" style="--button:#e8e0c8"><span class="control-inner"><b data-i18n="chip"></b><small><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chip"></use></svg></small></span></button>
       <button class="control-button sprint control-item" data-control="sprint" data-layout="sprint" style="--button:#4fc3f7"><span class="control-inner"><b data-i18n="sprint"></b><small><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sprint"></use></svg></small></span></button>
       <button class="control-button tackle control-item" data-control="tackle" data-layout="tackle" style="--button:#d71920"><span class="control-inner"><b data-i18n="tackle"></b><small><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tackle"></use></svg></small></span></button>
-      <button class="control-button switch control-item" data-control="switch" data-layout="switch" style="--button:#e8e0c8"><span class="control-inner"><b><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-switch"></use></svg></b><small>1</small></span></button>
+      <button class="control-button switch control-item" data-control="switch" data-layout="switch" aria-label="Switch to the next player manually" style="--button:#e8e0c8"><span class="control-inner"><b><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-switch"></use></svg></b><small>↻</small></span></button>
       <button class="control-button skill control-item" data-control="skill" data-layout="skill" style="--button:#b36bff"><span class="control-inner"><b data-i18n="skill"></b><small>★</small></span></button>
       <button class="control-button jockey control-item" data-control="jockey" data-layout="jockey" style="--button:#ff9f43"><span class="control-inner"><b data-i18n="jockey"></b><small>◉</small></span></button>
       <button class="control-button shield control-item" data-control="shield" data-layout="shield" style="--button:#6ee7b7"><span class="control-inner"><b data-i18n="shield"></b><small>⬢</small></span></button>

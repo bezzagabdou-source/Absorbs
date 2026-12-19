@@ -111,19 +111,20 @@ npm run homti:android
 The default stress command writes JSON and fails on any failed fixture, non-finite
 match, incomplete match, or unequal replay. It includes:
 
-1. Three bounded 7,200-step (60-second) isolated control runs: straight lane,
+1. A both-team manual-control matrix drives 180 real fixed-update/contact steps per pass and rejects every `controlledId` transition not caused by an explicit direct/cycle request. It checks one committed pass, fixed-order cycling and direct selection of all five players for both teams. This complements, but does not replace, real Chromium touch testing or a physical-phone playtest.
+2. Three bounded 7,200-step (60-second) isolated control runs: straight lane,
    curve, and sharp square waypoints. The gate is horizontal **player–ball**
    distance `<= 1.5 m`, zero escapes, and zero possession losses. Anatomical
    **foot–ball** distance is reported separately; it includes the boot offset and
    is not silently substituted for the player–ball metric. Opponents/AI are
    disabled only in this isolated fixture.
-2. 100 deterministic reception scenarios, checking contact gating, absorption,
+3. 100 deterministic reception scenarios, checking contact gating, absorption,
    both feet, and no duplicate reception.
-3. 100 deterministic shooting scenarios, checking boot-contact commit, finite
+4. 100 deterministic shooting scenarios, checking boot-contact commit, finite
    bounded impulses, both feet, and exactly one shot statistic.
-4. 100 deterministic goalkeeper scenarios, checking anatomical reach, catch/parry
+5. 100 deterministic goalkeeper scenarios, checking anatomical reach, catch/parry
    coverage, and once-per-threat save latching.
-5. Eight full-match runs across `5v5`, `4-3-3`, `4-4-2`, and `3-5-2`, plus a
+6. Eight full-match runs across `5v5`, `4-3-3`, `4-4-2`, and `3-5-2`, plus a
    repeated-seed replay pair. The default match duration is 0.5 simulated
    minutes; the replay pair uses at most 0.25 minutes.
 

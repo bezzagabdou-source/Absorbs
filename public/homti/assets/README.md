@@ -23,11 +23,13 @@ printed by `scripts/serve-homti.mjs`. The deployable web build is written to
 - **Move:** WASD / arrow keys or the touch joystick.
 - **Sprint:** Shift or the sprint button.
 - **Shoot:** hold and release Space or the shoot button; hold longer for power.
-- **Pass:** E or the pass button. Direction is latched when the button is pressed; a completed pass transfers control to the intended receiver immediately at boot contact.
+- **Pass:** E or the pass button. Direction is latched when the button is pressed. A pass never changes the selected player; choose the receiver yourself from the squad bar or with SWITCH.
 - **Chip:** L or the chip button.
 - **Feint:** F (keyboard); it produces a bounded sidestep and a short close-control grace window.
 - **Tackle:** Q or the tackle button.
-- **Switch player:** C or the switch button. Hold a direction to choose that teammate. Open-play possession and proximity never steal the selection; only a completed user pass follows its receiver, and a newer manual switch cancels that request.
+- **Manual-only control:** one player is user-driven and the other four are AI. Passing, possession, proximity, restarts and AI utility never change `controlledId`.
+- **Direct selection:** tap any button in the HUD squad bar, or press number keys 1–5. Large button labels show squad/key order; small labels retain the real shirt number and role. Every member of the five-player squad, including GK, can be selected explicitly.
+- **Switch player:** C or the switch button cycles in fixed squad-button order (1 → 2 → 3 → 4 → 5 → 1), including GK and temporarily fallen players. A switch consumes that input frame so the old player cannot also pass or shoot.
 - **Camera:** choose close/broadcast and adjust the live zoom slider in Settings. Countdown and restarts use the same stable playable camera.
 - **Pause:** Escape / P or the pause button. Android back opens pause during a
   match and navigates back through menus.
@@ -66,7 +68,7 @@ semantics, deterministic measurement protocol, and evidence limits.
 ```sh
 npm run homti:verify-assets   # local SHA-256 manifest
 npm run homti:test            # Node simulation/asset/UI/profile tests
-npm run homti:stress          # control/reception/shot/save/full-match/replay JSON gate
+npm run homti:stress          # manual-control/control/reception/shot/save/full-match/replay JSON gate
 npm run homti:native          # reproducible C++17 -> Wasm (after native edits)
 npm run homti:build           # web/PWA + Android assets + adaptive icons
 npm run homti:smoke           # real Chromium WebGL/browser flow
@@ -76,9 +78,13 @@ npm run homti:verify-mirrors  # optional public-mirror byte comparison; needs gh
 
 The full-match regressions in `tests/match-flow.test.js` run both an idle-user
 set of quick matches and genuine AI-vs-AI matches; they are not forced-goal
-smoke tests. `npm run homti:stress` additionally runs the isolated 1.5 m
-close-control fixture, 100 reception/shot/save scenarios, eight formation
-matches, and a repeated-seed replay pair; see `TUNING.md` for metric definitions.
+smoke tests. The manual-control suite also plays live-AI matches for both user
+teams and rejects any selection change through open play, goals and restarts.
+`npm run homti:stress` additionally runs the isolated 1.5 m
+close-control fixture, both-team manual-control matrix (real input/update/pass
+possession path and fixed-order/direct selection), 100 reception/shot/save
+scenarios, eight formation matches, and a repeated-seed replay pair; see
+`TUNING.md` for metric definitions.
 Browser screenshots and `browser-report.json` are written to the ignored
 `homti/test-results/` directory. The offline browser test disables the network,
 reloads the complete game from its service-worker cache, and starts a real match;
@@ -100,10 +106,15 @@ Build on a machine with Java 17 and Android SDK 36:
 npm run homti:android
 ```
 
-Or use the existing `.github/workflows/homti-fixed-android.yml` workflow, which runs
-native compilation, Node tests, build, Chromium smoke, offline reload/play and
-`assembleDebug`, then uploads the debug APK and screenshots. An APK is not claimed until that workflow (or a local
-Android build) actually succeeds.
+Current release identity is **versionName 0.2.0 / versionCode 2**. Use the
+existing `.github/workflows/homti-fixed-android.yml` workflow, which runs native
+compilation, Node tests, build, Chromium smoke (including real CDP multi-touch,
+pass/no-switch and direct-selection checks), offline reload/play and
+`assembleDebug`, then uploads the debug APK and screenshots. It publishes the
+separate tag `homti-0-2-0-manual-control` and asset
+`homti-0.2.0-manual-control.apk`, so the corrected version is not confused with
+the older `versionCode 1` rolling build. An APK is not claimed until that workflow
+(or a local Android build) actually succeeds.
 
 ## Honest prototype limits
 

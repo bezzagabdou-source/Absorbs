@@ -7,7 +7,7 @@ export class InputController {
     this.releases = new Set();
     this.pressDirections = new Map();
     this.touch = { moveX: 0, moveZ: 0, sprint: false, chip: false, jockey: false, shield: false };
-    this.joystick = { id: null, centerX: 0, centerY: 0, radius: 58 };
+    this.joystick = { id: null, centerX: 0, centerY: 0, radius: 58, deadzone: 0.07 };
     this.enabled = true;
     this.onAction = onAction;
     this._bindKeyboard();
@@ -31,13 +31,17 @@ export class InputController {
   }
 
   _bindKeyboard() {
-    const controlled = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyQ', 'KeyC', 'KeyL', 'KeyF', 'KeyR', 'KeyT', 'KeyB', 'KeyX', 'KeyZ', 'KeyV', 'KeyG', 'KeyH', 'F3', 'Backquote', 'Escape', 'KeyP', 'ShiftLeft', 'ShiftRight']);
+    const controlled = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyQ', 'KeyC', 'KeyL', 'KeyF', 'KeyR', 'KeyT', 'KeyB', 'KeyX', 'KeyZ', 'KeyV', 'KeyG', 'KeyH', 'F3', 'Backquote', 'Escape', 'KeyP', 'ShiftLeft', 'ShiftRight', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5']);
     window.addEventListener('keydown', (event) => {
+      // Never steal typing or form navigation from settings/menu controls.
+      if (event.target?.matches?.('input, select, textarea, [contenteditable="true"]')) return;
       if (controlled.has(event.code)) event.preventDefault();
       if (event.repeat) return;
       this.keys.add(event.code);
       const map = { Space: 'shoot', KeyE: 'pass', KeyQ: 'tackle', KeyC: 'switch', KeyL: 'chip', KeyF: 'feint', KeyV: 'skill' };
       if (map[event.code]) { this.presses.add(map[event.code]); this._captureAim(map[event.code]); }
+      const playerKey = /^Digit([1-5])$/.exec(event.code);
+      if (playerKey) this.onAction('select-player', { playerIndex: Number(playerKey[1]) - 1, source: 'keyboard' });
       if (event.code === 'Escape' || event.code === 'KeyP') this.onAction('pause');
       if (event.code === 'F3' || event.code === 'Backquote') this.onAction('debug');
       // R/T are optional finesse/power shot modifiers while Space is held.
@@ -63,8 +67,19 @@ export class InputController {
         const max = rect.width * 0.34;
         if (length > max) { dx *= max / length; dy *= max / length; }
         knob.style.transform = `translate(${dx}px, ${dy}px)`;
-        this.touch.moveX = dx / max;
-        this.touch.moveZ = -dy / max;
+        const rawX = dx / max;
+        const rawZ = -dy / max;
+        const magnitude = Math.hypot(rawX, rawZ);
+        if (magnitude <= this.joystick.deadzone) {
+          this.touch.moveX = 0;
+          this.touch.moveZ = 0;
+        } else {
+          // A small deadzone gives precise close control without changing the
+          // full-stick speed or the direction captured by action buttons.
+          const response = Math.min(1, (magnitude - this.joystick.deadzone) / (1 - this.joystick.deadzone)) / magnitude;
+          this.touch.moveX = rawX * response;
+          this.touch.moveZ = rawZ * response;
+        }
       };
       stick.addEventListener('pointerdown', (event) => {
         if (!this.enabled || this.joystick.id !== null) return;
@@ -79,6 +94,7 @@ export class InputController {
       };
       stick.addEventListener('pointerup', end);
       stick.addEventListener('pointercancel', end);
+      stick.addEventListener('lostpointercapture', end);
     }
 
     for (const button of this.root.querySelectorAll('[data-control]')) {
@@ -139,11 +155,16 @@ export class InputController {
     this.keys.clear(); this.presses.clear(); this.releases.clear(); this.pressDirections.clear();
     this.touch.moveX = this.touch.moveZ = 0;
     this.touch.sprint = this.touch.chip = this.touch.jockey = this.touch.shield = false;
+    const stick = this.root.querySelector('#joystick');
+    const joystickId = this.joystick.id;
     this.joystick.id = null;
+    if (stick && joystickId !== null && stick.hasPointerCapture?.(joystickId)) stick.releasePointerCapture(joystickId);
     const knob = this.root.querySelector('#joystick-knob');
     if (knob) knob.style.transform = 'translate(0,0)';
     for (const button of this.root.querySelectorAll('[data-control]')) {
+      const pointerId = button._activePointer;
       button._activePointer = null;
+      if (pointerId != null && button.hasPointerCapture?.(pointerId)) button.releasePointerCapture(pointerId);
       button.classList.remove('pressed');
     }
   }

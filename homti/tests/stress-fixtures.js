@@ -351,6 +351,87 @@ export function runControlStress(steps = CONTROL_STEPS) {
   };
 }
 
+/**
+ * Real pass/contact/possession path with scripted user input. Any controlledId
+ * transition without a switch/direct request is a failure, for either team.
+ */
+export function runManualControlStress(count = 24) {
+  const failures = [];
+  let stableSteps = 0;
+  let passes = 0;
+  let explicitSwitches = 0;
+  for (let index = 0; index < count; index += 1) {
+    const team = index % 2;
+    const attack = team === 0 ? 1 : -1;
+    const match = new Match({ seed: 501 + index * 13 });
+    match.start({ mode: 'training', userTeam: team, formation: '5v5' });
+    match.state = 'playing';
+    match.countdown = 0;
+    match.ai.update = () => {};
+    const squad = match.players.filter((player) => player.team === team)
+      .sort((a, b) => a.index - b.index || a.id - b.id);
+    const passer = squad.find((player) => player.role === 'MID');
+    const receiver = squad.find((player) => player.role === 'FWD');
+    for (const player of match.players) {
+      if (player === passer || player === receiver) continue;
+      player.fall = 1;
+      player.recovering = Infinity;
+      player.position.set(15, 0, 20);
+      player.velocity.set(0, 0, 0);
+      player.desired.set(0, 0, 0);
+    }
+    passer.position.set(0, 0, 0);
+    passer.velocity.set(0, 0, 0);
+    passer.desired.set(0, 0, 0);
+    passer.facing = team === 0 ? 0 : Math.PI;
+    passer.action = null;
+    passer.charge = null;
+    passer.fall = 0;
+    passer.recovering = 0;
+    receiver.position.set(0, 0, attack * 8);
+    receiver.velocity.set(0, 0, 0);
+    receiver.desired.set(0, 0, 0);
+    receiver.fall = 0;
+    receiver.recovering = 0;
+    match.controlledId = passer.id;
+    match.controlHistory = [];
+    match.ball.reset(0, attack * 0.45);
+    match.ballOwner = passer;
+    match.possessionTeam = team;
+    match.drainEvents();
+    match.handleInput({ passPressed: true, moveX: 0, moveZ: 1, passAimX: 0, passAimZ: 1 });
+    const runFailures = [];
+    for (let step = 0; step < 180; step += 1) {
+      match.handleInput({});
+      match.fixedUpdate(DT);
+      stableSteps += 1;
+      const events = match.drainEvents();
+      if (events.some((event) => event.type === 'switch')) runFailures.push({ step, reason: 'unrequested-switch-event' });
+      if (match.controlledId !== passer.id) {
+        runFailures.push({ step, reason: 'unrequested-controlledId-change', actual: match.controlledId, expected: passer.id });
+        break;
+      }
+    }
+    passes += match.stats[team].passes;
+    if (match.stats[team].passes !== 1) runFailures.push({ reason: 'pass-did-not-commit-exactly-once', passes: match.stats[team].passes });
+
+    const currentIndex = squad.findIndex((player) => player.id === match.controlledId);
+    const expected = squad[(currentIndex + 1) % squad.length];
+    match.handleInput({ switchPressed: true });
+    explicitSwitches += 1;
+    if (match.controlledId !== expected.id || match.controlHistory.at(-1)?.reason !== 'cycle') {
+      runFailures.push({ reason: 'fixed-order-cycle-failed', actual: match.controlledId, expected: expected.id });
+    }
+    for (const player of squad) {
+      match.selectControlledByIndex(player.index);
+      explicitSwitches += 1;
+      if (match.controlledId !== player.id) runFailures.push({ reason: 'direct-selection-failed', expected: player.id, actual: match.controlledId });
+    }
+    if (runFailures.length) failures.push({ index, team, failures: runFailures.slice(0, 8) });
+  }
+  return { attempts: count, stableSteps, passes, explicitSwitches, failures };
+}
+
 export function hashMatch(match) {
   const payload = {
     seed: match.seed,

@@ -22,6 +22,8 @@ export class UI {
     this.captionTimer = null;
     this.editing = null;
     this.originalControlStyles = new Map();
+    this.squadSignature = '';
+    this.squadButtons = new Map();
     for (const element of this.root.querySelectorAll('[data-layout]')) this.originalControlStyles.set(element.dataset.layout, element.style.cssText);
     this._bind();
     this.applySettings(settings);
@@ -38,6 +40,15 @@ export class UI {
       event.preventDefault();
       this.actions(button.dataset.action, { ...button.dataset, element: button });
     });
+    // Squad selection is gameplay input, so react on pointer-down rather than
+    // waiting for a click. The following click is harmless: selecting the
+    // already-active player is a no-op in Match.selectControlled().
+    this.root.addEventListener('pointerdown', (event) => {
+      const button = event.target.closest('[data-action="select-player"]');
+      if (!button || button.disabled) return;
+      event.preventDefault();
+      this.actions('select-player', { ...button.dataset, element: button });
+    }, { passive: false });
     const form = this.root.querySelector('#settings');
     form.addEventListener('change', (event) => {
       if (event.target.matches('input,select')) this.actions('settings-changed', this.collectSettings());
@@ -203,7 +214,7 @@ export class UI {
   renderInfo(type) {
     const content = this.root.querySelector('#info-content');
     if (type === 'how') {
-      content.innerHTML = `<p>${this.t('tutorialBody')}</p><div class="key-list"><div><span>Move / الحركة</span><kbd>WASD · Stick</kbd></div><div><span>Shoot / تسديد</span><kbd>Space · Hold</kbd></div><div><span>Pass / باس</span><kbd>E</kbd></div><div><span>Sprint / جري</span><kbd>Shift</kbd></div><div><span>Tackle / تدخل</span><kbd>Q</kbd></div><div><span>Switch / تبديل</span><kbd>C</kbd></div><div><span>Chip / لوب</span><kbd>L</kbd></div><div><span>Pause / وقفة</span><kbd>Esc · P</kbd></div></div><h3>Real licensed assets</h3><p>Kenney Animated Characters Protagonists + Kenney environment GLB, CC0. Original code, textures, icon and Web Audio effects. No real clubs, player likenesses or copyrighted commentary.</p><h3>Prototype scope</h3><p>Arcade active-ragdoll approximation, procedural kick/celebration poses blended over real Idle/Run clips, flat-street foot IK. Full mocap football moves, cloth clothing, online multiplayer and studio voice packs are not included in v0.1.</p>`;
+      content.innerHTML = `<p>${this.t('tutorialBody')}</p><div class="key-list"><div><span>Move / الحركة</span><kbd>WASD · Stick</kbd></div><div><span>Shoot / تسديد</span><kbd>Space · Hold</kbd></div><div><span>Pass / باس</span><kbd>E</kbd></div><div><span>Sprint / جري</span><kbd>Shift</kbd></div><div><span>Tackle / تدخل</span><kbd>Q</kbd></div><div><span>Switch / تبديل بالترتيب</span><kbd>C</kbd></div><div><span>Choose player / اختار لاعب</span><kbd>1–5 · Squad bar</kbd></div><div><span>Chip / لوب</span><kbd>L</kbd></div><div><span>Pause / وقفة</span><kbd>Esc · P</kbd></div></div><p>${this.t('manualHelp')}</p><h3>Real licensed assets</h3><p>Kenney Animated Characters Protagonists + Kenney environment GLB, CC0. Original code, textures, icon and Web Audio effects. No real clubs, player likenesses or copyrighted commentary.</p><h3>Prototype scope</h3><p>Arcade active-ragdoll approximation, procedural kick/celebration poses blended over real Idle/Run clips, flat-street foot IK. Full mocap football moves, cloth clothing, online multiplayer and studio voice packs are not included in v0.2.</p>`;
     } else if (type === 'store') {
       content.innerHTML = `<p>◆ <b>${this.settings.coins}</b> ${this.t('coins')} · Unlocks are saved on this device.</p><div class="info-grid">${CELEBRATIONS.map((item) => {
         const unlocked = this.settings.unlocked.includes(item.id);
@@ -222,7 +233,7 @@ export class UI {
       }).join('')}`;
     } else if (type === 'leaders') {
       const history = this.profile.history || [];
-      content.innerHTML = `<p>Local results on this device only — no online leaderboard in v0.1.</p>${history.length ? history.map((match) => `<div class="history-row"><span>${new Date(match.date).toLocaleDateString(this.settings.language === 'ar' ? 'ar-DZ' : this.settings.language)}</span><strong>${match.own} — ${match.opponent}</strong><span style="color:${match.result === 'win' ? 'var(--green-bright)' : match.result === 'loss' ? '#ff8d8d' : 'var(--gold)'}">${match.result.toUpperCase()}</span></div>`).join('') : '<p>No completed matches yet. Your results will appear here.</p>'}`;
+      content.innerHTML = `<p>Local results on this device only — no online leaderboard in v0.2.</p>${history.length ? history.map((match) => `<div class="history-row"><span>${new Date(match.date).toLocaleDateString(this.settings.language === 'ar' ? 'ar-DZ' : this.settings.language)}</span><strong>${match.own} — ${match.opponent}</strong><span style="color:${match.result === 'win' ? 'var(--green-bright)' : match.result === 'loss' ? '#ff8d8d' : 'var(--gold)'}">${match.result.toUpperCase()}</span></div>`).join('') : '<p>No completed matches yet. Your results will appear here.</p>'}`;
     }
   }
 
@@ -388,6 +399,7 @@ export class UI {
     if (Number(awayScore.textContent) !== snapshot.score[other]) { awayScore.textContent = snapshot.score[other]; awayScore.classList.remove('bump'); void awayScore.offsetWidth; awayScore.classList.add('bump'); }
     this.root.querySelector('#hud-clock').textContent = snapshot.mode === 'training' ? this._realClock(snapshot.time) : formatClock(snapshot.time, snapshot.duration);
     this.root.querySelector('#hud-mode').textContent = snapshot.mode === 'training' ? 'TRAINING ∞' : (snapshot.formation || '5v5').toUpperCase();
+    this._updateSquadSelector(snapshot, userTeam);
     const controlled = snapshot.players.find((player) => player.id === snapshot.controlledId);
     if (controlled) {
       this.root.querySelector('#hud-player-name').textContent = `${controlled.name} · ${controlled.number}`;
@@ -403,6 +415,48 @@ export class UI {
       }
     } else if (this.lastCountdown !== null) {
       countdown.textContent = '' ; countdown.classList.remove('pop'); this.lastCountdown = null;
+    }
+  }
+
+  _updateSquadSelector(snapshot, userTeam) {
+    const container = this.root.querySelector('#squad-buttons');
+    if (!container) return;
+    const players = snapshot.players.filter((player) => player.team === userTeam)
+      .sort((a, b) => a.index - b.index || a.id - b.id);
+    const signature = `${userTeam}:${snapshot.formation}:${players.map((player) => player.id).join(',')}`;
+    if (signature !== this.squadSignature) {
+      container.replaceChildren();
+      this.squadButtons.clear();
+      for (const player of players) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'squad-player';
+        button.dataset.action = 'select-player';
+        button.dataset.playerIndex = String(player.index);
+        button.dataset.playerId = String(player.id);
+        const order = player.index + 1;
+        button.setAttribute('aria-label', `${player.name} · squad ${order} · shirt ${player.number} · ${player.role}`);
+        const number = document.createElement('b');
+        // Large 1–5 labels match number keys and fixed-order SWITCH. The small
+        // label retains the real shirt number so the two cannot be confused.
+        number.textContent = String(order);
+        const role = document.createElement('small');
+        role.textContent = `${player.number} · ${player.role}`;
+        button.append(number, role);
+        container.append(button);
+        this.squadButtons.set(player.id, button);
+      }
+      this.squadSignature = signature;
+    }
+    for (const player of players) {
+      const button = this.squadButtons.get(player.id);
+      if (!button) continue;
+      const selected = player.id === snapshot.controlledId;
+      button.classList.toggle('selected', selected);
+      button.classList.toggle('has-ball', player.id === snapshot.ballOwnerId);
+      button.classList.toggle('unavailable', player.fall > 0 || player.recovering > 0);
+      button.setAttribute('aria-pressed', String(selected));
+      button.title = `${player.name} · squad ${player.index + 1} · shirt ${player.number} · ${player.role}`;
     }
   }
 

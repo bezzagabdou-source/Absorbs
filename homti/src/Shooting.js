@@ -160,7 +160,6 @@ export class ShootingSystem {
     const reach = SHOOTING.contactReach * (action.type === 'pass' ? 0.82 : 1);
     const maxHeight = ['chip', 'cross', 'clearance'].includes(action.type) ? 1.65 : DRIBBLING.captureHeight;
     if (horizontalMiss > reach || ball.position.y > maxHeight || distance2D(player.position, ball.position) > 1.35) {
-      if (match.controlledId === player.id) match.pendingReceiver = null;
       match.emit({ type: 'whiff', player, reason: 'contact-capsule', distance: horizontalMiss, foot: action.foot });
       return;
     }
@@ -242,16 +241,6 @@ export class ShootingSystem {
     action.contactPoint = contactPoint;
     match.ballOwner = null;
     match.possessionTeam = null;
-    if (['pass', 'through', 'cross'].includes(action.type) && match.controlledId === player.id && match.pendingReceiver) {
-      const receiver = match.players.find((mate) => mate.id === match.pendingReceiver.id && mate.team === player.team);
-      if (receiver) {
-        // Transfer on the actual boot contact, not when the ball eventually
-        // happens to be captured. The receiver is immediately playable while
-        // the pass travels; a manual switch already cancelled this request.
-        match._setControlled(receiver);
-        match.pendingReceiver = null;
-      }
-    }
     if (['pass', 'through', 'cross'].includes(action.type)) match.stats[player.team].passes += 1;
     if (['shot', 'chip', 'finesse', 'power', 'low'].includes(action.type)) match.stats[player.team].shots += 1;
     match.emit({

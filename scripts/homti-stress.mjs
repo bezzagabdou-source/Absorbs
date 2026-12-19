@@ -2,7 +2,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
-  runControlStress, runFullMatch, runReceptionStress, runSaveStress, runShotStress, summarizeFullMatch,
+  runControlStress, runFullMatch, runManualControlStress, runReceptionStress, runSaveStress, runShotStress, summarizeFullMatch,
 } from '../homti/tests/stress-fixtures.js';
 
 const options = { receptions: 100, shots: 100, saves: 100, matches: 8, minutes: 0.5, out: null };
@@ -24,6 +24,7 @@ for (const key of ['receptions', 'shots', 'saves', 'matches', 'minutes']) {
 }
 
 const control = runControlStress();
+const manualControl = runManualControlStress();
 const receptions = runReceptionStress(options.receptions);
 const shots = runShotStress(options.shots);
 const saves = runSaveStress(options.saves);
@@ -42,13 +43,15 @@ const report = {
   deterministic: true,
   fixedHz: 120,
   control,
+  manualControl,
   receptions,
   shots,
   saves,
   matches: matchSummaries,
   replay: { equal: replayA.hash === replayB.hash && replayA.steps === replayB.steps, hash: replayA.hash, steps: replayA.steps },
 };
-const failed = control.failures.length > 0 || receptions.failures.length > 0 || shots.failures.length > 0 || saves.failures.length > 0
+const failed = control.failures.length > 0 || manualControl.failures.length > 0
+  || receptions.failures.length > 0 || shots.failures.length > 0 || saves.failures.length > 0
   || matches.some((match) => match.match.state !== 'fulltime' || !match.finite)
   || !report.replay.equal;
 report.passed = !failed;

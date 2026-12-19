@@ -47,7 +47,7 @@ test('a released stick never hands the user player to the AI', () => {
   assert.equal(m.ballOwner, c);
 });
 
-test('user pass goes to the teammate in the stick direction and control follows', () => {
+test('user pass finds the stick-direction teammate but never steals control', () => {
   const { m, c } = setup();
   const mate = m.players.find((p) => p.team === 0 && p.role === 'FWD');
   mate.position.set(3, 0, 6);
@@ -55,5 +55,7 @@ test('user pass goes to the teammate in the stick direction and control follows'
   m.handleInput({ passPressed: true, moveX: 0.4, moveZ: 1 });
   for (let i = 0; i < 360 && m.ballOwner !== mate; i += 1) { park(m); mate.desired.set(0, 0, 0); m.handleInput({}); m.fixedUpdate(dt); }
   assert.equal(m.ballOwner, mate);
+  assert.equal(m.controlledId, c.id, 'the passer stays selected after the pass');
+  assert.equal(m.selectControlled(mate.id), true, 'the user explicitly takes the receiver');
   assert.equal(m.controlledId, mate.id);
 });

@@ -224,11 +224,17 @@ try {
     const passer = match.players.find((player) => player.team === match.userTeam && player.role === 'MID');
     const receiver = match.players.find((player) => player.team === match.userTeam && player.role === 'FWD');
     const switchMate = match.players.find((player) => player.team === match.userTeam && player.role === 'DEF');
-    window.__HOMTI_CONTROL_IDS__ = { passer: passer.id, receiver: receiver.id, switchMate: switchMate.id };
-    match.ai.update = () => {};
+    const squad = match.players.filter((player) => player.team === match.userTeam).sort((a, b) => a.index - b.index);
+    window.__HOMTI_CONTROL_IDS__ = { passer: passer.id, receiver: receiver.id, switchMate: switchMate.id,
+      goalkeeper: squad[0].id, squad: squad.map((player) => player.id) };
+    // Freeze only AI decisions. The real AI.update still routes the selected
+    // player through _controlled and the real movement/contact/ball pipeline.
+    match.ai._decide = () => {};
+    match.controlHistory = [];
     for (const player of match.players) {
       if ([passer, receiver, switchMate].includes(player)) continue;
       player.fall = 1; player.recovering = Infinity; player.position.set(15, 0, 20);
+      player.desired.set(0, 0, 0); player.velocity.set(0, 0, 0);
     }
     passer.position.set(0, 0, 0); passer.velocity.set(0, 0, 0); passer.desired.set(0, 0, 0); passer.facing = 0; passer.action = null; passer.fall = 0; passer.recovering = 0;
     receiver.position.set(0, 0, 8); receiver.velocity.set(0, 0, 0); receiver.desired.set(0, 0, 0); receiver.fall = 0; receiver.recovering = 0;
@@ -237,30 +243,190 @@ try {
     match.ball.reset(0, 0.45); match.ballOwner = passer; match.possessionTeam = match.userTeam;
     game.input.clear();
   });
+
+  // Real Chromium touch events: movement and sprint must work simultaneously
+  // through independent pointers, as they do with two thumbs on a phone.
+  const cdp = await context.newCDPSession(page);
+  const touchStick = await page.locator('#joystick').boundingBox();
+  const touchSprint = await page.locator('[data-control="sprint"]').boundingBox();
+  const stickCenter = { x: touchStick.x + touchStick.width / 2, y: touchStick.y + touchStick.height / 2, id: 11 };
+  const sprintCenter = { x: touchSprint.x + touchSprint.width / 2, y: touchSprint.y + touchSprint.height / 2, id: 12 };
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [stickCenter, sprintCenter] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [
+    { ...stickCenter, y: touchStick.y + 6 }, sprintCenter,
+  ] });
+  await page.waitForTimeout(450);
+  const multiTouch = await page.evaluate(() => {
+    const game = window.__HOMTI_GAME__;
+    return { moveX: game.match.input.moveX, moveZ: game.match.input.moveZ,
+      sprint: game.match.input.sprint, controlledId: game.match.controlledId,
+      joystickId: game.input.joystick.id, sprintPointer: document.querySelector('[data-control="sprint"]')._activePointer };
+  });
+  check('two real touch pointers move and sprint at the same time', multiTouch.moveZ > 0.25 && multiTouch.sprint
+    && multiTouch.controlledId === await page.evaluate(() => window.__HOMTI_CONTROL_IDS__.passer)
+    && multiTouch.joystickId !== null && multiTouch.sprintPointer != null, multiTouch);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(180);
+  const touchReleased = await page.evaluate(() => {
+    const game = window.__HOMTI_GAME__;
+    return { moveX: game.input.touch.moveX, moveZ: game.input.touch.moveZ,
+      sprint: game.input.touch.sprint, joystickId: game.input.joystick.id,
+      sprintPointer: document.querySelector('[data-control="sprint"]')._activePointer };
+  });
+  check('touch release clears movement and held buttons without sticking', touchReleased.moveX === 0 && touchReleased.moveZ === 0
+    && !touchReleased.sprint && touchReleased.joystickId === null && touchReleased.sprintPointer == null, touchReleased);
+
+  // Restore the isolated passing lane after the real multi-touch exercise.
+  await page.evaluate(() => {
+    const game = window.__HOMTI_GAME__;
+    const match = game.match;
+    const passer = match.players.find((player) => player.id === window.__HOMTI_CONTROL_IDS__.passer);
+    const receiver = match.players.find((player) => player.id === window.__HOMTI_CONTROL_IDS__.receiver);
+    passer.position.set(0, 0, 0); passer.velocity.set(0, 0, 0); passer.desired.set(0, 0, 0); passer.action = null; passer.charge = null;
+    receiver.position.set(0, 0, 8); receiver.velocity.set(0, 0, 0); receiver.desired.set(0, 0, 0);
+    match.controlledId = passer.id; match.controlHistory = [];
+    match.ball.reset(0, 0.45); match.ballOwner = passer; match.possessionTeam = match.userTeam;
+    game.input.clear();
+  });
   await page.locator('[data-control="pass"]').click();
-  await page.waitForFunction(() => window.__HOMTI_GAME__.match.controlledId === window.__HOMTI_CONTROL_IDS__.receiver, null, { timeout: 6000 });
-  check('real pass button transfers control to the receiver at boot contact', await page.evaluate(() => {
+  await page.waitForFunction(() => {
     const match = window.__HOMTI_GAME__.match;
-    return match.controlledId === window.__HOMTI_CONTROL_IDS__.receiver && match.stats[match.userTeam].passes >= 1;
-  }));
+    return match.stats[match.userTeam].passes >= 1;
+  }, null, { timeout: 6000 });
+  const passControl = await page.evaluate(() => {
+    const match = window.__HOMTI_GAME__.match;
+    return { controlledId: match.controlledId, expected: window.__HOMTI_CONTROL_IDS__.passer,
+      passes: match.stats[match.userTeam].passes, history: match.controlHistory };
+  });
+  check('real pass button never switches control without a switch press', passControl.controlledId === passControl.expected
+    && passControl.passes >= 1 && passControl.history.length === 0, passControl);
   await page.evaluate(() => {
     const match = window.__HOMTI_GAME__.match;
     const passer = match.players.find((player) => player.id === window.__HOMTI_CONTROL_IDS__.passer);
     match.ball.reset(passer.position.x, passer.position.z + 0.45); match.ballOwner = passer;
   });
   await page.waitForTimeout(700);
-  check('possession cannot steal a manual selection in the live browser loop', await page.evaluate(() => window.__HOMTI_GAME__.match.controlledId === window.__HOMTI_CONTROL_IDS__.receiver));
-  await page.keyboard.down('KeyW');
+  check('possession cannot steal a manual selection in the live browser loop', await page.evaluate(() => window.__HOMTI_GAME__.match.controlledId === window.__HOMTI_CONTROL_IDS__.passer));
+
   await page.locator('[data-control="switch"]').click();
-  await page.keyboard.up('KeyW');
-  await page.waitForTimeout(500);
-  const switchDebug = await page.evaluate(() => {
+  await page.waitForFunction(() => window.__HOMTI_GAME__.match.controlledId === window.__HOMTI_CONTROL_IDS__.receiver, null, { timeout: 4000 });
+  check('real switch button cycles in fixed squad order', await page.evaluate(() => {
     const match = window.__HOMTI_GAME__.match;
-    return { controlledId: match.controlledId, expected: window.__HOMTI_CONTROL_IDS__.switchMate,
-      input: match.input, players: match.players.map((player) => ({ id: player.id, role: player.role, team: player.team,
-        x: player.position.x, z: player.position.z, fall: player.fall, recovering: player.recovering })) };
+    return match.controlledId === window.__HOMTI_CONTROL_IDS__.receiver
+      && match.controlHistory.at(-1)?.reason === 'cycle';
+  }));
+
+  check('squad bar exposes all five user players', await page.locator('#squad-buttons [data-action="select-player"]').count() === 5);
+  check('large squad labels match number keys while small labels retain shirt numbers', await page.evaluate(() => {
+    const buttons = [...document.querySelectorAll('#squad-buttons [data-action="select-player"]')];
+    return buttons.every((button, index) => button.querySelector('b')?.textContent === String(index + 1)
+      && button.querySelector('small')?.textContent.includes('·')
+      && button.dataset.playerId === String(window.__HOMTI_CONTROL_IDS__.squad[index]));
+  }));
+  await page.locator('#squad-buttons [data-player-index="0"]').click();
+  await page.waitForFunction(() => window.__HOMTI_GAME__.match.controlledId === window.__HOMTI_CONTROL_IDS__.goalkeeper, null, { timeout: 4000 });
+  await page.waitForFunction(() => {
+    const match = window.__HOMTI_GAME__.match;
+    return document.querySelector('#squad-buttons .squad-player.selected')?.dataset.playerId === String(match.controlledId);
+  }, null, { timeout: 4000 });
+  const directDebug = await page.evaluate(() => {
+    const match = window.__HOMTI_GAME__.match;
+    const selected = document.querySelector('#squad-buttons .squad-player.selected');
+    return { controlledId: match.controlledId, expected: window.__HOMTI_CONTROL_IDS__.goalkeeper,
+      history: match.controlHistory, selectedId: selected?.dataset.playerId,
+      pressed: selected?.getAttribute('aria-pressed') };
   });
-  check('real switch button and direction input select a teammate', switchDebug.controlledId === switchDebug.expected, switchDebug);
+  check('direct squad button selects the goalkeeper explicitly', directDebug.controlledId === directDebug.expected
+    && directDebug.history.at(-1)?.reason === 'direct'
+    && directDebug.selectedId === String(directDebug.controlledId) && directDebug.pressed === 'true', directDebug);
+  await page.locator('[data-control="switch"]').click();
+  await page.waitForFunction(() => window.__HOMTI_GAME__.match.controlledId === window.__HOMTI_CONTROL_IDS__.switchMate, null, { timeout: 4000 });
+  check('cycling from GK continues to the next fixed-order player', await page.evaluate(() => window.__HOMTI_GAME__.match.controlledId === window.__HOMTI_CONTROL_IDS__.switchMate));
+  await page.keyboard.press('Digit4');
+  await page.waitForFunction(() => window.__HOMTI_GAME__.match.controlledId === window.__HOMTI_CONTROL_IDS__.passer, null, { timeout: 4000 });
+  check('number key directly selects the corresponding squad player', await page.evaluate(() => window.__HOMTI_GAME__.match.controlHistory.at(-1)?.reason === 'keyboard'));
+
+  // Verify movement after a direct change, not only for the initial player.
+  await page.locator('#squad-buttons [data-player-index="4"]').click();
+  await page.waitForFunction(() => window.__HOMTI_GAME__.match.controlledId === window.__HOMTI_CONTROL_IDS__.receiver, null, { timeout: 4000 });
+  await page.evaluate(() => {
+    const game = window.__HOMTI_GAME__;
+    const match = game.match;
+    const receiver = match.players.find((player) => player.id === window.__HOMTI_CONTROL_IDS__.receiver);
+    receiver.position.set(0, 0, 8); receiver.velocity.set(0, 0, 0); receiver.desired.set(0, 0, 0);
+    match.ball.reset(10, 10); match.ballOwner = null; match.possessionTeam = null;
+    game.input.clear();
+  });
+  const beforeSelectedMove = await page.evaluate(() => window.__HOMTI_TEST__.snapshot());
+  const selectedStick = await page.locator('#joystick').boundingBox();
+  await page.mouse.move(selectedStick.x + selectedStick.width / 2, selectedStick.y + selectedStick.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(selectedStick.x + selectedStick.width / 2, selectedStick.y + 5, { steps: 5 });
+  await page.waitForTimeout(550);
+  await page.mouse.up();
+  const afterSelectedMove = await page.evaluate(() => window.__HOMTI_TEST__.snapshot());
+  const selectedBefore = beforeSelectedMove.players.find((player) => player.id === beforeSelectedMove.controlledId);
+  const selectedAfter = afterSelectedMove.players.find((player) => player.id === afterSelectedMove.controlledId);
+  const selectedMoved = Math.hypot(selectedAfter.x - selectedBefore.x, selectedAfter.z - selectedBefore.z);
+  check('a directly selected player responds to the real joystick immediately', afterSelectedMove.controlledId === beforeSelectedMove.controlledId && selectedMoved > 0.05, { selectedMoved });
+
+  // Phone-sized landscape: every direct-selection target must be visible and
+  // actually hit-testable, not merely present in the DOM underneath another HUD.
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: path.join(output, '08-mobile-match-controls.png') });
+  const mobileLayout = await page.evaluate(() => {
+    const rect = (element) => {
+      const box = element.getBoundingClientRect();
+      return { left: box.left, top: box.top, right: box.right, bottom: box.bottom, width: box.width, height: box.height,
+        hit: document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.closest('[data-action="select-player"],[data-control],#joystick') === element };
+    };
+    return {
+      viewport: [innerWidth, innerHeight],
+      squad: [...document.querySelectorAll('#squad-buttons [data-action="select-player"]')].map(rect),
+      controls: ['#joystick', '[data-control="pass"]', '[data-control="switch"]', '[data-control="shoot"]']
+        .map((selector) => ({ selector, ...rect(document.querySelector(selector)) })),
+    };
+  });
+  const inside = (box) => box.left >= 0 && box.top >= 0 && box.right <= mobileLayout.viewport[0] && box.bottom <= mobileLayout.viewport[1];
+  check('phone landscape exposes five hit-testable 44px squad buttons', mobileLayout.squad.length === 5
+    && mobileLayout.squad.every((box) => inside(box) && box.width >= 44 && box.height >= 44 && box.hit), mobileLayout.squad);
+  check('phone landscape movement and action controls are visible and hit-testable', mobileLayout.controls.every((box) => inside(box) && box.hit), mobileLayout.controls);
+
+  const mobileMate = await page.locator('#squad-buttons [data-player-index="1"]').boundingBox();
+  const mobileTouch = { x: mobileMate.x + mobileMate.width / 2, y: mobileMate.y + mobileMate.height / 2, id: 21 };
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [mobileTouch] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForFunction(() => window.__HOMTI_GAME__.match.controlledId === window.__HOMTI_CONTROL_IDS__.switchMate, null, { timeout: 4000 });
+  check('a real phone-sized touch directly selects the requested teammate', await page.evaluate(() => {
+    const match = window.__HOMTI_GAME__.match;
+    return match.controlledId === window.__HOMTI_CONTROL_IDS__.switchMate && match.controlHistory.at(-1)?.reason === 'direct';
+  }));
+  await page.evaluate(() => {
+    const game = window.__HOMTI_GAME__;
+    const mate = game.match.controlledPlayer;
+    mate.position.set(0, 0, 13); mate.velocity.set(0, 0, 0); mate.desired.set(0, 0, 0);
+    game.match.ball.reset(10, 10); game.match.ballOwner = null; game.match.possessionTeam = null;
+    game.input.clear();
+    window.__HOMTI_MOBILE_MOVE_FROM__ = { x: mate.position.x, z: mate.position.z, id: mate.id };
+  });
+  const mobileStick = await page.locator('#joystick').boundingBox();
+  const mobileStickCenter = { x: mobileStick.x + mobileStick.width / 2, y: mobileStick.y + mobileStick.height / 2, id: 22 };
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [mobileStickCenter] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...mobileStickCenter, y: mobileStick.y + 5 }] });
+  await page.waitForFunction(() => {
+    const game = window.__HOMTI_GAME__;
+    const from = window.__HOMTI_MOBILE_MOVE_FROM__;
+    const player = game.match.players.find((entry) => entry.id === from.id);
+    return game.match.controlledId === from.id && Math.hypot(player.position.x - from.x, player.position.z - from.z) > 0.05;
+  }, null, { timeout: 5000 });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  check('the phone-sized touch-selected teammate moves under the real joystick', await page.evaluate(() => {
+    const game = window.__HOMTI_GAME__;
+    const from = window.__HOMTI_MOBILE_MOVE_FROM__;
+    const player = game.match.players.find((entry) => entry.id === from.id);
+    return game.match.controlledId === from.id && Math.hypot(player.position.x - from.x, player.position.z - from.z) > 0.05;
+  }));
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(250);

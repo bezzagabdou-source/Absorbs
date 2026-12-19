@@ -38,10 +38,11 @@ export class Match {
     this.ragdoll = new RagdollSystem();
     this.ai = new FootballAI();
     this.userTeam = 0;
-    this.controlledId = 4;
+    this.controlledId = null;
     this.sinceSwitch = 99;
     this.manualHold = 0;
-    this.pendingReceiver = null;
+    this.controlRevision = 0;
+    this.controlHistory = [];
     this.mode = 'demo';
     this.state = 'demo';
     this.time = 0;
@@ -76,8 +77,14 @@ export class Match {
     if (this.formation !== formation || this.players.length !== slots.length * 2
       || this.players.some((player) => player.role !== slots[player.index]?.role)) {
       this.players = createPlayers({ seed: this.seed, formation });
-      this.controlledId = null;
     }
+    // A new match always has one deterministic starting selection: the user
+    // team's kickoff taker. Never carry a stale selection over from a rematch.
+    this.controlledId = null;
+    this.sinceSwitch = 99;
+    this.manualHold = 0;
+    this.controlRevision = 0;
+    this.controlHistory = [];
     this.mode = mode;
     this.formation = formation;
     this.userTeam = userTeam;
@@ -124,6 +131,11 @@ export class Match {
       player.keeperState = { decision: 0, distribute: 0, lastSave: -10, reactionRemaining: 0, threatActive: false };
     }
     this.resetPositions(userTeam);
+    // Initialization is the sole automatic selection. Subsequent restarts keep
+    // the current player; only explicit user selection can change it in play.
+    const kickoffTaker = this.players.find((player) => player.team === userTeam && player.role === 'FWD')
+      || this.nearestOutfield(userTeam, this.ball.position);
+    this.controlledId = kickoffTaker?.id ?? null;
     this.state = 'countdown';
     this.countdown = mode === 'training' ? 1.2 : 3.0;
     this.countdownTotal = this.countdown;
@@ -155,7 +167,6 @@ export class Match {
 
   resetPositions(kickoffTeam = 0) {
     this.pendingRestart = null;
-    this.pendingReceiver = null;
     this.freeKickTimer = 0;
     const slots = formationSlots(this.formation);
     for (const player of this.players) {
@@ -195,10 +206,7 @@ export class Match {
     this.ballOwner = null;
     this.possessionTeam = kickoffTeam;
     this.input = emptyInput();
-    const currentControl = this.controlledPlayer;
-    if (!currentControl || currentControl.team !== this.userTeam) {
-      this.controlledId = this.nearestOutfield(this.userTeam, this.ball.position)?.id ?? null;
-    }
+    // Never re-select here: resetPositions is also used for goals and restarts.
   }
 
   nearestOutfield(team, position) {
@@ -269,46 +277,67 @@ export class Match {
       && p.id !== excludeId && p.fall <= 0);
   }
 
-  _setControlled(player, manual = false) {
-    if (!player || player.id === this.controlledId) return;
-    this.controlledId = player.id;
-    this.sinceSwitch = 0;
-    if (manual) this.manualHold = CONTROL.manualHold;
-    this.emit({ type: 'switch', player });
+  _squad(team = this.userTeam) {
+    return this.players.filter((player) => player.team === team)
+      .sort((a, b) => a.index - b.index || a.id - b.id);
   }
 
   /**
-   * Manual switch. Stick held: the teammate in that direction; otherwise the
-   * teammate closest to the ball (never the current one). Fully deterministic.
+   * The only way to change the user's player. Every caller is an explicit user
+   * action (direct squad button, number key, or the cycle button). Passing,
+   * possession, proximity, AI utility and restarts never call this method.
    */
-  switchControlled(input = this.input) {
-    // An explicit new choice cancels an older follow-pass request.
-    this.pendingReceiver = null;
-    const current = this.controlledPlayer;
-    const candidates = this._userMates(this.controlledId);
-    if (!candidates.length) return;
-    const side = this.userTeam === 0 ? 1 : -1;
-    const sx = (input?.switchAimX ?? input?.moveX ?? 0) * side;
-    const sz = (input?.switchAimZ ?? input?.moveZ ?? 0) * side;
-    let pick = null;
-    if (current && Math.hypot(sx, sz) > 0.5) {
-      const aim = Math.atan2(sx, sz);
-      let best = Infinity;
-      for (const p of candidates) {
-        const angle = Math.abs(angleDelta(aim, Math.atan2(p.position.x - current.position.x, p.position.z - current.position.z)));
-        if (angle > CONTROL.switchCone) continue;
-        const score = distance2D(p.position, current.position) * (1 + angle) + p.id * 1e-6;
-        if (score < best) { best = score; pick = p; }
-      }
+  selectControlled(playerOrId, reason = 'direct') {
+    const player = typeof playerOrId === 'object'
+      ? playerOrId
+      : this.players.find((candidate) => candidate.id === Number(playerOrId));
+    if (!player || player.team !== this.userTeam || !['playing', 'countdown'].includes(this.state)) return false;
+    if (player.id === this.controlledId) return false;
+    const previous = this.controlledPlayer;
+    if (previous && previous !== player) {
+      // Do not leave a queued kick or charge behind on the player we just
+      // handed back to AI. Already-contacted kicks cannot be undone.
+      previous.charge = null;
+      if (previous.action && !previous.action.contacted) previous.action = null;
+      previous.desired.set(0, 0, 0);
+      previous.jockeyTarget = null;
+      previous.shielding = false;
     }
-    if (!pick) {
-      pick = candidates.reduce((best, p) => {
-        const d = distance2D(p.position, this.ball.position);
-        const bd = distance2D(best.position, this.ball.position);
-        return d < bd || (d === bd && p.id < best.id) ? p : best;
-      });
-    }
-    this._setControlled(pick, true);
+    // Taking over an AI player must be immediate, not delayed by an AI shot,
+    // pass, tackle or dive that was already in progress.
+    player.action = null;
+    player.charge = null;
+    player.desired.set(0, 0, 0);
+    player.velocity.multiplyScalar(0.35);
+    player.jockeyTarget = null;
+    player.shielding = false;
+    player.diveHeight = 0;
+    player.aiState = 'USER';
+    this.controlledId = player.id;
+    this.sinceSwitch = 0;
+    this.manualHold = CONTROL.manualHold;
+    this.controlRevision += 1;
+    const change = { time: this.time, from: previous?.id ?? null, to: player.id, reason };
+    this.controlHistory.push(change);
+    if (this.controlHistory.length > 20) this.controlHistory.splice(0, this.controlHistory.length - 20);
+    this.emit({ type: 'switch', player, previousId: previous?.id ?? null, manual: true, reason });
+    return true;
+  }
+
+  selectControlledByIndex(index, reason = 'direct') {
+    const player = this._squad().find((candidate) => candidate.index === Number(index));
+    return player ? this.selectControlled(player.id, reason) : false;
+  }
+
+  /** Cycle in stable squad-button/key order: 1 → 2 → 3 → 4 → 5 → 1 in 5v5. */
+  switchControlled() {
+    const players = this._squad();
+    if (!players.length) return false;
+    const currentIndex = players.findIndex((player) => player.id === this.controlledId);
+    const next = currentIndex >= 0
+      ? players[(currentIndex + 1) % players.length]
+      : (players.find((player) => player.role !== 'GK') || players[0]);
+    return this.selectControlled(next.id, 'cycle');
   }
 
   /** Pass target: teammate inside a cone around the stick (or facing) direction. */
@@ -338,32 +367,32 @@ export class Match {
     return best;
   }
 
-  /** Follow-pass fallback only; manual selection otherwise remains persistent. */
+  /** Legacy timer name: this method deliberately never changes controlledId. */
   _autoSwitch(dt) {
     this.sinceSwitch += dt;
     this.manualHold = Math.max(0, this.manualHold - dt);
-    if (this.state !== 'playing') return;
-    const current = this.controlledPlayer;
-    if (this.pendingReceiver) {
-      const r = this.players.find((p) => p.id === this.pendingReceiver.id);
-      this.pendingReceiver.ttl -= dt;
-      const released = !current || (this.ballOwner !== current && !current.action);
-      if (r && released) { this._setControlled(r); this.pendingReceiver = null; return; }
-      if (this.pendingReceiver.ttl <= 0 || !r) this.pendingReceiver = null;
-    }
-    // A manual selection is never taken away by proximity, possession, or an
-    // AI utility score. The sole automatic transfer is the explicitly requested
-    // follow-pass receiver above; the player can always switch again manually.
-    if (this.manualHold > 0 || this.pendingReceiver) return;
   }
 
   handleInput(input) {
     this.input = { ...emptyInput(), ...input };
+    const canSelect = ['playing', 'countdown'].includes(this.state);
+    // Switching consumes this frame. Otherwise a simultaneous pass/shot would
+    // still be executed by the old player after control had moved.
+    if (input.switchPressed && canSelect) {
+      this.switchControlled();
+      return;
+    }
     if (this.state !== 'playing' || this.pendingRestart) return;
     const player = this.controlledPlayer;
     if (!player) return;
-    if (input.switchPressed) this.switchControlled(this.input);
-    if (input.passPressed && !player.action && player.fall <= 0) {
+    const canKick = this.ballOwner === player
+      || distance2D(player.position, this.ball.position) <= DRIBBLING.captureRadius;
+    const needBall = () => {
+      if (canKick) return false;
+      this.emit({ type: 'controlHint', player, reason: 'need-ball' });
+      return true;
+    };
+    if (input.passPressed && canKick && !player.action && player.fall <= 0) {
       const passType = input.through ? 'through' : input.cross ? 'cross' : input.chip ? 'chip' : 'pass';
       const mate = this._pickPassTarget(player, input);
       const opts = { power: 0.58, aimX: input.passAimX ?? input.moveX, aimZ: input.passAimZ ?? input.moveZ, lockAim: true };
@@ -372,18 +401,18 @@ export class Match {
         const lead = passType === 'through' ? 0.55 : 0.28;
         opts.target = { x: mate.position.x + mate.velocity.x * lead, z: mate.position.z + mate.velocity.z * lead };
         opts.power = clamp(0.34 + dist / 20, 0.4, 0.95);
-        if (CONTROL.followPass) this.pendingReceiver = { id: mate.id, ttl: 1.4 };
       }
       this.shooting.start(player, passType, opts);
-    }
-    if (input.chipPressed && !player.action && player.fall <= 0) {
+    } else if (input.passPressed) needBall();
+    if (input.chipPressed && canKick && !player.action && player.fall <= 0) {
       this.shooting.start(player, 'chip', { power: 0.65, aimX: input.moveX, aimZ: input.moveZ });
-    }
+    } else if (input.chipPressed) needBall();
     if (input.feintPressed && !player.action && player.fall <= 0 && player.recovering <= 0) {
       this.shooting.start(player, 'feint', { aimX: input.moveX, aimZ: input.moveZ, power: 0.4 });
     }
     if (input.skillPressed) this._skillMove(player, input);
-    if (input.shootPressed) this.shooting.beginCharge(player);
+    if (input.shootPressed && canKick) this.shooting.beginCharge(player);
+    else if (input.shootPressed) needBall();
     if (input.shootReleased) this.shooting.releaseCharge(player, this.input);
     if (input.tacklePressed && this.freeKickTimer <= 0 && !player.action && player.fall <= 0) {
       this.shooting.start(player, 'tackle', { power: 0.8, aimX: input.moveX, aimZ: input.moveZ });
@@ -829,7 +858,6 @@ export class Match {
       this.ball.reset(restart.position.x, restart.position.z);
       this.ballOwner = null;
       this.possessionTeam = restart.team;
-      this.pendingReceiver = null;
       this.pendingRestart = { ...restart, time: 0.65, preservePositions: true };
       this.freeKickTimer = 0;
       return;
@@ -866,11 +894,14 @@ export class Match {
     return {
       state: this.state, mode: this.mode, formation: this.formation, time: this.elapsed, duration: this.duration,
       countdown: this.countdown, score: [...this.score], controlledId: this.controlledId,
+      controlMode: 'manual-only', controlRevision: this.controlRevision,
+      ballOwnerId: this.ballOwner?.id ?? null,
       ball: { x: this.ball.position.x, y: this.ball.position.y, z: this.ball.position.z },
       players: this.players.map((p) => ({
-        id: p.id, team: p.team, role: p.role, name: p.name, number: p.number,
+        id: p.id, team: p.team, index: p.index, role: p.role, name: p.name, number: p.number,
         skill: p.skill, matchGoals: p.matchGoals || 0,
         x: p.position.x, z: p.position.z, stamina: p.stamina, aiState: p.aiState,
+        fall: p.fall, recovering: p.recovering,
       })),
       possession: this.possessionPercent(), stats: this.stats,
       charge: this.controlledPlayer?.charge?.time || 0,
