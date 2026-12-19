@@ -70,12 +70,17 @@ jobs:
           set -euo pipefail
           APK=$(ls homti/app/build/outputs/apk/debug/*.apk | head -1)
           test -n "$APK"
+          NOTES="Automated debug build from ${GITHUB_REF_NAME} at ${GITHUB_SHA}. CI: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. For test devices; the asset is replaced after each green build."
           gh release view homti-web-apk-latest --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
             gh release create homti-web-apk-latest --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
               --title "HOMTI Web — debug APK" \
               --prerelease \
-              --notes "Automated debug build from ${GITHUB_REF_NAME} at ${GITHUB_SHA}. For test devices; the asset is replaced after each green build."
+              --notes "$NOTES"
+          # The rolling release keeps its tag, so refresh its commit and notes
+          # as well as the binary instead of leaving metadata on an older APK.
+          gh release edit homti-web-apk-latest --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --notes "$NOTES"
           gh release upload homti-web-apk-latest "$APK" --repo "$GITHUB_REPOSITORY" --clobber
           echo "APK_DOWNLOAD=https://github.com/$GITHUB_REPOSITORY/releases/download/homti-web-apk-latest/$(basename "$APK")"
       - name: Upload installable debug APK
