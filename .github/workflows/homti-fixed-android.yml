@@ -64,7 +64,7 @@ jobs:
       - name: Assemble Android versionCode 2 manual-control APK
         working-directory: homti
         run: ./gradlew assembleDebug --console=plain --stacktrace
-      - name: Verify packaged APK identity and tested assets
+      - name: Verify actual APK package and version with aapt2
         working-directory: homti
         shell: bash
         run: |
@@ -73,12 +73,22 @@ jobs:
           test -n "$APK"
           BADGING=$("$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$APK")
           printf '%s\n' "$BADGING" > test-results/apk-badging.txt
-          printf '%s\n' "$BADGING" | grep -F "package: name='dz.homti.game' versionCode='2' versionName='0.2.0'"
+          IDENTITY=$(printf '%s\n' "$BADGING" | grep -F "package: name='dz.homti.game.debug' versionCode='2' versionName='0.2.0'")
+          printf '%s\n' "$IDENTITY" | tee test-results/apk-identity.txt
+          printf '%s\n' "$IDENTITY" >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify packaged assets byte-match the tested build
+        working-directory: homti
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          test -n "$APK"
           VERIFY_DIR=$(mktemp -d)
           trap 'rm -rf "$VERIFY_DIR"' EXIT
           for FILE in game.js index.html styles.css build-info.json manifest.webmanifest; do
             unzip -p "$APK" "assets/www/$FILE" > "$VERIFY_DIR/$FILE"
             cmp "$VERIFY_DIR/$FILE" "../public/homti/$FILE"
+            echo "byte-match: $FILE"
           done
           grep -F '"version": "0.2.0"' "$VERIFY_DIR/build-info.json"
           grep -q 'selectControlledByIndex' "$VERIFY_DIR/game.js"
@@ -88,11 +98,11 @@ jobs:
             exit 1
           fi
           {
-            echo 'aapt2 identity: dz.homti.game versionCode=2 versionName=0.2.0'
             echo 'Packaged game.js/index.html/styles.css/build-info.json/manifest.webmanifest byte-match the tested public build.'
             echo 'Manual selection is present; obsolete pendingReceiver follow-pass code is absent.'
             sha256sum "$APK"
           } | tee test-results/apk-verification.txt
+          cat test-results/apk-verification.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -110,6 +120,7 @@ jobs:
             homti/test-results/*report.json
             homti/test-results/stress.json
             homti/test-results/apk-badging.txt
+            homti/test-results/apk-identity.txt
             homti/test-results/apk-verification.txt
           if-no-files-found: ignore
           retention-days: 14
@@ -125,7 +136,7 @@ jobs:
           test -n "$APK"
           cp "$APK" "$APK_NAME"
           APK_SHA=$(sha256sum "$APK_NAME" | cut -d' ' -f1)
-          NOTES="HOMTI 0.2.0 — Android versionCode 2 — source ${GITHUB_SHA}. MANUAL-ONLY CONTROL: passing, possession, proximity, AI and restarts never change the selected player. Direct squad buttons select any of the five players; SWITCH cycles in fixed order including GK; number keys 1–5 work on keyboard. Real multi-touch and no-auto-switch regression gates included. Actual APK aapt2 identity and packaged-asset byte comparisons passed. APK SHA-256: ${APK_SHA}. CI: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. Browser/CI validation is not physical-device certification."
+          NOTES="HOMTI 0.2.0 — Android versionCode 2 — source ${GITHUB_SHA}. MANUAL-ONLY CONTROL: passing, possession, proximity, AI and restarts never change the selected player. Direct squad buttons select any of the five players; SWITCH cycles in fixed order including GK; number keys 1–5 work on keyboard. Real multi-touch and no-auto-switch regression gates included. Actual APK aapt2 identity (dz.homti.game.debug, versionCode 2, versionName 0.2.0) and packaged-asset byte comparisons passed. APK SHA-256: ${APK_SHA}. CI: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. Browser/CI validation is not physical-device certification."
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
             gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \

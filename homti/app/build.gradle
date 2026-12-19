@@ -16,8 +16,9 @@ android {
 
     buildTypes {
         debug {
+            // Keep the existing package identity so versionCode 2 updates the
+            // prior installed debug app; do not suffix the user-visible version.
             applicationIdSuffix '.debug'
-            versionNameSuffix '-debug'
         }
         release {
             minifyEnabled false
