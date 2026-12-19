@@ -3,6 +3,8 @@
 ## Game and runtime
 
 - **HOMTI game code** — original fixed-step football, AI, input, UI and Android shell code in this repository.
+- **HOMTI native physics** — original C++17 swept-ball core in `native/ball_physics.cpp`, compiled to the small bundled WebAssembly module. The compiler is a build-time tool only and is not shipped in the game.
+- **HOMTI key art** — `static/images/homti-crest.webp` and `static/images/algiers-stadium.webp` are original project key art, optimized locally as WebP; they are not Kenney assets or remote stock photos.
 - **Three.js r187** — MIT; see `LICENSES/Three-MIT.txt`. The browser bundle contains Three.js.
 - **Cairo font** — SIL Open Font License 1.1; see `LICENSES/Cairo-OFL.txt` and the font files' bundled `OFL.txt`.
 - **Kenney Animated Characters Protagonists (bundled licence: 1.1)** — CC0 1.0. The real FBX character, Idle/Run/Jump FBX clips and character textures are not procedural or generated stand-ins. See `LICENSES/Kenney-Animated-Characters-CC0.txt` and `assets/docs/Kenney-Animated-Characters-License.txt`.
@@ -17,6 +19,7 @@ Kenney does not require it for these packs.
 - **esbuild** — MIT; `LICENSES/esbuild-MIT.txt`.
 - **Playwright** — Apache License 2.0; `LICENSES/Playwright-Apache-2.0.txt`.
 - **@sparticuz/chromium** — MIT; `LICENSES/Chromium-MIT.txt`. Chromium is used only for local/CI browser validation and is not shipped as a game asset.
+- **@live-codes/clang-wasm 0.3.0** — MIT; `LICENSES/Clang-wasm-MIT.txt` and `LICENSES/Clang-wasm-THIRD-PARTY-NOTICES.md`. Used only to reproduce the native physics binary during development/CI.
 
 ## Audio
 

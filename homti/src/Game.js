@@ -3,7 +3,7 @@ import { AssetLibrary } from './AssetLoader.js';
 import { AudioManager } from './AudioManager.js';
 import { CameraDirector } from './CameraDirector.js';
 import { CelebrationSystem } from './Celebrations.js';
-import { CELEBRATIONS, DEFAULT_SETTINGS, FIELD, PHYSICS, QUALITY, TEAMS } from './config.js';
+import { CELEBRATIONS, DEFAULT_SETTINGS, FIELD, PHYSICS, QUALITY, RENDER, TEAMS } from './config.js';
 import { InputController } from './Input.js';
 import { Match } from './Match.js';
 import { loadProfile, recordFulltime } from './Profile.js';
@@ -67,6 +67,7 @@ export class HomtiGame {
     this.ui.setLoading(0.78, 'Building the street…');
     await new Promise((resolve) => setTimeout(resolve, 30));
     this.street = new Street(this.scene, this.renderer, this.library, this.settings.quality);
+    this.applyRenderSettings();
     this.ui.setLoading(0.9, 'Retargeting 5v5 players…');
     this.views = this.match.players.map((player) => new PlayerView(player, this.library, this.scene));
     this.match.startDemo();
@@ -131,21 +132,38 @@ export class HomtiGame {
 
   updateSettings(partial) {
     const previousQuality = this.settings.quality;
+    const previousResolutionScale = this.settings.resolutionScale;
     Object.assign(this.settings, partial);
     saveSettings(this.settings);
     this.audio.setSettings(this.settings);
     if (this.cameraDirector) this.cameraDirector.mode = this.settings.camera;
     this.ui.applySettings(this.settings);
-    if (this.renderer && previousQuality !== this.settings.quality) this.applyQuality();
-    else if (this.renderer) this.resize();
+    if (this.renderer && (previousQuality !== this.settings.quality || previousResolutionScale !== this.settings.resolutionScale)) this.applyQuality();
+    else if (this.renderer) { this.applyRenderSettings(); this.resize(); }
+  }
+
+  applyRenderSettings() {
+    if (!this.renderer) return;
+    const exposure = clamp(Number(this.settings.exposure ?? RENDER.exposure), 0.35, 2.2);
+    const saturation = clamp(Number(this.settings.saturation ?? RENDER.saturation), 0, 2);
+    const contrast = clamp(Number(this.settings.contrast ?? RENDER.contrast), 0.5, 1.8);
+    this.renderer.toneMappingExposure = exposure;
+    // sRGB output already performs the display gamma transform. Keep the
+    // gamma setting as a small exposure trim rather than applying it twice.
+    const gamma = clamp(Number(this.settings.gamma ?? RENDER.gamma), 1.6, 2.8);
+    this.renderer.toneMappingExposure *= Math.pow(gamma / RENDER.gamma, 0.35);
+    this.renderer.domElement.style.filter = `saturate(${saturation}) contrast(${contrast})`;
+    this.street?.applyRenderSettings(this.settings);
   }
 
   applyQuality() {
     const quality = QUALITY[this.settings.quality];
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality.pixelRatio));
+    const resolutionScale = clamp(Number(this.settings.resolutionScale ?? 1), 0.5, 1.5);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality.pixelRatio) * resolutionScale);
     this.renderer.shadowMap.enabled = quality.shadows;
     this.street?.setQuality(this.settings.quality);
     for (const view of this.views) view.setShadows(quality.shadows);
+    this.applyRenderSettings();
     this.resize();
   }
 
@@ -169,6 +187,7 @@ export class HomtiGame {
     this.settings.userTeam = userTeam;
     saveSettings(this.settings);
     this.match.start({ mode, userTeam, minutes: this.settings.matchMinutes });
+    this.cameraDirector?.prepareForMatch();
     this.celebration.active = false;
     this.paused = false;
     this.accumulator = 0;
@@ -187,6 +206,7 @@ export class HomtiGame {
     this.input.clear();
     this.celebration.active = false;
     this.match.startDemo();
+    this.cameraDirector?.prepareForMatch();
     this.ui.showMenu();
     this.ui.applySettings(this.settings);
   }
@@ -334,11 +354,14 @@ export class HomtiGame {
       teamCounts: [this.match.players.filter((p) => p.team === 0).length, this.match.players.filter((p) => p.team === 1).length],
       ball: this.match.ball.position.toArray(),
       fixedHz: Math.round(1 / PHYSICS.fixedDt),
+      physics: this.match.ball.diagnostics(),
       bones: rig?.boneCount || this.library?.report.bones || 0,
       skinnedMeshes: this.library?.report.skinnedMeshes || 0,
       clips: this.library?.report.clips || [],
       assets: this.library?.report || {},
-      render: this.renderer ? { calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles, fps: Math.round(this.fps), frame: this.frame, lastFrameDt: this.lastFrameDt } : null,
+      render: this.renderer ? { calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles, fps: Math.round(this.fps), frame: this.frame, lastFrameDt: this.lastFrameDt, exposure: this.renderer.toneMappingExposure, pixelRatio: this.renderer.getPixelRatio() } : null,
+      camera: this.cameraDirector?.diagnostics() || null,
+      atmosphere: { dustParticles: this.street?.dust?.geometry?.attributes?.position?.count || 0, activeParticles: this.street?.particleLife?.reduce((sum, life) => sum + (life > 0 ? 1 : 0), 0) || 0 },
       celebration: { active: this.celebration.active, elapsed: this.celebration.elapsed, selectionTime: this.celebration.selectionTime, selected: this.celebration.selected },
       batching: {
         batches: this.street?.staticBatches.length || 0,

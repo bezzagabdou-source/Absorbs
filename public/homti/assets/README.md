@@ -25,6 +25,7 @@ printed by `scripts/serve-homti.mjs`. The deployable web build is written to
 - **Shoot:** hold and release Space or the shoot button; hold longer for power.
 - **Pass:** E or the pass button.
 - **Chip:** L or the chip button.
+- **Feint:** F (keyboard); it produces a bounded sidestep and a short close-control grace window.
 - **Tackle:** Q or the tackle button.
 - **Switch player:** C or the switch button. Open-play possession does not
   repeatedly steal the selected player from the user.
@@ -37,8 +38,11 @@ printed by `scripts/serve-homti.mjs`. The deployable web build is written to
 - `AI.js` provides carrier decisions, support/marking, autonomous pressing and
   tackle starts. `Shooting.js` owns kick contact; `Match.js` resolves tackle
   capsule contact once, including clean tackle/foul and delayed free kicks.
-- `BallPhysics.js` includes drag, gravity, spin/Magnus force, goal-frame
-  collision, goal-line crossings and restarts.
+- `BallPhysics.js` includes drag, gravity, spin/Magnus force, swept goal-frame
+  collision, goal-line crossings and restarts. Its production path is the
+  original C++17 core in `native/ball_physics.cpp`, compiled to WebAssembly and
+  embedded locally; the JavaScript path is an explicitly labelled compatibility
+  fallback, not a silent substitute.
 - `Goalkeeper.js` predicts incoming balls, uses bounded dives and rolls one save
   attempt per threat. Fast incoming balls cannot be captured by generic
   possession logic.
@@ -50,15 +54,19 @@ printed by `scripts/serve-homti.mjs`. The deployable web build is written to
 ```sh
 npm run homti:verify-assets   # local SHA-256 manifest
 npm run homti:test            # Node simulation/asset/UI/profile tests
+npm run homti:native          # reproducible C++17 -> Wasm (after native edits)
 npm run homti:build           # web/PWA + Android assets + adaptive icons
 npm run homti:smoke           # real Chromium WebGL/browser flow
+npm run homti:offline         # settings persistence + cached offline match
 npm run homti:verify-mirrors  # optional public-mirror byte comparison; needs gh
 ```
 
 The full-match regressions in `tests/match-flow.test.js` run both an idle-user
 set of quick matches and genuine AI-vs-AI matches; they are not forced-goal
 smoke tests. Browser screenshots and `browser-report.json` are written to the
-ignored `homti/test-results/` directory.
+ignored `homti/test-results/` directory. The offline browser test disables the
+network, reloads the complete game from its service-worker cache, and starts a
+real match; its report is `offline-report.json`.
 
 ## Android
 
@@ -77,8 +85,8 @@ npm run homti:android
 ```
 
 Or use the existing `.github/workflows/homti-android.yml` workflow, which runs
-Node tests, build, Chromium smoke and `assembleDebug`, then uploads the debug
-APK and screenshots. An APK is not claimed until that workflow (or a local
+native compilation, Node tests, build, Chromium smoke, offline reload/play and
+`assembleDebug`, then uploads the debug APK and screenshots. An APK is not claimed until that workflow (or a local
 Android build) actually succeeds.
 
 ## Honest prototype limits

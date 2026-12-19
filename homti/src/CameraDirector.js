@@ -1,56 +1,176 @@
 import * as THREE from 'three';
+import { CAMERA } from './config.js';
 import { clamp, damp } from './utils.js';
 
 const _desired = new THREE.Vector3();
 const _look = new THREE.Vector3();
+const _ballFocus = new THREE.Vector3();
+const _velocityLook = new THREE.Vector3();
 
-/** Broadcast, close-follow, menu orbit and goal cinematic cameras. */
+/** Stable attack-relative follow, broadcast, menu orbit and goal cameras. */
 export class CameraDirector {
   constructor(camera) {
     this.camera = camera;
-    this.mode = 'broadcast';
+    this.camera.near = 0.08;
+    this.camera.far = 180;
+    this.camera.updateProjectionMatrix();
+    this.mode = 'close';
     this.shake = 0;
     this.menuAngle = 0;
-    this.currentLook = new THREE.Vector3(0, 0, 0);
-    this.camera.position.set(22, 15, -28);
+    this.currentLook = new THREE.Vector3(0, 0.6, 0);
+    this.currentDistance = CAMERA.closeDistance;
+    this.targetDistance = CAMERA.closeDistance;
+    this.targetHeight = CAMERA.closeHeight;
+    this.targetFov = CAMERA.closeFov;
+    this.snapNext = true;
+    this.controlSide = 1;
+    this.camera.position.set(0, CAMERA.closeHeight, -CAMERA.closeDistance);
+  }
+
+  prepareForMatch() {
+    // A single intentional cut at kickoff; no mid-play yaw snapping.
+    this.snapNext = true;
+  }
+
+  sideFor(userTeam) {
+    return userTeam === 0 ? 1 : -1;
   }
 
   update(dt, match, celebration = null) {
-    this.menuAngle += dt * 0.075;
-      if (match.state === 'demo' || match.state === 'menu') {
-      const radius = 30;
-      _desired.set(Math.sin(this.menuAngle) * radius, 13.5, Math.cos(this.menuAngle) * radius);
-      _look.set(0, 1.1, 0);
+    const step = clamp(dt, 0, 0.05);
+    this.menuAngle += step * 0.045;
+    this.controlSide = this.sideFor(match.userTeam);
+    const side = this.controlSide;
+    let positionLambda = CAMERA.positionDamping;
+    let lookLambda = CAMERA.lookDamping;
+    this.targetDistance = CAMERA.closeDistance;
+    this.targetHeight = CAMERA.closeHeight;
+    this.targetFov = CAMERA.closeFov;
+
+    if (match.state === 'demo' || match.state === 'menu') {
+      const radius = 27;
+      _desired.set(Math.sin(this.menuAngle) * radius, 12.5, Math.cos(this.menuAngle) * radius);
+      _look.set(0, 1.0, 0);
+      this.targetDistance = radius;
+      this.targetHeight = 12.5;
+      this.targetFov = CAMERA.broadcastFov;
+      positionLambda = 1.8;
+      lookLambda = 2.2;
     } else if (match.state === 'goal' && celebration) {
       const scorer = celebration.scorer || match.controlledPlayer || match.players[4];
-      const side = match.userTeam === 0 ? 1 : -1;
-      _desired.set(scorer.position.x + 4.2 * side, 2.65, scorer.position.z - 5.4 * side);
-      _look.set(scorer.position.x, 1.25 + (scorer.diveHeight || 0), scorer.position.z);
-      this.shake = Math.max(this.shake, 0.055);
+      _desired.set(scorer.position.x + 3.4 * side, 2.55, scorer.position.z - 4.8 * side);
+      _look.set(scorer.position.x, 1.15 + (scorer.diveHeight || 0), scorer.position.z);
+      this.targetDistance = 4.8;
+      this.targetHeight = 2.55;
+      this.targetFov = 55;
+      this.shake = Math.max(this.shake, 0.035);
+      positionLambda = 3.2;
     } else {
       const ball = match.ball.position;
       const controlled = match.controlledPlayer;
-      const side = match.userTeam === 0 ? 1 : -1;
+      const ballSpeed = match.ball.velocity.length();
       if (this.mode === 'close' && controlled) {
-        _desired.set(controlled.position.x * 0.65, 8.2, controlled.position.z - side * 10.5);
-        _look.set(controlled.position.x, 0.85, controlled.position.z + side * 3.2);
+        const dribbling = match.ballOwner === controlled;
+        const ballDistance = Math.hypot(ball.x - controlled.position.x, ball.z - controlled.position.z);
+        const shooting = ['shot', 'chip', 'cross'].includes(controlled.action?.type)
+          || (ballSpeed > 11 && ballDistance < 9);
+        const fastAttack = ballSpeed > 8.5 && match.ball.velocity.z * side > 3;
+        const highBall = ball.y > 2.1;
+        const focus = dribbling ? 0.62 : 0.34;
+        const baseX = controlled.position.x * (1 - focus) + ball.x * focus;
+        const baseZ = controlled.position.z * (1 - focus) + ball.z * focus;
+        let distance = dribbling ? CAMERA.closeDistance * 0.93 : CAMERA.closeDistance;
+        let height = dribbling ? CAMERA.closeHeight * 0.92 : CAMERA.closeHeight;
+        let fov = CAMERA.closeFov;
+        if (shooting) {
+          distance = CAMERA.shotDistance;
+          height = CAMERA.shotHeight;
+          fov = CAMERA.shotFov;
+        } else if (fastAttack) {
+          distance = CAMERA.attackDistance;
+          height = CAMERA.attackHeight;
+          fov = CAMERA.closeFov + 2;
+        }
+        if (highBall) {
+          distance += CAMERA.highBallDistance;
+          height += CAMERA.highBallHeight;
+        }
+        this.targetDistance = distance;
+        this.targetHeight = height;
+        this.targetFov = fov;
+        _desired.set(
+          clamp(baseX * 0.90 + ball.x * 0.10, -CAMERA.maxX, CAMERA.maxX),
+          Math.max(CAMERA.minHeight, height + Math.max(0, ball.y) * 0.08),
+          clamp(baseZ - side * distance, -CAMERA.maxZ, CAMERA.maxZ),
+        );
+
+        _velocityLook.copy(match.ball.velocity).multiplyScalar(CAMERA.velocityLookAhead);
+        if (_velocityLook.length() > CAMERA.maxVelocityLookAhead) _velocityLook.setLength(CAMERA.maxVelocityLookAhead);
+        const attackLook = dribbling ? 1.25 : CAMERA.goalLookAhead;
+        _look.set(
+          baseX * 0.72 + ball.x * 0.28 + _velocityLook.x,
+          dribbling ? 0.48 : 0.75,
+          baseZ + side * attackLook + _velocityLook.z,
+        );
+        if (highBall) _look.y = Math.max(_look.y, ball.y * 0.55 + 0.45);
+        _ballFocus.set(ball.x, Math.max(0.42, ball.y), ball.z);
+        // Light ball/goal look-ahead, never a hard lock that whips the camera.
+        _look.lerp(_ballFocus, shooting ? 0.48 : dribbling ? 0.24 : 0.12);
+        if (shooting || fastAttack) positionLambda = CAMERA.positionDamping + 0.6;
       } else {
-        _desired.set(clamp(ball.x * 0.38, -8, 8), 23.5, clamp(ball.z * 0.28, -8, 8) - side * 31.5);
-        _look.set(clamp(ball.x * 0.55, -7, 7), 0.3, clamp(ball.z * 0.62, -10, 10) + side * 2.5);
+        const distance = CAMERA.broadcastDistance;
+        const height = CAMERA.broadcastHeight;
+        this.targetDistance = distance;
+        this.targetHeight = height;
+        this.targetFov = CAMERA.broadcastFov;
+        _desired.set(
+          clamp(ball.x * 0.42, -CAMERA.maxX, CAMERA.maxX),
+          height,
+          clamp(ball.z * 0.35 - side * distance, -CAMERA.maxZ, CAMERA.maxZ),
+        );
+        _look.set(clamp(ball.x * 0.58, -8, 8), Math.max(0.45, ball.y * 0.35), clamp(ball.z * 0.65 + side * 2.2, -18, 18));
+        positionLambda = 3.4;
       }
     }
-    const positionLambda = match.state === 'goal' ? 2.8 : 4.2;
-    this.camera.position.x = damp(this.camera.position.x, _desired.x, positionLambda, dt);
-    this.camera.position.y = damp(this.camera.position.y, _desired.y, positionLambda, dt);
-    this.camera.position.z = damp(this.camera.position.z, _desired.z, positionLambda, dt);
-    this.currentLook.x = damp(this.currentLook.x, _look.x, 5.5, dt);
-    this.currentLook.y = damp(this.currentLook.y, _look.y, 5.5, dt);
-    this.currentLook.z = damp(this.currentLook.z, _look.z, 5.5, dt);
-    this.shake = Math.max(0, this.shake - dt * 0.12);
+
+    if (this.snapNext) {
+      this.camera.position.copy(_desired);
+      this.currentLook.copy(_look);
+      this.currentDistance = this.targetDistance;
+      this.camera.fov = this.targetFov;
+      this.camera.updateProjectionMatrix();
+      this.snapNext = false;
+    } else {
+      this.camera.position.x = damp(this.camera.position.x, _desired.x, positionLambda, step);
+      this.camera.position.y = damp(this.camera.position.y, _desired.y, positionLambda, step);
+      this.camera.position.z = damp(this.camera.position.z, _desired.z, positionLambda, step);
+      this.currentLook.x = damp(this.currentLook.x, _look.x, lookLambda, step);
+      this.currentLook.y = damp(this.currentLook.y, _look.y, lookLambda, step);
+      this.currentLook.z = damp(this.currentLook.z, _look.z, lookLambda, step);
+      this.currentDistance = damp(this.currentDistance, this.targetDistance, positionLambda, step);
+      this.camera.fov = damp(this.camera.fov, this.targetFov, CAMERA.fovDamping, step);
+      this.camera.updateProjectionMatrix();
+    }
+    this.shake = Math.max(0, this.shake - step * 0.12);
     if (this.shake > 0) {
       this.camera.position.x += (Math.random() - 0.5) * this.shake;
-      this.camera.position.y += (Math.random() - 0.5) * this.shake * 0.55;
+      this.camera.position.y += (Math.random() - 0.5) * this.shake * 0.45;
     }
     this.camera.lookAt(this.currentLook);
+  }
+
+  diagnostics() {
+    return {
+      mode: this.mode,
+      distance: this.currentDistance,
+      targetDistance: this.targetDistance,
+      height: this.camera.position.y,
+      targetHeight: this.targetHeight,
+      positionDamping: CAMERA.positionDamping,
+      lookDamping: CAMERA.lookDamping,
+      fov: this.camera.fov,
+      controlSide: this.controlSide,
+      lookAt: this.currentLook.toArray(),
+    };
   }
 }

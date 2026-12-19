@@ -5,6 +5,13 @@
   "engine": "Three.js r187 + original fixed-step game modules",
   "characterLicense": "Kenney Animated Characters Protagonists 1.1 — CC0 1.0",
   "offline": true,
-  "files": 84,
-  "bytes": 3711246
+  "physics": {
+    "backend": "C++17 / WebAssembly",
+    "version": 20261218,
+    "bytes": 10345,
+    "sha256": "5057bb968a3d56b1523dffb1610e8c80da941864e0b1cc7d6c0cb47f29a5859f",
+    "sourceSha256": "7c63c02a61cba208a4c75960695481d98f531a9e3a283599bf60442398f2f3e3"
+  },
+  "files": 88,
+  "bytes": 4096912
 }

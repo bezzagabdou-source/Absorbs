@@ -10,12 +10,14 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "homti:build": "node scripts/build-homti.mjs",
+    "homti:native": "node scripts/build-homti-native.mjs",
     "homti:dev": "npm run homti:build && node scripts/serve-homti.mjs",
     "homti:test": "node --test homti/tests/*.test.js",
     "homti:verify-assets": "node scripts/verify-homti-assets.mjs",
     "homti:verify-mirrors": "node scripts/verify-homti-assets.mjs --mirrors",
     "homti:smoke": "node homti/tests/browser-smoke.mjs",
-    "homti:android": "npm run homti:build && cd homti && ./gradlew assembleDebug",
+    "homti:offline": "node homti/tests/offline-smoke.mjs",
+    "homti:android": "npm run homti:native && npm run homti:build && cd homti && ./gradlew assembleDebug",
     "smoke:smith": "node --experimental-strip-types --import ./scripts/smith-smoke/register.mjs ./scripts/smith-smoke/run.mjs",
     "build:smith": "node scripts/build-smith-runtime.mjs",
     "test:kb": "node scripts/v18-kb-test.mjs",
@@ -50,6 +52,7 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@live-codes/clang-wasm": "^0.3.0",
     "@playwright/test": "^1.66.1",
     "@sparticuz/chromium": "^158.0.1",
     "@tailwindcss/postcss": "4.1.17",

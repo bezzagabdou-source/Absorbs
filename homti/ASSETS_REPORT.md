@@ -69,3 +69,9 @@ npm run homti:verify-assets -- --write
 - The FBX rig/animation names and browser skinning are tested, but a universal
   24–30-bone shared-rig requirement and the visual quality of every celebration
   are not claimed as independently certified.
+- `static/images/` contains two original, optimized WebP key-art images (crest
+  and Algiers street/stadium concept). They are separate from the 56-file Kenney
+  source manifest and are included in the offline web/APK bundle.
+- `native/ball_physics.cpp` is original C++17 source. Its generated Wasm and
+  SHA-256 metadata are bundled locally; `@live-codes/clang-wasm` is only a
+  development/CI compiler and its notices are under `LICENSES/`.

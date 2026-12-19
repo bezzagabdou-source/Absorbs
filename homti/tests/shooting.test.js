@@ -57,6 +57,20 @@ test('pass increments passes rather than shots', () => {
   assert.equal(match.stats[0].shots, 0);
 });
 
+test('kick preparation retains possession until the contact phase', () => {
+  const { match, player } = readyMatch();
+  for (const other of match.players) if (other !== player) other.position.set(12, 0, 12);
+  match.shooting.start(player, 'shot', { power: 0.8, aimZ: 1 });
+  match.ball.position.set(1.7, FIELD.ballRadius, 0);
+  match.ball.previousPosition.copy(match.ball.position);
+  match.ball.velocity.set(0, 0, 0);
+  match._updatePossession(PHYSICS.fixedDt);
+  assert.equal(match.ballOwner, player, 'wind-up must not lose the ball to the generic capture radius');
+  player.action.contacted = true;
+  match._updatePossession(PHYSICS.fixedDt);
+  assert.notEqual(match.ballOwner, player, 'a completed whiff can release possession');
+});
+
 test('a whiff does not teleport or kick a distant ball', () => {
   const { match, player } = readyMatch();
   match.ball.reset(8, 8);

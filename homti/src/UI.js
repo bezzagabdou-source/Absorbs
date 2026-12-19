@@ -244,6 +244,8 @@ export class UI {
     const s = this.settings;
     const values = {
       '#setting-language': s.language, '#setting-quality': s.quality, '#setting-camera': s.camera,
+      '#setting-exposure': s.exposure, '#setting-saturation': s.saturation, '#setting-contrast': s.contrast,
+      '#setting-fog': s.fogDensity, '#setting-resolution': s.resolutionScale,
       '#setting-sound': s.sound, '#setting-crowd': s.crowd, '#setting-commentary-language': s.commentaryLanguage,
       '#setting-control-scale': s.controlScale, '#setting-opacity': s.controlOpacity,
     };
@@ -261,6 +263,11 @@ export class UI {
       language: this.root.querySelector('#setting-language').value,
       quality: this.root.querySelector('#setting-quality').value,
       camera: this.root.querySelector('#setting-camera').value,
+      exposure: Number(this.root.querySelector('#setting-exposure').value),
+      saturation: Number(this.root.querySelector('#setting-saturation').value),
+      contrast: Number(this.root.querySelector('#setting-contrast').value),
+      fogDensity: Number(this.root.querySelector('#setting-fog').value),
+      resolutionScale: Number(this.root.querySelector('#setting-resolution').value),
       sound: Number(this.root.querySelector('#setting-sound').value),
       crowd: Number(this.root.querySelector('#setting-crowd').value),
       commentary: this.root.querySelector('#setting-commentary').checked,
@@ -272,10 +279,14 @@ export class UI {
   }
 
   _updateRangeLabels() {
-    const pairs = [['#setting-sound', '#sound-value'], ['#setting-crowd', '#crowd-value'], ['#setting-control-scale', '#scale-value'], ['#setting-opacity', '#opacity-value']];
+    const pairs = [['#setting-sound', '#sound-value'], ['#setting-crowd', '#crowd-value'], ['#setting-control-scale', '#scale-value'], ['#setting-opacity', '#opacity-value'], ['#setting-resolution', '#resolution-value']];
     for (const [input, output] of pairs) {
       const field = this.root.querySelector(input);
       this.root.querySelector(output).textContent = `${Math.round(Number(field.value) * 100)}%`;
+    }
+    for (const [input, output, digits] of [['#setting-exposure', '#exposure-value', 2], ['#setting-saturation', '#saturation-value', 2], ['#setting-contrast', '#contrast-value', 2], ['#setting-fog', '#fog-value', 3]]) {
+      const field = this.root.querySelector(input);
+      this.root.querySelector(output).textContent = Number(field.value).toFixed(digits);
     }
   }
 

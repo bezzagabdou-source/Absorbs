@@ -10,13 +10,16 @@ export function createPlayers(random = Math.random) {
   for (let team = 0; team < 2; team += 1) {
     FORMATION.forEach((slot, index) => {
       const id = team * 5 + index;
+      const height = 1.64 + random() * 0.23;
+      const bulk = 0.90 + random() * 0.18;
       players.push({
         id, team, index, role: slot.role,
         name: PLAYER_NAMES[id].trim(),
         number: index === 0 ? 1 : [4, 5, 8, 10][index - 1],
         skill: clamp(0.58 + random() * 0.34 + (slot.role === 'FWD' ? 0.05 : 0), 0.45, 0.96),
-        height: 1.67 + random() * 0.17,
-        bulk: 0.94 + random() * 0.12,
+        height,
+        bulk,
+        radius: FIELD.playerRadius * (0.90 + bulk * 0.10),
         position: new THREE.Vector3(slot.x * (team ? -1 : 1), 0, slot.z * (team ? -1 : 1)),
         velocity: new THREE.Vector3(),
         desired: new THREE.Vector3(),
@@ -31,6 +34,7 @@ export function createPlayers(random = Math.random) {
         aiState: 'FORMATION',
         aiTimer: random() * 0.35,
         touchCooldown: random() * 0.2,
+        idleTime: 0,
         lastKickTeam: null,
       });
     });
@@ -74,6 +78,22 @@ function setDesired(player, target, speed) {
 /** Finite-state team AI: ATTACK, SUPPORT, PRESS, MARK and FORMATION. */
 export class FootballAI {
   update(match, dt, controlledId = null) {
+    // An idle human keeps the same controlled player, but that player may use
+    // the team AI after a short grace period. This is assistance, not the old
+    // automatic possession/restart switching that took control away from users.
+    let assistedControlId = controlledId;
+    if (controlledId !== null && match.state === 'playing') {
+      const controlled = match.players.find((player) => player.id === controlledId);
+      const input = match.input || {};
+      const engaged = Math.abs(input.moveX || 0) + Math.abs(input.moveZ || 0) > 0.04
+        || input.sprint || input.chip || input.switchPressed || input.passPressed
+        || input.chipPressed || input.feintPressed || input.shootPressed
+        || input.shootReleased || input.tacklePressed;
+      if (controlled) {
+        controlled.idleTime = engaged ? 0 : (controlled.idleTime || 0) + dt;
+        if (controlled.idleTime >= 0.65) assistedControlId = null;
+      }
+    }
     if (match.pendingRestart) {
       for (const player of match.players) {
         player.desired.set(0, 0, 0);
@@ -84,14 +104,14 @@ export class FootballAI {
     const pressers = [null, null];
     const pressDistances = [Infinity, Infinity];
     for (const player of match.players) {
-      if (player.role === 'GK' || (player.id === controlledId && match.state === 'playing')) continue;
+      if (player.role === 'GK' || (player.id === assistedControlId && match.state === 'playing')) continue;
       const d = distance2D(player.position, match.ball.position);
       if (d < pressDistances[player.team]) { pressDistances[player.team] = d; pressers[player.team] = player; }
     }
 
     for (const player of match.players) {
       player.aiTimer -= dt;
-      if (player.id === controlledId && match.state === 'playing') {
+      if (player.id === assistedControlId && match.state === 'playing') {
         this._controlled(player, match);
         continue;
       }
@@ -150,8 +170,14 @@ export class FootballAI {
     player.desired.set((input.moveX || 0) * side, 0, (input.moveZ || 0) * side);
     if (player.desired.lengthSq() > 1) player.desired.normalize();
     const sprint = input.sprint && player.stamina > 0.04 && !player.action;
-    const speed = sprint ? MOVEMENT.sprintSpeed : MOVEMENT.runSpeed;
-    player.desired.multiplyScalar(speed);
+    const strength = Math.min(1, player.desired.length());
+    let speed = sprint ? MOVEMENT.sprintSpeed : MOVEMENT.runSpeed;
+    if (!sprint && strength < 0.55) {
+      speed = MOVEMENT.walkSpeed + (MOVEMENT.runSpeed - MOVEMENT.walkSpeed) * (strength / 0.55);
+      player.desired.multiplyScalar(strength / 0.55);
+    }
+    // Fatigue reduces top speed as well as acceleration; analog input remains stable.
+    player.desired.multiplyScalar(speed * (0.82 + 0.18 * clamp(player.stamina, 0, 1)));
     player.aiState = sprint ? 'SPRINT' : 'USER';
   }
 
@@ -162,20 +188,20 @@ export class FootballAI {
     const pressure = nearestOpponent(player, match);
 
     if (player.aiTimer <= 0 && !player.action) {
-      if (goalDistance < 15.5 && Math.abs(player.position.x) < 11 && thisRandom(match) < 0.42 + player.skill * 0.35) {
+      if (goalDistance < 19 && Math.abs(player.position.x) < 13 && thisRandom(match) < 0.62 + player.skill * 0.30) {
         const shotTarget = goal.clone();
         const corner = FIELD.goalWidth / 2 - 0.35 - thisRandom(match) * 0.55;
         shotTarget.x = (thisRandom(match) < 0.5 ? -1 : 1) * corner;
         match.shooting.start(player, 'shot', { target: shotTarget, power: clamp(goalDistance / 15, 0.35, 0.95), curve: (thisRandom(match) - 0.5) * 0.7 });
         player.aiTimer = 0.8;
-      } else if (pressure.distance < 2.25 || thisRandom(match) < 0.12) {
+      } else if (pressure.distance < 1.65 || thisRandom(match) < 0.08) {
         const mate = match.shooting.bestPass(player, match);
         if (mate) {
           const lead = mate.velocity.clone().multiplyScalar(0.28);
           match.shooting.start(player, pressure.distance < 1.5 ? 'through' : 'pass', { target: mate.position.clone().add(lead), power: 0.62 });
           player.aiTimer = 0.65;
         }
-      } else player.aiTimer = 0.18 + thisRandom(match) * 0.22;
+      } else player.aiTimer = 0.12 + thisRandom(match) * 0.16;
     }
 
     _direction.copy(goal).sub(player.position).setY(0).normalize();

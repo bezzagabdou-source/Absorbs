@@ -26,7 +26,10 @@ test('ground contact bounces with restitution and then rolls', () => {
   ball.position.y = FIELD.ballRadius;
   ball.velocity.set(2, -5, 0);
   ball.step(dt);
-  assert.equal(ball.position.y, FIELD.ballRadius);
+  // Continuous impact resolution uses the unused portion of the timestep after
+  // contact, so the ball has already started rising instead of being clamped.
+  assert.ok(ball.position.y >= FIELD.ballRadius);
+  assert.ok(ball.position.y < FIELD.ballRadius + 0.05);
   assert.ok(ball.velocity.y > 0);
   assert.ok(ball.velocity.y < 5 * PHYSICS.groundRestitution + 0.2);
 });
@@ -96,4 +99,46 @@ test('prediction is finite and includes gravity', () => {
   assert.ok(Number.isFinite(predicted.x + predicted.y + predicted.z));
   assert.ok(predicted.y < 3);
   assert.ok(predicted instanceof THREE.Vector3);
+});
+
+test('the bundled C++ core is explicit and the compatibility fallback is labelled', () => {
+  const native = new BallPhysics();
+  assert.equal(native.backend, 'C++17 / WebAssembly');
+  assert.equal(native.diagnostics().continuousCollision, true);
+  assert.ok(native.diagnostics().bytes > 0);
+  const fallback = new BallPhysics({ native: false });
+  assert.equal(fallback.backend, 'JavaScript compatibility fallback');
+  assert.equal(fallback.diagnostics().continuousCollision, false);
+});
+
+test('an overlapping post only responds while the ball is approaching', () => {
+  const outgoing = new BallPhysics();
+  const x = FIELD.goalWidth / 2 + FIELD.postRadius + outgoing.radius - 0.02;
+  outgoing.position.set(x, 0.5, FIELD.halfLength);
+  outgoing.previousPosition.copy(outgoing.position);
+  outgoing.velocity.set(5, 0, 0);
+  const outgoingEvents = [];
+  outgoing.step(0.01, (event) => outgoingEvents.push(event));
+  assert.ok(!outgoingEvents.some((event) => event.type === 'post'));
+  assert.ok(outgoing.velocity.x > 0);
+
+  const approaching = new BallPhysics();
+  approaching.position.copy(outgoing.position);
+  approaching.previousPosition.copy(approaching.position);
+  approaching.velocity.set(-5, 0, 0);
+  const approachingEvents = [];
+  approaching.step(0.01, (event) => approachingEvents.push(event));
+  assert.ok(approachingEvents.some((event) => event.type === 'post'));
+  assert.ok(approaching.velocity.x > 0);
+});
+
+test('goal prediction never reports a below-ground crossing', () => {
+  const ball = new BallPhysics();
+  ball.position.set(0, FIELD.ballRadius, -FIELD.halfLength + 1);
+  ball.previousPosition.copy(ball.position);
+  ball.velocity.set(0, -10, -12);
+  const intersection = ball.predictGoal(-FIELD.halfLength, 2);
+  assert.ok(intersection);
+  assert.ok(intersection.position.y >= FIELD.ballRadius);
+  assert.ok(ball.predict(1).y >= FIELD.ballRadius);
 });

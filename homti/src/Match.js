@@ -1,16 +1,19 @@
 import * as THREE from 'three';
 import { BallPhysics } from './BallPhysics.js';
+import { DribblingSystem } from './Dribbling.js';
 import { FootballAI, createPlayers } from './AI.js';
 import { GoalkeeperSystem } from './Goalkeeper.js';
 import { RagdollSystem } from './Ragdoll.js';
 import { ShootingSystem } from './Shooting.js';
-import { FIELD, FORMATION, MOVEMENT, PHYSICS } from './config.js';
+import { DRIBBLING, FIELD, FORMATION, MOVEMENT, PHYSICS } from './config.js';
 import { clamp, dampAngle, distance2D, seededRandom } from './utils.js';
 
 const _velocityDelta = new THREE.Vector3();
 const _target = new THREE.Vector3();
 const _forward = new THREE.Vector3();
 const _push = new THREE.Vector3();
+const _separation = new THREE.Vector3();
+const _right = new THREE.Vector3();
 
 const emptyInput = () => ({ moveX: 0, moveZ: 0, sprint: false, chip: false });
 const freshStats = () => ([0, 1].map(() => ({ possession: 0, shots: 0, passes: 0, tackles: 0, fouls: 0, saves: 0 })));
@@ -22,7 +25,10 @@ export class Match {
     this.ball = new BallPhysics();
     this.players = createPlayers(this.random);
     this.shooting = options.shooting || new ShootingSystem(this.random);
-    this.goalkeeper = new GoalkeeperSystem(this.random);
+    this.dribbling = new DribblingSystem(this.random);
+    this.goalkeeper = new GoalkeeperSystem(options.goalkeeperRandom || (options.random
+      ? this.random
+      : seededRandom(((options.seed ?? 0x40D17) ^ 0x4B454550) >>> 0)));
     this.ragdoll = new RagdollSystem();
     this.ai = new FootballAI();
     this.userTeam = 0;
@@ -74,9 +80,15 @@ export class Match {
       player.recovering = 0;
       player.stamina = 1;
       player.matchGoals = 0;
+      player.idleTime = 0;
       player.velocity.set(0, 0, 0);
       player.diveHeight = 0;
-      player.keeperState = { decision: 0, distribute: 0, lastSave: -10 };
+      player.balance = 1;
+      player.firstTouch = 0;
+      player.heavyTouch = 0;
+      player.feintGrace = 0;
+      player.readyCrouch = 0;
+      player.keeperState = { decision: 0, distribute: 0, lastSave: -10, reactionRemaining: 0, threatActive: false };
     }
     this.resetPositions(userTeam);
     this.state = 'countdown';
@@ -107,11 +119,18 @@ export class Match {
       player.velocity.set(0, 0, 0);
       player.desired.set(0, 0, 0);
       player.facing = player.team === 0 ? 0 : Math.PI;
+      player.idleTime = 0;
       player.action = null;
       player.charge = null;
       player.fall = 0;
       player.recovering = 0;
       player.diveHeight = 0;
+      player.balance = 1;
+      player.firstTouch = 0;
+      player.heavyTouch = 0;
+      player.feintGrace = 0;
+      player.readyCrouch = 0;
+      player.keeperState = { decision: 0, distribute: 0, lastSave: -10, reactionRemaining: 0, threatActive: false };
     }
     // Give the kickoff team a little central advantage without overlapping players.
     const striker = this.players.find((p) => p.team === kickoffTeam && p.role === 'FWD');
@@ -163,6 +182,9 @@ export class Match {
     if (input.chipPressed && !player.action && player.fall <= 0) {
       this.shooting.start(player, 'chip', { power: 0.65, aimX: input.moveX, aimZ: input.moveZ });
     }
+    if (input.feintPressed && !player.action && player.fall <= 0 && player.recovering <= 0) {
+      this.shooting.start(player, 'feint', { aimX: input.moveX, aimZ: input.moveZ, power: 0.4 });
+    }
     if (input.shootPressed) this.shooting.beginCharge(player);
     if (input.shootReleased) this.shooting.releaseCharge(player, this.input);
     if (input.tacklePressed && !player.action && player.fall <= 0) {
@@ -198,6 +220,8 @@ export class Match {
       this.ragdoll.update(player, dt);
       player.recovering = Math.max(0, player.recovering - dt);
       player.touchCooldown -= dt;
+      player.feintGrace = Math.max(0, (player.feintGrace || 0) - dt);
+      player.balance = Math.min(1, (player.balance ?? 1) + dt * 0.55);
     }
     this._integratePlayers(dt);
     this._updatePossession(dt);
@@ -213,21 +237,53 @@ export class Match {
 
   _integratePlayers(dt) {
     for (const player of this.players) {
-      const actionSlow = player.action?.type === 'tackle'
-        ? 1.15
-        : player.action && !['dive', 'celebration'].includes(player.action.type) ? 0.58 : 1;
+      const action = player.action;
+      const actionSlow = action && !['dive', 'celebration', 'tackle'].includes(action.type)
+        ? (action.type === 'feint' ? 0.88 : 0.58)
+        : 1;
       if (player.fall > 0 || player.recovering > 0) player.desired.set(0, 0, 0);
+      else {
+        // Short-range steering separates bodies before hard capsule contact.
+        _separation.set(0, 0, 0);
+        for (const other of this.players) {
+          if (other === player) continue;
+          const distance = distance2D(player.position, other.position);
+          if (distance <= 0.0001 || distance >= MOVEMENT.separationRadius) continue;
+          _push.copy(player.position).sub(other.position).setY(0).normalize();
+          _separation.addScaledVector(_push, (1 - distance / MOVEMENT.separationRadius) * MOVEMENT.separationStrength);
+        }
+        player.desired.add(_separation);
+      }
+
+      if (action?.type === 'tackle' && !action.lungeApplied && action.time >= action.plantAt) {
+        action.lungeApplied = true;
+        _forward.set(Math.sin(player.facing), 0, Math.cos(player.facing));
+        player.velocity.addScaledVector(_forward, MOVEMENT.lungeImpulse * (0.75 + action.power * 0.25));
+      }
+
       _velocityDelta.copy(player.desired).multiplyScalar(actionSlow).sub(player.velocity);
-      const rate = player.desired.lengthSq() > player.velocity.lengthSq() ? MOVEMENT.acceleration : MOVEMENT.deceleration;
-      const maxDelta = rate * dt;
+      const accelerating = player.desired.lengthSq() > 0.01 && player.velocity.dot(player.desired) > 0;
+      const baseRate = accelerating
+        ? (player.desired.length() > MOVEMENT.runSpeed * 1.08 ? MOVEMENT.sprintAcceleration : MOVEMENT.acceleration)
+        : MOVEMENT.deceleration;
+      const fatigueScale = MOVEMENT.fatigueAcceleration + (1 - MOVEMENT.fatigueAcceleration) * clamp(player.stamina, 0, 1);
+      const maxDelta = baseRate * fatigueScale * dt;
       if (_velocityDelta.length() > maxDelta) _velocityDelta.setLength(maxDelta);
       player.velocity.add(_velocityDelta);
       player.position.addScaledVector(player.velocity, dt);
+
+      if (action?.type === 'feint') {
+        const progress = clamp(action.time / action.duration, 0, 1);
+        const wave = Math.sin(progress * Math.PI);
+        _right.set(Math.cos(player.facing), 0, -Math.sin(player.facing));
+        player.position.addScaledVector(_right, action.feintSide * wave * 1.35 * dt);
+        action.bodyLean = action.feintSide * wave * 0.20;
+      }
       player.position.x = clamp(player.position.x, -FIELD.halfWidth + 0.35, FIELD.halfWidth - 0.35);
       player.position.z = clamp(player.position.z, -FIELD.halfLength + 0.35, FIELD.halfLength - 0.35);
       if (player.action?.type !== 'dive') player.position.y = 0;
       const speed = Math.hypot(player.velocity.x, player.velocity.z);
-      if (speed > 0.18) {
+      if (speed > 0.18 && player.role !== 'GK') {
         const targetAngle = Math.atan2(player.velocity.x, player.velocity.z);
         player.facing = dampAngle(player.facing, targetAngle, MOVEMENT.turnRate, dt);
       } else if (distance2D(player.position, this.ball.position) < 4) {
@@ -237,6 +293,10 @@ export class Match {
       else player.stamina = Math.min(1, player.stamina + MOVEMENT.staminaRecovery * dt);
     }
     this._collidePlayers();
+    for (const player of this.players) {
+      player.position.x = clamp(player.position.x, -FIELD.halfWidth + 0.30, FIELD.halfWidth - 0.30);
+      player.position.z = clamp(player.position.z, -FIELD.halfLength + 0.30, FIELD.halfLength - 0.30);
+    }
   }
 
   _updatePendingRestart(dt) {
@@ -279,7 +339,7 @@ export class Match {
         const a = this.players[i];
         const b = this.players[j];
         const distance = distance2D(a.position, b.position);
-        const minimum = FIELD.playerRadius * 2;
+        const minimum = (a.radius || FIELD.playerRadius) + (b.radius || FIELD.playerRadius);
         if (distance < 1.05) {
           this._tackleContact(a, b);
           this._tackleContact(b, a);
@@ -287,8 +347,10 @@ export class Match {
         if (distance >= minimum || distance < 0.0001) continue;
         _push.copy(a.position).sub(b.position).setY(0).normalize();
         const overlap = minimum - distance;
-        a.position.addScaledVector(_push, overlap * 0.5);
-        b.position.addScaledVector(_push, -overlap * 0.5);
+        const totalBulk = (a.bulk || 1) + (b.bulk || 1);
+        // Lighter players yield more; bulk never changes the football mass.
+        a.position.addScaledVector(_push, overlap * ((b.bulk || 1) / totalBulk));
+        b.position.addScaledVector(_push, -overlap * ((a.bulk || 1) / totalBulk));
         // Equal-mass, inelastic normal impulse only while the players are
         // closing. The old per-frame speed impulse acted like a continuous
         // bulldozer at 120 Hz and could carry an opponent through the ball.
@@ -351,41 +413,33 @@ export class Match {
     if (this.ballOwner) {
       const owner = this.ballOwner;
       const distance = distance2D(owner.position, ball.position);
-      if (distance > 1.55 || owner.fall > 0 || ball.position.y > 1.4 || ball.velocity.length() > 10) {
+      const preparingKick = owner.action && !owner.action.contacted
+        && ['shot', 'pass', 'through', 'chip', 'cross', 'clearance'].includes(owner.action.type);
+      // Preparation and plant are part of the same possession. Releasing the
+      // owner merely because the wind-up moved the ball outside the generic
+      // capture radius caused otherwise valid shots and passes to whiff.
+      if (owner.fall > 0 || (!preparingKick && (distance > 1.55 || ball.position.y > 1.4 || ball.velocity.length() > 10))) {
         this.ballOwner = null;
       } else {
-        _forward.set(Math.sin(owner.facing), 0, Math.cos(owner.facing));
-        const speed = Math.hypot(owner.velocity.x, owner.velocity.z);
-        const touchAhead = 0.42 + Math.min(0.34, speed * 0.055);
-        _target.copy(owner.position).addScaledVector(_forward, touchAhead);
-        _target.y = ball.radius;
-        const response = 7.5 + owner.skill * 5;
-        ball.velocity.x += (_target.x - ball.position.x) * response * dt;
-        ball.velocity.z += (_target.z - ball.position.z) * response * dt;
-        ball.velocity.x *= Math.max(0, 1 - 2.2 * dt);
-        ball.velocity.z *= Math.max(0, 1 - 2.2 * dt);
-        ball.lastTouch = owner;
-        ball.lastTouchTeam = owner.team;
-        this.possessionTeam = owner.team;
-        if (owner.touchCooldown <= 0 && speed > 0.7) {
-          owner.touchCooldown = clamp(0.34 - speed * 0.025, 0.14, 0.32);
-          const error = (1 - owner.skill) * 0.22;
-          ball.velocity.x += (this.random() - 0.5) * error;
-          ball.velocity.z += (this.random() - 0.5) * error;
-          this.emit({ type: 'touch', player: owner, speed });
-        }
+        this.dribbling.updateOwner(this, owner, dt);
         return;
       }
     }
 
-    const controlRadius = 0.72 + (nearest?.skill || 0.5) * 0.22;
     const ballSpeed = ball.velocity.length();
+    const capturePressure = nearest ? this.dribbling.pressureOn(nearest, this) : 0;
+    const captureFatigue = nearest ? 1 - clamp(nearest.stamina, 0, 1) : 0;
+    const controlRadius = (0.66 + (nearest?.skill || 0.5) * 0.20)
+      * (1 - Math.min(0.28, ballSpeed * 0.012 + capturePressure * 0.08 + captureFatigue * 0.10));
     const keeperOwnGoalZ = nearest?.team === 0 ? -FIELD.halfLength : FIELD.halfLength;
     const keeperBlocked = nearest?.role === 'GK'
       && (ballSpeed >= 6.8 || ball.velocity.z * keeperOwnGoalZ > 0.15);
     if (nearest && nearestDistance < controlRadius && ball.position.y < 1.25 && !keeperBlocked && (ballSpeed < 8.5 || this.random() < nearest.skill * 0.22)) {
       this.ballOwner = nearest;
       this.possessionTeam = nearest.team;
+      nearest.firstTouch = DRIBBLING.firstTouchTime;
+      nearest.heavyTouch = 0;
+      nearest.touchCooldown = 0;
       ball.lastTouch = nearest;
       ball.lastTouchTeam = nearest.team;
       this.emit({ type: 'possession', player: nearest, team: nearest.team });

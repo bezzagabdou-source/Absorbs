@@ -1,0 +1,19 @@
+{
+  "language": "C++17",
+  "target": "wasm32-unknown-unknown",
+  "compiler": "Clang 22 / LLD via @live-codes/clang-wasm 0.3.0",
+  "source": "homti/native/ball_physics.cpp",
+  "sourceSha256": "7c63c02a61cba208a4c75960695481d98f531a9e3a283599bf60442398f2f3e3",
+  "wasm": "homti/native/homti-physics.wasm",
+  "wasmSha256": "5057bb968a3d56b1523dffb1610e8c80da941864e0b1cc7d6c0cb47f29a5859f",
+  "bytes": 10345,
+  "exports": [
+    "homti_version",
+    "homti_reset",
+    "homti_kick",
+    "homti_step",
+    "homti_predict",
+    "homti_goal_intersection"
+  ],
+  "memory": true
+}

@@ -33,6 +33,11 @@ async function copyAssets(destination) {
   }
 }
 
+async function copyImages(destination) {
+  const from = path.join(source, 'static', 'images');
+  if (await exists(from)) await cp(from, path.join(destination, 'images'), { recursive: true });
+}
+
 async function copyFonts(destination) {
   const output = path.join(destination, 'fonts');
   await mkdir(output, { recursive: true });
@@ -98,6 +103,14 @@ async function generateOfflineBundle() {
     characterLicense: 'Kenney Animated Characters Protagonists 1.1 — CC0 1.0',
     offline: true,
   };
+  const nativeInfoPath = path.join(source, 'native', 'build-info.json');
+  if (await exists(nativeInfoPath)) {
+    const native = JSON.parse(await readFile(nativeInfoPath, 'utf8'));
+    info.physics = {
+      backend: 'C++17 / WebAssembly', version: 20261218, bytes: native.bytes,
+      sha256: native.wasmSha256, sourceSha256: native.sourceSha256,
+    };
+  }
   const files = (await filesBelow(web)).filter((file) => !['sw.js', 'build-info.json'].includes(file));
   let bytes = 0;
   const hash = createHash('sha256');
@@ -153,6 +166,7 @@ for (const file of ['index.html', 'styles.css', 'manifest.webmanifest', 'icon.sv
   await cp(path.join(source, 'static', file), path.join(web, file));
 }
 await copyAssets(web);
+await copyImages(web);
 await copyFonts(web);
 await generateIcons();
 const info = await generateOfflineBundle();

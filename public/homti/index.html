@@ -61,7 +61,7 @@
 
     <section id="loading" class="screen active loading-screen" aria-live="polite">
       <div class="loading-card">
-        <div class="brand-mark large" aria-hidden="true"><span class="brand-ball">●</span><span class="brand-street"></span></div>
+        <div class="brand-mark large" aria-hidden="true"><img class="brand-crest" src="./images/homti-crest.webp" alt="" width="88" height="88"></div>
         <p class="eyebrow">ALGERIAN STREET FOOTBALL</p>
         <h1 class="game-title">حومتي<span>HOMTI</span></h1>
         <p class="muted" data-i18n="loading">كنجهّزو الحومة…</p>
@@ -73,7 +73,7 @@
 
     <section id="menu" class="screen menu-screen" aria-label="Main menu">
       <div class="menu-topbar">
-        <div class="mini-brand"><span class="mini-ball">●</span><strong data-i18n="game">حومتي</strong></div>
+        <div class="mini-brand"><img class="brand-crest mini-crest" src="./images/homti-crest.webp" alt="" width="36" height="36"><strong data-i18n="game">حومتي</strong></div>
         <div class="top-actions">
           <span class="offline-pill"><i></i><span data-i18n="online">تشتغل بلا إنترنت</span></span>
           <span class="coin-pill"><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-coin"></use></svg> <b data-coins>100</b></span>
@@ -81,6 +81,7 @@
         </div>
       </div>
       <div class="menu-panel glass">
+        <img class="menu-crest" src="./images/homti-crest.webp" alt="" width="180" height="180" aria-hidden="true">
         <p class="eyebrow stagger" style="--i:0">DZ · 5V5 · 3D</p>
         <h1 class="menu-title stagger" style="--i:1"><span data-i18n="game">حومتي</span><small>HOMTI</small></h1>
         <p class="tagline stagger" style="--i:2" data-i18n="tagline"></p>
@@ -197,6 +198,12 @@
           <label class="setting-row"><span data-i18n="language"></span><select id="setting-language"><option value="ar">العربية / الدارجة</option><option value="fr">Français</option><option value="en">English</option></select></label>
           <label class="setting-row"><span data-i18n="quality"></span><select id="setting-quality"><option value="low" data-i18n="low"></option><option value="medium" data-i18n="medium"></option><option value="high" data-i18n="high"></option></select></label>
           <label class="setting-row"><span data-i18n="camera"></span><select id="setting-camera"><option value="broadcast" data-i18n="broadcast"></option><option value="close" data-i18n="close"></option></select></label>
+          <div class="settings-subhead" data-i18n="graphics"></div>
+          <label class="setting-row range"><span data-i18n="exposure"></span><input id="setting-exposure" type="range" min="0.5" max="1.8" step="0.05"><b id="exposure-value"></b></label>
+          <label class="setting-row range"><span data-i18n="saturation"></span><input id="setting-saturation" type="range" min="0" max="1.8" step="0.05"><b id="saturation-value"></b></label>
+          <label class="setting-row range"><span data-i18n="contrast"></span><input id="setting-contrast" type="range" min="0.6" max="1.6" step="0.05"><b id="contrast-value"></b></label>
+          <label class="setting-row range"><span data-i18n="fogDensity"></span><input id="setting-fog" type="range" min="0" max="0.04" step="0.002"><b id="fog-value"></b></label>
+          <label class="setting-row range"><span data-i18n="resolutionScale"></span><input id="setting-resolution" type="range" min="0.5" max="1.5" step="0.1"><b id="resolution-value"></b></label>
           <label class="setting-row range"><span data-i18n="sound"></span><input id="setting-sound" type="range" min="0" max="1" step="0.05"><b id="sound-value"></b></label>
           <label class="setting-row range"><span data-i18n="crowd"></span><input id="setting-crowd" type="range" min="0" max="1" step="0.05"><b id="crowd-value"></b></label>
           <label class="setting-row"><span data-i18n="commentary"></span><input id="setting-commentary" type="checkbox" class="switch-input"></label>

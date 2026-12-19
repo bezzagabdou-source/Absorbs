@@ -30,6 +30,22 @@ function makeLabel(player, team) {
   return sprite;
 }
 
+let sharedContactShadow = null;
+function contactShadowTexture() {
+  if (sharedContactShadow) return sharedContactShadow;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const context = canvas.getContext('2d');
+  const gradient = context.createRadialGradient(64, 64, 5, 64, 64, 62);
+  gradient.addColorStop(0, 'rgba(0,0,0,.72)');
+  gradient.addColorStop(0.45, 'rgba(0,0,0,.38)');
+  gradient.addColorStop(1, 'rgba(0,0,0,0)');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 128, 128);
+  sharedContactShadow = new THREE.CanvasTexture(canvas);
+  return sharedContactShadow;
+}
+
 /** Connects a fixed-step Player entity to its real skinned model and mixer. */
 export class PlayerView {
   constructor(player, library, scene) {
@@ -38,7 +54,7 @@ export class PlayerView {
     this.root.name = `player-${player.id}`;
     this.visual = new THREE.Group();
     this.root.add(this.visual);
-    this.model = library.createPlayerModel(player.team, player.role);
+    this.model = library.createPlayerModel(player.team, player.role, player.number);
     this.visual.add(this.model);
     this.visual.scale.set(player.bulk, player.height / 1.75, player.bulk);
     this.rig = new Rig(this.model);
@@ -54,6 +70,17 @@ export class PlayerView {
     this.ring.rotation.x = -Math.PI / 2;
     this.ring.position.y = 0.018;
     this.root.add(this.ring);
+    this.contactShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.12, 1.42),
+      new THREE.MeshBasicMaterial({
+        color: 0x000000, map: contactShadowTexture(), transparent: true,
+        opacity: 0.34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
+      }),
+    );
+    this.contactShadow.rotation.x = -Math.PI / 2;
+    this.contactShadow.position.y = 0.012;
+    this.contactShadow.renderOrder = 1;
+    this.root.add(this.contactShadow);
     scene.add(this.root);
     this.frame = 0;
     this.spinAngle = 0;
@@ -62,18 +89,29 @@ export class PlayerView {
   update(dt, ball, controlled, quality, ragdollPose) {
     this.frame += 1;
     const p = this.player;
-    this.root.position.set(p.position.x, (p.diveHeight || 0) + ragdollPose.lift, p.position.z);
+    const groundOffset = (p.diveHeight || 0) + ragdollPose.lift;
+    this.root.position.set(p.position.x, groundOffset, p.position.z);
     this.root.rotation.y = p.facing;
     this.visual.rotation.z = ragdollPose.tilt;
     this.visual.rotation.x = 0;
-    this.visual.position.y = 0;
+    this.visual.position.y = p.role === 'GK' && !p.action ? -Math.min(0.10, (p.readyCrouch || 0) * 0.16) : 0;
+    this.contactShadow.position.y = 0.012 - groundOffset;
+    this.contactShadow.material.opacity = 0.34 * clamp(1 - groundOffset * 0.65, 0.18, 1);
+    this.contactShadow.scale.setScalar(1 + groundOffset * 0.18);
+    this.ring.position.y = 0.018 - groundOffset;
     this.spinAngle = 0;
 
     const action = p.action;
     if (action?.type === 'dive') {
       const phase = clamp(action.time / action.duration, 0, 1);
-      this.visual.rotation.z += Math.sin(phase * Math.PI) * 1.12 * (action.direction || 1);
+      this.visual.rotation.z += action.bodyRoll ?? Math.sin(phase * Math.PI) * 1.12 * (action.direction || 1);
     }
+    if (['shot', 'chip', 'cross', 'clearance'].includes(action?.type)) {
+      const contact = Math.max(0, 1 - Math.abs(action.time - action.contactAt) / 0.07);
+      const follow = clamp((action.time - action.contactAt) / Math.max(0.01, action.duration - action.contactAt), 0, 1);
+      this.visual.rotation.x = -(action.bodyLean || 0.12) * contact + Math.sin(follow * Math.PI) * 0.08;
+    }
+    if (action?.type === 'feint') this.visual.rotation.z += action.bodyLean || 0;
     if (action?.type === 'tackle') {
       const phase = clamp(action.time / action.duration, 0, 1);
       this.visual.rotation.x = -Math.sin(phase * Math.PI) * 0.48;
@@ -124,7 +162,7 @@ export class PlayerView {
       this.ring.material.opacity = 0.72 + Math.sin(performance.now() * 0.006) * 0.18;
     }
     this.label.visible = controlled || quality.animationStride === 1;
-    this.label.position.y = 2.12 + (p.diveHeight || 0) * 0.25;
+    this.label.position.y = 2.12 + ragdollPose.lift * 0.20;
   }
 
   setShadows(enabled) {
@@ -142,6 +180,8 @@ export class PlayerView {
     this.locomotion.mixer.stopAllAction();
     this.ring.geometry.dispose();
     this.ring.material.dispose();
+    this.contactShadow.geometry.dispose();
+    this.contactShadow.material.dispose();
     this.label.material.map?.dispose();
     this.label.material.dispose();
   }

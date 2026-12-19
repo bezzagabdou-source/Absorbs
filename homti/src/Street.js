@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FIELD, QUALITY } from './config.js';
+import { DUST, FIELD, QUALITY, RENDER } from './config.js';
 import { clamp, seededRandom } from './utils.js';
 
 const PROP = (name) => `retro-urban/${name}.glb`;
@@ -237,6 +237,8 @@ export class Street {
     this.particles = null;
     this.staticBatches = [];
     this.time = 0;
+    this.dustEmission = 0;
+    this.renderSettings = null;
     this._buildLighting();
     this._buildGround();
     this._buildMarkings();
@@ -252,9 +254,10 @@ export class Street {
   _buildLighting() {
     this.scene.background = new THREE.Color(0x83a9bd);
     this.scene.fog = new THREE.Fog(0xb7ad97, 42, 105);
-    const hemi = new THREE.HemisphereLight(0xffe2b5, 0x4b4438, 1.65);
+    const hemi = new THREE.HemisphereLight(0xffe2b5, 0x4b4438, RENDER.hemisphereIntensity);
+    this.hemi = hemi;
     this.scene.add(hemi);
-    this.sun = new THREE.DirectionalLight(0xffd09a, 3.1);
+    this.sun = new THREE.DirectionalLight(0xffd09a, RENDER.sunIntensity);
     this.sun.position.set(-24, 34, -18);
     this.sun.castShadow = true;
     this.sun.shadow.camera.left = -34;
@@ -266,7 +269,8 @@ export class Street {
     this.sun.shadow.bias = -0.00035;
     this.sun.shadow.normalBias = 0.035;
     this.scene.add(this.sun);
-    const fill = new THREE.DirectionalLight(0x9fc5dd, 0.55);
+    const fill = new THREE.DirectionalLight(0x9fc5dd, RENDER.fillIntensity);
+    this.fill = fill;
     fill.position.set(20, 12, 24);
     this.scene.add(fill);
   }
@@ -279,7 +283,7 @@ export class Street {
     geometry.setAttribute('uv1', geometry.attributes.uv.clone());
     const material = new THREE.MeshStandardMaterial({
       ...maps, color: 0xffffff, roughness: 0.96, metalness: 0,
-      bumpScale: 0.11, aoMapIntensity: 0.72,
+      bumpScale: 0.11, aoMapIntensity: RENDER.aoIntensity,
     });
     this.ground = new THREE.Mesh(geometry, material);
     this.ground.position.y = -0.035;
@@ -566,7 +570,7 @@ export class Street {
   }
 
   _buildAtmosphere() {
-    const count = 220;
+    const count = Math.max(1, Math.floor(DUST.maxParticles * DUST.density));
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i += 1) {
       positions[i * 3] = (this.random() - 0.5) * 58;
@@ -575,13 +579,14 @@ export class Street {
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    this.dust = new THREE.Points(geometry, new THREE.PointsMaterial({ color: 0xffdfaa, size: 0.045, transparent: true, opacity: 0.32, depthWrite: false }));
+    this.dust = new THREE.Points(geometry, new THREE.PointsMaterial({ color: 0xffdfaa, size: 0.045, transparent: true, opacity: 0.32 * DUST.density, depthWrite: false }));
     this.root.add(this.dust);
 
-    const max = QUALITY.high.particles;
+    const max = Math.max(QUALITY.high.particles, DUST.maxParticles);
     this.particlePositions = new Float32Array(max * 3);
     this.particleVelocities = new Float32Array(max * 3);
     this.particleLife = new Float32Array(max);
+    this.particleGravity = new Float32Array(max);
     this.particleColors = new Float32Array(max * 3);
     const particleGeometry = new THREE.BufferGeometry();
     particleGeometry.setAttribute('position', new THREE.BufferAttribute(this.particlePositions, 3));
@@ -599,13 +604,17 @@ export class Street {
     const golden = type === 'confetti';
     for (let i = 0; i < count; i += 1) {
       const index = this.particleCursor++ % this.particleLife.length;
-      this.particleLife[index] = 0.7 + this.random() * 1.25;
-      this.particlePositions[index * 3] = position.x + (this.random() - 0.5) * 0.4;
-      this.particlePositions[index * 3 + 1] = position.y + this.random() * 0.35;
-      this.particlePositions[index * 3 + 2] = position.z + (this.random() - 0.5) * 0.4;
-      this.particleVelocities[index * 3] = (this.random() - 0.5) * (golden ? 4 : 2);
-      this.particleVelocities[index * 3 + 1] = 1.5 + this.random() * (golden ? 5 : 2.5);
-      this.particleVelocities[index * 3 + 2] = (this.random() - 0.5) * (golden ? 4 : 2);
+      this.particleLife[index] = golden
+        ? 0.7 + this.random() * 1.25
+        : DUST.lifetime * (1 + (this.random() - 0.5) * DUST.lifetimeVariation);
+      const spread = golden ? 0.4 : DUST.spread;
+      this.particlePositions[index * 3] = position.x + (this.random() - 0.5) * spread;
+      this.particlePositions[index * 3 + 1] = position.y + this.random() * (golden ? 0.35 : 0.12);
+      this.particlePositions[index * 3 + 2] = position.z + (this.random() - 0.5) * spread;
+      this.particleVelocities[index * 3] = (this.random() - 0.5) * (golden ? 4 : DUST.spread * 2);
+      this.particleVelocities[index * 3 + 1] = golden ? 1.5 + this.random() * 5 : DUST.riseSpeed * (0.6 + this.random());
+      this.particleVelocities[index * 3 + 2] = (this.random() - 0.5) * (golden ? 4 : DUST.spread * 2);
+      this.particleGravity[index] = golden ? 5.5 : 0.08;
       const color = new THREE.Color(golden ? (i % 3 === 0 ? 0xd71920 : (i % 3 === 1 ? 0xf4c542 : 0x00a651)) : 0x9a8264);
       this.particleColors[index * 3] = color.r;
       this.particleColors[index * 3 + 1] = color.g;
@@ -647,10 +656,17 @@ export class Street {
     }
     this.dust.rotation.y += dt * 0.003;
     this.dust.position.x = Math.sin(this.time * 0.08) * 1.5;
+    if (speed > DUST.speedThreshold && ball.position.y < 0.35 && this.dust.visible) {
+      this.dustEmission += dt * DUST.emissionRate * Math.min(2, speed / DUST.speedThreshold);
+      while (this.dustEmission >= 1) {
+        this.burst(ball.position, 'dust', 1);
+        this.dustEmission -= 1;
+      }
+    } else this.dustEmission = 0;
     for (let i = 0; i < this.particleLife.length; i += 1) {
       if (this.particleLife[i] <= 0) continue;
       this.particleLife[i] -= dt;
-      this.particleVelocities[i * 3 + 1] -= 5.5 * dt;
+      this.particleVelocities[i * 3 + 1] -= this.particleGravity[i] * dt;
       this.particlePositions[i * 3] += this.particleVelocities[i * 3] * dt;
       this.particlePositions[i * 3 + 1] += this.particleVelocities[i * 3 + 1] * dt;
       this.particlePositions[i * 3 + 2] += this.particleVelocities[i * 3 + 2] * dt;
@@ -660,6 +676,23 @@ export class Street {
       }
     }
     this.particles.geometry.attributes.position.needsUpdate = true;
+  }
+
+  applyRenderSettings(settings = {}) {
+    this.renderSettings = { ...settings };
+    const fogDensity = clamp(Number(settings.fogDensity ?? RENDER.fogDensity), 0, 0.04);
+    if (this.scene.fog) {
+      // Map the exposed density control onto the existing linear fog. This
+      // keeps distant street geometry readable on small mobile screens.
+      const amount = fogDensity / 0.04;
+      this.scene.fog.near = 70 - amount * 52;
+      this.scene.fog.far = 160 - amount * 90;
+    }
+    this.sun.intensity = RENDER.sunIntensity;
+    this.hemi.intensity = RENDER.hemisphereIntensity;
+    this.fill.intensity = RENDER.fillIntensity;
+    if (this.ground?.material) this.ground.material.aoMapIntensity = RENDER.aoIntensity;
+    this.dust.material.opacity = 0.32 * DUST.density;
   }
 
   setQuality(name) {

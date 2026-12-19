@@ -7,6 +7,7 @@ on:
       - 'homti/**'
       - 'public/homti/**'
       - 'scripts/build-homti.mjs'
+      - 'scripts/build-homti-native.mjs'
       - 'scripts/serve-homti.mjs'
       - 'package.json'
       - 'package-lock.json'
@@ -48,12 +49,16 @@ jobs:
         run: npm run homti:verify-assets
       - name: Unit and asset-license tests
         run: npm run homti:test
+      - name: Compile original C++17 physics core
+        run: npm run homti:native
       - name: Build offline Web/PWA and Android assets
         run: npm run homti:build
       - name: Install Chromium for real WebGL smoke test
         run: npx playwright install --with-deps chromium
       - name: Play match in Chromium
         run: npm run homti:smoke
+      - name: Verify settings persistence and offline play
+        run: npm run homti:offline
       - name: Assemble debug APK
         working-directory: homti
         run: ./gradlew assembleDebug --console=plain --stacktrace

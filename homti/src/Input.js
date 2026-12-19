@@ -14,12 +14,12 @@ export class InputController {
   }
 
   _bindKeyboard() {
-    const controlled = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyQ', 'KeyC', 'KeyL', 'Escape', 'KeyP', 'ShiftLeft', 'ShiftRight']);
+    const controlled = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyQ', 'KeyC', 'KeyL', 'KeyF', 'Escape', 'KeyP', 'ShiftLeft', 'ShiftRight']);
     window.addEventListener('keydown', (event) => {
       if (controlled.has(event.code)) event.preventDefault();
       if (event.repeat) return;
       this.keys.add(event.code);
-      const map = { Space: 'shoot', KeyE: 'pass', KeyQ: 'tackle', KeyC: 'switch', KeyL: 'chip' };
+      const map = { Space: 'shoot', KeyE: 'pass', KeyQ: 'tackle', KeyC: 'switch', KeyL: 'chip', KeyF: 'feint' };
       if (map[event.code]) this.presses.add(map[event.code]);
       if (event.code === 'Escape' || event.code === 'KeyP') this.onAction('pause');
     });
@@ -95,6 +95,7 @@ export class InputController {
       shootPressed: this.presses.has('shoot'), shootReleased: this.releases.has('shoot'),
       passPressed: this.presses.has('pass'), tacklePressed: this.presses.has('tackle'),
       switchPressed: this.presses.has('switch'), chipPressed: this.presses.has('chip'),
+      feintPressed: this.presses.has('feint'),
     };
     const length = Math.hypot(snapshot.moveX, snapshot.moveZ);
     if (length > 1) { snapshot.moveX /= length; snapshot.moveZ /= length; }
