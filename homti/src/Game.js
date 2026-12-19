@@ -4,12 +4,13 @@ import { AudioManager } from './AudioManager.js';
 import { CameraDirector } from './CameraDirector.js';
 import { CelebrationSystem } from './Celebrations.js';
 import { DebugRenderer } from './DebugRenderer.js';
-import { CELEBRATIONS, DEFAULT_SETTINGS, FIELD, PHYSICS, QUALITY, RENDER, TEAMS } from './config.js';
+import { CAMERA, CELEBRATIONS, DEFAULT_SETTINGS, FIELD, PHYSICS, QUALITY, RENDER, TEAMS } from './config.js';
 import { InputController } from './Input.js';
 import { Match } from './Match.js';
 import { loadProfile, recordFulltime } from './Profile.js';
 import { PlayerView } from './PlayerView.js';
 import { RenderInterpolator } from './RenderInterpolator.js';
+import { ReplaySystem } from './Replay.js';
 import { Street } from './Street.js';
 import { UI } from './UI.js';
 import { clamp, damp, loadSettings, saveSettings, shouldRegisterServiceWorker } from './utils.js';
@@ -34,6 +35,9 @@ export class HomtiGame {
     this.match = new Match({ seed: 0x48D17, formation: this.settings.formation });
     this.renderInterpolator = new RenderInterpolator(this.match);
     this.celebration = new CelebrationSystem();
+    this.replay = new ReplaySystem();
+    this.lastReplayAt = -99;
+    this._skipReplay = () => { this.replay.skip = true; };
     this.views = [];
     this.ui = new UI({ settings: this.settings, profile: this.profile, actions: (action, data) => this.handleAction(action, data) });
     this.audio = new AudioManager(this.settings, (caption) => this.ui.caption(caption));
@@ -66,6 +70,7 @@ export class HomtiGame {
     this.camera = new THREE.PerspectiveCamera(54, 1, 0.1, 150);
     this.cameraDirector = new CameraDirector(this.camera);
     this.cameraDirector.mode = this.settings.camera;
+    this.cameraDirector.setZoom(this.settings.cameraZoom);
     this.resize();
 
     this.ui.setLoading(0.02, 'Kenney CC0 · licensed originals');
@@ -152,10 +157,15 @@ export class HomtiGame {
   updateSettings(partial) {
     const previousQuality = this.settings.quality;
     const previousResolutionScale = this.settings.resolutionScale;
-    Object.assign(this.settings, partial);
+    const next = { ...partial };
+    if (next.cameraZoom != null) next.cameraZoom = clamp(Number(next.cameraZoom) || 1, CAMERA.minZoom, CAMERA.maxZoom);
+    Object.assign(this.settings, next);
     saveSettings(this.settings);
     this.audio.setSettings(this.settings);
-    if (this.cameraDirector) this.cameraDirector.mode = this.settings.camera;
+    if (this.cameraDirector) {
+      this.cameraDirector.mode = this.settings.camera;
+      this.cameraDirector.setZoom(this.settings.cameraZoom);
+    }
     this.debugRenderer?.setVisible(this.settings.debug);
     this.ui.applySettings(this.settings);
     if (this.renderer && (previousQuality !== this.settings.quality || previousResolutionScale !== this.settings.resolutionScale)) this.applyQuality();
@@ -225,6 +235,7 @@ export class HomtiGame {
     this.slowMoRemaining = 0;
     this.input.enabled = true;
     this.input.clear();
+    document.body.classList.remove('rotate-dismissed');
     this.ui.currentUserTeam = userTeam;
     this.ui.showGame();
     this.ui.setHudVisible(true);
@@ -272,11 +283,19 @@ export class HomtiGame {
     if (frameDt > 0 && frameDt < 1) this.fps = damp(this.fps, 1 / frameDt, 3, Math.min(frameDt, 0.1));
     if (this.ready && !this.paused) {
       const input = this.input.snapshot();
-      if (this.match.state === 'playing') this.match.handleInput(input);
+      const replaying = this.replay.active;
+      if (this.match.state === 'playing' && !replaying) this.match.handleInput(input);
       let simulationDt = realDt;
       let renderAlpha = 1;
       let droppedSteps = false;
-      if (this.match.state === 'goal' && this.celebration.active) {
+      let replayState = null;
+      if (replaying) {
+        const info = this.replay.update(wallDt, this.match);
+        this.renderInterpolator.sync(this.match);
+        replayState = this.renderInterpolator.sample(this.match, 1);
+        simulationDt = realDt * this.replay.speed;
+        if (info.done) this._endReplay();
+      } else if (this.match.state === 'goal' && this.celebration.active) {
         if (this.slowMoRemaining > 0) {
           this.slowMoRemaining = Math.max(0, this.slowMoRemaining - wallDt);
           simulationDt = realDt * 0.25;
@@ -287,6 +306,7 @@ export class HomtiGame {
           this.renderInterpolator.sync(this.match);
           this.ui.hideGoal();
           this.ui.setHudVisible(true);
+          this._startReplay('goal', { position: this.lastGoalPosition, goalSign: this.lastGoalSign });
         }
       } else {
         this.accumulator = Math.min(0.12, this.accumulator + Math.min(frameDt, 0.12));
@@ -305,7 +325,8 @@ export class HomtiGame {
       this.renderAlpha = renderAlpha;
       this.droppedSteps = droppedSteps;
       this.processEvents();
-      const renderState = this.renderInterpolator.sample(this.match, renderAlpha);
+      const renderState = replayState || this.renderInterpolator.sample(this.match, renderAlpha);
+      if (!replaying && this.match.state === 'playing') this.replay.capture(this.match, wallDt);
       const quality = QUALITY[this.settings.quality];
       for (let index = 0; index < this.views.length; index += 1) {
         const view = this.views[index];
@@ -313,7 +334,8 @@ export class HomtiGame {
         view.update(simulationDt, this.match.ball, player.id === this.match.controlledId && this.match.state !== 'demo', quality, this.match.ragdoll.pose(player), renderState, index);
       }
       this.street.update(simulationDt, this.match.ball, renderState.ballPosition);
-      this.cameraDirector.update(realDt, this.match, this.celebration.active ? this.celebration : null, renderState);
+      if (replaying && this.replay.active) this.cameraDirector.updateReplay(realDt, this.match, renderState, this.replay);
+      else this.cameraDirector.update(realDt, this.match, this.celebration.active ? this.celebration : null, renderState);
       this.debugRenderer?.update(this.match, realDt);
       this.hudTimer += wallDt;
       if (this.hudTimer > 0.08 && this.match.mode !== 'demo' && this.match.state !== 'fulltime') {
@@ -346,7 +368,9 @@ export class HomtiGame {
         case 'save':
           this.audio.play('save', event.strength / 8); this.audio.commentary('save', this.settings.commentaryLanguage); break;
         case 'foul':
-          this.audio.play('whistle'); this.audio.commentary('foul', this.settings.commentaryLanguage); this.audio.haptic(55); break;
+          this.audio.play('whistle'); this.audio.commentary('foul', this.settings.commentaryLanguage); this.audio.haptic(55);
+          if (event.severity > 3.5) this._startReplay('foul', { position: event.position });
+          break;
         case 'tackle': case 'keeperDive': this.audio.play('tackle', 0.65); break;
         case 'net': this.street.disturbNet(event.position, event.strength); break;
         case 'goal': this.onGoal(event); break;
@@ -360,6 +384,9 @@ export class HomtiGame {
   }
 
   onGoal(payload) {
+    this.replay.push(this.match); // include the ball in the net
+    this.lastGoalPosition = payload.position ? { x: payload.position.x, z: payload.position.z } : null;
+    this.lastGoalSign = payload.position && payload.position.z < 0 ? -1 : 1;
     this.celebration.start(payload, this.match, this.settings.unlocked);
     this.slowMoRemaining = 0.3;
     this.street.disturbNet(payload.position, 10);
@@ -371,6 +398,35 @@ export class HomtiGame {
     this.settings.coins += payload.important ? 30 : 15;
     saveSettings(this.settings);
     this.ui.applySettings(this.settings);
+  }
+
+  _startReplay(kind, { position = null, goalSign = 1 } = {}) {
+    if (this.replay.active || this.match.state === 'fulltime' || this.match.mode === 'demo') return;
+    if (kind !== 'goal' && this.match.time - this.lastReplayAt < 25) return;
+    const ok = this.replay.start(kind, this.match, {
+      seconds: kind === 'goal' ? 5.5 : 3.2, speed: kind === 'goal' ? 0.55 : 0.6, focus: position, goalSign,
+    });
+    if (!ok) return;
+    this.lastReplayAt = this.match.time;
+    document.body.classList.add('replay-on');
+    const layer = this.root.querySelector('#replay-layer');
+    if (layer) layer.hidden = false;
+    this.replayShot = null;
+    window.addEventListener('pointerdown', this._skipReplay);
+    window.addEventListener('keydown', this._skipReplay);
+  }
+
+  _endReplay() {
+    this.replay.end(this.match);
+    this.renderInterpolator.sync(this.match);
+    this.cameraDirector.endReplay();
+    document.body.classList.remove('replay-on');
+    const layer = this.root.querySelector('#replay-layer');
+    if (layer) layer.hidden = true;
+    window.removeEventListener('pointerdown', this._skipReplay);
+    window.removeEventListener('keydown', this._skipReplay);
+    this.input.clear();
+    this.accumulator = 0;
   }
 
   onFulltime(payload) {
@@ -444,7 +500,16 @@ export class HomtiGame {
         this.match.ball.goalPending = false;
         this.match.ball.step(0.03, (event) => this.match._ballEvent(event));
         this.processEvents();
-        return this.match.goalPayload;
+        const payload = this.match.goalPayload;
+        // Browser diagnostics cross the DevTools/JSON boundary. Return a compact
+        // DTO rather than the live scorer, whose action and AI references are
+        // intentionally circular and are needed by the celebration system.
+        return payload ? {
+          scoringTeam: payload.scoringTeam, scorerId: payload.scorer?.id ?? null,
+          scorerName: payload.scorerName, ownGoal: payload.ownGoal,
+          minute: payload.minute, score: [...payload.score],
+          position: payload.position?.toArray?.() || null,
+        } : null;
       },
       snapshot: () => this.match.snapshot(),
       diagnostics: () => this.diagnostics(),

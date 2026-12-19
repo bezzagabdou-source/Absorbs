@@ -172,10 +172,16 @@ try {
   await page.locator('#pause [data-action="settings"]').click();
   await page.locator('#setting-language').selectOption('fr');
   await page.locator('#setting-quality').selectOption('low');
+  await page.locator('#setting-camera-zoom').evaluate((element) => {
+    element.value = '1.35';
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+    element.dispatchEvent(new Event('change', { bubbles: true }));
+  });
   await page.locator('#settings [data-action="close-settings"]').first().click();
   await page.waitForTimeout(400);
   check('language switching updates document to French LTR', await page.locator('html').getAttribute('lang') === 'fr' && await page.locator('html').getAttribute('dir') === 'ltr');
   check('low quality persists and renderer remains alive', (await page.evaluate(() => window.__HOMTI_DIAGNOSTICS__())).quality === 'low');
+  check('camera zoom setting reaches the live camera director', Math.abs((await page.evaluate(() => window.__HOMTI_DIAGNOSTICS__())).camera.zoom - 1.35) < 0.001);
   await page.locator('#pause [data-action="resume"]').click();
   await page.waitForTimeout(250);
   check('resume returns to play', !(await page.evaluate(() => window.__HOMTI_DIAGNOSTICS__())).paused);
@@ -204,6 +210,65 @@ try {
   diagnostics = await page.evaluate(() => window.__HOMTI_DIAGNOSTICS__());
   check('formation selector rebuilds real mirrored 11-a-side views', diagnostics.players === 22 && diagnostics.teamCounts.every((count) => count === 11) && diagnostics.simulation.formation === '4-3-3' && await page.evaluate(() => window.__HOMTI_GAME__.views.length === 22 && window.__HOMTI_OLD_VIEWS__.every((view) => view.root.parent === null) && window.__HOMTI_GAME__.views.every((view) => !window.__HOMTI_OLD_VIEWS__.includes(view))), { players: diagnostics.players, teamCounts: diagnostics.teamCounts, formation: diagnostics.simulation.formation });
   await page.evaluate(() => { window.__HOMTI_GAME__.updateSettings({ formation: '5v5' }); window.__HOMTI_GAME__.quitToMenu(); });
+  await page.waitForTimeout(300);
+
+  // Real DOM input regression: an isolated passing lane isolates the control
+  // path without replacing the button/keyboard events under test.
+  await page.locator('#menu [data-action="quick"]').click();
+  await page.locator('#setup [data-action="start-match"]').click();
+  await page.waitForFunction(() => window.__HOMTI_DIAGNOSTICS__().players === 10, null, { timeout: 8000 });
+  await page.evaluate(() => window.__HOMTI_TEST__.skipCountdown());
+  await page.evaluate(() => {
+    const game = window.__HOMTI_GAME__;
+    const match = game.match;
+    const passer = match.players.find((player) => player.team === match.userTeam && player.role === 'MID');
+    const receiver = match.players.find((player) => player.team === match.userTeam && player.role === 'FWD');
+    const switchMate = match.players.find((player) => player.team === match.userTeam && player.role === 'DEF');
+    window.__HOMTI_CONTROL_IDS__ = { passer: passer.id, receiver: receiver.id, switchMate: switchMate.id };
+    match.ai.update = () => {};
+    for (const player of match.players) {
+      if ([passer, receiver, switchMate].includes(player)) continue;
+      player.fall = 1; player.recovering = Infinity; player.position.set(15, 0, 20);
+    }
+    passer.position.set(0, 0, 0); passer.velocity.set(0, 0, 0); passer.desired.set(0, 0, 0); passer.facing = 0; passer.action = null; passer.fall = 0; passer.recovering = 0;
+    receiver.position.set(0, 0, 8); receiver.velocity.set(0, 0, 0); receiver.desired.set(0, 0, 0); receiver.fall = 0; receiver.recovering = 0;
+    switchMate.position.set(0, 0, 13); switchMate.velocity.set(0, 0, 0); switchMate.desired.set(0, 0, 0); switchMate.fall = 0; switchMate.recovering = 0;
+    match.controlledId = passer.id;
+    match.ball.reset(0, 0.45); match.ballOwner = passer; match.possessionTeam = match.userTeam;
+    game.input.clear();
+  });
+  await page.locator('[data-control="pass"]').click();
+  await page.waitForFunction(() => window.__HOMTI_GAME__.match.controlledId === window.__HOMTI_CONTROL_IDS__.receiver, null, { timeout: 6000 });
+  check('real pass button transfers control to the receiver at boot contact', await page.evaluate(() => {
+    const match = window.__HOMTI_GAME__.match;
+    return match.controlledId === window.__HOMTI_CONTROL_IDS__.receiver && match.stats[match.userTeam].passes >= 1;
+  }));
+  await page.evaluate(() => {
+    const match = window.__HOMTI_GAME__.match;
+    const passer = match.players.find((player) => player.id === window.__HOMTI_CONTROL_IDS__.passer);
+    match.ball.reset(passer.position.x, passer.position.z + 0.45); match.ballOwner = passer;
+  });
+  await page.waitForTimeout(700);
+  check('possession cannot steal a manual selection in the live browser loop', await page.evaluate(() => window.__HOMTI_GAME__.match.controlledId === window.__HOMTI_CONTROL_IDS__.receiver));
+  await page.keyboard.down('KeyW');
+  await page.locator('[data-control="switch"]').click();
+  await page.keyboard.up('KeyW');
+  await page.waitForTimeout(500);
+  const switchDebug = await page.evaluate(() => {
+    const match = window.__HOMTI_GAME__.match;
+    return { controlledId: match.controlledId, expected: window.__HOMTI_CONTROL_IDS__.switchMate,
+      input: match.input, players: match.players.map((player) => ({ id: player.id, role: player.role, team: player.team,
+        x: player.position.x, z: player.position.z, fall: player.fall, recovering: player.recovering })) };
+  });
+  check('real switch button and direction input select a teammate', switchDebug.controlledId === switchDebug.expected, switchDebug);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(250);
+  check('portrait in-match rotate notice is visible', await page.locator('#rotate-notice').isVisible());
+  await page.locator('#rotate-notice [data-action="dismiss-rotate"]').click();
+  check('rotate notice dismiss button works through UI delegation', await page.evaluate(() => document.body.classList.contains('rotate-dismissed')) && !(await page.locator('#rotate-notice').isVisible()));
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.evaluate(() => window.__HOMTI_GAME__.quitToMenu());
   await page.waitForTimeout(300);
 
   // Mobile viewport verifies responsive layout and minimum control hit boxes.

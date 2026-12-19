@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AI, FIELD, FORMATION, FORMATIONS, MOVEMENT, PLAYER_NAMES } from './config.js';
+import { AI, FIELD, FORMATION, FORMATIONS, MOVEMENT, PLAYER_NAMES, PRO } from './config.js';
 import { clamp, distance2D } from './utils.js';
 
 const _target = new THREE.Vector3();
@@ -33,12 +33,12 @@ export function formationSlots(name = '5v5') {
       index,
     }));
   } else {
-    slots = FORMATIONS[name].map((slot, index) => ({
-      ...slot,
-      x: slot.lane * AI.width,
-      z: -FIELD.halfLength + 2.2 + slot.line * AI.depth,
-      index,
-    }));
+    slots = FORMATIONS[name].map((slot, index) => {
+      const roleZ = slot.role === 'GK' ? -FIELD.halfLength + 1.8
+        : slot.role === 'DEF' ? -FIELD.halfLength * 0.48
+          : slot.role === 'MID' ? -FIELD.halfLength * 0.08 : FIELD.halfLength * 0.38;
+      return { ...slot, x: slot.lane * AI.width, z: roleZ, index };
+    });
   }
   const frozen = Object.freeze(slots.map((slot) => Object.freeze(slot)));
   FORMATION_CACHE.set(name, frozen);
@@ -115,7 +115,7 @@ function formationTarget(player, match, out) {
   const compact = shape.compactness ?? AI.lineCompactness;
   const width = shape.width ?? AI.width;
   const depth = shape.depth ?? AI.depth;
-  const roleDepth = slot.role === 'DEF' ? 3.5 : slot.role === 'MID' ? 4.5 : 5.5;
+  const roleDepth = slot.role === 'DEF' ? 4.5 : slot.role === 'MID' ? 6 : 7.5;
   let x = (slot.x ?? slot.lane * width) * side + match.ball.position.x * 0.18 * compact;
   let z = (slot.z ?? (-FIELD.halfLength + 2.2 + (slot.line || 0) * depth)) * side
     + ballAdvance * side * roleDepth * compact;
@@ -176,19 +176,11 @@ export class FootballAI {
   }
 
   update(match, dt, controlledId = null) {
-    let assistedControlId = controlledId;
-    if (controlledId !== null && match.state === 'playing') {
-      const controlled = match.players.find((player) => player.id === controlledId);
-      const input = match.input || {};
-      const engaged = Math.abs(input.moveX || 0) + Math.abs(input.moveZ || 0) > 0.04
-        || input.sprint || input.chip || input.switchPressed || input.passPressed
-        || input.chipPressed || input.feintPressed || input.shootPressed
-        || input.shootReleased || input.tacklePressed;
-      if (controlled) {
-        controlled.idleTime = engaged ? 0 : (controlled.idleTime || 0) + dt;
-        if (controlled.idleTime >= 0.65) assistedControlId = null;
-      }
-    }
+    // The user's player is ALWAYS fully user-driven: when the stick is released
+    // he stands still and holds the ball. The old idle "assist" handed him back
+    // to the AI after 0.65 s (it then shot, passed or ran on its own), which is
+    // exactly the unpredictable behaviour the player must never see.
+    const assistedControlId = controlledId;
     if (match.pendingRestart) {
       for (const player of match.players) {
         player.desired.set(0, 0, 0);
@@ -275,6 +267,11 @@ export class FootballAI {
       } else if (pressIndex === 1) {
         player.aiState = 'COVER';
         this._cover(player, match, dt);
+      } else if (player.role === 'FWD') {
+        // Forwards contain high and preserve a counter-attack outlet instead of
+        // dropping every non-pressing striker into a deep marking block.
+        player.aiState = 'CONTAIN';
+        this._contain(player, match, dt);
       } else {
         player.aiState = 'MARK';
         this._mark(player, match, dt);
@@ -307,6 +304,22 @@ export class FootballAI {
     }
     player.desired.multiplyScalar(speed * (0.82 + 0.18 * clamp(player.stamina, 0, 1)));
     player.aiState = sprint ? 'SPRINT' : 'USER';
+    // Jockey: contain stance, slow and agile, body kept facing the ball carrier.
+    player.jockeyTarget = null;
+    player.agility = 1;
+    player.shielding = false;
+    if (input.jockey && !sprint && match.ballOwner !== player) {
+      const cap = PRO.jockeySpeed;
+      if (player.desired.length() > cap) player.desired.setLength(cap);
+      player.agility = PRO.jockeyAgility;
+      player.jockeyTarget = match.ballOwner && match.ballOwner.team !== player.team ? match.ballOwner.position : match.ball.position;
+      player.aiState = 'JOCKEY';
+    } else if (input.shield && match.ballOwner === player) {
+      const cap = PRO.shieldSpeed;
+      if (player.desired.length() > cap) player.desired.setLength(cap);
+      player.shielding = true;
+      player.aiState = 'SHIELD';
+    }
   }
 
   _carrier(player, match, dt) {
@@ -317,10 +330,20 @@ export class FootballAI {
     if (player.aiTimer <= 0 && !player.action) {
       const options = this._utilityOptions(player, match, goalDistance, pressure.distance);
       const choice = options.sort((a, b) => b.score - a.score || a.type.localeCompare(b.type))[0];
-      player.utilityScores = options;
-      player.lastDecision = { type: choice?.type || 'dribble', scores: options, time: match.time };
+      // Keep player references out of stored diagnostics. A pass option points
+      // at a teammate whose own options can point back, which otherwise creates
+      // circular JSON in goal payloads and browser diagnostics.
+      const diagnosticOptions = options.map((option) => ({
+        type: option.type, score: option.score, shotType: option.shotType,
+        passType: option.passType, power: option.power, mateId: option.mate?.id ?? null,
+      }));
+      player.utilityScores = diagnosticOptions;
+      player.lastDecision = { type: choice?.type || 'dribble', scores: diagnosticOptions, time: match.time };
       if (choice?.type === 'shot') {
-        const shotTarget = new THREE.Vector3((player.id % 2 === 0 ? 1 : -1) * (FIELD.goalWidth / 2 - 0.42), 0, attack * FIELD.halfLength);
+        const keeper = match.players.find((mate) => mate.team !== player.team && mate.role === 'GK');
+        const targetSide = keeper && Math.abs(keeper.position.x) > 0.15
+          ? (keeper.position.x > 0 ? -1 : 1) : (player.position.x > 0 ? -1 : 1);
+        const shotTarget = new THREE.Vector3(targetSide * (FIELD.goalWidth / 2 - 0.42), 0, attack * FIELD.halfLength);
         match.shooting.start(player, choice.shotType || 'shot', {
           target: shotTarget, power: clamp(goalDistance / 15, 0.35, 0.98),
           curve: clamp((player.id % 2 === 0 ? 1 : -1) * (1 - player.skill) * 0.16, -0.3, 0.3),
@@ -349,16 +372,24 @@ export class FootballAI {
   _utilityOptions(player, match, goalDistance, pressureDistance) {
     const attack = player.team === 0 ? 1 : -1;
     const pressure = clamp(1 - pressureDistance / 3, 0, 1);
-    const shotScore = AI.shotWeight * (1.35 - goalDistance / 24 + player.skill * 0.42 - pressure * 0.52
-      - Math.abs(player.position.x) / FIELD.halfWidth * 0.18);
+    const roleShot = player.role === 'FWD' ? 0.20 : player.role === 'DEF' ? -0.42 : 0;
+    const rolePass = player.role === 'DEF' ? 0.30 : player.role === 'MID' ? 0.18 : 0;
+    const shotRange = FIELD.halfLength * 0.76;
+    const shotScore = AI.shotWeight * (1.22 - goalDistance / (FIELD.halfLength * 1.10) + player.skill * 0.38
+      + roleShot - pressure * 0.62 - Math.abs(player.position.x) / FIELD.halfWidth * 0.22);
     const passes = match.shooting.passOptions(player, match);
     const bestPass = passes[0];
-    const passScore = bestPass ? AI.passWeight * (0.65 + bestPass.score * 0.12 + bestPass.laneClear * 1.10 - pressure * 0.25) : -Infinity;
+    // Judge the actual lane and receiver, rather than letting a long shot or a
+    // double-counted goal-distance penalty suppress every pass.
+    const passScore = bestPass ? AI.passWeight * (0.82 + rolePass + bestPass.laneClear * 1.32
+      + clamp(bestPass.forward / 14, -0.25, 0.45) * 0.30 - pressure * 0.18
+      - Math.max(0, bestPass.distance - 18) * 0.025) : -Infinity;
     const space = clamp((FIELD.halfLength - Math.abs(player.position.z)) / FIELD.halfLength, 0, 1);
-    const dribbleScore = AI.dribbleWeight * (0.40 + space * 0.42 + player.skill * 0.20 - pressure * 0.72);
+    const dribbleScore = AI.dribbleWeight * (0.34 + space * 0.38 + player.skill * 0.18 - pressure * 0.90);
     const options = [
-      { type: 'shot', score: goalDistance < 20 ? shotScore : -Infinity, shotType: goalDistance < 8 && player.id % 3 === 0 ? 'finesse' : 'shot' },
-      { type: 'pass', score: passScore, mate: bestPass?.player, passType: bestPass && Math.abs(bestPass.player.position.x) > FIELD.halfWidth * 0.62 ? 'cross' : pressureDistance < 1.5 ? 'through' : 'pass', power: clamp((bestPass?.distance || 8) / 18, 0.35, 0.9) },
+      { type: 'shot', score: goalDistance < shotRange ? shotScore : -Infinity,
+        shotType: goalDistance < 9 && player.role === 'FWD' && player.skill > 0.72 ? 'finesse' : goalDistance > 14 ? 'low' : 'shot' },
+      { type: 'pass', score: passScore, mate: bestPass?.player, passType: bestPass && Math.abs(bestPass.player.position.x) > FIELD.halfWidth * 0.68 ? 'cross' : pressureDistance < 1.5 && bestPass?.forward > 2 ? 'through' : 'pass', power: clamp((bestPass?.distance || 8) / 20, 0.35, 0.9) },
       { type: 'dribble', score: dribbleScore },
     ];
     // Hysteresis favors the previous utility only by a small explicit margin.
@@ -383,13 +414,35 @@ export class FootballAI {
     setDesired(player, _target, MOVEMENT.runSpeed * 0.88, match, dt);
   }
 
+  _contain(player, match, dt) {
+    formationTarget(player, match, _target);
+    const attack = player.team === 0 ? 1 : -1;
+    _target.z += attack * 3.5;
+    const owner = match.ballOwner;
+    if (owner && distance2D(player.position, owner.position) < 9) {
+      // Close enough to delay the carrier, but still goalside of the ball only
+      // when that does not sacrifice the striker's high starting position.
+      _target.lerp(owner.position, 0.28);
+    }
+    _target.x = clamp(_target.x, -FIELD.halfWidth + 1, FIELD.halfWidth - 1);
+    const minZ = player.team === 0 ? -FIELD.halfLength * 0.25 : -FIELD.halfLength + 1.5;
+    const maxZ = player.team === 0 ? FIELD.halfLength - 1.5 : FIELD.halfLength * 0.25;
+    _target.z = clamp(_target.z, minZ, maxZ);
+    setDesired(player, _target, MOVEMENT.runSpeed * 0.80, match, dt);
+  }
+
   _mark(player, match, dt) {
     let mark = null;
     let best = Infinity;
     const home = formationTarget(player, match, _home);
+    const rank = { DEF: 1, MID: 2, FWD: 3 };
+    const preferredRank = player.role === 'DEF' ? 3 : 2;
     for (const opponent of match.players) {
       if (opponent.team === player.team || opponent.role === 'GK') continue;
-      const d = distance2D(home, opponent.position);
+      // Defenders prioritise strikers, midfielders prioritise central midfield
+      // runners; distance alone must not drag every defender to the same man.
+      const rolePenalty = Math.abs((rank[opponent.role] || 2) - preferredRank) * 1.25;
+      const d = distance2D(home, opponent.position) + rolePenalty;
       if (d < best || (d === best && opponent.id < mark?.id)) { best = d; mark = opponent; }
     }
     if (mark && best < 8) {
@@ -422,7 +475,7 @@ export class FootballAI {
         width: AI.width * (defending ? 0.82 : 1),
         depth: AI.depth * (defending ? 0.78 : 1),
         compactness: clamp(AI.lineCompactness + (defending ? 0.16 : -0.08) + Math.abs(advance) * 0.08, 0.55, 1),
-        defensiveLine: clamp(AI.defensiveLineZ + advance * 2.5, 4, 14),
+        defensiveLine: clamp(AI.defensiveLineZ + advance * 3.5, 6, FIELD.halfLength * 0.72),
         pressers: this._pressers(match, null)[team].map((player) => player.id),
       };
     }

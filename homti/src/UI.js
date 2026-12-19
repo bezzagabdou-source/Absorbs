@@ -147,6 +147,7 @@ export class UI {
     this.setHudVisible(false);
     this.hideGoal();
     this.root.classList.remove('in-match', 'rotate-dismissed');
+    document.body.classList.remove('in-match', 'rotate-dismissed');
   }
 
   showSetup() {
@@ -160,7 +161,7 @@ export class UI {
     this.setHudVisible(true);
     this.hideGoal();
     this.root.classList.add('in-match');
-    this.root.classList.remove('rotate-dismissed');
+    document.body.classList.add('in-match');
   }
 
   showPause() {
@@ -249,6 +250,7 @@ export class UI {
     const s = this.settings;
     const values = {
       '#setting-language': s.language, '#setting-quality': s.quality, '#setting-camera': s.camera,
+      '#setting-camera-zoom': s.cameraZoom ?? 1,
       '#setup-formation': s.formation || '5v5',
       '#setting-exposure': s.exposure, '#setting-saturation': s.saturation, '#setting-contrast': s.contrast,
       '#setting-fog': s.fogDensity, '#setting-resolution': s.resolutionScale,
@@ -270,6 +272,7 @@ export class UI {
       language: this.root.querySelector('#setting-language').value,
       quality: this.root.querySelector('#setting-quality').value,
       camera: this.root.querySelector('#setting-camera').value,
+      cameraZoom: Number(this.root.querySelector('#setting-camera-zoom').value),
       formation: this.root.querySelector('#setup-formation')?.value || this.settings.formation || '5v5',
       exposure: Number(this.root.querySelector('#setting-exposure').value),
       saturation: Number(this.root.querySelector('#setting-saturation').value),
@@ -293,6 +296,8 @@ export class UI {
       const field = this.root.querySelector(input);
       this.root.querySelector(output).textContent = `${Math.round(Number(field.value) * 100)}%`;
     }
+    const zoom = this.root.querySelector('#setting-camera-zoom');
+    this.root.querySelector('#camera-zoom-value').textContent = `${Math.round(Number(zoom.value) * 100)}%`;
     for (const [input, output, digits] of [['#setting-exposure', '#exposure-value', 2], ['#setting-saturation', '#saturation-value', 2], ['#setting-contrast', '#contrast-value', 2], ['#setting-fog', '#fog-value', 3]]) {
       const field = this.root.querySelector(input);
       this.root.querySelector(output).textContent = Number(field.value).toFixed(digits);
@@ -366,6 +371,7 @@ export class UI {
     this.setHudVisible(false);
     this.hideGoal();
     this.root.classList.remove('in-match');
+    document.body.classList.remove('in-match');
   }
 
   updateHUD(snapshot, userTeam = 0) {

@@ -275,7 +275,7 @@ export class AssetLibrary {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.magFilter = THREE.LinearFilter;
     texture.minFilter = THREE.LinearMipmapLinearFilter;
-    texture.anisotropy = 4;
+    texture.anisotropy = 16;
     texture.needsUpdate = true;
     this.kitTextures.set(key, texture);
     this.report.kitTextures = this.kitTextures.size;

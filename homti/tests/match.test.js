@@ -71,7 +71,9 @@ test('out awards a restart to the other team', () => {
   match.ball.lastTouchTeam = 0;
   match._ballEvent({ type: 'out', position: match.ball.position.clone(), outX: true, outZ: false, lastTouchTeam: 0 });
   assert.equal(match.possessionTeam, 1);
-  assert.ok(match.drainEvents().some((event) => event.type === 'restart' && event.team === 1));
+  assert.ok(match.pendingRestart, 'the throw-in has a short whistle delay');
+  for (let index = 0; index < 80; index += 1) match.fixedUpdate(dt);
+  assert.ok(match.drainEvents().some((event) => event.type === 'restart' && event.team === 1 && event.reason === 'throw-in'));
 });
 
 test('rear strong tackle can produce a foul and knockdown', () => {

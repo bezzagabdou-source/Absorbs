@@ -23,12 +23,12 @@ printed by `scripts/serve-homti.mjs`. The deployable web build is written to
 - **Move:** WASD / arrow keys or the touch joystick.
 - **Sprint:** Shift or the sprint button.
 - **Shoot:** hold and release Space or the shoot button; hold longer for power.
-- **Pass:** E or the pass button.
+- **Pass:** E or the pass button. Direction is latched when the button is pressed; a completed pass transfers control to the intended receiver immediately at boot contact.
 - **Chip:** L or the chip button.
 - **Feint:** F (keyboard); it produces a bounded sidestep and a short close-control grace window.
 - **Tackle:** Q or the tackle button.
-- **Switch player:** C or the switch button. Open-play possession does not
-  repeatedly steal the selected player from the user.
+- **Switch player:** C or the switch button. Hold a direction to choose that teammate. Open-play possession and proximity never steal the selection; only a completed user pass follows its receiver, and a newer manual switch cancels that request.
+- **Camera:** choose close/broadcast and adjust the live zoom slider in Settings. Countdown and restarts use the same stable playable camera.
 - **Pause:** Escape / P or the pause button. Android back opens pause during a
   match and navigates back through menus.
 - **Tactical debug:** F3 / Backquote or the HUD debug button. It shows control
@@ -43,18 +43,22 @@ semantics, deterministic measurement protocol, and evidence limits.
 - `Match.js` owns the authoritative 120 Hz simulation; `RenderInterpolator.js`
   samples pooled previous/current transforms for display without writing match
   state. The frame accumulator is bounded at ten fixed steps.
-- `AI.js` provides carrier decisions, support/marking, autonomous pressing and
-  tackle starts. `Shooting.js` owns kick contact; `Match.js` resolves tackle
-  capsule contact once, including clean tackle/foul and delayed free kicks.
+- `AI.js` provides role-weighted carrier decisions, support/marking, high forward
+  containment, autonomous pressing and tackle starts. `Shooting.js` owns kick
+  contact; `Match.js` resolves tackle capsule contact once, including clean
+  tackle/foul and delayed free kicks.
 - `BallPhysics.js` includes drag, gravity, spin/Magnus force, swept goal-frame
-  collision, goal-line crossings and restarts. Its production path is the
+  collision and whole-ball boundary crossings. The 36 × 56 m pitch has distinct
+  throw-in, corner and goal-kick restarts that preserve the live tactical shape. Its production path is the
   original C++17 core in `native/ball_physics.cpp`, compiled to WebAssembly and
   embedded locally; the JavaScript path is an explicitly labelled compatibility
   fallback, not a silent substitute.
 - `Goalkeeper.js` predicts incoming balls, uses bounded dives and rolls one save
   attempt per threat. Fast incoming balls cannot be captured by generic
   possession logic.
-- `Street.js` instances the real environment GLBs. `AssetLoader.js`,
+- `Street.js` instances the real environment GLBs and adds instanced shutters,
+  roof water tanks, Arabic/French shop signs, awnings, laundry, wires, corner
+  flags and an enlarged Algerian neighbourhood street. `AssetLoader.js`,
   `Skeleton.js` and `PlayerView.js` load and animate the real FBX character.
 
 ## Validation
@@ -96,7 +100,7 @@ Build on a machine with Java 17 and Android SDK 36:
 npm run homti:android
 ```
 
-Or use the existing `.github/workflows/homti-android.yml` workflow, which runs
+Or use the existing `.github/workflows/homti-fixed-android.yml` workflow, which runs
 native compilation, Node tests, build, Chromium smoke, offline reload/play and
 `assembleDebug`, then uploads the debug APK and screenshots. An APK is not claimed until that workflow (or a local
 Android build) actually succeeds.

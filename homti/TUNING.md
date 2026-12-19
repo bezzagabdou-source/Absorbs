@@ -17,8 +17,8 @@ physical-device acceptance.
 - `FootballAI` makes team decisions every `AI.decisionInterval = 0.1` seconds
   (10 Hz), with `decisionJitterSkill = 0`. Steering persists between decisions.
 - Rosters, attributes, formations, and utility choices use seeded integer hashes,
-  not frame-by-frame dice. Audio and camera shake may use presentation randomness;
-  it is not part of match replay state.
+  not frame-by-frame dice. Audio texture may use presentation randomness; camera
+  shake is a deterministic function of match time and is not part of match state.
 - `hashMatch()` in `tests/stress-fixtures.js` covers the ball, players, AI clocks,
   score/statistics, restarts, and formation. Equal seeds and inputs must produce
   equal final hashes, step counts, and event counts.
@@ -34,12 +34,14 @@ velocities m/s, angles radians, and time seconds.
 | Air/spin | `airDensity 1.225`, `dragCoefficient 0.47`, `dragScale 0.55`, `magnusScale 0.0018`, `spinDamping 0.32`, `spinDrag 0.0012` | Quadratic drag, Magnus acceleration, spin decay and backspin drag. |
 | Ground | `groundRestitution 0.56`, `lowSpeedRestitution 0.22`, `grassFriction 0.62`, `asphaltFriction 1.10`, `rollingResistance 0.32`, `moisture 0.18` | Turf/street response and low-speed settling. |
 | Sleep/CCD | `sleepSpeed 0.035`, `sleepSpin 0.12`, `sleepTime 0.30`, `maxSubstepDistance 0.045` | Rest hysteresis and maximum native travel per environment substep. |
-| Close control | `controlRadius 1.2`, `innerControlRadius 0.4`, `releaseDistance 1.8`, `releaseSeconds 0.3`, `captureRadius 0.90` | Soft control region and explicit loss hysteresis; the spring is not a parent attachment. |
-| First touch | `firstTouchAbsorb 0.70`, `maxCaptureSpeed 11`, `captureHeight 1.10` | Deterministic absorption is clamped to 0.60–0.80; fast/high balls are not magnetically captured. |
+| Pitch | `halfWidth 18`, `halfLength 28` | A 36 × 56 m playing area; formations, markings, goals, AI shape, restarts and cameras derive from these dimensions. |
+| Close control | `controlRadius 1.05`, `innerControlRadius 0.32`, `releaseDistance 1.35`, `releaseSeconds 0.42`, `captureRadius 0.82` | Only the foot region receives the spring/cap; the larger loss hysteresis is not a magnet or parent attachment. |
+| First touch | `firstTouchAbsorb 0.76`, `maxCaptureSpeed 11`, `captureHeight 1.10` | Deterministic absorption is clamped to 0.60–0.80; fast/high balls are not magnetically captured. |
 | Touch clock | `baseTouchInterval 0.32`, `minTouchInterval 0.25`, `maxTouchInterval 0.40`, `touchImpulse 0.9` | Impulses occur on anatomical gait-contact events, not every render frame. |
 | Shooting | `contactReach 1.18`, `idealBootDistance 0.12`, `contactTime 0.12`, `shotSpeedMin 10`, `shotSpeedMax 25` | A shot commits only in its boot-contact window; power is charge/contact/skill dependent and capped by ball physics. |
 | AI | `decisionInterval 0.1`, `maxPressers 2`, `shotWeight 1.0`, `passWeight 0.92`, `dribbleWeight 0.82` | Deterministic utility choices and bounded pressing. Avoid blind weight changes; inspect utility/event traces first. |
 | Goalkeeper | `reactionMin 0.15`, `reactionMax 0.35`, `armLength 0.58`, `diveSpeed 7.2`, `maxPredictiveDiveBonus 1.25` | Predicted reachability and anatomical arm/glove contact; one save attempt is latched per threat. |
+| Camera | `closeDistance 7.4`, `closeHeight 4.0`, `cameraZoom 0.78–1.55` | Stable playable distance through countdown/restarts; zoom changes distance/height without random switching or FOV punches. |
 | Rendering | `QUALITY.low/medium/high`, `resolutionScale`, `animationStride` | Presentation quality only. Do not change the 120 Hz authority to improve FPS. |
 
 The source of truth for values is `src/config.js`; the table is a guide, not a

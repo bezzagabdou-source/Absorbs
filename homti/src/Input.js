@@ -5,7 +5,8 @@ export class InputController {
     this.keys = new Set();
     this.presses = new Set();
     this.releases = new Set();
-    this.touch = { moveX: 0, moveZ: 0, sprint: false, chip: false };
+    this.pressDirections = new Map();
+    this.touch = { moveX: 0, moveZ: 0, sprint: false, chip: false, jockey: false, shield: false };
     this.joystick = { id: null, centerX: 0, centerY: 0, radius: 58 };
     this.enabled = true;
     this.onAction = onAction;
@@ -13,14 +14,30 @@ export class InputController {
     this._bindTouch();
   }
 
+  _aim() {
+    const left = this.keys.has('KeyA') || this.keys.has('ArrowLeft');
+    const right = this.keys.has('KeyD') || this.keys.has('ArrowRight');
+    const up = this.keys.has('KeyW') || this.keys.has('ArrowUp');
+    const down = this.keys.has('KeyS') || this.keys.has('ArrowDown');
+    let x = (right ? 1 : 0) - (left ? 1 : 0) + this.touch.moveX;
+    let z = (up ? 1 : 0) - (down ? 1 : 0) + this.touch.moveZ;
+    const length = Math.hypot(x, z);
+    if (length > 1) { x /= length; z /= length; }
+    return { x, z };
+  }
+
+  _captureAim(action) {
+    if (!this.pressDirections.has(action)) this.pressDirections.set(action, this._aim());
+  }
+
   _bindKeyboard() {
-    const controlled = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyQ', 'KeyC', 'KeyL', 'KeyF', 'KeyR', 'KeyT', 'KeyB', 'KeyG', 'KeyH', 'F3', 'Backquote', 'Escape', 'KeyP', 'ShiftLeft', 'ShiftRight']);
+    const controlled = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyQ', 'KeyC', 'KeyL', 'KeyF', 'KeyR', 'KeyT', 'KeyB', 'KeyX', 'KeyZ', 'KeyV', 'KeyG', 'KeyH', 'F3', 'Backquote', 'Escape', 'KeyP', 'ShiftLeft', 'ShiftRight']);
     window.addEventListener('keydown', (event) => {
       if (controlled.has(event.code)) event.preventDefault();
       if (event.repeat) return;
       this.keys.add(event.code);
-      const map = { Space: 'shoot', KeyE: 'pass', KeyQ: 'tackle', KeyC: 'switch', KeyL: 'chip', KeyF: 'feint' };
-      if (map[event.code]) this.presses.add(map[event.code]);
+      const map = { Space: 'shoot', KeyE: 'pass', KeyQ: 'tackle', KeyC: 'switch', KeyL: 'chip', KeyF: 'feint', KeyV: 'skill' };
+      if (map[event.code]) { this.presses.add(map[event.code]); this._captureAim(map[event.code]); }
       if (event.code === 'Escape' || event.code === 'KeyP') this.onAction('pause');
       if (event.code === 'F3' || event.code === 'Backquote') this.onAction('debug');
       // R/T are optional finesse/power shot modifiers while Space is held.
@@ -31,7 +48,7 @@ export class InputController {
       this.keys.delete(event.code);
       if (event.code === 'Space') this.releases.add('shoot');
     });
-    window.addEventListener('blur', () => { this.keys.clear(); this.touch.moveX = this.touch.moveZ = 0; });
+    window.addEventListener('blur', () => this.clear());
   }
 
   _bindTouch() {
@@ -50,7 +67,7 @@ export class InputController {
         this.touch.moveZ = -dy / max;
       };
       stick.addEventListener('pointerdown', (event) => {
-        if (!this.enabled) return;
+        if (!this.enabled || this.joystick.id !== null) return;
         event.preventDefault(); stick.setPointerCapture(event.pointerId);
         this.joystick.id = event.pointerId; update(event);
       });
@@ -67,18 +84,22 @@ export class InputController {
     for (const button of this.root.querySelectorAll('[data-control]')) {
       const name = button.dataset.control;
       button.addEventListener('pointerdown', (event) => {
-        if (!this.enabled) return;
+        if (!this.enabled || button._activePointer != null) return;
         event.preventDefault();
+        button._activePointer = event.pointerId;
         button.setPointerCapture(event.pointerId);
         button.classList.add('pressed');
         this.presses.add(name);
-        if (name === 'sprint' || name === 'chip') this.touch[name] = true;
+        this._captureAim(name);
+        if (['sprint', 'chip', 'jockey', 'shield'].includes(name)) this.touch[name] = true;
         this.onAction(name);
       });
-      const release = () => {
+      const release = (event) => {
+        if (button._activePointer !== event.pointerId) return;
+        button._activePointer = null;
         button.classList.remove('pressed');
         if (name === 'shoot') this.releases.add('shoot');
-        if (name === 'sprint' || name === 'chip') this.touch[name] = false;
+        if (['sprint', 'chip', 'jockey', 'shield'].includes(name)) this.touch[name] = false;
       };
       button.addEventListener('pointerup', release);
       button.addEventListener('pointercancel', release);
@@ -87,15 +108,20 @@ export class InputController {
   }
 
   snapshot() {
-    const left = this.keys.has('KeyA') || this.keys.has('ArrowLeft');
-    const right = this.keys.has('KeyD') || this.keys.has('ArrowRight');
-    const up = this.keys.has('KeyW') || this.keys.has('ArrowUp');
-    const down = this.keys.has('KeyS') || this.keys.has('ArrowDown');
+    const aim = this._aim();
+    const switchAim = this.pressDirections.get('switch');
+    const passAim = this.pressDirections.get('pass');
     const snapshot = {
-      moveX: (right ? 1 : 0) - (left ? 1 : 0) + this.touch.moveX,
-      moveZ: (up ? 1 : 0) - (down ? 1 : 0) + this.touch.moveZ,
+      moveX: aim.x,
+      moveZ: aim.z,
+      switchAimX: switchAim?.x,
+      switchAimZ: switchAim?.z,
+      passAimX: passAim?.x,
+      passAimZ: passAim?.z,
       sprint: this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.touch.sprint,
       chip: this.touch.chip,
+      jockey: this.keys.has('KeyX') || this.touch.jockey, shield: this.keys.has('KeyZ') || this.touch.shield,
+      skillPressed: this.presses.has('skill'),
       finesse: this.keys.has('KeyR'), power: this.keys.has('KeyT'), low: this.keys.has('KeyB'),
       through: this.keys.has('KeyG'), cross: this.keys.has('KeyH'),
       shootPressed: this.presses.has('shoot'), shootReleased: this.releases.has('shoot'),
@@ -103,16 +129,22 @@ export class InputController {
       switchPressed: this.presses.has('switch'), chipPressed: this.presses.has('chip'),
       feintPressed: this.presses.has('feint'),
     };
-    const length = Math.hypot(snapshot.moveX, snapshot.moveZ);
-    if (length > 1) { snapshot.moveX /= length; snapshot.moveZ /= length; }
     this.presses.clear();
     this.releases.clear();
+    this.pressDirections.clear();
     return snapshot;
   }
 
   clear() {
-    this.keys.clear(); this.presses.clear(); this.releases.clear();
+    this.keys.clear(); this.presses.clear(); this.releases.clear(); this.pressDirections.clear();
     this.touch.moveX = this.touch.moveZ = 0;
-    this.touch.sprint = this.touch.chip = false;
+    this.touch.sprint = this.touch.chip = this.touch.jockey = this.touch.shield = false;
+    this.joystick.id = null;
+    const knob = this.root.querySelector('#joystick-knob');
+    if (knob) knob.style.transform = 'translate(0,0)';
+    for (const button of this.root.querySelectorAll('[data-control]')) {
+      button._activePointer = null;
+      button.classList.remove('pressed');
+    }
   }
 }

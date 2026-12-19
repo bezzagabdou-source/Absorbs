@@ -422,8 +422,10 @@ export class BallPhysics {
       this.velocity.y *= 0.90;
       this.onNet?.(this.position.clone(), this.velocity.length());
     }
-    const outX = Math.abs(p.x) > FIELD.halfWidth + 1.4;
-    const outZ = Math.abs(p.z) > FIELD.halfLength + 1.5 && !this.goalPending;
+    // The whole ball must cross the line; restarts happen at the boundary,
+    // not after it has rolled another 1.4–1.5 m into the street.
+    const outX = Math.abs(p.x) > FIELD.halfWidth + this.radius;
+    const outZ = Math.abs(p.z) > FIELD.halfLength + this.radius && !this.goalPending;
     if ((outX || outZ) && !this.outPending && !this.goalPending) {
       this.outPending = true;
       emit({ type: 'out', position: p.clone(), outX, outZ, lastTouchTeam: this.lastTouchTeam });

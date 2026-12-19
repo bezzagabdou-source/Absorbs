@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DRIBBLING } from './config.js';
+import { DRIBBLING, PRO } from './config.js';
 import { clamp, distance2D } from './utils.js';
 
 const _forward = new THREE.Vector3();
@@ -7,6 +7,8 @@ const _right = new THREE.Vector3();
 const _target = new THREE.Vector3();
 const _acceleration = new THREE.Vector3();
 const _offset = new THREE.Vector3();
+const _steer = new THREE.Vector3();
+const _velDir = new THREE.Vector3();
 
 /**
  * Deterministic close control. The spring is a force, never a parent/attachment;
@@ -68,6 +70,7 @@ export class DribblingSystem {
     const pressure = this.pressureOn(owner, match);
     const fatigue = 1 - clamp(owner.stamina, 0, 1);
     owner.firstTouch = Math.max(0, (owner.firstTouch || 0) - dt);
+    if ((owner.skillTimer || 0) > 0) { match.possessionTeam = owner.team; owner.releaseTimer = 0; return; } // skill move in flight: ball is free
     owner.heavyTouch = Math.max(0, (owner.heavyTouch || 0) - dt);
     const firstTouch = owner.firstTouch > 0;
     const metrics = this.metrics(owner, ball);
@@ -78,7 +81,17 @@ export class DribblingSystem {
     owner.controlState = metrics.inside ? 'CONTROL' : metrics.distance > DRIBBLING.releaseDistance ? 'LOOSE' : 'RECOVER';
 
     _forward.set(Math.sin(owner.facing), 0, Math.cos(owner.facing));
-    _right.set(Math.cos(owner.facing), 0, -Math.sin(owner.facing));
+    // Steering heading: where the user is pushing the stick (blended with the
+    // real velocity). Using the lagging body facing made the ball trail behind
+    // on sharp turns and escape at sprint speed.
+    let steered = false;
+    if (owner.desired.lengthSq() > 0.04) {
+      _steer.set(owner.desired.x, 0, owner.desired.z).normalize().multiplyScalar(DRIBBLING.steerBlend);
+      if (speed > 0.4) _steer.addScaledVector(_velDir.set(owner.velocity.x, 0, owner.velocity.z).normalize(), 1 - DRIBBLING.steerBlend);
+      else _steer.addScaledVector(_forward, 1 - DRIBBLING.steerBlend);
+      if (_steer.lengthSq() > 1e-4) { _forward.copy(_steer).normalize(); steered = true; }
+    }
+    _right.set(_forward.z, 0, -_forward.x);
     let touchAhead = clamp(
       DRIBBLING.touchAhead + speed * DRIBBLING.speedTouchAhead + owner.skill * 0.06,
       DRIBBLING.innerControlRadius,
@@ -93,17 +106,41 @@ export class DribblingSystem {
     if (heavy) owner.heavyTouch = Math.max(owner.heavyTouch, 0.28);
     if (owner.heavyTouch > 0) touchAhead = Math.min(1.0, touchAhead + DRIBBLING.heavyTouchDistance);
     _target.copy(owner.position).addScaledVector(_forward, touchAhead);
+    if (owner.shielding) {
+      // Keep the ball tight and on the far side from the nearest opponent.
+      let near = null; let nd = PRO.shieldRadius;
+      for (const o of match.players) {
+        if (o.team === owner.team) continue;
+        const dd = distance2D(o.position, owner.position);
+        if (dd < nd) { nd = dd; near = o; }
+      }
+      _target.copy(owner.position).addScaledVector(_forward, Math.min(touchAhead, 0.36));
+      if (near) {
+        _offset.copy(owner.position).sub(near.position).setY(0);
+        if (_offset.lengthSq() > 1e-4) _target.addScaledVector(_offset.normalize(), PRO.shieldSide);
+      }
+    }
     _target.y = ball.radius;
 
-    // Only the control region receives the soft spring. Outside it the ball is
-    // completely free, so a distant ball cannot be dragged back by a magnet.
-    if (metrics.distance <= DRIBBLING.releaseDistance) {
+    // Only the actual foot/control region receives the soft spring and speed
+    // cap. The larger release hysteresis must never become a 1.35 m magnet.
+    const controlRegion = metrics.distance <= DRIBBLING.controlRadius
+      && ball.position.y <= DRIBBLING.captureHeight;
+    if (controlRegion) {
       const spring = DRIBBLING.spring + owner.skill * DRIBBLING.skillSpring;
       _acceleration.set(
         (_target.x - ball.position.x) * spring - (ball.velocity.x - owner.velocity.x) * DRIBBLING.damping,
         0,
         (_target.z - ball.position.z) * spring - (ball.velocity.z - owner.velocity.z) * DRIBBLING.damping,
       );
+      if (steered && speed > 0.8) {
+        // Quick direction change: the ball is dragged around with the foot.
+        const bvx = ball.velocity.x - owner.velocity.x;
+        const bvz = ball.velocity.z - owner.velocity.z;
+        const mismatch = clamp(Math.hypot(bvx, bvz) / Math.max(1, speed), 0, 1.5);
+        _acceleration.x -= bvx * DRIBBLING.cutAssist * mismatch * 0.25;
+        _acceleration.z -= bvz * DRIBBLING.cutAssist * mismatch * 0.25;
+      }
       if (_acceleration.length() > DRIBBLING.maxAcceleration) _acceleration.setLength(DRIBBLING.maxAcceleration);
       ball.velocity.addScaledVector(_acceleration, dt);
     }
@@ -112,7 +149,7 @@ export class DribblingSystem {
     // than the old speed + 3.2 m/s impulse that caused possession escapes.
     const horizontalSpeed = Math.hypot(ball.velocity.x, ball.velocity.z);
     const maximum = Math.max(0.05, speed * DRIBBLING.ballSpeedRatio);
-    if (horizontalSpeed > maximum && horizontalSpeed > 0) {
+    if (controlRegion && horizontalSpeed > maximum && horizontalSpeed > 0) {
       const scale = maximum / horizontalSpeed;
       ball.velocity.x *= scale;
       ball.velocity.z *= scale;

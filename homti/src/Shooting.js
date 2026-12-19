@@ -37,6 +37,26 @@ function pointSegmentDistance(point, a, b) {
   return Math.hypot(point.x - (a.x + _segment.x * t), point.z - (a.z + _segment.z * t));
 }
 
+/**
+ * Launch speed for a ground pass so the ball ARRIVES at the receiver with a
+ * controllable speed (deterministic forward simulation of the turf damping).
+ */
+export function groundPassSpeed(distance, arrival = 3.4) {
+  let lo = 3; let hi = 24;
+  const k = PHYSICS.grassFriction + PHYSICS.moisture * 0.1;
+  for (let iteration = 0; iteration < 22; iteration += 1) {
+    const mid = (lo + hi) / 2;
+    let v = mid; let x = 0;
+    for (let step = 0; step < 600 && x < distance && v > 0.2; step += 1) {
+      const h = 1 / 60;
+      x += v * h;
+      v = Math.max(0, v - (k * v + PHYSICS.rollingResistance) * h);
+    }
+    if (x >= distance && v > arrival) hi = mid; else lo = mid;
+  }
+  return hi;
+}
+
 /** Charge, explicit kick phases, deterministic contact-time aiming and passing. */
 export class ShootingSystem {
   constructor(_legacyRandom = null) {}
@@ -82,6 +102,7 @@ export class ShootingSystem {
       aimX: options.aimX || 0,
       aimZ: options.aimZ || 0,
       curve: options.curve || 0,
+      lockAim: Boolean(options.lockAim),
       target: options.target ? new THREE.Vector3(options.target.x, 0, options.target.z) : null,
       player,
       playerId: player.id,
@@ -139,12 +160,13 @@ export class ShootingSystem {
     const reach = SHOOTING.contactReach * (action.type === 'pass' ? 0.82 : 1);
     const maxHeight = ['chip', 'cross', 'clearance'].includes(action.type) ? 1.65 : DRIBBLING.captureHeight;
     if (horizontalMiss > reach || ball.position.y > maxHeight || distance2D(player.position, ball.position) > 1.35) {
+      if (match.controlledId === player.id) match.pendingReceiver = null;
       match.emit({ type: 'whiff', player, reason: 'contact-capsule', distance: horizontalMiss, foot: action.foot });
       return;
     }
 
     const attack = ATTACK[player.team] || 1;
-    const currentInput = match.controlledId === player.id ? match.input : null;
+    const currentInput = match.controlledId === player.id && !action.lockAim ? match.input : null;
     const liveAimX = currentInput && Math.abs(currentInput.moveX || 0) + Math.abs(currentInput.moveZ || 0) > 0.08
       ? currentInput.moveX : action.aimX;
     const liveAimZ = currentInput && Math.abs(currentInput.moveX || 0) + Math.abs(currentInput.moveZ || 0) > 0.08
@@ -206,6 +228,10 @@ export class ShootingSystem {
     }
     const curve = clamp(action.curve + liveCurve * SHOOTING.curveAtContact
       + bootOffset * SHOOTING.contactPointSpin + Math.sin(bodyAngle) * error, -1, 1);
+    if (action.target && (action.type === 'pass' || action.type === 'through')) {
+      const reach = Math.hypot(action.target.x - player.position.x, action.target.z - player.position.z);
+      shotSpeed = clamp(groundPassSpeed(reach, action.type === 'through' ? 4.4 : 3.4) * (0.92 + 0.08 * contactQuality), 6, PHYSICS.maxBallSpeed * 0.72);
+    }
     if (action.type === 'pass' || action.type === 'clearance') backspin *= 0.2;
 
     // Direction, power and spin are committed only at actual boot contact.
@@ -216,6 +242,16 @@ export class ShootingSystem {
     action.contactPoint = contactPoint;
     match.ballOwner = null;
     match.possessionTeam = null;
+    if (['pass', 'through', 'cross'].includes(action.type) && match.controlledId === player.id && match.pendingReceiver) {
+      const receiver = match.players.find((mate) => mate.id === match.pendingReceiver.id && mate.team === player.team);
+      if (receiver) {
+        // Transfer on the actual boot contact, not when the ball eventually
+        // happens to be captured. The receiver is immediately playable while
+        // the pass travels; a manual switch already cancelled this request.
+        match._setControlled(receiver);
+        match.pendingReceiver = null;
+      }
+    }
     if (['pass', 'through', 'cross'].includes(action.type)) match.stats[player.team].passes += 1;
     if (['shot', 'chip', 'finesse', 'power', 'low'].includes(action.type)) match.stats[player.team].shots += 1;
     match.emit({

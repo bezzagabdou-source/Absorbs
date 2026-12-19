@@ -5,7 +5,7 @@ import { FootballAI, createPlayers, formationSlots } from './AI.js';
 import { GoalkeeperSystem } from './Goalkeeper.js';
 import { RagdollSystem } from './Ragdoll.js';
 import { ShootingSystem } from './Shooting.js';
-import { DRIBBLING, FIELD, MOVEMENT, PHYSICS } from './config.js';
+import { CONTROL, DRIBBLING, FIELD, MOVEMENT, PHYSICS, PRO } from './config.js';
 import { angleDelta, clamp, dampAngle, distance2D } from './utils.js';
 
 const _velocityDelta = new THREE.Vector3();
@@ -15,7 +15,11 @@ const _push = new THREE.Vector3();
 const _separation = new THREE.Vector3();
 const _right = new THREE.Vector3();
 
-const emptyInput = () => ({ moveX: 0, moveZ: 0, sprint: false, chip: false });
+const emptyInput = () => ({
+  moveX: 0, moveZ: 0, sprint: false, chip: false, jockey: false, shield: false,
+  shootPressed: false, shootReleased: false, passPressed: false, tacklePressed: false,
+  switchPressed: false, skillPressed: false, feintPressed: false,
+});
 const freshStats = () => ([0, 1].map(() => ({ possession: 0, shots: 0, passes: 0, tackles: 0, fouls: 0, saves: 0 })));
 
 /** Authoritative match simulation. Render frames only sample this fixed-step world. */
@@ -35,6 +39,9 @@ export class Match {
     this.ai = new FootballAI();
     this.userTeam = 0;
     this.controlledId = 4;
+    this.sinceSwitch = 99;
+    this.manualHold = 0;
+    this.pendingReceiver = null;
     this.mode = 'demo';
     this.state = 'demo';
     this.time = 0;
@@ -118,7 +125,8 @@ export class Match {
     }
     this.resetPositions(userTeam);
     this.state = 'countdown';
-    this.countdown = mode === 'training' ? 1.2 : 2.6;
+    this.countdown = mode === 'training' ? 1.2 : 3.0;
+    this.countdownTotal = this.countdown;
     this.emit({ type: 'matchStart', mode, userTeam });
   }
 
@@ -147,6 +155,7 @@ export class Match {
 
   resetPositions(kickoffTeam = 0) {
     this.pendingRestart = null;
+    this.pendingReceiver = null;
     this.freeKickTimer = 0;
     const slots = formationSlots(this.formation);
     for (const player of this.players) {
@@ -180,7 +189,8 @@ export class Match {
     }
     // Give the kickoff team a little central advantage without overlapping players.
     const striker = this.players.find((p) => p.team === kickoffTeam && p.role === 'FWD');
-    if (striker) striker.position.set(0, 0, kickoffTeam === 0 ? -1.2 : 1.2);
+    // Kickoff taker stands with his foot on the ball (cinematic opening shot).
+    if (striker) { striker.position.set(0, 0, kickoffTeam === 0 ? -0.5 : 0.5); striker.facing = kickoffTeam === 0 ? 0 : Math.PI; }
     this.ball.reset(0, 0);
     this.ballOwner = null;
     this.possessionTeam = kickoffTeam;
@@ -206,24 +216,165 @@ export class Match {
     return this.players.find((player) => player.id === this.controlledId) || null;
   }
 
-  switchControlled() {
-    const candidates = this.players
-      .filter((player) => player.team === this.userTeam && player.role !== 'GK')
-      .sort((a, b) => distance2D(a.position, this.ball.position) - distance2D(b.position, this.ball.position));
+  /** Dribble skill move: stick back = drag-back, sideways = sidestep cut, forward/neutral = knock-on. */
+  _skillMove(player, input) {
+    if (this.ballOwner !== player || player.action || player.fall > 0 || (player.skillCooldown || 0) > 0) return;
+    const side = player.team === 0 ? 1 : -1;
+    const sx = (input.moveX || 0) * side;
+    const sz = (input.moveZ || 0) * side;
+    const f = { x: Math.sin(player.facing), z: Math.cos(player.facing) };
+    const r = { x: Math.cos(player.facing), z: -Math.sin(player.facing) };
+    const mag = Math.hypot(sx, sz);
+    const fwd = mag > 0.3 ? (sx * f.x + sz * f.z) / mag : 0;
+    const lat = mag > 0.3 ? (sx * r.x + sz * r.z) / mag : 0;
+    const ball = this.ball;
+    let move;
+    if (mag > 0.3 && fwd < -0.5) {
+      move = 'dragBack';
+      ball.velocity.set(-f.x * PRO.dragBackSpeed + player.velocity.x * 0.2, 0, -f.z * PRO.dragBackSpeed + player.velocity.z * 0.2);
+      player.velocity.x -= f.x * 1.2; player.velocity.z -= f.z * 1.2;
+      player.facing = Math.atan2(-f.x, -f.z);
+    } else if (mag > 0.3 && Math.abs(lat) > 0.5) {
+      move = 'sidestep';
+      const s = Math.sign(lat);
+      ball.velocity.set(r.x * s * PRO.sidestepBall + player.velocity.x * 0.55, 0, r.z * s * PRO.sidestepBall + player.velocity.z * 0.55);
+      player.velocity.x += r.x * s * PRO.sidestepBody; player.velocity.z += r.z * s * PRO.sidestepBody;
+    } else if (mag <= 0.3) {
+      // Neutral stick: roll the ball across the body, away from the nearest opponent.
+      move = 'roll';
+      let s = player.id % 2 === 0 ? 1 : -1;
+      let best = Infinity;
+      for (const o of this.players) {
+        if (o.team === player.team) continue;
+        const d = distance2D(o.position, player.position);
+        if (d < best) { best = d; s = ((o.position.x - player.position.x) * r.x + (o.position.z - player.position.z) * r.z) > 0 ? -1 : 1; }
+      }
+      ball.velocity.set(r.x * s * PRO.sidestepBall * 0.75, 0, r.z * s * PRO.sidestepBall * 0.75);
+      player.velocity.x += r.x * s * PRO.sidestepBody * 0.6; player.velocity.z += r.z * s * PRO.sidestepBody * 0.6;
+    } else {
+      move = 'knockOn';
+      ball.velocity.set(f.x * (PRO.knockOnBall) + player.velocity.x * 0.6, 0, f.z * PRO.knockOnBall + player.velocity.z * 0.6);
+      player.velocity.x += f.x * PRO.knockOnBody; player.velocity.z += f.z * PRO.knockOnBody;
+    }
+    player.skillTimer = PRO.skillTime;
+    player.releaseTimer = 0;
+    player.skillCooldown = PRO.skillCooldown;
+    player.feintGrace = 0.45;
+    ball.lastTouch = player; ball.lastTouchTeam = player.team;
+    this.emit({ type: 'skill', player, move, position: ball.position.clone() });
+  }
+
+  _userMates(excludeId = null) {
+    return this.players.filter((p) => p.team === this.userTeam && p.role !== 'GK'
+      && p.id !== excludeId && p.fall <= 0);
+  }
+
+  _setControlled(player, manual = false) {
+    if (!player || player.id === this.controlledId) return;
+    this.controlledId = player.id;
+    this.sinceSwitch = 0;
+    if (manual) this.manualHold = CONTROL.manualHold;
+    this.emit({ type: 'switch', player });
+  }
+
+  /**
+   * Manual switch. Stick held: the teammate in that direction; otherwise the
+   * teammate closest to the ball (never the current one). Fully deterministic.
+   */
+  switchControlled(input = this.input) {
+    // An explicit new choice cancels an older follow-pass request.
+    this.pendingReceiver = null;
+    const current = this.controlledPlayer;
+    const candidates = this._userMates(this.controlledId);
     if (!candidates.length) return;
-    const index = candidates.findIndex((player) => player.id === this.controlledId);
-    this.controlledId = candidates[(index + 1 + candidates.length) % candidates.length].id;
-    this.emit({ type: 'switch', player: this.controlledPlayer });
+    const side = this.userTeam === 0 ? 1 : -1;
+    const sx = (input?.switchAimX ?? input?.moveX ?? 0) * side;
+    const sz = (input?.switchAimZ ?? input?.moveZ ?? 0) * side;
+    let pick = null;
+    if (current && Math.hypot(sx, sz) > 0.5) {
+      const aim = Math.atan2(sx, sz);
+      let best = Infinity;
+      for (const p of candidates) {
+        const angle = Math.abs(angleDelta(aim, Math.atan2(p.position.x - current.position.x, p.position.z - current.position.z)));
+        if (angle > CONTROL.switchCone) continue;
+        const score = distance2D(p.position, current.position) * (1 + angle) + p.id * 1e-6;
+        if (score < best) { best = score; pick = p; }
+      }
+    }
+    if (!pick) {
+      pick = candidates.reduce((best, p) => {
+        const d = distance2D(p.position, this.ball.position);
+        const bd = distance2D(best.position, this.ball.position);
+        return d < bd || (d === bd && p.id < best.id) ? p : best;
+      });
+    }
+    this._setControlled(pick, true);
+  }
+
+  /** Pass target: teammate inside a cone around the stick (or facing) direction. */
+  _pickPassTarget(player, input) {
+    const side = this.userTeam === 0 ? 1 : -1;
+    const sx = (input.passAimX ?? input.moveX ?? 0) * side;
+    const sz = (input.passAimZ ?? input.moveZ ?? 0) * side;
+    const aim = Math.hypot(sx, sz) > 0.3 ? Math.atan2(sx, sz) : player.facing;
+    let best = null;
+    let bestScore = -Infinity;
+    for (const mate of this._userMates(player.id)) {
+      const dx = mate.position.x - player.position.x;
+      const dz = mate.position.z - player.position.z;
+      const distance = Math.hypot(dx, dz);
+      if (distance < 2 || distance > CONTROL.passMaxDistance) continue;
+      const angle = Math.abs(angleDelta(aim, Math.atan2(dx, dz)));
+      if (angle > CONTROL.passCone) continue;
+      let lane = Infinity;
+      for (const o of this.players) {
+        if (o.team === player.team) continue;
+        const t = clamp(((o.position.x - player.position.x) * dx + (o.position.z - player.position.z) * dz) / (distance * distance), 0, 1);
+        lane = Math.min(lane, Math.hypot(o.position.x - (player.position.x + dx * t), o.position.z - (player.position.z + dz * t)));
+      }
+      const score = -angle * 3.2 - Math.abs(distance - 9) * 0.06 + clamp(lane, 0, 2.5) * 0.8;
+      if (score > bestScore) { bestScore = score; best = mate; }
+    }
+    return best;
+  }
+
+  /** Follow-pass fallback only; manual selection otherwise remains persistent. */
+  _autoSwitch(dt) {
+    this.sinceSwitch += dt;
+    this.manualHold = Math.max(0, this.manualHold - dt);
+    if (this.state !== 'playing') return;
+    const current = this.controlledPlayer;
+    if (this.pendingReceiver) {
+      const r = this.players.find((p) => p.id === this.pendingReceiver.id);
+      this.pendingReceiver.ttl -= dt;
+      const released = !current || (this.ballOwner !== current && !current.action);
+      if (r && released) { this._setControlled(r); this.pendingReceiver = null; return; }
+      if (this.pendingReceiver.ttl <= 0 || !r) this.pendingReceiver = null;
+    }
+    // A manual selection is never taken away by proximity, possession, or an
+    // AI utility score. The sole automatic transfer is the explicitly requested
+    // follow-pass receiver above; the player can always switch again manually.
+    if (this.manualHold > 0 || this.pendingReceiver) return;
   }
 
   handleInput(input) {
     this.input = { ...emptyInput(), ...input };
-    if (this.state !== 'playing') return;
+    if (this.state !== 'playing' || this.pendingRestart) return;
     const player = this.controlledPlayer;
     if (!player) return;
-    if (input.switchPressed) this.switchControlled();
+    if (input.switchPressed) this.switchControlled(this.input);
     if (input.passPressed && !player.action && player.fall <= 0) {
-      this.shooting.start(player, input.through ? 'through' : input.cross ? 'cross' : input.chip ? 'chip' : 'pass', { power: 0.58, aimX: input.moveX, aimZ: input.moveZ });
+      const passType = input.through ? 'through' : input.cross ? 'cross' : input.chip ? 'chip' : 'pass';
+      const mate = this._pickPassTarget(player, input);
+      const opts = { power: 0.58, aimX: input.passAimX ?? input.moveX, aimZ: input.passAimZ ?? input.moveZ, lockAim: true };
+      if (mate) {
+        const dist = distance2D(player.position, mate.position);
+        const lead = passType === 'through' ? 0.55 : 0.28;
+        opts.target = { x: mate.position.x + mate.velocity.x * lead, z: mate.position.z + mate.velocity.z * lead };
+        opts.power = clamp(0.34 + dist / 20, 0.4, 0.95);
+        if (CONTROL.followPass) this.pendingReceiver = { id: mate.id, ttl: 1.4 };
+      }
+      this.shooting.start(player, passType, opts);
     }
     if (input.chipPressed && !player.action && player.fall <= 0) {
       this.shooting.start(player, 'chip', { power: 0.65, aimX: input.moveX, aimZ: input.moveZ });
@@ -231,6 +382,7 @@ export class Match {
     if (input.feintPressed && !player.action && player.fall <= 0 && player.recovering <= 0) {
       this.shooting.start(player, 'feint', { aimX: input.moveX, aimZ: input.moveZ, power: 0.4 });
     }
+    if (input.skillPressed) this._skillMove(player, input);
     if (input.shootPressed) this.shooting.beginCharge(player);
     if (input.shootReleased) this.shooting.releaseCharge(player, this.input);
     if (input.tacklePressed && this.freeKickTimer <= 0 && !player.action && player.fall <= 0) {
@@ -265,6 +417,7 @@ export class Match {
     // Authoritative order: decision -> movement -> contact -> ball -> render.
     // There is exactly one possession/touch update and it precedes ball.step.
     this.lastUpdateOrder = ['decision', 'movement', 'contact', 'ball'];
+    this._autoSwitch(dt);
     this.ai.update(this, dt, this.state === 'playing' ? this.controlledId : null);
     for (const player of this.players) {
       this.ragdoll.update(player, dt);
@@ -272,6 +425,8 @@ export class Match {
       player.touchCooldown = Math.max(0, player.touchCooldown - dt);
       player.tackleCooldown = Math.max(0, (player.tackleCooldown || 0) - dt);
       player.feintGrace = Math.max(0, (player.feintGrace || 0) - dt);
+      player.skillCooldown = Math.max(0, (player.skillCooldown || 0) - dt);
+      player.skillTimer = Math.max(0, (player.skillTimer || 0) - dt);
       player.balance = Math.min(1, (player.balance ?? 1) + dt * 0.55);
     }
     this._integratePlayers(dt);
@@ -330,7 +485,7 @@ export class Match {
         ? (player.desired.length() > MOVEMENT.runSpeed * 1.08 ? MOVEMENT.sprintAcceleration : MOVEMENT.acceleration)
         : MOVEMENT.deceleration;
       const fatigueScale = MOVEMENT.fatigueAcceleration + (1 - MOVEMENT.fatigueAcceleration) * clamp(player.stamina, 0, 1);
-      const maxDelta = baseRate * fatigueScale * dt;
+      const maxDelta = baseRate * fatigueScale * (player.agility || 1) * dt;
       if (_velocityDelta.length() > maxDelta) _velocityDelta.setLength(maxDelta);
       player.velocity.add(_velocityDelta);
       player.position.addScaledVector(player.velocity, dt);
@@ -346,7 +501,11 @@ export class Match {
       player.position.z = clamp(player.position.z, -FIELD.halfLength + 0.35, FIELD.halfLength - 0.35);
       if (player.action?.type !== 'dive') player.position.y = 0;
       const speed = Math.hypot(player.velocity.x, player.velocity.z);
-      if (speed > 0.18 && player.role !== 'GK') {
+      if (player.jockeyTarget && player.role !== 'GK') {
+        const want = Math.atan2(player.jockeyTarget.x - player.position.x, player.jockeyTarget.z - player.position.z);
+        player.facing = dampAngle(player.facing, want, PRO.jockeyTurn, dt);
+        player.turnAmount = 0;
+      } else if (speed > 0.18 && player.role !== 'GK') {
         const targetAngle = Math.atan2(player.velocity.x, player.velocity.z);
         const previousFacing = player.facing;
         player.facing = dampAngle(player.facing, targetAngle, MOVEMENT.turnRate, dt);
@@ -380,6 +539,47 @@ export class Match {
       player.feintGrace = Math.max(0, (player.feintGrace || 0) - dt);
     }
     if (restart.time > 0) return;
+
+    if (restart.preservePositions) {
+      // Throw-ins, corners and goal kicks keep the live tactical shape. Only
+      // the taker moves to the restart spot; nobody is teleported back to a
+      // kickoff formation and the user's manual selection is left untouched.
+      this.pendingRestart = null;
+      const { team, position, reason, takerId } = restart;
+      this.ball.reset(position.x, position.z);
+      const taker = this.players.find((player) => player.id === takerId && player.team === team) || null;
+      if (taker) {
+        taker.action = null;
+        taker.charge = null;
+        taker.fall = 0;
+        taker.recovering = 0;
+        taker.velocity.set(0, 0, 0);
+        taker.desired.set(0, 0, 0);
+        if (reason === 'goal-kick') {
+          const goalSide = Math.sign(position.z) || 1;
+          taker.position.set(position.x, 0, position.z + goalSide * 0.55);
+          taker.facing = Math.atan2(0, -goalSide);
+          if (taker.keeperState) taker.keeperState.distribute = 0.35;
+        } else if (reason === 'throw-in') {
+          const side = Math.sign(position.x) || 1;
+          taker.position.set(position.x - side * 0.58, 0, position.z);
+          taker.facing = Math.atan2(-side, 0);
+        } else {
+          const sideX = Math.sign(position.x) || 1;
+          const sideZ = Math.sign(position.z) || 1;
+          taker.position.set(position.x - sideX * 0.52, 0, position.z - sideZ * 0.52);
+          taker.facing = Math.atan2(-sideX, -sideZ);
+        }
+        taker.position.x = clamp(taker.position.x, -FIELD.halfWidth + 0.30, FIELD.halfWidth - 0.30);
+        taker.position.z = clamp(taker.position.z, -FIELD.halfLength + 0.30, FIELD.halfLength - 0.30);
+        this.ballOwner = taker;
+      }
+      this.possessionTeam = team;
+      this.freeKickTimer = 0.8;
+      this.input = emptyInput();
+      this.emit({ type: 'restart', reason, team, player: taker, position: this.ball.position.clone() });
+      return;
+    }
 
     // Reset formation for a readable arcade free kick, then place its taker
     // behind the ball. The fouled team retains possession; the tackler cannot
@@ -451,6 +651,13 @@ export class Match {
     const ownsBall = this.ballOwner === victim || distance2D(victim.position, this.ball.position) < 0.85;
     if (!ownsBall) return;
     action.tackleResolved = true;
+    if (victim.shielding && victim.skill + 0.15 >= tackler.skill && this.ballOwner === victim) {
+      // Body between ball and tackler: the tackle is deterministically blocked.
+      tackler.recovering = Math.max(tackler.recovering, 0.4);
+      tackler.velocity.multiplyScalar(0.3);
+      this.emit({ type: 'tackleBlocked', player: tackler, victim, position: this.ball.position.clone() });
+      return;
+    }
     const speed = Math.hypot(tackler.velocity.x, tackler.velocity.z);
     const victimForward = new THREE.Vector3(Math.sin(victim.facing), 0, Math.cos(victim.facing));
     const tackleDirection = new THREE.Vector3(Math.sin(tackler.facing), 0, Math.cos(tackler.facing));
@@ -503,7 +710,8 @@ export class Match {
       const preparingKick = owner.action && !owner.action.contacted && kickTypes.includes(owner.action.type);
       const completedWhiff = owner.action?.contacted && kickTypes.includes(owner.action.type) && !owner.action.impulse;
       const deterministicError = completedWhiff || owner.fall > 0 || (ball.position.y > 1.4 && !preparingKick);
-      if (distance > DRIBBLING.releaseDistance && !deterministicError) {
+      const skillInFlight = (owner.skillTimer || 0) > 0;
+      if (distance > DRIBBLING.releaseDistance && !deterministicError && !skillInFlight) {
         owner.releaseTimer = (owner.releaseTimer || 0) + dt;
       } else owner.releaseTimer = 0;
       const timedEscape = (owner.releaseTimer || 0) >= DRIBBLING.releaseSeconds;
@@ -514,7 +722,7 @@ export class Match {
         owner.releaseTimer = 0;
       } else {
         // Wind-up/plant remains the same possession inside the hysteresis
-        // region; it never bypasses the 1.8 m / 0.3 s escape rule.
+        // region; it never bypasses the configured distance/time escape rule.
         this.dribbling.updateOwner(this, owner, dt);
         return;
       }
@@ -594,18 +802,36 @@ export class Match {
         return;
       }
       if (this.state !== 'playing') return;
-      const awardedTeam = event.lastTouchTeam === 0 || event.lastTouchTeam === 1 ? 1 - event.lastTouchTeam : (this.possessionTeam === 0 ? 1 : 0);
-      const x = clamp(event.position.x, -FIELD.halfWidth + 0.8, FIELD.halfWidth - 0.8);
-      const z = clamp(event.position.z, -FIELD.halfLength + 0.8, FIELD.halfLength - 0.8);
-      this.ball.reset(x, z);
-      const taker = this.nearestOutfield(awardedTeam, this.ball.position);
-      if (taker) {
-        taker.position.set(clamp(x * 0.92, -FIELD.halfWidth + 0.6, FIELD.halfWidth - 0.6), 0, clamp(z * 0.92, -FIELD.halfLength + 0.6, FIELD.halfLength - 0.6));
-        this.ballOwner = taker;
+      const touchedTeam = event.lastTouchTeam === 0 || event.lastTouchTeam === 1 ? event.lastTouchTeam : null;
+      const awardedTeam = touchedTeam == null ? (this.possessionTeam === 0 ? 1 : 0) : 1 - touchedTeam;
+      let restart;
+      if (event.outX && !event.outZ) {
+        const side = Math.sign(event.position.x) || 1;
+        const position = new THREE.Vector3(side * FIELD.halfWidth, this.ball.radius,
+          clamp(event.position.z, -FIELD.halfLength + 0.6, FIELD.halfLength - 0.6));
+        const taker = this.nearestOutfield(awardedTeam, position);
+        restart = { team: awardedTeam, position, reason: 'throw-in', takerId: taker?.id ?? null };
+      } else {
+        const goalSide = Math.sign(event.position.z) || 1;
+        const defendingTeam = goalSide > 0 ? 1 : 0;
+        const attackingTeam = 1 - defendingTeam;
+        if (touchedTeam === defendingTeam) {
+          const position = new THREE.Vector3((Math.sign(event.position.x) || 1) * (FIELD.halfWidth - this.ball.radius),
+            this.ball.radius, goalSide * (FIELD.halfLength - this.ball.radius));
+          const taker = this.nearestOutfield(attackingTeam, position);
+          restart = { team: attackingTeam, position, reason: 'corner', takerId: taker?.id ?? null };
+        } else {
+          const position = new THREE.Vector3(0, this.ball.radius, goalSide * (FIELD.halfLength - 4));
+          const taker = this.players.find((player) => player.team === defendingTeam && player.role === 'GK') || null;
+          restart = { team: defendingTeam, position, reason: 'goal-kick', takerId: taker?.id ?? null };
+        }
       }
-      this.possessionTeam = awardedTeam;
-      this.freeKickTimer = 0.65;
-      this.emit({ type: 'restart', reason: event.outX ? 'throw' : 'goalKick', team: awardedTeam, player: taker, position: this.ball.position.clone() });
+      this.ball.reset(restart.position.x, restart.position.z);
+      this.ballOwner = null;
+      this.possessionTeam = restart.team;
+      this.pendingReceiver = null;
+      this.pendingRestart = { ...restart, time: 0.65, preservePositions: true };
+      this.freeKickTimer = 0;
       return;
     }
     this.emit(event);
@@ -615,7 +841,8 @@ export class Match {
     if (this.mode === 'demo') { this.startDemo(); return; }
     this.resetPositions(concedingTeam);
     this.state = 'countdown';
-    this.countdown = 1.6;
+    this.countdown = 2.2;
+    this.countdownTotal = this.countdown;
     this.goalPayload = null;
     this.emit({ type: 'afterGoal', team: concedingTeam });
   }

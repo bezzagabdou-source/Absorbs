@@ -388,8 +388,9 @@ void checkOut(double *state, const double *config, Events &events) {
     && p.y < config[C_GOAL_HEIGHT];
   setFlag(state, FLAG_NET, inPocket);
   if (hasFlag(state, FLAG_OUT) || hasFlag(state, FLAG_GOAL)) return;
-  const bool outX = __builtin_fabs(p.x) > config[C_HALF_WIDTH] + 1.4;
-  const bool outZ = __builtin_fabs(p.z) > config[C_HALF_LENGTH] + 1.5 && !inPocket;
+  const double radius = state[S_RADIUS] > 0 ? state[S_RADIUS] : 0.11;
+  const bool outX = __builtin_fabs(p.x) > config[C_HALF_WIDTH] + radius;
+  const bool outZ = __builtin_fabs(p.z) > config[C_HALF_LENGTH] + radius && !inPocket;
   if (outX || outZ) {
     setFlag(state, FLAG_OUT, true);
     emit(events, E_OUT, outX ? 1 : 0, outZ ? 1 : 0, p);

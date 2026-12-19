@@ -161,7 +161,12 @@
       <button class="control-button sprint control-item" data-control="sprint" data-layout="sprint" style="--button:#4fc3f7"><span class="control-inner"><b data-i18n="sprint"></b><small><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sprint"></use></svg></small></span></button>
       <button class="control-button tackle control-item" data-control="tackle" data-layout="tackle" style="--button:#d71920"><span class="control-inner"><b data-i18n="tackle"></b><small><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tackle"></use></svg></small></span></button>
       <button class="control-button switch control-item" data-control="switch" data-layout="switch" style="--button:#e8e0c8"><span class="control-inner"><b><svg class="ui-icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#i-switch"></use></svg></b><small>1</small></span></button>
+      <button class="control-button skill control-item" data-control="skill" data-layout="skill" style="--button:#b36bff"><span class="control-inner"><b data-i18n="skill"></b><small>★</small></span></button>
+      <button class="control-button jockey control-item" data-control="jockey" data-layout="jockey" style="--button:#ff9f43"><span class="control-inner"><b data-i18n="jockey"></b><small>◉</small></span></button>
+      <button class="control-button shield control-item" data-control="shield" data-layout="shield" style="--button:#6ee7b7"><span class="control-inner"><b data-i18n="shield"></b><small>⬢</small></span></button>
     </section>
+
+    <div id="replay-layer" class="replay-layer" hidden aria-hidden="true"><i class="rbar top"></i><i class="rbar bottom"></i><div class="replay-badge"><span class="rec"></span><b data-i18n="replay"></b></div><small class="replay-skip" data-i18n="replaySkip"></small></div>
 
     <section id="goal-overlay" class="goal-overlay" aria-live="assertive">
       <div class="goal-flare"></div>
@@ -200,6 +205,7 @@
           <label class="setting-row"><span data-i18n="language"></span><select id="setting-language"><option value="ar">العربية / الدارجة</option><option value="fr">Français</option><option value="en">English</option></select></label>
           <label class="setting-row"><span data-i18n="quality"></span><select id="setting-quality"><option value="low" data-i18n="low"></option><option value="medium" data-i18n="medium"></option><option value="high" data-i18n="high"></option></select></label>
           <label class="setting-row"><span data-i18n="camera"></span><select id="setting-camera"><option value="broadcast" data-i18n="broadcast"></option><option value="close" data-i18n="close"></option></select></label>
+          <label class="setting-row range"><span data-i18n="cameraZoom"></span><input id="setting-camera-zoom" type="range" min="0.78" max="1.55" step="0.01"><b id="camera-zoom-value"></b></label>
           <div class="settings-subhead" data-i18n="graphics"></div>
           <label class="setting-row range"><span data-i18n="exposure"></span><input id="setting-exposure" type="range" min="0.5" max="1.8" step="0.05"><b id="exposure-value"></b></label>
           <label class="setting-row range"><span data-i18n="saturation"></span><input id="setting-saturation" type="range" min="0" max="1.8" step="0.05"><b id="saturation-value"></b></label>

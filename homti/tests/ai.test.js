@@ -49,7 +49,7 @@ test('user input is mirrored for team 1 so screen-up attacks the correct goal', 
   assert.ok(player.desired.z < 0);
 });
 
-test('idle assistance keeps the selected player and yields back to input', () => {
+test('selected player is never taken over by the AI when the stick is released', () => {
   const match = playing();
   const striker = match.players.find((player) => player.team === 0 && player.role === 'FWD');
   match.controlledId = striker.id;
@@ -58,24 +58,20 @@ test('idle assistance keeps the selected player and yields back to input', () =>
   striker.action = null;
   match.ballOwner = striker;
   match.ball.position.set(0, FIELD.ballRadius, 18);
-  match.random = () => 0.1;
-  match.ai.update(match, 0.7, striker.id);
-  assert.equal(match.controlledId, striker.id, 'assistance must not switch the user player');
-  assert.equal(striker.action?.type, 'shot');
-  match.input = { moveX: 0, moveZ: 1, sprint: false };
-  match.ai.update(match, PHYSICS.fixedDt, striker.id);
-  assert.equal(striker.idleTime, 0);
-  assert.equal(striker.aiState, 'USER');
+  match.input = { moveX: 0, moveZ: 0, sprint: false };
+  for (let i = 0; i < 240; i += 1) match.ai.update(match, PHYSICS.fixedDt, striker.id);
   assert.equal(match.controlledId, striker.id);
+  assert.equal(striker.action, null, 'no automatic shot/pass while the user idles');
+  assert.equal(striker.aiState, 'USER');
 });
 
 test('goalkeeper predicts an on-target ball and dives', () => {
   const match = playing();
   const keeper = match.players.find((p) => p.team === 0 && p.role === 'GK');
-  keeper.position.set(0, 0, -21.2);
+  keeper.position.set(0, 0, -FIELD.halfLength + 0.8);
   keeper.action = null;
   keeper.keeperState = { decision: 0, distribute: 0, lastSave: -10 };
-  match.ball.position.set(1.8, 0.8, -12);
+  match.ball.position.set(1.8, 0.8, -FIELD.halfLength + 10);
   match.ball.velocity.set(0.4, 0.5, -15);
   match.random = () => 0.5;
   match.goalkeeper.random = () => 0.5;

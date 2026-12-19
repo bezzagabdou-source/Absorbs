@@ -12,7 +12,7 @@ function canvasTexture(canvas, repeat = false, color = false) {
     texture.repeat.set(5, 8);
   }
   if (color) texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 16;
   return texture;
 }
 
@@ -154,6 +154,21 @@ function makeGraffiti(text, color) {
   return texture;
 }
 
+function makeShopSign(arabic, french, accent = '#00a651') {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#eee7d5'; ctx.fillRect(0, 0, 512, 128);
+  ctx.fillStyle = accent; ctx.fillRect(0, 0, 512, 13); ctx.fillRect(0, 115, 512, 13);
+  ctx.fillStyle = '#d71920'; ctx.fillRect(0, 13, 12, 102);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#243b35'; ctx.font = '700 46px Cairo, Arial, sans-serif';
+  ctx.fillText(arabic, 256, 49);
+  ctx.fillStyle = '#6b3c32'; ctx.font = '700 25px Arial, sans-serif';
+  ctx.fillText(french, 256, 91);
+  return canvasTexture(canvas, false, true);
+}
+
 function cloneMaterials(object, tint = null) {
   object.traverse((child) => {
     if (!child.isMesh) return;
@@ -244,6 +259,7 @@ export class Street {
     this._buildMarkings();
     this._buildGoals();
     this._buildBuildings();
+    this._buildAlgerianDetails();
     this._buildProps();
     this._batchStaticProps();
     this._buildBall();
@@ -253,19 +269,19 @@ export class Street {
 
   _buildLighting() {
     this.scene.background = new THREE.Color(0x83a9bd);
-    this.scene.fog = new THREE.Fog(0xb7ad97, 42, 105);
+    this.scene.fog = new THREE.Fog(0xb7ad97, 55, 135);
     const hemi = new THREE.HemisphereLight(0xffe2b5, 0x4b4438, RENDER.hemisphereIntensity);
     this.hemi = hemi;
     this.scene.add(hemi);
     this.sun = new THREE.DirectionalLight(0xffd09a, RENDER.sunIntensity);
-    this.sun.position.set(-24, 34, -18);
+    this.sun.position.set(-32, 42, -24);
     this.sun.castShadow = true;
-    this.sun.shadow.camera.left = -34;
-    this.sun.shadow.camera.right = 34;
-    this.sun.shadow.camera.top = 34;
-    this.sun.shadow.camera.bottom = -34;
+    this.sun.shadow.camera.left = -44;
+    this.sun.shadow.camera.right = 44;
+    this.sun.shadow.camera.top = 44;
+    this.sun.shadow.camera.bottom = -44;
     this.sun.shadow.camera.near = 1;
-    this.sun.shadow.camera.far = 90;
+    this.sun.shadow.camera.far = 110;
     this.sun.shadow.bias = -0.00035;
     this.sun.shadow.normalBias = 0.035;
     this.scene.add(this.sun);
@@ -278,7 +294,7 @@ export class Street {
   _buildGround() {
     const size = this.qualityName === 'high' ? 1024 : 512;
     const maps = makeGroundMaps(size);
-    const geometry = new THREE.PlaneGeometry(62, 86, 24, 32);
+    const geometry = new THREE.PlaneGeometry(74, 102, 28, 38);
     geometry.rotateX(-Math.PI / 2);
     geometry.setAttribute('uv1', geometry.attributes.uv.clone());
     const material = new THREE.MeshStandardMaterial({
@@ -291,11 +307,11 @@ export class Street {
     this.root.add(this.ground);
 
     this.roadTiles = new THREE.Group();
-    const count = this.qualityName === 'low' ? 10 : 22;
+    const count = this.qualityName === 'low' ? 12 : 30;
     for (let i = 0; i < count; i += 1) {
       const path = i % 4 === 0 ? PROP('road-dirt-damaged') : PROP('road-dirt-straight');
       const tile = placeFlatProp(this.library, path, {
-        x: (this.random() - 0.5) * 31, z: (this.random() - 0.5) * 49,
+        x: (this.random() - 0.5) * 43, z: (this.random() - 0.5) * 75,
         width: 3.5 + this.random() * 3.5, depth: 3.5 + this.random() * 4,
         rotationY: this.random() > 0.5 ? Math.PI / 2 : 0,
         y: -0.012 + i * 0.0003,
@@ -319,12 +335,32 @@ export class Street {
     line(0.07, FIELD.halfLength * 2, -FIELD.halfWidth, 0);
     line(0.07, FIELD.halfLength * 2, FIELD.halfWidth, 0);
     line(FIELD.halfWidth * 2, 0.055, 0, 0);
-    const circle = new THREE.Mesh(new THREE.RingGeometry(2.85, 2.92, 64), material);
+    const circle = new THREE.Mesh(new THREE.RingGeometry(3.15, 3.23, 64), material);
     circle.rotation.x = -Math.PI / 2; circle.position.y = 0.027; group.add(circle);
     for (const side of [-1, 1]) {
-      line(9, 0.06, 0, side * (FIELD.halfLength - 4));
-      line(0.06, 4, -4.5, side * (FIELD.halfLength - 2));
-      line(0.06, 4, 4.5, side * (FIELD.halfLength - 2));
+      const boxWidth = Math.min(14, FIELD.halfWidth * 1.5);
+      const boxDepth = 6;
+      line(boxWidth, 0.06, 0, side * (FIELD.halfLength - boxDepth));
+      line(0.06, boxDepth, -boxWidth / 2, side * (FIELD.halfLength - boxDepth / 2));
+      line(0.06, boxDepth, boxWidth / 2, side * (FIELD.halfLength - boxDepth / 2));
+      const spot = new THREE.Mesh(new THREE.RingGeometry(0.10, 0.16, 20), material);
+      spot.rotation.x = -Math.PI / 2;
+      spot.position.set(0, 0.028, side * (FIELD.halfLength - 4.8));
+      group.add(spot);
+    }
+    // Four real corner flags make the enlarged boundaries and corner restarts
+    // readable instead of ending in an anonymous strip of asphalt.
+    const poleMaterial = new THREE.MeshStandardMaterial({ color: 0xe8e4d7, roughness: 0.7 });
+    for (const sideX of [-1, 1]) for (const sideZ of [-1, 1]) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.15, 8), poleMaterial);
+      pole.position.set(sideX * FIELD.halfWidth, 0.575, sideZ * FIELD.halfLength);
+      group.add(pole);
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.25), new THREE.MeshStandardMaterial({
+        color: sideX === sideZ ? 0x00a651 : 0xd71920, side: THREE.DoubleSide, roughness: 0.9,
+      }));
+      flag.position.set(sideX * (FIELD.halfWidth - 0.20), 0.98, sideZ * FIELD.halfLength);
+      flag.rotation.y = sideZ > 0 ? 0 : Math.PI;
+      group.add(flag);
     }
     this.root.add(group);
   }
@@ -392,15 +428,15 @@ export class Street {
     const wallTypes = [PROP('wall-a'), PROP('wall-a-window'), PROP('wall-a-window'), PROP('building-placeholder')];
     wallTypes[3] = PROP('wall-a');
     for (const side of [-1, 1]) {
-      for (let segment = 0; segment < 8; segment += 1) {
-        const z = -19.25 + segment * 5.5;
+      for (let segment = 0; segment < 11; segment += 1) {
+        const z = -27.5 + segment * 5.5;
         for (let floor = 0; floor < 4; floor += 1) {
           let path = wallTypes[(segment + floor * 2 + (side > 0 ? 1 : 0)) % wallTypes.length];
           if (floor === 0 && segment % 3 === 0) path = PROP(segment % 2 ? 'wall-a-door' : 'wall-a-flat-garage');
           if (floor === 3) path = PROP('wall-a-roof');
           const rotationY = side < 0 ? Math.PI / 2 : -Math.PI / 2;
           const wall = placeProp(this.library, path, {
-            x: side * 20.7, y: floor * 3.15, z,
+            x: side * 24.7, y: floor * 3.15, z,
             width: 5.52, height: 3.16, rotationY,
             tint: tints[(segment + floor + (side > 0 ? 2 : 0)) % tints.length],
           });
@@ -410,7 +446,7 @@ export class Street {
           if (floor > 0 && (segment + floor) % 3 === 0) {
             const balconyPath = (segment + floor) % 2 ? 'modular-buildings/building-window-balcony.glb' : PROP('balcony-type-a');
             const balcony = placeProp(this.library, balconyPath, {
-              x: side * 20.15, y: floor * 3.15 + 0.25, z: z + (this.random() - 0.5) * 2,
+              x: side * 24.15, y: floor * 3.15 + 0.25, z: z + (this.random() - 0.5) * 2,
               width: 2.1, height: 1.25, rotationY, tint: 0xb7b0a1,
             });
             balcony.userData.floor = floor;
@@ -419,7 +455,7 @@ export class Street {
         }
         if (segment % 2 === 0) {
           const dish = placeProp(this.library, 'space/satelliteDish.glb', {
-            x: side * 19.95, y: 7.2 + (segment % 3) * 1.1, z: z + 1.2,
+            x: side * 23.95, y: 7.2 + (segment % 3) * 1.1, z: z + 1.2,
             height: 0.85, rotationY: side < 0 ? Math.PI / 2 : -Math.PI / 2,
             tint: 0xb8b7ae,
           });
@@ -431,14 +467,14 @@ export class Street {
 
     // Sagging wires between the real street-light poles.
     const wireMaterial = new THREE.LineBasicMaterial({ color: 0x272825, transparent: true, opacity: 0.82 });
-    for (const z of [-11, 7]) {
+    for (const z of [-18, 4, 20]) {
       for (const offset of [0, 0.28]) {
         const curve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(-19.8, 7.4 + offset, z),
-          new THREE.Vector3(-8, 6.65 + offset, z + 0.3),
+          new THREE.Vector3(-23.8, 7.4 + offset, z),
+          new THREE.Vector3(-10, 6.65 + offset, z + 0.3),
           new THREE.Vector3(0, 6.35 + offset, z),
-          new THREE.Vector3(9, 6.7 + offset, z - 0.25),
-          new THREE.Vector3(19.8, 7.5 + offset, z),
+          new THREE.Vector3(11, 6.7 + offset, z - 0.25),
+          new THREE.Vector3(23.8, 7.5 + offset, z),
         ]);
         this.root.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(32)), wireMaterial));
       }
@@ -447,10 +483,108 @@ export class Street {
     for (const side of [-1, 1]) {
       const material = new THREE.MeshBasicMaterial({ map: makeGraffiti(side < 0 ? 'الحومة' : 'DZ  Street', side < 0 ? '#e7b83f' : '#b83232'), transparent: true, side: THREE.DoubleSide, depthWrite: false });
       const graffiti = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 2.4), material);
-      graffiti.position.set(side * 20.12, 1.65, side < 0 ? 1.5 : -2.5);
+      graffiti.position.set(side * 24.12, 1.65, side < 0 ? 1.5 : -2.5);
       graffiti.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
       this.root.add(graffiti);
     }
+  }
+
+  _buildAlgerianDetails() {
+    const group = new THREE.Group();
+    group.name = 'Algerian-home-details';
+    this.root.add(group);
+    this.algerianDetails = group;
+
+    // Painted timber shutters, roof water tanks and shop signs are characteristic
+    // details of an Algiers neighbourhood; all are deterministic and instanced.
+    const shutterGeometry = new THREE.BoxGeometry(0.10, 1.15, 0.38);
+    const shutterMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88 });
+    const shutterCount = 2 * 11 * 3 * 2 * 2;
+    const shutters = new THREE.InstancedMesh(shutterGeometry, shutterMaterial, shutterCount);
+    const matrix = new THREE.Matrix4();
+    const shutterColors = [0x3f7f7b, 0x527d92, 0x76936d, 0x8a6a4f].map((color) => new THREE.Color(color));
+    let shutterIndex = 0;
+    for (const side of [-1, 1]) {
+      for (let segment = 0; segment < 11; segment += 1) {
+        const z = -27.5 + segment * 5.5;
+        for (let floor = 1; floor < 4; floor += 1) {
+          for (const windowOffset of [-1.25, 1.25]) {
+            for (const leaf of [-1, 1]) {
+              matrix.makeTranslation(side * 24.20, floor * 3.15 + 1.55, z + windowOffset + leaf * 0.43);
+              shutters.setMatrixAt(shutterIndex, matrix);
+              shutters.setColorAt(shutterIndex, shutterColors[(segment + floor + (leaf > 0 ? 1 : 0)) % shutterColors.length]);
+              shutterIndex += 1;
+            }
+          }
+        }
+      }
+    }
+    shutters.instanceMatrix.needsUpdate = true;
+    if (shutters.instanceColor) shutters.instanceColor.needsUpdate = true;
+    shutters.receiveShadow = true;
+    group.add(shutters);
+
+    const tankGeometry = new THREE.CylinderGeometry(0.42, 0.42, 0.78, 12);
+    const tankMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72 });
+    const tanks = new THREE.InstancedMesh(tankGeometry, tankMaterial, 22);
+    let tankIndex = 0;
+    for (const side of [-1, 1]) for (let segment = 0; segment < 11; segment += 1) {
+      matrix.makeTranslation(side * 24.65, 13.02, -27.5 + segment * 5.5 + 1.45);
+      tanks.setMatrixAt(tankIndex, matrix);
+      tanks.setColorAt(tankIndex, new THREE.Color(segment % 3 === 0 ? 0x252a29 : 0xe5e2d7));
+      tankIndex += 1;
+    }
+    tanks.instanceMatrix.needsUpdate = true;
+    if (tanks.instanceColor) tanks.instanceColor.needsUpdate = true;
+    tanks.castShadow = true;
+    group.add(tanks);
+
+    const signs = [
+      ['باب الواد', 'BAB EL OUED', '#00a651'],
+      ['قهوة الوطن', 'CAFÉ EL WATAN', '#d71920'],
+      ['الحومة', 'CHEZ LES AMIS', '#00a651'],
+      ['الجزائر', 'ALGERIE', '#d71920'],
+      ['بيت الجيران', 'CHEZ LES VOISINS', '#00a651'],
+      ['رياض الشارع', 'RIADH EL RUE', '#d71920'],
+    ];
+    let signIndex = 0;
+    for (const side of [-1, 1]) for (const z of [-20, -2, 16]) {
+      const [arabic, french, accent] = signs[signIndex++ % signs.length];
+      const material = new THREE.MeshStandardMaterial({ map: makeShopSign(arabic, french, accent), roughness: 0.82, side: THREE.DoubleSide });
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.05), material);
+      sign.position.set(side * 24.08, 2.30, z);
+      sign.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+      group.add(sign);
+      const awning = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.12, 4.5), new THREE.MeshStandardMaterial({ color: accent, roughness: 0.9 }));
+      awning.position.set(side * 23.82, 2.98, z);
+      awning.castShadow = true;
+      group.add(awning);
+    }
+
+    // Laundry above the street adds life without putting anything on the pitch.
+    const laundryLineMaterial = new THREE.LineBasicMaterial({ color: 0x3d3a34, transparent: true, opacity: 0.75 });
+    const clothGeometry = new THREE.PlaneGeometry(0.55, 0.72);
+    const clothMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, roughness: 1 });
+    const cloths = new THREE.InstancedMesh(clothGeometry, clothMaterial, 10);
+    const clothColors = [0xf1eee4, 0x00a651, 0xd71920, 0x5c88a4].map((color) => new THREE.Color(color));
+    let clothIndex = 0;
+    for (const z of [-9, 13]) {
+      const points = [];
+      for (let index = 0; index <= 24; index += 1) {
+        const x = -23.8 + index / 24 * 47.6;
+        points.push(new THREE.Vector3(x, 6.35 - Math.cos(x / 23.8 * Math.PI / 2) * 0.42, z));
+      }
+      group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), laundryLineMaterial));
+      for (const x of [-14, -8, -1, 7, 14]) {
+        matrix.makeTranslation(x, 5.55, z);
+        cloths.setMatrixAt(clothIndex, matrix);
+        cloths.setColorAt(clothIndex, clothColors[clothIndex % clothColors.length]);
+        clothIndex += 1;
+      }
+    }
+    cloths.instanceMatrix.needsUpdate = true;
+    if (cloths.instanceColor) cloths.instanceColor.needsUpdate = true;
+    group.add(cloths);
   }
 
   _buildProps() {
@@ -459,19 +593,19 @@ export class Street {
       this.propInstances.push({ object, detailed });
       return object;
     };
-    add(placeProp(this.library, 'car/sedan.glb', { x: -17.7, z: -12.5, height: 1.35, rotationY: 0.08, tint: 0xb8b2a4 }));
-    add(placeProp(this.library, 'car/sedan.glb', { x: 17.8, z: 13.5, height: 1.4, rotationY: Math.PI - 0.06, tint: 0x8f9da0 }));
-    add(placeProp(this.library, PROP('truck-grey'), { x: -18, z: 10.5, height: 2.15, rotationY: 0.03, tint: 0xb7a98d }));
+    add(placeProp(this.library, 'car/sedan.glb', { x: -22.4, z: -18, height: 1.35, rotationY: 0.08, tint: 0xb8b2a4 }));
+    add(placeProp(this.library, 'car/sedan.glb', { x: 22.4, z: 19.5, height: 1.4, rotationY: Math.PI - 0.06, tint: 0x8f9da0 }));
+    add(placeProp(this.library, PROP('truck-grey'), { x: -22.5, z: 15, height: 2.15, rotationY: 0.03, tint: 0xb7a98d }));
     for (const side of [-1, 1]) {
-      for (const z of [-16, 15]) {
-        add(placeProp(this.library, 'city-roads/light-square.glb', { x: side * 17.6, z, height: 5.8, rotationY: side < 0 ? Math.PI / 2 : -Math.PI / 2, tint: 0x8d9189 }));
+      for (const z of [-24, 23]) {
+        add(placeProp(this.library, 'city-roads/light-square.glb', { x: side * 23.3, z, height: 7.2, rotationY: side < 0 ? Math.PI / 2 : -Math.PI / 2, tint: 0x8d9189 }));
       }
-      for (const z of [-20.5, 20.5]) {
-        for (const x of [3.8, 5.1]) add(placeProp(this.library, 'car/cone.glb', { x: side * x, z: side * Math.abs(z), height: 0.52, tint: 0xd98245 }), false);
+      for (const end of [-1, 1]) {
+        for (const x of [3.8, 5.1]) add(placeProp(this.library, 'car/cone.glb', { x: side * x, z: end * 26.5, height: 0.52, tint: 0xd98245 }), false);
       }
-      add(placeProp(this.library, PROP('detail-bench'), { x: side * 17.2, z: 0, height: 0.85, rotationY: side < 0 ? Math.PI / 2 : -Math.PI / 2, tint: 0x9b8264 }), false);
-      add(placeProp(this.library, PROP('tree-large'), { x: side * 23.5, z: side * 7, height: 4.8, tint: 0x8c9b72 }), false);
-      add(placeProp(this.library, PROP(side < 0 ? 'wall-broken-type-a' : 'wall-broken-type-b'), { x: side * 16.8, z: side * -20.5, width: 2.4, height: 1.1, rotationY: side * 0.4, tint: 0xb77b60 }), false);
+      add(placeProp(this.library, PROP('detail-bench'), { x: side * 21.2, z: 0, height: 0.85, rotationY: side < 0 ? Math.PI / 2 : -Math.PI / 2, tint: 0x9b8264 }), false);
+      add(placeProp(this.library, PROP('tree-large'), { x: side * 21.8, z: side * 9, height: 4.8, tint: 0x8c9b72 }), false);
+      add(placeProp(this.library, PROP(side < 0 ? 'wall-broken-type-a' : 'wall-broken-type-b'), { x: side * 20.5, z: side * -26.5, width: 2.4, height: 1.1, rotationY: side * 0.4, tint: 0xb77b60 }), false);
     }
   }
 
@@ -573,9 +707,9 @@ export class Street {
     const count = Math.max(1, Math.floor(DUST.maxParticles * DUST.density));
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i += 1) {
-      positions[i * 3] = (this.random() - 0.5) * 58;
+      positions[i * 3] = (this.random() - 0.5) * 70;
       positions[i * 3 + 1] = 0.3 + this.random() * 10;
-      positions[i * 3 + 2] = (this.random() - 0.5) * 70;
+      positions[i * 3 + 2] = (this.random() - 0.5) * 94;
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));

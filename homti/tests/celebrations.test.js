@@ -57,7 +57,7 @@ test('celebration ends into a kickoff countdown and preserves the score', () => 
   assert.equal(celebration.active, false);
   assert.equal(match.state, 'countdown');
   assert.deepEqual(match.score, [1, 0]);
-  assert.equal(match.countdown, 1.6);
+  assert.equal(match.countdown, 2.2);
 });
 
 test('windmill uses bounded root motion around its anchor', () => {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAMERA } from './config.js';
+import { CAMERA, FIELD } from './config.js';
 import { clamp, damp } from './utils.js';
 
 const _desired = new THREE.Vector3();
@@ -15,6 +15,7 @@ export class CameraDirector {
     this.camera.far = 180;
     this.camera.updateProjectionMatrix();
     this.mode = 'close';
+    this.zoom = 1;
     this.shake = 0;
     this.menuAngle = 0;
     this.currentLook = new THREE.Vector3(0, 0.6, 0);
@@ -23,8 +24,14 @@ export class CameraDirector {
     this.targetHeight = CAMERA.closeHeight;
     this.targetFov = CAMERA.closeFov;
     this.snapNext = true;
+    this.lastState = null;
+    this.replayShot = null;
     this.controlSide = 1;
     this.camera.position.set(0, CAMERA.closeHeight, -CAMERA.closeDistance);
+  }
+
+  setZoom(value) {
+    this.zoom = clamp(Number(value) || 1, CAMERA.minZoom, CAMERA.maxZoom);
   }
 
   prepareForMatch() {
@@ -38,6 +45,8 @@ export class CameraDirector {
 
   update(dt, match, celebration = null, renderState = null) {
     const step = clamp(dt, 0, 0.05);
+    if (match.state === 'countdown' && this.lastState !== 'countdown') this.snapNext = true; // cut to the kickoff close-up
+    this.lastState = match.state;
     this.menuAngle += step * 0.045;
     this.controlSide = this.sideFor(match.userTeam);
     const side = this.controlSide;
@@ -48,11 +57,11 @@ export class CameraDirector {
     this.targetFov = CAMERA.closeFov;
 
     if (match.state === 'demo' || match.state === 'menu') {
-      const radius = 27;
-      _desired.set(Math.sin(this.menuAngle) * radius, 12.5, Math.cos(this.menuAngle) * radius);
+      const radius = 38;
+      _desired.set(Math.sin(this.menuAngle) * radius, 16.5, Math.cos(this.menuAngle) * radius);
       _look.set(0, 1.0, 0);
       this.targetDistance = radius;
-      this.targetHeight = 12.5;
+      this.targetHeight = 16.5;
       this.targetFov = CAMERA.broadcastFov;
       positionLambda = 1.8;
       lookLambda = 2.2;
@@ -81,21 +90,14 @@ export class CameraDirector {
         const focus = dribbling ? 0.62 : 0.34;
         const baseX = controlledPosition.x * (1 - focus) + ball.x * focus;
         const baseZ = controlledPosition.z * (1 - focus) + ball.z * focus;
-        let distance = dribbling ? CAMERA.closeDistance * 0.93 : CAMERA.closeDistance;
-        let height = dribbling ? CAMERA.closeHeight * 0.92 : CAMERA.closeHeight;
-        let fov = CAMERA.closeFov;
-        if (shooting) {
-          distance = CAMERA.shotDistance;
-          height = CAMERA.shotHeight;
-          fov = CAMERA.shotFov;
-        } else if (fastAttack) {
-          distance = CAMERA.attackDistance;
-          height = CAMERA.attackHeight;
-          fov = CAMERA.closeFov + 2;
-        }
+        // Gameplay distance stays stable: shots and fast attacks must not pump
+        // the zoom or whip the view away from the player's stick input.
+        let distance = CAMERA.closeDistance * (dribbling ? 0.97 : 1) * this.zoom;
+        let height = CAMERA.closeHeight * (dribbling ? 0.97 : 1) * this.zoom;
+        const fov = CAMERA.closeFov;
         if (highBall) {
-          distance += CAMERA.highBallDistance;
-          height += CAMERA.highBallHeight;
+          distance += CAMERA.highBallDistance * this.zoom;
+          height += CAMERA.highBallHeight * this.zoom;
         }
         this.targetDistance = distance;
         this.targetHeight = height;
@@ -120,8 +122,8 @@ export class CameraDirector {
         _look.lerp(_ballFocus, shooting ? 0.48 : dribbling ? 0.24 : 0.12);
         if (shooting || fastAttack) positionLambda = CAMERA.positionDamping + 0.6;
       } else {
-        const distance = CAMERA.broadcastDistance;
-        const height = CAMERA.broadcastHeight;
+        const distance = CAMERA.broadcastDistance * this.zoom;
+        const height = CAMERA.broadcastHeight * this.zoom;
         this.targetDistance = distance;
         this.targetHeight = height;
         this.targetFov = CAMERA.broadcastFov;
@@ -130,10 +132,13 @@ export class CameraDirector {
           height,
           clamp(ball.z * 0.35 - side * distance, -CAMERA.maxZ, CAMERA.maxZ),
         );
-        _look.set(clamp(ball.x * 0.58, -8, 8), Math.max(0.45, ball.y * 0.35), clamp(ball.z * 0.65 + side * 2.2, -18, 18));
+        _look.set(clamp(ball.x * 0.58, -FIELD.halfWidth * 0.65, FIELD.halfWidth * 0.65), Math.max(0.45, ball.y * 0.35), clamp(ball.z * 0.65 + side * 2.2, -FIELD.halfLength * 0.75, FIELD.halfLength * 0.75));
         positionLambda = 3.4;
       }
     }
+
+    // Countdown uses the exact same playable camera as live play. The former
+    // 1 m / 33° FOV orbit caused a disorienting zoom jump on every restart.
 
     if (this.snapNext) {
       this.camera.position.copy(_desired);
@@ -155,15 +160,62 @@ export class CameraDirector {
     }
     this.shake = Math.max(0, this.shake - step * 0.12);
     if (this.shake > 0) {
-      this.camera.position.x += (Math.random() - 0.5) * this.shake;
-      this.camera.position.y += (Math.random() - 0.5) * this.shake * 0.45;
+      const phase = match.time * 47;
+      this.camera.position.x += Math.sin(phase) * this.shake;
+      this.camera.position.y += Math.cos(phase * 1.37) * this.shake * 0.45;
     }
     this.camera.lookAt(this.currentLook);
   }
 
+  /** Replay cameras: wide side TV angle, then goal-line / close-up angle. */
+  updateReplay(dt, match, renderState, replay) {
+    const step = clamp(dt, 0, 0.05);
+    const ball = renderState.ballPosition;
+    const wide = replay.progress < 0.58;
+    const shot = wide ? 'wide' : replay.kind;
+    let snap = false;
+    if (shot !== this.replayShot) { this.replayShot = shot; snap = true; }
+    let lambda = 5;
+    if (wide) {
+      const sideX = replay.focus && replay.focus.x > 0 ? -1 : 1;
+      _desired.set(sideX * 24, 8.2, clamp(ball.z * 0.92, -24, 24));
+      _look.set(ball.x * 0.7, 0.8, ball.z);
+      this.targetFov = 44;
+    } else if (replay.kind === 'goal') {
+      _desired.set(clamp(ball.x * 0.4, -4, 4), 1.8, (replay.goalSign || 1) * (FIELD.halfLength + 4.5));
+      _look.set(ball.x, 0.9, ball.z);
+      this.targetFov = 36;
+      lambda = 7;
+    } else {
+      const f = replay.focus || ball;
+      _desired.set(f.x + 4.3, 1.6, f.z - 4.6);
+      _look.set(f.x, 0.95, f.z);
+      this.targetFov = 40;
+      lambda = 3;
+    }
+    if (snap) {
+      this.camera.position.copy(_desired);
+      this.currentLook.copy(_look);
+      this.camera.fov = this.targetFov;
+    } else {
+      this.camera.position.x = damp(this.camera.position.x, _desired.x, lambda, step);
+      this.camera.position.y = damp(this.camera.position.y, _desired.y, lambda, step);
+      this.camera.position.z = damp(this.camera.position.z, _desired.z, lambda, step);
+      this.currentLook.x = damp(this.currentLook.x, _look.x, lambda + 2, step);
+      this.currentLook.y = damp(this.currentLook.y, _look.y, lambda + 2, step);
+      this.currentLook.z = damp(this.currentLook.z, _look.z, lambda + 2, step);
+      this.camera.fov = damp(this.camera.fov, this.targetFov, CAMERA.fovDamping, step);
+    }
+    this.camera.updateProjectionMatrix();
+    this.camera.lookAt(this.currentLook);
+  }
+
+  endReplay() { this.replayShot = null; this.snapNext = true; }
+
   diagnostics() {
     return {
       mode: this.mode,
+      zoom: this.zoom,
       distance: this.currentDistance,
       targetDistance: this.targetDistance,
       height: this.camera.position.y,

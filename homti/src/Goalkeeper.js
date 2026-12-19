@@ -63,6 +63,31 @@ export class GoalkeeperSystem {
     state.reactionRemaining ??= 0;
     state.threatActive ??= false;
 
+    // Possession is a distinct goalkeeper state. In particular, a goal-kick
+    // taker must not abandon the ball while running back to his ready line
+    // before the delayed distribution whistle.
+    if (match.ballOwner === player && player.recovering <= 0) {
+      const dx = ball.position.x - player.position.x;
+      const dz = ball.position.z - player.position.z;
+      const distance = Math.hypot(dx, dz);
+      player.desired.set(0, 0, 0);
+      if (distance > 0.72 && distance > 0.0001) {
+        const speed = Math.min(GOALKEEPER.shuffleSpeed * 0.55, distance * 3.2);
+        player.desired.set(dx / distance * speed, 0, dz / distance * speed);
+      }
+      player.facing = dampAngle(player.facing, Math.atan2(dx, dz), 10, dt);
+      player.keeperStance = 'DISTRIBUTE';
+      if (state.distribute <= 0 && !player.action) {
+        const mate = match.shooting.bestPass(player, match);
+        const target = mate ? mate.position : {
+          x: 0, z: ownGoalZ + inward * FIELD.halfLength * 1.35,
+        };
+        match.shooting.start(player, 'clearance', { target, power: mate ? 0.72 : 0.84 });
+        state.distribute = 1.4;
+      }
+      return player.desired;
+    }
+
     const intersection = ball.predictGoal(ownGoalZ, 2.2);
     const approaching = Boolean(intersection && intersection.time > 0 && ball.velocity.z * ownGoalZ > 0.2);
     if (approaching && !state.threatActive) {
@@ -183,13 +208,6 @@ export class GoalkeeperSystem {
     }
 
     this._trySave(player, match);
-    if (state.distribute <= 0 && match.ballOwner === player && player.recovering <= 0) {
-      const mate = match.shooting.bestPass(player, match);
-      if (mate) {
-        match.shooting.start(player, 'clearance', { target: mate.position, power: 0.72 });
-        state.distribute = 1.4;
-      }
-    }
     return player.desired;
   }
 

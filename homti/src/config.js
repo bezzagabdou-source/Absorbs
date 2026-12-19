@@ -2,8 +2,10 @@
 // Distances are metres, velocities m/s, angles radians and time seconds.
 
 export const FIELD = Object.freeze({
-  halfWidth: 15,
-  halfLength: 22,
+  // A 36 × 56 m street pitch: enough room for real passing lanes and role-based
+  // shape while retaining the enclosed neighbourhood-football feel.
+  halfWidth: 18,
+  halfLength: 28,
   goalWidth: 5.4,
   goalHeight: 2.25,
   postRadius: 0.065,
@@ -99,29 +101,34 @@ export const SHOOTING = Object.freeze({
 
 export const DRIBBLING = Object.freeze({
   // Soft spring: it never pins the ball to a moving transform.
-  spring: 12,
-  skillSpring: 3,
-  damping: 5.5,
-  maxAcceleration: 9,
-  maxForce: 9,
-  controlRadius: 1.2,
-  innerControlRadius: 0.4,
-  touchAhead: 0.48,
-  speedTouchAhead: 0.06,
-  touchSide: 0.14,
-  maxTouchAhead: 0.85,
+  spring: 26,
+  skillSpring: 6,
+  damping: 9.5,
+  maxAcceleration: 34,
+  maxForce: 34,
+  controlRadius: 1.05,
+  innerControlRadius: 0.32,
+  touchAhead: 0.42,
+  speedTouchAhead: 0.035,
+  touchSide: 0.10,
+  maxTouchAhead: 0.68,
   touchImpulse: 0.9,       // bounded additional impulse (N*s), not per frame
   baseTouchInterval: 0.32,
   speedTouchInterval: 0.012,
   minTouchInterval: 0.25,
   maxTouchInterval: 0.40,
-  captureRadius: 0.90,
+  captureRadius: 0.82,
   captureHeight: 1.10,
   maxCaptureSpeed: 11,
-  firstTouchAbsorb: 0.70,  // remove 70%; retain 30% of incoming speed
-  releaseDistance: 1.8,
-  releaseSeconds: 0.3,
-  ballSpeedRatio: 1.15,
+  firstTouchAbsorb: 0.76,  // remove 76%; retain 24% of incoming speed
+  releaseDistance: 1.35,
+  releaseSeconds: 0.42,
+  ballSpeedRatio: 1.08,
+  // Heading used for the touch target: blend of stick direction and current
+  // velocity, so the ball is pushed where the user is steering (not where the
+  // body was facing a few frames ago).
+  steerBlend: 0.72,
+  cutAssist: 22,           // extra lateral pull (m/s²) while the heading changes quickly
   contactRadius: 0.16,
   contactHeight: 0.65,
   turnDeceleration: 5.5,
@@ -131,7 +138,7 @@ export const DRIBBLING = Object.freeze({
   fatigueError: 0.08,
   heavyTouchPressure: 0.05,
   heavyTouchFatigue: 0.06,
-  heavyTouchDistance: 0.18,
+  heavyTouchDistance: 0.10,
   firstTouchTime: 0.16,
   feintGrace: 0.35,
   feintErrorReduction: 0.55,
@@ -142,16 +149,45 @@ export const AI = Object.freeze({
   decisionJitterSkill: 0, // reserved for deterministic per-player phase, never RNG
   switchHysteresis: 0.12,
   maxPressers: 2,
-  width: 10.5,
-  depth: 6.5,
+  width: 13.5,
+  depth: 8.5,
   lineCompactness: 0.72,
-  defensiveLineZ: 9,
+  defensiveLineZ: 12,
   offsideMargin: 0.35,
   separationRadius: 1.15,
   steeringDamping: 7,
   shotWeight: 1.0,
   passWeight: 0.92,
   dribbleWeight: 0.82,
+});
+
+// Deterministic user-control rules (no randomness anywhere in switching).
+export const CONTROL = Object.freeze({
+  autoSwitch: false,      // manual selection is never replaced by proximity AI
+  switchMargin: 1.6,      // retained for save-game/config compatibility
+  switchCooldown: 0.75,   // retained for save-game/config compatibility
+  manualHold: 1.6,        // short input-settling window after a manual switch
+  followPass: true,       // the one intentional automatic transfer: pass receiver
+  passCone: 0.95,         // rad (~54 deg) around stick/facing for pass target selection
+  passMaxDistance: 24,
+  switchCone: 1.1,        // rad: stick-direction manual switch
+});
+
+// Pro-control extras (all deterministic).
+export const PRO = Object.freeze({
+  jockeySpeed: 3.0,        // m/s while jockeying (contain stance)
+  jockeyAgility: 1.7,      // acceleration multiplier while jockeying
+  jockeyTurn: 14,          // facing turn rate toward the ball carrier
+  shieldSpeed: 2.7,        // m/s max while shielding the ball
+  shieldSide: 0.30,        // m the ball is kept on the far side from the nearest opponent
+  shieldRadius: 3.2,       // opponents closer than this make the shield active
+  skillCooldown: 0.65,
+  skillTime: 0.30,         // s during which the skill impulse is free of the soft cap
+  dragBackSpeed: 2.8,
+  sidestepBall: 2.4,
+  sidestepBody: 2.2,
+  knockOnBall: 3.4,
+  knockOnBody: 1.1,
 });
 
 export const FORMATIONS = Object.freeze({
@@ -182,29 +218,31 @@ export const FORMATIONS = Object.freeze({
 });
 
 export const CAMERA = Object.freeze({
-  closeDistance: 5.8,
-  closeHeight: 3.1,
-  broadcastDistance: 18,
-  broadcastHeight: 11.5,
-  shotDistance: 6.8,
-  shotHeight: 3.8,
-  attackDistance: 7.8,
-  attackHeight: 4.4,
+  closeDistance: 7.4,
+  closeHeight: 4.0,
+  broadcastDistance: 24,
+  broadcastHeight: 15,
+  shotDistance: 7.4,
+  shotHeight: 4.0,
+  attackDistance: 7.4,
+  attackHeight: 4.0,
   highBallHeight: 1.4,
   highBallDistance: 1.2,
   positionDamping: 4.6,
   lookDamping: 6.0,
   fovDamping: 5.0,
-  closeFov: 58,
-  shotFov: 62,
+  closeFov: 60,
+  shotFov: 60,
   broadcastFov: 54,
   ballLookAhead: 0.65,
   goalLookAhead: 1.8,
   velocityLookAhead: 0.12,
   maxVelocityLookAhead: 2.0,
   minHeight: 2.4,
-  maxX: 12.8,
-  maxZ: 30,
+  maxX: 16,
+  maxZ: 38,
+  minZoom: 0.78,
+  maxZoom: 1.55,
 });
 
 export const GOALKEEPER = Object.freeze({
@@ -301,11 +339,11 @@ export const PLAYER_NAMES = Object.freeze([
 
 // x/z positions for team 0. Team 1 is mirrored. One goalkeeper + four outfield.
 export const FORMATION = Object.freeze([
-  { role: 'GK', x: 0, z: -20.2 },
-  { role: 'DEF', x: -5.8, z: -10.5 },
-  { role: 'DEF', x: 5.8, z: -10.5 },
-  { role: 'MID', x: 0, z: -2.5 },
-  { role: 'FWD', x: 0, z: 7.5 },
+  { role: 'GK', x: 0, z: -26.0 },
+  { role: 'DEF', x: -7.4, z: -14.0 },
+  { role: 'DEF', x: 7.4, z: -14.0 },
+  { role: 'MID', x: 0, z: -3.0 },
+  { role: 'FWD', x: 0, z: 10.5 },
 ]);
 
 export const CELEBRATIONS = Object.freeze([
@@ -336,6 +374,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   commentaryLanguage: 'ar',
   haptics: true,
   camera: 'close',
+  cameraZoom: 1,
   debug: false,
   formation: '5v5',
   resolutionScale: 1,
@@ -359,12 +398,12 @@ export const I18N = Object.freeze({
     setup: 'جهّز ماتش الحومة', yourTeam: 'اختار فريقك', duration: 'مدة الماتش', minutes: 'دقائق', start: 'يلا نلعب', settings: 'الإعدادات',
     how: 'كيفاش نلعب', store: 'المتجر', missions: 'المهام', leaders: 'المتصدرين', language: 'اللغة', quality: 'جودة الرسوم',
     low: 'منخفضة', medium: 'متوسطة', high: 'عالية', sound: 'صوت المؤثرات', crowd: 'صوت الجمهور', commentary: 'تعليق صوتي تجريبي',
-    haptics: 'الاهتزاز', camera: 'الكاميرا', broadcast: 'بث', close: 'قريبة', editControls: 'تعديل أزرار اللمس', controlScale: 'حجم الأزرار',
+    haptics: 'الاهتزاز', camera: 'الكاميرا', cameraZoom: 'تقريب وبُعد الكاميرا', broadcast: 'بث', close: 'قريبة', editControls: 'تعديل أزرار اللمس', controlScale: 'حجم الأزرار',
     graphics: 'صورة وإضاءة', exposure: 'التعريض', saturation: 'تشبع الألوان', contrast: 'التباين', fogDensity: 'ضباب الشارع', resolutionScale: 'دقة الرندر',
     opacity: 'شفافية الأزرار', save: 'حفظ', resume: 'كمّل', quit: 'خروج للقائمة', pause: 'وقفة', pauseTitle: 'استراحة صغيرة',
     goal: 'goool!', scorer: 'المسجل', chooseCelebration: 'اختار احتفالك — ولا نختارو ليك', rematch: 'ماتش آخر', menu: 'القائمة الرئيسية',
     fulltime: 'صافرة النهاية', stats: 'إحصائيات الماتش', possession: 'الاستحواذ', shots: 'التسديدات', passes: 'التمريرات', fouls: 'الأخطاء',
-    reward: 'مكافأة الحومة', playerMatch: 'راجل الماتش', pass: 'باس', shoot: 'تسديد', sprint: 'جري', tackle: 'تدخل', chip: 'لوب',
+    reward: 'مكافأة الحومة', playerMatch: 'راجل الماتش', pass: 'باس', replay: 'إعادة', replaySkip: 'المس الشاشة للتخطي', skill: 'مهارة', jockey: 'ثبات', shield: 'حماية', shoot: 'تسديد', sprint: 'جري', tackle: 'تدخل', chip: 'لوب',
     stamina: 'الطاقة', loading: 'كنجهّزو الحومة…', tip: 'نصيحة: اضغط مطوّل على التسديد باش تزيد القوة، وحرّك العصا باش توجّه الكورة.',
     tutorial: 'أهلا بيك في حومتي', tutorialBody: 'حرّك بالعصا، مرّر بـ BAS، واضغط مطوّل على التسديد. على الكمبيوتر: WASD + Espace + E.',
     next: 'فهمت، يلا', skip: 'تخطى', rotate: 'دوّر الهاتف أفقًا لأحلى تجربة', continue: 'كمّل على كل',
@@ -376,12 +415,12 @@ export const I18N = Object.freeze({
     setup: 'Prépare le match', yourTeam: 'Choisis ton équipe', duration: 'Durée', minutes: 'min', start: 'Jouer', settings: 'Réglages',
     how: 'Comment jouer', store: 'Boutique', missions: 'Missions', leaders: 'Classement', language: 'Langue', quality: 'Qualité',
     low: 'Basse', medium: 'Moyenne', high: 'Haute', sound: 'Effets', crowd: 'Public', commentary: 'Commentaire audio expérimental',
-    haptics: 'Vibration', camera: 'Caméra', broadcast: 'Broadcast', close: 'Proche', editControls: 'Modifier les commandes', controlScale: 'Taille',
+    haptics: 'Vibration', camera: 'Caméra', cameraZoom: 'Zoom de la caméra', broadcast: 'Broadcast', close: 'Proche', editControls: 'Modifier les commandes', controlScale: 'Taille',
     graphics: 'Image et lumière', exposure: 'Exposition', saturation: 'Saturation', contrast: 'Contraste', fogDensity: 'Brouillard', resolutionScale: 'Échelle de rendu',
     opacity: 'Opacité', save: 'Sauver', resume: 'Continuer', quit: 'Quitter', pause: 'Pause', pauseTitle: 'Petite pause',
     goal: 'BUT !', scorer: 'Buteur', chooseCelebration: 'Choisis ta célébration', rematch: 'Revanche', menu: 'Menu principal',
     fulltime: 'Coup de sifflet final', stats: 'Statistiques', possession: 'Possession', shots: 'Tirs', passes: 'Passes', fouls: 'Fautes',
-    reward: 'Récompense', playerMatch: 'Homme du match', pass: 'Passe', shoot: 'Tir', sprint: 'Sprint', tackle: 'Tacle', chip: 'Loftée',
+    reward: 'Récompense', playerMatch: 'Homme du match', pass: 'Passe', replay: 'Ralenti', replaySkip: 'Touchez pour passer', skill: 'Dribble', jockey: 'Contenir', shield: 'Protéger', shoot: 'Tir', sprint: 'Sprint', tackle: 'Tacle', chip: 'Loftée',
     stamina: 'Énergie', loading: 'Le quartier arrive…', tip: 'Maintiens le tir pour la puissance et dirige avec le joystick.',
     tutorial: 'Bienvenue dans HOMTI', tutorialBody: 'Joystick pour courir, PASSE pour passer, maintien du TIR pour frapper. Clavier : WASD + Espace + E.',
     next: 'Compris', skip: 'Passer', rotate: 'Tourne ton téléphone en paysage', continue: 'Continuer quand même',
@@ -393,12 +432,12 @@ export const I18N = Object.freeze({
     setup: 'Set up your street match', yourTeam: 'Choose your team', duration: 'Match length', minutes: 'min', start: 'Let’s play', settings: 'Settings',
     how: 'How to play', store: 'Store', missions: 'Missions', leaders: 'Leaderboard', language: 'Language', quality: 'Graphics quality',
     low: 'Low', medium: 'Medium', high: 'High', sound: 'Effects', crowd: 'Crowd', commentary: 'Experimental voice commentary',
-    haptics: 'Haptics', camera: 'Camera', broadcast: 'Broadcast', close: 'Close', editControls: 'Edit touch controls', controlScale: 'Button size',
+    haptics: 'Haptics', camera: 'Camera', cameraZoom: 'Camera zoom', broadcast: 'Broadcast', close: 'Close', editControls: 'Edit touch controls', controlScale: 'Button size',
     graphics: 'Graphics and lighting', exposure: 'Exposure', saturation: 'Saturation', contrast: 'Contrast', fogDensity: 'Street fog', resolutionScale: 'Render scale',
     opacity: 'Button opacity', save: 'Save', resume: 'Resume', quit: 'Quit to menu', pause: 'Pause', pauseTitle: 'Take a breather',
     goal: 'GOOOL!', scorer: 'Scorer', chooseCelebration: 'Pick your celebration', rematch: 'Rematch', menu: 'Main menu',
     fulltime: 'Full time', stats: 'Match stats', possession: 'Possession', shots: 'Shots', passes: 'Passes', fouls: 'Fouls',
-    reward: 'Street reward', playerMatch: 'Player of the match', pass: 'PASS', shoot: 'SHOOT', sprint: 'RUN', tackle: 'TACKLE', chip: 'CHIP',
+    reward: 'Street reward', playerMatch: 'Player of the match', pass: 'PASS', replay: 'REPLAY', replaySkip: 'Tap to skip', skill: 'SKILL', jockey: 'JOCKEY', shield: 'SHIELD', shoot: 'SHOOT', sprint: 'RUN', tackle: 'TACKLE', chip: 'CHIP',
     stamina: 'Stamina', loading: 'Building the neighbourhood…', tip: 'Hold shoot for power and use the stick to aim your shot.',
     tutorial: 'Welcome to HOMTI', tutorialBody: 'Move with the stick, pass with PASS and hold SHOOT. Keyboard: WASD + Space + E.',
     next: 'Got it', skip: 'Skip', rotate: 'Rotate your phone for the best experience', continue: 'Continue anyway',
