@@ -1,6 +1,6 @@
 // Builds player and traffic cars. Output convention: metres, forward +Z, left +X, ground y=0.
 // Nodes: body, doorL, doorR (hinge pivots), steer, wheel0..3 (FL FR RL RR), disc0..3, caliper0..3, far (simplified whole car).
-import { io, clean, bakeScene, SRC, OUT, ktxDocument, fs, prune, transformMesh, joinPrimitives, simplifyPrimitive, MeshoptSimplifier } from './lib.mjs';
+import { io, clean, bakeScene, SRC, OUT, ktxDocument, fs, prune, transformMesh, joinPrimitives, simplifyPrimitive, MeshoptSimplifier, sharp } from './lib.mjs';
 import { writeOut } from './build-buildings.mjs';
 import { compactPrimitive, weldPrimitive, copyToDocument } from '@gltf-transform/functions';
 const only = process.argv.slice(2); const FX = [0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1]; // +X forward → +Z forward
@@ -33,11 +33,18 @@ const cnt = ps => ps.reduce((a, p) => a + p.getIndices().getCount() / 3, 0);
 function reduce(doc, ps, target, err) { const r = target / cnt(ps); if (r < 1) for (const p of ps) { weldPrimitive(p, { overwrite: true }); simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio: r, error: err }); } return ps; }
 const copyPrim = (doc, p) => { const q = p.clone(); for (const s of q.listSemantics()) q.setAttribute(s, q.getAttribute(s).clone()); q.setIndices(q.getIndices().clone()); return q; };
 async function brakeKit(doc, scale, key) { // artist-made disc and caliper of the concept car, normalised to rim radius 1
-  const d = await io.read(`${SRC}/carconcept/CarConcept.glb`); await clean(d); const ns = bakeScene(d); const pick = r => ns.filter(n => r.test(n.getName())).flatMap(n => n.getMesh().listPrimitives()); const disc = pick(/WheelRearLBrakeDisc/), pad = pick(/WheelRearLBrakePad/); const c = mid(bb(disc)); return { disc, pad, c, d };
+  const d = await io.read(`${SRC}/carconcept/CarConcept.glb`); await debrand(d); await clean(d); const ns = bakeScene(d); const pick = r => ns.filter(n => r.test(n.getName())).flatMap(n => n.getMesh().listPrimitives()); const disc = pick(/WheelRearLBrakeDisc/), pad = pick(/WheelRearLBrakePad/); const c = mid(bb(disc)); return { disc, pad, c, d };
+}
+/** the concept car's licence excludes the Khronos logos on its plate, calipers and tyres: replace them with our own mark */
+async function debrand(doc) {
+  const T = doc.getRoot().listTextures(), sz = T.map(t => t.getSize().join('x')); if (sz[3] !== '512x128' || sz[10] !== '1024x1024' || sz[11] !== '1024x1024') throw new Error('concept car textures changed: ' + sz);
+  T[3].setMimeType('image/png').setImage(await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="128"><rect width="512" height="128" fill="#07070b"/><text x="256" y="90" font-family="sans-serif" font-weight="700" font-size="74" letter-spacing="14" text-anchor="middle" fill="#fff">GHASAQ</text></svg>')).png().toBuffer());
+  T[10].setMimeType('image/png').setImage(await sharp({ create: { width: 64, height: 64, channels: 3, background: '#1e1e1e' } }).png().toBuffer());
+  const { data, info } = await sharp(Buffer.from(T[11].getImage())).removeAlpha().raw().toBuffer({ resolveWithObject: true }); for (let y = 0; y < 1024; y++) for (let x = 0; x < 1024; x++) { const dx = x - 512, dy = y - 512, r = Math.hypot(dx, dy); if (r > 450 && r < 503 && Math.abs(dy) < Math.abs(dx) * 0.62) data.set([128, 128, 255], (y * 1024 + x) * 3); } T[11].setMimeType('image/png').setImage(await sharp(data, { raw: info }).png().toBuffer());
 }
 const manFile = OUT + '/models/cars.json'; const man = fs.existsSync(manFile) ? JSON.parse(fs.readFileSync(manFile)) : {};
 async function car(name, o) {
-  const doc = await io.read(`${SRC}/${o.f}`); await clean(doc); const nodes = bakeScene(doc); const parts = { body: [], doorL: [], doorR: [], steer: [], w: [[], [], [], []], d: [[], [], [], []], c: [[], [], [], []] }; const mats = new Map(); if (o.center) { const b = bb(nodes.flatMap(n => n.getMesh().listPrimitives().map(p => float(doc, p)))); const c = mid(b); o.off = [-c[2], 0, c[0]]; }
+  const doc = await io.read(`${SRC}/${o.f}`); if (o.concept) await debrand(doc); await clean(doc); const nodes = bakeScene(doc); const parts = { body: [], doorL: [], doorR: [], steer: [], w: [[], [], [], []], d: [[], [], [], []], c: [[], [], [], []] }; const mats = new Map(); if (o.center) { const b = bb(nodes.flatMap(n => n.getMesh().listPrimitives().map(p => float(doc, p)))); const c = mid(b); o.off = [-c[2], 0, c[0]]; }
   const mat = (role, src) => { const k = role + '|' + (src?.getBaseColorTexture() ? src.getName() : role === 'PAINT' || role === 'GLASS' ? '' : src?.getName()); if (!mats.has(k)) { const m = src ? src.clone() : doc.createMaterial(); m.setName(role); mats.set(k, m); } return mats.get(k); };
   const whichWheel = c => (c[2] > 0 ? 0 : 2) + (c[0] > 0 ? 0 : 1);
   for (const n of nodes) for (const p0 of n.getMesh().listPrimitives()) {

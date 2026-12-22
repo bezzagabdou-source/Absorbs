@@ -1,0 +1,4 @@
+import { Fn, float, vec2, abs, exp } from './tsl.ts'; import type { PerspectiveCamera } from 'three/webgpu';
+type N = any; // eslint-disable-line
+/** AO comes out of a 5x5 noise pattern at half size: averaging exactly one pattern, without crossing depth edges, removes every dot */
+export function denoise(ao: N, depth: N, _normal: N, cam: PerspectiveCamera): N { const lin = (d: N): N => float(cam.near * cam.far).div(d.mul(cam.near - cam.far).add(cam.far)); return { sample: Fn(([uv]: N[]) => { const px = vec2(1).div(vec2(ao.size(0))); const z0 = lin(depth.sample(uv).r); const s = float(0).toVar(), w = float(0).toVar(); for (let x = -2; x <= 2; x++) for (let y = -2; y <= 2; y++) { const q = uv.add(px.mul(vec2(x, y))); const k = exp(abs(lin(depth.sample(q).r).sub(z0)).div(z0.mul(0.02).add(0.02)).negate()).add(0.0001); s.addAssign(ao.sample(q).r.mul(k)); w.addAssign(k); } return vec2(s.div(w), 0); }) }; }

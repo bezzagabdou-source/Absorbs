@@ -11,7 +11,7 @@
 | `hatch` | KESTREL GT-R | [Ace '11 - Low Poly model](https://sketchfab.com/3d-models/ace-11-low-poly-model-055ff8a21b8d4d279debca089e2fafcd) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | CC BY 4.0 | فصل الأبواب والعجلات والمكابح، طلاء جديد |
 | `coupe` | VANTA 77 | [JDM Sport '99 - Low Poly model](https://sketchfab.com/3d-models/jdm-sport-99-low-poly-model-6dd4ae19c454414d9eed2bc524515d78) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | CC BY 4.0 | فصل الأبواب والعجلات والمكابح، طلاء جديد |
 | `suv` | DUNE RANGER | [Bokaroo '67 - Low poly model](https://sketchfab.com/3d-models/bokaroo-67-low-poly-model-22015d1863d6455aa31cfd738b972c50) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | CC BY 4.0 | فصل الأبواب والعجلات والمكابح، طلاء جديد |
-| `super` | AZURE ONE | [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) | Eric Chadwick، © 2024 Darmstadt Graphics Group GmbH | CC BY 4.0 | تبسيط، طلاء جديد، دون شعارات Khronos (خارج الرخصة) |
+| `super` | AZURE ONE | [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) | Eric Chadwick، © 2024 Darmstadt Graphics Group GmbH | CC BY 4.0 | تبسيط، طلاء جديد، استُبدلت شعارات Khronos بعلامة GHASAQ لأن الرخصة تستثنيها |
 | `t_kiri` | مرور | [Kiri '86 - Low poly model](https://sketchfab.com/3d-models/kiri-86-low-poly-model-5c17c582ef9549798f694b660feea42a) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | CC BY 4.0 | تبسيط |
 | `t_taxi` | مرور | [Canyon '75 Taxi - Low poly model](https://sketchfab.com/3d-models/canyon-75-taxi-low-poly-model-9e8f92a215784f3d8aaaaeab1bef54c4) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | CC BY 4.0 | تبسيط |
 | `t_sedan` | مرور | [Fairheaven LT '80 - Low poly model](https://sketchfab.com/3d-models/fairheaven-lt-80-low-poly-model-e2678da920cc4be68dbc193727919ffb) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | CC BY 4.0 | تبسيط |
@@ -57,7 +57,6 @@
 | `picket` | سياج | [Green & white picket fence](https://sketchfab.com/3d-models/green-white-picket-fence-35858549c7e947e9859cd335f671f586) | Shuckwaffles | CC BY 4.0 | تبسيط |
 | `picnic` | طاولة | [Picnic Table - Low Poly](https://sketchfab.com/3d-models/picnic-table-low-poly-fe35acda3a5245da8459d1a062e28190) | Derek Flanagan | CC BY 4.0 | تبسيط |
 | `pole` | عمود كهرباء | [Utility Pole (PBR)](https://sketchfab.com/3d-models/utility-pole-pbr-92f4d3b0ef38472d8c1c62a28fe15135) | SLASH / RENDAR | CC BY 4.0 | تبسيط |
-| `signs` | لافتة قف | [Street Asset Pack](https://sketchfab.com/3d-models/street-asset-pack-f3eb47d02e2e4ab290e66752fa354b48) | vmatthew | CC BY 4.0 | تبسيط |
 | `lamp_park` | مصباح الحديقة | [Street Lamp 01](https://polyhaven.com/a/street_lamp_01) | Josh Dean | CC0 | تبسيط |
 | `can` | سلة | [Metal Trash Can](https://polyhaven.com/a/metal_trash_can) | GurJas Studios | CC0 | تبسيط |
 | `seat` | مقعد | [Modular Street Seating](https://polyhaven.com/a/modular_street_seating) | Stuart Attenborrow | CC0 | تبسيط |
