@@ -1,0 +1,2 @@
+import { defineConfig } from 'vite';
+export default defineConfig({ base: './', server: { host: '0.0.0.0', port: 5180, allowedHosts: true }, preview: { host: '0.0.0.0', port: 5181, allowedHosts: true }, build: { target: 'es2022', chunkSizeWarningLimit: 4000, rollupOptions: { output: { manualChunks: id => (id.includes('rapier') ? 'physics' : id.includes('node_modules/three') ? 'three' : undefined) } } } });

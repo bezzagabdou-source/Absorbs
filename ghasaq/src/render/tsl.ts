@@ -1,0 +1,5 @@
+// three/tsl with its generic types erased: the runtime is dynamic and the published types reject valid scalar/vector mixes.
+import * as T from 'three/tsl';
+type N = any; // eslint-disable-line
+const t = T as N;
+export const { Fn, uniform, vec2, vec3, vec4, ivec2, float, int, texture, textureLoad, cubeTexture, uv, attribute, positionWorld, positionLocal, positionGeometry, normalWorld, normalLocal, normalMap, normalView, normalGeometry, cameraPosition, cameraViewMatrix, cameraProjectionMatrix, mix, smoothstep, clamp, max, min, dot, cross, normalize, pow, exp, sin, cos, atan, asin, fract, floor, abs, length, step, reflect, screenUV, varying, varyingProperty, select, instanceIndex, vertexIndex, pass, mrt, output, renderOutput, mod } = t as Record<string, N>;
