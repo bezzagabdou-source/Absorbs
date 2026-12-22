@@ -1,0 +1,77 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.5",
+  "Category": "OpenWorld",
+  "Description": "El Bahdja: Native 3D Open-World Action & Driving Game set in Algiers (Maqam Echahid, El Madania, Belouizdad, Casbah, Djamaa el Djazair).",
+  "Modules": [
+    {
+      "Name": "ElBahdjaCore",
+      "Type": "Runtime",
+      "LoadingPhase": "PreDefault"
+    },
+    {
+      "Name": "ElBahdja",
+      "Type": "Runtime",
+      "LoadingPhase": "Default",
+      "AdditionalDependencies": [
+        "Engine",
+        "CoreUObject",
+        "EnhancedInput",
+        "ChaosVehicles",
+        "Niagara",
+        "UMG",
+        "ProceduralMeshComponent",
+        "RenderCore",
+        "RHI"
+      ]
+    }
+  ],
+  "Plugins": [
+    {
+      "Name": "ChaosVehiclesPlugin",
+      "Enabled": true
+    },
+    {
+      "Name": "EnhancedInput",
+      "Enabled": true
+    },
+    {
+      "Name": "Niagara",
+      "Enabled": true
+    },
+    {
+      "Name": "Metasound",
+      "Enabled": true
+    },
+    {
+      "Name": "ProceduralMeshComponent",
+      "Enabled": true
+    },
+    {
+      "Name": "GLTFImporter",
+      "Enabled": true
+    },
+    {
+      "Name": "PythonScriptPlugin",
+      "Enabled": true
+    },
+    {
+      "Name": "ModelingToolsEditorMode",
+      "Enabled": true,
+      "TargetAllowList": [
+        "Editor"
+      ]
+    },
+    {
+      "Name": "PCG",
+      "Enabled": true
+    }
+  ],
+  "TargetPlatforms": [
+    "Windows",
+    "Linux",
+    "Mac",
+    "IOS",
+    "Android"
+  ]
+}

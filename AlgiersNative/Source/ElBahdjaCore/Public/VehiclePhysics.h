@@ -1,0 +1,151 @@
+#pragma once
+
+#include "AlgiersWorldData.h"
+#include "CoreMath.h"
+#include "VehicleSpecs.h"
+#include <array>
+
+namespace ElBahdja::Core
+{
+
+struct VehicleControlInput
+{
+    float throttle       = 0.0f; // [0..1]
+    float brake          = 0.0f; // [0..1]
+    float steer          = 0.0f; // [-1 left .. +1 right]
+    bool  handbrake      = false;
+    bool  wheelieLean    = false; // TMAX rider weight-back
+    bool  windscreenUp   = false;
+    bool  windscreenDown = false;
+    bool  horn           = false;
+    bool  headlights     = true;
+};
+
+struct TMAXState
+{
+    Vec3  position{0.0f, 0.0f, 0.0f};
+    Vec3  velocity{0.0f, 0.0f, 0.0f};
+    float yawRad             = 0.0f;  // 0 = facing -Z (North toward Bay of Algiers)
+    float yawRate            = 0.0f;
+    float leanRad            = 0.0f;  // Positive = lean right
+    float leanRate           = 0.0f;
+    float pitchRad           = 0.0f;  // Positive = nose up (wheelie / uphill)
+    float pitchRate          = 0.0f;
+    float wheelieAngleRad    = 0.0f;
+    float steerVisualRad     = 0.0f;
+    float counterSteerOffset = 0.0f;
+
+    float frontWheelSpinRad  = 0.0f;
+    float rearWheelSpinRad   = 0.0f;
+    float frontForkCompM     = 0.025f;
+    float rearShockCompM     = 0.028f;
+    float windscreenLift01   = 0.35f; // 0..1 maps to 0..110 mm
+
+    float engineRPM          = 1250.0f;
+    float cvtRatio           = 2.42f;
+    float speedMs            = 0.0f;
+    float speedKmh           = 0.0f;
+    float slipRatio          = 0.0f;
+    float exhaustHeat01      = 0.1f;
+    bool  grounded           = true;
+    bool  absActive          = false;
+    bool  drifting           = false;
+    bool  brakeLightOn       = false;
+    bool  headlightsOn       = true;
+    bool  collidedThisStep   = false;
+    float impactSpeedMs      = 0.0f;
+    AlgerianLicensePlate plate;
+};
+
+class ELBAHDJA_API TMAXSimulator
+{
+public:
+    explicit TMAXSimulator(const TMAXSpec& spec = TMAXSpec{});
+
+    void Reset(const Vec3& pos, float yawRad, const AlgiersWorldData& world);
+    void Step(const VehicleControlInput& input, const AlgiersWorldData& world, float dt);
+
+    // Evaluates realistic 562cc parallel-twin torque curve (Nm) at given RPM
+    float EvaluateEngineTorqueNm(float rpm) const noexcept;
+
+    const TMAXSpec& GetSpec() const noexcept { return spec_; }
+    const TMAXState& GetState() const noexcept { return state_; }
+    TMAXState& MutableState() noexcept { return state_; }
+
+private:
+    void Substep(const VehicleControlInput& input, const AlgiersWorldData& world, float h);
+    TMAXSpec spec_;
+    TMAXState state_;
+};
+
+struct CarWheelState
+{
+    Vec3  localAnchor;
+    float compression01 = 0.25f;
+    float compressionVel = 0.0f;
+    float steerRad = 0.0f;
+    float spinRad = 0.0f;
+    float angularVel = 0.0f;
+    float slipAngleRad = 0.0f;
+    float slipRatio = 0.0f;
+    float normalLoadN = 2800.0f;
+    bool  grounded = true;
+    bool  skidding = false;
+};
+
+struct CarState
+{
+    Vec3  position{0.0f, 0.0f, 0.0f};
+    Vec3  velocity{0.0f, 0.0f, 0.0f};
+    float yawRad           = 0.0f;
+    float yawRate          = 0.0f;
+    float bodyPitchRad     = 0.0f;
+    float bodyRollRad      = 0.0f;
+    float terrainPitchRad  = 0.0f;
+    float terrainRollRad   = 0.0f;
+
+    int   gear             = 1;      // -1=R, 0=N, 1..6=Forward
+    float shiftCooldownS   = 0.0f;
+    float engineRPM        = 820.0f;
+    float speedMs          = 0.0f;
+    float speedKmh         = 0.0f;
+    float lateralSpeedMs   = 0.0f;
+    float steerInputSmoothed = 0.0f;
+
+    bool  grounded         = true;
+    bool  absActive        = false;
+    bool  drifting         = false;
+    bool  brakeLightsOn    = false;
+    bool  reverseLightsOn  = false;
+    bool  headlightsOn     = true;
+    bool  collidedThisStep = false;
+    float impactSpeedMs    = 0.0f;
+    float tireSqueal01     = 0.0f;
+
+    // 0: FL, 1: FR, 2: RL, 3: RR
+    std::array<CarWheelState, 4> wheels{};
+    AlgerianLicensePlate plate;
+};
+
+class ELBAHDJA_API CarSimulator
+{
+public:
+    explicit CarSimulator(const CarSpec& spec);
+
+    void Reset(const Vec3& pos, float yawRad, const AlgiersWorldData& world);
+    void Step(const VehicleControlInput& input, const AlgiersWorldData& world, float dt);
+
+    static float PacejkaMagicFormula(float slip, float B, float C, float D, float E) noexcept;
+    float EvaluateEngineTorqueNm(float rpm) const noexcept;
+
+    const CarSpec& GetSpec() const noexcept { return spec_; }
+    const CarState& GetState() const noexcept { return state_; }
+    CarState& MutableState() noexcept { return state_; }
+
+private:
+    void Substep(const VehicleControlInput& input, const AlgiersWorldData& world, float h);
+    CarSpec spec_;
+    CarState state_;
+};
+
+} // namespace ElBahdja::Core
