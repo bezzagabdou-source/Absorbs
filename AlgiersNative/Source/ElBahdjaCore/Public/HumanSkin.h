@@ -1195,18 +1195,18 @@ inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneGlobalPoses(
         // v12.0.0: Realistic seated cafe / TMAX 560 / Car Driver kinematics with LIVE steering hands!
         const float steer = Clamp(p.turnBankRad, -0.75f, 0.75f);
         const bool isSteering = (p.rightArm != RightArmAction::SipTea && std::abs(steer) > 0.0001f) || (p.crouch01 > 0.25f);
-        const float seatDrop = (p.crouch01 > 0.5f) ? -0.27f : -0.22f; // crouch01>0.5 = lowered inside car seat (zero roof clip!)
+        const float seatDrop = (p.crouch01 > 0.5f) ? -0.27f : -0.242f; // Flush seated hip contact on velvet & terrace chairs!
         rootOffset.y = seatDrop * H;
-        localRot[LBS_SPINE]   = LbsMat4::RotX((isSteering ? -0.09f : -0.04f) + 0.012f * breath) * LbsMat4::RotZ(steer * 0.14f);
-        localRot[LBS_CHEST]   = LbsMat4::RotX(isSteering ? -0.06f : -0.02f) * LbsMat4::RotY(steer * 0.10f);
-        localRot[LBS_HEAD]    = LbsMat4::RotY(Clamp(p.headYawRad + steer * 0.35f, -0.65f, 0.65f) + 0.04f * std::sin(t * 0.65f))
-                              * LbsMat4::RotX(isSteering ? 0.08f : 0.0f);
-        localRot[LBS_THIGH_L] = LbsMat4::RotZ(-0.09f) * LbsMat4::RotX(1.44f);
-        localRot[LBS_SHIN_L]  = LbsMat4::RotX(-1.38f);
-        localRot[LBS_FOOT_L]  = LbsMat4::RotX(-0.04f);
-        localRot[LBS_THIGH_R] = LbsMat4::RotZ( 0.09f) * LbsMat4::RotX(1.44f);
-        localRot[LBS_SHIN_R]  = LbsMat4::RotX(-1.38f);
-        localRot[LBS_FOOT_R]  = LbsMat4::RotX(-0.04f);
+        localRot[LBS_SPINE]   = LbsMat4::RotX((isSteering ? -0.09f : -0.02f) + 0.012f * breath) * LbsMat4::RotZ(steer * 0.14f);
+        localRot[LBS_CHEST]   = LbsMat4::RotX(isSteering ? -0.06f : -0.01f) * LbsMat4::RotY(steer * 0.10f);
+        localRot[LBS_HEAD]    = LbsMat4::RotY(Clamp(p.headYawRad + steer * 0.35f, -0.65f, 0.65f) + 0.05f * std::sin(t * 0.72f))
+                              * LbsMat4::RotX(isSteering ? 0.08f : 0.02f);
+        localRot[LBS_THIGH_L] = LbsMat4::RotZ(-0.08f) * LbsMat4::RotX(1.48f);
+        localRot[LBS_SHIN_L]  = LbsMat4::RotX(-1.46f);
+        localRot[LBS_FOOT_L]  = LbsMat4::RotX(-0.02f);
+        localRot[LBS_THIGH_R] = LbsMat4::RotZ( 0.08f) * LbsMat4::RotX(1.48f);
+        localRot[LBS_SHIN_R]  = LbsMat4::RotX(-1.46f);
+        localRot[LBS_FOOT_R]  = LbsMat4::RotX(-0.02f);
         if (p.rightArm == RightArmAction::SipTea)
         {
             localRot[LBS_UPARM_L]   = LbsMat4::RotZ( 0.12f) * LbsMat4::RotX(0.42f);
@@ -1235,21 +1235,21 @@ inline std::array<LbsMat4, kLbsBoneCount> SolveHumanBoneGlobalPoses(
     }
     else
     {
-        const float hipAmp  = Lerp(0.44f, 0.80f, sp) * mv * d;
-        const float kneeAmp = Lerp(0.58f, 1.05f, sp) * mv * d;
-        const float armAmp  = Lerp(0.38f, 0.78f, sp) * mv * (0.45f + 0.55f * d);
-        const float idleSway = (1.0f - mv) * 0.014f * std::sin(t * 1.15f);
+        const float hipAmp  = Lerp(0.46f, 0.88f, sp) * mv * d;
+        const float kneeAmp = Lerp(0.60f, 1.12f, sp) * mv * d;
+        const float armAmp  = Lerp(0.42f, 0.86f, sp) * mv * (0.45f + 0.55f * d);
+        const float idleSway = (1.0f - mv) * 0.012f * std::sin(t * 1.15f);
 
-        // Pelvis bob, deep authentic tactical crouch/cover drop, athletic weight shift at idle, lift on jump
-        rootOffset.y = (std::abs(sL) * Lerp(0.018f, 0.034f, sp) * mv * d
-                        - 0.015f * sp * mv
-                        + 0.0035f * breath
+        // Athletic pelvis bob, crisp tactical crouch drop, smooth jump tuck & subtle weight shift at idle
+        rootOffset.y = (std::abs(sL) * Lerp(0.020f, 0.040f, sp) * mv * d
+                        - 0.014f * sp * mv
+                        + 0.0040f * breath
                         - 0.185f * cr
-                        + 0.055f * jt) * H;
-        rootOffset.x = (1.0f - mv) * 0.008f * std::sin(t * 0.85f);
+                        + 0.072f * jt) * H;
+        rootOffset.x = (1.0f - mv) * 0.007f * std::sin(t * 0.85f);
 
-        localRot[LBS_PELVIS] = LbsMat4::RotY(0.068f * sL * mv * d - 0.12f * cr * (1.0f - mv))
-                             * LbsMat4::RotZ(idleSway + 0.025f * cL * mv * d + Clamp(p.turnBankRad * 0.25f, -0.06f, 0.06f));
+        localRot[LBS_PELVIS] = LbsMat4::RotY(0.076f * sL * mv * d - 0.12f * cr * (1.0f - mv))
+                             * LbsMat4::RotZ(idleSway + 0.028f * cL * mv * d + Clamp(p.turnBankRad * 0.28f, -0.07f, 0.07f));
 
         // Combat/smoking expressive upper-body modifiers
         float extraTwist = 0.0f;

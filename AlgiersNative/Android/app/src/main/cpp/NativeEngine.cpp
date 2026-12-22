@@ -2003,12 +2003,12 @@ void NativeEngine::BuildStaticWorldMeshes()
                 switch (surf)
                 {
                     case Core::SurfaceType::PlazaMarble:      wPlaza = 1.0f; break;
-                    case Core::SurfaceType::Asphalt:          wAsph  = 1.0f; y -= 0.24f; break;
+                    case Core::SurfaceType::Asphalt:          wAsph  = 1.0f; y -= 0.055f; break;
                     case Core::SurfaceType::CasbahLimestone:  wRock  = 0.72f; wPlaza = 0.28f; break;
-                    case Core::SurfaceType::ConcreteSidewalk: wPlaza = 0.85f; wRock  = 0.15f; y -= 0.10f; break;
+                    case Core::SurfaceType::ConcreteSidewalk: wPlaza = 0.85f; wRock  = 0.15f; y -= 0.020f; break;
                     case Core::SurfaceType::GardenSoil:       wGrass = 1.0f; break;
-                    case Core::SurfaceType::SpeedBumpRubber:  wAsph  = 1.0f; y -= 0.24f; break;
-                    case Core::SurfaceType::BayWater:         wRock  = 1.0f; y -= 0.35f; break;
+                    case Core::SurfaceType::SpeedBumpRubber:  wAsph  = 1.0f; y -= 0.055f; break;
+                    case Core::SurfaceType::BayWater:         wRock  = 1.0f; y -= 0.25f; break;
                 }
                 if (z < -348.0f && z > -400.0f && surf != Core::SurfaceType::Asphalt)
                 {
@@ -2156,26 +2156,26 @@ void NativeEngine::BuildStaticWorldMeshes()
                     return {px, world_.SampleTerrainHeight(px, pz) + lift, pz};
                 };
 
-                const Vec3 aL = roadPt(x0 - right.x * hw0, z0 - right.y * hw0, 0.14f);
-                const Vec3 aR = roadPt(x0 + right.x * hw0, z0 + right.y * hw0, 0.14f);
-                const Vec3 bR = roadPt(x1 + right.x * hw1, z1 + right.y * hw1, 0.14f);
-                const Vec3 bL = roadPt(x1 - right.x * hw1, z1 - right.y * hw1, 0.14f);
+                const Vec3 aL = roadPt(x0 - right.x * hw0, z0 - right.y * hw0, 0.035f);
+                const Vec3 aR = roadPt(x0 + right.x * hw0, z0 + right.y * hw0, 0.035f);
+                const Vec3 bR = roadPt(x1 + right.x * hw1, z1 + right.y * hw1, 0.035f);
+                const Vec3 bL = roadPt(x1 - right.x * hw1, z1 - right.y * hw1, 0.035f);
                 const float v0 = distAccum * 0.14f;
                 const float v1 = (distAccum + segLen / subs) * 0.14f;
 
                 AppendQuad(rvAsph, riAsph, aL, aR, bR, bL, {0, 1, 0},
                            {0.0f, v0}, {1.6f, v0}, {1.6f, v1}, {0.0f, v1}, {1.0f, 1.0f, 1.0f});
 
-                // Sidewalk concrete borders on both edges + solid -0.65m vertical ground skirts (ZERO floating roads!)
+                // Sidewalk concrete borders on both edges + solid -0.72m vertical ground skirts (ZERO floating roads!)
                 const float sw = 1.65f;
-                const Vec3 lOut0 = roadPt(x0 - right.x * (hw0 + sw), z0 - right.y * (hw0 + sw), 0.25f);
-                const Vec3 lIn0  = roadPt(x0 - right.x * hw0,        z0 - right.y * hw0,        0.25f);
-                const Vec3 lIn1  = roadPt(x1 - right.x * hw1,        z1 - right.y * hw1,        0.25f);
-                const Vec3 lOut1 = roadPt(x1 - right.x * (hw1 + sw), z1 - right.y * (hw1 + sw), 0.25f);
-                const Vec3 rIn0  = roadPt(x0 + right.x * hw0,        z0 + right.y * hw0,        0.25f);
-                const Vec3 rOut0 = roadPt(x0 + right.x * (hw0 + sw), z0 + right.y * (hw0 + sw), 0.25f);
-                const Vec3 rOut1 = roadPt(x1 + right.x * (hw1 + sw), z1 + right.y * (hw1 + sw), 0.25f);
-                const Vec3 rIn1  = roadPt(x1 + right.x * hw1,        z1 + right.y * hw1,        0.25f);
+                const Vec3 lOut0 = roadPt(x0 - right.x * (hw0 + sw), z0 - right.y * (hw0 + sw), 0.125f);
+                const Vec3 lIn0  = roadPt(x0 - right.x * hw0,        z0 - right.y * hw0,        0.125f);
+                const Vec3 lIn1  = roadPt(x1 - right.x * hw1,        z1 - right.y * hw1,        0.125f);
+                const Vec3 lOut1 = roadPt(x1 - right.x * (hw1 + sw), z1 - right.y * (hw1 + sw), 0.125f);
+                const Vec3 rIn0  = roadPt(x0 + right.x * hw0,        z0 + right.y * hw0,        0.125f);
+                const Vec3 rOut0 = roadPt(x0 + right.x * (hw0 + sw), z0 + right.y * (hw0 + sw), 0.125f);
+                const Vec3 rOut1 = roadPt(x1 + right.x * (hw1 + sw), z1 + right.y * (hw1 + sw), 0.125f);
+                const Vec3 rIn1  = roadPt(x1 + right.x * hw1,        z1 + right.y * hw1,        0.125f);
                 // Top walk surfaces
                 AppendQuad(rvCurb, riCurb, lOut0, lIn0, lIn1, lOut1,
                            {0, 1, 0}, {0, 0}, {1, 0}, {1, 1}, {0, 1}, cCurb);
@@ -2187,7 +2187,7 @@ void NativeEngine::BuildStaticWorldMeshes()
                            {right.x, 0, right.y}, {0, 0}, {1, 0}, {1, 1}, {0, 1}, cCurbSide);
                 AppendQuad(rvCurb, riCurb, aR, rIn0, rIn1, bR,
                            {-right.x, 0, -right.y}, {0, 0}, {1, 0}, {1, 1}, {0, 1}, cCurbSide);
-                // Outer -0.65m concrete retaining skirts anchored solidly into Algiers slopes!
+                // Outer -0.72m concrete retaining skirts anchored solidly into Algiers slopes!
                 AppendQuad(rvCurb, riCurb, lOut0 - Vec3{0, 0.72f, 0}, lOut0, lOut1, lOut1 - Vec3{0, 0.72f, 0},
                            {-right.x, 0, -right.y}, {0, 0}, {1, 0}, {1, 1}, {0, 1}, cCurbSide);
                 AppendQuad(rvCurb, riCurb, rOut0, rOut0 - Vec3{0, 0.72f, 0}, rOut1 - Vec3{0, 0.72f, 0}, rOut1,
@@ -2200,10 +2200,10 @@ void NativeEngine::BuildStaticWorldMeshes()
                 {
                     const float off = static_cast<float>(side) * cSep;
                     AppendQuad(rvLines, riLines,
-                               roadPt(x0 + right.x * (off - cW), z0 + right.y * (off - cW), 0.21f),
-                               roadPt(x0 + right.x * (off + cW), z0 + right.y * (off + cW), 0.21f),
-                               roadPt(x1 + right.x * (off + cW), z1 + right.y * (off + cW), 0.21f),
-                               roadPt(x1 + right.x * (off - cW), z1 + right.y * (off - cW), 0.21f),
+                               roadPt(x0 + right.x * (off - cW), z0 + right.y * (off - cW), 0.052f),
+                               roadPt(x0 + right.x * (off + cW), z0 + right.y * (off + cW), 0.052f),
+                               roadPt(x1 + right.x * (off + cW), z1 + right.y * (off + cW), 0.052f),
+                               roadPt(x1 + right.x * (off - cW), z1 + right.y * (off - cW), 0.052f),
                                {0, 1, 0}, {0, 0}, {1, 0}, {1, 1}, {0, 1}, cWhite);
                 }
                 if ((static_cast<int>(distAccum / 4.2f) & 1) == 0)
@@ -2213,10 +2213,10 @@ void NativeEngine::BuildStaticWorldMeshes()
                     {
                         const float lOff = static_cast<float>(side) * (Lerp(hw0, hw1, 0.5f) * 0.52f);
                         AppendQuad(rvLines, riLines,
-                                   roadPt(x0 + right.x * (lOff - lw), z0 + right.y * (lOff - lw), 0.21f),
-                                   roadPt(x0 + right.x * (lOff + lw), z0 + right.y * (lOff + lw), 0.21f),
-                                   roadPt(x1 + right.x * (lOff + lw), z1 + right.y * (lOff + lw), 0.21f),
-                                   roadPt(x1 + right.x * (lOff - lw), z1 + right.y * (lOff - lw), 0.21f),
+                                   roadPt(x0 + right.x * (lOff - lw), z0 + right.y * (lOff - lw), 0.052f),
+                                   roadPt(x0 + right.x * (lOff + lw), z0 + right.y * (lOff + lw), 0.052f),
+                                   roadPt(x1 + right.x * (lOff + lw), z1 + right.y * (lOff + lw), 0.052f),
+                                   roadPt(x1 + right.x * (lOff - lw), z1 + right.y * (lOff - lw), 0.052f),
                                    {0, 1, 0}, {0, 0}, {1, 0}, {1, 1}, {0, 1}, cWhite);
                     }
                 }
@@ -2238,7 +2238,7 @@ void NativeEngine::BuildStaticWorldMeshes()
             const float off = -sb.widthM * 0.5f + (i + 0.5f) * sw;
             const float px = sb.center.x + right.x * off;
             const float pz = sb.center.z + right.y * off;
-            const float py = world_.SampleTerrainHeight(px, pz) + 0.14f;
+            const float py = world_.SampleTerrainHeight(px, pz) + 0.040f;
             auto& dstV = (i % 2 == 0) ? rvDodY : rvDodB;
             auto& dstI = (i % 2 == 0) ? riDodY : riDodB;
             const Vec3 col = (i % 2 == 0) ? cYellow : cBlack;
@@ -4854,30 +4854,43 @@ void NativeEngine::StepSimulation(float dt)
     if (cbEv.meleeWhoosh) PushAudio(AE_KRONDARI_SLASH);
     if (cbEv.hasMeleeHitFrame)
     {
-        // Crisp steel glint spark along Krondari slash arc + lethal close-range melee hit check!
-        const Vec3 hp = cbEv.lastMelee.origin + cbEv.lastMelee.forward * 1.05f;
+        // v13.3.0: Crisp forward melee lunge + twin steel-glint arc sparks + generous reliable multi-target slash cone!
         const Vec3 mFwd = cbEv.lastMelee.forward.Normalized();
-        for (int k = 0; k < 6; ++k)
+        {
+            auto& hmsL = hero_.MutableState();
+            Vec3 lungePos = hmsL.position + mFwd * 0.30f;
+            Vec3 zeroV{0, 0, 0}; float lImp = 0.0f;
+            if (!ResolveCircleBarriers(lungePos, zeroV, 0.45f, lImp))
+            {
+                hmsL.position.x = lungePos.x;
+                hmsL.position.z = lungePos.z;
+                hmsL.position.y = world_.SampleTerrainHeight(lungePos.x, lungePos.z);
+            }
+        }
+        const Vec3 hp = cbEv.lastMelee.origin + mFwd * 1.15f;
+        for (int k = 0; k < 10; ++k)
         {
             FxParticle p;
-            p.pos = hp;
-            p.vel = {RandRange(fxRng_, -1.4f, 1.4f), RandRange(fxRng_, 0.2f, 1.2f), RandRange(fxRng_, -1.4f, 1.4f)};
-            p.color = {0.95f, 0.98f, 1.0f};
-            p.alpha = 0.9f; p.size = 0.055f; p.life = 0.14f; p.softness = 1.9f; p.additive = true;
+            p.pos = hp + Vec3{RandRange(fxRng_, -0.22f, 0.22f), RandRange(fxRng_, -0.08f, 0.16f), RandRange(fxRng_, -0.22f, 0.22f)};
+            p.vel = mFwd * RandRange(fxRng_, 0.6f, 2.2f) + Vec3{RandRange(fxRng_, -1.8f, 1.8f), RandRange(fxRng_, 0.25f, 1.4f), RandRange(fxRng_, -1.8f, 1.8f)};
+            p.color = (k < 6) ? Vec3{0.96f, 0.98f, 1.0f} : Vec3{1.0f, 0.80f, 0.40f};
+            p.alpha = 0.92f; p.size = 0.062f; p.life = 0.16f; p.softness = 1.9f; p.additive = true;
             fxParticles_.push_back(p);
         }
+        bool anySlashHit = false;
         // Check Krondari blade hit on armed rival gang bots
         for (auto& rv : missionRivals_)
         {
             if (!rv.active || rv.isDead) continue;
             const Vec3 to = rv.pos - hero_.GetState().position;
             const float d = LengthXZ(to);
-            if (d < 3.05f && (d < 0.6f || (to.x * mFwd.x + to.z * mFwd.z) / d > 0.22f))
+            if (d < 3.25f && (d < 0.7f || (to.x * mFwd.x + to.z * mFwd.z) / d > 0.12f))
             {
-                rv.hp -= 58.0f;
-                rv.staggerTimerS = 0.42f;
-                activeRivalFlashT_ = 0.28f;
-                hitMarkerTimerS_ = 0.24f;
+                rv.hp -= 66.0f;
+                rv.staggerTimerS = 0.48f;
+                activeRivalFlashT_ = 0.30f;
+                hitMarkerTimerS_ = 0.26f;
+                anySlashHit = true;
                 SpawnImpactSparksAndDust(rv.pos + Vec3{0, 1.15f, 0}, mFwd * -1.0f, true);
                 PushAudio(AE_HIT_CONFIRM);
                 if (rv.hp <= 0.0f)
@@ -4886,7 +4899,7 @@ void NativeEngine::StepSimulation(float dt)
                     rv.fall01 = 0.0f;
                     rv.deadTimerS = 28.0f;
                     rv.fallDirSign = 1.0f;
-                    killMarkerTimerS_ = 0.42f;
+                    killMarkerTimerS_ = 0.46f;
                     ++totalKills_;
                     PushAudio(AE_KILL_CONFIRM);
                     missions_.NotifyRivalDefeated();
@@ -4895,19 +4908,24 @@ void NativeEngine::StepSimulation(float dt)
                 }
             }
         }
-        // Check Krondari blade hit on nearby NPCs / criminals / police
+        // Check Krondari blade hit on ALL nearby NPCs / criminals / police inside swing arc!
         for (auto& np : npcs_)
         {
             if (np.combatState == AlgerianNpc::CombatState::Dying ||
-                np.combatState == AlgerianNpc::CombatState::Dead) continue;
+                np.combatState == AlgerianNpc::CombatState::Dead ||
+                np.isPraying) continue;
             const Vec3 to = np.pos - hero_.GetState().position;
             const float d = LengthXZ(to);
-            if (d < 2.95f && (d < 0.6f || (to.x * mFwd.x + to.z * mFwd.z) / d > 0.25f))
+            if (d < 3.15f && (d < 0.7f || (to.x * mFwd.x + to.z * mFwd.z) / d > 0.14f))
             {
-                DamageNpc(np, 68.0f, np.pos + Vec3{0, 1.15f, 0}, mFwd, false);
-                BroadcastGunshotPanic(hero_.GetState().position, 18.0f);
-                break;
+                DamageNpc(np, 78.0f, np.pos + Vec3{0, 1.15f, 0}, mFwd, false);
+                anySlashHit = true;
             }
+        }
+        if (anySlashHit)
+        {
+            camShake_ = std::min(0.28f, camShake_ + 0.065f);
+            BroadcastGunshotPanic(hero_.GetState().position, 18.0f);
         }
     }
     if (in.pendingWeaponSlot == 2 && voiceCooldownS_ <= 0.0f)
@@ -4948,13 +4966,13 @@ void NativeEngine::StepSimulation(float dt)
             const Vec3 headC = rv.pos + Vec3{0.0f, 1.58f, 0.0f};
             const Vec3 bodyC = rv.pos + Vec3{0.0f, 1.00f, 0.0f};
             const float th = (headC - ro).Dot(rd);
-            if (th > 0.35f && th < bestHitT && ((headC - ro) - rd * th).LengthSq() < 0.28f * 0.28f)
+            if (th > 0.35f && th < bestHitT && ((headC - ro) - rd * th).LengthSq() < 0.34f * 0.34f)
             {
                 bestHitT = th; hitRivalIdx = ri; hitNpcIdx = -1; bestHeadshot = true; bestHitPos = ro + rd * th;
                 continue;
             }
             const float tb = (bodyC - ro).Dot(rd);
-            if (tb > 0.35f && tb < bestHitT && ((bodyC - ro) - rd * tb).LengthSq() < 0.62f * 0.62f)
+            if (tb > 0.35f && tb < bestHitT && ((bodyC - ro) - rd * tb).LengthSq() < 0.72f * 0.72f)
             {
                 bestHitT = tb; hitRivalIdx = ri; hitNpcIdx = -1; bestHeadshot = false; bestHitPos = ro + rd * tb;
             }
@@ -4971,13 +4989,13 @@ void NativeEngine::StepSimulation(float dt)
             const Vec3 headC = np.pos + Vec3{0.0f, headY, 0.0f};
             const Vec3 bodyC = np.pos + Vec3{0.0f, bodyY, 0.0f};
             const float th = (headC - ro).Dot(rd);
-            if (th > 0.35f && th < bestHitT && ((headC - ro) - rd * th).LengthSq() < 0.28f * 0.28f)
+            if (th > 0.35f && th < bestHitT && ((headC - ro) - rd * th).LengthSq() < 0.33f * 0.33f)
             {
                 bestHitT = th; hitNpcIdx = static_cast<int>(ni); hitRivalIdx = -1; bestHeadshot = true; bestHitPos = ro + rd * th;
                 continue;
             }
             const float tb = (bodyC - ro).Dot(rd);
-            const float bodyR = isDucking ? 0.56f : 0.52f;
+            const float bodyR = isDucking ? 0.60f : 0.58f;
             if (tb > 0.35f && tb < bestHitT && ((bodyC - ro) - rd * tb).LengthSq() < bodyR * bodyR)
             {
                 bestHitT = tb; hitNpcIdx = static_cast<int>(ni); hitRivalIdx = -1; bestHeadshot = false; bestHitPos = ro + rd * tb;
@@ -8189,29 +8207,30 @@ void NativeEngine::InitAlgerianNpcs()
         mus.isStageMusician = true;
         npcs_.push_back(mus);
 
-        // 3. 5 Patrons seated EXACTLY on actual velvet chairs (cx = tx ± 0.94, cz = tz) facing the exact marble table!
+        // 3. 5 Adult Patrons seated EXACTLY on actual velvet chairs (cx = tx ± 0.96, cz = tz) facing the marble table!
         //    (Chair at table {3.8, 0.8} left cx=+2.86 stays empty specifically for the Hero!)
         struct ExactSeat { float lx, lz, yawRad; int slot; };
         const ExactSeat seats[5] = {
-            { -7.6f + 0.94f, 0.4f, -Core::kHalfPi, 62 }, // Table (-7.6, 0.4) right chair facing -X
-            { -7.6f - 0.94f, 4.2f,  Core::kHalfPi, 65 }, // Table (-7.6, 4.2) left chair facing +X
-            { -3.8f + 0.94f, 4.4f, -Core::kHalfPi, 90 }, // Table (-3.8, 4.4) right chair facing -X
-            {  3.8f + 0.94f, 0.8f, -Core::kHalfPi, 91 }, // Table ( 3.8, 0.8) right chair facing -X (across from Hero!)
-            {  7.6f - 0.94f, 4.2f,  Core::kHalfPi, 95 }, // Table ( 7.6, 4.2) left chair facing +X
+            { -7.6f + 0.96f, 0.4f, -Core::kHalfPi, 62 }, // Table (-7.6, 0.4) right chair facing -X
+            { -7.6f - 0.96f, 4.2f,  Core::kHalfPi, 65 }, // Table (-7.6, 4.2) left chair facing +X
+            { -3.8f + 0.96f, 4.4f, -Core::kHalfPi, 90 }, // Table (-3.8, 4.4) right chair facing -X
+            {  3.8f + 0.96f, 0.8f, -Core::kHalfPi, 91 }, // Table ( 3.8, 0.8) right chair facing -X (across from Hero!)
+            {  7.6f - 0.96f, 4.2f,  Core::kHalfPi, 95 }, // Table ( 7.6, 4.2) left chair facing +X
         };
         for (int cp = 0; cp < 5; ++cp)
         {
-            AlgerianNpc pn{};
-            pn.extGlbSlot = seats[cp].slot;
-            pn.pos = pn.homePos = pn.walkGoal = {gx + seats[cp].lx, gy, gz + seats[cp].lz};
-            pn.yawRad = pn.targetYawRad = seats[cp].yawRad;
-            pn.behavior = pn.baseBehavior = NpcBehavior::CafeSeated;
-            pn.isSeated = true;
-            pn.seatedExact = true;
-            pn.heightScale = 0.95f + (cp % 3) * 0.03f;
-            pn.actionPhase = static_cast<float>(cp) * 1.35f;
-            pn.walkSpeed = 0.0f;
-            npcs_.push_back(pn);
+            AlgerianNpc sn{};
+            sn.extGlbSlot = seats[cp].slot;
+            // Anchor cleanly to chair cushion plane so feet rest firmly on floor & torso clears table rim!
+            sn.pos = sn.homePos = sn.walkGoal = {gx + seats[cp].lx, gy + 0.025f, gz + seats[cp].lz};
+            sn.yawRad = sn.targetYawRad = seats[cp].yawRad;
+            sn.behavior = sn.baseBehavior = NpcBehavior::CafeSeated;
+            sn.isSeated = true;
+            sn.seatedExact = true;
+            sn.heightScale = 0.97f + (cp % 3) * 0.025f;
+            sn.actionPhase = static_cast<float>(cp) * 1.65f;
+            sn.walkSpeed = 0.0f;
+            npcs_.push_back(sn);
         }
     }
 
@@ -8563,8 +8582,44 @@ void NativeEngine::StepAlgerianNpcs(float dt)
         }
         else if (isPolice)
         {
-            n.vel = {0, 0, 0};
-            if (dHero < 8.0f) n.targetYawRad = std::atan2(heroPos.x - n.pos.x, -(heroPos.z - n.pos.z));
+            // v13.3.0: Smart Active DGSN Police AI (alert patrol, tracks hero/threat, pursues when wanted >= 1!)
+            if (wantedStars_ >= 1 && dHero > 4.5f && dHero < 55.0f)
+            {
+                const float dx = (heroPos.x - n.pos.x) / std::max(0.1f, dHero);
+                const float dz = (heroPos.z - n.pos.z) / std::max(0.1f, dHero);
+                const float pSpd = (wantedStars_ >= 2) ? 3.8f : 2.35f;
+                n.vel.x = ExpDecay(n.vel.x, dx * pSpd, 7.5f, dt);
+                n.vel.z = ExpDecay(n.vel.z, dz * pSpd, 7.5f, dt);
+                n.targetYawRad = std::atan2(dx, -dz);
+            }
+            else if (dHero < 14.0f)
+            {
+                // Attentive stationary watch facing player / oncoming avenue
+                n.vel.x = ExpDecay(n.vel.x, 0.0f, 8.0f, dt);
+                n.vel.z = ExpDecay(n.vel.z, 0.0f, 8.0f, dt);
+                n.targetYawRad = std::atan2(heroPos.x - n.pos.x, -(heroPos.z - n.pos.z));
+            }
+            else
+            {
+                // Calm figure-8 sidewalk patrol around station/intersection post!
+                const float patrolR = 4.2f;
+                const float patA = n.actionPhase * 0.24f + static_cast<float>(i) * 1.1f;
+                const float tx = n.homePos.x + std::cos(patA) * patrolR;
+                const float tz = n.homePos.z + std::sin(patA * 2.0f) * (patrolR * 0.45f);
+                const float dx = tx - n.pos.x, dz = tz - n.pos.z;
+                const float gd = std::hypot(dx, dz);
+                if (gd > 0.35f && !IsPointOnRoadAsphalt(tx, tz, 0.8f))
+                {
+                    n.vel.x = ExpDecay(n.vel.x, (dx / gd) * 1.15f, 5.0f, dt);
+                    n.vel.z = ExpDecay(n.vel.z, (dz / gd) * 1.15f, 5.0f, dt);
+                    n.targetYawRad = std::atan2(dx, -dz);
+                }
+                else
+                {
+                    n.vel.x = ExpDecay(n.vel.x, 0.0f, 6.0f, dt);
+                    n.vel.z = ExpDecay(n.vel.z, 0.0f, 6.0f, dt);
+                }
+            }
         }
         else
         {
@@ -8632,32 +8687,53 @@ void NativeEngine::StepAlgerianNpcs(float dt)
                 {
                     dx /= gd; dz /= gd;
 
-                    // 3-ray predictive whisker steering (center, +38 deg, -38 deg at 2.3m) avoids walls, trees & roads BEFORE impact!
+                    // 5-ray smart predictive whisker steering (center, ±32 deg, ±68 deg at 2.8m) avoids skyscrapers, trees & roads!
                     auto isBlockedAhead = [&](float rx, float rz) -> bool {
-                        const float fx = n.pos.x + rx * 2.3f;
-                        const float fz = n.pos.z + rz * 2.3f;
+                        const float fx = n.pos.x + rx * 2.8f;
+                        const float fz = n.pos.z + rz * 2.8f;
                         if (std::hypot(fx, fz) < 42.2f) return true;
                         if (IsPointInsideAnyMosque(fx, fz, 0.8f) || IsPointInsideGrandCafe(fx, fz, 0.8f)) return true;
-                        if (IsPointOnRoadAsphalt(fx, fz, 0.35f)) return true;
+                        if (IsPointOnRoadAsphalt(fx, fz, 0.45f)) return true;
                         Vec3 tp{fx, n.pos.y, fz}, zv{0, 0, 0}; float imp = 0.0f;
-                        return ResolveCircleBarriers(tp, zv, 0.65f, imp);
+                        return ResolveCircleBarriers(tp, zv, 0.70f, imp);
                     };
 
                     if (isBlockedAhead(dx, dz))
                     {
-                        const float ca = std::cos(0.68f), sa = std::sin(0.68f);
-                        const float lx = dx * ca - dz * sa, lz = dx * sa + dz * ca;
-                        const float rx = dx * ca + dz * sa, rz = -dx * sa + dz * ca;
-                        const bool lFree = !isBlockedAhead(lx, lz);
-                        const bool rFree = !isBlockedAhead(rx, rz);
-                        if (rFree) { dx = rx; dz = rz; }
-                        else if (lFree) { dx = lx; dz = lz; }
-                        else
+                        bool steered = false;
+                        static constexpr float kProbeAngs[4] = {0.56f, -0.56f, 1.18f, -1.18f};
+                        for (float ang : kProbeAngs)
                         {
-                            // Turn smoothly away & pick fresh open sidewalk destination
+                            const float ca = std::cos(ang), sa = std::sin(ang);
+                            const float px = dx * ca - dz * sa, pz = dx * sa + dz * ca;
+                            if (!isBlockedAhead(px, pz))
+                            {
+                                dx = px; dz = pz;
+                                steered = true;
+                                break;
+                            }
+                        }
+                        if (!steered)
+                        {
                             const float tx = -dz, tz = dx;
                             dx = tx; dz = tz;
                             if (n.waypointCount == 0) n.hasGoal = false;
+                        }
+                    }
+
+                    // Proactive smart vehicle evasion: step briskly away when a moving car/TMAX approaches!
+                    for (const auto& ag : trAgents)
+                    {
+                        const float ax = n.pos.x - ag.position.x, az = n.pos.z - ag.position.z;
+                        const float ad2 = ax * ax + az * az;
+                        if (ad2 < 7.2f * 7.2f && ad2 > 0.25f)
+                        {
+                            const float ad = std::sqrt(ad2);
+                            dx = dx * 0.35f + (ax / ad) * 0.65f;
+                            dz = dz * 0.35f + (az / ad) * 0.65f;
+                            const float dl = std::hypot(dx, dz);
+                            if (dl > 0.01f) { dx /= dl; dz /= dl; }
+                            break;
                         }
                     }
 
@@ -10165,14 +10241,29 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
         AppendBoxRaw(pV, pI, xf(-bw * 0.46f, totalH + 0.52f, 0), {0.24f, 0.88f, bd * 0.92f}, yaw, tint);
         AppendBoxRaw(vBlueTank, iBlueTank, xf(bw * 0.22f, totalH + 0.82f, bd * 0.14f), {1.25f, 1.32f, 1.25f}, yaw, cTank);
         AppendBoxRaw(vCurbWht, iCurbWht, xf(-bw * 0.22f, totalH + 0.96f, -bd * 0.20f), {0.95f, 0.85f, 0.14f}, yaw + 0.6f, cWhtP);
-        // Dark recessed windows + white/beige outdoor AC split units!
+        // Detailed recessed Algerian apartment windows + emerald/blue wooden shutters + warm dusk interior glow + AC units!
+        const Vec3 shutterCol = ((yajourBuilt % 2) == 0)
+            ? Vec3{0.10f, 0.34f, 0.22f}  // Classic Algiers emerald-green wooden louvered shutters
+            : Vec3{0.16f, 0.36f, 0.56f}; // Classic Casbah sky-blue wooden shutters
         for (int fl = 1; fl < floors; ++fl)
         {
             const float wy = fl * fh + 1.55f;
             for (int wx = -1; wx <= 1; wx += 2)
             {
-                AppendBoxRaw(vTrashDark, iTrashDark, xf(wx * bw * 0.26f, wy,  bd * 0.505f), {1.45f, 1.35f, 0.12f}, yaw, cIron);
-                AppendBoxRaw(vTrashDark, iTrashDark, xf(wx * bw * 0.26f, wy, -bd * 0.505f), {1.45f, 1.35f, 0.12f}, yaw, cIron);
+                const float ox = wx * bw * 0.26f;
+                const bool litWindow = (((yajourBuilt * 7 + fl * 3 + wx + 10) % 5) < 2);
+                // Dark window recess frame
+                AppendBoxRaw(vTrashDark, iTrashDark, xf(ox, wy,  bd * 0.505f), {1.50f, 1.38f, 0.12f}, yaw, cIron);
+                AppendBoxRaw(vTrashDark, iTrashDark, xf(ox, wy, -bd * 0.505f), {1.50f, 1.38f, 0.12f}, yaw, cIron);
+                // Warm amber-lit apartment interior glass pane on ~40% of windows (gorgeous at sunset/storm!)
+                if (litWindow)
+                {
+                    AppendBoxRaw(vTrashCol, iTrashCol, xf(ox, wy,  bd * 0.535f), {1.16f, 1.06f, 0.04f}, yaw, {0.98f, 0.78f, 0.42f});
+                    AppendBoxRaw(vTrashCol, iTrashCol, xf(ox, wy, -bd * 0.535f), {1.16f, 1.06f, 0.04f}, yaw, {0.95f, 0.74f, 0.38f});
+                }
+                // Iconic paired Algerian wooden louvered shutters flanking front windows
+                AppendBoxRaw(vTrashCol, iTrashCol, xf(ox - 0.96f, wy, bd * 0.535f), {0.38f, 1.32f, 0.06f}, yaw, shutterCol);
+                AppendBoxRaw(vTrashCol, iTrashCol, xf(ox + 0.96f, wy, bd * 0.535f), {0.38f, 1.32f, 0.06f}, yaw, shutterCol);
             }
             AppendBoxRaw(vCurbWht, iCurbWht, xf(bw * 0.36f, wy - 0.55f, bd * 0.54f), {0.72f, 0.52f, 0.30f}, yaw, {0.76f, 0.74f, 0.68f});
         }
@@ -10381,48 +10472,12 @@ void NativeEngine::BuildAlgiersStreetRealismV9()
     pushBatch(vCurbWht,   iCurbWht,   TEX_PLAZA_GRANITE,0.45f, 0.36f, 0.78f, 0.0f, 1.0f);
     pushBatch(vBlueTank,  iBlueTank,  -1,               0.0f,  0.0f,  0.38f, 0.08f, 5.0f);
 
-    // 7. v13.0.0: 12 Small Algerian Neighborhood Children playing safely off-road ('أطفال صغار يلعبون في الأحياء')!
-    //    3 safe neighborhood mini street-football courtyards (3 kids each + live bouncing soccer ball!) + 1 tag circle (3 kids!)
-    const struct { float x, z, rad; bool isFootball; } kidSpots[4] = {
-        { -30.5f,  42.0f, 3.8f, true  }, // Right near Maqam / Hanout Ammi Omar courtyard (visible right after spawn!)
-        {  34.0f,  44.5f, 3.6f, false }, // East Maqam plaza garden edge — joyful tag/chasing circle!
-        {-118.0f, -64.0f, 4.0f, true  }, // Belouizdad / Belcourt neighborhood square — street football!
-        {-150.0f,-196.0f, 3.8f, true  }, // Lower Casbah terrace near Ketchaoua — street football!
-    };
-    const Vec3 kitCols[6] = {
-        {0.05f, 0.48f, 0.22f}, // Green Algiers jersey
-        {0.78f, 0.12f, 0.16f}, // Red Belouizdad/MCA jersey
-        {0.92f, 0.90f, 0.85f}, // Crisp white DZ jersey
-        {0.10f, 0.34f, 0.78f}, // Royal blue jersey
-        {0.88f, 0.66f, 0.12f}, // Golden yellow jersey
-        {0.16f, 0.16f, 0.20f}, // Classic dark Soustara jersey
-    };
-    for (int g = 0; g < 4; ++g)
-    {
-        float gx = kidSpots[g].x, gz = kidSpots[g].z;
-        if (IsPointOnRoadAsphalt(gx, gz, kidSpots[g].rad + 1.5f)) { gx += 6.5f; gz += 5.0f; }
-        const float gy = world_.SampleTerrainHeight(gx, gz);
-        if (kidSpots[g].isFootball)
-            kidPitches_.push_back({{gx, gy, gz}, kidSpots[g].rad, g * 1.7f});
-        for (int k = 0; k < 3; ++k)
-        {
-            PlayingKid pk{};
-            pk.home = {gx, gy, gz};
-            pk.radius = kidSpots[g].rad;
-            pk.phase = g * 2.1f + k * (Core::kTwoPi / 3.0f);
-            pk.speed = kidSpots[g].isFootball ? (1.15f + 0.18f * k) : (1.58f + 0.08f * k);
-            pk.heightScale = 0.61f + 0.038f * ((g + k) % 3); // Authentic small child stature (~1.08-1.22m)!
-            pk.group = g;
-            pk.slotInGroup = k;
-            pk.jerseyCol = kitCols[(g * 2 + k) % 6];
-            pk.shortsCol = (k % 2 == 0) ? Vec3{0.10f, 0.12f, 0.16f} : Vec3{0.86f, 0.86f, 0.84f};
-            pk.skinCol = {0.58f - 0.03f * k, 0.38f - 0.02f * k, 0.25f - 0.01f * k};
-            playingKids_.push_back(pk);
-        }
-    }
+    // 7. v13.3.0: Small children completely removed per user request (adults-only realistic Algiers streets!).
+    playingKids_.clear();
+    kidPitches_.clear();
 
-    LOGI("v13.0.0 El Houma Realism built: %zu Hanouts, %zu waving DZ flags (0 red-dot!), %d varied Algerian houses, %d clay/plaster walls, %zu shop/club murals, %d trash clusters, %d curbs, %zu playing kids!",
-         hanoutShops_.size(), algeriaFlags_.size(), yajourBuilt, wallBuilt, houmaSigns_.size(), trashClusters, curbRuns, playingKids_.size());
+    LOGI("v13.3.0 El Houma Realism built: %zu Hanouts, %zu waving DZ flags (0 red-dot!), %d varied Algerian houses, %d clay/plaster walls, %zu shop/club murals, %d trash clusters, %d curbs, 0 children!",
+         hanoutShops_.size(), algeriaFlags_.size(), yajourBuilt, wallBuilt, houmaSigns_.size(), trashClusters, curbRuns);
 }
 
 void NativeEngine::RenderAlgiersStreetRealismV9(bool shadowOnly, const Mat4* lightVP)
@@ -10434,100 +10489,6 @@ void NativeEngine::RenderAlgiersStreetRealismV9(bool shadowOnly, const Mat4* lig
 
     // 1. Static batched El Houma architecture, brick/clay/stucco houses, walls, dumpsters, trash, curbs & manholes
     RenderPbrMesh(meshStreetRealismV9_, Mat4::Identity(), nullptr, shadowOnly, lightVP);
-
-    // 1A. v13.0.0: 12 Small Algerian Children playing smoothly off-road (street football + bouncing ball + tag circle!)
-    const float kidMaxD = shadowOnly ? 65.0f : std::min(drawDistanceM_ * 0.72f, 115.0f);
-    for (const auto& pk : playingKids_)
-    {
-        if (LengthXZ(pk.home - pPos) > kidMaxD) continue;
-        float kx = pk.home.x, kz = pk.home.z, kYaw = 0.0f, stride = 0.0f;
-        const bool isTag = (pk.group == 1);
-        if (isTag)
-        {
-            // Joyful circular chasing game (3 kids chasing around open garden edge!)
-            const float a = pk.phase + worldTimeS_ * 1.18f;
-            const float r = pk.radius * (0.78f + 0.14f * std::sin(worldTimeS_ * 2.1f + pk.slotInGroup));
-            kx = pk.home.x + std::cos(a) * r;
-            kz = pk.home.z + std::sin(a) * r;
-            const float tx = -std::sin(a), tz = std::cos(a);
-            kYaw = std::atan2(tx, -tz);
-            stride = 0.72f;
-        }
-        else
-        {
-            // Smooth 3-kid triangle neighborhood street football passing game!
-            const float baseAng = pk.slotInGroup * (Core::kTwoPi / 3.0f) + pk.group * 0.4f;
-            const float sway = std::sin(worldTimeS_ * pk.speed + pk.phase) * 0.85f;
-            const float rad = pk.radius * 0.76f + 0.55f * std::cos(worldTimeS_ * (pk.speed * 0.8f) + pk.phase);
-            kx = pk.home.x + std::cos(baseAng) * rad - std::sin(baseAng) * sway;
-            kz = pk.home.z + std::sin(baseAng) * rad + std::cos(baseAng) * sway;
-            // Face smoothly toward the moving soccer ball!
-            const float passT = std::fmod(worldTimeS_ * 0.52f + pk.group * 0.7f, 3.0f);
-            const int fromI = static_cast<int>(passT) % 3;
-            const int toI   = (fromI + 1) % 3;
-            const float frac = passT - std::floor(passT);
-            const float a0 = fromI * (Core::kTwoPi / 3.0f) + pk.group * 0.4f;
-            const float a1 = toI   * (Core::kTwoPi / 3.0f) + pk.group * 0.4f;
-            const float bx = pk.home.x + Lerp(std::cos(a0), std::cos(a1), frac) * (pk.radius * 0.62f);
-            const float bz = pk.home.z + Lerp(std::sin(a0), std::sin(a1), frac) * (pk.radius * 0.62f);
-            kYaw = std::atan2(bx - kx, -(bz - kz));
-            stride = 0.34f + 0.28f * std::abs(std::cos(worldTimeS_ * pk.speed + pk.phase));
-        }
-        const float ky = world_.SampleTerrainHeight(kx, kz);
-        const int kidSlot = (pk.slotInGroup == 0 && extGlbs_[60].ready) ? 60
-                          : (pk.slotInGroup == 1 && extGlbs_[61].ready) ? 61
-                          : (extGlbs_[62].ready ? 62 : -1);
-        if (kidSlot >= 0)
-        {
-            Core::HumanPoseParams kp{};
-            kp.heightM = extGlbs_[kidSlot].skeleton.heightM;
-            kp.move01 = stride;
-            kp.sprint01 = isTag ? 0.55f : 0.18f;
-            kp.gaitPhase = worldTimeS_ * (isTag ? 8.8f : 5.4f) + pk.phase;
-            kp.actionPhase = worldTimeS_ + pk.phase;
-            const float sY = pk.heightScale;
-            const float sXZ = pk.heightScale * 0.94f;
-            const Mat4 km = Mat4::TransformWorld({kx, ky, kz}, kYaw, 0.0f, 0.0f, {sXZ, sY, sXZ});
-            RenderExternalGlb(kidSlot, km, 1.0f, &pk.jerseyCol, 8.0f, shadowOnly, lightVP, nullptr, -999.0f, &kp);
-        }
-        else if (!shadowOnly)
-        {
-            // Clean articulated anatomical child fallback (zero glitches while GLB streams!)
-            const float s = pk.heightScale;
-            const float ph = worldTimeS_ * (isTag ? 8.8f : 5.4f) + pk.phase;
-            const float sw = std::sin(ph) * (isTag ? 0.48f : 0.28f);
-            const Mat4 root = Mat4::TransformWorld({kx, ky, kz}, kYaw, 0.0f, 0.0f, {s, s, s});
-            RenderPbrMesh(meshHumanPelvis_, root * Mat4::Translate({0, 0.88f, 0}), &pk.shortsCol);
-            RenderPbrMesh(meshHumanTorso_,  root * Mat4::Translate({0, 1.18f, 0}), &pk.jerseyCol);
-            RenderPbrMesh(meshHumanHead_[0],root * Mat4::Translate({0, 1.56f, 0}), &pk.skinCol);
-            RenderPbrMesh(meshHumanThigh_,  root * Mat4::Translate({-0.11f, 0.86f, 0}) * Mat4::RotateX( sw), &pk.shortsCol);
-            RenderPbrMesh(meshHumanThigh_,  root * Mat4::Translate({ 0.11f, 0.86f, 0}) * Mat4::RotateX(-sw), &pk.shortsCol);
-            RenderPbrMesh(meshHumanCalf_,   root * Mat4::Translate({-0.11f, 0.46f, 0}) * Mat4::RotateX(-std::max(0.0f, -sw)), &pk.skinCol);
-            RenderPbrMesh(meshHumanCalf_,   root * Mat4::Translate({ 0.11f, 0.46f, 0}) * Mat4::RotateX(-std::max(0.0f,  sw)), &pk.skinCol);
-        }
-    }
-    // Live bouncing classic round white-and-black street football ('بالون الحومة') in each kid football pitch!
-    if (!shadowOnly && !meshSoccerBall_.batches.empty())
-    {
-        for (size_t pi = 0; pi < kidPitches_.size(); ++pi)
-        {
-            const auto& pt = kidPitches_[pi];
-            if (LengthXZ(pt.center - pPos) > kidMaxD) continue;
-            const int gIdx = (pi == 0) ? 0 : (static_cast<int>(pi) + 1);
-            const float passT = std::fmod(worldTimeS_ * 0.52f + gIdx * 0.7f, 3.0f);
-            const int fromI = static_cast<int>(passT) % 3;
-            const int toI   = (fromI + 1) % 3;
-            const float frac = passT - std::floor(passT);
-            const float a0 = fromI * (Core::kTwoPi / 3.0f) + gIdx * 0.4f;
-            const float a1 = toI   * (Core::kTwoPi / 3.0f) + gIdx * 0.4f;
-            const float bx = pt.center.x + Lerp(std::cos(a0), std::cos(a1), frac) * (pt.radius * 0.62f);
-            const float bz = pt.center.z + Lerp(std::sin(a0), std::sin(a1), frac) * (pt.radius * 0.62f);
-            const float arcY = std::sin(frac * Core::kPi) * 0.48f;
-            const float by = world_.SampleTerrainHeight(bx, bz) + 0.125f + arcY;
-            const Mat4 bm = Mat4::Translate({bx, by, bz}) * Mat4::RotateY(worldTimeS_ * 4.8f) * Mat4::RotateX(worldTimeS_ * 7.6f);
-            RenderPbrMesh(meshSoccerBall_, bm);
-        }
-    }
 
     // 1B. v12.0.0: Authentic pasted Algerian ground-floor shopfronts & street flyers (Barber+Bakery / Cafe+Pizzeria)!
     if (!shadowOnly && !houmaSigns_.empty())

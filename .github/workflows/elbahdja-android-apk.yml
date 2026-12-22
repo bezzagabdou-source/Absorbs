@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build & Sign ALGER HOMTI Native C++20 APK v13.2.0 Ultra-Smooth Physics & Zero Glitches (arm64 + armv7)
+    name: Build & Sign ALGER HOMTI Native C++20 APK v13.3.0 Ultra Polish, Smart AI & Zero Glitches (arm64 + armv7)
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -219,7 +219,7 @@ jobs:
       - name: Verify APK signature, ABIs, >150 MB payload, ZERO MP4 videos, 55+ HD textures, 33 shop cards, 29 WAVs, 100 GLBs, 48 mission + 12 Hanout voices
         run: |
           SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
-          OUT_APK="Alger-Homti-v13.2.0-UltraPhysics.apk"
+          OUT_APK="Alger-Homti-v13.3.0-UltraPolish.apk"
           cp "$SRC_APK" "$OUT_APK"
           ls -lh "$OUT_APK"
           BYTES=$(stat -c%s "$OUT_APK")
@@ -284,16 +284,16 @@ jobs:
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Alger-Homti-v13.2.0-UltraPhysics-APK
-          path: Alger-Homti-v13.2.0-UltraPhysics.apk
+          name: Alger-Homti-v13.3.0-UltraPolish-APK
+          path: Alger-Homti-v13.3.0-UltraPolish.apk
           retention-days: 30
 
-      - name: Publish Direct Download GitHub Release (elbahdja-v13.2.0-physics)
+      - name: Publish Direct Download GitHub Release (elbahdja-v13.3.0-polish)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="elbahdja-v13.2.0-physics"
-          APK="Alger-Homti-v13.2.0-UltraPhysics.apk"
+          TAG="elbahdja-v13.3.0-polish"
+          APK="Alger-Homti-v13.3.0-UltraPolish.apk"
           SIZE=$(ls -lh "$APK" | awk '{print $5}')
           BYTES=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | awk '{print $1}')
@@ -306,7 +306,21 @@ jobs:
           TRIS=$(python3 -c "import json; m=json.load(open('AlgiersNative/Android/app/src/main/assets/models_hd/manifest.json')); print(f\"{m.get('totalTriangles',0):,}\")")
 
           cat <<'EOF' > /tmp/release_notes.md
-          ## 🇩🇿 ALGER HOMTI · الجزائر حومتي 16 (`v13.2.0` — ULTRA-SMOOTH DRIVING & WALKING PHYSICS + ZERO GLITCHES!)
+          ## 🇩🇿 ALGER HOMTI · الجزائر حومتي 16 (`v13.3.0` — ULTRA POLISH: أرض متناسقة بدون غليتشات + مشي/جري/قفز رياضي + منازل جزائرية محسّنة + بوتات أذكى + إزالة الأطفال + جلوس مقهى دقيق + قتال وسكين Krondari!)
+
+          تطوير شامل فوق `v13.2.0` (**`__SIZE__`**) — مع الحفاظ على 100% من جو العاصفة والغروب القرمزي والفيزياء السلسة للسيارات!
+
+          ### ✨ الجديد في `v13.3.0`:
+          1. **🛣️ أرض وطرق سلسة ومتناسقة 100% (صفر غليتشات):** إصلاح هبوط الإسفلت (`-0.24m -> -0.055m`) ورفع الطريق (`+0.14m -> +0.035m`) والخطوط المزدوجة (`+0.21m -> +0.052m`) والأرصفة (`+0.25m -> +0.125m`) والمطبات (`+0.14m -> +0.04m`) — الآن العجلات والأقدام ملتصقة تماماً بالأرض دون أي طوفان أو غرق!
+          2. **🏃 تحسين الشخصية والمشية والجري والقفز (`HumanSkin.h`):** حركة ذراعين وركبتين رياضية أكثر انسيابية، ميلان طبيعي عند الجري، وقفزة متوازنة رشيقة بدون تيبّس.
+          3. **🏠 تحسين المنازل الجزائرية:** إضافة **نوافذ شقق مضيئة بدفء الغروب** على ~40% من الطوابق العليا + **مصراعات خشبية جزائرية كلاسيكية** باللون الأخضر الزمردي والأزرق السماوي بجانب النوافذ.
+          4. **🧠 بوتات أذكى + شرطة DGSN نشطة:** توجيه ذكي بـ **5 أشعة استشعار (5-ray whisker)** حول ناطحات السحاب والأشجار، **تفادي استباقي للسيارات المقتربة**، ودوريات شرطة **DGSN** تتحرك وتطارد عند وجود نجوم بحث!
+          5. **🚫 إزالة الأطفال الصغار بالكامل:** حذف جميع الأطفال الـ 12 (`playingKids_` و `kidPitches_`) تماماً — شوارع المدينة الآن للبالغين فقط.
+          6. **☕ جلوس مثالي في المقهى:** ضبط ارتفاع الجلوس بدقة (`seatDrop = -0.242`) مع إزاحة الكراسي (`0.96m`) حتى يجلس الزبائن والبطل **مباشرة فوق الوسادة** بأقدام ثابتة على الأرض وظهر مستقيم مريح.
+          7. **🔪🔫 تحسين الضرب بالسكين (Krondari) وإطلاق النار:** اندفاع خفيف للأمام مع الضربة (`0.30m`)، قوس قطع أوسع يصيب جميع الأعداء داخل المدى، شرارات فولاذية مزدوجة، وارتجاج كاميرا واقعي + توسيع خفيف لمخروط التصويب على الهاتف بالمسدس 9mm لدقة أسهل وأمتع!
+
+          ---
+          *(جميع مميزات `v13.2.0` و `v13.1.0` Storm Sunset Metropolis و `v13.0.0` محفوظة 100%):*
 
           تطوير هندسي عميق فوق `v13.1.0` Storm Sunset Metropolis (**`__SIZE__`**): سياقة سيارات خرافية بسلاسة ألعاب السباق العالمية + مشي طبيعي 100% + إزالة شاملة لجميع الغليتشات!
 
@@ -394,7 +408,7 @@ jobs:
           else
             gh release create "$TAG" "$APK" \
               --target "${GITHUB_SHA}" \
-              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v13.2.0 · Ultra-Smooth Physics & Zero Glitches)" \
+              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v13.3.0 · Ultra Polish, Smart AI & Zero Glitches)" \
               --notes-file /tmp/release_notes.md \
               --prerelease \
               --latest=false
