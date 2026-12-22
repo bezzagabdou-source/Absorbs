@@ -58,7 +58,7 @@ export class PlayerView {
     this.visual.add(this.model);
     this.visual.scale.set(player.bulk, player.height / 1.75, player.bulk);
     this.rig = new Rig(this.model);
-    this.locomotion = new Locomotion(this.rig, library.clips);
+    this.locomotion = new Locomotion(this.rig, library.clips, library.locomotion);
     this.team = TEAMS[player.team];
     this.label = makeLabel(player, this.team);
     this.root.add(this.label);

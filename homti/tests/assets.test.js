@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,14 +24,18 @@ test('original Kenney CC0 license and third-party licenses are bundled', async (
   assert.match(kenney, /commercial purposes/i);
   assert.match(await readFile(path.join(root, 'LICENSES', 'Three-MIT.txt'), 'utf8'), /MIT License/i);
   assert.match(await readFile(path.join(root, 'LICENSES', 'Cairo-OFL.txt'), 'utf8'), /SIL OPEN FONT LICENSE/i);
+  assert.match(await readFile(path.join(root, 'LICENSES', 'Rocketbox-MIT.txt'), 'utf8'), /MIT License/i);
+  assert.match(await readFile(path.join(root, 'LICENSES', 'Quaternius-CC0.txt'), 'utf8'), /CC0 1\.0 Universal/i);
 });
 
 test('asset provenance manifest and runtime/tool licence notices are bundled', async () => {
   const manifest = await readFile(path.join(root, 'ASSET_SHA256SUMS.txt'), 'utf8');
   const entries = manifest.trim().split(String.fromCharCode(10));
-  assert.equal(entries.length, 59);
+  assert.equal(entries.length, 63);
   assert.equal(new Set(entries.map((entry) => entry.slice(66))).size, entries.length);
   assert.ok(manifest.includes('models/characters/characterMedium.fbx'));
+  assert.ok(manifest.includes('models/characters/rocketboxHybrid.glb'));
+  assert.ok(manifest.includes('models/characters/rocketboxJumpExperimental.glb'));
   assert.match(manifest, /ea48c597851c4d8efd1c029ad9e1697365b019fcb8636ca629c3e6ba03e9cc9f {2}models\/props\/football\/soccer-ball\.glb/);
   const environment = await readFile(path.join(root, 'LICENSES', 'Kenney-Environment-CC0.txt'), 'utf8');
   assert.match(environment, /Retro Urban Kit/);
@@ -75,8 +80,40 @@ test('real FBX character and animations are present with actual humanoid bone na
   }
 });
 
+test('Rocketbox base bytes are unchanged and the experimental Jump is an isolated animation-only GLB', async () => {
+  const base = await readFile(path.join(assets, 'models', 'characters', 'rocketboxHybrid.glb'));
+  const jump = await readFile(path.join(assets, 'models', 'characters', 'rocketboxJumpExperimental.glb'));
+  const sha256 = (data) => createHash('sha256').update(data).digest('hex');
+  assert.equal(sha256(base), '4a7f200fbf965feab6900aec2f2e1e7670b8c2abdd06c2aef80ce39020cd56fc');
+  assert.equal(sha256(jump), 'a81dc0677e1d4f54f96b1f92736599a8eaa90df8398cc2263fcf387c2b8fd161');
+  const parse = (data) => JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)).toString());
+  const baseDocument = parse(base), jumpDocument = parse(jump);
+  assert.deepEqual(baseDocument.animations.map((animation) => [animation.name, animation.channels.length]),
+    [['Idle', 246], ['Walk', 246], ['Run', 246], ['Jump', 23]]);
+  assert.equal(jumpDocument.meshes?.length || 0, 0);
+  assert.equal(jumpDocument.images?.length || 0, 0);
+  assert.equal(jumpDocument.animations.length, 1);
+  assert.equal(jumpDocument.animations[0].name, 'Jump');
+  assert.equal(jumpDocument.animations[0].channels.length, 249);
+  assert.equal(jumpDocument.asset.extras.homti.enabledByDefault, false);
+  assert.equal(jumpDocument.asset.extras.homti.runtimeFlag, '?jump=1');
+  const baseNodes = new Set(baseDocument.nodes.map((node) => node.name).filter(Boolean));
+  for (const channel of jumpDocument.animations[0].channels) {
+    assert.ok(baseNodes.has(jumpDocument.nodes[channel.target.node].name), 'every Jump track binds to a base-character node');
+  }
+  const durationAccessor = jumpDocument.accessors[jumpDocument.animations[0].samplers[0].input];
+  assert.ok(Math.abs(durationAccessor.max[0] - 3.950000047683716) < 1e-9);
+  const provenance = await readFile(path.join(assets, 'docs', 'Rocketbox-Jump-Experimental.txt'), 'utf8');
+  assert.match(provenance, /e24c23cf2a1323488a3faa226ea7ea21f644b73e/);
+  assert.match(provenance, /-0\.0021772802654684816/);
+  assert.match(provenance, /35\.90454985417801/);
+});
+
 test('every GLB is valid glTF 2 and every external image URI resolves locally', async () => {
-  const models = (await filesBelow(path.join(assets, 'models', 'props'))).filter((file) => file.endsWith('.glb'));
+  const models = [
+    ...(await filesBelow(path.join(assets, 'models', 'props'))),
+    ...(await filesBelow(path.join(assets, 'models', 'characters'))),
+  ].filter((file) => file.endsWith('.glb'));
   assert.ok(models.length >= 15);
   for (const model of models) {
     const data = await readFile(model);

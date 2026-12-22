@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp, angleDelta } from './utils.js';
+import { ROCKETBOX_LOGICAL_BONES, ROCKETBOX_LOGICAL_AXES, ROCKETBOX_UNSUPPORTED_LOGICAL_BONES } from './RocketboxCharacter.js';
 
 const _euler = new THREE.Euler();
 const _quaternion = new THREE.Quaternion();
@@ -8,6 +9,9 @@ const _worldQuaternion = new THREE.Quaternion();
 const _v1 = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const _v3 = new THREE.Vector3();
+const _axis = new THREE.Quaternion();
+const _axisInverse = new THREE.Quaternion();
+const _axisDelta = new THREE.Quaternion();
 
 // Additive poses are clamped around the real animation pose. Kenney's own clips
 // already contain valid keyframes; we never overwrite their skin weights.
@@ -21,20 +25,31 @@ export const JOINT_LIMITS = Object.freeze({
   Default: { x: [-2.7, 2.7], y: [-2.7, 2.7], z: [-2.7, 2.7] },
 });
 
-/** Wrapper around the actual imported Kenney humanoid skeleton (58+ nodes). */
+/** Wrapper around the imported humanoid skeleton and its logical joint profile. */
 export class Rig {
   constructor(model) {
     this.model = model;
+    this.profile = model.userData.characterProfile === 'rocketbox' ? 'rocketbox' : 'kenney';
     this.bones = new Map();
+    this.logicalBones = new Map();
+    this.logicalAxes = new Map();
+    this.unsupportedLogicalBones = this.profile === 'rocketbox' ? Object.keys(ROCKETBOX_UNSUPPORTED_LOGICAL_BONES) : [];
     this.animatedPose = new Map();
     model.traverse((object) => {
       if (object.isBone) this.bones.set(object.name, object);
     });
+    if (this.profile === 'rocketbox') {
+      for (const [logical, native] of Object.entries(ROCKETBOX_LOGICAL_BONES)) {
+        const bone = this.bones.get(native);
+        if (bone) this.logicalBones.set(logical, bone);
+        if (ROCKETBOX_LOGICAL_AXES[logical]) this.logicalAxes.set(logical, new THREE.Quaternion(...ROCKETBOX_LOGICAL_AXES[logical]).normalize());
+      }
+    }
     this.captureAnimatedPose();
   }
 
   get(name) {
-    return this.bones.get(name) || null;
+    return this.logicalBones.get(name) || this.bones.get(name) || null;
   }
 
   captureAnimatedPose() {
@@ -68,7 +83,12 @@ export class Rig {
       'XYZ',
     );
     _quaternion.setFromEuler(_euler);
-    bone.quaternion.multiply(_quaternion);
+    const axis = this.logicalAxes.get(name);
+    if (axis) {
+      _axis.copy(axis); _axisInverse.copy(axis).invert();
+      _axisDelta.copy(_axis).multiply(_quaternion).multiply(_axisInverse).normalize();
+      bone.quaternion.multiply(_axisDelta).normalize();
+    } else bone.quaternion.multiply(_quaternion);
   }
 
   lookAtBall(ballPosition, playerPosition, facing, strength = 1) {
@@ -79,6 +99,12 @@ export class Rig {
     const worldYaw = Math.atan2(dx, dz);
     const localYaw = clamp(angleDelta(facing, worldYaw), -0.9, 0.9) * strength;
     const pitch = clamp(Math.atan2(ballPosition.y - 1.45, Math.max(0.5, horizontal)), -0.5, 0.5) * strength;
+    if (this.profile === 'rocketbox') {
+      // Bip01_Neck also parents both clavicles. Use the head alone for the
+      // combined look instead of aliasing Neck and Head to the same bone.
+      this.additive('Head', -pitch * 0.57, localYaw * 0.80, 0);
+      return;
+    }
     this.additive('Neck', -pitch * 0.22, localYaw * 0.32, 0);
     this.additive('Head', -pitch * 0.35, localYaw * 0.48, 0);
   }
@@ -142,8 +168,13 @@ export class Rig {
 
   diagnostics() {
     return {
+      profile: this.profile,
       boneCount: this.bones.size,
       bones: [...this.bones.keys()],
+      logicalBones: Object.fromEntries([...this.logicalBones].map(([name, bone]) => [name, bone.name])),
+      unsupportedLogicalBones: [...this.unsupportedLogicalBones],
+      duplicateLogicalBones: [...this.logicalBones.values()].map((bone) => bone.name)
+        .filter((name, index, names) => names.indexOf(name) !== index),
       hasSkinnedMesh: (() => { let found = false; this.model.traverse((o) => { if (o.isSkinnedMesh) found = true; }); return found; })(),
     };
   }

@@ -10,7 +10,13 @@ const manifest = path.join(root, 'homti', 'ASSET_SHA256SUMS.txt');
 const write = process.argv.includes('--write');
 const mirrors = process.argv.includes('--mirrors');
 const FOOTBALL_COMMIT = 'cca3418db74edfde04de99a808eaf5dd1b52443d';
-const LOCAL_PROVENANCE_FILES = new Set(['docs/Football-Source.txt']);
+const LOCAL_PROVENANCE_FILES = new Set([
+  'docs/Football-Source.txt',
+  'docs/Rocketbox-Source.txt',
+  'docs/Rocketbox-Jump-Experimental.txt',
+  'models/characters/rocketboxHybrid.glb',
+  'models/characters/rocketboxJumpExperimental.glb',
+]);
 
 async function filesBelow(directory, base = directory) {
   const output = [];

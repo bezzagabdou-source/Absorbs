@@ -36,6 +36,7 @@ export class HomtiGame {
     this.renderInterpolator = new RenderInterpolator(this.match);
     this.celebration = new CelebrationSystem();
     this.replay = new ReplaySystem();
+    this.experimentalJumpPreview = null;
     this.lastReplayAt = -99;
     this._skipReplay = () => { this.replay.skip = true; };
     this.views = [];
@@ -76,9 +77,11 @@ export class HomtiGame {
     this.cameraDirector.setZoom(this.settings.cameraZoom);
     this.resize();
 
-    this.ui.setLoading(0.02, 'Kenney CC0 · licensed originals');
     this.library = new AssetLibrary('./assets/');
+    this.ui.setLoading(0.02, this.library.characterProfile === 'rocketbox' ? 'Microsoft Rocketbox MIT · licensed originals' : 'Kenney CC0 · licensed originals');
     await this.library.load((progress, key) => this.ui.setLoading(0.03 + progress * 0.72, key));
+    const experimentalJumpButton = this.root.querySelector('#experimental-jump');
+    if (experimentalJumpButton) experimentalJumpButton.hidden = !this.library.experimentalJump;
     this.ui.setLoading(0.78, 'Building the street…');
     await new Promise((resolve) => setTimeout(resolve, 30));
     this.street = new Street(this.scene, this.renderer, this.library, this.settings.quality);
@@ -148,8 +151,36 @@ export class HomtiGame {
       case 'reset-controls': this.ui.resetControlLayout(); break;
       case 'dismiss-rotate': document.body.classList.add('rotate-dismissed'); break;
       case 'debug': this.toggleDebug(); break;
+      case 'experimental-jump': this.triggerExperimentalJump(); break;
       default: break;
     }
+  }
+
+  triggerExperimentalJump() {
+    if (!this.library?.experimentalJump) return false;
+    const controlled = this.match.mode === 'demo' ? null
+      : this.views.find((view) => view.player.id === this.match.controlledId);
+    const view = controlled || this.views.find((candidate) => candidate.player.role !== 'GK' && !candidate.player.action) || this.views[0];
+    const started = view?.locomotion.triggerJump() || false;
+    if (started && this.match.mode === 'demo') {
+      this.experimentalJumpPreview = { view, index: this.views.indexOf(view) };
+      document.body.classList.add('experimental-jump-preview');
+      this.cameraDirector?.prepareForMatch();
+    }
+    this.ui.toast(started
+      ? 'Experimental preview · no physics/scoring · up to 2.18 mm landing penetration · 35.90 m/s² acceleration'
+      : 'Experimental Jump is unavailable right now', started ? 5000 : 1600);
+    return started;
+  }
+
+  _updateExperimentalJumpPreview() {
+    const preview = this.experimentalJumpPreview;
+    if (!preview) return;
+    const locomotion = preview.view.locomotion;
+    if (locomotion.jumpActive || locomotion.jumpWeight > 0 || locomotion.jumpTime === 0) return;
+    this.experimentalJumpPreview = null;
+    document.body.classList.remove('experimental-jump-preview');
+    this.cameraDirector?.prepareForMatch();
   }
 
   toggleDebug() {
@@ -236,6 +267,8 @@ export class HomtiGame {
     this.renderInterpolator.sync(this.match);
     this.cameraDirector?.prepareForMatch();
     this.celebration.active = false;
+    this.experimentalJumpPreview = null;
+    document.body.classList.remove('experimental-jump-preview');
     this.paused = false;
     this.accumulator = 0;
     this.slowMoRemaining = 0;
@@ -253,6 +286,8 @@ export class HomtiGame {
     this.input.enabled = true;
     this.input.clear();
     this.celebration.active = false;
+    this.experimentalJumpPreview = null;
+    document.body.classList.remove('experimental-jump-preview');
     this.match.startDemo();
     this.renderInterpolator.sync(this.match);
     this.cameraDirector?.prepareForMatch();
@@ -339,9 +374,10 @@ export class HomtiGame {
         const player = view.player;
         view.update(simulationDt, this.match.ball, player.id === this.match.controlledId && this.match.state !== 'demo', quality, this.match.ragdoll.pose(player), renderState, index);
       }
+      this._updateExperimentalJumpPreview();
       this.street.update(simulationDt, this.match.ball, renderState.ballPosition);
       if (replaying && this.replay.active) this.cameraDirector.updateReplay(realDt, this.match, renderState, this.replay);
-      else this.cameraDirector.update(realDt, this.match, this.celebration.active ? this.celebration : null, renderState);
+      else this.cameraDirector.update(realDt, this.match, this.celebration.active ? this.celebration : null, renderState, this.experimentalJumpPreview);
       this.debugRenderer?.update(this.match, realDt);
       this.hudTimer += wallDt;
       if (this.hudTimer > 0.08 && this.match.mode !== 'demo' && this.match.state !== 'fulltime') {
@@ -482,6 +518,13 @@ export class HomtiGame {
       skinnedMeshes: this.library?.report.skinnedMeshes || 0,
       clips: this.library?.report.clips || [],
       assets: this.library?.report || {},
+      experimentalJump: {
+        enabled: Boolean(this.library?.experimentalJump),
+        asset: this.library?.experimentalJump ? this.library.experimentalJumpAsset : null,
+        preview: this.experimentalJumpPreview ? { playerId: this.experimentalJumpPreview.view.player.id, index: this.experimentalJumpPreview.index } : null,
+        players: this.views.map((view, index) => ({ index, playerId: view.player.id, ...view.locomotion.diagnostics() }))
+          .filter((view) => view.enabled && (view.active || view.weight > 0)),
+      },
       render: this.renderer ? { calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles, fps: Math.round(this.fps), frame: this.frame, lastFrameDt: this.lastFrameDt, exposure: this.renderer.toneMappingExposure, pixelRatio: this.renderer.getPixelRatio() } : null,
       camera: this.cameraDirector?.diagnostics() || null,
       interpolation: {
@@ -531,6 +574,7 @@ export class HomtiGame {
         } : null;
       },
       snapshot: () => this.match.snapshot(),
+      jump: () => this.triggerExperimentalJump(),
       diagnostics: () => this.diagnostics(),
       skipCountdown: () => { if (this.match.state === 'countdown') { this.match.countdown = 0; this.match.fixedUpdate(PHYSICS.fixedDt); this.processEvents(); } },
       endMatch: () => {

@@ -3,6 +3,7 @@ import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { rocketboxBodyImage, createRocketboxKitTexture, createRocketboxPlayerMaterial } from './RocketboxCharacter.js';
 
 export const FOOTBALL_PROP = 'football/soccer-ball.glb';
 
@@ -49,11 +50,24 @@ function characterCategory(r, g, b, u, v) {
 export class AssetLibrary {
   constructor(basePath = './assets/') {
     this.basePath = basePath;
+    const params = typeof location === 'undefined' ? new URLSearchParams() : new URLSearchParams(location.search);
+    this.characterProfile = params.get('character') === 'kenney' ? 'kenney' : 'rocketbox';
+    this.characterAsset = this.characterProfile === 'rocketbox' ? 'models/characters/rocketboxHybrid.glb' : 'models/characters/characterMedium.fbx';
+    // Experimental Jump is opt-in and isolated from the reviewed base character.
+    // ?jump=1 enables it; ?jump=0 (or omitting the flag) keeps the default path.
+    this.experimentalJump = this.characterProfile === 'rocketbox' && params.get('jump') === '1';
+    this.experimentalJumpAsset = 'models/characters/rocketboxJumpExperimental.glb';
+    this.locomotion = this.characterProfile === 'rocketbox'
+      ? { walkSpeed: 1.4, runSpeed: 2.6, jumpEnabled: this.experimentalJump }
+      : { walkSpeed: 0, runSpeed: 4.1, jumpEnabled: false };
     this.props = new Map();
     this.kitTextures = new Map();
     this.clips = [];
     this.character = null;
-    this.report = { props: 0, bones: 0, skinnedMeshes: 0, clips: [], materialGroups: 0, materialTriangles: [0, 0, 0, 0], kitTextures: 0 };
+    this.rocketboxImage = null;
+    this.report = { props: 0, bones: 0, skinnedMeshes: 0, clips: [], materialGroups: 0, materialTriangles: [0, 0, 0, 0], kitTextures: 0,
+      characterProfile: this.characterProfile, characterAsset: this.characterAsset,
+      experimentalJump: { enabled: this.experimentalJump, loaded: false, asset: this.experimentalJump ? this.experimentalJumpAsset : null } };
   }
 
   _prepareCharacterMaterials(mesh) {
@@ -107,12 +121,20 @@ export class AssetLibrary {
     gltf.setMeshoptDecoder(MeshoptDecoder);
     await MeshoptDecoder.ready;
     const textures = new THREE.TextureLoader();
+    const characterJobs = this.characterProfile === 'rocketbox'
+      ? [
+        ['character', () => gltf.loadAsync(`${this.basePath}${this.characterAsset}`)],
+        ...(this.experimentalJump ? [['experimentalJump', () => gltf.loadAsync(`${this.basePath}${this.experimentalJumpAsset}`)]] : []),
+      ]
+      : [
+        ['character', () => fbx.loadAsync(`${this.basePath}${this.characterAsset}`)],
+        ['idle', () => fbx.loadAsync(`${this.basePath}animations/kenney/idle.fbx`)],
+        ['run', () => fbx.loadAsync(`${this.basePath}animations/kenney/run.fbx`)],
+        ['jump', () => fbx.loadAsync(`${this.basePath}animations/kenney/jump.fbx`)],
+        ['skin', () => textures.loadAsync(`${this.basePath}textures/characters/skaterMaleA.png`)],
+      ];
     const jobs = [
-      ['character', () => fbx.loadAsync(`${this.basePath}models/characters/characterMedium.fbx`)],
-      ['idle', () => fbx.loadAsync(`${this.basePath}animations/kenney/idle.fbx`)],
-      ['run', () => fbx.loadAsync(`${this.basePath}animations/kenney/run.fbx`)],
-      ['jump', () => fbx.loadAsync(`${this.basePath}animations/kenney/jump.fbx`)],
-      ['skin', () => textures.loadAsync(`${this.basePath}textures/characters/skaterMaleA.png`)],
+      ...characterJobs,
       ...PROP_FILES.map((path) => [path, () => gltf.loadAsync(`${this.basePath}models/props/${path}`)]),
     ];
     let completed = 0;
@@ -127,23 +149,53 @@ export class AssetLibrary {
       }
     }));
     const map = new Map(results);
-    const model = map.get('character');
-    const skin = map.get('skin');
-    skin.colorSpace = THREE.SRGBColorSpace;
-    skin.magFilter = THREE.NearestFilter;
-    skin.minFilter = THREE.LinearMipmapLinearFilter;
-    this.skinImage = skin.image;
+    const rocketbox = this.characterProfile === 'rocketbox';
+    const model = rocketbox ? map.get('character').scene : map.get('character');
+    model.userData.characterProfile = this.characterProfile;
+    if (rocketbox) {
+      this.rocketboxImage = rocketboxBodyImage(model);
+      // The base GLB's legacy 0.5 s Jump is deliberately not exposed. The
+      // reviewed Idle/Walk/Run clips remain unchanged in both flag states.
+      this.clips = ['Idle', 'Walk', 'Run'].map((name) => {
+        const clip = map.get('character').animations.find((item) => item.name === name);
+        if (!clip) throw new Error(`Missing Rocketbox animation: ${name}`);
+        return clip;
+      });
+      if (this.experimentalJump) {
+        const jumpAsset = map.get('experimentalJump');
+        const clip = jumpAsset?.animations.find((item) => item.name === 'Jump');
+        if (!clip) throw new Error('Missing experimental Rocketbox animation: Jump');
+        this.clips.push(clip);
+        this.report.experimentalJump = {
+          ...this.report.experimentalJump, loaded: true,
+          duration: clip.duration, tracks: clip.tracks.length,
+        };
+      }
+    } else {
+      const skin = map.get('skin');
+      skin.colorSpace = THREE.SRGBColorSpace;
+      skin.magFilter = THREE.NearestFilter;
+      skin.minFilter = THREE.LinearMipmapLinearFilter;
+      this.skinImage = skin.image;
+      this.clips = [
+        longestClip(map.get('idle'), 'Idle'),
+        longestClip(map.get('run'), 'Run'),
+        longestClip(map.get('jump'), 'Jump'),
+      ];
+    }
 
     model.traverse((object) => {
       if (object.isBone) this.report.bones += 1;
       if (object.isSkinnedMesh) this.report.skinnedMeshes += 1;
       if (object.isMesh) {
-        object.material = new THREE.MeshStandardMaterial({ map: skin, roughness: 0.88, metalness: 0 });
+        if (!rocketbox) {
+          object.material = new THREE.MeshStandardMaterial({ map: map.get('skin'), roughness: 0.88, metalness: 0 });
+          this._prepareCharacterMaterials(object);
+        }
         object.castShadow = true;
         object.receiveShadow = true;
         // Animated bounds are conservative; skinned vertices can leave the bind box.
         object.frustumCulled = false;
-        this._prepareCharacterMaterials(object);
       }
     });
     model.updateMatrixWorld(true);
@@ -154,11 +206,6 @@ export class AssetLibrary {
     model.position.y = -bounds.min.y * normalization;
     model.updateMatrixWorld(true);
     this.character = model;
-    this.clips = [
-      longestClip(map.get('idle'), 'Idle'),
-      longestClip(map.get('run'), 'Run'),
-      longestClip(map.get('jump'), 'Jump'),
-    ];
     this.report.clips = this.clips.map((clip) => ({ name: clip.name, duration: clip.duration, tracks: clip.tracks.length }));
 
     for (const path of PROP_FILES) {
@@ -183,6 +230,14 @@ export class AssetLibrary {
   }
 
   createKitTexture(team, role = 'OUT', number = 0) {
+    if (this.characterProfile === 'rocketbox') {
+      const key = `rocketbox-${team}-${role}-${number}`;
+      if (this.kitTextures.has(key)) return this.kitTextures.get(key);
+      const texture = createRocketboxKitTexture(this.rocketboxImage, team, role, number, this.character);
+      this.kitTextures.set(key, texture);
+      this.report.kitTextures = this.kitTextures.size;
+      return texture;
+    }
     const primary = role === 'GK' ? '#f4c542' : (team === 0 ? '#00a651' : '#d71920');
     const secondary = role === 'GK' ? '#20262b' : (team === 0 ? '#123d2c' : '#f1eee5');
     const key = `${team}-${role}-${number}`;
@@ -295,6 +350,18 @@ export class AssetLibrary {
     if (!this.character) throw new Error('Character asset is not loaded');
     const model = cloneSkeleton(this.character);
     const texture = this.createKitTexture(team, role, number);
+    if (this.characterProfile === 'rocketbox') {
+      model.traverse((object) => {
+        if (!object.isMesh) return;
+        object.material = Array.isArray(object.material)
+          ? object.material.map((material) => createRocketboxPlayerMaterial(material, texture, object.name))
+          : createRocketboxPlayerMaterial(object.material, texture, object.name);
+        object.castShadow = true;
+        object.receiveShadow = true;
+        object.frustumCulled = false;
+      });
+      return model;
+    }
     const materials = [
       new THREE.MeshStandardMaterial({ map: texture, roughness: 0.88, metalness: 0 }),
       new THREE.MeshStandardMaterial({ map: texture, roughness: 0.88, metalness: 0 }),

@@ -26,6 +26,7 @@ export class CameraDirector {
     this.snapNext = true;
     this.lastState = null;
     this.replayShot = null;
+    this.experimentalJumpPreview = null;
     this.controlSide = 1;
     this.camera.position.set(0, CAMERA.closeHeight, -CAMERA.closeDistance);
   }
@@ -43,8 +44,9 @@ export class CameraDirector {
     return userTeam === 0 ? 1 : -1;
   }
 
-  update(dt, match, celebration = null, renderState = null) {
+  update(dt, match, celebration = null, renderState = null, experimentalJumpPreview = null) {
     const step = clamp(dt, 0, 0.05);
+    this.experimentalJumpPreview = experimentalJumpPreview?.view && match.mode === 'demo' ? experimentalJumpPreview : null;
     if (match.state === 'countdown' && this.lastState !== 'countdown') this.snapNext = true; // cut to the kickoff close-up
     this.lastState = match.state;
     this.menuAngle += step * 0.045;
@@ -56,7 +58,20 @@ export class CameraDirector {
     this.targetHeight = CAMERA.closeHeight;
     this.targetFov = CAMERA.closeFov;
 
-    if (match.state === 'demo' || match.state === 'menu') {
+    if (experimentalJumpPreview?.view && match.mode === 'demo') {
+      // Opt-in visual preview only: frame the jumping player without changing
+      // controlledId, match state, physics or the authoritative camera model.
+      const view = experimentalJumpPreview.view;
+      const renderPlayer = renderState?.players?.[experimentalJumpPreview.index];
+      const position = renderPlayer?.position || view.player.position;
+      _desired.set(position.x + 3.4 * side, 2.55, position.z - 4.8 * side);
+      _look.set(position.x, 1.15 + (position.y || 0), position.z);
+      this.targetDistance = 4.8;
+      this.targetHeight = 2.55;
+      this.targetFov = 55;
+      positionLambda = 5;
+      lookLambda = 5;
+    } else if (match.state === 'demo' || match.state === 'menu') {
       const radius = FIELD.halfLength + 10;
       _desired.set(Math.sin(this.menuAngle) * radius, 22, Math.cos(this.menuAngle) * radius);
       _look.set(0, 1.0, 0);
@@ -225,6 +240,7 @@ export class CameraDirector {
       fov: this.camera.fov,
       controlSide: this.controlSide,
       lookAt: this.currentLook.toArray(),
+      experimentalJumpPreview: Boolean(this.experimentalJumpPreview),
     };
   }
 }

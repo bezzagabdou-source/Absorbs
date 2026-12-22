@@ -1,0 +1,33 @@
+HOMTI Rocketbox character provenance
+Review date: 2026-12-18
+
+Default runtime asset
+  models/characters/rocketboxHybrid.glb
+  bytes: 1642748
+  SHA-256: 4a7f200fbf965feab6900aec2f2e1e7670b8c2abdd06c2aef80ce39020cd56fc
+
+Source and licence
+  Character mesh and Idle/Walk/Run animation: Microsoft Rocketbox male01,
+  MIT License, upstream catalog commit
+  0943055db6ec570bcef9f2c8b41c9e5467c808f9.
+  Upstream: https://github.com/microsoft/Microsoft-Rocketbox
+  License: https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE
+  Bundled notice: ../../LICENSES/Rocketbox-MIT.txt
+
+  The hybrid contains the original embedded 1024px WebP color/normal/alpha
+  maps. HOMTI's UV-island kit masks and material assignment are custom project
+  code in src/RocketboxCharacter.js. The masks fail closed when the reviewed
+  geometry/UV signatures change.
+
+Legacy embedded Jump
+  The base GLB also retains its earlier Kenney Root|Jump CC0 retarget: 0.5 s,
+  23 channels. It is not exposed or played by the current runtime. Default
+  Rocketbox loads only Idle/Walk/Run. The optional experimental Jump is a
+  separate animation-only GLB; see Rocketbox-Jump-Experimental.txt.
+
+Integration status
+  Rocketbox is the default character profile. ?character=kenney retains the
+  original Kenney FBX fallback. The base hybrid is a custom local derivative,
+  not a single upstream mirror file; its exact bytes are pinned above and in
+  ASSET_SHA256SUMS.txt. Idle/Walk/Run browser and device acceptance is separate
+  from the explicitly experimental Jump overlay.

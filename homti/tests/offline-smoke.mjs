@@ -57,8 +57,9 @@ try {
   page.on('console', (message) => { if (message.type() === 'error') report.consoleErrors.push(message.text()); });
   const testURL = new URL(baseURL);
   testURL.searchParams.set('test', '1');
-  const boot = async () => {
-    await page.goto(testURL.href, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  testURL.searchParams.set('jump', '0');
+  const boot = async (url = testURL) => {
+    await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.__HOMTI_READY__ === true || window.__HOMTI_ERROR__, null, { timeout: 120000 });
     const error = await page.evaluate(() => window.__HOMTI_ERROR__);
     check('application boots without asset or module error', !error, error);
@@ -73,10 +74,11 @@ try {
   check('production physics uses the reproducible C++17 Wasm binary',
     diagnostics.physics.backend === 'C++17 / WebAssembly' && diagnostics.physics.continuousCollision && diagnostics.physics.bytes > 0,
     diagnostics.physics);
-  check('all original FBX material groups and local artwork are present',
-    diagnostics.assets.materialGroups === 4 && diagnostics.assets.materialTriangles.every((count) => count > 0)
-      && await page.evaluate(() => [...document.images].filter((image) => image.src.includes('/images/')).every((image) => image.complete && image.naturalWidth > 0)),
-    diagnostics.assets);
+  const artworkPresent = await page.evaluate(() => [...document.images].filter((image) => image.src.includes('/images/')).every((image) => image.complete && image.naturalWidth > 0));
+  const characterMaterialsPresent = diagnostics.assets.characterProfile === 'kenney'
+    ? diagnostics.assets.materialGroups === 4 && diagnostics.assets.materialTriangles.every((count) => count > 0)
+    : diagnostics.skinnedMeshes > 0 && diagnostics.assets.kitTextures > 0 && diagnostics.assets.materialGroups === 0;
+  check('selected-profile character materials and local artwork are present', characterMaterialsPresent && artworkPresent, diagnostics.assets);
 
   await page.locator('#menu [data-action="settings"]').first().click();
   const smallRangeTargets = await page.locator('#settings input[type="range"]').evaluateAll((fields) => fields
@@ -140,10 +142,13 @@ try {
     diagnostics.ready && diagnostics.players === 10 && diagnostics.assets.props === 21
       && diagnostics.assets.clips.length === 3 && diagnostics.physics.backend === 'C++17 / WebAssembly',
     { ready: diagnostics.ready, players: diagnostics.players, assets: diagnostics.assets, physics: diagnostics.physics });
-  check('offline bundle and FBX model are served by the service worker',
+  check('offline bundle and selected character model are served by the service worker',
     report.offlineResponses.some((response) => response.url.endsWith('/game.js') && response.fromServiceWorker && response.status === 200)
-      && report.offlineResponses.some((response) => response.url.includes('/assets/models/characters/characterMedium.fbx') && response.fromServiceWorker && response.status === 200),
+      && report.offlineResponses.some((response) => response.url.includes(`/assets/${diagnostics.assets.characterAsset}`) && response.fromServiceWorker && response.status === 200),
     report.offlineResponses);
+  check('default offline run neither requests nor precaches experimental Jump',
+    diagnostics.experimentalJump.enabled === false
+      && !report.offlineResponses.some((response) => response.url.includes('rocketboxJumpExperimental.glb')), diagnostics.experimentalJump);
   if (await page.locator('#tutorial').evaluate((element) => element.classList.contains('active'))) {
     await page.locator('#tutorial [data-action="skip-tutorial"]').click();
   }
@@ -154,6 +159,47 @@ try {
   diagnostics = await page.evaluate(() => window.__HOMTI_DIAGNOSTICS__());
   check('a real match starts and simulates while offline', diagnostics.mode === 'match' && diagnostics.state === 'playing' && diagnostics.render.frame > 0,
     { mode: diagnostics.mode, state: diagnostics.state, frame: diagnostics.render.frame });
+
+  // The optional clip is not precached. Visit it once online, verify the
+  // runtime cache write, then reload the same enabled URL with network off.
+  await context.setOffline(false);
+  const jumpURL = new URL(testURL);
+  jumpURL.searchParams.set('jump', '1');
+  const onlineJumpResponses = [];
+  const recordOnlineJump = (response) => {
+    if (response.url().includes('rocketboxJumpExperimental.glb')) {
+      onlineJumpResponses.push({ url: response.url(), status: response.status(), fromServiceWorker: response.fromServiceWorker() });
+    }
+  };
+  page.on('response', recordOnlineJump);
+  await boot(jumpURL);
+  diagnostics = await page.evaluate(() => window.__HOMTI_DIAGNOSTICS__());
+  check('first enabled online visit loads the separate Jump clip',
+    diagnostics.experimentalJump.enabled && diagnostics.assets.experimentalJump.loaded
+      && diagnostics.clips.find((clip) => clip.name === 'Jump')?.tracks === 249,
+    { clips: diagnostics.clips, jump: diagnostics.experimentalJump });
+  const cachedJump = await page.evaluate(async () => {
+    const url = new URL('./assets/models/characters/rocketboxJumpExperimental.glb', location.href).href;
+    const names = await caches.keys();
+    const matches = await Promise.all(names.map(async (name) => Boolean(await (await caches.open(name)).match(url))));
+    return matches.some(Boolean);
+  });
+  page.off('response', recordOnlineJump);
+  check('enabled online visit caches Jump on demand after the default precache',
+    cachedJump && onlineJumpResponses.some((response) => response.status === 200),
+    { cachedJump, onlineJumpResponses });
+
+  await context.setOffline(true);
+  const offlineJumpResponseStart = report.offlineResponses.length;
+  await boot(jumpURL);
+  diagnostics = await page.evaluate(() => window.__HOMTI_DIAGNOSTICS__());
+  const offlineJumpResponses = report.offlineResponses.slice(offlineJumpResponseStart);
+  check('enabled Jump reloads offline from its on-demand service-worker cache',
+    diagnostics.ready && diagnostics.experimentalJump.enabled && diagnostics.assets.experimentalJump.loaded
+      && diagnostics.clips.find((clip) => clip.name === 'Jump')?.tracks === 249
+      && offlineJumpResponses.some((response) => response.url.includes('rocketboxJumpExperimental.glb')
+        && response.fromServiceWorker && response.status === 200),
+    { jump: diagnostics.experimentalJump, offlineJumpResponses });
   check('offline play produces no browser runtime errors', report.pageErrors.length === 0, report.pageErrors);
   report.passed = true;
 } catch (error) {

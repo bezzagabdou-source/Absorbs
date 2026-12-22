@@ -17,6 +17,7 @@
     "homti:verify-assets": "node scripts/verify-homti-assets.mjs",
     "homti:verify-mirrors": "node scripts/verify-homti-assets.mjs --mirrors",
     "homti:smoke": "node homti/tests/browser-smoke.mjs",
+    "homti:smoke-jump": "node homti/tests/experimental-jump-smoke.mjs",
     "homti:offline": "node homti/tests/offline-smoke.mjs",
     "homti:android": "npm run homti:native && npm run homti:build && cd homti && ./gradlew assembleDebug",
     "smoke:smith": "node --experimental-strip-types --import ./scripts/smith-smoke/register.mjs ./scripts/smith-smoke/run.mjs",

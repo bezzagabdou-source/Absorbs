@@ -2,15 +2,37 @@ import * as THREE from 'three';
 import { GOALKEEPER } from './config.js';
 import { clamp, smoothstep } from './utils.js';
 
+export const EXPERIMENTAL_JUMP_FADE_SECONDS = 0.12;
+
 /** Selects and blends the real Idle/Run clips from continuous velocity. */
 export class MotionMatcher {
+  constructor({ walkSpeed = 0, runSpeed = 4.1 } = {}) {
+    this.walkSpeed = walkSpeed;
+    this.runSpeed = runSpeed;
+  }
+
   match(speed, actionType = null, turn = 0) {
-    if (actionType === 'dive' || actionType === 'celebration') return { idle: 0.25, run: 0, timeScale: 0.7, clip: 'Idle' };
+    const turnScale = 1 + Math.min(0.8, turn) * 0.12;
+    if (actionType === 'dive' || actionType === 'celebration') {
+      return { idle: 0.25, walk: 0, run: 0, timeScale: 0.7, walkTimeScale: 0.7, runTimeScale: 0.7, clip: 'Idle', turn: 0 };
+    }
+    if (this.walkSpeed > 0) {
+      const idle = 1 - smoothstep(0.12, 0.42, speed);
+      const run = smoothstep(1.35, 2.35, speed);
+      const walk = Math.max(0, 1 - idle - run);
+      const walkTimeScale = clamp(speed / this.walkSpeed, 0.62, 1.62) * turnScale;
+      const runTimeScale = clamp(speed / this.runSpeed, 0.62, 1.62) * turnScale;
+      return {
+        idle, walk, run, timeScale: run > 0.5 ? runTimeScale : walkTimeScale,
+        walkTimeScale, runTimeScale,
+        clip: run > 0.5 ? 'Run' : (walk > 0.5 ? 'Walk' : 'Idle'),
+        turn: clamp(turn, 0, 1),
+      };
+    }
     const run = smoothstep(0.22, 1.65, speed);
+    const timeScale = clamp(speed / this.runSpeed, 0.62, 1.62) * turnScale;
     return {
-      idle: 1 - run,
-      run,
-      timeScale: clamp(speed / 4.1, 0.62, 1.62) * (1 + Math.min(0.8, turn) * 0.12),
+      idle: 1 - run, walk: 0, run, timeScale, walkTimeScale: timeScale, runTimeScale: timeScale,
       clip: run > 0.5 ? 'Run' : 'Idle',
       turn: clamp(turn, 0, 1),
     };
@@ -19,9 +41,9 @@ export class MotionMatcher {
 
 /** Animation blending plus additive football/celebration poses on the imported rig. */
 export class Locomotion {
-  constructor(rig, clips) {
+  constructor(rig, clips, options = {}) {
     this.rig = rig;
-    this.matcher = new MotionMatcher();
+    this.matcher = new MotionMatcher(options);
     this.mixer = new THREE.AnimationMixer(rig.model);
     this.actions = {};
     for (const clip of clips) {
@@ -37,6 +59,48 @@ export class Locomotion {
     this.footTargets = null;
     this.wasMoving = false;
     this.currentClip = 'Idle';
+    this.jumpEnabled = Boolean(options.jumpEnabled && this.actions.Jump);
+    this.jumpActive = false;
+    this.jumpTime = 0;
+    this.jumpWeight = 0;
+    if (this.jumpEnabled) this.actions.Jump.paused = true;
+  }
+
+  /** Starts the opt-in visual overlay without changing the authoritative player. */
+  triggerJump() {
+    if (!this.jumpEnabled || this.jumpActive || this.jumpWeight > 0) return false;
+    const action = this.actions.Jump;
+    action.reset().play();
+    action.setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+    action.paused = true;
+    action.time = 0;
+    action.setEffectiveWeight(0);
+    this.jumpActive = true;
+    this.jumpTime = 0;
+    this.jumpWeight = 0;
+    this.footTargets = null;
+    return true;
+  }
+
+  _updateJump(dt) {
+    const action = this.actions.Jump;
+    if (!this.jumpEnabled || !action) return 0;
+    const duration = action.getClip().duration;
+    if (this.jumpActive) {
+      this.jumpTime = Math.min(duration, this.jumpTime + dt);
+      if (this.jumpTime >= duration) this.jumpActive = false;
+    }
+    const target = this.jumpActive ? 1 : 0;
+    const difference = target - this.jumpWeight;
+    const step = Math.max(0, dt) / EXPERIMENTAL_JUMP_FADE_SECONDS;
+    this.jumpWeight = clamp(this.jumpWeight + Math.sign(difference) * Math.min(Math.abs(difference), step), 0, 1);
+    // Manual time keeps LoopOnce from disabling the action before its weight
+    // has faded in, and holds the final pose throughout the fade back.
+    action.time = this.jumpTime;
+    action.paused = true;
+    action.setEffectiveWeight(this.jumpWeight);
+    return this.jumpWeight;
   }
 
   update(dt, player, ball, allowIK = true) {
@@ -44,30 +108,39 @@ export class Locomotion {
     const speed = Math.hypot(player.velocity.x, player.velocity.z);
     const actionType = player.action?.type;
     const match = this.matcher.match(speed, actionType, player.turnAmount || 0);
-    this.currentClip = match.clip;
+    const jumpWeight = this._updateJump(dt);
+    const locomotionWeight = 1 - jumpWeight;
+    this.currentClip = jumpWeight > 0 ? 'Jump' : match.clip;
     if (this.actions.Idle) {
-      this.actions.Idle.setEffectiveWeight(match.idle);
+      this.actions.Idle.setEffectiveWeight(match.idle * locomotionWeight);
       this.actions.Idle.setEffectiveTimeScale(0.85 + player.skill * 0.2);
     }
+    if (this.actions.Walk) {
+      this.actions.Walk.setEffectiveWeight((match.walk || 0) * locomotionWeight);
+      this.actions.Walk.setEffectiveTimeScale(match.walkTimeScale ?? match.timeScale);
+    }
     if (this.actions.Run) {
-      this.actions.Run.setEffectiveWeight(match.run);
-      // Stride frequency follows ground speed to reduce visual foot skating.
-      this.actions.Run.setEffectiveTimeScale(match.timeScale);
+      this.actions.Run.setEffectiveWeight(match.run * locomotionWeight);
+      // Calibrated stance speeds follow ground speed to reduce visual foot skating.
+      this.actions.Run.setEffectiveTimeScale(match.runTimeScale ?? match.timeScale);
     }
     this.mixer.update(dt);
     this.rig.captureAnimatedPose();
 
-    if (player.action) this._actionPose(player.action, player, dt);
-    else if (player.role === 'GK') this._readyPose(player);
-    if (!player.action && player.contactPulse > 0) this._dribbleContactPose(player);
-    if (match.turn > 0.02 && !player.action) {
-      const direction = player.turnDirection || 1;
-      this.rig.additive('Spine', 0, direction * match.turn * 0.16, direction * match.turn * 0.08);
-      this.rig.additive('Hips', 0, direction * match.turn * 0.10, 0);
+    const jumpPose = jumpWeight > 0;
+    if (!jumpPose) {
+      if (player.action) this._actionPose(player.action, player, dt);
+      else if (player.role === 'GK') this._readyPose(player);
+      if (!player.action && player.contactPulse > 0) this._dribbleContactPose(player);
+      if (match.turn > 0.02 && !player.action) {
+        const direction = player.turnDirection || 1;
+        this.rig.additive('Spine', 0, direction * match.turn * 0.16, direction * match.turn * 0.08);
+        this.rig.additive('Hips', 0, direction * match.turn * 0.10, 0);
+      }
+      if (!['celebration', 'dive'].includes(actionType)) this.rig.lookAtBall(ball.position, player.position, player.facing, 0.8);
     }
-    if (!['celebration', 'dive'].includes(actionType)) this.rig.lookAtBall(ball.position, player.position, player.facing, 0.8);
 
-    const moving = speed > 0.22 || !!player.action;
+    const moving = speed > 0.22 || !!player.action || jumpPose;
     if (allowIK && !moving && !this.wasMoving) {
       if (!this.footTargets) {
         this.footTargets = {
@@ -80,6 +153,19 @@ export class Locomotion {
       this.rig.solveLegIK('Right', this.footTargets.Right, pole);
     } else if (moving) this.footTargets = null;
     this.wasMoving = moving;
+  }
+
+  diagnostics() {
+    return {
+      enabled: this.jumpEnabled,
+      active: this.jumpActive,
+      time: this.jumpTime,
+      duration: this.actions.Jump?.getClip().duration || 0,
+      weight: this.jumpWeight,
+      fadeSeconds: EXPERIMENTAL_JUMP_FADE_SECONDS,
+      currentClip: this.currentClip,
+      weights: Object.fromEntries(Object.entries(this.actions).map(([name, action]) => [name, action.getEffectiveWeight()])),
+    };
   }
 
   _dribbleContactPose(player) {

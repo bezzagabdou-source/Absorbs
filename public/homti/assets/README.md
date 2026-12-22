@@ -1,7 +1,8 @@
 # HOMTI — Street Football
 
 Offline-oriented 5v5 Algerian street-football prototype with a real Three.js
-WebGL scene, Kenney FBX/GLB assets and a licensed PBR football, touch controls, keyboard controls, Arabic
+WebGL scene, default Microsoft Rocketbox GLB characters (Kenney FBX fallback via
+`?character=kenney`), a licensed PBR football, touch/keyboard controls, Arabic
 RTL and French/English LTR UI, celebrations, a local profile/store and an
 Android WebView shell.
 
@@ -17,6 +18,12 @@ The preview server binds to `0.0.0.0`; use the Arena live preview or the URL
 printed by `scripts/serve-homti.mjs`. The deployable web build is written to
 `public/homti/`; Android web assets are generated under
 `homti/app/src/main/assets/www/` (ignored by Git).
+
+For the explicitly experimental visual Jump preview, open `/?jump=1` and tap
+**Test Jump**. `/?jump=0` or omitting the flag keeps the default Idle/Walk/Run
+path and does not request the optional clip. This overlay has no physics or
+scoring effect and retains the measured limitations in
+`assets/docs/Rocketbox-Jump-Experimental.txt`.
 
 ## Controls
 
@@ -36,6 +43,9 @@ printed by `scripts/serve-homti.mjs`. The deployable web build is written to
 - **Tactical debug:** F3 / Backquote or the HUD debug button. It shows control
   circles, foot–ball distance, possession, zones, passing lanes, predicted ball
   path, and both goalkeepers' reachability.
+- **Experimental Jump (opt-in only):** add `?jump=1` to the URL, then tap the
+  visible **Test Jump** button. It is a 3.95 s visual overlay with 120 ms fades,
+  not an authoritative jump mechanic. Default/`?jump=0` play is unchanged.
 
 See [TUNING.md](./TUNING.md) for the configuration map, native/fallback CCD
 semantics, deterministic measurement protocol, and evidence limits.
@@ -65,7 +75,8 @@ semantics, deterministic measurement protocol, and evidence limits.
   road-tile footprints are excluded from the pitch. The scene also adds instanced
   shutters, roof water tanks, Arabic/French shop signs, awnings, laundry, wires,
   corner flags and an enlarged Algerian neighbourhood street. `AssetLoader.js`,
-  `Skeleton.js` and `PlayerView.js` load and animate the real FBX character.
+  `Skeleton.js` and `PlayerView.js` load and animate the selected real Rocketbox
+  GLB or Kenney FBX character profile.
 
 ## Validation
 
@@ -75,8 +86,9 @@ npm run homti:test            # Node simulation/asset/UI/profile tests
 npm run homti:stress          # manual-control/control/reception/shot/save/full-match/replay JSON gate
 npm run homti:native          # reproducible C++17 -> Wasm (after native edits)
 npm run homti:build           # web/PWA + Android assets + adaptive icons
-npm run homti:smoke           # real Chromium WebGL/browser flow
-npm run homti:offline         # settings persistence + cached offline match
+npm run homti:smoke           # real Chromium WebGL/browser flow, Jump off
+npm run homti:smoke-jump      # mobile-context opt-in Jump/touch/retrigger flow
+npm run homti:offline         # settings, default offline match + on-demand Jump offline
 npm run homti:verify-mirrors  # optional public-mirror byte comparison; needs gh
 ```
 
@@ -95,8 +107,10 @@ scenarios, eight formation matches, and a repeated-seed replay pair; see
 `TUNING.md` for metric definitions.
 Browser screenshots and `browser-report.json` are written to the ignored
 `homti/test-results/` directory. The offline browser test disables the network,
-reloads the complete game from its service-worker cache, and starts a real match;
-its report is `offline-report.json`.
+reloads the complete game from its service-worker cache, and starts a real match.
+It also verifies that a first enabled online visit caches the optional Jump GLB
+on demand and that the same enabled URL reloads offline; its report is
+`offline-report.json`.
 
 ## Android
 
@@ -134,6 +148,10 @@ actually succeeds and its actual aapt2 identity and packaged bytes are checked.
   celebration has not been visually reviewed on a device.
 - Rig/clip loading is tested; universal shared-rig/mocap compliance is not
   independently certified.
+- The opt-in experimental Jump still has up to 2.18 mm measured landing
+  penetration and 35.90 m/s² measured 60 Hz runtime root acceleration. It is a
+  visual-only preview, not production animation or gameplay acceptance; iPhone
+  transition/performance review is still required.
 - Audio uses synthesized effects and optional device speech. A prerecorded
   25-voice/300-lines-per-event commentary package, repeat/latency specification
   and three-reviewer listening QA are not complete.

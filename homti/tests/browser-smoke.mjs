@@ -73,6 +73,7 @@ try {
   });
   const testURL = new URL(baseURL);
   testURL.searchParams.set('test', '1');
+  testURL.searchParams.set('jump', '0');
   await page.goto(testURL.href, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction(() => window.__HOMTI_READY__ === true || window.__HOMTI_ERROR__, null, { timeout: 120000 });
   const bootError = await page.evaluate(() => window.__HOMTI_ERROR__);
@@ -83,8 +84,15 @@ try {
   check('menu opens with live 3D demo', diagnostics.ready && diagnostics.mode === 'demo');
   check('exactly 5v5 players exist', diagnostics.players === 10 && diagnostics.teamCounts.every((count) => count === 5), diagnostics.teamCounts);
   check('fixed simulation is 120 Hz', diagnostics.fixedHz === 120);
-  check('real skinned FBX character is loaded', diagnostics.skinnedMeshes > 0 && diagnostics.bones > 0, { bones: diagnostics.bones, skinnedMeshes: diagnostics.skinnedMeshes });
-  check('real idle/run/jump clips are loaded', diagnostics.clips.length === 3 && diagnostics.clips.every((clip) => clip.tracks > 0 && clip.duration > 0), diagnostics.clips);
+  check('real skinned character is loaded for the selected profile', diagnostics.skinnedMeshes > 0 && diagnostics.bones > 0
+    && ['rocketbox', 'kenney'].includes(diagnostics.assets.characterProfile), { bones: diagnostics.bones, skinnedMeshes: diagnostics.skinnedMeshes, profile: diagnostics.assets.characterProfile });
+  const expectedClips = diagnostics.assets.characterProfile === 'rocketbox' ? ['Idle', 'Walk', 'Run'] : ['Idle', 'Run', 'Jump'];
+  check('selected profile loads its reviewed clips with experimental Jump off',
+    JSON.stringify(diagnostics.clips.map((clip) => clip.name)) === JSON.stringify(expectedClips)
+      && diagnostics.clips.every((clip) => clip.tracks > 0 && clip.duration > 0)
+      && diagnostics.experimentalJump.enabled === false && diagnostics.assets.experimentalJump.loaded === false,
+  { clips: diagnostics.clips, experimentalJump: diagnostics.experimentalJump });
+  check('experimental Jump touch control is hidden by default', await page.locator('#experimental-jump').evaluate((element) => element.hidden));
   check('all licensed environment GLBs are loaded', diagnostics.assets.props === 21, diagnostics.assets.props);
   const pitch = diagnostics.street?.pitch;
   check('the rendered pitch matches the 50 × 80 m physics boundaries', pitch?.width === 50 && pitch?.length === 80 && pitch?.turf, pitch);
@@ -169,8 +177,9 @@ try {
   check('goal-line crossing updates score and opens celebration', goal && diagnostics.score[0] >= 1 && diagnostics.state === 'goal', { goal, score: diagnostics.score, state: diagnostics.state });
   check('celebration selector has real choices', await page.locator('#celebration-options button').count() >= 5);
   // Click before taking a slow software-rendered screenshot: the selector is
-  // intentionally limited to five real-time seconds.
-  await page.locator('#celebration-options button').nth(1).click();
+  // intentionally limited to five real-time seconds. Skip only Playwright's
+  // animation-stability wait; the next assertions verify the real UI handler.
+  await page.locator('#celebration-options button').nth(1).click({ force: true });
   check('celebration can be selected during five-second window', await page.locator('#goal-overlay').evaluate((element) => element.classList.contains('active')));
   check('selected celebration reaches the simulation', (await page.evaluate(() => window.__HOMTI_DIAGNOSTICS__())).celebration.selected === 'slide');
   await page.screenshot({ path: path.join(output, '04-goal.png') });
@@ -476,7 +485,9 @@ try {
         match.ball.reset(10, 10); match.ballOwner = null; match.possessionTeam = null;
         game.input.clear(); game.cameraDirector.prepareForMatch();
       });
-      await page.waitForTimeout(180);
+      // Software rendering can exceed a fixed wall-clock wait. Sample the
+      // camera basis only after this team's requested cut has really rendered.
+      await page.waitForFunction(() => !window.__HOMTI_GAME__.cameraDirector.snapNext, null, { timeout: 8000 });
       await page.evaluate(() => {
         const game = window.__HOMTI_GAME__;
         const player = game.match.controlledPlayer;

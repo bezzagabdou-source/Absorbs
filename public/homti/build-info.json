@@ -16,7 +16,20 @@
     "physicsDiameter": 0.22,
     "visualScale": 1.18
   },
-  "characterLicense": "Kenney Animated Characters Protagonists 1.1 — CC0 1.0",
+  "characterLicense": "Microsoft Rocketbox MIT (default) · Kenney Animated Characters CC0 (fallback) · Quaternius CC0 (experimental Jump)",
+  "characterProfile": {
+    "default": "rocketbox",
+    "fallbackFlag": "?character=kenney"
+  },
+  "experimentalJump": {
+    "enabledByDefault": false,
+    "flag": "?jump=1",
+    "asset": "models/characters/rocketboxJumpExperimental.glb",
+    "bytes": 390056,
+    "sha256": "a81dc0677e1d4f54f96b1f92736599a8eaa90df8398cc2263fcf387c2b8fd161",
+    "precached": false,
+    "status": "experimental visual-only overlay; known contact/acceleration limitations"
+  },
   "offline": true,
   "physics": {
     "backend": "C++17 / WebAssembly",
@@ -25,6 +38,8 @@
     "sha256": "3b3f41d64bb71ede8640e829b54a4f387aa36fc033f9c515b70cbc31a5eec0f4",
     "sourceSha256": "14b5bede0d42670effeb00227a030eee1ec800c2effa8a8ab3083e1dfa4ef3d0"
   },
-  "files": 95,
-  "bytes": 4295679
+  "files": 101,
+  "bytes": 6363935,
+  "precacheFiles": 100,
+  "precacheBytes": 5973879
 }

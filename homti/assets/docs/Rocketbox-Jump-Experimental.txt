@@ -1,0 +1,75 @@
+HOMTI experimental Rocketbox Jump provenance and QA
+Review date: 2026-12-18
+Status: EXPERIMENTAL OPT-IN PREVIEW; NOT PRODUCTION ACCEPTED
+
+Runtime flag and asset
+  Enable:  ?jump=1
+  Disable: ?jump=0 or omit the flag (default)
+  Asset: models/characters/rocketboxJumpExperimental.glb
+  Bytes: 390056
+  SHA-256: a81dc0677e1d4f54f96b1f92736599a8eaa90df8398cc2263fcf387c2b8fd161
+  Contents: one animation-only glTF 2.0 Jump clip, 84 nodes, no mesh/images,
+  249 channels, 3.9500000477 s. Constant tracks use two keys; key-time and
+  identical-output accessors are shared. No lossy quantization is applied.
+
+  The separate file is requested by AssetLoader only when ?jump=1 is present.
+  The default service-worker precache excludes it; an enabled online run can
+  cache it on demand. The reviewed base character GLB is unchanged:
+  4a7f200fbf965feab6900aec2f2e1e7670b8c2abdd06c2aef80ce39020cd56fc.
+
+Source and licence
+  Animation source: Quaternius Universal Animation Library standard free pack,
+  Jump_Start and Jump_Land, by @Quaternius, CC0 1.0.
+  Repository: https://github.com/J-Ponzo/gltf-universal-animation-library
+  Pinned commit: e24c23cf2a1323488a3faa226ea7ea21f644b73e
+  Source glTF Git blob: d9e132ad1d41089f8f96488775829d220a4beb05
+  Source bin Git blob: 481652b8b1571b15c254b44f4d9b9f702498f948
+  License Git blob: 0e259d42c996742e9e3cba14c677129b2c1b6311
+  Bundled CC0 notice: ../../LICENSES/Quaternius-CC0.txt
+
+  Target Idle pose and skeleton: Microsoft Rocketbox male01, MIT; see
+  Rocketbox-Source.txt and ../../LICENSES/Rocketbox-MIT.txt.
+  No CMU motion-capture asset is included.
+
+Custom transformation
+  HOMTI segmented and retargeted the source motion to the Rocketbox Biped,
+  then packed the resulting local animation channels without the duplicate
+  character mesh. Jump_Loop is not used. Timeline parameters (seconds unless
+  noted): Idle-in 0.45; crouch hold 0.10; takeoff blend 0.35; airborne 0.65;
+  landing blend 0.50; Land recovery 1.50; Idle-out 0.40. Source Start samples
+  0.25/0.75 and Land starts at 0.25. Root easing exponents are 2/1/1/0.25 for
+  Idle-in/takeoff/landing/Idle-out. Output keys are 30 fps.
+
+Independent QA on the animation-only pack loaded onto the unchanged base GLB
+  The contact and 60 Hz runtime measurements below were rerun against the exact
+  shipped SHA-256 above, not a provisional or direct-60 Hz candidate.
+  Compared with the full merged candidate at all 121 distinct key times:
+    maximum local/world position difference: 0 m
+    maximum local/world quaternion difference: 5.960464477539063e-8 rad
+    maximum scale difference: 0
+  Full-mesh CPU skinning, all 22,320 vertices, 120 Hz sampling:
+    worst lowest-vertex Y: -0.0021772802654684816 m at t=3.5333333333 s
+    highest frame minimum Y: +0.3386319696010975 m
+    first/last lowest-vertex Y: +0.000000629849291084437 m
+    worst sample is the reviewed right shoe/foot region, vertex 14117
+  Idle endpoint comparison:
+    maximum local angle: 4.2146848510894035e-8 rad
+    maximum local position/scale difference: 0
+  60 Hz manual-time runtime simulation with 120 ms fades:
+    maximum root-Y speed: 1.6947259005740838 m/s
+    maximum central-difference root-Y acceleration: 35.90454985417801 m/s^2
+    contact range matches the isolated clip
+  Front/side rendered sheets were inspected for gross pose pops. These checks
+  are not physical-iPhone performance, battery, or final visual acceptance.
+
+Known limitations accepted for this experimental preview
+  * The clip still penetrates the ground by at most about 2.18 mm during land
+    recovery. It is not a strictly grounded/production-approved animation.
+  * The measured 60 Hz runtime acceleration is 35.90 m/s^2. A separate 60 fps
+    bake measured 34.09 m/s^2 but exceeded the existing source-asset budget
+    when packed losslessly; it is not the integrated file.
+  * This is a visual-only test overlay with a 120 ms fade. It adds no jump
+    button to authoritative gameplay, no physics impulse, no root-motion
+    gameplay, and no scoring/collision change.
+  * Actual transition quality and performance on the user's iPhone remain
+    device-test items. Software-rendered Chromium results are not device QA.
