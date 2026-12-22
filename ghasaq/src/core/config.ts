@@ -3,7 +3,7 @@ export interface Quality { dpr: number; shadow: number; cascades: number; shadow
 export const QUALITY: Record<Tier, Quality> = {
   high: { dpr: 2, shadow: 2048, cascades: 3, shadowFar: 150, reflect: 0.5, ao: true, bloom: true, msaa: 4, rain: 9000, far: 900, lod: 1, cube: 128, traffic: 34, people: 60, particles: 420, blur: true, clearcoat: true },
   medium: { dpr: 1.5, shadow: 1536, cascades: 2, shadowFar: 95, reflect: 0.35, ao: false, bloom: true, msaa: 4, rain: 5000, far: 700, lod: 0.7, cube: 64, traffic: 24, people: 36, particles: 260, blur: true, clearcoat: true },
-  low: { dpr: 1, shadow: 1024, cascades: 1, shadowFar: 55, reflect: 0.22, ao: false, bloom: false, msaa: 0, rain: 2200, far: 480, lod: 0.45, cube: 0, traffic: 14, people: 18, particles: 130, blur: false, clearcoat: false },
+  low: { dpr: 1, shadow: 1024, cascades: 1, shadowFar: 55, reflect: 0.22, ao: false, bloom: false, msaa: 0, rain: 2200, far: 480, lod: 0.6, cube: 0, traffic: 14, people: 18, particles: 130, blur: false, clearcoat: false },
 };
 export const isTouch = () => matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 /** first guess; the frame-time governor refines it while driving */

@@ -8,7 +8,7 @@ import sharp from 'sharp';
 import { encodeToKTX2 } from 'ktx2-encoder';
 import fs from 'fs';
 import path from 'path';
-export const SRC = process.env.ASSET_SRC || path.resolve(import.meta.dirname, '../../../work/src');
+export const SRC = process.env.ASSET_SRC || path.resolve(import.meta.dirname, '../.assets/src');
 export const OUT = path.resolve(import.meta.dirname, '../public');
 await MeshoptDecoder.ready; await MeshoptEncoder.ready; await MeshoptSimplifier.ready;
 export const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({

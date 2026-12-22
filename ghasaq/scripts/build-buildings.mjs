@@ -14,7 +14,6 @@ const B = {
   apt1: { f: 'b_apt1/scene.gltf', drop: /Material_9$|^wall$/, glass: /Material_6/, t: [26000, 5000], far: /Material_21/, err: [0.03, 0.25] },
   apt2: { f: 'b_apt2/scene.gltf', drop: /11_-_Default|16_-_Matte|24_-_Default/, box: [-10, -6.2, -9, 11, 60, 9], glass: /03_-_Default|04_-_Default|Copper/, t: [30000, 7000], far: /01_-_Default|18_-_Rubber/, err: [0.04, 0.09] },
   oct: { f: 'b_oct/scene.gltf', t: [1e6, 1e6], tex: 1, facade: true }, bev: { f: 'b_bev/scene.gltf', t: [1e6, 1e6], tex: 1, facade: true },
-  trio: { f: 'b_jimb/scene.gltf', scale: 0.0254, drop: /edge|Color02/, t: [24000, 12000], err: [0.004, 0.012], tex: 3, size: 1024 },
   villa1: { f: 'h_v1/scene.gltf', glass: /Material_6/, t: [15000, 3500], tex: 7, drop: /Material_309/ },
   villa2: { f: 'h_v2/scene.gltf', drop: /^frame$/, glass: /Material_11|gladd/, t: [9000, 3000], err: [0.02, 0.08] },
   villa3: { f: 'h_v3/scene.gltf', glass: /wave_glass|^Glass$/, t: [6000, 2500], tex: 3 },

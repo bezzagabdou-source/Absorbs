@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "assets": "bash scripts/fetch-assets.sh && node scripts/build-buildings.mjs && node scripts/build-cars.mjs && node scripts/build-props.mjs && node scripts/build-textures.mjs",
+    "assets": "bash scripts/fetch-assets.sh && node scripts/build-buildings.mjs && node scripts/build-cars.mjs && node scripts/build-props.mjs && node scripts/build-people-lod.mjs && node scripts/build-textures.mjs",
     "test": "node tests/physics.test.mjs",
     "playtest": "node tests/playtest.mjs"
   },

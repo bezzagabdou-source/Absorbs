@@ -6,7 +6,7 @@ export interface Prim { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMateri
 export class Assets {
   ktx: KTX2Loader; gltf: GLTFLoader; total = 1; done = 0; onProgress: (p: number, label: string) => void = () => {}; private models = new Map<string, Promise<Record<string, Prim[]>>>(); private tex = new Map<string, Promise<THREE.Texture>>(); label = '';
   constructor(renderer: THREE.WebGPURenderer) { this.ktx = new KTX2Loader().setTranscoderPath(url('basis/')).detectSupport(renderer).setWorkerLimit(2); this.gltf = new GLTFLoader().setKTX2Loader(this.ktx).setMeshoptDecoder(MeshoptDecoder); }
-  expect(n: number) { this.total = n; this.done = 0; }
+  expect(n: number) { this.total = this.done + n; }
   private tick() { this.done++; this.onProgress(Math.min(1, this.done / this.total), this.label); }
   async json<T>(p: string): Promise<T> { const r = await fetch(url(p)); if (!r.ok) throw new Error(`${p}: ${r.status}`); const j = await r.json(); this.tick(); return j as T; }
   async bin(p: string) { const r = await fetch(url(p)); if (!r.ok) throw new Error(`${p}: ${r.status}`); const b = await r.arrayBuffer(); this.tick(); return b; }
