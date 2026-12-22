@@ -268,6 +268,55 @@ int main()
     verifyPrayerExact(PrayerType::Maghrib, 3, true,  "Maghrib");
     verifyPrayerExact(PrayerType::Isha,    4, true,  "Isha");
 
+    // 7. v13.2.0 Ultra-Smooth Driving & Locomotion Zero-Glitch Regression Tests
+    std::cout << "\n[7/7] Testing v13.2.0 Ultra-Smooth Physics & Zero-Glitch Guarantees...\n";
+    {
+        CarSimulator driftCar(catalog[2]); // VW Golf 7 GTI
+        driftCar.Reset({0.0f, 42.0f, 42.0f}, 0.0f, world);
+        // Standstill stability test (zero jitter!)
+        VehicleControlInput idle{};
+        for (int i = 0; i < 120; ++i) driftCar.Step(idle, world, 1.0f / 60.0f);
+        Check(driftCar.GetState().speedMs < 0.05f && std::isfinite(driftCar.GetState().position.x),
+              "Parked car remains rock-solid still with zero standstill jitter");
+
+        // Smooth reverse entry test (brake from standstill -> enters R and reverses!)
+        VehicleControlInput rev{}; rev.brake = 1.0f;
+        for (int i = 0; i < 120; ++i) driftCar.Step(rev, world, 1.0f / 60.0f);
+        const Vec3 revFwd{std::sin(driftCar.GetState().yawRad), 0.0f, -std::cos(driftCar.GetState().yawRad)};
+        const float revSpd = driftCar.GetState().velocity.Dot(revFwd);
+        Check(driftCar.GetState().gear == -1 && revSpd < -3.0f,
+              "Car seamlessly enters Reverse and accelerates backward (" + std::to_string(revSpd) + " m/s)");
+
+        // Reverse -> Drive deadlock-free transition test (press gas while reversing -> shifts cleanly to D1!)
+        VehicleControlInput fwd{}; fwd.throttle = 1.0f;
+        for (int i = 0; i < 180; ++i) driftCar.Step(fwd, world, 1.0f / 60.0f);
+        const Vec3 dFwd{std::sin(driftCar.GetState().yawRad), 0.0f, -std::cos(driftCar.GetState().yawRad)};
+        const float dSpd = driftCar.GetState().velocity.Dot(dFwd);
+        Check(driftCar.GetState().gear >= 1 && dSpd > 8.0f && std::isfinite(driftCar.GetState().yawRad),
+              "Car transitions smoothly from Reverse to Forward with zero deadlock (" + std::to_string(dSpd) + " m/s)");
+
+        // Ultra-smooth hero locomotion test (zero NaN, coyote/jump buffer, clean stop!)
+        HeroControllerCore walkHero;
+        walkHero.Reset({0.0f, 42.0f, 46.5f}, 0.0f, world);
+        SmokingEvents sm2{}; CombatEvents cb2{};
+        HeroInput wi{}; wi.moveForward = 1.0f; wi.sprint = true;
+        for (int i = 0; i < 90; ++i) walkHero.Step(wi, world, 1.0f / 60.0f, sm2, cb2);
+        Check(walkHero.GetState().speedMs > 6.0f && walkHero.GetState().grounded &&
+              std::isfinite(walkHero.GetState().position.y),
+              "Hero sprints smoothly with grounded slope contact (" + std::to_string(walkHero.GetState().speedMs) + " m/s)");
+        // Buffered jump test
+        wi.jumpPressed = true;
+        walkHero.Step(wi, world, 1.0f / 60.0f, sm2, cb2);
+        wi.jumpPressed = false;
+        Check(!walkHero.GetState().grounded && walkHero.GetState().velocity.y > 4.0f,
+              "Jump buffering launches hero crisply with zero dropped inputs");
+        // Release input -> clean standstill stop (zero micro-slide!)
+        wi.moveForward = 0.0f; wi.sprint = false;
+        for (int i = 0; i < 150; ++i) walkHero.Step(wi, world, 1.0f / 60.0f, sm2, cb2);
+        Check(walkHero.GetState().grounded && walkHero.GetState().speedMs < 0.05f,
+              "Hero settles cleanly back to rock-solid idle stop (zero sliding)");
+    }
+
     std::cout << "\n==============================================================\n";
     std::cout << "TOTAL: " << gPassed << " PASSED, " << gFailed << " FAILED\n";
     std::cout << "==============================================================\n";

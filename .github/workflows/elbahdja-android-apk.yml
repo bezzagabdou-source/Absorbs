@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build & Sign ALGER HOMTI Native C++20 APK v13.1.0 Storm Sunset Metropolis (arm64 + armv7)
+    name: Build & Sign ALGER HOMTI Native C++20 APK v13.2.0 Ultra-Smooth Physics & Zero Glitches (arm64 + armv7)
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -219,7 +219,7 @@ jobs:
       - name: Verify APK signature, ABIs, >150 MB payload, ZERO MP4 videos, 55+ HD textures, 33 shop cards, 29 WAVs, 100 GLBs, 48 mission + 12 Hanout voices
         run: |
           SRC_APK="AlgiersNative/Android/app/build/outputs/apk/release/app-release.apk"
-          OUT_APK="Alger-Homti-v13.1.0-StormMetropolis.apk"
+          OUT_APK="Alger-Homti-v13.2.0-UltraPhysics.apk"
           cp "$SRC_APK" "$OUT_APK"
           ls -lh "$OUT_APK"
           BYTES=$(stat -c%s "$OUT_APK")
@@ -284,16 +284,16 @@ jobs:
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Alger-Homti-v13.1.0-StormMetropolis-APK
-          path: Alger-Homti-v13.1.0-StormMetropolis.apk
+          name: Alger-Homti-v13.2.0-UltraPhysics-APK
+          path: Alger-Homti-v13.2.0-UltraPhysics.apk
           retention-days: 30
 
-      - name: Publish Direct Download GitHub Release (elbahdja-v13.1.0-storm)
+      - name: Publish Direct Download GitHub Release (elbahdja-v13.2.0-physics)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="elbahdja-v13.1.0-storm"
-          APK="Alger-Homti-v13.1.0-StormMetropolis.apk"
+          TAG="elbahdja-v13.2.0-physics"
+          APK="Alger-Homti-v13.2.0-UltraPhysics.apk"
           SIZE=$(ls -lh "$APK" | awk '{print $5}')
           BYTES=$(stat -c%s "$APK")
           SHA=$(sha256sum "$APK" | awk '{print $1}')
@@ -306,9 +306,32 @@ jobs:
           TRIS=$(python3 -c "import json; m=json.load(open('AlgiersNative/Android/app/src/main/assets/models_hd/manifest.json')); print(f\"{m.get('totalTriangles',0):,}\")")
 
           cat <<'EOF' > /tmp/release_notes.md
-          ## 🇩🇿 ALGER HOMTI · الجزائر حومتي 16 (`v13.1.0` — STORM SUNSET METROPOLIS · جو العاصفة والغروب القرمزي + أمطار + شوارع مبللة عاكسة + ناطحات سحاب عملاقة + جسر علوي + لوحات جرافيتي عملاقة!)
+          ## 🇩🇿 ALGER HOMTI · الجزائر حومتي 16 (`v13.2.0` — ULTRA-SMOOTH DRIVING & WALKING PHYSICS + ZERO GLITCHES!)
 
-          تطوير أسطوري ضخم فوق `v13.0.0` (**`__SIZE__`**) — مستوحى مباشرة من الصور المرجعية مع الحفاظ على 100% من جميع مميزات الجزائر حومتي v13!
+          تطوير هندسي عميق فوق `v13.1.0` Storm Sunset Metropolis (**`__SIZE__`**): سياقة سيارات خرافية بسلاسة ألعاب السباق العالمية + مشي طبيعي 100% + إزالة شاملة لجميع الغليتشات!
+
+          ### 🏎️ الجديد في `v13.2.0`:
+          1. **فيزياء سيارات Forza / GTA V الفائقة السلاسة (`VehiclePhysics.cpp`):**
+             - انتقال سلس تماماً بين **القيادة للأمام (D) والرجوع للخلف (R)** بدون أي تعليق أو تجمّد: اضغط فرامل وأنت ترجع؟ يفرمل بسلاسة وينطلق! اضغط بنزين وأنت ترجع؟ يفرمل ويدخل D1 فوراً!
+             - مزج متواصل بين توجيه **Ackermann الكينماتيكي** عند السرعات البطيئة وموديل **Pacejka Magic Formula** الديناميكي عند السرعة (ركن سهل ودقيق + التفاف حاد في الشارع!).
+             - **نقل وزن ديناميكي** للأمام عند الفرملة وللخلف عند التسارع + انخفاض عزم بسيط واقعي عند تبديل الغيار + **ABS** متطور.
+             - **دريفت سينمائي ذكي (Counter-Steer Drift Assist)** ونظام ثبات **ESP** تدريجي يسمح بالدريفت الناعم ويمنع الدوران العشوائي!
+             - **ثبات مطلق عند التوقف (Zero Standstill Jitter)** وتعليق هيدروليكي ناعم فوق المطبات والمنحدرات.
+          2. **مشي وجري طبيعي فائق الواقعية (`CharacterMechanics.cpp` + `HumanSkin.h`):**
+             - تسارع وتوقف منحني **S-Curve** بوزن طبيعي + إيقاف تام بدون انزلاق!
+             - **Coyote Time (0.12s)** و **Jump Buffering (0.12s)** حتى لا تضيع أي قفزة!
+             - التصاق سلس بالمنحدرات النزولية (**صفر رمش/اهتزاز بين المشي والسقوط**) + انزلاق ناعم بمحاذاة الجدران (صفر ارتعاش!).
+             - مزامنة دقيقة 1:1 بين طول الخطوة والسرعة (تقليص الخطوة أثناء القرفصاء — صفر Moonwalk) + منع تجمّد القدم في الهواء عند التوقف + منع نفضة الركبة على الدرج!
+          3. **كاميرا مطاردة سينمائية سلسة مثل ألعاب السيارات (`UpdateCamera`):**
+             - كاميرا متتبعة لاتجاه السرعة الفعلية أثناء الدريفت والانعطاف مع **Look-Ahead** ديناميكي + رفع طفيف لزاوية الرؤية عند السرعة العالية + **FOV ديناميكي** مع النيترو + منع الدوران المفاجئ عند الرجوع للخلف أو ركوب السيارة!
+             - حماية كاملة من الارتطام بالجدران أو الغوص تحت الأرض أو قيم `NaN/Inf`.
+          4. **إزالة شاملة لجميع الغليتشات (ZERO Glitches):**
+             - إضافة **تصادمات OBB صلبة مطابقة 100%** لجميع **ناطحات السحاب الـ 18**، **البرج الزجاجي المنحني** (16 مقطع + القلب الخلفي)، **دعامات الجسر العلوي الـ 6**، **أعمدة إشارات المرور الـ 8**، و**أعمدة الإنارة**!
+             - إبعاد البرج المنحني غرباً لفتح **شارع عريض 40 متر** خالٍ تماماً من أي عوائق.
+             - حماية **NaN/Inf** شاملة للبطل والسيارات والدراجة والكاميرا + لف زوايا الدوران بأمان + إصلاح حدود مصفوفة تبديل المركبات وتنسيق العجلات!
+
+          ---
+          *(جميع مميزات `v13.1.0` Storm Sunset Metropolis و`v13.0.0` محفوظة 100%):*
 
           ### 🌩️ الجديد في `v13.1.0`:
           1. **🌅 جو الغروب القرمزي العاصف (Stormy Crimson Sunset):** سماء درامية بسحب ركامية بنفسجية-داكنة مشتعلة من الأسفل بأفق مرجاني-برتقالي متوهج مع ومضات برق بعيدة في السحاب + انعكاس HDR IBL حقيقي (`RebuildEnvCubemap`).
@@ -371,7 +394,7 @@ jobs:
           else
             gh release create "$TAG" "$APK" \
               --target "${GITHUB_SHA}" \
-              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v13.1.0 · Storm Sunset Metropolis)" \
+              --title "ALGER HOMTI · الجزائر حومتي 16 — Native 3D APK (v13.2.0 · Ultra-Smooth Physics & Zero Glitches)" \
               --notes-file /tmp/release_notes.md \
               --prerelease \
               --latest=false

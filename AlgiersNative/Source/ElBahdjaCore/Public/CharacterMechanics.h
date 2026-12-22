@@ -253,6 +253,8 @@ private:
     float passiveSmokeAccum_ = 0.0f;
     float exhaleSmokeAccum_  = 0.0f;
     float simTimeS_          = 0.0f;
+    float coyoteTimerS_      = 0.0f;
+    float jumpBufferTimerS_  = 0.0f;
     std::vector<SmokeParticle3D> smokeParticles_;
     std::vector<ShellCasing3D> shellCasings_;
     static constexpr size_t kMaxSmokeParticles = 240;

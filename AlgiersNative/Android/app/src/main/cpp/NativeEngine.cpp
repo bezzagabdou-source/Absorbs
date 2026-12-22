@@ -4415,26 +4415,26 @@ void NativeEngine::MountNearestOrExit()
         return;
     }
 
-    // On foot: mount closest vehicle within 6.5m!
+    // On foot: mount closest vehicle within 6.5m with silky swoop camera (ZERO abrupt yaw snap!)
     if (nearVehicleIdx_ >= 0 && nearVehicleDist_ < 6.5f)
     {
         heroCrouchToggle_ = false;
         heroInCover_ = false;
         activeVehicleIdx_ = nearVehicleIdx_;
+        mountAnimT_ = 0.42f;
+        camDragIdleTimer_ = 1.2f;
         if (activeVehicleIdx_ == 0)
         {
             hero_.BeginMountVehicle(0, true);
-            camYawRad_ = tmax_.GetState().yawRad;
             PushAudio(AE_TMAX_BEEP);
             PushAudio(AE_VOICE_MOUNT_TMAX);
         }
-        else
+        else if (activeVehicleIdx_ >= 1 && activeVehicleIdx_ <= static_cast<int>(cars_.size()))
         {
             const size_t ci = static_cast<size_t>(activeVehicleIdx_ - 1);
             wheelSpinRad_ = carWheelSpin_[ci];
             steerSmoothRad_ = carSteerRad_[ci];
             hero_.BeginMountVehicle(activeVehicleIdx_, false);
-            camYawRad_ = cars_[ci].GetState().yawRad;
             PushAudio(AE_CAR_DOOR_SLAM);
             PushAudio(AE_HORN_DZ);
             PushAudio(AE_VOICE_ENTER_CAR);
@@ -4447,10 +4447,10 @@ void NativeEngine::CycleAndMountNextVehicle()
     const int prevIdx = activeVehicleIdx_;
     const Vec3 curPos = (prevIdx == -1) ? hero_.GetState().position
                       : (prevIdx == 0)  ? tmax_.GetState().position
-                      : cars_[static_cast<size_t>(prevIdx - 1)].GetState().position;
+                      : cars_[static_cast<size_t>(Clamp(prevIdx - 1, 0, static_cast<int>(cars_.size()) - 1))].GetState().position;
     const float curYaw = (prevIdx == -1) ? hero_.GetState().yawRad
                        : (prevIdx == 0)  ? tmax_.GetState().yawRad
-                       : cars_[static_cast<size_t>(prevIdx - 1)].GetState().yawRad;
+                       : cars_[static_cast<size_t>(Clamp(prevIdx - 1, 0, static_cast<int>(cars_.size()) - 1))].GetState().yawRad;
 
     // v7.0.0: Hide previous vehicle immediately when cycling so new car cleanly replaces old car!
     if (prevIdx == 0) tmaxHidden_ = true;
@@ -4459,6 +4459,9 @@ void NativeEngine::CycleAndMountNextVehicle()
     const int nextIdx = (prevIdx + 1) % (1 + static_cast<int>(cars_.size()));
     activeVehicleIdx_ = nextIdx;
     customCarGlbOverride_ = -1;
+    wheelSpinRad_ = 0.0f;
+    steerSmoothRad_ = 0.0f;
+    mountAnimT_ = 0.45f;
     if (nextIdx == 0)
     {
         tmaxHidden_ = false;
@@ -4468,10 +4471,13 @@ void NativeEngine::CycleAndMountNextVehicle()
         PushAudio(AE_TMAX_BEEP);
         PushAudio(AE_VOICE_MOUNT_TMAX);
     }
-    else
+    else if (nextIdx >= 1 && nextIdx <= static_cast<int>(cars_.size()))
     {
-        carHidden_[nextIdx - 1] = false;
-        auto& car = cars_[static_cast<size_t>(nextIdx - 1)];
+        const size_t ci = static_cast<size_t>(nextIdx - 1);
+        carHidden_[ci] = false;
+        carWheelSpin_[ci] = 0.0f;
+        carSteerRad_[ci] = 0.0f;
+        auto& car = cars_[ci];
         car.Reset(curPos, curYaw, world_);
         hero_.BeginMountVehicle(nextIdx, false);
         PushAudio(AE_HORN_DZ);
@@ -5194,6 +5200,8 @@ void NativeEngine::StepSimulation(float dt)
             }
             if (hitWall)
             {
+                const float wallG = world_.SampleTerrainHeight(cms.position.x, cms.position.z);
+                cms.position.y = std::max(wallG - 0.02f, ExpDecay(cms.position.y, wallG, 24.0f, dt));
                 cms.speedMs = LengthXZ(cms.velocity);
                 cms.speedKmh = cms.speedMs * 3.6f;
                 if (cImp > 3.6f)
@@ -6013,31 +6021,55 @@ void NativeEngine::UpdateCamera(float dt)
     {
         const auto& ts = tmax_.GetState();
         const float swoop = mountAnimT_ * 1.4f;
-        focus = ts.position + Vec3{0, (camViewMode_ == 2) ? 1.48f : 1.25f, 0};
+        const float spd01 = Clamp(ts.speedKmh / 160.0f, 0.0f, 1.0f);
+        const Vec3 tfwd{std::sin(ts.yawRad), 0, -std::cos(ts.yawRad)};
+        focus = ts.position + Vec3{0, (camViewMode_ == 2) ? 1.48f : 1.28f + spd01 * 0.14f, 0} + tfwd * (spd01 * 0.55f);
         dist = (camViewMode_ == 2) ? 0.55f
-             : ((camViewMode_ == 1) ? 3.45f : 4.75f) + Clamp(ts.speedKmh / 160.0f, 0.0f, 1.0f) * 1.05f + swoop;
-        desiredFov = Lerp(userFovDeg_ + 2.0f, userFovDeg_ + 18.0f, Clamp(ts.speedKmh / 165.0f, 0.0f, 1.0f))
-                   + ((nitroHeld_ && nitro01_ > 0.05f) ? 6.5f : 0.0f);
-        if (autoCamFollow_ && camDragIdleTimer_ > 0.9f && (ts.speedKmh > 2.5f || camViewMode_ == 2))
+             : ((camViewMode_ == 1) ? 3.45f : 4.70f) + spd01 * 1.15f + swoop;
+        desiredFov = Lerp(userFovDeg_ + 2.0f, userFovDeg_ + 19.0f, spd01)
+                   + ((nitroHeld_ && nitro01_ > 0.05f) ? 7.0f : 0.0f);
+        if (autoCamFollow_ && camDragIdleTimer_ > 0.65f && (ts.speedKmh > 1.8f || camViewMode_ == 2))
         {
-            camYawRad_ += WrapAngleDiff(ts.yawRad, camYawRad_) * Clamp(dt * 5.2f, 0.0f, 1.0f);
+            const float velSpd = LengthXZ(ts.velocity);
+            const float followYaw = (velSpd > 3.5f && ts.velocity.Dot(tfwd) > 0.0f)
+                ? Lerp(ts.yawRad, ts.yawRad + WrapAngleDiff(std::atan2(ts.velocity.x, -ts.velocity.z), ts.yawRad), 0.35f)
+                : ts.yawRad;
+            camYawRad_ += WrapAngleDiff(followYaw, camYawRad_) * (1.0f - std::exp(-6.2f * dt));
         }
     }
-    else if (activeVehicleIdx_ >= 1)
+    else if (activeVehicleIdx_ >= 1 && activeVehicleIdx_ <= static_cast<int>(cars_.size()))
     {
         const auto& cs = cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState();
         const float swoop = mountAnimT_ * 1.8f;
+        const float spd01 = Clamp(cs.speedKmh / 185.0f, 0.0f, 1.0f);
         const Vec3 cfwd{std::sin(cs.yawRad), 0, -std::cos(cs.yawRad)};
-        focus = cs.position + Vec3{0, (camViewMode_ == 2) ? 1.42f : 1.55f, 0} +
-                ((camViewMode_ == 2) ? cfwd * 0.45f : Vec3{0, 0, 0});
+        const bool reversing = (cs.gear == -1 && cs.velocity.Dot(cfwd) < -1.2f);
+        // Subtle velocity look-ahead keeps corners framed cleanly like Forza Horizon / GTA V!
+        const float lookAhead = (camViewMode_ == 2) ? 0.48f : (reversing ? -0.35f : (0.35f + spd01 * 0.95f));
+        focus = cs.position + Vec3{0, (camViewMode_ == 2) ? 1.42f : 1.52f + spd01 * 0.16f, 0} + cfwd * lookAhead;
         dist = (camViewMode_ == 2) ? 0.35f
-             : ((camViewMode_ == 1) ? 4.85f : 6.65f) + Clamp(cs.speedKmh / 180.0f, 0.0f, 1.0f) * 1.25f + swoop;
-        desiredFov = Lerp(userFovDeg_, userFovDeg_ + 15.0f, Clamp(cs.speedKmh / 175.0f, 0.0f, 1.0f))
-                   + ((nitroHeld_ && nitro01_ > 0.05f) ? 6.5f : 0.0f);
-        if (autoCamFollow_ && camDragIdleTimer_ > 0.9f && (cs.speedKmh > 2.5f || camViewMode_ == 2))
+             : ((camViewMode_ == 1) ? 4.75f : 6.45f) + spd01 * 1.35f + swoop;
+        desiredFov = Lerp(userFovDeg_, userFovDeg_ + 17.0f, spd01)
+                   + ((nitroHeld_ && nitro01_ > 0.05f) ? 7.5f : 0.0f);
+        if (autoCamFollow_ && camDragIdleTimer_ > 0.65f && (cs.speedKmh > 1.5f || camViewMode_ == 2))
         {
-            camYawRad_ += WrapAngleDiff(cs.yawRad, camYawRad_) * Clamp(dt * 4.8f, 0.0f, 1.0f);
+            // During Forza drifts, softly track blend of car heading & velocity slip angle for cinematic sweep!
+            const float velSpd = LengthXZ(cs.velocity);
+            float followYaw = cs.yawRad;
+            if (reversing && camViewMode_ != 2)
+            {
+                followYaw = cs.yawRad; // Keep gentle steady angle behind car when backing up (never whips 180!)
+            }
+            else if (velSpd > 3.2f)
+            {
+                const float velYaw = std::atan2(cs.velocity.x, -cs.velocity.z);
+                followYaw = cs.yawRad + WrapAngleDiff(velYaw, cs.yawRad) * (cs.drifting ? 0.52f : 0.28f);
+            }
+            const float chaseRate = cs.drifting ? 4.6f : Lerp(4.8f, 7.6f, spd01);
+            camYawRad_ += WrapAngleDiff(followYaw, camYawRad_) * (1.0f - std::exp(-chaseRate * dt));
         }
+        // Subtle sporty camera pitch lift at high speed so horizon & oncoming road read clearly!
+        if (camViewMode_ != 2) desiredPitch = Lerp(desiredPitch, std::max(desiredPitch, 0.16f), spd01 * 0.55f);
     }
     else if (hero_.GetState().arsenal.isAimingADS)
     {
@@ -6105,26 +6137,41 @@ void NativeEngine::UpdateCamera(float dt)
         wantPos.y += std::cos(worldTimeS_ * 83.0f) * camShake_ * 0.7f;
     }
 
-    // v13.0.0: Ultra-smooth critically-damped chase camera (silky vertical absorption over dodanes when driving!)
+    // Ultra-smooth critically-damped chase camera (silky vertical absorption over slopes/bumps, snappy XZ tracking at high speed!)
     const bool inVehCam = (activeVehicleIdx_ >= 0);
-    const float posXZRate = inVehCam ? 9.8f : 13.0f;
-    const float posYRate  = inVehCam ? 6.4f : 11.5f;
-    const float tgtRate   = inVehCam ? 13.5f : 16.5f;
+    const float vehSpd01 = (activeVehicleIdx_ == 0)
+        ? Clamp(tmax_.GetState().speedKmh / 160.0f, 0.0f, 1.0f)
+        : ((activeVehicleIdx_ >= 1 && activeVehicleIdx_ <= static_cast<int>(cars_.size()))
+            ? Clamp(cars_[static_cast<size_t>(activeVehicleIdx_ - 1)].GetState().speedKmh / 180.0f, 0.0f, 1.0f)
+            : 0.0f);
+    const float posXZRate = inVehCam ? Lerp(12.5f, 22.0f, vehSpd01) : 14.0f;
+    const float posYRate  = inVehCam ? Lerp(7.2f, 11.5f, vehSpd01)  : 12.0f;
+    const float tgtRate   = inVehCam ? Lerp(16.5f, 26.0f, vehSpd01) : 17.5f;
     camPos_ = {
         ExpDecay(camPos_.x, wantPos.x, posXZRate, dt),
         ExpDecay(camPos_.y, wantPos.y, posYRate,  dt),
         ExpDecay(camPos_.z, wantPos.z, posXZRate, dt)
     };
-    // Clamp camera height strictly ABOVE terrain AFTER ExpDecay too (ZERO blue void under Maqam!)
+    // Hard NaN/Inf camera guard (ZERO black screen / sky-void camera glitch!)
+    if (!std::isfinite(camPos_.x) || !std::isfinite(camPos_.y) || !std::isfinite(camPos_.z))
+        camPos_ = wantPos;
+    if (!std::isfinite(camYawRad_))
+        camYawRad_ = 0.0f;
+    while (camYawRad_ >  Core::kPi) camYawRad_ -= Core::kTwoPi;
+    while (camYawRad_ < -Core::kPi) camYawRad_ += Core::kTwoPi;
+
+    // Clamp camera height strictly ABOVE terrain AFTER ExpDecay too (ZERO void under terrain!)
     const float postGh = world_.SampleTerrainHeight(camPos_.x, camPos_.z);
     if (camPos_.y < postGh + 0.95f) camPos_.y = postGh + 0.95f;
     camTarget_ = {
         ExpDecay(camTarget_.x, focus.x, tgtRate, dt),
-        ExpDecay(camTarget_.y, focus.y, inVehCam ? 9.5f : tgtRate, dt),
+        ExpDecay(camTarget_.y, focus.y, inVehCam ? 11.5f : tgtRate, dt),
         ExpDecay(camTarget_.z, focus.z, tgtRate, dt)
     };
+    if (!std::isfinite(camTarget_.x) || !std::isfinite(camTarget_.y) || !std::isfinite(camTarget_.z))
+        camTarget_ = focus;
     const float baseFovOffset = userFovDeg_ - 56.0f;
-    camFovDeg_ = ExpDecay(camFovDeg_, Clamp(desiredFov + baseFovOffset, 44.0f, 84.0f), 7.5f, dt);
+    camFovDeg_ = ExpDecay(camFovDeg_, Clamp(desiredFov + baseFovOffset, 44.0f, 86.0f), 7.8f, dt);
 }
 
 void NativeEngine::RenderFrame(float dtSec)
@@ -10811,6 +10858,8 @@ void NativeEngine::BuildStormMetropolis()
         const Vec3 tint = curvedStyle ? cCurvTint : cGlassTint;
         const float hw = w * 0.5f, hd = d * 0.5f;
         const float lobbyH = 5.4f;
+        // Solid skyscraper OBB collision (exact inverse of tp(lx,lz) -> ZERO walk/drive-through!)
+        AddBarrierObb(cx, cz, -yaw, hw + 0.45f, hd + 0.45f);
         const float uW = std::max(1.0f, std::round(w / 14.0f));
         const float uD = std::max(1.0f, std::round(d / 14.0f));
         const float vH = std::max(1.5f, std::round((h - lobbyH) / 14.0f));
@@ -10853,9 +10902,9 @@ void NativeEngine::BuildStormMetropolis()
     };
 
     // 1. ICONIC GIANT CURVED GLASS OFFICE SKYSCRAPER (EXACT IMG_2981.png HERO LANDMARK!)
-    // Placed majestically along the west-northwest flank overlooking the main wet esplanade & boulevard!
+    // Placed majestically along the west-northwest flank, leaving a wide 40m reflective boulevard!
     {
-        const float cx = -42.0f, cz = -24.0f;
+        const float cx = -54.0f, cz = -24.0f;
         const float baseY = world_.SampleTerrainHeight(cx, cz) - 1.0f;
         const float radius = 34.0f;
         const float height = 46.0f;
@@ -10884,15 +10933,19 @@ void NativeEngine::BuildStormMetropolis()
                       nMid, 0.6f, 1.0f, cLobby * 0.9f);
             // Vertical dark steel mullion fin separating each curved curtain panel
             const float segYaw = -((a0 + a1) * 0.5f);
+            const float segLen = LengthXZ(Vec3{x1 - x0, 0, z1 - z0});
             AppendBoxRaw(vDarkSteel, iDarkSteel, {x0, baseY + height * 0.5f, z0}, {0.75f, height + 0.6f, 0.55f}, segYaw, cTrim);
+            // Solid collision segment along the curved facade (ZERO walk-through / drive-through!)
+            AddBarrierObb((x0 + x1) * 0.5f, (z0 + z1) * 0.5f, -segYaw, 0.95f, segLen * 0.5f + 0.35f);
             // Sleek horizontal bronze-steel roof crown cornice & mid-tower structural band
             AppendBoxRaw(vDarkSteel, iDarkSteel, {(x0 + x1) * 0.5f, baseY + height + 0.7f, (z0 + z1) * 0.5f},
-                         {1.1f, 1.6f, LengthXZ(Vec3{x1 - x0, 0, z1 - z0}) + 0.6f}, segYaw, cTrim);
+                         {1.1f, 1.6f, segLen + 0.6f}, segYaw, cTrim);
             AppendBoxRaw(vDarkSteel, iDarkSteel, {(x0 + x1) * 0.5f, baseY + lobbyH, (z0 + z1) * 0.5f},
-                         {1.0f, 1.2f, LengthXZ(Vec3{x1 - x0, 0, z1 - z0}) + 0.5f}, segYaw, cTrim);
+                         {1.0f, 1.2f, segLen + 0.5f}, segYaw, cTrim);
         }
-        // Solid curved tower rear core so it reads monumental from 360 degrees
+        // Solid curved tower rear core so it reads monumental from 360 degrees (+ exact OBB collision!)
         AppendBoxRaw(vDarkSteel, iDarkSteel, {cx - 6.0f, baseY + height * 0.5f, cz + 2.0f}, {32.0f, height, 34.0f}, DegToRad(8.0f), cTrim);
+        AddBarrierObb(cx - 6.0f, cz + 2.0f, -DegToRad(8.0f), 16.4f, 17.4f);
         AppendBoxRaw(vConcrete,  iConcrete,  {cx - 4.0f, baseY + height + 3.2f, cz}, {22.0f, 4.4f, 18.0f}, DegToRad(8.0f), cConc);
         stormBeacons_.push_back({{cx + 22.0f, baseY + height + 4.5f, cz - 14.0f}, 0.4f, {1.0f, 0.16f, 0.12f}, 3.6f});
         stormBeacons_.push_back({{cx + 24.0f, baseY + height + 4.5f, cz + 16.0f}, 1.9f, {1.0f, 0.16f, 0.12f}, 3.6f});
@@ -10972,6 +11025,8 @@ void NativeEngine::BuildStormMetropolis()
             {
                 AppendBoxRaw(vConcrete, iConcrete, {px, gy + ph * 0.5f, ovZ}, {4.2f, ph, 6.2f}, 0.0f, cConc * 0.90f);
                 AppendBoxRaw(vConcrete, iConcrete, {px, ovY - 1.6f, ovZ}, {7.6f, 1.8f, 11.4f}, 0.0f, cConc * 0.96f);
+                // Solid overpass concrete pier collider!
+                AddBarrierObb(px, ovZ, 0.0f, 2.25f, 3.25f);
             }
         }
         // Overhead highway streetlights glowing across the silhouette against the crimson sky!
@@ -11004,6 +11059,7 @@ void NativeEngine::BuildStormMetropolis()
             return {tl.x + lx * c + lz * s, gy + ly, tl.z - lx * s + lz * c};
         };
         AppendBoxRaw(vDarkSteel, iDarkSteel, wp(0.0f, 4.1f, 0.0f), {0.32f, 8.2f, 0.32f}, yaw, cTrim);
+        AddBarrierObb(tl.x, tl.z, 0.0f, 0.28f, 0.28f);
         AppendBoxRaw(vDarkSteel, iDarkSteel, wp(2.8f, 7.8f, 0.0f), {5.8f, 0.24f, 0.24f}, yaw, cTrim);
         // Hanging signal box + secondary lower post signal
         AppendBoxRaw(vDarkSteel, iDarkSteel, wp(5.2f, 7.05f, 0.0f), {0.48f, 1.45f, 0.42f}, yaw, cTrim);
@@ -11019,6 +11075,7 @@ void NativeEngine::BuildStormMetropolis()
             const float lx = static_cast<float>(side) * 20.5f;
             const float ly = world_.SampleTerrainHeight(lx, sz);
             AppendBoxRaw(vDarkSteel, iDarkSteel, {lx, ly + 4.8f, sz}, {0.26f, 9.6f, 0.26f}, 0.0f, cTrim);
+            AddBarrierObb(lx, sz, 0.0f, 0.24f, 0.24f);
             AppendBoxRaw(vDarkSteel, iDarkSteel, {lx - side * 1.1f, ly + 9.4f, sz}, {2.4f, 0.20f, 0.20f}, 0.0f, cTrim);
             AppendBoxRaw(vLobbyGlow, iLobbyGlow, {lx - side * 2.0f, ly + 9.25f, sz}, {0.9f, 0.18f, 0.45f}, 0.0f, cLobby);
             stormLampHalos_.push_back({{lx - side * 2.0f, ly + 9.15f, sz}, 4.2f, {1.0f, 0.68f, 0.32f}});

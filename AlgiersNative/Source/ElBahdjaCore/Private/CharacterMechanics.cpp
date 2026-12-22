@@ -20,6 +20,8 @@ void HeroControllerCore::Reset(const Vec3& pos, float yawRad, const AlgiersWorld
     passiveSmokeAccum_ = 0.0f;
     exhaleSmokeAccum_ = 0.0f;
     simTimeS_ = 0.0f;
+    coyoteTimerS_ = 0.0f;
+    jumpBufferTimerS_ = 0.0f;
 }
 
 void HeroControllerCore::BeginMountVehicle(int vehicleId, bool isTMAX)
@@ -92,37 +94,48 @@ void HeroControllerCore::UpdateLocomotion(const HeroInput& input, const AlgiersW
     const float wishMag = std::min(wishDir.Length(), 1.0f);
     if (wishMag > 1e-4f) wishDir = wishDir.Normalized();
 
-    // v7.0.0: light, ultra-smooth, GTA-responsive locomotion speeds & instant turn feel!
-    const bool canSprint = input.sprint && !input.crouch && !state_.arsenal.isAimingADS && state_.stamina > 5.0f && wishMag > 0.22f;
+    // Silky, responsive GTA V / RDR2-grade locomotion speeds with analog walk/jog/sprint!
+    const bool canSprint = input.sprint && !input.crouch && !state_.arsenal.isAimingADS && state_.stamina > 5.0f && wishMag > 0.20f;
     float maxSpeed = 4.65f; // Fluid agile Algiers street jog
-    if (input.crouch)                     maxSpeed = 2.40f;
+    if (input.crouch)                     maxSpeed = 2.35f;
     else if (state_.arsenal.isAimingADS)  maxSpeed = 2.65f;
-    else if (canSprint)                   maxSpeed = 7.85f; // Crisp athletic sprint
-    else if (wishMag < 0.48f)             maxSpeed = 2.25f; // Relaxed brisk walk
+    else if (canSprint)                   maxSpeed = 7.95f; // Crisp athletic sprint
+    else if (wishMag < 0.50f)             maxSpeed = 2.20f; // Natural relaxed street walk
 
     // Stamina drain / generous recovery
     if (canSprint)
     {
-        state_.stamina = std::max(0.0f, state_.stamina - 12.0f * dt);
+        state_.stamina = std::max(0.0f, state_.stamina - 11.5f * dt);
     }
     else
     {
-        const float regen = 24.0f * (1.0f - 0.10f * state_.smoking.calmFocusBuff01);
+        const float regen = 26.0f * (1.0f - 0.10f * state_.smoking.calmFocusBuff01);
         state_.stamina = std::min(100.0f, state_.stamina + regen * dt);
     }
 
+    // Smooth S-curve weight & momentum (faster crisp braking when stopping, natural acceleration start!)
     const Vec3 targetVelXZ = wishDir * (maxSpeed * wishMag);
-    const float accelRate = state_.grounded ? (wishMag > 0.08f ? 19.5f : 22.0f) : 5.2f;
+    const float curSpdXZ = std::hypot(state_.velocity.x, state_.velocity.z);
+    const float accelRate = state_.grounded
+        ? (wishMag > 0.08f ? (curSpdXZ < 0.8f ? 11.5f : 14.2f) : 16.5f)
+        : 5.4f;
     state_.velocity.x = ExpDecay(state_.velocity.x, targetVelXZ.x, accelRate, dt);
     state_.velocity.z = ExpDecay(state_.velocity.z, targetVelXZ.z, accelRate, dt);
 
-    // Rotate character crisply toward travel direction (or camera forward while ADS / attacking)
+    // Rock-solid standstill stop (ZERO micro-sliding when stick released!)
+    if (wishMag < 0.03f && std::hypot(state_.velocity.x, state_.velocity.z) < 0.045f)
+    {
+        state_.velocity.x = 0.0f;
+        state_.velocity.z = 0.0f;
+    }
+
+    // Smooth, crisp body rotation toward travel direction (or camera forward while ADS / attacking)
     if (state_.arsenal.isAimingADS || state_.arsenal.actionState == WeaponActionState::Firing)
     {
         float diff = input.cameraYawRad - state_.yawRad;
         while (diff >  kPi) diff -= kTwoPi;
         while (diff < -kPi) diff += kTwoPi;
-        state_.yawRad += diff * Clamp(20.0f * dt, 0.0f, 1.0f);
+        state_.yawRad += diff * (1.0f - std::exp(-18.0f * dt));
     }
     else if (wishMag > 0.06f)
     {
@@ -130,33 +143,55 @@ void HeroControllerCore::UpdateLocomotion(const HeroInput& input, const AlgiersW
         float diff = targetYaw - state_.yawRad;
         while (diff >  kPi) diff -= kTwoPi;
         while (diff < -kPi) diff += kTwoPi;
-        state_.yawRad += diff * Clamp(15.5f * dt, 0.0f, 1.0f);
+        const float turnRate = (std::abs(diff) > 1.8f) ? 16.0f : 12.8f;
+        state_.yawRad += diff * (1.0f - std::exp(-turnRate * dt));
     }
+    while (state_.yawRad >  kPi) state_.yawRad -= kTwoPi;
+    while (state_.yawRad < -kPi) state_.yawRad += kTwoPi;
 
-    // Crisp jump impulse
-    if (input.jumpPressed && state_.grounded && !input.crouch)
+    // Coyote time (0.12s) + Jump input buffering (0.12s) so jumps NEVER get dropped!
+    if (state_.grounded) coyoteTimerS_ = 0.12f;
+    else                 coyoteTimerS_ = std::max(0.0f, coyoteTimerS_ - dt);
+    if (input.jumpPressed && !input.crouch) jumpBufferTimerS_ = 0.12f;
+    else                                    jumpBufferTimerS_ = std::max(0.0f, jumpBufferTimerS_ - dt);
+
+    if (jumpBufferTimerS_ > 0.0f && coyoteTimerS_ > 0.0f && !input.crouch)
     {
-        state_.velocity.y = 5.65f;
+        state_.velocity.y = 5.85f;
         state_.grounded = false;
+        coyoteTimerS_ = 0.0f;
+        jumpBufferTimerS_ = 0.0f;
         state_.mode = LocomotionMode::Jumping;
     }
 
     // Gravity & position update
     if (!state_.grounded)
     {
-        state_.velocity.y -= kGravity * 1.45f * dt; // Responsive action-game gravity arc
+        state_.velocity.y -= kGravity * 1.42f * dt;
     }
 
     state_.position.x += state_.velocity.x * dt;
     state_.position.z += state_.velocity.z * dt;
     state_.position.y += state_.velocity.y * dt;
 
-    // Resolve static collisions against buildings, mosques & Maqam Echahid plinths
+    // Resolve static collisions against buildings, mosques & skyscrapers + CLEAN WALL SLIDING (zero jitter!)
     bool hitWall = false;
     const Vec3 pushed = world.ResolveStaticCollisionsXZ(state_.position, state_.capsuleRadiusM, hitWall);
     state_.collidedWall = hitWall;
     if (hitWall)
     {
+        const Vec3 delta{pushed.x - state_.position.x, 0.0f, pushed.z - state_.position.z};
+        const float dLen = delta.Length();
+        if (dLen > 1e-4f)
+        {
+            const Vec3 n = delta * (1.0f / dLen);
+            const float vn = state_.velocity.x * n.x + state_.velocity.z * n.z;
+            if (vn < 0.0f)
+            {
+                state_.velocity.x -= n.x * vn;
+                state_.velocity.z -= n.z * vn;
+            }
+        }
         state_.position.x = pushed.x;
         state_.position.z = pushed.z;
     }
@@ -178,22 +213,40 @@ void HeroControllerCore::UpdateLocomotion(const HeroInput& input, const AlgiersW
         state_.stairPitchRad = ExpDecay(state_.stairPitchRad, 0.0f, 12.0f, dt);
     }
 
-    if (state_.position.y <= supportY + (state_.grounded ? 0.25f : 0.0f) && state_.velocity.y <= 0.1f)
+    // Zero-flicker downhill slope grounding (sticky step-down scales with horizontal speed!)
+    const float curSpd = std::hypot(state_.velocity.x, state_.velocity.z);
+    const float stepDownSnap = state_.grounded ? (0.28f + curSpd * 0.055f) : 0.04f;
+    if (state_.position.y <= supportY + stepDownSnap && state_.velocity.y <= 0.15f)
     {
-        state_.position.y = supportY;
+        state_.position.y = state_.grounded ? ExpDecay(state_.position.y, supportY, 26.0f, dt) : supportY;
+        if (std::abs(state_.position.y - supportY) < 0.015f) state_.position.y = supportY;
         state_.velocity.y = 0.0f;
         state_.grounded = true;
     }
-    else if (state_.position.y > supportY + 0.30f)
+    else if (state_.position.y > supportY + stepDownSnap + 0.08f)
     {
         state_.grounded = false;
     }
 
-    state_.speedMs = std::hypot(state_.velocity.x, state_.velocity.z);
-    if (state_.grounded && state_.speedMs > 0.15f)
+    // Hard NaN/Inf safety guard (ZERO void fall / corrupted coordinate glitch!)
+    if (!std::isfinite(state_.position.x) || !std::isfinite(state_.position.y) || !std::isfinite(state_.position.z) ||
+        !std::isfinite(state_.velocity.x) || !std::isfinite(state_.velocity.y) || !std::isfinite(state_.velocity.z) ||
+        !std::isfinite(state_.yawRad))
     {
-        state_.walkCyclePhase += state_.speedMs * 2.15f * dt;
-        if (state_.walkCyclePhase > kTwoPi) state_.walkCyclePhase -= kTwoPi;
+        state_.velocity = {0.0f, 0.0f, 0.0f};
+        if (!std::isfinite(state_.yawRad)) state_.yawRad = 0.0f;
+        if (!std::isfinite(state_.position.x)) state_.position.x = 0.0f;
+        if (!std::isfinite(state_.position.z)) state_.position.z = 46.5f;
+        state_.position.y = world.SampleTerrainHeight(state_.position.x, state_.position.z);
+        state_.grounded = true;
+    }
+
+    state_.speedMs = std::hypot(state_.velocity.x, state_.velocity.z);
+    if (state_.grounded && state_.speedMs > 0.12f)
+    {
+        const float cadence = input.crouch ? 2.45f : (state_.speedMs > 5.0f ? 1.72f : 2.02f);
+        state_.walkCyclePhase += state_.speedMs * cadence * dt;
+        if (state_.walkCyclePhase > kTwoPi) state_.walkCyclePhase = std::fmod(state_.walkCyclePhase, kTwoPi);
     }
 
     // Mode classification for animation blueprint state machine

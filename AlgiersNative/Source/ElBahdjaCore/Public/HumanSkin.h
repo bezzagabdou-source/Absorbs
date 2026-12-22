@@ -142,6 +142,7 @@ struct HumanAnimBlender
     HumanPoseParams current{};
     float prevGroundSpeed = 0.0f;
     float landingPulse = 0.0f;
+    float airTimeS = 0.0f;
     bool wasAirborne = false;
 
     // Smoothly advance & blend pose; foot gait phase advances proportionally to actual ground speed (zero foot slip!)
@@ -185,32 +186,41 @@ struct HumanAnimBlender
             current.move01 = ExpDecay(current.move01, targetMove, (targetMove > current.move01) ? 11.0f : 8.5f, h);
             current.sprint01 = ExpDecay(current.sprint01, targetSprint, 8.0f, h);
 
-            // Detect touchdown impulse for soft knee-compression landing
-            if (wasAirborne && grounded)
+            // Detect true jump touchdown impulse (require >= 0.16s airtime -> ZERO knee pops on curbs/stairs!)
+            if (!grounded)
             {
-                landingPulse = 0.42f;
+                airTimeS += h;
+            }
+            else
+            {
+                if (wasAirborne && airTimeS >= 0.16f)
+                {
+                    landingPulse = Clamp(0.28f + airTimeS * 0.35f, 0.28f, 0.48f);
+                }
+                airTimeS = 0.0f;
             }
             wasAirborne = !grounded;
             landingPulse = ExpDecay(landingPulse, 0.0f, 11.0f, h);
 
             const float targetCrouch = Clamp((crouching ? 0.85f : 0.0f) + landingPulse, 0.0f, 1.0f);
-            current.crouch01 = ExpDecay(current.crouch01, targetCrouch, 10.0f, h);
-            current.jumpTuck01 = ExpDecay(current.jumpTuck01, grounded ? 0.0f : 1.0f, 10.0f, h);
-            current.turnBankRad = ExpDecay(current.turnBankRad, Clamp(yawRateRadS * 0.09f, -0.22f, 0.22f), 9.0f, h);
+            current.crouch01 = ExpDecay(current.crouch01, targetCrouch, 10.5f, h);
+            current.jumpTuck01 = ExpDecay(current.jumpTuck01, grounded ? 0.0f : 1.0f, 10.5f, h);
+            current.turnBankRad = ExpDecay(current.turnBankRad, Clamp(yawRateRadS * 0.095f, -0.22f, 0.22f), 9.5f, h);
 
             // Synchronize stride phase directly to actual horizontal distance traveled!
-            // Typical anatomical full 2-step stride cycle = ~0.82 * heightM walking, ~1.22 * heightM sprinting
-            const float strideLengthM = Lerp(0.84f, 1.24f, current.sprint01) * current.heightM;
-            if (grounded && groundSpeedMs > 0.08f)
+            // Shorter stride when crouching -> ZERO moonwalking/foot skating in any stance!
+            const float baseStrideM = Lerp(0.84f, 1.24f, current.sprint01) * current.heightM;
+            const float strideLengthM = Lerp(baseStrideM, 0.66f * current.heightM, current.crouch01 * 0.65f);
+            if (grounded && groundSpeedMs > 0.14f)
             {
-                const float dPhase = (groundSpeedMs * h / std::max(0.45f, strideLengthM)) * kTwoPi;
+                const float dPhase = (groundSpeedMs * h / std::max(0.42f, strideLengthM)) * kTwoPi;
                 current.gaitPhase = std::fmod(current.gaitPhase + dPhase, kTwoPi * 16.0f);
             }
-            else if (current.move01 < 0.06f)
+            else if (grounded)
             {
-                // Gently relax legs back toward neutral stance (nearest multiple of PI)
+                // Smoothly settle legs straight back to neutral stance right as player stops (ZERO frozen mid-stride leg!)
                 const float nearest = std::round(current.gaitPhase / kPi) * kPi;
-                current.gaitPhase = ExpDecay(current.gaitPhase, nearest, 5.5f, h);
+                current.gaitPhase = ExpDecay(current.gaitPhase, nearest, 8.5f, h);
             }
 
             // Simple analytical two-foot slope IK compensation

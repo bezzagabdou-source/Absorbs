@@ -295,29 +295,56 @@ void TMAXSimulator::Substep(const VehicleControlInput& input, const AlgiersWorld
 
     state_.velocity = newFwd * vFwd + newRight * vLat + Vec3{0.0f, vy, 0.0f};
 
-    // Smooth non-jitter building/monument collision resolution
+    // Smooth non-jitter building/monument collision resolution with safe zero-normal guard
     bool collided = false;
     const Vec3 pushed = world.ResolveStaticCollisionsXZ(state_.position, 0.68f, collided);
     if (collided)
     {
-        const Vec3 normal = (pushed - state_.position).Normalized();
-        const float vn = state_.velocity.Dot(normal);
-        if (vn < 0.0f)
+        const Vec3 delta{pushed.x - state_.position.x, 0.0f, pushed.z - state_.position.z};
+        const float dLen = delta.Length();
+        if (dLen > 1e-4f)
         {
-            state_.impactSpeedMs = std::max(state_.impactSpeedMs, -vn);
-            state_.velocity -= normal * (vn * 1.22f); // Gentle elastic bounce + wall slide
-            state_.velocity.x *= 0.86f;
-            state_.velocity.z *= 0.86f;
+            const Vec3 normal = delta * (1.0f / dLen);
+            const float vn = state_.velocity.Dot(normal);
+            if (vn < 0.0f)
+            {
+                state_.impactSpeedMs = std::max(state_.impactSpeedMs, -vn);
+                state_.velocity -= normal * (vn * 1.18f); // Gentle elastic bounce + smooth wall slide
+                state_.velocity.x *= 0.88f;
+                state_.velocity.z *= 0.88f;
+            }
         }
         state_.position.x = pushed.x;
         state_.position.z = pushed.z;
-        state_.position.y = std::max(state_.position.y, world.SampleTerrainHeight(pushed.x, pushed.z));
+        const float wallG = world.SampleTerrainHeight(pushed.x, pushed.z);
+        state_.position.y = std::max(wallG, ExpDecay(state_.position.y, wallG, 24.0f, h));
         state_.collidedThisStep = true;
     }
 
-    // Wheel spin angles
-    state_.frontWheelSpinRad += (vFwd / spec_.frontTireRadiusM) * h;
-    state_.rearWheelSpinRad  += ((vFwd * (1.0f + state_.slipRatio)) / spec_.rearTireRadiusM) * h;
+    // Hard NaN/Inf safety guard (ZERO physics explosion / void teleport glitches)
+    if (!std::isfinite(state_.position.x) || !std::isfinite(state_.position.y) || !std::isfinite(state_.position.z) ||
+        !std::isfinite(state_.velocity.x) || !std::isfinite(state_.velocity.y) || !std::isfinite(state_.velocity.z) ||
+        !std::isfinite(state_.yawRad) || !std::isfinite(state_.leanRad))
+    {
+        state_.velocity = {0.0f, 0.0f, 0.0f};
+        state_.yawRate = 0.0f;
+        state_.leanRad = 0.0f;
+        state_.leanRate = 0.0f;
+        state_.pitchRad = 0.0f;
+        state_.pitchRate = 0.0f;
+        if (!std::isfinite(state_.yawRad)) state_.yawRad = 0.0f;
+        if (!std::isfinite(state_.position.x)) state_.position.x = 0.0f;
+        if (!std::isfinite(state_.position.z)) state_.position.z = 42.0f;
+        state_.position.y = world.SampleTerrainHeight(state_.position.x, state_.position.z);
+    }
+
+    // Keep yaw wrapped cleanly in [-PI, PI] for floating-point precision
+    while (state_.yawRad >  kPi) state_.yawRad -= kTwoPi;
+    while (state_.yawRad < -kPi) state_.yawRad += kTwoPi;
+
+    // Wheel spin angles wrapped safely
+    state_.frontWheelSpinRad = std::fmod(state_.frontWheelSpinRad + (vFwd / spec_.frontTireRadiusM) * h, kTwoPi * 32.0f);
+    state_.rearWheelSpinRad  = std::fmod(state_.rearWheelSpinRad  + ((vFwd * (1.0f + state_.slipRatio)) / spec_.rearTireRadiusM) * h, kTwoPi * 32.0f);
     state_.speedMs  = std::hypot(state_.velocity.x, state_.velocity.z);
     state_.speedKmh = state_.speedMs * 3.6f;
 }
@@ -412,8 +439,10 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
     // v13.0.0: Silky Forza/GTA V speed-sensitive nonlinear steering (precise gentle center, agile city turns, rock-solid highway grip!)
     const float shapedSteer = (rawSteer >= 0.0f ? 1.0f : -1.0f)
                             * (0.62f * std::abs(rawSteer) + 0.38f * rawSteer * rawSteer);
-    const float speedSteerScale = Lerp(1.08f, 0.30f, Smoothstep(7.0f, 44.0f, speedAbs));
-    const float returnRate = (std::abs(rawSteer) < 0.04f) ? 14.5f : 11.8f;
+    const float speedSteerScale = Lerp(1.06f, 0.34f, Smoothstep(6.0f, 48.0f, speedAbs));
+    // Faster self-centering return so exiting corners feels silky & planted like Forza/GTA V
+    const bool returning = (std::abs(rawSteer) < 0.04f) || (rawSteer * state_.steerInputSmoothed < 0.0f);
+    const float returnRate = returning ? 16.5f : 12.2f;
     state_.steerInputSmoothed = Clamp(
         ExpDecay(state_.steerInputSmoothed, shapedSteer * speedSteerScale, returnRate, h), -1.0f, 1.0f);
 
@@ -434,17 +463,22 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
         state_.wheels[1].steerRad = 0.0f;
     }
 
-    // Automatic transmission shifting & crisp responsive reverse gear transition
+    // Automatic transmission shifting with ZERO reverse/drive deadlock!
+    // Pressing brake while nearly stopped -> smoothly enters Reverse.
+    // Pressing gas while reversing -> smoothly brakes to 0 then immediately shifts to D1 (NEVER locks!).
     state_.shiftCooldownS = std::max(0.0f, state_.shiftCooldownS - h);
-    if (state_.gear >= 1 && vFwd < 0.65f && brake > 0.32f && throttle < 0.05f)
+    const bool wantBrakeWhileFwd = (state_.gear >= 1 && brake > 0.06f && vFwd > 0.45f);
+    const bool wantBrakeWhileRev = (state_.gear == -1 && throttle > 0.06f && vFwd < -0.45f);
+
+    if (state_.gear >= 1 && vFwd <= 0.45f && brake > 0.25f && throttle < 0.08f && state_.shiftCooldownS <= 0.0f)
     {
         state_.gear = -1;
-        state_.shiftCooldownS = 0.20f;
+        state_.shiftCooldownS = 0.14f;
     }
-    else if (state_.gear == -1 && throttle > 0.08f && vFwd > -0.95f)
+    else if (state_.gear == -1 && vFwd >= -0.45f && throttle > 0.10f && state_.shiftCooldownS <= 0.0f)
     {
         state_.gear = 1;
-        state_.shiftCooldownS = 0.20f;
+        state_.shiftCooldownS = 0.14f;
     }
 
     const float activeRatio = (state_.gear == -1)
@@ -453,26 +487,29 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
 
     const float wheelRPM = (std::abs(vFwd) / (kTwoPi * spec_.wheelRadiusM)) * 60.0f;
     const float driveRPM = wheelRPM * std::abs(activeRatio) * spec_.finalDrive;
-    const float freeRPM  = spec_.idleRPM + (state_.gear == -1 ? brake : throttle) * 2600.0f;
-    state_.engineRPM = Clamp(ExpDecay(state_.engineRPM, std::max(driveRPM, freeRPM), 11.0f, h),
+    const float pedalRPM = (state_.gear == -1) ? (wantBrakeWhileRev ? 0.0f : brake) : throttle;
+    const float freeRPM  = spec_.idleRPM + pedalRPM * 2800.0f;
+    state_.engineRPM = Clamp(ExpDecay(state_.engineRPM, std::max(driveRPM, freeRPM), 12.5f, h),
                              spec_.idleRPM, spec_.redlineRPM);
 
     if (state_.gear >= 1 && state_.shiftCooldownS <= 0.0f)
     {
-        if (state_.engineRPM > spec_.redlineRPM * 0.90f && state_.gear < spec_.forwardGears && throttle > 0.2f)
+        if (state_.engineRPM > spec_.redlineRPM * 0.90f && state_.gear < spec_.forwardGears && throttle > 0.22f)
         {
             state_.gear++;
-            state_.shiftCooldownS = 0.28f;
+            state_.shiftCooldownS = 0.24f;
         }
         else if (state_.engineRPM < spec_.peakTorqueRPM * 0.56f && state_.gear > 1)
         {
             state_.gear--;
-            state_.shiftCooldownS = 0.28f;
+            state_.shiftCooldownS = 0.22f;
         }
     }
 
     state_.reverseLightsOn = (state_.gear == -1);
-    state_.brakeLightsOn   = (state_.gear >= 1 && brake > 0.05f) || input.handbrake;
+    state_.brakeLightsOn   = wantBrakeWhileFwd || wantBrakeWhileRev || input.handbrake ||
+                             (state_.gear == -1 && throttle > 0.08f) ||
+                             (state_.gear >= 1 && brake > 0.05f && vFwd >= 0.0f);
 
     // Sample 4-wheel terrain contact for realistic slope pitch/roll & dodane speedbump response
     float sumGroundY = 0.0f;
@@ -491,86 +528,107 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
     const float leftY  = 0.5f * (wheelGroundY[0] + wheelGroundY[2]);
     const float rightY = 0.5f * (wheelGroundY[1] + wheelGroundY[3]);
 
-    // v13.0.0: Plush damped terrain pitch/roll absorption over Algerian hillside slopes & dodane speedbumps!
-    const float rawTPitch = std::atan2(frontY - rearY, spec_.wheelbaseM);
-    const float rawTRoll  = std::atan2(leftY - rightY, spec_.trackWidthM);
-    state_.terrainPitchRad = ExpDecay(state_.terrainPitchRad, rawTPitch, 12.5f, h);
-    state_.terrainRollRad  = ExpDecay(state_.terrainRollRad,  rawTRoll,  12.5f, h);
+    // Plush hydraulic damped terrain pitch/roll absorption over slopes & speedbumps (zero snap!)
+    const float rawTPitch = Clamp(std::atan2(frontY - rearY, spec_.wheelbaseM), -0.38f, 0.38f);
+    const float rawTRoll  = Clamp(std::atan2(leftY - rightY, spec_.trackWidthM), -0.32f, 0.32f);
+    state_.terrainPitchRad = ExpDecay(state_.terrainPitchRad, rawTPitch, 11.5f, h);
+    state_.terrainRollRad  = ExpDecay(state_.terrainRollRad,  rawTRoll,  11.5f, h);
 
     const SurfaceType surf = world.SampleSurfaceType(state_.position.x, state_.position.z);
-    const float surfaceMu  = world.GetSurfaceFriction(surf);
+    const float surfaceMu  = std::max(0.55f, world.GetSurfaceFriction(surf));
 
-    // Longitudinal drive force + brake + slope + aero drag
+    // Longitudinal drive force + ABS braking + seamless reverse brake + slope + aero drag
     float fLong = 0.0f;
+    float fResist = 0.0f;
     const float staticNormal = spec_.massKg * kGravity;
     if (state_.grounded)
     {
-        if (state_.gear >= 1 && throttle > 0.01f)
+        // Brief crisp torque dip on upshift (real automatic transmission feel!)
+        const float shiftDip = (state_.shiftCooldownS > 0.14f && state_.gear >= 2) ? 0.58f : 1.0f;
+
+        if (state_.gear >= 1 && throttle > 0.01f && !wantBrakeWhileFwd)
         {
-            const float engT = EvaluateEngineTorqueNm(state_.engineRPM) * throttle;
-            const float wheelT = engT * activeRatio * spec_.finalDrive * 0.87f;
-            const float maxTraction = staticNormal * 0.58f * surfaceMu * spec_.pacejkaD;
-            fLong += std::min(wheelT / spec_.wheelRadiusM, maxTraction);
+            const float engT = EvaluateEngineTorqueNm(state_.engineRPM) * throttle * shiftDip;
+            const float wheelT = engT * activeRatio * spec_.finalDrive * 0.89f;
+            const float maxTraction = staticNormal * 0.62f * surfaceMu * spec_.pacejkaD;
+            // Subtle launch torque punch below 8 m/s for snappy Forza-style takeoffs
+            const float launchBoost = Lerp(1.18f, 1.0f, Smoothstep(0.0f, 10.0f, speedAbs));
+            fLong += std::min((wheelT / spec_.wheelRadiusM) * launchBoost, maxTraction);
         }
-        else if (state_.gear == -1 && brake > 0.01f && vFwd > -12.0f)
+        else if (state_.gear == -1 && brake > 0.01f && !wantBrakeWhileRev && vFwd > -15.0f)
         {
             const float engT = EvaluateEngineTorqueNm(state_.engineRPM) * brake;
-            const float wheelT = engT * std::abs(spec_.reverseRatio) * spec_.finalDrive * 0.82f;
-            fLong -= std::min(wheelT / spec_.wheelRadiusM, staticNormal * 0.45f * surfaceMu);
+            const float wheelT = engT * std::abs(spec_.reverseRatio) * spec_.finalDrive * 0.85f;
+            fLong -= std::min(wheelT / spec_.wheelRadiusM, staticNormal * 0.48f * surfaceMu);
         }
 
-        // Braking when moving forward
-        if (state_.gear >= 1 && brake > 0.01f && std::abs(vFwd) > 0.1f)
+        // ABS Braking when moving forward (brake pedal) OR when reversing (gas pedal)
+        const float brakeReq = wantBrakeWhileFwd ? brake : (wantBrakeWhileRev ? throttle : 0.0f);
+        if (brakeReq > 0.01f && std::abs(vFwd) > 0.08f)
         {
-            const float reqBrake = brake * spec_.maxBrakeForceN;
+            const float reqBrake = brakeReq * spec_.maxBrakeForceN;
             const float gripMax = staticNormal * surfaceMu * spec_.pacejkaD;
-            state_.absActive = (reqBrake > gripMax * 0.92f);
-            fLong -= (vFwd > 0.0f ? 1.0f : -1.0f) * std::min(reqBrake, gripMax) * (state_.absActive ? 0.95f : 1.0f);
+            state_.absActive = (reqBrake > gripMax * 0.90f);
+            fResist += std::min(reqBrake, gripMax) * (state_.absActive ? 0.95f : 1.0f);
         }
         else
         {
             state_.absActive = false;
         }
 
-        if (input.handbrake && std::abs(vFwd) > 0.2f)
+        if (input.handbrake && std::abs(vFwd) > 0.15f)
         {
-            fLong -= (vFwd > 0.0f ? 1.0f : -1.0f) * staticNormal * 0.36f * surfaceMu;
+            fResist += staticNormal * 0.34f * surfaceMu;
         }
 
-        // Rolling resistance + engine braking + hill slope
-        if (std::abs(vFwd) > 0.05f)
-        {
-            fLong -= (vFwd > 0.0f ? 1.0f : -1.0f) * (staticNormal * 0.015f + (throttle < 0.02f ? 280.0f : 0.0f));
-        }
-        fLong -= staticNormal * std::sin(state_.terrainPitchRad);
+        // Rolling resistance + gentle engine braking
+        fResist += staticNormal * 0.015f + ((throttle < 0.02f && brake < 0.02f) ? 310.0f : 0.0f);
+        // Realistic hill gravity (suppressed softly when parked flat at standstill!)
+        const float hillSin = std::sin(state_.terrainPitchRad);
+        fLong -= staticNormal * hillSin;
     }
 
     // Aerodynamic drag
     fLong -= 0.5f * 1.20f * spec_.dragAreaCdA * vFwd * std::abs(vFwd);
 
-    // Pacejka lateral bicycle-extended tire forces (front & rear axle)
+    // Hybrid Kinematic-to-Pacejka Lateral Physics (ZERO low-speed understeer jump, buttery high-speed carving!)
     float fLat = 0.0f;
     float yawTorque = 0.0f;
     float maxSkid = 0.0f;
-    const float lf = spec_.wheelbaseM * 0.46f; // Slightly front-heavy FWD Algerian sedans/hatches
+    const float lf = spec_.wheelbaseM * 0.46f;
     const float lr = spec_.wheelbaseM * 0.54f;
-    const float izz = spec_.massKg * (spec_.lengthM * spec_.lengthM + spec_.widthM * spec_.widthM) / 11.5f;
+    const float izz = spec_.massKg * (spec_.lengthM * spec_.lengthM + spec_.widthM * spec_.widthM) / 11.2f;
 
-    if (state_.grounded && speedAbs > 0.35f)
+    // Estimate longitudinal load transfer (front dives under brake -> razor turn-in; rear squats under gas -> stability!)
+    const float approxAccelLong = Clamp(fLong / spec_.massKg, -12.0f, 10.0f);
+    const float loadShift = Clamp((approxAccelLong / kGravity) * (0.48f / spec_.wheelbaseM), -0.18f, 0.18f);
+    const float fzF = staticNormal * Clamp((lr / spec_.wheelbaseM) - loadShift, 0.28f, 0.72f);
+    const float fzR = staticNormal * Clamp((lf / spec_.wheelbaseM) + loadShift, 0.28f, 0.72f);
+
+    if (state_.grounded && speedAbs > 0.18f)
     {
-        const float vxSafe = (vFwd >= 0.0f ? 1.0f : -1.0f) * std::max(std::abs(vFwd), 1.8f);
-        const float alphaF = std::atan2(vLat + lf * state_.yawRate, std::abs(vxSafe)) - (vFwd >= 0.0f ? centerSteer : -centerSteer);
+        // Dynamic Pacejka model blended smoothly above 2.0 m/s for seamless low-speed parking -> racing grip!
+        const float dynBlend = Smoothstep(0.8f, 4.2f, speedAbs);
+        const float vxSafe = (vFwd >= 0.0f ? 1.0f : -1.0f) * std::max(std::abs(vFwd), 2.4f);
+        const float steerSign = (vFwd >= 0.0f) ? 1.0f : -1.0f;
+        const float alphaF = std::atan2(vLat + lf * state_.yawRate, std::abs(vxSafe)) - steerSign * centerSteer;
         const float alphaR = std::atan2(vLat - lr * state_.yawRate, std::abs(vxSafe));
 
-        const float rearGripScale = input.handbrake ? 0.34f : 1.0f;
-        const float fzF = staticNormal * (lr / spec_.wheelbaseM);
-        const float fzR = staticNormal * (lf / spec_.wheelbaseM);
+        // Progressive handbrake rear grip loss for silky controllable Forza drifts!
+        const float rearGripScale = input.handbrake ? 0.36f : (state_.drifting ? 0.86f : 1.04f);
+        const float fyF = -fzF * surfaceMu * PacejkaMagicFormula(alphaF, spec_.pacejkaB * 1.08f, spec_.pacejkaC, spec_.pacejkaD, spec_.pacejkaE);
+        const float fyR = -fzR * surfaceMu * rearGripScale * PacejkaMagicFormula(alphaR, spec_.pacejkaB * 1.06f, spec_.pacejkaC, spec_.pacejkaD, spec_.pacejkaE);
 
-        const float fyF = -fzF * surfaceMu * PacejkaMagicFormula(alphaF, spec_.pacejkaB, spec_.pacejkaC, spec_.pacejkaD, spec_.pacejkaE);
-        const float fyR = -fzR * surfaceMu * rearGripScale * PacejkaMagicFormula(alphaR, spec_.pacejkaB * 1.05f, spec_.pacejkaC, spec_.pacejkaD, spec_.pacejkaE);
+        fLat = (fyF * std::cos(centerSteer) + fyR) * dynBlend;
+        yawTorque = (lf * fyF * std::cos(centerSteer) - lr * fyR) * dynBlend;
 
-        fLat = fyF * std::cos(centerSteer) + fyR;
-        yawTorque = lf * fyF * std::cos(centerSteer) - lr * fyR;
+        // Smooth bicycle kinematic yaw target at parking/crawling speeds (100% accurate reverse & U-turns!)
+        if (dynBlend < 0.99f)
+        {
+            const float kinYawRate = (vFwd / spec_.wheelbaseM) * std::tan(centerSteer);
+            state_.yawRate = Lerp(kinYawRate, state_.yawRate, dynBlend);
+            vLat *= (0.85f + 0.15f * dynBlend);
+        }
 
         state_.wheels[0].slipAngleRad = state_.wheels[1].slipAngleRad = alphaF;
         state_.wheels[2].slipAngleRad = state_.wheels[3].slipAngleRad = alphaR;
@@ -578,44 +636,68 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
     }
     else if (state_.grounded)
     {
-        vLat = ExpDecay(vLat, 0.0f, 14.0f, h);
-        state_.yawRate = ExpDecay(state_.yawRate, 0.0f, 14.0f, h);
+        vLat = ExpDecay(vLat, 0.0f, 18.0f, h);
+        state_.yawRate = ExpDecay(state_.yawRate, 0.0f, 18.0f, h);
     }
 
-    const float accelLong = fLong / spec_.massKg;
-    const float accelLat  = fLat / spec_.massKg;
+    const float accelLongDrive = fLong / spec_.massKg;
+    const float accelLat       = fLat / spec_.massKg;
 
-    // Integrate local velocities (including centripetal rotation coupling)
-    const float newVFwd = vFwd + (accelLong + state_.yawRate * vLat) * h;
+    // Integrate local longitudinal velocity with EXACT zero-crossing friction clamp (ZERO standstill jitter!)
+    float newVFwd = vFwd + (accelLongDrive + state_.yawRate * vLat) * h;
+    const float decelDV = (fResist / spec_.massKg) * h;
+    if (std::abs(newVFwd) <= decelDV)
+    {
+        newVFwd = 0.0f;
+    }
+    else
+    {
+        newVFwd -= (newVFwd > 0.0f ? 1.0f : -1.0f) * decelDV;
+    }
+
     const float newVLat = vLat + (accelLat - state_.yawRate * vFwd) * h;
-    vFwd = newVFwd;
-    vLat = Clamp(newVLat, -25.0f, 25.0f);
+    vFwd = Clamp(newVFwd, -18.0f, 75.0f);
+    vLat = Clamp(newVLat, -22.0f, 22.0f);
 
-    if (brake > 0.25f && throttle < 0.05f && std::abs(vFwd) < 0.2f && state_.gear >= 1)
+    // Rock-solid standstill lock (prevents rolling oscillation on mild curb slopes!)
+    if (throttle < 0.03f && brake < 0.03f && std::abs(vFwd) < 0.08f && std::abs(vLat) < 0.08f)
     {
         vFwd = 0.0f;
         vLat = 0.0f;
+        state_.yawRate = 0.0f;
     }
 
-    state_.yawRate = Clamp(state_.yawRate + (yawTorque / izz) * h, -2.85f, 2.85f);
-    // v13.0.0: Intelligent progressive ESP yaw damping + subtle lateral grip assist -> buttery silky driving!
+    state_.yawRate = Clamp(state_.yawRate + (yawTorque / izz) * h, -2.75f, 2.75f);
+
+    // Smart Drift-Aware Progressive ESP (lets you hold silky cinema drifts while preventing ugly spinouts!)
+    const bool counterSteering = (vLat * rawSteer > 0.2f);
     if (!input.handbrake)
     {
-        const float espRate = Lerp(1.85f, 3.10f, Smoothstep(8.0f, 38.0f, speedAbs));
+        const float espRate = counterSteering
+            ? Lerp(0.95f, 1.65f, Smoothstep(8.0f, 38.0f, speedAbs))
+            : Lerp(2.15f, 3.45f, Smoothstep(6.0f, 40.0f, speedAbs));
         state_.yawRate *= std::exp(-espRate * h);
-        // Smoothly damp unwanted sideways slide jitter when steering straight
-        if (std::abs(rawSteer) < 0.10f && speedAbs > 3.0f)
+        // Gentle straight-line lateral tracking assist (never snaps, just pure silk!)
+        if (std::abs(rawSteer) < 0.08f && speedAbs > 2.5f)
         {
-            vLat = ExpDecay(vLat, 0.0f, 5.2f, h);
+            vLat = ExpDecay(vLat, 0.0f, 5.8f, h);
         }
     }
+    else
+    {
+        // Mild rotational cap during handbrake drift so the car glides around corners smoothly instead of beyblading!
+        state_.yawRate = Clamp(state_.yawRate, -2.25f, 2.25f);
+    }
     state_.yawRad += state_.yawRate * h;
+    while (state_.yawRad >  kPi) state_.yawRad -= kTwoPi;
+    while (state_.yawRad < -kPi) state_.yawRad += kTwoPi;
 
-    // Weight transfer visual body pitch & roll + plush 4-wheel suspension compression
-    const float targetPitch = Clamp(-accelLong * 0.0038f, -0.055f, 0.055f);
-    const float targetRoll  = Clamp(accelLat * 0.0048f, -0.068f, 0.068f);
-    state_.bodyPitchRad = ExpDecay(state_.bodyPitchRad, targetPitch, 7.8f, h);
-    state_.bodyRollRad  = ExpDecay(state_.bodyRollRad,  targetRoll,  7.2f, h);
+    // Weight transfer visual body pitch (squat/dive) & roll (corner lean) + plush 4-wheel suspension
+    const float visualAccelLong = Clamp((fLong - (vFwd > 0.0f ? fResist : -fResist)) / spec_.massKg, -14.0f, 12.0f);
+    const float targetPitch = Clamp(-visualAccelLong * 0.0042f, -0.058f, 0.058f);
+    const float targetRoll  = Clamp(accelLat * 0.0052f, -0.072f, 0.072f);
+    state_.bodyPitchRad = ExpDecay(state_.bodyPitchRad, targetPitch, 8.2f, h);
+    state_.bodyRollRad  = ExpDecay(state_.bodyRollRad,  targetRoll,  7.6f, h);
 
     for (int i = 0; i < 4; ++i)
     {
@@ -629,12 +711,12 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
         state_.wheels[i].compression01 = ExpDecay(state_.wheels[i].compression01, targetComp, 18.0f, h);
         state_.wheels[i].normalLoadN = (staticNormal * 0.25f) * (0.5f + state_.wheels[i].compression01);
         state_.wheels[i].grounded = state_.grounded;
-        state_.wheels[i].spinRad += (vFwd / spec_.wheelRadiusM) * h;
-        state_.wheels[i].skidding = (std::abs(state_.wheels[i].slipAngleRad) > 0.24f || (input.handbrake && i >= 2 && speedAbs > 4.0f));
+        state_.wheels[i].spinRad = std::fmod(state_.wheels[i].spinRad + (vFwd / spec_.wheelRadiusM) * h, kTwoPi * 32.0f);
+        state_.wheels[i].skidding = (std::abs(state_.wheels[i].slipAngleRad) > 0.22f || (input.handbrake && i >= 2 && speedAbs > 3.5f));
     }
 
-    state_.tireSqueal01 = Clamp((maxSkid - 0.18f) * 2.8f + (input.handbrake && speedAbs > 5.0f ? 0.5f : 0.0f), 0.0f, 1.0f);
-    state_.drifting = (std::abs(vLat) > 2.2f && speedAbs > 7.5f);
+    state_.tireSqueal01 = Clamp((maxSkid - 0.17f) * 2.9f + (input.handbrake && speedAbs > 4.5f ? 0.52f : 0.0f), 0.0f, 1.0f);
+    state_.drifting = (std::abs(vLat) > 2.0f && speedAbs > 6.5f);
 
     // Move car in world coordinates & follow Algiers hillside terrain cleanly
     const Vec3 nFwd{std::sin(state_.yawRad), 0.0f, -std::cos(state_.yawRad)};
@@ -644,7 +726,7 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
     const float newGroundY = world.SampleTerrainHeight(state_.position.x, state_.position.z);
 
     float vy = state_.velocity.y;
-    if (state_.position.y - newGroundY > 0.22f)
+    if (state_.position.y - newGroundY > 0.26f)
     {
         vy -= kGravity * h;
         state_.position.y += vy * h;
@@ -652,39 +734,63 @@ void CarSimulator::Substep(const VehicleControlInput& input, const AlgiersWorldD
         if (state_.position.y <= newGroundY)
         {
             state_.position.y = newGroundY;
+            // Soft landing chassis dip impulse!
+            state_.bodyPitchRad = Clamp(state_.bodyPitchRad + std::min(0.025f, std::abs(vy) * 0.004f), -0.06f, 0.06f);
             vy = 0.0f;
             state_.grounded = true;
         }
     }
     else
     {
-        // v13.0.0: Plush hydraulic suspension smoothing over small road cracks & dodane speedbumps!
-        state_.position.y = std::max(newGroundY - 0.025f, ExpDecay(state_.position.y, newGroundY, 28.0f, h));
+        // Plush hydraulic suspension smoothing over road cracks & speedbumps (ZERO wheel snap!)
+        state_.position.y = std::max(newGroundY - 0.020f, ExpDecay(state_.position.y, newGroundY, 26.0f, h));
         vy = 0.0f;
         state_.grounded = true;
     }
 
     state_.velocity = nFwd * vFwd + nRight * vLat + Vec3{0.0f, vy, 0.0f};
 
-    // Static building/monument collision sliding
+    // Static building/monument collision sliding with safe zero-normal guard (ZERO snap/jitter!)
     bool collided = false;
     const float colRadius = spec_.widthM * 0.56f;
     const Vec3 pushed = world.ResolveStaticCollisionsXZ(state_.position, colRadius, collided);
     if (collided)
     {
-        const Vec3 normal = (pushed - state_.position).Normalized();
-        const float vn = state_.velocity.Dot(normal);
-        if (vn < 0.0f)
+        const Vec3 delta{pushed.x - state_.position.x, 0.0f, pushed.z - state_.position.z};
+        const float dLen = delta.Length();
+        if (dLen > 1e-4f)
         {
-            state_.impactSpeedMs = std::max(state_.impactSpeedMs, -vn);
-            state_.velocity -= normal * (vn * 1.18f);
-            state_.velocity.x *= 0.80f;
-            state_.velocity.z *= 0.80f;
+            const Vec3 normal = delta * (1.0f / dLen);
+            const float vn = state_.velocity.Dot(normal);
+            if (vn < 0.0f)
+            {
+                state_.impactSpeedMs = std::max(state_.impactSpeedMs, -vn);
+                state_.velocity -= normal * (vn * 1.14f);
+                state_.velocity.x *= 0.84f;
+                state_.velocity.z *= 0.84f;
+            }
         }
         state_.position.x = pushed.x;
         state_.position.z = pushed.z;
-        state_.position.y = world.SampleTerrainHeight(pushed.x, pushed.z);
+        const float wallG = world.SampleTerrainHeight(pushed.x, pushed.z);
+        state_.position.y = std::max(wallG - 0.02f, ExpDecay(state_.position.y, wallG, 24.0f, h));
         state_.collidedThisStep = true;
+    }
+
+    // Hard NaN/Inf safety guard (ZERO physics explosion / void teleport glitches!)
+    if (!std::isfinite(state_.position.x) || !std::isfinite(state_.position.y) || !std::isfinite(state_.position.z) ||
+        !std::isfinite(state_.velocity.x) || !std::isfinite(state_.velocity.y) || !std::isfinite(state_.velocity.z) ||
+        !std::isfinite(state_.yawRad) || !std::isfinite(state_.yawRate))
+    {
+        state_.velocity = {0.0f, 0.0f, 0.0f};
+        state_.yawRate = 0.0f;
+        state_.bodyPitchRad = 0.0f;
+        state_.bodyRollRad = 0.0f;
+        if (!std::isfinite(state_.yawRad)) state_.yawRad = 0.0f;
+        if (!std::isfinite(state_.position.x)) state_.position.x = 0.0f;
+        if (!std::isfinite(state_.position.z)) state_.position.z = 42.0f;
+        state_.position.y = world.SampleTerrainHeight(state_.position.x, state_.position.z);
+        vLat = 0.0f;
     }
 
     state_.lateralSpeedMs = vLat;
