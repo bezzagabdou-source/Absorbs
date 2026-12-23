@@ -1,6 +1,6 @@
 extends Node3D
 ## GHASAQ: the conductor. Loads the city, runs the car, cameras, weather, missions and menus.
-var mode := "load"; var world: World; var skies: Skies; var fx: Effects; var missions: Missions; var sound: Sound; var input: Controls; var ui: Ui; var traffic: Traffic; var crowd: Crowd; var car: RaceCar; var model: CarModel; var models := {}; var cam := Camera3D.new(); var mirror := SubViewport.new(); var mirror_cam := Camera3D.new(); var probe := ReflectionProbe.new(); var post: ShaderMaterial
+var mode := "load"; var world: World; var skies: Skies; var fx: Effects; var missions: Missions; var sound: Sound; var input: Controls; var ui: Ui; var traffic: Traffic; var crowd: Crowd; var car: RaceCar; var model: CarModel; var models := {}; var cam := Camera3D.new(); var mirror := SubViewport.new(); var mirror_cam := Camera3D.new(); var probe := ReflectionProbe.new(); var post: ShaderMaterial; var ao: MeshInstance3D; var _wetlens := 0.0
 var tier := "medium"; var q: Dictionary; var view := 0; var ready_ := false; var pos := Vector3.ZERO; var basis_ := Basis(); var spot := Vector2.ZERO; var spot_yaw := 0.0; var held := true; var steps := 0
 var _cam_pos := Vector3.ZERO; var _cam_yaw := 0.0; var _orbit := {"yaw": 2.4, "pitch": 0.13, "dist": 6.4, "idle": 0.0}; var _fov := 58.0; var _intro := 0.0; var _sway := -1.0; var _sway_v := 0.0; var _lamps := 0.0; var _brake := 0.0; var _upside := 0.0; var _drift := 0.0; var _bank := 0.0; var _prev_cam := Vector3.ZERO; var _probe_at := Vector3.INF; var _frame := 0; var _drag := -1; var _pinch := {}
 func _ready() -> void:
@@ -29,8 +29,9 @@ func _pipes() -> void:
 	mirror.size = Vector2i(512, 288); mirror.use_hdr_2d = true; mirror.render_target_update_mode = SubViewport.UPDATE_DISABLED; mirror.positional_shadow_atlas_size = 0; mirror.msaa_3d = Viewport.MSAA_DISABLED; add_child(mirror); mirror_cam.cull_mask = 2; mirror_cam.near = 0.2; mirror_cam.far = 900; mirror_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; mirror.add_child(mirror_cam); mirror_cam.current = true
 	probe.size = Vector3(26, 16, 26); probe.box_projection = false; probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.cull_mask = 2; probe.max_distance = 260; probe.enable_shadows = false; probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; probe.reflection_mask = 4; probe.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(probe); probe.visible = false
 	var l := CanvasLayer.new(); l.layer = 0; add_child(l); var r := ColorRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; post = ShaderMaterial.new(); post.shader = load("res://shaders/post.gdshader"); r.material = post; l.add_child(r)
+	ao = MeshInstance3D.new(); ao.mesh = Effects.quad(); var am := ShaderMaterial.new(); am.shader = load("res://shaders/ao.gdshader"); am.render_priority = -20; ao.material_override = am; ao.custom_aabb = World.HUGE; ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ao.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; ao.sorting_offset = 5000; ao.visible = false; add_child(ao)
 func set_tier(t: String) -> void:
-	tier = t; q = Data.QUALITY[t]; var v := get_viewport(); v.msaa_3d = q.msaa; v.scaling_3d_scale = q.scale; skies.quality(q); world.scatter.set_limits(q.shadow_far, q.lod, q.far / 900.0, true); _gov = {"t": 0.0, "ms": [], "trial": 0.0, "from": q.scale, "wait": 6.0, "calm": 0.0, "stuck": false}; if model: apply_paint(Store.data.paint[model.spec.id])
+	tier = t; q = Data.QUALITY[t]; var v := get_viewport(); v.msaa_3d = q.msaa; v.scaling_3d_scale = q.scale; ao.visible = q.get("ao", false); skies.quality(q); world.scatter.set_limits(q.shadow_far, q.lod, q.far / 900.0, true); _gov = {"t": 0.0, "ms": [], "trial": 0.0, "from": q.scale, "wait": 6.0, "calm": 0.0, "stuck": false}; if model: apply_paint(Store.data.paint[model.spec.id])
 func _model(id: String) -> CarModel:
 	if not models.has(id): var m := CarModel.new(); m.setup(Data.car(id)); m.visible = false; add_child(m); models[id] = m
 	return models[id]
@@ -114,6 +115,7 @@ func _process(dt: float) -> void:
 	if on and car.upright() < 0.35: _upside += dt; if _upside > 2.2: reset()
 	if car.upright() >= 0.35: _upside = 0
 	model.transform = Transform3D(basis_, pos); model.sync(car); var f := basis_.z; var lit := 1.0 if skies.night > 0.1 or skies.rain > 0.3 else 0.0; _lamps += (lit - _lamps) * minf(1, dt * 4); _brake += ((1.0 if car.get_braking() or input.hand else 0.0) - _brake) * minf(1, dt * 18); model.lights(_lamps, _brake, 1.0 if car.get_reversing() else 0.0); Skies.put(&"g_hl_pos", pos + f * (model.spec.box[4] - 0.1) + Vector3(0, 0.62, 0)); Skies.put(&"g_hl_dir", Vector3(f.x, f.y - 0.055, f.z).normalized()); Skies.put(&"g_hl", _lamps * (0.25 + 0.75 * maxf(skies.night, 0.35)))
+	_wetlens += ((skies.rain if mode == "drive" and view != 2 else 0.0) - _wetlens) * minf(1, dt * 1.5); post.set_shader_parameter("drops", _wetlens * (0.35 if q.splits == 1 else 1.0)); post.set_shader_parameter("clock", skies.time)
 	_camera(dt, f); skies.under = 0.35 if view == 2 and on else 0.0; skies.tick(0.0 if mode == "pause" else dt); _mirror(); if mode != "pause": _live(dt, f)
 	world.scatter.update(cam.global_position, cam.get_frustum(), skies.dir)
 	for h in car.take_hits():

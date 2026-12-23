@@ -93,7 +93,11 @@ void sky() { vec3 d = EYEDIR;
 (D / 'post.gdshader').write_text('''shader_type canvas_item;
 // the last touch over the 3D picture: edge restore, speed blur towards the horizon, darker corners, film grain
 uniform sampler2D screen : hint_screen_texture, filter_linear, repeat_disable; uniform float blur = 0.0; uniform float sharp = 0.2;
-void fragment() { vec2 uv = SCREEN_UV, px = SCREEN_PIXEL_SIZE; vec3 c0 = textureLod(screen, uv, 0.0).rgb, n = textureLod(screen, uv - vec2(0.0, px.y), 0.0).rgb, s = textureLod(screen, uv + vec2(0.0, px.y), 0.0).rgb, e = textureLod(screen, uv + vec2(px.x, 0.0), 0.0).rgb, w = textureLod(screen, uv - vec2(px.x, 0.0), 0.0).rgb; vec3 c = clamp(c0 + (c0 * 4.0 - n - s - e - w) * sharp, min(min(n, s), min(min(e, w), c0)), max(max(n, s), max(max(e, w), c0)));
+uniform float drops = 0.0; uniform float clock = 0.0;
+float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// beads on the lens: they land, hold for a moment, then run down and dry
+vec2 lens(vec2 uv, float aspect) { vec2 o = vec2(0.0); for (int i = 0; i < 2; i++) { float s = i == 0 ? 7.0 : 13.0; vec2 q = uv * vec2(aspect, 1.0) * s + float(i) * 5.3; vec2 c = floor(q); float h = h21(c), k = h21(c + 9.1), t = fract(clock * (0.09 + h * 0.08) + k); vec2 f = fract(q) - 0.5 - (vec2(k, h) - 0.5) * 0.6; f.y -= max(t - 0.6, 0.0) * 0.7; float r = (0.05 + 0.13 * h * h) * smoothstep(0.0, 0.05, t) * smoothstep(1.0, 0.75, t) * step(0.62, k); float d = length(f * vec2(1.0, 0.85)); if (r > 0.002 && d < r) o += f / r * sqrt(max(1.0 - d / r, 0.0)) * (i == 0 ? 0.045 : 0.028); } return o; }
+void fragment() { vec2 uv = SCREEN_UV, px = SCREEN_PIXEL_SIZE; if (drops > 0.01) uv -= lens(uv, px.y / px.x) * drops; vec3 c0 = textureLod(screen, uv, 0.0).rgb, n = textureLod(screen, uv - vec2(0.0, px.y), 0.0).rgb, s = textureLod(screen, uv + vec2(0.0, px.y), 0.0).rgb, e = textureLod(screen, uv + vec2(px.x, 0.0), 0.0).rgb, w = textureLod(screen, uv - vec2(px.x, 0.0), 0.0).rgb; vec3 c = clamp(c0 + (c0 * 4.0 - n - s - e - w) * sharp, min(min(n, s), min(min(e, w), c0)), max(max(n, s), max(max(e, w), c0)));
 	vec2 dir = uv - vec2(0.5, 0.46); float k = blur * smoothstep(0.16, 0.75, length(dir * vec2(1.25, 1.0))); if (k > 0.0005) { vec3 a = c; for (int i = 1; i < 6; i++) a += textureLod(screen, uv - dir * k * float(i) / 6.0, 0.0).rgb; c = a / 6.0; }
 	vec2 v = uv - 0.5; c *= 1.0 - dot(v, v) * 0.62; c += (fract(sin(dot(uv * vec2(931.3, 677.7) + fract(TIME), vec2(12.9, 78.2))) * 43758.5) - 0.5) * 0.012; COLOR = vec4(c, 1.0); }
 ''')
@@ -112,5 +116,17 @@ void fragment() { float a = 1.0 - (1.0 - ramp(1.0 - UV.y, bottom)) * (1.0 - ramp
 (D / 'veil.gdshader').write_text('''shader_type canvas_item;
 // darker corners and a trace of film grain, laid over the finished picture
 void fragment() { vec2 v = UV - 0.5; float g = fract(sin(dot(UV * vec2(931.3, 677.7) + fract(TIME), vec2(12.9, 78.2))) * 43758.5) * 0.012; COLOR = vec4(vec3(0.0), dot(v, v) * 0.62 + g); }
+''')
+(D / 'ao.gdshader').write_text('''shader_type spatial;
+render_mode unshaded, blend_mul, depth_test_disabled, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
+// soft contact darkness where surfaces meet: under cars, along kerbs, in the corners of buildings (high quality only)
+uniform sampler2D depth : hint_depth_texture, filter_nearest, repeat_disable;
+void vertex() { POSITION = vec4(VERTEX.xy, 1.0, 1.0); }
+vec3 at(vec2 uv, mat4 inv) { vec4 p = inv * vec4(uv * 2.0 - 1.0, textureLod(depth, uv, 0.0).r, 1.0); return p.xyz / p.w; }
+void fragment() { vec3 p = at(SCREEN_UV, INV_PROJECTION_MATRIX); float a = 0.0; float far = smoothstep(60.0, 25.0, -p.z);
+	if (far > 0.0) { vec2 px = 1.0 / VIEWPORT_SIZE; vec3 r = at(SCREEN_UV + vec2(px.x, 0.0), INV_PROJECTION_MATRIX) - p, l = p - at(SCREEN_UV - vec2(px.x, 0.0), INV_PROJECTION_MATRIX), u = at(SCREEN_UV - vec2(0.0, px.y), INV_PROJECTION_MATRIX) - p, d = p - at(SCREEN_UV + vec2(0.0, px.y), INV_PROJECTION_MATRIX);
+		vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(d.z) ? u : d)); if (n.z < 0.0) n = -n; float R = 0.75; vec2 k = vec2(PROJECTION_MATRIX[0][0], PROJECTION_MATRIX[1][1]) * R / -p.z * 0.5; k *= min(1.0, 0.14 / max(k.x, 0.001)); float t = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) * 6.2831;
+		for (int i = 0; i < 9; i++) { float s = (float(i) + 0.6) / 9.0, w = t + float(i) * 2.4; vec3 v = at(SCREEN_UV + vec2(cos(w), sin(w)) * k * s, INV_PROJECTION_MATRIX) - p; float m = dot(v, v); a += max(dot(v, n) - 0.02 + p.z * 0.0012, 0.0) / (m + 0.02) * max(1.0 - m / (R * R), 0.0); } a = clamp(a * 0.2, 0.0, 0.62) * far; }
+	ALBEDO = vec3(1.0 - a); }
 ''')
 print(len(list(D.glob('*.gdshader'))), 'shaders')

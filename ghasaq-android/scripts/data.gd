@@ -16,7 +16,7 @@ const MISSIONS := [
 	{"id": "smoke", "kind": "drift", "name": "ليلة الدخان", "desc": "اجمع نقاط الانجراف خلال 60 ثانية. زاوية أكبر وسرعة أعلى تعني نقاطاً أكثر.", "nodes": [[3, 4]], "gold": 9000.0, "silver": 5000.0, "bronze": 2200.0, "reward": 1200, "time": 60.0},
 ]
 const QUALITY := {
-	"high": {"shadow": 4096, "splits": 4, "shadow_far": 150.0, "reflect": 0.5, "msaa": 2, "rain": 9000, "far": 900.0, "lod": 1.0, "traffic": 34, "people": 60, "particles": 420, "coat": 1.0, "scale": 1.0, "probe": true, "bloom": true},
+	"high": {"shadow": 4096, "splits": 4, "shadow_far": 150.0, "reflect": 0.5, "msaa": 2, "rain": 9000, "far": 900.0, "lod": 1.0, "traffic": 34, "people": 60, "particles": 420, "coat": 1.0, "scale": 1.0, "probe": true, "bloom": true, "ao": true},
 	"medium": {"shadow": 2048, "splits": 2, "shadow_far": 95.0, "reflect": 0.35, "msaa": 2, "rain": 5000, "far": 700.0, "lod": 0.7, "traffic": 24, "people": 36, "particles": 260, "coat": 1.0, "scale": 0.85, "probe": true, "bloom": true},
 	"low": {"shadow": 1024, "splits": 1, "shadow_far": 55.0, "reflect": 0.22, "msaa": 0, "rain": 2200, "far": 480.0, "lod": 0.6, "traffic": 14, "people": 18, "particles": 130, "coat": 0.0, "scale": 0.75, "probe": false, "bloom": false},
 }
