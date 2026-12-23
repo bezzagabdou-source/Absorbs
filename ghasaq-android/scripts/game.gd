@@ -4,7 +4,7 @@ var mode := "load"; var world: World; var skies: Skies; var fx: Effects; var mis
 var tier := "medium"; var q: Dictionary; var view := 0; var ready_ := false; var pos := Vector3.ZERO; var basis_ := Basis(); var spot := Vector2.ZERO; var spot_yaw := 0.0; var held := true; var steps := 0
 var _cam_pos := Vector3.ZERO; var _cam_yaw := 0.0; var _orbit := {"yaw": 2.4, "pitch": 0.13, "dist": 6.4, "idle": 0.0}; var _fov := 58.0; var _intro := 0.0; var _sway := -1.0; var _sway_v := 0.0; var _lamps := 0.0; var _brake := 0.0; var _upside := 0.0; var _drift := 0.0; var _bank := 0.0; var _prev_cam := Vector3.ZERO; var _probe_at := Vector3.INF; var _frame := 0; var _drag := -1; var _pinch := {}
 func _ready() -> void:
-	get_tree().quit_on_go_back = false; process_physics_priority = -1; Store.read(); tier = guess() if Store.data.tier == "auto" else String(Store.data.tier); if OS.has_environment("TIER"): tier = OS.get_environment("TIER")
+	get_tree().quit_on_go_back = false; process_physics_priority = -1; Engine.max_fps = 60 if OS.has_feature("mobile") else 0; Store.read(); tier = guess() if Store.data.tier == "auto" else String(Store.data.tier); if OS.has_environment("TIER"): tier = OS.get_environment("TIER")
 	q = Data.QUALITY[tier]; ui = Ui.new(); ui.game = self; add_child(ui); ui.build(); input = Controls.new(); add_child(input); input.action.connect(_action); await _load(); 
 func guess() -> String:
 	if not OS.has_feature("mobile"): return "high"
@@ -25,7 +25,7 @@ func _load() -> void:
 	ui.progress(1, "جاهز"); ui.loaded()
 	if OS.has_environment("SHOT") and ResourceLoader.exists("res://scripts/shots.gd"): var t = load("res://scripts/shots.gd").new(); add_child(t); t.run(self)
 func _pipes() -> void:
-	cam.cull_mask = 1; cam.near = 0.1; cam.far = 2400; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(cam); cam.current = true
+	cam.cull_mask = 1; cam.near = 0.1; cam.far = 2400; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(cam); cam.current = true; get_viewport().positional_shadow_atlas_size = 0
 	mirror.size = Vector2i(512, 288); mirror.use_hdr_2d = true; mirror.render_target_update_mode = SubViewport.UPDATE_DISABLED; mirror.positional_shadow_atlas_size = 0; mirror.msaa_3d = Viewport.MSAA_DISABLED; add_child(mirror); mirror_cam.cull_mask = 2; mirror_cam.near = 0.2; mirror_cam.far = 900; mirror_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; mirror.add_child(mirror_cam); mirror_cam.current = true
 	probe.size = Vector3(26, 16, 26); probe.box_projection = false; probe.update_mode = ReflectionProbe.UPDATE_ONCE; probe.cull_mask = 2; probe.max_distance = 260; probe.enable_shadows = false; probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; probe.reflection_mask = 4; probe.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(probe); probe.visible = false
 	var l := CanvasLayer.new(); l.layer = 0; add_child(l); var r := ColorRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; post = ShaderMaterial.new(); post.shader = load("res://shaders/post.gdshader"); r.material = post; l.add_child(r)

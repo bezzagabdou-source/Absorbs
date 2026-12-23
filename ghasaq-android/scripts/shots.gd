@@ -9,7 +9,8 @@ func steps(n: int) -> void:
 	RenderingServer.render_loop_enabled = false; for i in n: await get_tree().physics_frame
 	RenderingServer.render_loop_enabled = true
 func shot(n: String, w := 6) -> void:
-	await wait(w); await RenderingServer.frame_post_draw; var i := get_viewport().get_texture().get_image()
+	await wait(w); if RenderingServer.get_rendering_device() == null: return
+	await RenderingServer.frame_post_draw; var i := get_viewport().get_texture().get_image()
 	if i: i.save_jpg(dir + "/" + n + ".jpg", 0.9); log_("shot %s  draws %d  tris %dk  textures %d MB, buffers %d MB" % [n, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) >> 20, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) >> 20])
 func phys() -> void:
 	const WANT := {"hatch": [6.34, 33.9, 205], "coupe": [6.03, 33.4, 235], "suv": [5.87, 38.7, 211], "super": [3.58, 30.3, 313]}
@@ -33,7 +34,7 @@ func run(game: Node) -> void:
 	if has("garage"): g.garage(); g._orbit.idle = -99; await shot("garage", 20); g.menu()
 	if has("supercar"): g.garage(); g.ui.browse = "super"; g.swap("super"); g.ui.show_view("garage"); await shot("supercar", 20); g.menu()
 	if has("missions"): g.ui.open("missions"); await shot("missions"); g.ui.back()
-	if has("settings"): g.ui.open("settings"); await shot("settings"); g.ui.back()
+	if has("settings"): g.ui.open("settings"); await shot("settings"); g.ui.show_view("credits"); await shot("credits"); g.ui.back(); g.ui.back()
 	if has("drive"): g.drive(); await steps(600); await shot("drive")
 	if has("hood"): g.drive(); await steps(300); g.view = 1; await shot("hood")
 	if has("inside"): g.drive(); await steps(300); g.view = 2; await shot("inside")

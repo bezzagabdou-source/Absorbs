@@ -78,12 +78,13 @@ func loaded() -> void:
 func show_view(v: String) -> void:
 	current = v; if page: page.queue_free()
 	page = Control.new(); page.set_anchors_preset(Control.PRESET_FULL_RECT); page.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(page); if _title: root.move_child(_title, -1)
-	var make: Callable = {"menu": _lobby, "garage": _garage, "missions": _missions, "settings": _settings, "pause": _pause, "result": _result, "hud": _hud}[v]; make.call()
+	var make: Callable = {"menu": _lobby, "garage": _garage, "missions": _missions, "settings": _settings, "pause": _pause, "result": _result, "hud": _hud, "credits": _credits}[v]; make.call()
 func open(v: String) -> void:
 	if current == "menu" or current == "pause": origin = current
 	show_view(v)
 func back() -> void:
 	if current in ["missions", "settings"]: show_view(origin)
+	elif current == "credits": show_view("settings")
 	elif current in ["garage", "result"]: game.menu()
 	elif current == "menu": get_tree().quit()
 func result(r: Dictionary) -> void: last_result = r; show_view("result")
@@ -144,11 +145,24 @@ func _settings() -> void:
 	for i in rows.size():
 		var o: Array = rows[i]; var yy := y + i * h; ink(page, func(q: Control): _style(q, o[1], Rect2(r - 260, yy, 260, h), 17)); var ws: Array = o[2].map(func(a): return maxf(52, wide(a[1], 15, 700) + 30)); var tot: float = ws.reduce(func(a, b): return a + b, 0.0) + 6; var x := r - w + tot - 3; var bg := ink(page, func(q: Control): _box(q, Rect2(r - w, yy + (h - 42) / 2, tot, 42), Color(INK, 0.12))); bg.name = "Seg%d" % i
 		for j in o[2].size(): var a: Array = o[2][j]; x -= ws[j]; tap(Rect2(x, yy + (h - 36) / 2, ws[j], 36), func(): Store.data[o[0]] = a[0]; Store.write(); _changed(o[0]); show_view("settings"), func(q: Tap): var on: bool = Store.data[o[0]] == a[0]; _box(q, Rect2(Vector2.ZERO, q.size), INK if on else Color.TRANSPARENT, 6); _style(q, a[1], Rect2(Vector2.ZERO, q.size), 15, 700 if on else 500, DARK if on else INK, HORIZONTAL_ALIGNMENT_CENTER, 0))
+	word_btn(Rect2(30 + L(), _bottom() - 46, 130, 46), "حقوق الأصول", show_view.bind("credits"), false, 15)
 	var yv := y + rows.size() * h; var bar := Control.new(); bar.position = Vector2(r - w, yv); bar.size = Vector2(210, h); page.add_child(bar); ink(page, func(q: Control): _style(q, "مستوى الصوت", Rect2(r - 260, yv, 260, h), 17); _style(q, "التوجيه يساراً، والوقود والفرامل وفرامل اليد يميناً. يد التحكم ولوحة المفاتيح مدعومتان.", Rect2(r - w, yv + h, w, 30), 13, 500, DIM))
 	bar.draw.connect(func(): var v: float = 1 - Store.data.sound; bar.draw_line(Vector2(10, h / 2), Vector2(200, h / 2), Color(INK, 0.24), 5, true); bar.draw_line(Vector2(10 + 190 * v, h / 2), Vector2(200, h / 2), AMBER, 5, true); bar.draw_circle(Vector2(10 + 190 * v, h / 2), 11, INK, true, -1, true)); bar.gui_input.connect(func(e: InputEvent): if (e is InputEventMouseButton and e.pressed) or (e is InputEventMouseMotion and e.button_mask & 1): Store.data.sound = snappedf(clampf(1 - (e.position.x - 10) / 190, 0, 1), 0.05); game.sound.volume(Store.data.sound); Store.write(); bar.queue_redraw())
 func _changed(k: String) -> void:
 	if k == "time" or k == "weather": game.weather()
 	elif k == "tier": game.set_tier(game.guess() if Store.data.tier == "auto" else String(Store.data.tier)); game.fx.quality(game.q)
+func _credits() -> void:
+	fill(0.97); head("حقوق الأصول", back, false); var l := 30 + L(); var r := W - 30 - R(); var y := _top() + 54; var s := ScrollContainer.new(); s.position = Vector2(l, y); s.size = Vector2(r - l, _bottom() - y); s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; s.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; s.scroll_deadzone = 8; page.add_child(s); var c := Control.new(); c.mouse_filter = Control.MOUSE_FILTER_PASS; s.add_child(c); var w := (r - l - 24) / 2; var yy := 0.0; var col := 0
+	ink(page, func(q: Control): _style(q, "رخصتا CC BY وCC0. النماذج مبسطة ومعاد طلاؤها، واضغط أي سطر لفتح مصدره.", Rect2(l, _top() + 12, r - l - 250, 24), 13, 500, DIM, HORIZONTAL_ALIGNMENT_LEFT))
+	for o in JSON.parse_string(FileAccess.get_file_as_string("res://data/credits.json")):
+		if o.has("h"):
+			if col: yy += 46
+			col = 0; var t: String = o.h; var hd := Control.new(); hd.position = Vector2(0, yy + 6); hd.size = Vector2(r - l, 30); hd.mouse_filter = Control.MOUSE_FILTER_PASS; hd.draw.connect(func(): _style(hd, t, Rect2(Vector2.ZERO, hd.size), 19, 800, AMBER)); c.add_child(hd); yy += 40; continue
+		var b := tap(Rect2((r - l) - w if col == 0 else 0.0, yy, w, 42), func(): if o.u != "": OS.shell_open(o.u)
+		, func(q: Tap): _style(q, o.t, Rect2(0, 0, w, 22), 14, 600, INK, HORIZONTAL_ALIGNMENT_RIGHT, 0); _style(q, "%s  %s" % [o.a, o.l], Rect2(0, 20, w, 20), 12, 500, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 0), c)
+		b.mouse_filter = Control.MOUSE_FILTER_PASS; b.clip_contents = true; if col: yy += 46
+		col = 1 - col
+	c.custom_minimum_size = Vector2(r - l, yy + 60)
 func _pause() -> void:
 	shade(Vector4.ZERO, Vector4.ZERO, Vector4(0.95, 0.3, 0.82, 0.86)); var r := W - 30 - R(); var mh := vh(13, 44, 90); var s := vh(7, 24, 40); var y := maxf(_top(), (H - (mh + s * 1.4 + 4 * 54 + 14)) / 2); ink(page, func(q: Control): q.draw_texture_rect(mark, Rect2(r - mh * 1272 / 528, y, mh * 1272 / 528, mh), false); _style(q, "توقّف مؤقت", Rect2(r - 400, y + mh + 4, 400, s * 1.3), s, 800)); y += mh + s * 1.4 + 10
 	var a := [["متابعة", game.resume], ["المهمات", open.bind("missions")], ["الإعدادات", open.bind("settings")], ["القائمة الرئيسية", game.menu]]; for i in 4: word_btn(Rect2(r - 290, y + i * 54, 290, 46), a[i][0], a[i][1], i == 0, 17, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -171,7 +185,7 @@ func _hud() -> void:
 		if Store.data.steer == "wheel": var w := vh(42, 130, 210); _pads.wheel = Rect2(l, b - w, w, w)
 		else: _pads.left = Rect2(l, b - t, t, t); _pads.right = Rect2(l + t + 14, b - t, t, t)
 		_pads.gas = Rect2(r - t, b - gh, t, gh); _pads.brake = Rect2(r - t * 2 - 14, b - t, t, t); _pads.hand = Rect2(r - t * 2 - s - 28, b - s, s, s)
-	_pad_draw = ink(page, _draw_pads); _dial = Control.new(); var d := vh(30, 112, 180) if touch else vh(34, 150, 250); _dial.size = Vector2(d, d * 0.82); _dial.position = Vector2(l + 26 + t * 2 if touch else l + 4, _bottom() + 2 - d * 0.82); _dial.mouse_filter = Control.MOUSE_FILTER_IGNORE; page.add_child(_dial); _dial.draw.connect(_draw_dial); ink(page, _draw_text).name = "Text"
+	_pad_draw = ink(page, _draw_pads); _dial = Control.new(); var d := vh(30, 112, 180) if touch else vh(34, 150, 250); _dial.size = Vector2(d, d * 0.82); _dial.position = Vector2(l + 26 + t * 2 if touch else l + 4, _bottom() + 2 - d * 0.82); _dial.mouse_filter = Control.MOUSE_FILTER_IGNORE; page.add_child(_dial); _dial.draw.connect(_draw_dial.bind(_dial)); ink(page, _draw_text).name = "Text"
 func _draw_pads(c: Control) -> void:
 	for k in _pads:
 		var r: Rect2 = _pads[k]; var on: bool = _fingers.values().has(k)
@@ -217,8 +231,8 @@ func _draw_map(c: Control) -> void:
 	for i in range(ms.idx, ms.points.size()): var p: Vector2 = T.call(ms.points[i].p); if p.distance_to(mid) < s / 2 - 5: c.draw_circle(p, (11.0 if i == ms.idx else 7.0) * k, AMBER if i == ms.idx else Color("8fb8ff"), true, -1, true)
 	var z := s / 380 * 1.15; var tri := PackedVector2Array(); for p in [Vector2(0, -19), Vector2(13, 14), Vector2(0, 7), Vector2(-13, 14)]: tri.append(o + p * z)
 	c.draw_colored_polygon(tri, CORAL); tri.append(tri[0]); c.draw_polyline(tri, Color.WHITE, 1.4, true)
-func _draw_dial() -> void:
-	var c := _dial; var k := c.size.x / 500; var car: RaceCar = game.car; var o := Vector2(250, 238) * k; var rl: float = game.model.spec.redline; var top := ceilf(rl / 1000) * 1000 + 500; var a0 := PI * 0.84; var a1 := PI * 2.16; var rp := car.get_rpm(); var q := minf(1, rp / top); c.draw_arc(o, 192 * k, a0, a1, 56, Color(0.08, 0.04, 0.09, 0.5), 17 * k, true); c.draw_arc(o, 192 * k, a0 + (a1 - a0) * rl / top, a1, 12, Color(CORAL, 0.75), 17 * k, true); if q > 0.01: c.draw_arc(o, 192 * k, a0, a0 + (a1 - a0) * q, 48, CORAL if rp > rl * 0.94 else INK, 17 * k, true)
+func _draw_dial(c: Control) -> void:
+	var k := c.size.x / 500; var car: RaceCar = game.car; var o := Vector2(250, 238) * k; var rl: float = game.model.spec.redline; var top := ceilf(rl / 1000) * 1000 + 500; var a0 := PI * 0.84; var a1 := PI * 2.16; var rp := car.get_rpm(); var q := minf(1, rp / top); c.draw_arc(o, 192 * k, a0, a1, 56, Color(0.08, 0.04, 0.09, 0.5), 17 * k, true); c.draw_arc(o, 192 * k, a0 + (a1 - a0) * rl / top, a1, 12, Color(CORAL, 0.75), 17 * k, true); if q > 0.01: c.draw_arc(o, 192 * k, a0, a0 + (a1 - a0) * q, 48, CORAL if rp > rl * 0.94 else INK, 17 * k, true)
 	for r in int(top / 1000) + 1: var a := a0 + (a1 - a0) * r * 1000 / top; var p := o + Vector2.from_angle(a) * 160 * k; _style(c, str(r), Rect2(p - Vector2(20, 12), Vector2(40, 24)), maxf(8, 23 * k), 600, Color(INK, 0.92), HORIZONTAL_ALIGNMENT_CENTER, 0)
 	var mph: bool = Store.data.units == "mph"; var v := car.get_speed(); var g := car.get_gear(); _style(c, str(roundi(v * (2.23694 if mph else 3.6))), Rect2(0, o.y - 75 * k, 500 * k, 130 * k), 124 * k, 800, INK, HORIZONTAL_ALIGNMENT_CENTER); _style(c, "mph" if mph else "km/h", Rect2(0, o.y + 50 * k, 500 * k, 32 * k), maxf(9, 26 * k), 600, INK, HORIZONTAL_ALIGNMENT_CENTER); _style(c, "R" if g == -1 else "N" if v < 0.4 and car.get_throttle() < 0.02 else str(g), Rect2(0, o.y + 90 * k, 500 * k, 60 * k), 54 * k, 800, INK, HORIZONTAL_ALIGNMENT_CENTER)
 func message(t: String, sub := "", s := 1.1) -> void: _msg = {"t": t, "s": sub, "till": _now + s}
