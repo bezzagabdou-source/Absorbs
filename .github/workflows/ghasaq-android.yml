@@ -60,6 +60,10 @@ jobs:
         run: |
           timeout 2400 ~/godot-tools/godot --headless --import --path . > /tmp/import.log 2>&1; echo "exit $?" >> /tmp/import.log
           E=$(grep -E -A1 'ERROR|error' /tmp/import.log | head -c 3500 | tr '\n' '~'); [ -z "$E" ] || echo "::warning title=import::$E"
+      - name: Scripts
+        run: |
+          for f in scripts/*.gd; do ~/godot-tools/godot --headless --path . --check-only -s res://$f; done > /tmp/lint.log 2>&1
+          E=$(grep -A1 'SCRIPT ERROR' /tmp/lint.log | grep -v '^--' | sort -u | head -c 3500 | tr '\n' '~'); [ -z "$E" ] || { echo "::error title=scripts::$E"; exit 1; }
       - name: Play
         if: matrix.job == 'play'
         run: |
@@ -90,10 +94,10 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           : > /tmp/index.txt
-          for f in /tmp/{cpp,import,phys,play,export}.log /tmp/shots/*.jpg; do [ -s $f ] || continue; tail -c 3000000 $f | base64 -w0 | jq -Rs '{encoding:"base64",content:.}' > /tmp/b.json; echo "$(gh api repos/$GITHUB_REPOSITORY/git/blobs --input /tmp/b.json --jq .sha) $(basename $f)" >> /tmp/index.txt; done
+          for f in /tmp/{cpp,lint,import,phys,play,export}.log /tmp/shots/*.jpg; do [ -s $f ] || continue; tail -c 3000000 $f | base64 -w0 | jq -Rs '{encoding:"base64",content:.}' > /tmp/b.json; echo "$(gh api repos/$GITHUB_REPOSITORY/git/blobs --input /tmp/b.json --jq .sha) $(basename $f)" >> /tmp/index.txt; done
           echo "::notice title=files::$(tr '\n' '~' < /tmp/index.txt)"
       - name: Publish
-        if: matrix.job == 'apk'
+        if: matrix.job == 'apk' && contains(github.event.head_commit.message, '[release]')
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           T=ghasaq-android-v1.0.${{ github.run_number }}; cp ghasaq.apk GHASAQ-1.0.${{ github.run_number }}.apk

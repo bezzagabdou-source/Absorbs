@@ -78,12 +78,14 @@ func loaded() -> void:
 func show_view(v: String) -> void:
 	current = v; if page: page.queue_free()
 	page = Control.new(); page.set_anchors_preset(Control.PRESET_FULL_RECT); page.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(page); if _title: root.move_child(_title, -1)
-	match v: "menu": _lobby(); "garage": _garage(); "missions": _missions(); "settings": _settings(); "pause": _pause(); "result": _result(); "hud": _hud()
+	var make: Callable = {"menu": _lobby, "garage": _garage, "missions": _missions, "settings": _settings, "pause": _pause, "result": _result, "hud": _hud}[v]; make.call()
 func open(v: String) -> void:
 	if current == "menu" or current == "pause": origin = current
 	show_view(v)
 func back() -> void:
-	match current: "garage": game.menu(); "missions", "settings": show_view(origin); "result": game.menu(); "menu": get_tree().quit()
+	if current in ["missions", "settings"]: show_view(origin)
+	elif current in ["garage", "result"]: game.menu()
+	elif current == "menu": get_tree().quit()
 func result(r: Dictionary) -> void: last_result = r; show_view("result")
 func _lobby() -> void:
 	shade(Vector4(0.86, 0.38, 0.3, 0.58), Vector4(0.5, 0, 0.5, 0.26), Vector4.ZERO); var l := 30 + L(); var r := W - 30 - R(); var y := _top(); var b := _bottom(); var c := Data.car(Store.data.car); var mh := vh(16, 52, 124); var dh := vh(31, 104, 250); var g := 10.0; var u := (r - l - g * 3) / 4.95; round_btn(Vector2(l, y), "gear", open.bind("settings"))
