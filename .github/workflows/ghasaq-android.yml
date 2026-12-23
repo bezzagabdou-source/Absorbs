@@ -70,8 +70,8 @@ jobs:
           sudo apt-get install -y -q xvfb mesa-vulkan-drivers libvulkan1 > /dev/null 2>&1
           watch() { L=$1; T=$2; shift 2; "$@" > $L 2>&1 & P=$!; for i in $(seq $T); do sleep 1; kill -0 $P 2>/dev/null || break; if grep -q 'SCRIPT ERROR\|DONE bad' $L; then sleep 25; break; fi; done; kill -9 $P 2>/dev/null; pkill -9 godot; echo "stopped after $i s" >> $L; }
           export SHOT=/tmp/shots
-          watch /tmp/play.log 1100 xvfb-run -a -s "-screen 0 1280x592x24" ~/godot-tools/godot --rendering-driver vulkan --rendering-method mobile --audio-driver Dummy --resolution 1280x592 --path .
-          ONLY=phys watch /tmp/phys.log 420 ~/godot-tools/godot --headless --fixed-fps 60 --path .
+          ONLY=phys,long watch /tmp/phys.log 500 ~/godot-tools/godot --headless --fixed-fps 60 --path .
+          export TIER=medium; watch /tmp/play.log 2700 xvfb-run -a -s "-screen 0 1280x592x24" ~/godot-tools/godot --rendering-driver vulkan --rendering-method mobile --audio-driver Dummy --fixed-fps 12 --resolution 1280x592 --path .
           echo "::notice title=play::$(grep -h 'check\]\|stopped' /tmp/play.log /tmp/phys.log | head -c 3500 | tr '\n' '~')"
           E=$(grep -h -A3 'ERROR' /tmp/play.log /tmp/phys.log | head -c 3500 | tr '\n' '~'); [ -z "$E" ] || echo "::warning title=errors::$E"
       - if: matrix.job == 'apk'

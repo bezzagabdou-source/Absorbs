@@ -5,10 +5,12 @@ func log_(t: String) -> void: print("[check] ", t)
 func check(ok: bool, t: String) -> void:
 	log_(("ok   " if ok else "FAIL ") + t); if not ok: bad += 1
 func wait(n: int) -> void: for i in n: await get_tree().process_frame
-func steps(n: int) -> void: for i in n: await get_tree().physics_frame
+func steps(n: int) -> void:
+	RenderingServer.render_loop_enabled = false; for i in n: await get_tree().physics_frame
+	RenderingServer.render_loop_enabled = true
 func shot(n: String, w := 6) -> void:
 	await wait(w); await RenderingServer.frame_post_draw; var i := get_viewport().get_texture().get_image()
-	if i: i.save_jpg(dir + "/" + n + ".jpg", 0.9); log_("shot %s  draws %d  tris %dk  video %d MB" % [n, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) >> 20])
+	if i: i.save_jpg(dir + "/" + n + ".jpg", 0.9); log_("shot %s  draws %d  tris %dk  textures %d MB, buffers %d MB" % [n, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) >> 20, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) >> 20])
 func phys() -> void:
 	const WANT := {"hatch": [6.34, 33.9, 205], "coupe": [6.03, 33.4, 235], "suv": [5.87, 38.7, 211], "super": [3.58, 30.3, 313]}
 	for id in WANT:
@@ -22,12 +24,30 @@ func phys() -> void:
 func auto(c: Controls, dt: float) -> void:
 	var p := Vector2(g.pos.x, g.pos.z); var r: Vector2 = Vector2.ZERO; var best := 1e9; var y: float = g.car.yaw(); var f := Vector2(sin(y), cos(y)); var q: Dictionary = g.world.city.nearest_road(p.x + f.x * 14, p.y + f.y * 14); var t: Vector2 = q.t; if t.dot(f) < 0: t = -t
 	r = q.p + Vector2(-t.y, t.x) * 2.4 - p; c.steer = clampf(wrapf(atan2(r.x, r.y) - y, -PI, PI) * 1.6, -1, 1); c.throttle = 0.75 if g.car.get_speed() < 17 else 0.1; c.brake = 0.0; c.hand = false
+func has(n: String) -> bool: var o := OS.get_environment("ONLY"); return o == "" or o.split(",").has(n)
+func sky(t: String, w: String) -> void: Store.data.time = t; Store.data.weather = w; g.skies.change(t, w, true)
 func run(game: Node) -> void:
-	g = game; dir = OS.get_environment("SHOT"); DirAccess.make_dir_recursive_absolute(dir); var only := OS.get_environment("ONLY"); if only == "phys": await phys(); done(); return
-	g.ui.touch = true; await shot("lobby", 30); if only == "lobby": done(); return
-	g.garage(); g._orbit.idle = -99; await shot("garage", 24); g.ui.open("missions"); await shot("missions"); g.ui.back(); g.menu(); g.ui.open("settings"); await shot("settings"); g.menu(); g.drive(); g.input.auto = auto; await steps(120 * 5); await shot("drive_sunset_rain"); g.next_cam(); await steps(60); await shot("hood"); g.next_cam(); await steps(60); await shot("inside"); g.next_cam()
-	Store.data.time = "night"; g.weather(); g.skies.change("night", "rain", true); await steps(240); await shot("night_rain"); g.skies.change("day", "clear", true); await steps(360); await shot("day_clear"); g.skies.change("sunset", "clear", true); await steps(240); await shot("sunset_clear")
-	g.input.auto = func(c: Controls, _d: float): c.throttle = 1; c.steer = 0.7; c.hand = g.steps % 240 < 80; await steps(420); await shot("drift"); g.pause(); await shot("pause"); g.resume(); g.mission(Data.MISSIONS[0]); await steps(200); await shot("mission"); g.missions._finish(77.0); await shot("result")
-	check(g.pos.is_finite() and g.pos.y > -1 and g.pos.y < 3, "car on the ground"); g.drive(); g.input.auto = auto; var m0 := OS.get_static_memory_usage(); var low := 9.0; for i in 40: await steps(120); low = minf(low, g.car.upright())
-	check(low > 0.3 and g.pos.y > -0.5, "40 s of driving, lowest upright %.2f" % low); log_("memory %d -> %d MB" % [m0 >> 20, OS.get_static_memory_usage() >> 20]); done()
+	g = game; dir = OS.get_environment("SHOT"); DirAccess.make_dir_recursive_absolute(dir); g.ui.touch = true; g.input.auto = auto; Store.data.help = true
+	if has("phys"): await phys()
+	if has("lobby"): await shot("lobby", 25)
+	if has("garage"): g.garage(); g._orbit.idle = -99; await shot("garage", 20); g.menu()
+	if has("supercar"): g.garage(); g.ui.browse = "super"; g.swap("super"); g.ui.show_view("garage"); await shot("supercar", 20); g.menu()
+	if has("missions"): g.ui.open("missions"); await shot("missions"); g.ui.back()
+	if has("settings"): g.ui.open("settings"); await shot("settings"); g.ui.back()
+	if has("drive"): g.drive(); await steps(600); await shot("drive")
+	if has("hood"): g.drive(); await steps(300); g.view = 1; await shot("hood")
+	if has("inside"): g.drive(); await steps(300); g.view = 2; await shot("inside")
+	g.view = 0
+	if has("night"): sky("night", "rain"); g.drive(); await steps(700); await shot("night"); sky("sunset", "rain")
+	if has("day"): sky("day", "clear"); g.drive(); await steps(1400); await shot("day"); sky("sunset", "rain")
+	if has("clear"): sky("sunset", "clear"); g.drive(); await steps(1000); await shot("clear"); sky("sunset", "rain")
+	if has("drift"): sky("sunset", "clear"); g.drive(); g.input.auto = func(c: Controls, _d: float): c.throttle = 1; c.steer = 0.7 if g.steps % 1200 > 500 else 0.0; c.hand = g.steps % 1200 > 500 and g.steps % 200 < 70; 
+	if has("drift"): await steps(1100); await shot("drift"); g.input.auto = auto; sky("sunset", "rain")
+	if has("pause"): g.drive(); await steps(200); g.pause(); await shot("pause"); g.resume()
+	if has("mission"): g.mission(Data.MISSIONS[0]); await steps(800); await shot("mission"); g.missions._finish(77.0); await shot("result"); g.menu()
+	if has("long"):
+		g.menu(); g.drive(); var m0 := OS.get_static_memory_usage(); var low := 9.0; var ymax := 0.0; var far := 0.0; var at: Vector3 = g.pos
+		for i in 100: await steps(120); low = minf(low, g.car.upright()); ymax = maxf(ymax, absf(g.pos.y)); far += at.distance_to(g.pos); at = g.pos
+		check(low > 0.3 and ymax < 1.0 and far > 300, "100 s of driving: %.0f m, lowest upright %.2f, highest |y| %.2f, memory %d -> %d MB" % [far, low, ymax, m0 >> 20, OS.get_static_memory_usage() >> 20])
+	done()
 func done() -> void: log_("DONE bad=%d" % bad); get_tree().quit(1 if bad else 0)

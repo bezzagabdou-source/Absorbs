@@ -4,11 +4,14 @@ var mode := "load"; var world: World; var skies: Skies; var fx: Effects; var mis
 var tier := "medium"; var q: Dictionary; var view := 0; var ready_ := false; var pos := Vector3.ZERO; var basis_ := Basis(); var spot := Vector2.ZERO; var spot_yaw := 0.0; var held := true; var steps := 0
 var _cam_pos := Vector3.ZERO; var _cam_yaw := 0.0; var _orbit := {"yaw": 2.4, "pitch": 0.13, "dist": 6.4, "idle": 0.0}; var _fov := 58.0; var _intro := 0.0; var _sway := -1.0; var _sway_v := 0.0; var _lamps := 0.0; var _brake := 0.0; var _upside := 0.0; var _drift := 0.0; var _bank := 0.0; var _prev_cam := Vector3.ZERO; var _probe_at := Vector3.INF; var _frame := 0; var _drag := -1; var _pinch := {}
 func _ready() -> void:
-	get_tree().quit_on_go_back = false; process_physics_priority = -1; Store.read(); tier = guess() if Store.data.tier == "auto" else String(Store.data.tier); q = Data.QUALITY[tier]; ui = Ui.new(); ui.game = self; add_child(ui); ui.build(); input = Controls.new(); add_child(input); input.action.connect(_action); await _load(); 
+	get_tree().quit_on_go_back = false; process_physics_priority = -1; Store.read(); tier = guess() if Store.data.tier == "auto" else String(Store.data.tier); if OS.has_environment("TIER"): tier = OS.get_environment("TIER")
+	q = Data.QUALITY[tier]; ui = Ui.new(); ui.game = self; add_child(ui); ui.build(); input = Controls.new(); add_child(input); input.action.connect(_action); await _load(); 
 func guess() -> String:
 	if not OS.has_feature("mobile"): return "high"
 	var gb: float = OS.get_memory_info().get("physical", 4e9) / 1e9; var n := OS.get_processor_count(); return "low" if gb < 3.2 or n < 6 else "high" if gb > 7.0 and n >= 8 else "medium"
-func _step(p: float, t: String) -> void: ui.progress(p, t); await get_tree().process_frame
+func _step(p: float, t: String) -> void:
+	if OS.has_environment("SHOT"): print("[load] %.2f %d ms %s" % [p, Time.get_ticks_msec(), t])
+	ui.progress(p, t); await get_tree().process_frame
 func _load() -> void:
 	await _step(0.02, "تشغيل محرك الرسوم"); await get_tree().process_frame; Look.start(); Models.start(); _pipes(); await _step(0.05, "السماء والضوء"); skies = Skies.new(); add_child(skies); skies.setup(); skies.change(Store.data.time, Store.data.weather, true); cam.environment = skies.env; mirror_cam.environment = skies.plain
 	await _step(0.08, "رسم خريطة المدينة"); world = World.new(); add_child(world); world.read(); await _step(0.13, "الشوارع"); world.build_ground(mirror.get_texture()); await _step(0.18, "اللوحات والأضواء"); world.build_signs(); world.build_lamps(); var l := world.types(); var at := Time.get_ticks_msec()
@@ -18,7 +21,7 @@ func _load() -> void:
 	await _step(0.84, "سكان المدينة"); crowd = Life.crowd(world, 60); await _step(0.9, "الأصوات"); sound = Sound.new(); add_child(sound); sound.setup(); fx = Effects.new(); add_child(fx); fx.setup(); missions = Missions.new(); add_child(missions); missions.setup(world); missions.start_at.connect(func(p: Vector2, t: Vector2): place(p, atan2(t.x, t.y))); missions.event.connect(_mission_event); missions.ended.connect(func(r: Dictionary): mode = "pause"; input.enabled = false; input.release(); ui.result(r)); set_tier(tier); fx.quality(q)
 	for id in Data.CARS.map(func(c): return c.id): if not models.has(id): await _step(0.92, "المرآب"); _model(id)
 	await _step(0.97, "تجهيز الإضاءة"); traffic.update(0, Vector2(pos.x, pos.z), Vector2(0, 1), 0, density("traffic"), true); crowd.update(0, Vector2(pos.x, pos.z), Vector2(0, 1), 0, Vector2(1, 2), density("people"), true); menu(); ready_ = true
-	for i in 12: await get_tree().process_frame
+	for i in (3 if OS.has_environment("SHOT") else 12): await get_tree().process_frame; if OS.has_environment("SHOT"): print("[frame] ", Time.get_ticks_msec())
 	ui.progress(1, "جاهز"); ui.loaded()
 	if OS.has_environment("SHOT") and ResourceLoader.exists("res://scripts/shots.gd"): var t = load("res://scripts/shots.gd").new(); add_child(t); t.run(self)
 func _pipes() -> void:
