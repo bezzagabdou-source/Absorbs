@@ -20,6 +20,29 @@
 | `t_duke` | مرور | [Duke '69 - Low Poly Model](https://sketchfab.com/3d-models/duke-69-low-poly-model-46fed79f600c4fc69e060991f9e3e4f9) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | CC BY 4.0 | تبسيط |
 | `t_nego` | مرور | [Negotiator '80 - Low poly model](https://sketchfab.com/3d-models/negotiator-80-low-poly-model-892b2684fb37442299bfad9222cf331c) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | CC BY 4.0 | تبسيط |
 | `t_bus` | حافلة | [School Bus](https://sketchfab.com/3d-models/school-bus-a959ee8ce17d434f9fdbc93cad199a21) | Macaroni | CC BY 4.0 | إزالة شعار أضافه مستودع وسيط، تبسيط |
+| `golf8` | سيارة اللاعب | [Volkswagen Golf 8. GTI (A8)](https://sketchfab.com/3d-models/volkswagen-golf-8-gti-a8-e87d7c0f8937481db236529beb5ecab7) | GT Cars: Hyperspeed (https://sketchfab.com/Car2022) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
+| `r208` | سيارة اللاعب | [2021 Peugeot 208](https://sketchfab.com/3d-models/2021-peugeot-208-c3a458884cf7434fa99b2172c96061a4) | tonielpro520 (https://sketchfab.com/tonielpro520) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
+| `golf2` | سيارة اللاعب | [Volkswagen Golf II](https://sketchfab.com/3d-models/volkswagen-golf-ii-740500f10bc94e7a91c2290e445fcb39) | ARDmation (https://sketchfab.com/ardmation) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
+| `leon` | سيارة اللاعب | [Seat Leon Cupra](https://sketchfab.com/3d-models/seat-leon-cupra-baf7536c3ff84b76b44d621524b435c1) | BadKarma™ (https://sketchfab.com/890244234) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
+| `p911` | سيارة اللاعب | [Porsche GT3 RS](https://sketchfab.com/3d-models/porsche-gt3-rs-e738eae819c34d19a31dd066c45e0f3d) | Black Snow (https://sketchfab.com/BlackSnow02) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
+| `p930` | سيارة اللاعب | [FREE 1975 Porsche 911 (930) Turbo](https://sketchfab.com/3d-models/free-1975-porsche-911-930-turbo-8568d9d14a994b9cae59499f0dbed21e) | Lionsharp Studios (https://sketchfab.com/lionsharp) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
+| `m4` | سيارة اللاعب | [2021 BMW M4 Competition](https://sketchfab.com/3d-models/2021-bmw-m4-competition-d3f07b471d9f4a2c9a2acf79d88a3645) | Ricy (https://sketchfab.com/ricylegend) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
+| `m3e30` | سيارة اللاعب | [[FREE] BMW M3 E30](https://sketchfab.com/3d-models/free-bmw-m3-e30-ac3c7013434e403e8faff87948caf422) | Martin Trafas (https://sketchfab.com/Bexxie) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
+| `m3e46` | سيارة اللاعب | [BMW M3 E46](https://sketchfab.com/3d-models/bmw-m3-e46-f1b00ff37d504629b10031da32bc7497) | Márcio Meireles (https://sketchfab.com/marciomeireles) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
+| `e190` | سيارة اللاعب | [Mercedes 190E EVO 1982 3D Model Free](https://sketchfab.com/3d-models/mercedes-190e-evo-1982-3d-model-free-15e5576f4b724f2db357165caed3492b) | Betier Models (https://sketchfab.com/betier) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
+| `gwag` | سيارة اللاعب | [Mercedes Benz G-class W263](https://sketchfab.com/3d-models/mercedes-benz-g-class-w263-1a2a52b16cad4e618af347461817895c) | Lexyc16 (https://sketchfab.com/Lexyc16) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
+| `prado` | سيارة اللاعب | [toyota prado 2025](https://sketchfab.com/3d-models/toyota-prado-2025-d314ebc5f7b94f4fb1ee98a207b0ce34) | sultan (https://sketchfab.com/s122) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
+| `z` | سيارة اللاعب | [Nissan Z Proto](https://sketchfab.com/3d-models/nissan-z-proto-db9a5f7ae9d84a0fb01cac96afe3e69c) | Lexyc16 (https://sketchfab.com/Lexyc16) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
+| `r34` | سيارة اللاعب | [Nissan Skyline R34 GT-R](https://sketchfab.com/3d-models/nissan-skyline-r34-gt-r-ff8fb2251dfa4bb9979e7022c5a6666c) | Lexyc16 (https://sketchfab.com/Lexyc16) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
+| `gt86` | سيارة اللاعب | [Toyota GT86 3D Model (Free)](https://sketchfab.com/3d-models/toyota-gt86-3d-model-free-ec05296ddf2f4c22a570512245d1fba0) | Mpgs.studio3DModels (https://sketchfab.com/mpgs.studio) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
+| `challenger` | سيارة اللاعب | [Dodge Challenger SRT](https://sketchfab.com/3d-models/dodge-challenger-srt-cea87f7a196249089c79d85006229878) | David_Holiday (https://sketchfab.com/David_Holiday) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
+| `cyber` | سيارة اللاعب | [Tesla Cybertruck](https://sketchfab.com/3d-models/tesla-cybertruck-f12e67159f75486bb21213e573520612) | Lexyc16 (https://sketchfab.com/Lexyc16) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
+| `chiron` | سيارة اللاعب | [Free Bugatti Chiron](https://sketchfab.com/3d-models/free-bugatti-chiron-374890e62c5a44e9a739ca638b6e0a18) | ALIEEEN (https://sketchfab.com/ALIEEEN) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
+| `revuelto` | سيارة اللاعب | [Free Lamborghini Revuelto](https://sketchfab.com/3d-models/free-lamborghini-revuelto-cf52245eb68f48daa909c7ad2a8deaa3) | ALIEEEN (https://sketchfab.com/ALIEEEN) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
+| `countach` | سيارة اللاعب | [2021 Lamborghini Countach LPI 800-4](https://sketchfab.com/3d-models/2021-lamborghini-countach-lpi-800-4-d76b94884432422b966d1a7f8815afb5) | Lexyc16 (https://sketchfab.com/Lexyc16) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
+| `t_logan` | مرور | [Renault Logan 2004](https://sketchfab.com/3d-models/renault-logan-2004-e4f9463f6e004b90bb977d12f6375b9c) | Denis Petrushin (https://sketchfab.com/goooddenis) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
+| `t_octavia` | مرور | [Skoda Octavia](https://sketchfab.com/3d-models/skoda-octavia-af57731baf6647f2a58364c1b3dbccba) | barking_dogo (https://sketchfab.com/barking_dogo) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
+| `t_passat` | مرور | [Volkswagen Passat](https://sketchfab.com/3d-models/volkswagen-passat-480c0793f02b43d78b0d0c4a0eb6acb6) | I3D (https://sketchfab.com/I3D99) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
 
 ## المباني والمنازل
 
@@ -118,3 +141,9 @@
 three.js (MIT) · Rapier (Apache-2.0) · Vite (MIT) · Basis Universal transcoder (Apache-2.0) · glTF-Transform وmeshoptimizer (MIT، عند البناء فقط).
 
 حيث كُتب «Poly Haven» مكان المؤلف، فاسم المؤلف في صفحة الأصل المرتبطة؛ رخصة CC0 لا تشترط ذكره.
+
+## الشخصية والعلم
+
+- الشخصيات والحركات: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)، © Microsoft، رخصة MIT. عُدّلت الملابس وخُفّفت المجسمات.
+- علم الجزائر: نسب الرسم من [flag-icons](https://github.com/lipis/flag-icons)، Panayiotis Lipiridis، رخصة MIT.
+- أسماء السيارات وعلاماتها ملك لأصحابها، واللعبة غير تابعة لأي شركة سيارات.
