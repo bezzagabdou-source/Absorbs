@@ -49,8 +49,9 @@ jobs:
           curl -fL --retry 5 https://codeload.github.com/godotengine/godot-cpp/tar.gz/$CPP | tar xz; mv godot-cpp-$CPP godot-cpp
       - name: C++ core
         run: |
+          if [ ${{ matrix.job }} = apk ]; then { sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix; } > /tmp/mingw.log 2>&1 || { echo "::error title=mingw::$(tail -c 900 /tmp/mingw.log | tr '\n' ' ')"; exit 1; }; fi
           pip install -q scons; cd native; B="scons -j4 godot_cpp=$HOME/godot-tools/godot-cpp api_version=4.7 build_profile=$PWD/profile.json debug_symbols=no"
-          { $B platform=linux arch=x86_64 target=template_debug && if [ ${{ matrix.job }} = apk ]; then $B platform=android arch=arm64 target=template_release ndk_version=28.1.13356709; fi; } > /tmp/cpp.log 2>&1 || { echo "::error title=C++::$(grep -m 8 -E 'error|Error' /tmp/cpp.log | head -c 1500 | tr '\n' ' ') $(tail -c 900 /tmp/cpp.log | tr '\n' ' ')"; exit 1; }
+          { $B platform=linux arch=x86_64 target=template_debug && if [ ${{ matrix.job }} = apk ]; then $B platform=android arch=arm64 target=template_release ndk_version=28.1.13356709 && $B platform=windows arch=x86_64 target=template_debug use_mingw=yes; fi; } > /tmp/cpp.log 2>&1 || { echo "::error title=C++::$(grep -m 8 -E 'error|Error' /tmp/cpp.log | head -c 1500 | tr '\n' ' ') $(tail -c 900 /tmp/cpp.log | tr '\n' ' ')"; exit 1; }
       - uses: actions/cache@v4
         with:
           path: ghasaq-android/.godot/imported
@@ -98,9 +99,22 @@ jobs:
           : > /tmp/index.txt
           for f in /tmp/{cpp,lint,import,phys,play,export}.log /tmp/shots/*.jpg; do [ -s $f ] || continue; tail -c 3000000 $f | base64 -w0 | jq -Rs '{encoding:"base64",content:.}' > /tmp/b.json; echo "$(gh api repos/$GITHUB_REPOSITORY/git/blobs --input /tmp/b.json --jq .sha) $(basename $f)" >> /tmp/index.txt; done
           echo "::notice title=files::$(tr '\n' '~' < /tmp/index.txt)"
+      - name: Full project zip
+        if: matrix.job == 'apk' && contains(github.event.head_commit.message, '[release]')
+        run: |
+          V=1.0.${{ github.run_number }}; D=$RUNNER_TEMP/GHASAQ-$V; mkdir -p $D
+          git -C .. archive HEAD ghasaq-android .github/workflows/ghasaq-android.yml | tar x -C $D
+          cp bin/*.so bin/*.dll $D/ghasaq-android/bin/; cp ghasaq.apk $D/GHASAQ-$V.apk; cp export_presets.cfg $D/ghasaq-android/; mv $D/ghasaq-android/tools/START-HERE.txt $D/
+          (cd $RUNNER_TEMP && zip -qr $GITHUB_WORKSPACE/ghasaq-android/GHASAQ-$V-full.zip GHASAQ-$V)
+          # Open the zip again as a new user would: unpack, import, drive the cars.
+          mkdir /tmp/new && unzip -q GHASAQ-$V-full.zip -d /tmp/new && cd /tmp/new/GHASAQ-$V/ghasaq-android
+          timeout 1500 ~/godot-tools/godot --headless --import --path . > /tmp/new.log 2>&1 || true
+          ONLY=phys SHOT=/tmp/new-shots timeout 300 ~/godot-tools/godot --headless --fixed-fps 60 --path . > /tmp/new.log 2>&1 || true
+          echo "::notice title=zip::$(ls -l $GITHUB_WORKSPACE/ghasaq-android/*.zip | tr '\n' '~')$(ls -l bin | tr '\n' '~')files $(unzip -l $GITHUB_WORKSPACE/ghasaq-android/*.zip | tail -1)~keys $(find /tmp/new -name '*.jks' -o -name '*.keystore' | wc -l)~$(grep 'check\]' /tmp/new.log | tr '\n' '~')"
+          grep -q 'DONE bad=0' /tmp/new.log || { echo "::error title=zip::$(tail -c 2000 /tmp/new.log | tr '\n' '~')"; exit 1; }
       - name: Publish
         if: matrix.job == 'apk' && contains(github.event.head_commit.message, '[release]')
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           T=ghasaq-android-v1.0.${{ github.run_number }}; cp ghasaq.apk GHASAQ-1.0.${{ github.run_number }}.apk
-          gh release create $T GHASAQ-1.0.${{ github.run_number }}.apk --target $GITHUB_SHA --prerelease --latest=false --title "غسق GHASAQ Android 1.0.${{ github.run_number }}" --notes "Native Android build (arm64, Android 7+, Vulkan)."
+          gh release create $T GHASAQ-1.0.${{ github.run_number }}.apk GHASAQ-1.0.${{ github.run_number }}-full.zip --target $GITHUB_SHA --prerelease --latest=false --title "غسق GHASAQ Android 1.0.${{ github.run_number }}" --notes "Native Android build (arm64, Android 7+, Vulkan)."

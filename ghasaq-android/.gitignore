@@ -1,5 +1,7 @@
 .godot/
 bin/*.so
+bin/*.dll
+bin/*.a
 native/.sconsign*
 native/src/*.os
 native/src/*.o
@@ -7,3 +9,5 @@ native/src/*.o
 *.idsig
 android/
 shots/
+/godot
+*.zip
