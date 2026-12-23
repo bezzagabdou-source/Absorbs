@@ -10,7 +10,7 @@ export class PhysicsWorld {
   private constructor(city: City) { this.city = city; }
   static async create(city: City) { await RAPIER.init(); const p = new PhysicsWorld(city); p.build(); return p; }
   private build() {
-    const R = RAPIER, w = (this.world = new R.World({ x: 0, y: -9.81, z: 0 })); w.timestep = STEP; w.integrationParameters.numSolverIterations = 6; this.queue = new R.EventQueue(true); const fix = w.createRigidBody(R.RigidBodyDesc.fixed());
+    const R = RAPIER, w = (this.world = new R.World({ x: 0, y: -9.81, z: 0 })); w.timestep = STEP; /* there is no jelly in this game; the library walks through every collider after each step looking for some, which took longer than the physics itself */ (w as unknown as { mapNewSoftBodies(): void }).mapNewSoftBodies = () => {}; w.integrationParameters.numSolverIterations = 6; this.queue = new R.EventQueue(true); const fix = w.createRigidBody(R.RigidBodyDesc.fixed());
     w.createCollider(R.ColliderDesc.cuboid(900, 5, 900).setTranslation(0, -5, 0).setFriction(0.7).setCollisionGroups(G.ground), fix);
     // pavements: a flat top 14 cm above the road with a sloped kerb face, so wheels climb instead of snagging
     const slab = (loop: V2[], hole?: V2[]) => { const n = loop.length; const flat = [...loop, ...(hole ?? [])].flat(); const tri = earcut(flat, hole ? [n] : undefined, 2) as number[]; const pos: number[] = []; for (const p of [...loop, ...(hole ?? [])]) pos.push(p[0], 0.14, p[1]); const idx: number[] = []; for (let i = 0; i < tri.length; i += 3) { const [a, b, c] = [tri[i], tri[i + 1], tri[i + 2]]; const s = (pos[b * 3] - pos[a * 3]) * (pos[c * 3 + 2] - pos[a * 3 + 2]) - (pos[b * 3 + 2] - pos[a * 3 + 2]) * (pos[c * 3] - pos[a * 3]); if (s > 0) idx.push(a, c, b); else idx.push(a, b, c); }

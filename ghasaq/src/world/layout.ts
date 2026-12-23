@@ -1,6 +1,6 @@
 // Pure city plan: roads, blocks, lanes and object placement. No rendering imports, so physics tests can use it in Node.
 export type V2 = [number, number];
-export interface Footprint { size: number[]; foot: number[] }
+export interface Footprint { size: number[]; foot: number[]; occ?: number[][] }
 export interface Placement { type: string; x: number; z: number; y: number; ry: number; s: number; tint?: number }
 export interface Edge { id: number; a: number; b: number; axis: 0 | 1; hw: number; kind: 'avenue' | 'street' | 'corniche'; line: V2[]; len: number; m0: number; m1: number; center: V2[] }
 export interface Lane { id: number; edge: number; dir: 1 | -1; index: number; pts: V2[]; len: number; from: number; to: number; next: { lane: number; path: V2[]; turn: number }[] }
