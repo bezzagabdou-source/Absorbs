@@ -7,7 +7,29 @@
 <meta name="theme-color" content="#1a0f1c" /><meta name="description" content="غسق: قيادة حرة في مدينة ساحلية تحت سماء وردية ومطر." />
 <title>غسق — GHASAQ</title>
 <link rel="icon" href="./icon.svg" type="image/svg+xml" /><link rel="apple-touch-icon" href="./icon.png" />
-<style>html,body{margin:0;height:100%;background:#1a0f1c;color:#fff}#boot{position:fixed;inset:0;display:grid;place-items:center;font:600 18px system-ui}</style>
+<link rel="preload" href="./ui/changa-ar.woff2" as="font" type="font/woff2" crossorigin />
+<style>
+/* the title screen lives here so it is on the glass before a single line of the game has arrived */
+@font-face{font-family:Changa;src:url(./ui/changa-ar.woff2) format("woff2");font-weight:200 800;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:Changa;src:url(./ui/changa-la.woff2) format("woff2");font-weight:200 800;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+2190-2193,U+2212,U+00D7}
+html,body{margin:0;height:100%;background:#1a0f1c;color:#fff8f1;font-family:Changa,"SF Arabic","Geeza Pro","Segoe UI",Tahoma,sans-serif}
+.wm{display:block;fill:#fff8f1;stroke:#fff8f1;stroke-width:9;aspect-ratio:2544/1056;overflow:visible}
+#load{position:fixed;inset:0;z-index:5;overflow:hidden;background:#1a0f1c;transition:opacity .9s ease,transform .9s cubic-bezier(.4,0,.2,1)}
+#load.go{opacity:0;transform:scale(1.07)}
+#load img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:34% 62%;transform-origin:32% 45%;animation:push 26s cubic-bezier(.2,.5,.4,1) both}
+#load::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(20,9,22,.94),rgba(20,9,22,.55) 26%,rgba(20,9,22,0) 58%)}
+@keyframes push{from{transform:scale(1.02)}to{transform:scale(1.16)}}
+#load .fr{position:absolute;z-index:1;inset:auto calc(34px + env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) calc(34px + env(safe-area-inset-left,0px))}
+#load .wm{height:min(clamp(84px,27vh,230px),30vw)}
+#load .tip{margin:clamp(8px,2.4vh,20px) 0 clamp(10px,3vh,24px);font-size:clamp(15px,4.2vh,21px);font-weight:500;line-height:1.5}
+#load .bar{height:4px;background:rgba(255,248,241,.24);overflow:hidden}#load .bar i{display:block;height:100%;width:100%;transform:scaleX(0);transform-origin:100% 50%;background:#ffb25a;transition:transform .3s}
+#load .row{display:flex;justify-content:space-between;gap:20px;margin-top:8px;font-size:15px;font-weight:500;font-variant-numeric:tabular-nums}
+#load .row b{font-size:19px;line-height:1.2}
+@media(prefers-reduced-motion:reduce){#load img{animation:none}}
+</style>
 </head>
-<body><canvas id="view"></canvas><div id="ui"><div id="boot">غسق</div></div><script type="module" src="/src/main.ts"></script></body>
+<body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="wm" viewBox="40 -765 2544 1056"><path d="M874 -180H964V0H874ZM229 281Q168 281 128 253Q88 225 69 167Q50 109 50 18Q50 -24 54 -64Q57 -105 64 -144Q71 -184 82 -223L236 -199Q223 -155 216 -114Q210 -72 210 -31Q210 11 212 42Q214 74 221 101H714V0H874V65Q874 177 816 229Q759 281 634 281Z"/><path fill-rule="evenodd" d="M594 0Q537 0 495 -14Q453 -29 426 -60Q400 -90 387 -138Q374 -185 374 -250Q374 -311 390 -356Q405 -400 436 -428Q468 -457 518 -471Q567 -485 634 -485Q711 -485 766 -476Q822 -467 874 -445V0ZM675 -180Q697 -180 706 -188Q714 -196 714 -218V-305H603Q569 -305 556 -297Q544 -289 544 -267V-180Z"/><path d="M1666 0Q1593 0 1546 -12Q1500 -24 1474 -52Q1448 -81 1438 -132Q1428 -182 1428 -258V-380H1588V-233Q1588 -201 1608 -190Q1627 -180 1662 -180H1773Q1778 -195 1780 -214Q1782 -233 1782 -258Q1782 -305 1774 -351Q1766 -397 1753 -446L1912 -470Q1924 -438 1930 -405Q1937 -372 1940 -338Q1942 -303 1942 -268Q1942 -162 1910 -104Q1879 -46 1818 -23Q1757 0 1666 0Z"/><path d="M1310 0H1234V-180H1354Q1389 -180 1408 -190Q1428 -201 1428 -233V-380H1588V-258Q1588 -182 1577 -132Q1566 -81 1537 -52Q1508 -24 1453 -12Q1398 0 1310 0Z"/><path d="M1234 0H924V-180H1074V-380H1234ZM1851 -180H2032V0H1666Z"/><path d="M1992 0V-180H2249L2352 0Z"/><path d="M2274 -296V-223Q2274 -200 2287 -190Q2300 -180 2328 -180H2574V0H2342Q2279 0 2236 -13Q2192 -26 2166 -54Q2139 -82 2126 -128Q2114 -174 2114 -240Q2114 -306 2126 -352Q2137 -397 2162 -426Q2188 -454 2230 -467Q2271 -480 2330 -480Q2365 -480 2396 -478Q2426 -476 2457 -471Q2488 -466 2522 -457L2498 -285Q2453 -293 2423 -296Q2393 -300 2360 -300Q2332 -300 2312 -299Q2292 -298 2274 -296Z"/><path style="stroke:none;fill:#ffb25a" d="M530 -585Q514 -585 494 -600Q474 -615 459 -635Q444 -656 444 -670Q444 -687 459 -706Q473 -726 493 -740Q513 -755 529 -755Q546 -755 565 -740Q585 -726 600 -707Q614 -687 614 -670Q614 -655 599 -635Q584 -615 564 -600Q545 -585 530 -585ZM720 -585Q705 -585 685 -600Q665 -615 650 -635Q635 -656 635 -670Q635 -687 650 -706Q664 -726 684 -740Q704 -755 720 -755Q737 -755 756 -740Q776 -726 790 -707Q805 -687 805 -670Q805 -655 790 -635Q775 -615 756 -600Q736 -585 720 -585Z"/><path style="stroke:none;fill:#ff6f61" d="M2338 -585Q2322 -585 2302 -600Q2282 -615 2267 -635Q2252 -656 2252 -670Q2252 -687 2267 -706Q2281 -726 2301 -740Q2321 -755 2337 -755Q2354 -755 2373 -740Q2393 -726 2408 -707Q2422 -687 2422 -670Q2422 -655 2407 -635Q2392 -615 2372 -600Q2353 -585 2338 -585Z"/></symbol></svg>
+<canvas id="view"></canvas><div id="ui"></div>
+<section id="load"><img src="./ui/hero.webp" alt="" fetchpriority="high" /><div class="fr"><svg class="wm" role="img" aria-label="غسق"><use href="#wm" /></svg><p class="tip">مدينة ساحلية، سماء وردية، وطريق مبلّل</p><div class="bar"><i></i></div><div class="row"><span id="ltext">تجهيز المحرك</span><b id="lpct">0%</b></div></div></section>
+<script type="module" src="/src/main.ts"></script></body>
 </html>

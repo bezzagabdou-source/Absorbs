@@ -104,6 +104,15 @@
 | `city` | أجواء المدينة | [City traffic (PDSounds)](https://pdsounds.org) | cori | ملكية عامة | حلقة |
 | `hit_*` | اصطدام معدن وزجاج | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | CC0 | تحويل |
 
+## الواجهة
+
+| الملف | الاستخدام | العمل الأصلي | المؤلف | الرخصة | التعديل |
+|---|---|---|---|---|---|
+| `ui/changa-ar, changa-la` | خط الواجهة والشعار | [Changa](https://github.com/eliheuer/changa-vf) | The Changa Project Authors، © 2018 | SIL OFL 1.1 | بلا تعديل؛ الشعار مرسوم من حروفه مع تلوين النقاط |
+| `ui/hero, dusk, heights, radar, smoke` | الغلاف وملصقات المهمات | صور مولّدة بالذكاء الاصطناعي لهذه اللعبة | — | — | السيارات في الغلاف و`dusk` و`heights` و`radar` مبنية على لقطات من نماذج اللعبة |
+| `ui/car-*` | صور السيارات في المرآب | لقطات من نماذج السيارات أعلاه | المؤلفون أعلاه | CC BY 4.0 | تصيير وقص |
+| `ui/garage` | بطاقة المرآب | لقطات النماذج نفسها فوق قاعة مولّدة | المؤلفون أعلاه | CC BY 4.0 | تركيب |
+
 ## البرمجيات
 
 three.js (MIT) · Rapier (Apache-2.0) · Vite (MIT) · Basis Universal transcoder (Apache-2.0) · glTF-Transform وmeshoptimizer (MIT، عند البناء فقط).
