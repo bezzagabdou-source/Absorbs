@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type RAPIER_NS from '@dimforge/rapier3d-compat';
 import type { City, Lane, V2 } from '../world/layout.ts'; import { pointAt, lengthOf } from '../world/layout.ts'; import type { World } from '../world/World.ts'; import { TRAFFIC_PAINT, carSurfaces } from '../world/World.ts'; import type { PhysicsWorld } from '../physics/PhysicsWorld.ts'; import type { Sprites } from '../render/Effects.ts'; import type { Item } from '../world/Instances.ts';
-const TYPES = ['t_sedan', 't_kiri', 't_wagon', 't_pickup', 't_taxi', 't_nego', 't_duke', 't_bus']; const mask = (m: number, f: number) => ((m << 16) | f) >>> 0; const DRIVE = mask(0x10, 0xffef & ~0x1 & ~0x2), WRECK = mask(0x10, 0xfffe);
+const TYPES = ['t_sedan', 't_kiri', 't_wagon', 't_pickup', 't_taxi', 't_nego', 't_duke', 't_logan', 't_octavia', 't_passat', 't_bus']; const mask = (m: number, f: number) => ((m << 16) | f) >>> 0; const DRIVE = mask(0x10, 0xffef & ~0x1 & ~0x2), WRECK = mask(0x10, 0xfffe);
 interface Seg { pts: V2[]; len: number; lane: Lane | null; next: number }
 interface Car { type: string; item: Item; hx: number; hz: number; h: number; segs: Seg[]; s: number; v: number; body: RAPIER_NS.RigidBody; col: RAPIER_NS.Collider; state: 'drive' | 'wreck' | 'off'; t: number; x: number; z: number; yaw: number; brake: number; ind: number; block: number; honk: number; bias: number; lastV: V2; tail: number; q: THREE.Quaternion; y: number }
 export type Phase = { g: 0 | 1; y: boolean; red: boolean };

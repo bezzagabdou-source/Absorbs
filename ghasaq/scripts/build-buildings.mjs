@@ -65,7 +65,7 @@ function flatNormals(doc, q) {
 async function weldPos(doc, q) { weldPrimitive(q, { overwrite: true }); }
 export function footprint(prims) { let f = [1e9, 1e9, -1e9, -1e9]; for (const { p } of prims) { const a = p.getAttribute('POSITION').getArray(); for (let i = 0; i < a.length; i += 3) if (a[i + 1] > 0.6 && a[i + 1] < 6) { f[0] = Math.min(f[0], a[i]); f[1] = Math.min(f[1], a[i + 2]); f[2] = Math.max(f[2], a[i]); f[3] = Math.max(f[3], a[i + 2]); } } return f.map(v => +v.toFixed(2)); }
 export async function writeOut(doc, file) {
-  await doc.transform(prune({ keepAttributes: true }), dedup(), reorder({ encoder: MeshoptEncoder, target: 'size' }), quantize({ quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 13, quantizationVolume: 'mesh' }));
+  await doc.transform(prune({ keepAttributes: true }), dedup({ keepUniqueNames: true }) /* materials are told apart by name */, reorder({ encoder: MeshoptEncoder, target: 'size' }), quantize({ quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 13, quantizationVolume: 'mesh' }));
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE }); fs.mkdirSync(path.dirname(file), { recursive: true }); await io.write(file, doc); return fs.statSync(file).size;
 }
 const manFile = OUT + '/models/buildings.json'; const man = fs.existsSync(manFile) ? JSON.parse(fs.readFileSync(manFile)) : {};

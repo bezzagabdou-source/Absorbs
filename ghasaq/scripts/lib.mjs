@@ -49,7 +49,7 @@ export async function ktxDocument(doc, size = 1024, sizes = {}) {
   if (!n || process.env.RAW_TEX) ext.dispose();
 }
 export const tris = doc => doc.getRoot().listMeshes().reduce((a, m) => a + m.listPrimitives().reduce((b, p) => b + (p.getIndices()?.getCount() ?? p.getAttribute('POSITION').getCount()) / 3, 0), 0);
-export const clean = async doc => { await doc.transform(dequantize(), unpartition(), metalRough(), dedup(), prune({ keepAttributes: false, keepLeaves: false })); };
+export const clean = async doc => { await doc.transform(dequantize(), unpartition(), metalRough(), dedup({ keepUniqueNames: true }), prune({ keepAttributes: false, keepLeaves: false })); };
 /** Apply a world matrix so vertices are baked, all nodes become root children with identity transforms. */
 export function bakeScene(doc) {
   const scene = doc.getRoot().listScenes()[0]; const jobs = [];
