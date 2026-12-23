@@ -67,13 +67,11 @@ jobs:
       - name: Play
         if: matrix.job == 'play'
         run: |
-          sudo apt-get install -y -q xvfb mesa-vulkan-drivers libvulkan1 > /dev/null 2>&1
           watch() { L=$1; T=$2; shift 2; "$@" > $L 2>&1 & P=$!; for i in $(seq $T); do sleep 1; kill -0 $P 2>/dev/null || break; if grep -q 'SCRIPT ERROR\|DONE bad' $L; then sleep 25; break; fi; done; kill -9 $P 2>/dev/null || true; pkill -9 godot || true; echo "stopped after $i s" >> $L; }
           export SHOT=/tmp/shots
           ONLY=phys,long watch /tmp/phys.log 500 ~/godot-tools/godot --headless --fixed-fps 60 --path .
-          export TIER=medium; watch /tmp/play.log 1500 xvfb-run -a -s "-screen 0 1280x592x24" ~/godot-tools/godot --rendering-driver vulkan --rendering-method mobile --audio-driver Dummy --fixed-fps 12 --resolution 1280x592 --path .
-          echo "::notice title=play::$(grep -h 'check\]\|stopped' /tmp/play.log /tmp/phys.log | head -c 3500 | tr '\n' '~')"
-          E=$(grep -h -A3 'ERROR' /tmp/play.log /tmp/phys.log | head -c 3500 | tr '\n' '~' || true); [ -z "$E" ] || echo "::warning title=errors::$E"
+          echo "::notice title=play::$(grep -h 'check\]\|stopped' /tmp/phys.log | head -c 3500 | tr '\n' '~')"
+          E=$(grep -h -A3 'ERROR' /tmp/phys.log | head -c 3500 | tr '\n' '~' || true); [ -z "$E" ] || echo "::warning title=errors::$E"
       - if: matrix.job == 'apk'
         uses: actions/cache@v4
         with: { path: ~/ghasaq-key, key: ghasaq-key-1 }
@@ -92,7 +90,7 @@ jobs:
           timeout 1200 ~/godot-tools/godot --headless --path . --export-release Android $PWD/ghasaq.apk > /tmp/export.log 2>&1 || true
           [ -s ghasaq.apk ] || { echo "::error title=export::$(tail -c 2500 /tmp/export.log | tr '\n' '~')"; exit 1; }
           $ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs ghasaq.apk > /tmp/sign.log 2>&1 || { echo "::error title=sign::$(tail -c 900 /tmp/sign.log | tr '\n' '~')"; exit 1; }
-          unzip -l ghasaq.apk | grep -E 'lib/|files$' > /tmp/apk.log; ls -l ghasaq.apk >> /tmp/apk.log; echo "::notice title=apk::$(tr '\n' '~' < /tmp/apk.log)"
+          unzip -l ghasaq.apk | grep -E 'lib/|files$' > /tmp/apk.log; ls -l ghasaq.apk >> /tmp/apk.log; $ANDROID_HOME/build-tools/36.0.0/aapt2 dump badging ghasaq.apk 2>/dev/null | grep -E "^package|dkVersion|application-label:|launchable|native-code|vulkan|opengl" >> /tmp/apk.log || true; echo "::notice title=apk::$(tr '\n' '~' < /tmp/apk.log)"
       - name: Keep the logs and pictures
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }

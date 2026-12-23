@@ -26,6 +26,17 @@ func auto(c: Controls, dt: float) -> void:
 	var p := Vector2(g.pos.x, g.pos.z); var r: Vector2 = Vector2.ZERO; var best := 1e9; var y: float = g.car.yaw(); var f := Vector2(sin(y), cos(y)); var q: Dictionary = g.world.city.nearest_road(p.x + f.x * 14, p.y + f.y * 14); var t: Vector2 = q.t; if t.dot(f) < 0: t = -t
 	r = q.p + Vector2(-t.y, t.x) * 2.4 - p; c.steer = clampf(wrapf(atan2(r.x, r.y) - y, -PI, PI) * 1.6, -1, 1); c.throttle = 0.75 if g.car.get_speed() < 17 else 0.1; c.brake = 0.0; c.hand = false
 func has(n: String) -> bool: var o := OS.get_environment("ONLY"); return o == "" or o.split(",").has(n)
+func press(i: int, k: String, down: bool) -> void:
+	var e := InputEventScreenTouch.new(); e.index = i; e.pressed = down; e.position = (g.ui._pads[k].get_center() if g.ui._pads.has(k) else Vector2.ZERO) * get_window().content_scale_factor; Input.parse_input_event(e); await wait(2)
+func click(at: Vector2) -> void:
+	for d in [true, false]: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = d; e.position = at * get_window().content_scale_factor; e.global_position = e.position; Input.parse_input_event(e); await wait(3)
+func tap_text(n: int) -> void: var l: Array = g.ui.page.get_children().filter(func(c): return c is Tap); await click(l[n].get_global_rect().get_center())
+## real finger events: hold gas with one thumb, steer with the other, use the round buttons, walk through every menu
+func fingers() -> void:
+	log_("window %s  factor %.2f  layout %.0f x %.0f" % [get_window().size, get_window().content_scale_factor, g.ui.W, g.ui.H]); g.input.auto = Callable(); g.menu(); await wait(4); await tap_text(1); check(g.mode == "drive", "lobby button starts the drive"); await press(0, "gas", true); await steps(360); var v: float = g.car.get_speed(); var y0: float = g.car.yaw(); await press(1, "left", true); await steps(90); check(v > 8 and wrapf(g.car.yaw() - y0, -PI, PI) > 0.1, "two thumbs: gas %.1f m/s, left turn %.2f rad" % [v, wrapf(g.car.yaw() - y0, -PI, PI)])
+	await press(1, "left", false); await press(0, "gas", false); check(not g.input.touch.gas and not g.input.touch.left, "released"); await press(2, "brake", true); await steps(300); check(g.car.get_fwd() < 1.0, "brake"); await press(2, "brake", false); var w: int = g.view; await press(3, "cam", true); await press(3, "cam", false); check(g.view != w, "camera button"); g.view = 0; await press(3, "reset", true); await press(3, "reset", false)
+	await press(3, "pause", true); check(g.mode == "pause" and g.ui.current == "pause", "pause"); await tap_text(2); check(g.ui.current == "settings", "settings"); var t: String = Store.data.time; await tap_text(2); check(Store.data.time != t, "time of day changes: " + str(Store.data.time)); g.ui.back(); await wait(3); await tap_text(1); check(g.ui.current == "missions", "missions"); await tap_text(1); check(g.missions.active != null and g.mode == "drive", "mission starts"); await steps(500); g._action("pause"); await wait(3); await tap_text(3); check(g.mode == "menu", "main menu")
+	await tap_text(4); check(g.mode == "garage", "garage"); Store.data.coins = 20000; g.ui.show_view("garage"); await wait(2); await tap_text(8); check(g.model.spec.id == "coupe", "car card: " + str(g.model.spec.id)); await tap_text(11); check(Store.data.owned.has("coupe"), "bought"); await tap_text(11); check(g.mode == "drive" and g.model.spec.id == "coupe", "drives the new car"); Store.data = Store.START.duplicate(true); Store.data.help = true; Store.write(); g.menu(); g.input.auto = auto
 func sky(t: String, w: String) -> void: Store.data.time = t; Store.data.weather = w; g.skies.change(t, w, true)
 func run(game: Node) -> void:
 	g = game; dir = OS.get_environment("SHOT"); DirAccess.make_dir_recursive_absolute(dir); g.ui.touch = true; g.input.auto = auto; Store.data.help = true
@@ -44,6 +55,7 @@ func run(game: Node) -> void:
 	if has("clear"): sky("sunset", "clear"); g.drive(); await steps(1000); await shot("clear"); sky("sunset", "rain")
 	if has("drift"): sky("sunset", "clear"); g.drive(); g.input.auto = func(c: Controls, _d: float): c.throttle = 1; c.steer = 0.7 if g.steps % 1200 > 500 else 0.0; c.hand = g.steps % 1200 > 500 and g.steps % 200 < 70; 
 	if has("drift"): await steps(1100); await shot("drift"); g.input.auto = auto; sky("sunset", "rain")
+	if has("touch"): RenderingServer.render_loop_enabled = false; await fingers(); RenderingServer.render_loop_enabled = true
 	if has("pause"): g.drive(); await steps(200); g.pause(); await shot("pause"); g.resume()
 	if has("mission"): g.mission(Data.MISSIONS[0]); await steps(800); await shot("mission"); g.missions._finish(77.0); await shot("result"); g.menu()
 	if has("long"):

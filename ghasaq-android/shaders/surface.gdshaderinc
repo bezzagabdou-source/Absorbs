@@ -83,5 +83,7 @@ void fragment() {
 	ALPHA = alpha * 0.92;
 #endif
 #endif
+	// dusk light that falls through the glass onto the dashboard and seats, seen from the driver's eye
+	if (g_under > 0.01) glow += (alb * 1.4 + vec3(0.05, 0.032, 0.04)) * (n.y * 0.4 + 0.65) * (g_amb * 0.5 + g_lamp * 0.15 + 0.25) * g_under * smoothstep(1.7, 0.7, length(wp - CAMERA_POSITION_WORLD));
 	EMISSION = base + glow; FOG = air(wp, CAMERA_POSITION_WORLD);
 }
