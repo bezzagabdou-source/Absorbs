@@ -1,0 +1,195 @@
+config_version=5
+
+[application]
+config/name="غسق"
+config/name_localized={"en": "GHASAQ"}
+config/version="1.0.0"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7", "Mobile")
+config/icon="res://icon.png"
+config/quit_on_go_back=false
+boot_splash/bg_color=Color(0.1, 0.059, 0.11, 1)
+boot_splash/show_image=false
+run/max_fps=0
+config/use_custom_user_dir=true
+config/custom_user_dir_name="ghasaq"
+
+[audio]
+driver/mix_rate=44100
+driver/enable_input=false
+
+[debug]
+gdscript/warnings/enable=false
+
+[display]
+window/size/viewport_width=1688
+window/size/viewport_height=780
+window/size/mode=3
+window/size/mode.editor=0
+window/handheld/orientation=4
+window/energy_saving/keep_screen_on=true
+window/vsync/vsync_mode=1
+
+[gui]
+theme/default_font_multichannel_signed_distance_field=false
+
+[input_devices]
+pointing/emulate_touch_from_mouse=true
+pointing/emulate_mouse_from_touch=true
+sensors/enable_accelerometer=false
+sensors/enable_gravity=false
+sensors/enable_gyroscope=false
+sensors/enable_magnetometer=false
+
+[physics]
+common/physics_ticks_per_second=120
+common/max_physics_steps_per_frame=8
+common/physics_interpolation=true
+3d/physics_engine="Jolt Physics"
+3d/default_gravity=9.81
+jolt_physics_3d/simulation/continuous_cd_movement_threshold=0.2
+
+[rendering]
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+rendering_device/driver.android="vulkan"
+textures/vram_compression/import_etc2_astc=true
+textures/vram_compression/import_s3tc_bptc=true
+textures/default_filters/anisotropic_filtering_level=3
+textures/default_filters/use_nearest_mipmap_filter=false
+viewport/hdr_2d=false
+anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/use_debanding=true
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/size.mobile=2048
+lights_and_shadows/directional_shadow/16_bits=true
+reflections/sky_reflections/roughness_layers=6
+shader_compiler/shader_cache/enabled=true
+occlusion_culling/use_occlusion_culling=false
+environment/defaults/default_clear_color=Color(0.1, 0.059, 0.11, 1)
+
+[shader_globals]
+g_time={
+"type": "float",
+"value": 0.0
+}
+g_wet={
+"type": "float",
+"value": 0.0
+}
+g_rain={
+"type": "float",
+"value": 0.0
+}
+g_night={
+"type": "float",
+"value": 0.0
+}
+g_lamp={
+"type": "float",
+"value": 0.0
+}
+g_windows={
+"type": "float",
+"value": 0.0
+}
+g_wind={
+"type": "float",
+"value": 0.0
+}
+g_hl={
+"type": "float",
+"value": 0.0
+}
+g_fog_k={
+"type": "float",
+"value": 0.0
+}
+g_sky_gain={
+"type": "float",
+"value": 0.0
+}
+g_sky_sat={
+"type": "float",
+"value": 0.0
+}
+g_refl_on={
+"type": "float",
+"value": 0.0
+}
+g_under={
+"type": "float",
+"value": 0.0
+}
+g_sun_dir={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+g_sun_col={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+g_amb={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+g_fog_col={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+g_fog_sun={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+g_sun_disc={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+g_hl_pos={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+g_hl_dir={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+g_sh0={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+g_sh1={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+g_sh2={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+g_sh3={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+g_sh4={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+g_sh5={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+g_sh6={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+g_sh7={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+g_sh8={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+g_refl_vp={
+"type": "mat4",
+"value": Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+}

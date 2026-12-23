@@ -9,7 +9,9 @@ import { encodeToKTX2 } from 'ktx2-encoder';
 import fs from 'fs';
 import path from 'path';
 export const SRC = process.env.ASSET_SRC || path.resolve(import.meta.dirname, '../.assets/src');
-export const OUT = path.resolve(import.meta.dirname, '../public');
+export const OUT = process.env.ASSET_OUT || path.resolve(import.meta.dirname, '../public'); fs.mkdirSync(OUT, { recursive: true });
+/** the phone app keeps the photos at a higher resolution than the web page: TEX_SCALE=2 */
+const TS = +(process.env.TEX_SCALE || 1), TQ = +(process.env.TEX_QUALITY || 0);
 await MeshoptDecoder.ready; await MeshoptEncoder.ready; await MeshoptSimplifier.ready;
 export const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
   'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder,
@@ -40,10 +42,11 @@ export async function ktxDocument(doc, size = 1024, sizes = {}) {
     const img = t.getImage(); if (!img || t.getMimeType() === 'image/ktx2') continue;
     const srgb = slots.has('c') || slots.has('e'), normal = slots.has('n') && !srgb;
     const st = await sharp(img).stats(); const alpha = srgb && !st.isOpaque;
-    const max = sizes[t.getName()] ?? (normal || !srgb ? Math.min(size, 1024) / (size > 512 ? 2 : 1) : size);
-    t.setImage(new Uint8Array(await ktx(Buffer.from(img), { size: max, srgb, normal, alpha, quality: normal ? 200 : 150 }))).setMimeType('image/ktx2'); n++;
+    const max = TS * (sizes[t.getName()] ?? (normal || !srgb ? Math.min(size, 1024) / (size > 512 ? 2 : 1) : size));
+    /* RAW_TEX=1: photographs stay photographs, the phone build compresses them itself */ if (process.env.RAW_TEX) { const meta = await sharp(img).metadata(); const p2 = v => Math.max(4, 2 ** Math.round(Math.log2(Math.min(v, max)))); let im = sharp(img).resize(p2(meta.width), p2(meta.height), { fit: 'fill', kernel: 'lanczos3' }); im = alpha ? im.ensureAlpha() : im.flatten({ background: '#000' }).removeAlpha(); t.setImage(new Uint8Array(await im.png({ compressionLevel: 3 }).toBuffer())).setMimeType('image/png'); n++; continue; }
+    t.setImage(new Uint8Array(await ktx(Buffer.from(img), { size: max, srgb, normal, alpha, quality: TQ || (normal ? 200 : 150) }))).setMimeType('image/ktx2'); n++;
   }
-  if (!n) ext.dispose();
+  if (!n || process.env.RAW_TEX) ext.dispose();
 }
 export const tris = doc => doc.getRoot().listMeshes().reduce((a, m) => a + m.listPrimitives().reduce((b, p) => b + (p.getIndices()?.getCount() ?? p.getAttribute('POSITION').getCount()) / 3, 0), 0);
 export const clean = async doc => { await doc.transform(dequantize(), unpartition(), metalRough(), dedup(), prune({ keepAttributes: false, keepLeaves: false })); };

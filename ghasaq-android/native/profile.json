@@ -1,0 +1,1 @@
+{ "enabled_classes": ["Node3D", "ArrayMesh", "MultiMesh", "RigidBody3D", "Camera3D", "VisualInstance3D", "PhysicsServer3D", "PhysicsDirectBodyState3D", "PhysicsDirectSpaceState3D", "PhysicsRayQueryParameters3D", "World3D", "BoxShape3D", "OS", "Engine"] }

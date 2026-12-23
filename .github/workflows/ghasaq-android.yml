@@ -1,0 +1,100 @@
+# GHASAQ (native game): builds the C++ core, checks the game by playing it, exports the Android APK.
+# Pictures and logs are stored as loose git objects, so they can be read through the API.
+name: GHASAQ Android
+on:
+  push:
+    branches: [ main, 'arena/**' ]
+    paths: [ 'ghasaq-android/**', '.github/workflows/ghasaq-android.yml' ]
+  workflow_dispatch:
+concurrency:
+  group: ghasaq-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: write
+env:
+  GODOT: 4.7.2-stable
+  CPP: 7d69bf214ce5f4bd2a75ce9047f606bdd536e679
+defaults:
+  run:
+    working-directory: ghasaq-android
+jobs:
+  game:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [ apk, play ]
+    steps:
+      - uses: actions/checkout@v7
+      - if: matrix.job == 'apk'
+        uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '17' }
+      - if: matrix.job == 'apk'
+        uses: android-actions/setup-android@v4
+      - if: matrix.job == 'apk'
+        run: |
+          { yes | sdkmanager --licenses >/dev/null || true; sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "platform-tools" "ndk;28.1.13356709"; } > /tmp/sdk.log 2>&1 || { echo "::error title=SDK::$(tail -c 1200 /tmp/sdk.log | tr '\n' ' ')"; exit 1; }
+      - id: tools
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-tools
+          key: godot-${{ env.GODOT }}-${{ env.CPP }}-${{ matrix.job }}-1
+      - name: Godot
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot-tools && cd ~/godot-tools; U=https://github.com/godotengine/godot/releases/download/$GODOT
+          curl -fL --retry 5 --retry-all-errors -o e.zip $U/Godot_v${GODOT}_linux.x86_64.zip; unzip -q e.zip; mv Godot_v${GODOT}_linux.x86_64 godot; rm e.zip
+          if [ ${{ matrix.job }} = apk ]; then curl -fL --retry 5 --retry-all-errors -o t.tpz $U/Godot_v${GODOT}_export_templates.tpz; unzip -q t.tpz 'templates/version.txt' 'templates/android_*.apk'; rm t.tpz; fi
+          curl -fL --retry 5 https://codeload.github.com/godotengine/godot-cpp/tar.gz/$CPP | tar xz; mv godot-cpp-$CPP godot-cpp
+      - name: C++ core
+        run: |
+          pip install -q scons; cd native; B="scons -j4 godot_cpp=$HOME/godot-tools/godot-cpp api_version=4.7 build_profile=$PWD/profile.json debug_symbols=no"
+          { $B platform=linux arch=x86_64 target=template_debug && if [ ${{ matrix.job }} = apk ]; then $B platform=android arch=arm64 target=template_release ndk_version=28.1.13356709; fi; } > /tmp/cpp.log 2>&1 || { echo "::error title=C++::$(grep -m 8 -E 'error|Error' /tmp/cpp.log | head -c 1500 | tr '\n' ' ') $(tail -c 900 /tmp/cpp.log | tr '\n' ' ')"; exit 1; }
+      - uses: actions/cache@v4
+        with:
+          path: ghasaq-android/.godot/imported
+          key: import-${{ hashFiles('ghasaq-android/**/*.import') }}-${{ matrix.job }}
+          restore-keys: import-
+      - name: Import
+        run: |
+          timeout 2400 ~/godot-tools/godot --headless --import --path . > /tmp/import.log 2>&1; echo "exit $?" >> /tmp/import.log
+          E=$(grep -E -A1 'ERROR|error' /tmp/import.log | head -c 3500 | tr '\n' '~'); [ -z "$E" ] || echo "::warning title=import::$E"
+      - name: Play
+        if: matrix.job == 'play'
+        run: |
+          sudo apt-get install -y -q xvfb mesa-vulkan-drivers libvulkan1 > /dev/null 2>&1
+          ONLY=phys SHOT=/tmp/shots timeout 1200 ~/godot-tools/godot --headless --fixed-fps 60 --path . > /tmp/phys.log 2>&1; echo "exit $?" >> /tmp/phys.log
+          SHOT=/tmp/shots timeout 3000 xvfb-run -a -s "-screen 0 1280x592x24" ~/godot-tools/godot --rendering-driver vulkan --rendering-method mobile --audio-driver Dummy --resolution 1280x592 --path . > /tmp/play.log 2>&1; echo "exit $?" >> /tmp/play.log
+      - if: matrix.job == 'apk'
+        uses: actions/cache@v4
+        with: { path: ~/ghasaq-key, key: ghasaq-key-1 }
+      - name: APK
+        if: matrix.job == 'apk'
+        env:
+          KS_B64: ${{ secrets.GHASAQ_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.GHASAQ_KEYSTORE_PASSWORD }}
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates ~/.config/godot; ln -sfn ~/godot-tools/templates ~/.local/share/godot/export_templates/${GODOT/-/.}
+          mkdir -p ~/ghasaq-key; KS=$HOME/ghasaq-key/k.jks; P=${KS_PASS:-android}
+          if [ -n "$KS_B64" ]; then KS=$RUNNER_TEMP/k.jks; printf %s "$KS_B64" | base64 -d > $KS; elif [ ! -s $KS ]; then keytool -genkeypair -keystore $KS -storepass android -keypass android -alias ghasaq -dname "CN=GHASAQ" -keyalg RSA -validity 10000 -storetype PKCS12 2>/dev/null; fi
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.7.tres
+          sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/; s/^version\/name=.*/version\/name=\"1.0.${{ github.run_number }}\"/" export_presets.cfg
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$KS GODOT_ANDROID_KEYSTORE_RELEASE_USER=ghasaq GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$P
+          timeout 1200 ~/godot-tools/godot --headless --path . --export-release Android $PWD/ghasaq.apk > /tmp/export.log 2>&1 || true
+          [ -s ghasaq.apk ] || { echo "::error title=export::$(tail -c 2500 /tmp/export.log | tr '\n' '~')"; exit 1; }
+          $ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs ghasaq.apk > /tmp/sign.log 2>&1 || { echo "::error title=sign::$(tail -c 900 /tmp/sign.log | tr '\n' '~')"; exit 1; }
+          unzip -l ghasaq.apk | grep -E 'lib/|files$' > /tmp/apk.log; ls -l ghasaq.apk >> /tmp/apk.log; echo "::notice title=apk::$(tr '\n' '~' < /tmp/apk.log)"
+      - name: Keep the logs and pictures
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          : > /tmp/index.txt
+          for f in /tmp/{cpp,import,phys,play,export}.log /tmp/shots/*.jpg; do [ -s $f ] || continue; tail -c 3000000 $f | base64 -w0 | jq -Rs '{encoding:"base64",content:.}' > /tmp/b.json; echo "$(gh api repos/$GITHUB_REPOSITORY/git/blobs --input /tmp/b.json --jq .sha) $(basename $f)" >> /tmp/index.txt; done
+          echo "::notice title=files::$(tr '\n' '~' < /tmp/index.txt)"
+      - name: Publish
+        if: matrix.job == 'apk'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          T=ghasaq-android-v1.0.${{ github.run_number }}; cp ghasaq.apk GHASAQ-1.0.${{ github.run_number }}.apk
+          gh release create $T GHASAQ-1.0.${{ github.run_number }}.apk --target $GITHUB_SHA --prerelease --latest=false --title "غسق GHASAQ Android 1.0.${{ github.run_number }}" --notes "Native Android build (arm64, Android 7+, Vulkan)."

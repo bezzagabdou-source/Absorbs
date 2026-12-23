@@ -1,0 +1,6 @@
+#!/usr/bin/env python
+# scons godot_cpp=<path> platform=linux|android arch=x86_64|arm64 target=template_debug|template_release
+import os
+env = SConscript(ARGUMENTS.get("godot_cpp", os.environ.get("GODOT_CPP", "godot-cpp")) + "/SConstruct")
+env.Append(CPPPATH=["src"], CCFLAGS=["-O2"])
+Default(env.SharedLibrary("../bin/libghasaq" + env["suffix"] + env["SHLIBSUFFIX"], Glob("src/*.cpp")))
