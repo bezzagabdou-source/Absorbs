@@ -24,7 +24,7 @@ static func power(c: Dictionary) -> int: return Data.power(c)
 static func medal_of(m: Dictionary) -> int: return Data.medal_for(m, Store.data.best[m.id]) if Store.data.best.has(m.id) else 0
 static func score(m: Dictionary, v: float) -> String: return clock(v) if m.kind == "race" else num(v)
 func build() -> void:
-	layer = 5; touch = DisplayServer.is_touchscreen_available() or OS.has_environment("SHOT"); process_mode = Node.PROCESS_MODE_ALWAYS; root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root); var i := Image.new(); i.load_svg_from_string(FileAccess.get_file_as_string("res://ui/wordmark.svg"), 0.6); i.generate_mipmaps(); mark = ImageTexture.create_from_image(i); _fit(); get_window().size_changed.connect(_resized); _build_title()
+	layer = 5; touch = DisplayServer.is_touchscreen_available() or OS.has_environment("SHOT"); process_mode = Node.PROCESS_MODE_ALWAYS; root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root); var i := Image.new(); i.load_svg_from_string(FileAccess.get_file_as_string("res://data/wordmark.txt"), 0.6); i.generate_mipmaps(); mark = ImageTexture.create_from_image(i); _fit(); get_window().size_changed.connect(_resized); _build_title()
 func _fit() -> void:
 	var w := get_window(); var s := Vector2(w.size); var k := maxf(0.5, minf(s.y / 400.0, s.x / 760.0)); w.content_scale_factor = k; W = s.x / k; H = s.y / k; var a := Rect2(DisplayServer.get_display_safe_area()) if OS.has_feature("mobile") else Rect2(Vector2.ZERO, s); safe = Rect2(a.position / k, a.size / k)
 	if safe.size.x < W * 0.6 or safe.size.y < H * 0.6: safe = Rect2(0, 0, W, H)
@@ -35,7 +35,7 @@ func L() -> float: return maxf(0, safe.position.x)
 func R() -> float: return maxf(0, W - safe.end.x)
 # ---------------------------------------------------------------- pieces
 func _style(c: CanvasItem, t: String, at: Rect2, size: float, w := 500, col := INK, al := HORIZONTAL_ALIGNMENT_RIGHT, shade := 0.55) -> void:
-	var f := font(w); var s := roundi(size); var y := at.position.y + (at.size.y - f.get_height(s)) / 2 + f.get_ascent(s); if shade > 0: c.draw_string_outline(f, Vector2(at.position.x, y + 1), t, al, at.size.x, s, 6, Color(0.05, 0.02, 0.06, shade * 0.35), TextServer.JUSTIFICATION_NONE)
+	var f := font(w); var s := roundi(size); var y := at.position.y + (at.size.y - f.get_height(s)) / 2 + f.get_ascent(s); if shade > 0: c.draw_string_outline(f, Vector2(at.position.x, y + 1), t, al, at.size.x, s, 6, Color(0.05, 0.02, 0.06, shade * 0.7), TextServer.JUSTIFICATION_NONE)
 	c.draw_string(f, Vector2(at.position.x, y), t, al, at.size.x, s, col, TextServer.JUSTIFICATION_NONE)
 func wide(t: String, size: float, w := 500) -> float: return font(w).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(size)).x
 func _box(c: CanvasItem, r: Rect2, col: Color, rad := 8.0, line := Color.TRANSPARENT, lw := 0.0) -> void: var s := StyleBoxFlat.new(); s.bg_color = col; s.set_corner_radius_all(int(rad)); s.corner_detail = 10; s.border_color = line; s.set_border_width_all(int(lw)); c.draw_style_box(s, r)
