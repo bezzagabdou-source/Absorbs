@@ -20,7 +20,7 @@ static func num(n: float) -> String:
 	var s := str(absi(roundi(n))); var o := ""; while s.length() > 3: o = "," + s.right(3) + o; s = s.left(-3)
 	return ("-" if n <= -0.5 else "") + s + o
 static func clock(s: float) -> String: return "%d:%04.1f" % [int(s / 60), fmod(s, 60)] if is_finite(s) else "—"
-static func power(c: Dictionary) -> int: var p := 0.0; for t in c.torque: p = maxf(p, t[0] * t[1] / 9549.0); return roundi(p * 1.341)
+static func power(c: Dictionary) -> int: return Data.power(c)
 static func medal_of(m: Dictionary) -> int: return Data.medal_for(m, Store.data.best[m.id]) if Store.data.best.has(m.id) else 0
 static func score(m: Dictionary, v: float) -> String: return clock(v) if m.kind == "race" else num(v)
 func build() -> void:
@@ -95,7 +95,7 @@ func _lobby() -> void:
 	var card := func(ww: float, f: Callable, pics: Array, focus: float, small: String, name: String, extra: Callable) -> void:
 		x[0] -= g + ww; var t := tap(Rect2(x[0], b - dh, ww, dh), f, func(q: Tap): pass); var pw := (ww - 3 * (pics.size() - 1)) / pics.size()
 		for i in pics.size(): var o := {"focus": Vector2(0.62 if pics.size() > 1 else 0.5, focus), "foot": 0.62, "foot_hard": 0.18, "radius": 8.0 if pics.size() == 1 else 3.0}; pic(pics[i], Rect2((pw + 3) * (pics.size() - 1 - i), 0, pw, dh), t, o)
-		ink(t, func(q: Control): var by := dh - vh(2, 7, 14); _style(q, name, Rect2(pad, by - cap * 1.3, ww - pad * 2, cap * 1.3), cap, 700); if small != "": _style(q, small, Rect2(pad, by - cap * 1.3 - sm * 1.35, ww - pad * 2, sm * 1.35), sm); extra.call(q, by - cap * 0.62)); cards.append(t)
+		ink(t, func(q: Control): var by := dh - vh(2, 7, 14); _style(q, name, Rect2(pad, by - cap * 1.3, ww - pad * 2, cap * 1.3), cap, 700); _style(q, small, Rect2(pad, by - cap * 1.3 - sm * 1.35, ww - pad * 2, sm * 1.35), sm); extra.call(q, by - cap * 0.62)); cards.append(t)
 	card.call(u * 1.6, game.mission.bind(n), [n.id], 0.47, "حطّم رقمك" if low == 3 else "ارفع ميداليتك" if low else "التحدي التالي", n.name, func(q: Control, cy: float): var t := num(n.reward); _style(q, t, Rect2(pad, cy - 12, 120, 24), sm, 700, INK, HORIZONTAL_ALIGNMENT_LEFT); _coin(q, Vector2(pad + wide(t, sm, 700) + 6 + sm * 0.45, cy), sm * 0.44))
 	card.call(u * 1.2, open.bind("missions"), Data.MISSIONS.map(func(m): return m.id), 0.5, "", "المهمات", func(q: Control, cy: float): var s := minf(vh(3.6, 12, 18), W * 0.017); for i in 4: _medal(q, Vector2(pad + s / 2 + (3 - i) * (s + 3), cy), s / 2, won[i]))
 	card.call(u * 1.15, game.garage, ["garage"], 0.58, "", "المرآب", func(q: Control, cy: float): _style(q, "%d من %d" % [Store.data.owned.size(), Data.CARS.size()], Rect2(pad, cy - 12, 120, 24), sm, 500, INK, HORIZONTAL_ALIGNMENT_LEFT))

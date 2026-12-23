@@ -12,7 +12,10 @@ static func line(e: Dictionary, back := false) -> PackedVector2Array:
 	if back: o.reverse()
 	return o
 static func along(l: PackedVector2Array, d: float) -> Dictionary:
-	for i in range(1, l.size()): var e := l[i] - l[i - 1]; var s := e.length(); if d <= s or i == l.size() - 1: return {"p": l[i - 1] + e * (d / s if s > 0 else 0.0), "t": e / s if s > 0 else Vector2.RIGHT}; d -= s
+	for i in range(1, l.size()):
+		var e := l[i] - l[i - 1]; var s := e.length()
+		if d <= s or i == l.size() - 1: return {"p": l[i - 1] + e * (d / s if s > 0 else 0.0), "t": e / s if s > 0 else Vector2.RIGHT}
+		d -= s
 	return {"p": l[0], "t": Vector2.RIGHT}
 func _edge(a: int, b: int) -> Dictionary:
 	for e in plan.edges: if (int(e.a) == a and int(e.b) == b) or (int(e.a) == b and int(e.b) == a): return e
