@@ -73,3 +73,10 @@ button:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
 #rot{position:absolute;inset:0;background:var(--night);display:none;place-content:center;justify-items:center;gap:18px;font-size:20px;text-align:center;pointer-events:auto;z-index:9}@media(orientation:portrait) and (pointer:coarse){#rot{display:grid}}
 @media(max-height:460px){.screen{padding-top:calc(12px + var(--st));padding-bottom:calc(10px + var(--sb))}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* story missions: who is talking, how it stands, how hard it is */
+#talk{position:absolute;top:calc(88px + var(--st));left:50%;width:min(64vw,700px);transform:translate(-50%,-10px);display:flex;gap:12px;align-items:center;background:rgba(20,9,22,.78);border-radius:10px;padding:5px 12px;opacity:0;transition:opacity .25s,transform .25s;text-align:right;pointer-events:none}
+#talk.on{opacity:1;transform:translate(-50%,0)}#talk>i{flex:none;width:34px;height:34px;border-radius:50%;background:var(--amber);color:#2a1218;font-style:normal;font-weight:800;font-size:21px;display:grid;place-items:center}
+#talk p{margin:0;font-size:clamp(12.5px,3.4vh,17px);line-height:1.45;font-weight:500}#talk b{display:block;color:var(--amber);font-weight:700}
+#talk.on~#msg{top:56%}#mission u{display:block;width:150px;height:6px;border-radius:3px;margin:4px auto 0;background:rgba(255,248,241,.25);overflow:hidden}#mission u i{display:block;height:100%;background:#7fd08a;transform-origin:100% 50%}#mission.bad u i{background:#ff6f61}
+.lv{display:flex;gap:4px}.lv i{width:14px;height:5px;border-radius:2px;background:rgba(255,248,241,.25)}.lv i.on{background:var(--amber)}

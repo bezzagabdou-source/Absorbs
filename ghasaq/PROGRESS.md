@@ -35,3 +35,9 @@
 - `challenger, cyber, gwag, r34` بلا مقصورة في الأصل: تُبنى لها لوحة قيادة ومقود في `CarModel.cabin`.
 - فهرس الإعلان في الشيدر يُقرَّب (`floor(ad + 0.5)`) وإلا ظهرت خطوط من الإعلان المجاور.
 - لم يُقَس عدد الإطارات على هاتف حقيقي. `tests/playtest.mjs` لم يُحدَّث بعد لقائمة المرآب الجديدة.
+
+## Stories, collisions, rain
+- A car appears only when all its parts are ready (`Unit` in `render/fast.ts`); until then its other level of detail stands in. Close traffic cars now have their wheels.
+- Traffic never overlaps traffic; people wait before crossing, go round cars and walls; the hero is shoved aside, not swallowed.
+- Seven story missions (`missions/stories.ts`): text in Algerian Darija, no voices.
+- Rain clouds, lightning, thunder, traffic hum, city lights under rain, finer rain.

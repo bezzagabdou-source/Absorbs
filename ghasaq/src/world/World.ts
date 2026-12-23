@@ -5,7 +5,7 @@ import { Instances, makeItem, LAYER_CUBE, LAYER_REFLECT, type Item, type LodSet 
 import * as M from '../render/materials.ts'; import { bakeLamps, lampTex, type N } from '../render/env.ts';
 import type { Quality } from '../core/config.ts';
 export interface CarMeta { wheels: (number[] | null)[]; steer?: number[]; steerTilt?: number; size: number[]; zc: number }
-export const TRAFFIC_PAINT = ['#d9d9d6', '#2b2d31', '#7c1518', '#20385e', '#8a8d90', '#3b4a3a', '#b4a27c', '#0f1012'].map(h => new THREE.Color(h));
+export const TRAFFIC_PAINT = ['#d9d9d6', '#565c66', '#8e1a1d', '#274a80', '#9a9da0', '#48604a', '#b4a27c', '#3c4858'].map(h => new THREE.Color(h));
 const BUILD = /^(atlanta|vertascan|eco|zig|marina|apt\d|oct|bev|villa\d|brown\d+)$/;
 const LEAF: Record<string, [number, number, number]> = { palm_a: [0.5, 0.58, 0.34], palm_b: [0.55, 0.62, 0.36], beech: [0.5, 0.56, 0.3], elm: [0.5, 0.56, 0.32], oak: [0.62, 0.55, 0.32], bush: [0.42, 0.5, 0.26], grass: [0.5, 0.6, 0.3] };
 export class World {
