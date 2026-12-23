@@ -17,7 +17,7 @@ static func set_sky(t: Texture2D) -> void:
 	sky = t
 	for m in skied: m.set_shader_parameter("t_sky", t)
 static func tex(id: String) -> Texture2D: return load("res://tex/%s.webp" % id) if id else null
-const SIMPLE := {"flat": "flat", "lens": "lens", "glass": "glass", "carglassop": "car_glass_far", "carglass": "car_glass", "head": "car_head", "brake": "car_brake", "signal": "car_signal", "dash": "car_dash", "mirror": "car_mirror"}
+const SIMPLE := {"flat": "flat", "lens": "lens", "glass": "glass", "carglassop": "car_glass_far", "carglass": "car_glass", "head": "car_head", "brake": "car_brake", "signal": "car_signal", "dash": "car_dash", "mirror": "car_mirror", "paint": "car_paint"}
 static func shader_of(s: Dictionary) -> String:
 	var fam: String = s.fam
 	if SIMPLE.has(fam): return SIMPLE[fam]
