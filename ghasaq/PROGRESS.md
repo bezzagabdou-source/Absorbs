@@ -54,3 +54,7 @@
 - `People`: 8 walking bodies, can be hit (`tumble`). `scripts/build-cast.mjs`, `build-crowd.mjs`, `badge.mjs`; people.json keeps `dur` 1.17 for the five new walkers (set by hand).
 - Running: `closeLoop()` for the clips, `calm()` / `room()` for the camera.
 - `scripts/fix-golf.mjs` after any rebuild of `golf8`. Raise `V` in `core/assets.ts` whenever a file in `public/` changes.
+
+## Second edition
+
+`../ghasaq-store` builds this game with the same car shapes and no real names, badges or lettering, for its own Vercel project. `scripts/debadge.mjs` writes its car models. This edition is unchanged.

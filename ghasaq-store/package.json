@@ -1,0 +1,11 @@
+{
+  "name": "ghasaq-store",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "GHASAQ without real car names, badges or lettering. Built from ../ghasaq, which it never changes.",
+  "scripts": {
+    "build": "cd ../ghasaq && npx tsc --noEmit && npx vite build --config ../ghasaq-store/vite.config.mjs",
+    "preview": "cd ../ghasaq && npx vite preview --config ../ghasaq-store/vite.config.mjs"
+  }
+}
