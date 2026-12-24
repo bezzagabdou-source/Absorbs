@@ -38,6 +38,7 @@ export const FLEET = {
   t_octavia: { f: 'octavia/scene.gltf', len: 4.51, traffic: 1, r: [[/^Car_paint/, 'PAINT'], [/^RubberTire/, 'TYRE'], [/^Window/, 'GLASS'], [/^LightGlass/, 'LENS'], [/^BackLight/, 'BRAKE'], [/^Light$/, 'HEAD'], [/^Mirror/, 'MIRROR']] },
   t_passat: { f: 'passat/scene.gltf', len: 4.67, traffic: 1, rear: /cover|^lens/, r: [[/^paint/, 'PAINT'], [/^tyre/, 'TYRE'], [/^glass/, 'GLASS'], [/cover|^lens/, 'LENS'], [/^rearlight|sidemarker_rear/, 'BRAKE'], [/^headlight/, 'HEAD'], [/^mirror/, 'MIRROR'], [/^plate/, 'DROP']] },
 };
+/* the player's own favourites also drive through the city, in a light build */ for (const [t, k] of [['t_s1', 'leon'], ['t_s2', 'gwag'], ['t_s3', 'm4'], ['t_s4', 'golf8'], ['t_s5', 'p911'], ['t_s6', 'challenger']]) { const { tris, ...o } = FLEET[k]; void tris; FLEET[t] = { ...o, traffic: 1 }; }
 const lin = v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), srgb = v => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
 const cnt = ps => ps.reduce((a, p) => a + p.getIndices().getCount() / 3, 0);
 const bb = ps => { const b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (const p of ps) { const a = p.getAttribute('POSITION').getArray(); for (let i = 0; i < a.length; i++) { const k = i % 3; if (a[i] < b[k]) b[k] = a[i]; if (a[i] > b[k + 3]) b[k + 3] = a[i]; } } return b; }; const mid = b => [0, 1, 2].map(k => (b[k] + b[k + 3]) / 2);

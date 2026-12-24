@@ -65,3 +65,14 @@
 - الورشة: `world/Workshop.ts` (الغرفة)، `physics/tuning.ts` (القطع والضبط، نسخة معدّلة من `CarSpec`)، `cars/Kit.ts` (جنوط وأجنحة ونيون)، ووضع `shop` في `Game.ts`. المدينة مخفية ما دام اللاعب داخلها.
 - المهمات السينمائية: `yacht` و`tunnel` و`lastnight` في `Ops.ts`؛ اللقطات عبر `film([shot, pass])` و`ops.cine`، والسماء المستعارة `Host.sky` تعود عند النهاية.
 - الرسوم: ضبابية السرعة، قطرات المطر على العدسة، نيترو ولهب العادم، شرر مستطيل، ألعاب نارية ملوّنة، تدريج لوني.
+
+## Throttle Bay: 17-point update
+
+- Name: `Throttle Bay`. Saves move by themselves from the first name (`store.ts`, `OLD`).
+- Mountain road: `world/countryPlan.ts` (heights, road, places), `world/Country.ts` (meshes, colliders, grass, animals). `tests/mountain.test.mjs` drives all of it with every driving mode. The outer wall of the city is open where the road leaves.
+- Phone: `phone/library.ts` (artists, songs, radio), `phone/Player.ts` (official YouTube player and live radio), `phone/Phone.ts` (its system). Keys B and J. Songs need YouTube's own window: it must stay visible while a song plays (YouTube terms). No song file is in the repo.
+- Driver in the inside camera: `player/Driver.ts`. Cars whose wheel was one piece with the cabin: `scripts/wheels.mjs` + `CarModel.carve()`. Mirrors: `Engine.rear`, `mirrorMaterial`, `CarModel.aimed()`.
+- Driving modes: `FEEL` in `physics/Vehicle.ts`, key V.
+- `KHR_texture_basisu` must be set for models whose pictures are KTX2 already (`lib.mjs`), or the textures do not load.
+- `sway()` measures from the foot of the plant (`positionGeometry`), not from sea level.
+- Test runner: only one `gs.mjs` may run; an old one takes the jobs of the new one.

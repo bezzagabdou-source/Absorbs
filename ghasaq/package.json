@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "assets": "bash scripts/fetch-assets.sh && node scripts/build-buildings.mjs && node scripts/build-cars.mjs && node scripts/build-props.mjs && node scripts/build-people-lod.mjs && node scripts/build-textures.mjs",
-    "test": "node tests/physics.test.mjs",
+    "test": "node tests/physics.test.mjs && node --experimental-strip-types --no-warnings tests/mountain.test.mjs",
     "playtest": "node tests/playtest.mjs"
   },
   "dependencies": {
