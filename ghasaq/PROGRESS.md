@@ -41,3 +41,8 @@
 - Traffic never overlaps traffic; people wait before crossing, go round cars and walls; the hero is shoved aside, not swallowed.
 - Seven story missions (`missions/stories.ts`): text in Algerian Darija, no voices.
 - Rain clouds, lightning, thunder, traffic hum, city lights under rain, finer rain.
+
+## Action missions
+- `missions/Ops.ts`: each mission is one generator made of scenes (drive, walk, kill, work, escape). `combat/`: weapons, arm poses, path finding, enemies. `world/Factory.ts`: the car factory on the east side.
+- Two second chances per mission; the player gets up where the scene began.
+- The car is swapped only at the start of a step (`Game.later`): the running step still holds the old physics body.

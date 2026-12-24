@@ -148,3 +148,12 @@ three.js (MIT) · Rapier (Apache-2.0) · Vite (MIT) · Basis Universal transcode
 - الشخصيات والحركات: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)، © Microsoft، رخصة MIT. عُدّلت الملابس وخُفّفت المجسمات.
 - علم الجزائر: نسب الرسم من [flag-icons](https://github.com/lipis/flag-icons)، Panayiotis Lipiridis، رخصة MIT.
 - أسماء السيارات وعلاماتها ملك لأصحابها، واللعبة غير تابعة لأي شركة سيارات.
+
+## الأسلحة والحراس والمهمات
+
+| الملف | الاستخدام | العمل الأصلي | المؤلف | الرخصة | التعديل |
+|---|---|---|---|---|---|
+| `models/guns/*` | المسدس والرشاش والقناصة | [Sci-Fi Essentials Kit](https://quaternius.com) | Quaternius | CC0 | تغميق اللون، قياس حقيقي، KTX2 |
+| `models/hero/guard`, `merc` | الحراس والمرتزقة | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) | Microsoft | MIT | تقليل المضلعات، KTX2 |
+| `audio/gun_*` | أصوات الطلقات | The Free Firearm Sound Library, عبر [fps-asset-kit](https://github.com/petroulacl/fps-asset-kit) | OpenGameArt | CC0 | قص وضغط |
+| `ui/{factory,rescue,port,convoy}.webp` | صور المهمات | صور مولّدة بالذكاء الاصطناعي | | | |
