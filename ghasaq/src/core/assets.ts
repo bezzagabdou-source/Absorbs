@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'; import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'; import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 /** files whose content changed under the same name: browsers keep them for a day, so raise V with every such change */
-const V = 5;
+const V = 6;
 export const url = (p: string) => new URL(/\.json$|\/ads\.ktx2$|clips\.glb$/.test(p) ? `${p}?v=${V}` : p, document.baseURI).href;
 export interface Prim { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial }
 /** loads every file with progress, converts quantised attributes to plain metres and shares textures */

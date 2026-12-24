@@ -46,3 +46,11 @@
 - `missions/Ops.ts`: each mission is one generator made of scenes (drive, walk, kill, work, escape). `combat/`: weapons, arm poses, path finding, enemies. `world/Factory.ts`: the car factory on the east side.
 - Two second chances per mission; the player gets up where the scene began.
 - The car is swapped only at the start of a step (`Game.later`): the running step still holds the old physics body.
+
+## The 16-point upgrade
+- **Black / skeleton cars, real cause:** `render/fast.ts` hides a car's parts while they are prepared, and that switch also hid pictures started *by* the preparation: the filtered sky light (PMREM). It stayed black for that time of day. The switch now applies only to the object being prepared (`cur`).
+- `world/tunnelPlan.ts` + `Tunnel.ts`: tunnel on the north-east bend of the ring road; `Traffic.spawn` favours its lanes when the player is near.
+- `missions/Cast.ts`: friends and family in the stories; `Ops` has companions (`band`), `Host.welcome` makes a celebration. `Ops.kill` calls `Fighter.come` when a fight stalls, so nobody hides for ever.
+- `People`: 8 walking bodies, can be hit (`tumble`). `scripts/build-cast.mjs`, `build-crowd.mjs`, `badge.mjs`; people.json keeps `dur` 1.17 for the five new walkers (set by hand).
+- Running: `closeLoop()` for the clips, `calm()` / `room()` for the camera.
+- `scripts/fix-golf.mjs` after any rebuild of `golf8`. Raise `V` in `core/assets.ts` whenever a file in `public/` changes.

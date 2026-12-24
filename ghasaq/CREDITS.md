@@ -157,3 +157,8 @@ three.js (MIT) · Rapier (Apache-2.0) · Vite (MIT) · Basis Universal transcode
 | `models/hero/guard`, `merc` | الحراس والمرتزقة | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) | Microsoft | MIT | تقليل المضلعات، KTX2 |
 | `audio/gun_*` | أصوات الطلقات | The Free Firearm Sound Library, عبر [fps-asset-kit](https://github.com/petroulacl/fps-asset-kit) | OpenGameArt | CC0 | قص وضغط |
 | `ui/{factory,rescue,port,convoy}.webp` | صور المهمات | صور مولّدة بالذكاء الاصطناعي | | | |
+
+### ناس المدينة والقصص
+| الملف | الشيء | المصدر | الرخصة |
+|---|---|---|---|
+| `models/hero/{zahra,sister,ahmed,boss,police}*`, `models/hero/talk.glb`, `models/people/{zahra,sister,ahmed,boss,police}*` | شخصيات القصص والمارة | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)، © Microsoft (الشارات الأجنبية على لباس الشرطي مغطاة) | MIT |
