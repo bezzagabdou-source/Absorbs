@@ -53,6 +53,7 @@ export class Sea { root = new THREE.Group(); mode: SeaMode = 'off'; ski = new Cr
   private hold(h: Hero) { const b = h.shape!; if (this.body !== b) { this.body = b; const p0 = h.root.position.clone(); h.root.position.set(0, 0, 0); h.root.rotation.set(0, 0, 0); h.root.updateMatrixWorld(true); this.limbs = new Limbs(b); this.vest = jacket(b, this.vestMat, [0.75, 0.2, 0.01]); if (this.vest) this.vest.visible = false; h.root.position.copy(p0); } this.rigged = true; }
   get on() { return this.mode !== 'off'; }
   private yachtBox(): Box { return { x: YACHT.x, z: YACHT.z, ry: YACHT.yaw, hx: 3.9, hz: 16.2 }; } private jettyBox(): Box { return { x: DOCK[0], z: DOCK[1], ry: 0, hx: 1.5, hz: 6.3 }; }
+  /** a place on the deck of the yacht */ deck(x: number, z: number): V2 { const p = this.onYacht(x, 3.2, z); return [p.x, p.z]; }
   private onYacht(x: number, y: number, z: number, out = new V3()) { return this.yacht.localToWorld(out.set(x, y, z)); }
   private toStern(p: { x: number; z: number }) { const s = this.onYacht(0, 0, -16.6); return Math.hypot(s.x - p.x, s.z - p.z); }
   /** what the button offers now; null when there is nothing to do here */
