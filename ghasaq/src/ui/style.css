@@ -80,3 +80,21 @@ button:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
 #talk p{margin:0;font-size:clamp(12.5px,3.4vh,17px);line-height:1.45;font-weight:500}#talk b{display:block;color:var(--amber);font-weight:700}
 #talk.on~#msg{top:56%}#mission u{display:block;width:150px;height:6px;border-radius:3px;margin:4px auto 0;background:rgba(255,248,241,.25);overflow:hidden}#mission u i{display:block;height:100%;background:#7fd08a;transform-origin:100% 50%}#mission.bad u i{background:#ff6f61}
 .lv{display:flex;gap:4px}.lv i{width:14px;height:5px;border-radius:2px;background:rgba(255,248,241,.25)}.lv i.on{background:var(--amber)}
+
+/* opening film */
+#cine{position:absolute;inset:0;z-index:8;display:none;pointer-events:auto;overflow:hidden;color:#fff8f1}#cine.on{display:block}
+#cine.on::before,#cine.on::after{content:"";position:absolute;inset:0 0 auto;height:12.5%;background:#000;transition:transform .8s cubic-bezier(.6,0,.2,1)}#cine.on::after{inset:auto 0 0}
+#cine.off::before{transform:translateY(-101%)}#cine.off::after{transform:translateY(101%)}#cine.off>*{animation:none;opacity:0;transition:opacity .25s}
+#ui:has(#cine.on:not(.off)) #menu{visibility:hidden}
+.who1{position:absolute;inset:0;display:flex;align-items:center;gap:clamp(18px,3.4vw,44px);padding:0 calc(6vw + env(safe-area-inset-right,0px)) 0 6vw;background:linear-gradient(270deg,rgba(8,5,10,.82),rgba(8,5,10,.45) 42%,transparent 68%);animation:cine-hold var(--a) linear both}
+.who1 img{width:min(44vh,26vw);aspect-ratio:1;animation:cine-face var(--a) cubic-bezier(.1,.8,.3,1) both}
+.who1 p{margin:0;font-size:clamp(17px,5vh,34px);font-weight:500;line-height:1.3;animation:cine-in .9s .5s cubic-bezier(.16,.9,.3,1) both}
+.who1 b{display:block;font-size:clamp(52px,20vh,150px);font-weight:800;line-height:1;animation:cine-in 1s .7s cubic-bezier(.16,.9,.3,1) both}
+.who1 i{display:block;font-style:normal;font-size:clamp(17px,5vh,34px);font-weight:600;color:#b6f04a;text-align:right;margin-top:.4em;animation:cine-in 1s .95s cubic-bezier(.16,.9,.3,1) both}
+.ttl{position:absolute;inset:0;display:grid;place-items:center;opacity:0;animation:cine-hold2 var(--b) var(--a) linear both}
+.ttl .wm{height:min(38vh,30vw);width:auto;filter:drop-shadow(0 6px 30px rgba(8,5,10,.55));animation:cine-title var(--b) var(--a) cubic-bezier(.1,.7,.3,1) both}
+.skp{position:absolute;z-index:1;bottom:calc(12.5%/2);left:calc(28px + env(safe-area-inset-left,0px));transform:translateY(50%);font-size:14px;opacity:.75}
+@keyframes cine-hold{0%{opacity:0}9%,90%{opacity:1}100%{opacity:0}}@keyframes cine-hold2{0%{opacity:0;background:#000}10%{opacity:1;background:transparent}88%{opacity:1}100%{opacity:0}}
+@keyframes cine-face{from{transform:scale(1.25);opacity:0}35%{opacity:1}to{transform:none}}@keyframes cine-in{from{opacity:0;transform:translateX(38px)}}@keyframes cine-title{from{transform:scale(1.16)}to{transform:none}}
+@media(prefers-reduced-motion:reduce){.who1 *,.ttl .wm{animation:none}}
+.dev{display:flex;align-items:center;gap:9px;color:inherit;text-decoration:none;min-height:44px;font-size:13px;line-height:1.25}.dev img{width:42px;height:42px}.dev span{display:grid}.dev b{font-size:16px;line-height:1.15}
