@@ -1,4 +1,4 @@
-# حقوق الأصول — GHASAQ
+# حقوق الأصول — Throttle Bay
 
 كل نموذج ظاهر في اللعبة صنعه فنان، وكل أصل هنا برخصة CC0 أو CC BY (تسمح بالاستخدام والتعديل، وتشترط CC BY ذكر المؤلف). أسماء السيارات الحقيقية في هذه النسخة ملك لأصحابها، واللعبة غير تابعة لهم. النسخة الثانية في `../ghasaq-store` أسماؤها خيالية وسياراتها بلا شعارات. لا يعني ذكر أي مؤلف أنه يؤيد اللعبة.
 
@@ -11,7 +11,7 @@
 | `hatch` | KESTREL GT-R | [Ace '11 - Low Poly model](https://sketchfab.com/3d-models/ace-11-low-poly-model-055ff8a21b8d4d279debca089e2fafcd) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | CC BY 4.0 | فصل الأبواب والعجلات والمكابح، طلاء جديد |
 | `coupe` | VANTA 77 | [JDM Sport '99 - Low Poly model](https://sketchfab.com/3d-models/jdm-sport-99-low-poly-model-6dd4ae19c454414d9eed2bc524515d78) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | CC BY 4.0 | فصل الأبواب والعجلات والمكابح، طلاء جديد |
 | `suv` | DUNE RANGER | [Bokaroo '67 - Low poly model](https://sketchfab.com/3d-models/bokaroo-67-low-poly-model-22015d1863d6455aa31cfd738b972c50) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | CC BY 4.0 | فصل الأبواب والعجلات والمكابح، طلاء جديد |
-| `super` | AZURE ONE | [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) | Eric Chadwick، © 2024 Darmstadt Graphics Group GmbH | CC BY 4.0 | تبسيط، طلاء جديد، استُبدلت شعارات Khronos بعلامة GHASAQ لأن الرخصة تستثنيها |
+| `super` | AZURE ONE | [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) | Eric Chadwick، © 2024 Darmstadt Graphics Group GmbH | CC BY 4.0 | تبسيط، طلاء جديد، استُبدلت شعارات Khronos بعلامة Throttle Bay لأن الرخصة تستثنيها |
 | `t_kiri` | مرور | [Kiri '86 - Low poly model](https://sketchfab.com/3d-models/kiri-86-low-poly-model-5c17c582ef9549798f694b660feea42a) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | CC BY 4.0 | تبسيط |
 | `t_taxi` | مرور | [Canyon '75 Taxi - Low poly model](https://sketchfab.com/3d-models/canyon-75-taxi-low-poly-model-9e8f92a215784f3d8aaaaeab1bef54c4) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | CC BY 4.0 | تبسيط |
 | `t_sedan` | مرور | [Fairheaven LT '80 - Low poly model](https://sketchfab.com/3d-models/fairheaven-lt-80-low-poly-model-e2678da920cc4be68dbc193727919ffb) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | CC BY 4.0 | تبسيط |
@@ -110,7 +110,7 @@
 | `night` | سماء الليل | [Qwantani Night (Pure Sky)](https://polyhaven.com/a/qwantani_night_puresky) | Poly Haven | CC0 | تدوير وتصغير |
 | `day` | سماء النهار | [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | Greg Zaal, Jarod Guest | CC0 | تدوير وتصغير |
 | `graffiti` | رسوم الجدران | [(CC0) Decal - Graffiti Textures](https://sketchfab.com/3d-models/cco-decal-graffiti-textures-05f90885583b465b80fa63881073fc0c) | karlwirbelwind | CC BY 4.0 | اختيار وقص |
-| `ads` | الإعلانات والشاشات | NAJMA COLA, VORTIQ, GHASAQ NIGHTS, LUMO, SAHAB AIR, BRGR LAB | صور مولدة بالذكاء الاصطناعي لهذه اللعبة | أصلية | علامات خيالية بالكامل |
+| `ads` | الإعلانات والشاشات | NAJMA COLA, VORTIQ, BAY NIGHTS, LUMO, SAHAB AIR, BRGR LAB | صور مولدة بالذكاء الاصطناعي لهذه اللعبة | أصلية | علامات خيالية بالكامل |
 
 ## الأصوات
 
@@ -182,18 +182,38 @@ three.js (MIT) · Rapier (Apache-2.0) · Vite (MIT) · Basis Universal transcode
 
 الرصيف وسترة النجاة والأمواج والزبد وأصوات النفق (المراوح، مرور السيارات، القطرات) مصنوعة بالبرمجة داخل اللعبة.
 
-### الراديو
-القطع الخمس أُلّفت خصيصاً لهذه اللعبة وصُنعت بالبرمجة في `scripts/build-music.mjs`: ألحانها وآلاتها مولّدة رياضياً، ولا تحتوي على أي مقطع من أغنية موجودة. إيقاعات اليد وحدها تسجيلات حقيقية من [freepats/world-percussion](https://github.com/freepats/world-percussion) (دربوكة، تصفيق، طار، شخشيخة)، ورخصتها CC0 1.0.
+### الهاتف والأغاني
 
-| الملف | الاسم في اللعبة | النوع | الرخصة |
-|---|---|---|---|
-| `audio/radio/wahran.mp3` | ليل وهران | راي تراب | أصلية للعبة |
-| `audio/radio/casbah.mp3` | شمس القصبة | شعبي | أصلية للعبة |
-| `audio/radio/sahra.mp3` | طريق الصحراء | دريل | أصلية للعبة |
-| `audio/radio/zenqa.mp3` | زنقة | راب قديم | أصلية للعبة |
-| `audio/radio/staifi.mp3` | عرس سطايفي | سطايفي | أصلية للعبة |
+لا توجد أي أغنية داخل ملفات اللعبة. الهاتف يشغّل الفيديوهات الرسمية بمشغّل YouTube الرسمي (إعلاناته وشعاره وحقوق أصحابه كما هي)، والراديو بث مباشر من الإذاعة الجزائرية. قائمة القنوات والمحطات في `src/phone/library.ts`.
 
-لا توجد في اللعبة أي أغنية لفنان معروف. إضافة أغنية تحتاج إذناً مكتوباً من مالك التسجيل ومن مؤلفي الكلمات واللحن (أو ناشرهم)، يذكر لعبة تجارية ومدة الاستعمال والبلدان.
+### الطبيعة والحيوانات وسيارات المرور الجديدة (كلها CC0 1.0)
+
+الرخصة مقروءة من المصدر: [tevy](https://github.com/iruizsalinas/tevy) ("Free for any use, including commercial: CC0 1.0") و [Poly Haven](https://polyhaven.com/license).
+
+| الملف | العمل الأصلي | المؤلف | الرخصة | التعديل |
+|---|---|---|---|---|
+| `cars/t_hatch` | [Hatchback](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `cars/t_suv` | [SUV](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `cars/t_crew` | [Pickup](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `cars/t_family` | [Family Sedan](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `cars/t_van` | [Delivery Van](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `cars/t_estate` | [Estate Car](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `props/spruce` | [Norway Spruce](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `props/pine` | [Scots Pine](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `props/birch` | [Birch](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `props/plane` | [Plane Tree](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `props/alder` | [Alder](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `props/poplar` | [Poplar](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `animals/sheep` | [Sheep](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `animals/cow` | [Dairy Cow](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `animals/deer` | [Roe Deer](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `animals/fox` | [Red Fox](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `animals/stag` | [Reindeer](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `animals/crow` | [Hooded Crow](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `props/tuft` | [Grass Medium 02](https://polyhaven.com/a/grass_medium_02) | Poly Haven | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `props/shrub` | [Shrub 03](https://polyhaven.com/a/shrub_03) | Poly Haven | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `props/rock_a, rock_b` | [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01) | Poly Haven | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `props/cliff` | [Coastal Cliff 02](https://polyhaven.com/a/coastal_cliff_02) | Poly Haven | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
 
 ### الورشة والمهمات السينمائية
 الورشة (الغرفة، الرافعة، الداينو، المحرك، الأدوات) والجنوط والأجنحة مصنوعة بالبرمجة داخل اللعبة. الميكانيكيان من Microsoft Rocketbox (MIT) المذكورة أعلاه. صور `ui/{yacht,tunnel,lastnight}.webp` مولّدة بالذكاء الاصطناعي.

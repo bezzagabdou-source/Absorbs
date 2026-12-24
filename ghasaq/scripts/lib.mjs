@@ -39,7 +39,7 @@ export async function ktxDocument(doc, size = 1024, sizes = {}) {
   const root = doc.getRoot(); const ext = doc.createExtension(KHRTextureBasisu).setRequired(true); let n = 0;
   for (const t of root.listTextures()) {
     const slots = new Set(); for (const m of root.listMaterials()) { if (m.getBaseColorTexture() === t) slots.add('c'); if (m.getEmissiveTexture() === t) slots.add('e'); if (m.getNormalTexture() === t) slots.add('n'); if (m.getMetallicRoughnessTexture() === t || m.getOcclusionTexture() === t) slots.add('r'); }
-    const img = t.getImage(); if (!img || t.getMimeType() === 'image/ktx2') continue;
+    const img = t.getImage(); if (img && t.getMimeType() === 'image/ktx2') n++; if (!img || t.getMimeType() === 'image/ktx2') continue;
     const srgb = slots.has('c') || slots.has('e'), normal = slots.has('n') && !srgb;
     const st = await sharp(img).stats(); const alpha = srgb && !st.isOpaque;
     const max = TS * (sizes[t.getName()] ?? (normal || !srgb ? Math.min(size, 1024) / (size > 512 ? 2 : 1) : size));

@@ -1,0 +1,18 @@
+/** What the phone can play. Every song is the artist's own upload on YouTube, shown by YouTube's official player; the stations are the public live streams of Algerian radio. Nothing is copied into the game. */
+export interface Song { v: string; t: string; a: string }
+export interface Artist { id: string; name: string; kind: 'rap' | 'rai'; ch: string; hue: number; songs: [string, string][] }
+export const ARTISTS: Artist[] = [
+  { id: 'didine', name: 'Didine Canon 16', kind: 'rap', ch: 'UCzbsyyZ05INu78miPEAUDUQ', hue: 8, songs: [['vJfUYJA3iHE', 'Zamani'], ['q85UzVWjAHU', 'Choufate'], ['5J67esaeLMw', 'Totorena'], ['HtkjeP2C-EI', 'Minuit'], ['T7uVSyWX1OM', 'Public Enemy'], ['z33qjI2pCBg', 'Billie Jean 2'], ['Qern2FBMODk', 'Heya'], ['Uxk4wWuSQv0', 'Ghazali'], ['f35FPFqEmVE', 'Hotel Room'], ['qKrHxLG9fRA', 'Phantom']] },
+  { id: 'soolking', name: 'Soolking', kind: 'rap', ch: 'UCz6JjQtnK9XjMwKuqlEkRxw', hue: 205, songs: [['_VghL2YPaos', 'Cantona'], ['rdhqlSvijsI', 'Seknet Marseille'], ['D8hT1FDfxEU', 'Tout Doux'], ['RpFHHgp2AJQ', 'Heisenberg'], ['OkOwosLEwFE', 'Bouyon']] },
+  { id: 'djalil', name: 'Djalil Palermo', kind: 'rap', ch: 'UCaj2GeIsW6Xll26js9o4seQ', hue: 150, songs: [['NM_qSmPMr7A', 'Nethala Fi Rassi'], ['Rv0KJEVo2yc', 'Positif'], ['huBrlo-kgcM', 'Hna ou bess'], ['PsXLntHf75I', 'Marche ou Crève'], ['94kea2xwHmc', 'Sabran'], ['O0T6CoNgmkI', 'Allo']] },
+  { id: 'pissco', name: 'Mc Pissco', kind: 'rap', ch: 'UCWLRaX6Kvgc4p6iZgvWG2-g', hue: 45, songs: [['Zv6gB6095BA', 'Ghost'], ['D1H9OQ1LEZA', 'Mario'], ['2xb17D2lbZM', "Gold'School"], ['uf9vdNQb0v4', 'Galactico'], ['7Wv5slITaWM', 'Forza'], ['Y7NhBut2_Jc', 'Salamat']] },
+  { id: 'foufa', name: 'Foufa Torino', kind: 'rap', ch: 'UCO0nbdaXhnLgVG97PWDRt1w', hue: 340, songs: [['anJYIvASKGw', 'Désolé Mama'], ['kPskqN2IvyQ', 'El Kess'], ['BlrHygenf38', 'Marteau'], ['EJQ8xNIBcmE', 'Win Raki Rayha'], ['INMOoFsfYBE', 'Mama']] },
+  { id: 'flenn', name: 'Flenn', kind: 'rap', ch: 'UCpofNN0ZqT57J1gqr83yeRw', hue: 185, songs: [] },
+  { id: 'khaled', name: 'Khaled', kind: 'rai', ch: 'UCCcdzVT1LwAdD7pozFar8TA', hue: 30, songs: [['5dWeeUIZFgA', "C'est la vie"], ['lFTFNdoL5DE', 'Bakhta'], ['DhYI9LLxriU', 'Les ailes'], ['jCo0woUJFOI', 'Sbabi Ntya'], ['lrmxTDWpie8', 'Wahrane Wahrane']] },
+  { id: 'bilal', name: 'Cheb Bilal', kind: 'rai', ch: 'UCq7o22byr7FLeRhPitEgQ2Q', hue: 225, songs: [['WYlbgYqnn5g', 'Ghadi Nwalef'], ['3vQbCwPJefU', 'Almatni'], ['4WGu583kle0', 'Fiha Khir'], ['jfmCH_FwIT4', 'Nayda'], ['gwWVxfZiHZs', 'Joker']] },
+  { id: 'sghir', name: 'Bilal Sghir', kind: 'rai', ch: 'UCN5fymQZEncrObJ3fNuVnoQ', hue: 95, songs: [['C0IOWcE9szc', 'Wsalna'], ['3-9YzgIIH9M', "L'amour Infini"], ['cqzYIMqc46Y', 'Cauchemar'], ['r4L5EmGTuiY', 'Galbi ta3ak']] },
+  { id: 'mami', name: 'Cheb Mami', kind: 'rai', ch: 'UC0SZyUJ07NAi67SIfGrpkSw', hue: 15, songs: [] },
+];
+export const SONGS: Song[] = ARTISTS.flatMap(a => a.songs.map(([v, t]) => ({ v, t, a: a.name })));
+export const STATIONS: { id: string; name: string; kind: string; url: string }[] = [
+  { id: 'jil', name: 'Jil FM', kind: 'إذاعة الشباب', url: 'https://webradio1.tda.dz:8001/Jeunesse_64K.mp3' }, { id: 'bahdja', name: 'El Bahdja', kind: 'موسيقى العاصمة', url: 'https://webradio3.tda.dz:8001/ElBahdja_64K.mp3' }, { id: 'c1', name: 'القناة الأولى', kind: 'الإذاعة الوطنية', url: 'https://webradio1.tda.dz:8001/Chaine1_64K.mp3' }, { id: 'c3', name: 'Chaîne 3', kind: 'بالفرنسية', url: 'https://webradio1.tda.dz:8001/Chaine3_64K.mp3' }, { id: 'int', name: 'الإذاعة الدولية', kind: 'أخبار وموسيقى', url: 'https://webradio3.tda.dz:8001/Internationale_64K.mp3' }, { id: 'coran', name: 'القرآن الكريم', kind: 'تلاوة', url: 'https://webradio1.tda.dz:8001/Coran_64K.mp3' }];

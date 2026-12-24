@@ -1,2 +1,0 @@
-/** The car radio: five pieces composed for this game by scripts/build-music.mjs, so nobody else holds a right in them */
-export const STATIONS = [{ id: 'wahran', name: 'ليل وهران', kind: 'راي تراب' }, { id: 'casbah', name: 'شمس القصبة', kind: 'شعبي' }, { id: 'sahra', name: 'طريق الصحراء', kind: 'دريل' }, { id: 'zenqa', name: 'زنقة', kind: 'راب قديم' }, { id: 'staifi', name: 'عرس سطايفي', kind: 'سطايفي' }];

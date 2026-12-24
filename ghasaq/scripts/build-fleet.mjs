@@ -5,6 +5,7 @@
 import { io, clean, bakeScene, SRC, OUT, ktxDocument, fs, prune, transformMesh, joinPrimitives, MeshoptSimplifier, sharp } from './lib.mjs';
 import { writeOut } from './build-buildings.mjs'; import { compactPrimitive, weldPrimitive } from '@gltf-transform/functions';
 const only = process.argv.slice(2).filter(a => !a.startsWith('-'));
+const TEVY = [[/^paint/, 'PAINT'], [/^tire/, 'TYRE'], [/^caliper/, 'CALIPER'], [/^mirror_glass/, 'MIRROR'], [/^glass/, 'GLASS'], [/^lens/, 'LENS'], [/^(light_rear|lamp_red)/, 'BRAKE'], [/^(light_front|projector)/, 'HEAD'], [/^lamp_amber/, 'AMBER']];
 /** f file, len real length (m), flip: nose points to -Z, tris: body budget, r: [regex, role] in order. Roles: PAINT GLASS LENS BRAKE HEAD MIRROR TEX FLAT DROP TYRE CALIPER */
 export const FLEET = {
   golf8: { f: 'w_golf-8/golf-8.gltf', len: 4.29, r: [[/1500011Mtl/, 'PAINT'], [/10560011/, 'TYRE'], [/1500081/, 'GLASS'], [/1500021|1500201/, 'LENS'], [/1500191/, 'BRAKE'], [/1500171/, 'DROP']] },
@@ -27,6 +28,12 @@ export const FLEET = {
   chiron: { f: 'chiron/scene.gltf', len: 4.54, r: [[/^Body/, 'PAINT'], [/^Tire/, 'TYRE'], [/^Caliper/, 'CALIPER'], [/^Windshield/, 'GLASS'], [/^Glass/, 'GLASS'], [/^Headlight_glass/, 'LENS'], [/Headlights-(L|l)ight/, 'HEAD'], [/^Tail-light-(insides|LIGHT)|Brake-lights/, 'BRAKE'], [/glass-turning|Tail-light-glass/, 'LENS'], [/^Mirror/, 'MIRROR']] },
   revuelto: { f: 'revuelto/scene.gltf', len: 4.95, r: [[/^Body/, 'PAINT'], [/^Tire/, 'TYRE'], [/^Caliper/, 'CALIPER'], [/^Windows/, 'GLASS'], [/^Headlight_glass|Turning_light_glass/, 'LENS'], [/^Light$|Headlight_light/, 'HEAD'], [/^Tail_?light/, 'BRAKE'], [/^mirror/, 'MIRROR']] },
   countach: { f: 'countach/scene.gltf', len: 4.87, r: [[/\.012$/, 'PAINT'], [/\.025$/, 'TYRE'], [/\.004$/, 'GLASS'], [/\.009$/, 'BRAKE'], [/\.042$/, 'CALIPER'], [/\.005$/, 'HEAD'], [/\.016$/, 'MIRROR'], [/\.029$/, 'DROP']] },
+  t_hatch: { f: '../../nature/tv/hatchback.glb', len: 4.1, traffic: 1, r: TEVY },
+  t_suv: { f: '../../nature/tv/suv.glb', len: 4.65, traffic: 1, r: TEVY },
+  t_crew: { f: '../../nature/tv/pickup.glb', len: 5.3, traffic: 1, r: TEVY },
+  t_family: { f: '../../nature/tv/family-sedan.glb', len: 4.91, traffic: 1, r: TEVY },
+  t_van: { f: '../../nature/tv/delivery-van.glb', len: 5.95, traffic: 1, r: TEVY },
+  t_estate: { f: '../../nature/tv/estate-car1.glb', len: 4.7, traffic: 1, r: TEVY },
   t_logan: { f: 'logan/scene.gltf', len: 4.25, traffic: 1, r: [[/^Kuzov/, 'TEXBIG'], [/^glass/, 'GLASS']], tyreNode: /Koleso|Wheel|Shina|Disk/i },
   t_octavia: { f: 'octavia/scene.gltf', len: 4.51, traffic: 1, r: [[/^Car_paint/, 'PAINT'], [/^RubberTire/, 'TYRE'], [/^Window/, 'GLASS'], [/^LightGlass/, 'LENS'], [/^BackLight/, 'BRAKE'], [/^Light$/, 'HEAD'], [/^Mirror/, 'MIRROR']] },
   t_passat: { f: 'passat/scene.gltf', len: 4.67, traffic: 1, rear: /cover|^lens/, r: [[/^paint/, 'PAINT'], [/^tyre/, 'TYRE'], [/^glass/, 'GLASS'], [/cover|^lens/, 'LENS'], [/^rearlight|sidemarker_rear/, 'BRAKE'], [/^headlight/, 'HEAD'], [/^mirror/, 'MIRROR'], [/^plate/, 'DROP']] },

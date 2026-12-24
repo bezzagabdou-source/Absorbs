@@ -1,7 +1,7 @@
 /** Which road the picture takes to the screen: 0 WebGPU, 1 WebGL2, 2 WebGL2 without the effects chain (last resort).
  *  Apple's browsers start on 1: their WebGPU is young and can leave the canvas empty without reporting anything. A road that showed nothing is remembered and skipped next time. */
 export type Path = 0 | 1 | 2;
-const KEY = 'ghasaq.path', DAYS = 14 * 864e5; const q = new URLSearchParams(location.search);
+const KEY = 'tbay.path', DAYS = 14 * 864e5; const q = new URLSearchParams(location.search);
 const stored = (): number => { try { const [l, t] = (localStorage.getItem(KEY) || '0,0').split(',').map(Number); return Date.now() - t < DAYS ? l : 0; } catch { return 0; } };
 export const path: Path = (q.has('webgpu') ? 0 : Math.min(2, Math.max(q.has('safe') ? 2 : q.has('webgl') || /Apple/.test(navigator.vendor) ? 1 : 0, stored()))) as Path;
 /** remembers that this road failed; false when there is none left */

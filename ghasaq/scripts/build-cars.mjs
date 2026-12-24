@@ -38,7 +38,7 @@ async function brakeKit(doc, scale, key) { // artist-made disc and caliper of th
 /** the concept car's licence excludes the Khronos logos on its plate, calipers and tyres: replace them with our own mark */
 async function debrand(doc) {
   const T = doc.getRoot().listTextures(), sz = T.map(t => t.getSize().join('x')); if (sz[3] !== '512x128' || sz[10] !== '1024x1024' || sz[11] !== '1024x1024') throw new Error('concept car textures changed: ' + sz);
-  T[3].setMimeType('image/png').setImage(await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="128"><rect width="512" height="128" fill="#07070b"/><text x="256" y="90" font-family="sans-serif" font-weight="700" font-size="74" letter-spacing="14" text-anchor="middle" fill="#fff">GHASAQ</text></svg>')).png().toBuffer());
+  T[3].setMimeType('image/png').setImage(await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="128"><rect width="512" height="128" fill="#07070b"/><text x="256" y="90" font-family="sans-serif" font-weight="700" font-size="74" letter-spacing="14" text-anchor="middle" fill="#fff">T-BAY</text></svg>')).png().toBuffer());
   T[10].setMimeType('image/png').setImage(await sharp({ create: { width: 64, height: 64, channels: 3, background: '#1e1e1e' } }).png().toBuffer());
   const { data, info } = await sharp(Buffer.from(T[11].getImage())).removeAlpha().raw().toBuffer({ resolveWithObject: true }); for (let y = 0; y < 1024; y++) for (let x = 0; x < 1024; x++) { const dx = x - 512, dy = y - 512, r = Math.hypot(dx, dy); if (r > 450 && r < 503 && Math.abs(dy) < Math.abs(dx) * 0.62) data.set([128, 128, 255], (y * 1024 + x) * 3); } T[11].setMimeType('image/png').setImage(await sharp(data, { raw: info }).png().toBuffer());
 }
