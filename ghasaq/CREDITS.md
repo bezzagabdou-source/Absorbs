@@ -12,14 +12,6 @@
 | `coupe` | VANTA 77 | [JDM Sport '99 - Low Poly model](https://sketchfab.com/3d-models/jdm-sport-99-low-poly-model-6dd4ae19c454414d9eed2bc524515d78) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | CC BY 4.0 | فصل الأبواب والعجلات والمكابح، طلاء جديد |
 | `suv` | DUNE RANGER | [Bokaroo '67 - Low poly model](https://sketchfab.com/3d-models/bokaroo-67-low-poly-model-22015d1863d6455aa31cfd738b972c50) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | CC BY 4.0 | فصل الأبواب والعجلات والمكابح، طلاء جديد |
 | `super` | AZURE ONE | [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) | Eric Chadwick، © 2024 Darmstadt Graphics Group GmbH | CC BY 4.0 | تبسيط، طلاء جديد، استُبدلت شعارات Khronos بعلامة Throttle Bay لأن الرخصة تستثنيها |
-| `t_kiri` | مرور | [Kiri '86 - Low poly model](https://sketchfab.com/3d-models/kiri-86-low-poly-model-5c17c582ef9549798f694b660feea42a) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | CC BY 4.0 | تبسيط |
-| `t_taxi` | مرور | [Canyon '75 Taxi - Low poly model](https://sketchfab.com/3d-models/canyon-75-taxi-low-poly-model-9e8f92a215784f3d8aaaaeab1bef54c4) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | CC BY 4.0 | تبسيط |
-| `t_sedan` | مرور | [Fairheaven LT '80 - Low poly model](https://sketchfab.com/3d-models/fairheaven-lt-80-low-poly-model-e2678da920cc4be68dbc193727919ffb) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | CC BY 4.0 | تبسيط |
-| `t_wagon` | مرور | [Fairheaven SW '84 - Low poly model](https://sketchfab.com/3d-models/fairheaven-sw-84-low-poly-model-aa0becb6e854422596cac6b21bf79787) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | CC BY 4.0 | تبسيط |
-| `t_pickup` | مرور | [Lightbody Lifted '85 - Low poly model](https://sketchfab.com/3d-models/lightbody-lifted-85-low-poly-model-67beae18c3d24be68f9c8f0ec382d8e3) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | CC BY 4.0 | تبسيط |
-| `t_duke` | مرور | [Duke '69 - Low Poly Model](https://sketchfab.com/3d-models/duke-69-low-poly-model-46fed79f600c4fc69e060991f9e3e4f9) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | CC BY 4.0 | تبسيط |
-| `t_nego` | مرور | [Negotiator '80 - Low poly model](https://sketchfab.com/3d-models/negotiator-80-low-poly-model-892b2684fb37442299bfad9222cf331c) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | CC BY 4.0 | تبسيط |
-| `t_bus` | حافلة | [School Bus](https://sketchfab.com/3d-models/school-bus-a959ee8ce17d434f9fdbc93cad199a21) | Macaroni | CC BY 4.0 | إزالة شعار أضافه مستودع وسيط، تبسيط |
 | `golf8` | سيارة اللاعب | [Volkswagen Golf 8. GTI (A8)](https://sketchfab.com/3d-models/volkswagen-golf-8-gti-a8-e87d7c0f8937481db236529beb5ecab7) | GT Cars: Hyperspeed (https://sketchfab.com/Car2022) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
 | `r208` | سيارة اللاعب | [2021 Peugeot 208](https://sketchfab.com/3d-models/2021-peugeot-208-c3a458884cf7434fa99b2172c96061a4) | tonielpro520 (https://sketchfab.com/tonielpro520) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
 | `golf2` | سيارة اللاعب | [Volkswagen Golf II](https://sketchfab.com/3d-models/volkswagen-golf-ii-740500f10bc94e7a91c2290e445fcb39) | ARDmation (https://sketchfab.com/ardmation) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
@@ -40,9 +32,6 @@
 | `chiron` | سيارة اللاعب | [Free Bugatti Chiron](https://sketchfab.com/3d-models/free-bugatti-chiron-374890e62c5a44e9a739ca638b6e0a18) | ALIEEEN (https://sketchfab.com/ALIEEEN) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
 | `revuelto` | سيارة اللاعب | [Free Lamborghini Revuelto](https://sketchfab.com/3d-models/free-lamborghini-revuelto-cf52245eb68f48daa909c7ad2a8deaa3) | ALIEEEN (https://sketchfab.com/ALIEEEN) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
 | `countach` | سيارة اللاعب | [2021 Lamborghini Countach LPI 800-4](https://sketchfab.com/3d-models/2021-lamborghini-countach-lpi-800-4-d76b94884432422b966d1a7f8815afb5) | Lexyc16 (https://sketchfab.com/Lexyc16) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
-| `t_logan` | مرور | [Renault Logan 2004](https://sketchfab.com/3d-models/renault-logan-2004-e4f9463f6e004b90bb977d12f6375b9c) | Denis Petrushin (https://sketchfab.com/goooddenis) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
-| `t_octavia` | مرور | [Skoda Octavia](https://sketchfab.com/3d-models/skoda-octavia-af57731baf6647f2a58364c1b3dbccba) | barking_dogo (https://sketchfab.com/barking_dogo) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
-| `t_passat` | مرور | [Volkswagen Passat](https://sketchfab.com/3d-models/volkswagen-passat-480c0793f02b43d78b0d0c4a0eb6acb6) | I3D (https://sketchfab.com/I3D99) | CC BY 4.0 | تبسيط، توحيد المواد، فصل العجلات |
 
 ## المباني والمنازل
 
@@ -198,6 +187,13 @@ three.js (MIT) · Rapier (Apache-2.0) · Vite (MIT) · Basis Universal transcode
 | `cars/t_family` | [Family Sedan](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
 | `cars/t_van` | [Delivery Van](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
 | `cars/t_estate` | [Estate Car](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `cars/t_super` | [Supercar](https://tevy.dev/models/supercar) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `cars/t_muscle` | [Muscle Car](https://tevy.dev/models/muscle-car) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `cars/t_rally` | [Rally Car](https://tevy.dev/models/rally-car) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `cars/t_police` | [Police Car](https://tevy.dev/models/police-car) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `cars/t_classic` | [Classic Coupe](https://tevy.dev/models/classic-coupe) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `cars/t_cab` | [City Taxi](https://tevy.dev/models/city-taxi) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
+| `cars/t_citybus` | [City Bus](https://tevy.dev/models/city-bus) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
 | `props/spruce` | [Norway Spruce](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
 | `props/pine` | [Scots Pine](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
 | `props/birch` | [Birch](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |

@@ -1,18 +1,20 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'; import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'; import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 /** files whose content changed under the same name: browsers keep them for a day, so raise V with every such change */
-const V = 7;
-export const url = (p: string) => new URL(/\.json$|\/ads\.ktx2$|clips\.glb$/.test(p) ? `${p}?v=${V}` : p, document.baseURI).href;
+const V = 8;
+export const url = (p: string) => new URL(/\.json$|\/ads\.ktx2$|clips\.glb$|cars\/t_/.test(p) ? `${p}?v=${V}` : p, document.baseURI).href;
 export interface Prim { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial }
 /** loads every file with progress, converts quantised attributes to plain metres and shares textures */
 export class Assets {
   ktx: KTX2Loader; gltf: GLTFLoader; total = 1; done = 0; onProgress: (p: number, label: string) => void = () => {}; private models = new Map<string, Promise<Record<string, Prim[]>>>(); private tex = new Map<string, Promise<THREE.Texture>>(); label = '';
-  constructor(renderer: THREE.WebGPURenderer) { this.ktx = new KTX2Loader().setTranscoderPath(url('basis/')).detectSupport(renderer).setWorkerLimit(2); this.gltf = new GLTFLoader().setKTX2Loader(this.ktx).setMeshoptDecoder(MeshoptDecoder); }
+  constructor(renderer: THREE.WebGPURenderer) { this.ktx = new KTX2Loader().setTranscoderPath(url('basis/')).detectSupport(renderer).setWorkerLimit(2); { const k = this.ktx, load = k.load.bind(k); k.load = ((u: string, ok: (t: THREE.CompressedTexture) => void, p?: never, no?: never) => load(u, (t: THREE.CompressedTexture) => { this.halve(t, u); ok(t); }, p, no)) as never; } this.gltf = new GLTFLoader().setKTX2Loader(this.ktx).setMeshoptDecoder(MeshoptDecoder); }
+  /** light devices: the sharpest level of big photos stays out of their memory, a quarter is left */ small = false; aniso = 16;
+  private halve(t: THREE.CompressedTexture, u: string) { const im = t.image as { width: number; height: number }, m = t.mipmaps as { width: number; height: number }[] | undefined; if (!this.small || !m || m.length < 4 || Math.max(im.width, im.height) < 1024 || /ads/.test(u) || (t as unknown as { isCompressedArrayTexture?: boolean }).isCompressedArrayTexture) return; m.shift(); im.width = m[0].width; im.height = m[0].height; }
   expect(n: number) { this.total = this.done + n; }
   private tick() { this.done++; this.onProgress(Math.min(1, this.done / this.total), this.label); }
   async json<T>(p: string): Promise<T> { const r = await fetch(url(p)); if (!r.ok) throw new Error(`${p}: ${r.status}`); const j = await r.json(); this.tick(); return j as T; }
   async bin(p: string) { const r = await fetch(url(p)); if (!r.ok) throw new Error(`${p}: ${r.status}`); const b = await r.arrayBuffer(); this.tick(); return b; }
-  texture(p: string, o: { srgb?: boolean; repeat?: boolean; aniso?: number } = {}): Promise<THREE.Texture> { let t = this.tex.get(p); if (!t) { t = (async () => { const x: THREE.Texture = p.endsWith('.ktx2') ? await this.ktx.loadAsync(url(p)) : await new THREE.TextureLoader().loadAsync(url(p)); if (!p.endsWith('.ktx2')) x.colorSpace = o.srgb === false ? THREE.NoColorSpace : THREE.SRGBColorSpace; if (o.repeat !== false) x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = o.aniso ?? 8; x.needsUpdate = true; this.tick(); return x; })(); this.tex.set(p, t); } return t; }
+  texture(p: string, o: { srgb?: boolean; repeat?: boolean; aniso?: number } = {}): Promise<THREE.Texture> { let t = this.tex.get(p); if (!t) { t = (async () => { const x: THREE.Texture = p.endsWith('.ktx2') ? await this.ktx.loadAsync(url(p)) : await new THREE.TextureLoader().loadAsync(url(p)); if (!p.endsWith('.ktx2')) x.colorSpace = o.srgb === false ? THREE.NoColorSpace : THREE.SRGBColorSpace; if (o.repeat !== false) x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = Math.min(this.aniso, o.aniso ?? 8); x.needsUpdate = true; this.tick(); return x; })(); this.tex.set(p, t); } return t; }
   async hdr(p: string) { const t = await new HDRLoader().loadAsync(url(p)); t.mapping = THREE.EquirectangularReflectionMapping; this.tick(); return t; }
   /** forget a model so its memory can be freed */
   drop(p: string) { this.models.delete(p); }
