@@ -58,3 +58,8 @@
 ## Second edition
 
 `../ghasaq-store` builds this game with the same car shapes and no real names, badges or lettering, for its own Vercel project. `scripts/debadge.mjs` writes its car models. This edition is unchanged.
+
+## البحر والنفق (النسخة الأصلية)
+- البحر: قفز وسباحة وجيت سكي ويخت يُصعد إليه وراكبو جيت سكي وقارب سباق (`src/world/Sea.ts`, `src/player/Limbs.ts`).
+- نفق الشهداء: قرابة 600 م، مظلم، فيه مفترقان تحت الأرض وأضواء متباعدة وصدى وسيارات أكثر.
+- لم يُنجز بعد: الورشة، الموسيقى الجزائرية، المهمات السينمائية، تحسين الرسوم وتأثيرات السيارات.

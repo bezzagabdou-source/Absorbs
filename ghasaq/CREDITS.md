@@ -162,3 +162,22 @@ three.js (MIT) · Rapier (Apache-2.0) · Vite (MIT) · Basis Universal transcode
 | الملف | الشيء | المصدر | الرخصة |
 |---|---|---|---|
 | `models/hero/{zahra,sister,ahmed,boss,police}*`, `models/hero/talk.glb`, `models/people/{zahra,sister,ahmed,boss,police}*` | شخصيات القصص والمارة | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)، © Microsoft (الشارات الأجنبية على لباس الشرطي مغطاة) | MIT |
+
+### البحر
+القوارب نماذج مولّدة بالذكاء الاصطناعي من mint.gg، ورخصتها CC0 1.0 (استعمال تجاري مسموح). نُزّلت من النسخة في [aliiiaaa324-arch/build-app](https://github.com/aliiiaaa324-arch/build-app) (`web/assets/vehicles/`، الإيداع `610743a`)، وملف `LICENSE.txt` هناك يذكر الرخصة نفسها. الأصوات نُزّلت من [VoxelGame](https://github.com/Dhruv-Mishra/VoxelGame) (`assets/sfx/`)، وملف `CREDITS.txt` هناك يذكر أن كلها CC0.
+
+| الملف | الاستخدام | العمل الأصلي | المؤلف | الرخصة | التعديل |
+|---|---|---|---|---|---|
+| `models/sea/jetski.glb` | الجيت سكي | [jet-ski](https://mint.gg/free-3d-models/jet-ski) | mint.gg | CC0 | قياس حقيقي، تقليل المضلعات، ضغط |
+| `models/sea/yacht.glb` | اليخت | [luxury-motor-yacht](https://mint.gg/free-3d-models/luxury-motor-yacht) | mint.gg | CC0 | قياس حقيقي، تقليل المضلعات، ضغط |
+| `models/sea/powerboat.glb` | قارب السباق | [offshore-racing-powerboat](https://mint.gg/free-3d-models/offshore-racing-powerboat) | mint.gg | CC0 | قياس حقيقي، تقليل المضلعات، ضغط |
+| `audio/sea/jetski_loop` | محرك الجيت سكي | [freesound 212441](https://freesound.org/s/212441/) | wjauch | CC0 | لا شيء |
+| `audio/sea/boat_loop` | محرك قارب السباق | [freesound 690162](https://freesound.org/s/690162/) | nomadas | CC0 | لا شيء |
+| `audio/sea/ski_spray` | رذاذ الماء | [freesound 360631](https://freesound.org/s/360631/) | Pfannkuchn | CC0 | لا شيء |
+| `audio/sea/splash` | القفز في الماء | [freesound 737234](https://freesound.org/s/737234/) | qubodup | CC0 | لا شيء |
+| `audio/sea/ship_horn` | بوق اليخت | [freesound 420716](https://freesound.org/s/420716/) | tierrafilm@gmail.com | CC0 | لا شيء |
+| `audio/sea/gull` | النورس | [freesound 75195](https://freesound.org/s/75195/) | nigelcoop | CC0 | لا شيء |
+| `audio/sea/drill_loop` | مثقاب الورشة | [freesound 95562](https://freesound.org/s/95562/) | j1987 | CC0 | لا شيء |
+| `audio/sea/cheer` | هتاف | [freesound 400590](https://freesound.org/s/400590/) | misjoc | CC0 | لا شيء |
+
+الرصيف وسترة النجاة والأمواج والزبد وأصوات النفق (المراوح، مرور السيارات، القطرات) مصنوعة بالبرمجة داخل اللعبة.
