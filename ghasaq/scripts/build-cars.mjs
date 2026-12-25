@@ -10,6 +10,9 @@ const C = {
   coupe: { f: 'jdm99/scene.gltf', m: FX, door: [[-0.35, 0.29], [0.62, 0.29], [0.7, 0.38], [0.728, 0.6], [0.72, 0.75], [0.68, 0.88], [0.6, 0.94], [0.1, 1.285], [-0.15, 1.3], [-0.5, 1.29], [-0.63, 0.9], [-0.66, 0.75], [-0.64, 0.6], [-0.57, 0.42], [-0.46, 0.31]], inz: 0.66, steerNode: /Steering/, wheelNode: /Wheel(Stock)?_(FL|FR|RL|RR)/i, brakes: 0.66 },
   suv: { f: 'ffcars/bokaroo-suv.glb', m: FX, door: [[-0.265, 0.587], [0.706, 0.587], [0.706, 1.25], [0.55, 1.79], [-0.265, 1.79]], inz: 0.735, steer: [0.15, 1.09, -0.58, 0.36, 1.4, -0.22], brakes: 0.56 },
   super: { f: 'carconcept/CarConcept.glb', m: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -0.09, 1], concept: true },
+  fair: { f: 'ffcars/fairheaven-sedan.glb', m: FX, paintRe: /Bodymat|BOTTOM/, brakes: 0.6 },
+  wagon: { f: 'ffcars/fairheaven-wagon.glb', m: FX, center: 1, paintRe: /Bodymat|BOTTOM/, brakes: 0.6 },
+  pickup: { f: 'ffcars/lightbody-pickup.glb', m: FX, paintRe: /Bodymat|BOTTOM/, brakes: 0.72 },
   t_kiri: { f: 'city/cars/kiri86/model.gltf', m: mul(FX, ZUP), traffic: 1 }, t_sedan: { f: 'ffcars/fairheaven-sedan.glb', m: FX, traffic: 1 }, t_wagon: { f: 'ffcars/fairheaven-wagon.glb', m: FX, center: 1, traffic: 1 },
   t_pickup: { f: 'ffcars/lightbody-pickup.glb', m: FX, traffic: 1 }, t_taxi: { f: 'city/cars/canyon75_taxi/model.gltf', m: mul(FX, ZUP), traffic: 1 }, t_nego: { f: 'suburbia/car_negotiator.glb', m: FX, traffic: 1 }, t_duke: { f: 'suburbia/car_duke.glb', m: FX, traffic: 1 },
   t_bus: { f: 'suburbia/bus.glb', m: FX, traffic: 1, bus: 1 },
@@ -51,7 +54,7 @@ async function car(name, o) {
     if (p0.getMode() !== 4) continue; const me = doc.createMesh().addPrimitive(float(doc, p0)); transformMesh(me, o.m); const p = me.listPrimitives()[0]; if (o.off) shift([p], o.off); const mn = p.getMaterial()?.getName() || ''; const nn = n.getName(); const path = n.getExtras().path || '';
     if (o.concept) { conceptPart(doc, parts, mat, p, mn, nn, whichWheel); continue; }
     if (o.bus) { const s = split(doc, p, T => { const c = [0, 1, 2].map(k => (T[0][k] + T[1][k] + T[2][k]) / 3); return 'body'; }); for (const q of Object.values(s)) { q.setMaterial(mat('BUS', p.getMaterial())); parts.body.push(q); } continue; }
-    const role = roleOf(mn); if (!role) continue; p.setMaterial(mat(role, p.getMaterial()));
+    const role = o.paintRe && o.paintRe.test(mn) ? 'PAINT' : roleOf(mn); if (!role) continue; p.setMaterial(mat(role, p.getMaterial()));
     if (role === 'WHEEL') { const s = split(doc, p, T => whichWheel([0, 1, 2].map(k => (T[0][k] + T[1][k] + T[2][k]) / 3))); for (const k in s) parts.w[k].push(s[k]); continue; }
     if (/Cal+iper|Brake_?(Disc|Pad)/i.test(path + nn)) { const s = split(doc, p, T => whichWheel(T[0])); for (const k in s) parts.c[k].push(s[k]); continue; }
     if (o.steerNode?.test(path + nn)) { parts.steer.push(p); continue; }
