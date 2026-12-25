@@ -6,21 +6,26 @@ import type { TgUser } from "./telegram";
 const IDS_KEY = "users:ids";
 const JOINED_KEY = "users:joined";
 
-export async function touchUser(from: TgUser): Promise<BotUser> {
+export async function touchUser(from: TgUser): Promise<{ user: BotUser; isNew: boolean }> {
   const store = getStore();
   const id = String(from.id);
-  const existing = await store.get<BotUser>(`user:${id}`);
-  const isNew = await store.sAdd(IDS_KEY, id);
+  // ⚡ القراءة والتسجيل ف نفس الوقت
+  const [existing, isNew] = await Promise.all([store.get<BotUser>(`user:${id}`), store.sAdd(IDS_KEY, id)]);
   const user: BotUser = {
     id,
     firstName: from.first_name || existing?.firstName || "صديق",
     username: from.username || existing?.username || "",
     joinedAt: existing?.joinedAt || Date.now(),
   };
-  await store.set(`user:${id}`, user);
-  if (isNew) await store.zIncr(JOINED_KEY, id, user.joinedAt);
-  await trackBotActivity(id);
-  return user;
+  // ✍️ نكتبو غير إلا تبدّل شي (كانت كتابة ف كل رسالة)
+  const changed =
+    !existing || existing.firstName !== user.firstName || existing.username !== user.username || !existing.joinedAt;
+  await Promise.all([
+    changed ? store.set(`user:${id}`, user) : Promise.resolve(),
+    isNew ? store.zIncr(JOINED_KEY, id, user.joinedAt) : Promise.resolve(),
+    trackBotActivity(id),
+  ]);
+  return { user, isNew };
 }
 
 export async function getUser(id: string): Promise<BotUser | null> {
@@ -30,7 +35,9 @@ export async function getUser(id: string): Promise<BotUser | null> {
 export async function listRecentUsers(limit = 200): Promise<BotUser[]> {
   const store = getStore();
   const top = await store.zTop(JOINED_KEY, limit);
-  const users = await Promise.all(top.map((t) => store.get<BotUser>(`user:${t.member}`)));
+  const users = store.getMany
+    ? await store.getMany<BotUser>(top.map((t) => `user:${t.member}`))
+    : await Promise.all(top.map((t) => store.get<BotUser>(`user:${t.member}`)));
   return users.filter((u): u is BotUser => Boolean(u));
 }
 
@@ -66,7 +73,10 @@ export async function allUserIds(limit = 200_000): Promise<string[]> {
 export async function listAllUsers(limit = 5_000): Promise<BotUser[]> {
   const store = getStore();
   const ids = await allUserIds(limit);
-  const users = await Promise.all(ids.map((id) => store.get<BotUser>(`user:${id}`)));
+  // سؤال واحد بدل آلاف الاستعلامات (كان سبب "The operation was aborted due to timeout")
+  const users = store.getMany
+    ? await store.getMany<BotUser>(ids.map((id) => `user:${id}`))
+    : await Promise.all(ids.map((id) => store.get<BotUser>(`user:${id}`)));
   return users.filter((u): u is BotUser => Boolean(u));
 }
 

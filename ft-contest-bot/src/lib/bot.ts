@@ -48,6 +48,7 @@ import {
   editMessage,
   escapeHtml,
   getBotIdentity,
+  getChatInfo,
   clearTrace,
   getTrace,
   sendChatAction,
@@ -60,9 +61,29 @@ import {
   type TgUpdate,
   type TgUser,
 } from "./telegram";
+import { after } from "next/server";
 import { PINNED_CHANNELS, POINTS_MAX, POINTS_STEP } from "./types";
 import type { BotUser, Claim, Contest, Settings } from "./types";
 import { adminChatIds, getUser, knownOwnerId, resolveOwnerId, touchUser } from "./users";
+import { monitorUserJoin, type MonitorInput } from "./monitor";
+import { guardReferralCredit } from "./referralGuard";
+
+const monitorMemoGlobal = globalThis as unknown as { __ftMonitorMemo?: Map<string, number> };
+function scheduleMonitor(input: MonitorInput): void {
+  const uid = String(input.userId || "").trim();
+  if (!/^\d{1,20}$/.test(uid)) return;
+  const memo = (monitorMemoGlobal.__ftMonitorMemo ||= new Map());
+  const now = Date.now();
+  if (!input.force && (memo.get(uid) || 0) > now) return;
+  memo.set(uid, now + 10 * 60_000);
+  if (memo.size > 20_000) memo.clear();
+  const task = () => monitorUserJoin(input).catch(() => undefined);
+  try {
+    after(task);
+  } catch {
+    void task();
+  }
+}
 
 /* ───────────────────────────── helpers ───────────────────────────── */
 
@@ -112,7 +133,7 @@ export function channelUrl(chat: string): string {
 
 /** القنوات المطلوبة فعلياً (لا شيء إذا كان الاشتراك غير إجباري) */
 export function requiredChannelsOf(settings: Settings): string[] {
-  const pinned = normalizeChannels(PINNED_CHANNELS);
+  const pinned = [...new Set([...normalizeChannels(PINNED_CHANNELS), ...normalizeChannels(settings.lockedChannels)])];
   if (!settings.requireJoin) return pinned; // 🔐 المثبّتة ما تسقطش حتى إلا طفا المالك البوابة
   const list = (settings.requiredChannels || []).filter(Boolean);
   const out = list.length ? [...list] : settings.channelChat ? [settings.channelChat] : [];
@@ -125,23 +146,44 @@ export function requiredChannelsOf(settings: Settings): string[] {
  * - missing: قنوات ثبت أنو ما مشتركش فيها → نبلوكيو
  * - soft:    قنوات تعذّر التحقق منها (البوت ماشي أدمن...) → ما نبلوكيوش
  */
+/** ⚡ المشترك المؤكَّد ما نعاودوش نسقسيو تيليغرام عليه 10 دقايق (فقط النتيجة الإيجابية كتتخزّن) */
+const GATE_OK_TTL_MS = 10 * 60_000;
+const gateOkGlobal = globalThis as unknown as { __ftGateOk?: Map<string, number> };
+
+function gateOkKey(chat: string, userId: number | string) {
+  return `${String(chat).toLowerCase()}|${userId}`;
+}
+
 export async function checkChannels(
   settings: Settings,
   userId: number | string,
+  options: { fresh?: boolean } = {},
 ): Promise<{ required: string[]; missing: ChannelCheck[]; soft: string[]; ok: boolean }> {
   const required = requiredChannelsOf(settings);
+  const memo = (gateOkGlobal.__ftGateOk ||= new Map());
+  const now = Date.now();
+  // ⚡ كل القنوات كتتحقّق فنفس الوقت (ماشي وحدة بوحدة)
+  const results = await Promise.all(
+    required.map(async (chat) => {
+      const key = gateOkKey(chat, userId);
+      if (!options.fresh && (memo.get(key) || 0) > now) return { chat, kind: "ok" as const };
+      const res = await tgCall<{ status: string }>("getChatMember", { chat_id: chat, user_id: userId });
+      // 🛟 أي فشل من تيليغرام = تجاوز القناة (ما نوقفوش البوت على خطأ تحقّق)
+      if (!res.ok || !res.result) return { chat, kind: "soft" as const, note: `${chat}: ${res.description || "تعذّر التحقّق"}` };
+      if (!MEMBER_STATUS.includes(res.result.status)) {
+        memo.delete(key);
+        return { chat, kind: "missing" as const, status: res.result.status };
+      }
+      memo.set(key, now + GATE_OK_TTL_MS);
+      return { chat, kind: "ok" as const };
+    }),
+  );
+  if (memo.size > 20_000) memo.clear();
   const missing: ChannelCheck[] = [];
   const soft: string[] = [];
-  for (const chat of required) {
-    const res = await tgCall<{ status: string }>("getChatMember", { chat_id: chat, user_id: userId });
-    // 🛟 أي فشل من تيليغرام = تجاوز القناة (ما نوقفوش البوت على خطأ تحقّق)
-    if (!res.ok || !res.result) {
-      soft.push(`${chat}: ${res.description || "تعذّر التحقّق"}`);
-      continue;
-    }
-    if (!MEMBER_STATUS.includes(res.result.status)) {
-      missing.push({ chat, url: channelUrl(chat), status: res.result.status });
-    }
+  for (const r of results) {
+    if (r.kind === "missing") missing.push({ chat: r.chat, url: channelUrl(r.chat), status: r.status });
+    else if (r.kind === "soft") soft.push(r.note);
   }
   return { required, missing, soft, ok: missing.length === 0 };
 }
@@ -569,8 +611,7 @@ async function showHome(
   settings: Settings,
   messageId?: number,
 ) {
-  const contests = await listContests();
-  const balance = await balanceOf(String(user.id));
+  const [contests, balance] = await Promise.all([listContests(), balanceOf(String(user.id))]);
   const text = (settings.welcomeText || "مرحبا بكم في بوت مسابقات FT")
     .replace(/\{name\}/g, nameOf(user))
     .replace(/\{count\}/g, String(contests.filter((c) => c.status === "active").length))
@@ -1497,6 +1538,8 @@ async function creditReferral(contest: Contest | null, inviterId: string, newUse
       console.error("[points] milestone failed", error);
     }
   }
+  // 🚺 المراقب: إلا كان الداخل مصنَّف أنثى (الآن أو لاحقاً) ما تتحسبش الإحالة لصاحب الرابط
+  await guardReferralCredit(newUser.id, { inviterId, contestId: contest.id, score: true, shop: true, points: true });
   return { counted: true, count };
 }
 
@@ -1569,7 +1612,31 @@ async function handleMyChatMember(
   update: NonNullable<TgUpdate["my_chat_member"]>,
 ): Promise<void> {
   const { chat, new_chat_member: member, from } = update;
-  if (!groupType(chat)) return;
+  // 👁️ دخول عضو في محادثة خاصة (البوت يتحوّل لـmember): يراقبوه المراقب الخفي
+  // بدون ما يحسّ العضو. في المحادثة الخاصة، معرف الشات = معرف العضو نفسه.
+  if (!groupType(chat)) {
+    const status = member?.status || "";
+    // 📭 حاجب البوت (kicked) → نخرجوه من لائحة البث؛ رجع (member) → نرجعوه
+    try {
+      const store = (await import("./store")).getStore();
+      if (status === "kicked" || status === "left") await store.sAdd("users:unreachable", String(chat.id));
+      else if (["member", "administrator", "creator"].includes(status)) await store.sDel("users:unreachable", String(chat.id));
+    } catch {
+      /* تسجيل فقط */
+    }
+    if (["member", "administrator", "creator"].includes(status)) {
+      const userId = String(chat.id);
+      scheduleMonitor({
+        userId,
+        firstName: from?.first_name,
+        lastName: from?.last_name,
+        username: from?.username,
+        chatId: chat.id,
+        source: "chat_member",
+      });
+    }
+    return;
+  }
   const status = member?.status || "";
   const settings = await getSettings();
 
@@ -1614,6 +1681,15 @@ async function handleJoinRequest(
   const { chat, from } = request;
   if (!groupType(chat) || !from || from.is_bot) return;
   await ensureLinkedFromActivity(chat);
+  // 👁️ مراقب ذكاء اصطناعي خفي: يفحص العضو اللي طلب الانضمام للمجموعة
+  scheduleMonitor({
+    userId: from.id,
+    firstName: from.first_name,
+    lastName: from.last_name,
+    username: from.username,
+    chatId: chat.id,
+    source: "join_request",
+  });
   const settings = await getSettings();
   const link = request.invite_link?.invite_link || "";
 
@@ -1636,6 +1712,8 @@ async function handleJoinRequest(
     await notifyOwnerOfReferral(result.contest, owner, result.count, from.first_name || "عضو");
     await creditPointsForOwner(result.ownerId);
   }
+  // 🚺 المراقب: دخول مصنَّفة أنثى ما يتحسبش لصاحب الرابط
+  await guardReferralCredit(String(from.id), { inviterId: result.ownerId, contestId: result.contest.id, score: true, shop: Boolean(owner), points: Boolean(owner) });
 
   const settingsNow = await getSettings();
   if (result.contest.target <= result.count) {
@@ -1662,6 +1740,14 @@ async function handleChatMemberJoin(
   const nowIn = ["member", "administrator", "creator"].includes(update.new_chat_member?.status || "");
   if (!wasOut || !nowIn) return;
   await ensureLinkedFromActivity(chat);
+  scheduleMonitor({
+    userId: member.id,
+    firstName: member.first_name,
+    lastName: member.last_name,
+    username: member.username,
+    chatId: chat.id,
+    source: "group_join",
+  });
   const credit = await creditGroupJoin({
     chatId: String(chat.id),
     joiner: { id: member.id, firstName: member.first_name, username: member.username },
@@ -1676,6 +1762,8 @@ async function handleChatMemberJoin(
     await notifyOwnerOfReferral(credit.contest, owner, credit.count, member.first_name || "عضو");
     await creditPointsForOwner(credit.ownerId);
   }
+  // 🚺 المراقب: دخول مصنَّفة أنثى ما يتحسبش لصاحب الرابط
+  await guardReferralCredit(String(member.id), { inviterId: credit.ownerId, contestId: credit.contest.id, score: true, shop: Boolean(owner), points: Boolean(owner) });
 }
 
 async function handleNewChatMembers(message: TgMessage): Promise<void> {
@@ -1688,6 +1776,15 @@ async function handleNewChatMembers(message: TgMessage): Promise<void> {
 
   for (const member of added) {
     if (member.is_bot) continue;
+    // 👁️ مراقب ذكاء اصطناعي خفي: يفحص كل عضو يدخل المجموعة
+    scheduleMonitor({
+      userId: member.id,
+      firstName: member.first_name,
+      lastName: member.last_name,
+      username: member.username,
+      chatId: chat.id,
+      source: "group_join",
+    });
     const credit = await creditGroupJoin({
       chatId: String(chat.id),
       joiner: { id: member.id, firstName: member.first_name, username: member.username },
@@ -1700,6 +1797,8 @@ async function handleNewChatMembers(message: TgMessage): Promise<void> {
       await notifyOwnerOfReferral(credit.contest, owner, credit.count, member.first_name || "عضو");
       await creditPointsForOwner(credit.ownerId);
     }
+    // 🚺 المراقب: دخول مصنَّفة أنثى ما يتحسبش لصاحب الرابط
+    await guardReferralCredit(String(member.id), { inviterId: credit.ownerId, contestId: credit.contest.id, score: true, shop: Boolean(owner), points: Boolean(owner) });
     await sendMessage(
       chat.id,
       `➕ ضيف جديد لـ ${escapeHtml(owner?.firstName || "مشارك")} — ${credit.count}/${credit.contest.target}`,
@@ -1754,7 +1853,9 @@ export async function simulateUpdate(update: TgUpdate): Promise<{
 
 export async function handleUpdate(update: TgUpdate): Promise<void> {
   // 👑 نعرفو معرّف المالك (@username → رقم) باش توصلو الطلبات وتخدم أزرار التسليم
-  await resolveOwnerId((await getSettings()).ownerUsername).catch(() => "");
+  // ⚡ معرّف المالك: ننتظروه 250ms كحد أقصى (كان ممكن يقرا كل المستخدمين ويبطّأ /start)
+  const ownerLookup = getSettings().then((s) => resolveOwnerId(s.ownerUsername)).catch(() => "");
+  await Promise.race([ownerLookup, new Promise<void>((r) => setTimeout(r, 250))]);
   if (update.callback_query) {
     await handleCallback(update.callback_query);
     return;
@@ -1833,7 +1934,19 @@ async function handleMessageInner(message: TgMessage) {
     return;
   }
   const inGroup = groupType(chat);
-  const user = await touchUser(from);
+  const { user, isNew } = await touchUser(from);
+  // 👁️ مراقب ذكاء اصطناعي خفي: كل عضو في الخاص يُفحص تلقائياً بالخلفية (مرة كل 24 ساعة)
+  // (صورة + اسم + بايو) — إلا وُجد دليل أنه امرأة، يظهر في لوحة المالك.
+  if (inGroup === false) {
+    scheduleMonitor({
+      userId: from.id,
+      firstName: from.first_name,
+      lastName: from.last_name,
+      username: from.username,
+      chatId: chat.id,
+      source: isNew ? "private_start" : "private_message",
+    });
+  }
   if (inGroup) await ensureLinkedFromActivity(chat);
   const settings = await getSettings();
   // 🛠️ وضع الصيانة: البوت يردّ باعتذار لطيف (المالك والأدمن يخدمو عادي)
@@ -1915,6 +2028,8 @@ async function handleMessageInner(message: TgMessage) {
   }
 
   if (command === "/start") {
+    // 📭 المستخدم بدا البوت من جديد → يرجع للبث
+    if (!inGroup) void import("./store").then((m) => m.getStore().sDel("users:unreachable", String(from.id))).catch(() => undefined);
     // 🔗 رابط الإحالة العام (ref_<id>) — كيخدم بلا مسابقة وبلا مجموعة
     if (payload.startsWith("ref_")) {
       const inviterId = parseGeneralReferral(payload);
@@ -2116,7 +2231,7 @@ async function handleCallback(query: TgCallbackQuery) {
   await answerCallback(query.id);
   const from = query.from;
   if (!from || from.is_bot) return;
-  const user = await touchUser(from);
+  const { user } = await touchUser(from);
   const chat = query.message?.chat;
   const inGroup = chat ? groupType(chat) : false;
   // داخل المجموعة: نرد في الخاص حتى ما نزعجوش الأعضاء
@@ -2127,7 +2242,7 @@ async function handleCallback(query: TgCallbackQuery) {
   const [action, arg] = data.split(":");
 
   if (action === "joinchk") {
-    const gate = await checkChannels(settings, user.id);
+    const gate = await checkChannels(settings, user.id, { fresh: true });
     if (!gate.ok) {
       await sendGate(chatId, settings, gate.missing, messageId);
       return;

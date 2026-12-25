@@ -1,7 +1,7 @@
 const crypto = require('node:crypto');
 const legacy = require('../lib/legacy');
 const { redis } = require('../lib/db');
-const { runAI } = require('../lib/ai');
+const { runAI, aiStatus, testAI } = require('../lib/ai');
 const auth = require('../lib/auth');
 const rate = require('../lib/rate');
 const bot = require('../lib/botBridge');
@@ -19,10 +19,15 @@ async function runAIOnce(b, token, onProgress) {
   if (!claimed) {
     const saved = await redis().get(key);
     if (saved && saved !== 'running') {
-      const parsed = JSON.parse(saved);
-      const value = parsed.v === 1 && parsed.iv ? agentAudit.open(saved) : parsed;
-      if (value.error) throw new Error(value.error);
-      return value.data;
+      let value = null;
+      try { const parsed = JSON.parse(saved); value = parsed.v === 1 && parsed.iv ? agentAudit.open(saved) : parsed; } catch { value = null; }
+      if (value) {
+        if (value.error) throw new Error(value.error);
+        return value.data;
+      }
+      // نتيجة قديمة بمفتاح تشفير مختلف: لا فائدة منها، نمسحها ونعيد المحاولة مرة واحدة.
+      await redis().del(key);
+      if (!b.__retried) return runAIOnce({ ...b, __retried: true }, token, onProgress);
     }
     const e = new Error('الطلب قيد التنفيذ أو نتيجته غير مؤكدة؛ راجع النتائج قبل إعادة الطلب');
     e.status = 409;
@@ -46,7 +51,12 @@ async function runAgentOnce(b, token, operation) {
   const key = 'ft-panel:agent-request:' + crypto.createHash('sha256').update(token + ':' + b.action + ':' + id).digest('hex');
   if (!await redis().set(key, 'running', 'EX', 86400, 'NX')) {
     const raw = await redis().get(key);
-    if (raw && raw !== 'running') { const value = agentAudit.open(raw); if (value.error) throw new Error(value.error); return value.data; }
+    if (raw && raw !== 'running') {
+      let value = null;
+      try { value = agentAudit.open(raw); } catch { await redis().del(key); }
+      if (value) { if (value.error) throw new Error(value.error); return value.data; }
+      if (!b.__retried) return runAgentOnce({ ...b, __retried: true }, token, operation);
+    }
     const e = new Error('العملية جارية أو نتيجتها غير مؤكدة؛ راجع السجل قبل إعادة المحاولة'); e.status = 409; throw e;
   }
   let completed = false;
@@ -79,6 +89,9 @@ async function handle(b, token) {
     case 'bot_manage': return { data: await bot.manageOp(b.op, b.input) };
     case 'emoji_view': return { data: await bot.emojiView(b.q, b.limit) };
     case 'emoji_op': return { data: await bot.emojiOp(b.op, b.input) };
+    // 👁️ صفحة «مراقب الذكاء الاصطناعي الخفي»: عرض التقارير أو الحضور/فك الحظر/إخفاء/فحص
+    case 'monitor_view': return { data: await bot.monitorView(b.limit) };
+    case 'monitor_op': return { data: await bot.monitorOp(b.op, { userId: b.userId, ...(b.limit !== undefined ? { limit: b.limit } : {}) }) };
     // ── ترحيل اللوحة القديمة إلى FT-bot ──
     case 'legacy_scan': return { data: await legacy.snapshot() };
     case 'legacy_import': {
@@ -96,6 +109,8 @@ async function handle(b, token) {
     case 'agent_undo': return { data: await runAgentOnce(b, token, () => agentRepo.undo()) };
     case 'agent_deploy_status': return { data: await agentRepo.getDeployStatus({ id: b.id }) };
     case 'ai': return { data: await runAIOnce(b, token) };
+    // ── فحص حالة مزوّدين الذكاء الاصطناعي (بلا تنفيذ أي أداة) ──
+    case 'ai_status': return { data: b.test === true ? { ...aiStatus(), test: await testAI() } : aiStatus() };
     default: throw new Error('أمر غير معروف');
   }
 }
