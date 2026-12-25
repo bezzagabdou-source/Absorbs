@@ -6,7 +6,7 @@ import * as M from '../render/materials.ts'; import { bakeLamps, lampTex, type N
 import type { Quality } from '../core/config.ts'; import { Tunnel } from './Tunnel.ts'; import { addCountry } from './countryPlan.ts'; import { buildLand } from './Country.ts';
 export interface CarMeta { wheels: (number[] | null)[]; steer?: number[]; steerTilt?: number; steerR?: number; size: number[]; zc: number }
 export const TRAFFIC_PAINT = ['#e4e4e0', '#3a3f47', '#a8181c', '#1f57a4', '#a4a8ac', '#2c6a4c', '#d0761f', '#20496e'].map(h => new THREE.Color(h));
-const BUILD = /^(atlanta|vertascan|eco|zig|marina|apt\d|oct|bev|villa\d|brown\d+)$/;
+const BUILD = /^(atlanta|vertascan|eco|zig|marina|apt\d|oct|bev|villa\d|brown\d+|maqam)$/;
 const LEAF: Record<string, [number, number, number]> = { palm_a: [0.5, 0.58, 0.34], palm_b: [0.55, 0.62, 0.36], beech: [0.5, 0.56, 0.3], elm: [0.5, 0.56, 0.32], oak: [0.62, 0.55, 0.32], bush: [0.42, 0.5, 0.26], grass: [0.5, 0.6, 0.3], spruce: [0.8, 0.95, 0.66], pine: [0.85, 0.95, 0.62], birch: [0.85, 0.95, 0.5], plane: [0.72, 0.84, 0.46], alder: [0.7, 0.84, 0.46], poplar: [0.78, 0.9, 0.46], shrub: [0.72, 0.8, 0.42] };
 const LOW = /^(bush|grass|shrub)$/;
 export class World {
