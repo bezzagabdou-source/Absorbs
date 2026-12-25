@@ -47,6 +47,7 @@ export class World {
   // -------------------------------------------------------------- instanced models
   private async kind(type: string) {
     const c = this.city, A = this.assets; const car = /^P[a-z]/.test(type) ? type.slice(1) : null; const build = BUILD.test(type); const model = await A.model(`models/${car ? 'cars' : build ? 'buildings' : 'props'}/${car ?? type}.glb`); let lods: Prim[][] = car ? [wholeCar(model), model.far ?? model.body] : [model.lod0, model.lod1].filter(Boolean); lods = lods.filter(l => l && l.length); if (!lods.length) throw new Error('no geometry in ' + type);
+    if (/^(brown\d+|apt\d|villa\d+)$/.test(type) && lods[0] && lods[0].length) { const extra = roof(lods[0], type); if (extra.length) lods = lods.map((l, i) => (i === 0 ? [...l, ...extra] : l)); }
     if (/^(signal|lamp|lamp_hwy)$/.test(type)) { const px = type === 'signal' ? 3.73 : type === 'lamp' ? -1.49 : 2.62; for (const l of lods) for (const p of l) { p.geo.translate(-px, 0, 0); if (type === 'lamp_hwy') p.geo.rotateY(Math.PI); p.geo.computeBoundingSphere(); } }
     const sets: LodSet[][] = lods.map((l, li) => this.surface(type, l, li, !!car)); const bs = new THREE.Sphere(new THREE.Vector3(), 0); const bb = new THREE.Box3(); for (const p of lods[0]) { p.geo.computeBoundingBox(); bb.union(p.geo.boundingBox!); } bb.getBoundingSphere(bs);
     let items: Item[]; if (type === 'signal') items = this.signalItems = c.signals.map(s => makeItem(s.x, 0.14, s.z, s.ry, 1, bs.center, bs.radius, new THREE.Color(1, 0, 0), bb)); else if (type === 'billboard') items = c.billboards.map(b => makeItem(b.x, 0.14, b.z, b.ry, 1, bs.center, bs.radius, null, bb)); else if (type === 'cone' || type === 'grass') { if (type === 'grass') items = this.grassTufts(bs); else return; } else items = c.places.filter(p => p.type === type).map(p => { const it = makeItem(p.x, p.y, p.z, p.ry, p.s, bs.center, bs.radius, car ? TRAFFIC_PAINT[(p.tint ?? 0) % 8] : build ? tintOf(p.x, p.z, type) : null, bb); this.looseItems.set(p, it); return it; });
@@ -65,6 +66,30 @@ const trafficHead = M.carUniforms(); export const trafficLights = trafficHead;
 let hm: THREE.Material | null = null, tm: THREE.Material | null = null; const headMat = () => (hm ??= M.glow(M.headGlow(trafficHead))), tailMat = () => (tm ??= M.glow(M.brakeGlow(trafficHead)));
 /** traffic and parked cars: textured trim, instance-coloured paint, shared lamp circuit */
 /** every piece of a parked car in one list: doors and steering wheel included */
+/** what stands on the roof of every house: the plastic water tank on its legs, the air conditioner, the aerial and the pipes. Cut into the building's own flat batch, so it costs no extra draw */
+function roof(ps: Prim[], type: string): Prim[] {
+  const bb = new THREE.Box3(); for (const p of ps) { p.geo.computeBoundingBox(); if (p.geo.boundingBox) bb.union(p.geo.boundingBox); }
+  if (!isFinite(bb.max.y) || !isFinite(bb.max.x) || bb.max.y < 3) return [];
+  const w = bb.max.x - bb.min.x, d = bb.max.z - bb.min.z; if (w < 3 || d < 3) return [];
+  const top = bb.max.y, out: Prim[] = [], put = (g: THREE.BufferGeometry, m: THREE.MeshStandardMaterial) => out.push({ geo: g, mat: m });
+  const plastic = new THREE.MeshStandardMaterial({ color: 0xd9d6c6, roughness: 0.62 }), white = new THREE.MeshStandardMaterial({ color: 0xe3e2dc, roughness: 0.55 }),
+    ac = new THREE.MeshStandardMaterial({ color: 0xb2b6b4, roughness: 0.45, metalness: 0.25 }), steel = new THREE.MeshStandardMaterial({ color: 0x8b8d88, roughness: 0.55, metalness: 0.45 }),
+    aerial = new THREE.MeshStandardMaterial({ color: 0x6c7074, roughness: 0.4, metalness: 0.7 });
+  let seed = 7; for (let i = 0; i < type.length; i++) seed = (seed * 31 + type.charCodeAt(i)) % 997; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const side = Math.min(w, d), R = side * 0.075 + 0.28, tall = Math.max(0.85, Math.min(2.1, R * 2.3));
+  const tx = bb.min.x + w * (0.2 + r() * 0.22), tz = bb.min.z + d * (0.2 + r() * 0.22);
+  put(new THREE.CylinderGeometry(R, R, tall, 16).translate(tx, top + tall / 2 + 0.34, tz), plastic);
+  put(new THREE.CylinderGeometry(R * 0.42, R * 0.42, 0.05, 12).translate(tx, top + tall + 0.37, tz), white);
+  for (const q of [-1, 1]) put(new THREE.BoxGeometry(0.08, 0.36, 0.08).translate(tx + q * R * 0.62, top + 0.18, tz + q * R * 0.5), steel);
+  const ax = bb.min.x + w * (0.58 + r() * 0.22), az = bb.min.z + d * (0.5 + r() * 0.24), aw = Math.min(1.4, side * 0.1 + 0.55);
+  put(new THREE.BoxGeometry(aw, 0.58, aw * 0.72).translate(ax, top + 0.29, az), ac);
+  put(new THREE.CylinderGeometry(aw * 0.26, aw * 0.26, 0.05, 14).rotateX(Math.PI / 2).translate(ax, top + 0.31, az - aw * 0.37), steel);
+  for (const q of [-1, 1]) put(new THREE.BoxGeometry(aw * 0.9, 0.05, 0.05).translate(ax, top + 0.06, az + q * aw * 0.3), steel);
+  const mx = bb.min.x + w * (0.36 + r() * 0.26), mz = bb.min.z + d * (0.7 + r() * 0.2), mh = 1.7 + r() * 1.7;
+  put(new THREE.CylinderGeometry(0.03, 0.035, mh, 6).translate(mx, top + mh / 2, mz), aerial);
+  for (let i = 0; i < 3; i++) put(new THREE.BoxGeometry(0.74 - i * 0.17, 0.028, 0.028).translate(mx, top + mh * (0.52 + i * 0.15), mz), aerial);
+  return out;
+}
 function wholeCar(g: Record<string, Prim[]>): Prim[] { const by = new Map<unknown, Prim[]>(); for (const [k, list] of Object.entries(g)) { if (k === 'far' || k === 'traffic' || /^lod\d/.test(k)) continue; for (const p of list) (by.get(p.mat) ?? by.set(p.mat, []).get(p.mat)!).push(p); } return [...by.values()].map(ps => (ps.length === 1 || ps[0].mat.name === 'FLAT' ? ps : [{ geo: mergeUv(ps), mat: ps[0].mat }])).flat(); }
 export function carSurfaces(ps: Prim[], spin: THREE.InstancedBufferAttribute | null, li: number): LodSet[] { void spin; const out: LodSet[] = [], flat: Prim[] = []; for (const p of ps) { const n = p.mat.name; if (n === 'LENS') continue; if (n === 'HEAD' || n === 'BRAKE') { out.push({ geo: p.geo, mat: n === 'HEAD' ? headMat() : tailMat(), cast: false }); continue; } if (n === 'FLAT' || n === 'MIRROR') { flat.push(p); continue; } const o = { map: p.mat.map, color: p.mat.color, rough: 0.7, metal: 0.05, double: true }; if (n === 'PAINT') { const c = { map: p.mat.map, color: p.mat.map ? p.mat.color : new THREE.Color(1, 1, 1) }; out.push({ geo: p.geo, mat: li ? M.farPaint(c) : M.streetPaint(c) }); } else if (n === 'GLASS') out.push({ geo: p.geo, mat: li ? M.carGlassOpaque() : M.carGlassNear(), cast: false }); else if (n === 'LIGHTS') out.push({ geo: p.geo, mat: M.carLights(p.mat.map, trafficHead, null as never), cast: false }); else if (n === 'PLATE') out.push({ geo: p.geo, mat: M.objectMaterial(o), cast: false }); else if (n === 'BUS') out.push({ geo: p.geo, mat: M.objectMaterial({ ...o, rough: 0.4 }) }); else out.push({ geo: p.geo, mat: M.objectMaterial({ ...o, rough: n === 'WHEEL' ? 0.5 : 0.65, alphaTest: p.mat.alphaTest }) }); } if (flat.length) out.push({ geo: mergeFlat(flat), mat: M.flatMaterial(false) }); return out; }
 /** leaves lit as one round crown: the normals point away from its middle, and `shade` tells how deep inside a leaf hangs */
