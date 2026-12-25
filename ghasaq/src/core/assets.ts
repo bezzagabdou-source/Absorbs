@@ -8,7 +8,7 @@ export interface Prim { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMateri
 export class Assets {
   ktx: KTX2Loader; gltf: GLTFLoader; total = 1; done = 0; onProgress: (p: number, label: string) => void = () => {}; private models = new Map<string, Promise<Record<string, Prim[]>>>(); private tex = new Map<string, Promise<THREE.Texture>>(); label = '';
   constructor(renderer: THREE.WebGPURenderer) { this.ktx = new KTX2Loader().setTranscoderPath(url('basis/')).detectSupport(renderer).setWorkerLimit(2); { const k = this.ktx, load = k.load.bind(k); k.load = ((u: string, ok: (t: THREE.CompressedTexture) => void, p?: never, no?: never) => load(u, (t: THREE.CompressedTexture) => { this.halve(t, u); ok(t); }, p, no)) as never; } this.gltf = new GLTFLoader().setKTX2Loader(this.ktx).setMeshoptDecoder(MeshoptDecoder); }
-  /** light devices: the sharpest level of big photos stays out of their memory, a quarter is left */ small = false; aniso = 16;
+  /** the sharpest level of every photo stays: the picture is what the player looks at */ small = false; aniso = 16;
   private halve(t: THREE.CompressedTexture, u: string) { const im = t.image as { width: number; height: number }, m = t.mipmaps as { width: number; height: number }[] | undefined; if (!this.small || !m || m.length < 4 || Math.max(im.width, im.height) < 1024 || /ads/.test(u) || (t as unknown as { isCompressedArrayTexture?: boolean }).isCompressedArrayTexture) return; m.shift(); im.width = m[0].width; im.height = m[0].height; }
   expect(n: number) { this.total = this.done + n; }
   private tick() { this.done++; this.onProgress(Math.min(1, this.done / this.total), this.label); }

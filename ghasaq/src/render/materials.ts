@@ -124,9 +124,9 @@ export const carGlassNear = once(() => { const m = new THREE.MeshStandardNodeMat
 /** what lacquer shows when no live mirror is there: a bright sky above a sharp horizon, the dark road below it and the sun. A few sums, no picture, so every phone and every distance can have it */
 const gleam: N = Fn(([f0, nrm]: N[]) => { const r = reflect(V.negate(), nrm).toVar(); const F = pow(clamp(dot(nrm, V), 0, 1).oneMinus(), 5).mul(f0.oneMinus()).add(f0); const sky = skyLight(vec3(r.x, max(r.y, 0.06), r.z)).mul(r.y.mul(0.35).add(1.15)); const c = mix(U.amb.mul(0.3), sky, smoothstep(-0.3, 0.22, r.y)); const s = clamp(dot(r, U.sunDir), 0, 1); return c.mul(F).add(U.sunCol.mul(pow(s, 420).mul(0.9).add(pow(s, 40).mul(0.06)))); });
 /** paint of the cars in the street far away */
-export const farPaint = (o: Opt) => objectMaterial({ ...o, rough: 0.3, metal: 0.1, inst: true, double: true, fam: 'lacquer far' }, () => gleam(float(0.09), normalWorld));
+export const farPaint = (o: Opt) => objectMaterial({ ...o, rough: 0.24, metal: 0.18, inst: true, double: true, fam: 'lacquer far' }, () => gleam(float(0.16), normalWorld));
 /** paint of the cars in the street: the colour of each copy under a clear coat, with the city in it */
-export const streetPaint = (o: Opt) => objectMaterial({ ...o, rough: 0.28, metal: 0.12, inst: true, double: true, fam: 'lacquer' }, () => streetMirror(float(0.03), float(0.09), normalWorld).mul(1.15).add(gleam(float(0.09), normalWorld).mul((cubeOn as N).mul(-0.85).add(1))));
+export const streetPaint = (o: Opt) => objectMaterial({ ...o, rough: 0.2, metal: 0.22, inst: true, double: true, fam: 'lacquer' }, () => streetMirror(float(0.03), float(0.12), normalWorld).mul(1.35).add(gleam(float(0.18), normalWorld)));
 /** what the driver sees behind him: one wide picture; every mirror takes the piece its own angle asks for */
 export const rearTex: N = texture(new THREE.Texture()), rearVP = shared(new THREE.Matrix4()), rearOn = shared(0);
 /** skin of the hands: pores, creases and light veins on the back, blood under the light; the sleeves stay cloth */
