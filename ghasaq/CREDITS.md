@@ -181,19 +181,6 @@ three.js (MIT) · Rapier (Apache-2.0) · Vite (MIT) · Basis Universal transcode
 
 | الملف | العمل الأصلي | المؤلف | الرخصة | التعديل |
 |---|---|---|---|---|
-| `cars/t_hatch` | [Hatchback](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
-| `cars/t_suv` | [SUV](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
-| `cars/t_crew` | [Pickup](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
-| `cars/t_family` | [Family Sedan](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
-| `cars/t_van` | [Delivery Van](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
-| `cars/t_estate` | [Estate Car](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
-| `cars/t_super` | [Supercar](https://tevy.dev/models/supercar) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
-| `cars/t_muscle` | [Muscle Car](https://tevy.dev/models/muscle-car) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
-| `cars/t_rally` | [Rally Car](https://tevy.dev/models/rally-car) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
-| `cars/t_police` | [Police Car](https://tevy.dev/models/police-car) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
-| `cars/t_classic` | [Classic Coupe](https://tevy.dev/models/classic-coupe) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
-| `cars/t_cab` | [City Taxi](https://tevy.dev/models/city-taxi) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
-| `cars/t_citybus` | [City Bus](https://tevy.dev/models/city-bus) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
 | `props/spruce` | [Norway Spruce](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
 | `props/pine` | [Scots Pine](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
 | `props/birch` | [Birch](https://tevy.dev) | tevy (iruizsalinas) | CC0 1.0 | تبسيط، نسخة بعيدة، ضغط |
