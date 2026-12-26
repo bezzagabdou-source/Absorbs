@@ -1,9 +1,9 @@
 export type Tier = 'high' | 'medium' | 'low'; export type TimeOfDay = 'sunset' | 'night' | 'day'; export type Weather = 'clear' | 'rain';
 export interface Quality { dpr: number; shadow: number; cascades: number; shadowFar: number; reflect: number; ao: boolean; bloom: boolean; msaa: number; rain: number; far: number; lod: number; cube: number; traffic: number; people: number; particles: number; blur: boolean; clearcoat: boolean }
 export const QUALITY: Record<Tier, Quality> = {
-  high: { dpr: 2, shadow: 2048, cascades: 3, shadowFar: 150, reflect: 0.5, ao: true, bloom: true, msaa: 4, rain: 12000, far: 900, lod: 1, cube: 128, traffic: 150, people: 100, particles: 1100, blur: true, clearcoat: true },
-  medium: { dpr: 2, shadow: 2048, cascades: 2, shadowFar: 95, reflect: 0.35, ao: false, bloom: true, msaa: 4, rain: 6800, far: 700, lod: 0.7, cube: 64, traffic: 120, people: 70, particles: 620, blur: true, clearcoat: true },
-  low: { dpr: 1.5, shadow: 1024, cascades: 1, shadowFar: 55, reflect: 0.22, ao: false, bloom: false, msaa: 0, rain: 3200, far: 480, lod: 0.6, cube: 0, traffic: 76, people: 40, particles: 240, blur: false, clearcoat: false },
+  high: { dpr: 2, shadow: 2048, cascades: 3, shadowFar: 150, reflect: 0.5, ao: true, bloom: true, msaa: 4, rain: 12000, far: 1000, lod: 1.15, cube: 128, traffic: 210, people: 480, particles: 1100, blur: true, clearcoat: true },
+  medium: { dpr: 2, shadow: 2048, cascades: 2, shadowFar: 95, reflect: 0.35, ao: false, bloom: true, msaa: 4, rain: 6800, far: 850, lod: 0.9, cube: 64, traffic: 180, people: 380, particles: 620, blur: true, clearcoat: true },
+  low: { dpr: 1.5, shadow: 1024, cascades: 1, shadowFar: 55, reflect: 0.22, ao: false, bloom: false, msaa: 0, rain: 3200, far: 620, lod: 0.72, cube: 0, traffic: 130, people: 260, particles: 240, blur: false, clearcoat: false },
 };
 export const isTouch = () => matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 /** the graphics chip by name, where the browser tells it */
